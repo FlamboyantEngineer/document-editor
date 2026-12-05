@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema, writeMarkup } from '../../test/document-markup.js';
+import CAPTURE from '../../test/fixtures/documents/contracts/linked-spreadsheet-capture.json' with { type: 'json' };
 import { createDocumentEditing } from '../engine/document-editing.js';
 import { updateEmbed } from '../engine/embed-status.js';
 import { insertEmbed, listEmbeds } from '../engine/embeds.js';
@@ -15,10 +15,15 @@ import {
   readLinkedSpreadsheetSource,
 } from './linked-spreadsheet.js';
 
-const capture = (): LinkedSpreadsheetCapture =>
-  JSON.parse(
-    readFileSync('test/fixtures/documents/contracts/linked-spreadsheet-capture.json', 'utf8'),
-  ) as LinkedSpreadsheetCapture;
+const capture = (): LinkedSpreadsheetCapture => {
+  const stored = structuredClone(CAPTURE);
+  return {
+    ...stored,
+    kind: 'linked-spreadsheet',
+    schemaVersion: 1,
+    table: { ...stored.table, kind: 'table', schemaVersion: 1 },
+  };
+};
 
 describe('linked spreadsheet bridge', () => {
   it('DOCE-EMBEDS-1.3 inserts and persists a locked captured table without evaluating formulas', () => {
@@ -201,18 +206,18 @@ describe('linked spreadsheet bridge', () => {
   });
   it('DOCE-EMBEDS-1.3 keeps bold, italic and struck-through text and plain cell colors, nothing else', () => {
     const captured = capture();
+    // A cell with fields the capture format does not have, which the table leaves out.
+    const late = {
+      text: 'Late',
+      colspan: 1,
+      rowspan: 1,
+      color: '#b00020',
+      background: 'red; position: fixed',
+      font: 'Comic',
+      html: '<b>Late</b>',
+    };
     captured.table.rows = [
-      [
-        { text: 'Total', colspan: 1, rowspan: 1, bold: true, italic: true, strike: true },
-        {
-          text: 'Late',
-          colspan: 1,
-          rowspan: 1,
-          color: '#b00020',
-          background: 'red; position: fixed',
-          ...{ font: 'Comic', html: '<b>Late</b>' },
-        },
-      ],
+      [{ text: 'Total', colspan: 1, rowspan: 1, bold: true, italic: true, strike: true }, late],
     ];
     const table = createLinkedSpreadsheetEmbed(captured).content[0];
     const [first, second] = table?.content?.[1]?.content ?? [];
@@ -229,7 +234,10 @@ describe('linked spreadsheet bridge', () => {
     ).doc;
     expect(writeDocumentFile(restored).sections[0]?.content[0]).toMatchObject(table ?? {});
     const wrong = capture();
-    wrong.table.rows = [[{ text: 'a', colspan: 1, rowspan: 1, bold: 'yes' as unknown as boolean }]];
+    const cell = { text: 'a', colspan: 1, rowspan: 1 };
+    // A host's capture that breaks its type: a flag held as text.
+    Object.defineProperty(cell, 'bold', { value: 'yes', enumerable: true });
+    wrong.table.rows = [[cell]];
     expect(() => createLinkedSpreadsheetEmbed(wrong)).toThrow(TypeError);
   });
 

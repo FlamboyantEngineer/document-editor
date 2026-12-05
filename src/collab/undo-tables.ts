@@ -30,7 +30,7 @@ function changesTable(doc: Node, step: Step, ids: ReadonlySet<string>): boolean 
     step instanceof AttrStep
       ? step.pos
       : step instanceof ReplaceStep || step instanceof ReplaceAroundStep
-        ? (step as unknown as { from: number }).from
+        ? step.from
         : null;
   if (ids.size === 0 || at === null || at > doc.content.size) return false;
   const isTable = (node: Node | null | undefined) =>
@@ -71,13 +71,17 @@ interface TableRead {
   readonly rows: readonly Node[];
 }
 
+// The tables an undo changed that the shared document reads otherwise, and those whose read loses
+// what another writer inserted.
+interface TableReads {
+  readonly reads: TableRead[];
+  readonly lost: Set<string>;
+}
+
 // The tables an undo changed whose rows the shared document reads otherwise, by their columns
 // (`readTableRows`); `lost` names those whose read would drop a cell holding what another writer
 // inserted, such as a cell of a column the undo takes out that they typed in.
-export function tableReads(
-  change: TableChange,
-  before: Node,
-): { reads: TableRead[]; lost: Set<string> } {
+export function tableReads(change: TableChange, before: Node): TableReads {
   const [reads, lost, held] = [[] as TableRead[], new Set<string>(), tablesById(before)];
   change.tr.doc.descendants((table, pos) => {
     if (table.isTextblock) return false;

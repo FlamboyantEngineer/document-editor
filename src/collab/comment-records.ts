@@ -43,15 +43,22 @@ const keyLengths = new Map<string, number>([
 
 const changeKinds: ReadonlySet<unknown> = new Set(['insert', 'delete', 'replace', 'format']);
 
+const isChangeKind = (value: unknown): value is CommentChange['kind'] => changeKinds.has(value);
+
 /** A record's attribute name. */
 export const keyOf = (key: RecordKey): string => JSON.stringify(key);
+
+// Whether a value is a record's key: its kind's name, then as many names as that kind's keys hold.
+const isRecordKey = (value: unknown): value is RecordKey =>
+  Array.isArray(value) &&
+  value.every((part) => isString(part)) &&
+  keyLengths.get(String(value[0])) === value.length;
 
 /** The record an attribute name is the key of; null for any other name. */
 export function parseKey(name: string): RecordKey | null {
   try {
     const key: unknown = JSON.parse(name);
-    if (!Array.isArray(key) || !key.every((part) => isString(part))) return null;
-    return keyLengths.get(String(key[0])) === key.length ? (key as unknown as RecordKey) : null;
+    return isRecordKey(key) ? key : null;
   } catch {
     return null;
   }
@@ -59,7 +66,10 @@ export function parseKey(name: string): RecordKey | null {
 
 /** A record without the fields that hold nothing, as the shared document keeps plain values only. */
 function plain<T extends object>(record: T): T {
-  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as T;
+  const copy = { ...record };
+  for (const [key, value] of Object.entries(copy))
+    if (value === undefined) Reflect.deleteProperty(copy, key);
+  return copy;
 }
 
 // Yjs keeps attributes by reference. Detach values crossing the room boundary.
@@ -109,9 +119,9 @@ function targetOf({ ranges, quote }: Fields): CommentTarget | null {
 }
 
 function changeOf(fields: Fields): CommentChange | null {
-  if (!changeKinds.has(fields.kind)) return null;
+  if (!isChangeKind(fields.kind)) return null;
   return plain({
-    kind: fields.kind as CommentChange['kind'],
+    kind: fields.kind,
     inserted: textIn(fields, 'inserted'),
     deleted: textIn(fields, 'deleted'),
   });

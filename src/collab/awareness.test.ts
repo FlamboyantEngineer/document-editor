@@ -2,7 +2,7 @@ import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import { type HeadlessEditor, headlessEditor, readFixture } from '../../test/collab-fixtures.js';
 import { appendElement } from '../../test/elements.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
@@ -10,29 +10,18 @@ import { selectBody } from '../engine/editing-commands.js';
 import { createPresence, listPeers, presenceKey } from '../engine/presence.js';
 import { suggestionsKey } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/index.js';
-import type { JsonValue } from '../utils/value-guards.js';
+import { type Fields, isFields, type JsonValue } from '../utils/value-guards.js';
 import {
   type AwarenessChanges,
   type AwarenessPresenceOptions,
-  createAwarenessPresence,
+  awarenessPresenceWith,
   type PresenceAwareness,
 } from './awareness.js';
-import type * as Activity from './presence-activity.js';
 
 // Counts the test's own events as the reader's and, unless a test says otherwise, takes the reader
 // as placed in the content from the start.
-const reader = vi.hoisted(() => ({ placed: true }));
-
-vi.mock('./presence-activity.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof Activity>();
-  return {
-    ...actual,
-    followReader: (...[view, gate, handlers]: Parameters<typeof actual.followReader>) => {
-      if (reader.placed) gate.placed = true;
-      return actual.followReader(view, gate, { ...handlers, isReader: () => true });
-    },
-  };
-});
+const reader = { placed: true };
+const readerInput = () => ({ isReader: () => true, placed: reader.placed });
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -52,9 +41,19 @@ const FILE: DocumentFile = {
 
 type Listener = (changes: AwarenessChanges, origin: JsonValue) => void;
 
+// A value the editor publishes.
+type Published = Parameters<PresenceAwareness['setLocalStateField']>[1];
+
+// A peer's awareness in the room: what the editor publishes through it, anything else a peer or
+// the room may publish under a field (`publish`), and its leaving.
+interface PeerAwareness extends PresenceAwareness {
+  publish(field: string, value: JsonValue): void;
+  leave(): void;
+}
+
 // Awarenesses that share their states at once, as a room relays them.
 function awarenessRoom() {
-  const states = new Map<number, Record<string, unknown>>();
+  const states = new Map<number, Fields>();
   const listeners = new Set<Listener>();
   const notify = (clientID: number) => {
     for (const listener of Array.from(listeners)) {
@@ -62,15 +61,17 @@ function awarenessRoom() {
     }
   };
   return {
-    join(clientID: number): PresenceAwareness & { leave(): void } {
+    join(clientID: number): PeerAwareness {
       const own = new Set<Listener>();
+      const publish = (field: string, value: JsonValue | Published) => {
+        states.set(clientID, { ...(states.get(clientID) ?? {}), [field]: value });
+        notify(clientID);
+      };
       return {
         clientID,
         getStates: () => states,
-        setLocalStateField(field, value) {
-          states.set(clientID, { ...(states.get(clientID) ?? {}), [field]: value });
-          notify(clientID);
-        },
+        setLocalStateField: publish,
+        publish,
         on(_event, listener) {
           own.add(listener);
           listeners.add(listener);
@@ -109,7 +110,10 @@ function joinEditor(
 ): HeadlessEditor {
   const editor = headlessEditor(readFixture(FILE), {
     doc,
-    plugins: [createPresence(), createAwarenessPresence({ awareness, user, ...options })],
+    plugins: [
+      createPresence(),
+      awarenessPresenceWith({ awareness, user, ...options }, readerInput()),
+    ],
   });
   editors.push(editor);
   return editor;
@@ -176,7 +180,8 @@ describe('awareness presence', () => {
         .filter(({ from, to }) => from < to)
         .map(({ from, to }) => b.state.doc.textBetween(from, to));
     expect(highlighted()).toEqual(['First body', 'Second body']);
-    const cursor = awarenessA.getStates().get(1)?.cursor as { anchor: unknown; head: unknown };
+    const cursor = awarenessA.getStates().get(1)?.cursor;
+    assert(isFields(cursor), 'a published cursor');
     expect(cursor.anchor).toEqual(cursor.head);
 
     select(a, start, start + 5);
@@ -199,8 +204,8 @@ describe('awareness presence', () => {
 
   it('DOCE-COLLAB-1.5 takes from another person only a plain colour and a picture’s address', async () => {
     const { a, awarenessB } = await pair();
-    const publish = async (user: Record<string, unknown>) => {
-      awarenessB.setLocalStateField('user', { id: 'grace', name: 'Grace', ...user });
+    const publish = async (user: Readonly<Record<string, string>>) => {
+      awarenessB.publish('user', { id: 'grace', name: 'Grace', ...user });
       await settle();
       return listPeers(a.state)[0];
     };
@@ -327,7 +332,7 @@ describe('awareness presence', () => {
   it('DOCE-COLLAB-1.5 takes from another person only an email of one line', async () => {
     const { a, awarenessB } = await pair();
     const publish = async (email: string) => {
-      awarenessB.setLocalStateField('user', { id: 'grace', name: 'Grace', email });
+      awarenessB.publish('user', { id: 'grace', name: 'Grace', email });
       await settle();
       return listPeers(a.state)[0];
     };
@@ -419,7 +424,7 @@ it('DOCE-COLLAB-7.1 keeps field cursors and disposal independent in one awarenes
     scope: first,
     plugins: [
       createPresence(),
-      createAwarenessPresence({ awareness, user, field: first.presence }),
+      awarenessPresenceWith({ awareness, user, field: first.presence }, readerInput()),
     ],
   });
   const b = headlessEditor(readFixture(FILE), {
@@ -427,7 +432,7 @@ it('DOCE-COLLAB-7.1 keeps field cursors and disposal independent in one awarenes
     scope: second,
     plugins: [
       createPresence(),
-      createAwarenessPresence({ awareness, user, field: second.presence }),
+      awarenessPresenceWith({ awareness, user, field: second.presence }, readerInput()),
     ],
   });
   editors.push(a, b);
@@ -446,8 +451,8 @@ it('DOCE-COLLAB-7.1 keeps field cursors and disposal independent in one awarenes
 
 it('DOCE-COLLAB-7.1 uses authoritative room actor identity for scoped awareness', async () => {
   const { a, awarenessB } = await pair({ field: 'field-presence' });
-  awarenessB.setLocalStateField('actor', { id: 'authenticated', name: 'Authenticated' });
-  awarenessB.setLocalStateField('field-presence', {
+  awarenessB.publish('actor', { id: 'authenticated', name: 'Authenticated' });
+  awarenessB.publish('field-presence', {
     user: { id: 'forged', name: 'Forged' },
     cursor: null,
   });
@@ -455,7 +460,7 @@ it('DOCE-COLLAB-7.1 uses authoritative room actor identity for scoped awareness'
   expect(listPeers(a.state)).toEqual([
     expect.objectContaining({ id: 'authenticated', name: 'Authenticated' }),
   ]);
-  awarenessB.setLocalStateField('actor', { id: 'authenticated' });
+  awarenessB.publish('actor', { id: 'authenticated' });
   await settle();
   expect(listPeers(a.state)).toEqual([
     expect.objectContaining({ id: 'authenticated', name: 'authenticated' }),

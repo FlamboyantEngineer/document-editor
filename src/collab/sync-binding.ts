@@ -5,13 +5,16 @@
 // from the binding's own undo manager reach the editor at once.
 
 import type { Doc, Transaction as YTransaction, Type, YEvent } from '@y/y';
+import type { DeltaConf } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import type { HistoryDirection } from '../engine/edit-lock.js';
 import { assignElementIds } from '../engine/element-ids.js';
-import { type AnyDelta, readContent, writeContent } from './delta.js';
+import type { RoomOrigin } from '../host/session-adapters.js';
+import { isFunction, isNumber, isObject, isString } from '../utils/value-guards.js';
+import { deepChangeOf, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { settleFlowsOnPath } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
@@ -41,8 +44,20 @@ export interface CollabChange {
   /** `undo` when only the editor's undo manager made it, `system` when no change is remote. */
   readonly kind: CollabChangeKind;
   /** The Yjs transaction origins of the changes it brings, in order. */
-  readonly origins: readonly unknown[];
+  readonly origins: readonly RoomOrigin[];
 }
+
+/** Who made a Yjs transaction: its origin, null for one that is no room origin (`RoomOrigin`). */
+function originOf(transaction: YTransaction): RoomOrigin {
+  const origin: unknown = transaction.origin;
+  return isObject(origin) || isFunction(origin) || isString(origin) || isNumber(origin)
+    ? origin
+    : null;
+}
+
+/** A thrown value as an error: itself when it is one, else an error that names it. */
+export const asError = (cause: unknown): Error =>
+  cause instanceof Error ? cause : new Error(String(cause), { cause });
 
 /** What a binding needs from the plugin that made it. */
 export interface BindingSource {
@@ -52,7 +67,7 @@ export interface BindingSource {
   readonly origin: object;
   /** The origin of changes the binding makes for the editor, which nobody undoes. */
   readonly derivedOrigin: object;
-  readonly isRemoteOrigin: (origin: unknown) => boolean;
+  readonly isRemoteOrigin: (origin: RoomOrigin) => boolean;
   readonly schedule: (run: () => void) => void;
   /** Whether the reader's gesture holds the scheduled changes back (`holdDuringGestures`). */
   readonly held?: (() => boolean) | undefined;
@@ -61,7 +76,7 @@ export interface BindingSource {
   /** The local steps since a document, as the plugin's state records them. */
   readonly tracked: (state: EditorState) => LocalSteps;
   /** Told once, as the binding stops, of a shared document the schema cannot read. */
-  readonly onUnreadable: (error: unknown) => void;
+  readonly onUnreadable: (error: Error) => void;
   /** Whether the reader may change content directly; true when the source cannot say. */
   readonly mayEdit?: (() => boolean) | undefined;
 }
@@ -117,7 +132,7 @@ function sendChange(
     to,
     by,
     steps,
-  }: { from: Node; to: Node; by: object; steps?: readonly Step[] | undefined },
+  }: { from: Node; to: Node; by: WeakKey; steps?: readonly Step[] | undefined },
 ): void {
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
@@ -136,7 +151,7 @@ function sendChange(
 function repairChange(
   source: BindingSource,
   { transaction, schema }: { transaction: YTransaction; schema: Schema },
-  by: object,
+  by: WeakKey,
 ): void {
   const mayEdit = source.mayEdit?.() ?? true;
   const empty = mayEdit ? emptyContainerDeletions({ transaction, schema }) : new Map();
@@ -212,15 +227,12 @@ function joinChange(
 // on what the schema cannot read.
 function replayEvent(
   schema: Schema,
-  event: YEvent<never>,
+  event: YEvent<DeltaConf>,
   { shared, repaired }: { shared: Type; repaired: boolean },
 ) {
   const runs = repaired ? restoreRuns(staleRestores(event.transaction), shared) : [];
   return (tr: Transform) => {
-    replayChange(
-      { tr, schema, at: -1, shared, wide: true },
-      event.deltaDeep as unknown as AnyDelta,
-    );
+    replayChange({ tr, schema, at: -1, shared, wide: true }, deepChangeOf(event));
     readRepaired(tr, schema, runs);
   };
 }
@@ -247,7 +259,7 @@ function createSender(source: BindingSource) {
   };
   return {
     /** Whether a change of the shared document is one this binding is sending or has sent. */
-    isOwn: (origin: unknown) =>
+    isOwn: (origin: RoomOrigin) =>
       origin === source.origin || origin === source.derivedOrigin || sendingHistory,
     /**
      * Sends a change, and gives the replay that reads again each table it left otherwise than the
@@ -307,7 +319,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
 
   const ownSteps = () => stepsSince(source, view.state, confirmed);
 
-  const wait = (kind: CollabChangeKind, from: unknown, replay: (tr: Transform) => void) => {
+  const wait = (kind: CollabChangeKind, from: RoomOrigin, replay: (tr: Transform) => void) => {
     waiting = addWaiting(waiting, synced, { kind, from, replay });
     synced = waiting.tr.doc;
   };
@@ -334,8 +346,8 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     source.schedule(() => (source.held?.() ? undefined : flush()));
   };
 
-  const observer = (event: YEvent<never>, transaction: YTransaction) => {
-    const from = transaction.origin;
+  const observer = (event: YEvent<DeltaConf>, transaction: YTransaction) => {
+    const from = originOf(transaction);
     if (sender.isOwn(from)) return;
     const kind = kindOf(from, source);
     const repaired = repairs.remember(transaction, kind);
@@ -346,9 +358,9 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
       // the editor no longer shows what it holds, so nothing more is taken from it or sent to it,
       // where the editor's changes would land in the wrong places.
       destroyed = true;
-      type.unobserveDeep(observer as never);
+      type.unobserveDeep(observer);
       repairs.stop();
-      return source.onUnreadable(error);
+      return source.onUnreadable(asError(error));
     }
     (kind === 'undo' ? flush : later)();
   };
@@ -356,7 +368,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   const joined = joinChange(view, source);
   if (joined) wait(joined.kind, null, joined.replay);
   if (joined) later();
-  type.observeDeep(observer as never);
+  type.observeDeep(observer);
 
   return {
     get confirmed() {
@@ -372,7 +384,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
       if (sending && !waiting && !flushing && view.state.doc !== confirmed)
         send(view.state.doc, { steps: ownSteps() });
       destroyed = true;
-      type.unobserveDeep(observer as never);
+      type.unobserveDeep(observer);
       repairs.stop();
     },
   };

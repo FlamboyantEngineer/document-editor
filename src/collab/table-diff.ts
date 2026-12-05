@@ -92,10 +92,10 @@ const sameCell = (a: EditorCell, b: EditorCell) =>
 
 // The attributes a change set or took away on a cell, given to another cell's.
 function changedAttrs(a: Node, b: Node, onto: Node['attrs']): Node['attrs'] {
-  const attrs: Record<string, unknown> = { ...onto };
-  for (const [key, value] of Object.entries(b.attrs))
-    if (JSON.stringify(a.attrs[key]) !== JSON.stringify(value)) attrs[key] = value;
-  return attrs;
+  const changed = Object.entries(b.attrs).filter(
+    ([key, value]) => JSON.stringify(a.attrs[key]) !== JSON.stringify(value),
+  );
+  return { ...onto, ...Object.fromEntries(changed) };
 }
 
 // A read block's new inline content cut into the parts its cells gave it, each boundary moved by

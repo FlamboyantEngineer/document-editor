@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { browserPrint } from './browser-print.js';
 import type { ExportRequest } from './export-adapters.js';
 
-const CONTENT = { formatVersion: 1, sections: [] } as unknown as DocumentFile;
+const CONTENT: DocumentFile = { formatVersion: 1, sections: [] };
 
 // An export request whose snapshot names the options it was asked with.
 function request(signal = new AbortController().signal): ExportRequest {
@@ -27,7 +28,7 @@ function watchFrames(
       added(node);
       node.contentWindow.print = () => print(node);
       node.contentWindow.focus = () => undefined;
-      const frameDocument = Reflect.get(node.contentWindow, 'Document') as typeof Document;
+      const frameDocument = expectPresent(node.contentDocument?.defaultView).Document;
       const fonts = { ready: Promise.resolve() };
       Object.defineProperty(frameDocument.prototype, 'fonts', { value: fonts, configurable: true });
     }

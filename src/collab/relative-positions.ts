@@ -7,6 +7,7 @@ import {
   createAbsolutePositionFromRelativePosition,
   createRelativePositionFromJSON,
   createRelativePositionFromTypeIndex,
+  Doc,
   getPathTo,
   relativePositionToJSON,
   Type,
@@ -52,11 +53,18 @@ function treeStep(at: { node: Node; start: number }, pos: number) {
   return { index: at.node.childCount };
 }
 
+// The node a walk goes down into, the shared value that holds it and where its content starts.
+interface Descent {
+  readonly node: Node;
+  readonly shared: unknown;
+  readonly start: number;
+}
+
 // A document position as a shared type and an index in it.
 function toFlowTypeIndex(root: Type, doc: Node, pos: number): TypeIndex | null {
   let [node, type, start] = [doc, root, 0];
   for (;;) {
-    let next: { node: Node; shared: unknown; start: number };
+    let next: Descent;
     if (node.inlineContent) {
       const inline = inlineChildAround(node, { start, unit: 0 }, pos);
       if (!inline) return { type, index: unitsBefore(node, pos - start), assoc: 0 };
@@ -153,8 +161,8 @@ export function fromRelativeJSON(
   json: Fields | null | undefined,
 ): number | null {
   if (!json) return null;
+  if (!(root.doc instanceof Doc)) return null;
   const ydoc = root.doc;
-  if (!ydoc) return null;
   let absolute: ReturnType<typeof createAbsolutePositionFromRelativePosition>;
   try {
     absolute = createAbsolutePositionFromRelativePosition(
@@ -164,8 +172,8 @@ export function fromRelativeJSON(
   } catch {
     return null;
   }
-  if (!absolute) return null;
-  const at = { type: absolute.type as unknown as Type, index: absolute.index };
+  if (!absolute || !(absolute.type instanceof Type)) return null;
+  const at = { type: absolute.type, index: absolute.index };
   const pos = toFlowPosition(root, doc, { ...at, assoc: absolute.assoc });
   return pos === null || pos > doc.content.size ? null : pos;
 }

@@ -66,10 +66,8 @@ function placed(schema: Schema, block: WrappedBlock, before: readonly Wrapper[])
     const opened = sharedDepth(before, wrappers);
     const depth = misfit(schema, { wrappers, type }, opened);
     if (depth < 0) return { wrappers, type };
-    const holder = requireDefined(
-      schema.nodes[(wrappers[depth] as Wrapper).type],
-      'schema.nodes[(wrappers[depth] as Wrapper).type]',
-    );
+    const wrapper = requireDefined(wrappers[depth], 'wrappers[depth]');
+    const holder = requireDefined(schema.nodes[wrapper.type], 'schema.nodes[wrapper.type]');
     const fallback = holder.contentMatch.defaultType;
     if (depth + 1 < wrappers.length) wrappers = wrappers.slice(0, depth + 1);
     else if (depth >= opened && type.isTextblock && fallback?.isTextblock && type !== fallback)

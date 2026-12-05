@@ -4,19 +4,22 @@
 // the node, so the unchanged subtrees of a new document cost nothing to convert and keep the
 // fingerprints `delta.diff` compares.
 
-import { Type } from '@y/y';
+import { Type, type YEvent } from '@y/y';
 import {
+  $deltaAny,
   $insertOp,
   $setAttrOp,
   $textOp,
   create as createDelta,
   type DeltaAny,
   type DeltaBuilderAny,
+  type DeltaConf,
 } from 'lib0/delta';
 import { Fragment, Mark, type MarkType, type Node, type Schema } from 'prosemirror-model';
 import { orderMarks } from '../model/schema/mark-order.js';
 import { asColumns, COLUMNS_ATTR } from '../model/table-columns.js';
-import { isString } from '../utils/value-guards.js';
+import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import { appendFlow, type FlowWriter, markerOf, readFlow, unitAt } from './flow.js';
 import { IN_KEY, isFlowContainer, TYPE_KEY, type Wrapper } from './room-layout.js';
 import { readTableRows } from './table-read.js';
@@ -24,11 +27,35 @@ import { readTableRows } from './table-read.js';
 /** A Yjs delta of any shape, as `lib0/delta` gives it. */
 export type AnyDelta = DeltaAny;
 
+/**
+ * The change a deep event of a shared type holds, as a delta. Yjs's types leave the delta's class
+ * unnamed, so the change is checked to be one where it enters.
+ */
+export function deepChangeOf(event: YEvent<DeltaConf>): AnyDelta {
+  const change: unknown = event.deltaDeep;
+  if (!$deltaAny.check(change)) throw new TypeError('A shared change is not a delta.');
+  return change;
+}
+
+/** The children an insert op of a shared type holds, each checked to be a delta. */
+export function childDeltas(inserted: readonly unknown[]): AnyDelta[] {
+  return inserted.map((child) => {
+    if (!$deltaAny.check(child)) throw new TypeError('A shared child is not a delta.');
+    return child;
+  });
+}
+
 /** The name of the shared document's top-level type that holds the document. */
 export const CONTENT_TYPE = 'content';
 
 type Builder = DeltaBuilderAny;
-type Format = Record<string, unknown>;
+/**
+ * A delta's attributes or a run's format as the shared document holds them, built one entry at a
+ * time; each value is decoded by the reader of its attribute or mark.
+ */
+export type SharedFields = Writable<Fields>;
+
+type Format = SharedFields;
 
 // A mark type that excludes itself appears once on a run, so its name is its key. One that does not
 // (comment highlights, suggestions) may appear several times with other attributes, so its key adds
@@ -78,11 +105,8 @@ function formatMarks(schema: Schema, format: Format | null | undefined): readonl
   return orderMarks(Mark.setFrom(marks));
 }
 
-const isDefault = (value: unknown, fallback: unknown): boolean =>
-  value === fallback ||
-  (value !== null &&
-    typeof value === 'object' &&
-    JSON.stringify(value) === JSON.stringify(fallback));
+const isDefault = <V>(value: V, fallback: V): boolean =>
+  value === fallback || (isObject(value) && JSON.stringify(value) === JSON.stringify(fallback));
 
 // The record attributes kept as one shared attribute per key, named by the attribute and the key
 // (`values.document.name`), so writers who set different keys at once keep both, and an undo puts
@@ -111,12 +135,6 @@ export function keyedAttrOf(name: string): { attr: string; key: string } | null 
   return KEYED_ATTRS.has(attr) ? { attr, key: name.slice(dot + 1) } : null;
 }
 
-// The shared attributes of one of a node's attributes: itself, or one per key of a record attribute.
-function sharedEntries(node: Node, name: string, value: unknown): [string, unknown][] {
-  if (!isKeyedOn(node, name)) return [[name, value]];
-  return Object.entries(value as Format).map(([key, text]) => [name + KEY_DOT + key, text]);
-}
-
 /**
  * A node's attributes as a room stores them, null when all are at their default. Attributes left
  * at their default are not stored, so a schema can add an attribute with a default without
@@ -127,7 +145,10 @@ export function storedAttrs(node: Node): Format | null {
   const specs = node.type.spec.attrs ?? {};
   for (const [name, value] of Object.entries(node.attrs)) {
     if (isDefault(value, specs[name]?.default)) continue;
-    for (const [shared, stored] of sharedEntries(node, name, value)) attrs[shared] = stored;
+    // Each attribute is one shared attribute, a record attribute one per key.
+    if (!isKeyedOn(node, name)) attrs[name] = value;
+    else if (isFields(value))
+      for (const [key, text] of Object.entries(value)) attrs[name + KEY_DOT + key] = text;
   }
   return Object.keys(attrs).length > 0 ? attrs : null;
 }
@@ -295,7 +316,8 @@ function insertedNodes(
   return inserted.flatMap((child, offset) => {
     if (isString(child)) return child.length > 0 ? [schema.text(child, at.marks)] : [];
     const reading = { ...at.reading, shared: childOf(at.reading, at.index + offset) };
-    const node = deltaToNode(schema, child as AnyDelta, reading);
+    if (!$deltaAny.check(child)) throw new TypeError('A shared child is neither text nor a delta.');
+    const node = deltaToNode(schema, child, reading);
     return [at.marks.length > 0 ? node.mark(at.marks) : node];
   });
 }

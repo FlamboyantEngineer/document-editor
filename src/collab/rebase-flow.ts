@@ -178,9 +178,10 @@ export function placedOnFlow(
  * what it inserts.
  */
 export function grown(own: readonly Span[], map: StepMap): Span[] {
-  const spans = own
-    .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
-    .filter((span) => span.to > span.from);
+  const spans = own.flatMap((span) => {
+    const [from, to] = [map.map(span.from, 1), map.map(span.to, -1)];
+    return to > from ? [{ from, to }] : [];
+  });
   map.forEach((...[, , from = 0, to = 0]: number[]) => {
     if (to > from) spans.push({ from, to });
   });
@@ -265,9 +266,8 @@ export function keptAround(
   spans: readonly Span[],
 ): Step[] | null {
   // A change of structure alone, as a lift, deletes no text to keep.
-  const { structure } = step.toJSON() as { structure?: boolean };
   const $from = doc.resolve(step.from);
-  if (structure === true || !$from.parent.inlineContent) return null;
+  if (('structure' in step && step.structure === true) || !$from.parent.inlineContent) return null;
   const kept = inlineParts(doc, spans)
     .filter((span) => span.from >= step.from && span.from < step.gapFrom)
     .map((span) => ({ from: span.from, to: Math.min(span.to, step.gapFrom) }))
@@ -382,10 +382,10 @@ export function deletesMore(
   const textOf = (doc: Node, range: Span) => doc.textBetween(range.from, range.to, '', '').length;
   const count = (step: Step, doc: Node, within: readonly Span[]) =>
     deletedRanges(step).reduce((sum, range) => {
-      const inserted = within
-        .map((span) => ({ from: Math.max(span.from, range.from), to: Math.min(span.to, range.to) }))
-        .filter((part) => part.to > part.from)
-        .reduce((total, part) => total + textOf(doc, part), 0);
+      const inserted = within.reduce((total, span) => {
+        const part = { from: Math.max(span.from, range.from), to: Math.min(span.to, range.to) };
+        return part.to > part.from ? total + textOf(doc, part) : total;
+      }, 0);
       return sum + textOf(doc, range) - inserted;
     }, 0);
   return count(mapped.step, mapped.doc, spans) > count(made.step, made.doc, []);

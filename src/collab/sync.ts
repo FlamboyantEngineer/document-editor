@@ -8,10 +8,13 @@ import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { isDerivedTransaction } from '../engine/transaction-kind.js';
+import type { RoomOrigin } from '../host/session-adapters.js';
+import { transactionMeta } from '../utils/transaction-meta.js';
 import { holdDuringGestures } from './gesture-hold.js';
 import { readHistoryChange } from './history-sends.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 import {
+  asError,
   type Binding,
   type BindingSource,
   bindView,
@@ -30,7 +33,7 @@ export interface CollabSyncOptions {
    * Changes with other origins, but for the editor's own and its undo manager's, are the host's
    * system changes. Every origin is remote by default.
    */
-  isRemoteOrigin?: ((origin: unknown) => boolean) | undefined;
+  isRemoteOrigin?: ((origin: RoomOrigin) => boolean) | undefined;
   /**
    * Runs the application of changes from the shared document, once for a burst of them. Runs it
    * at the end of the current task by default (`queueMicrotask`).
@@ -40,7 +43,7 @@ export interface CollabSyncOptions {
    * Told once of a shared document the schema cannot read, such as one with a block of a newer
    * schema, as the plugin stops taking and sending changes. Throws the error by default.
    */
-  onUnreadable?: ((error: unknown) => void) | undefined;
+  onUnreadable?: ((error: Error) => void) | undefined;
   /**
    * Whether the reader may change the content directly. Only then does the editor repair what
    * other writers' changes left (DOCE-COLLAB-4.10, 4.11); a suggester, a commenter or a reader
@@ -69,6 +72,7 @@ export interface CollabSync {
 export type { CollabChange, CollabChangeKind } from './sync-binding.js';
 
 const collabSyncKey = new PluginKey<LocalSteps>('collab-sync');
+const changeMeta = transactionMeta<CollabChange>(collabSyncKey);
 
 const syncs = new WeakMap<Plugin, CollabSync>();
 
@@ -121,7 +125,7 @@ function join(view: EditorView, source: BindingSource): Binding | null {
   try {
     return bindView(view, source);
   } catch (error) {
-    source.onUnreadable(error);
+    source.onUnreadable(asError(error));
     return null;
   }
 }
@@ -151,7 +155,7 @@ export function createCollabSync({
   // Once the schema could not read the shared document no view binds again: the editor would take
   // or send changes of a document it does not show.
   let unreadable = false;
-  const stop = (error: unknown) => {
+  const stop = (error: Error) => {
     unreadable = true;
     onUnreadable(error);
   };
@@ -180,7 +184,7 @@ export function createCollabSync({
         held: hold.held,
         onUnreadable: stop,
         mayEdit,
-        tag: (tr, change) => tr.setMeta(collabSyncKey, change),
+        tag: (tr, change) => changeMeta.set(tr, change),
         tracked: (state) => collabSyncKey.getState(state) ?? NOT_TRACKING,
       });
       if (!bound) {
@@ -222,5 +226,5 @@ export function getCollabSync(state: { readonly plugins: readonly Plugin[] }): C
 
 /** What a transaction the sync plugin applied from the shared document brings; `null` otherwise. */
 export function readCollabChange(tr: Transaction): CollabChange | null {
-  return (tr.getMeta(collabSyncKey) as CollabChange | undefined) ?? null;
+  return changeMeta.get(tr) ?? null;
 }

@@ -81,10 +81,11 @@ interface Room {
   /** Whether the reader moderates the comments. */
   moderates: boolean;
 }
-const field = (threadId: string, kind: ThreadFieldKind, record: object): RecordChange => [
-  keyOf([kind, threadId]),
-  roomRecord(record),
-];
+const field = <T extends object>(
+  threadId: string,
+  kind: ThreadFieldKind,
+  record: T,
+): RecordChange => [keyOf([kind, threadId]), roomRecord(record)];
 
 // The changes to a thread's own fields: resolving, deciding and updating it. Each field is
 // written apart from the thread's record, with when it was set, so that two writers changing

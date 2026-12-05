@@ -6,9 +6,19 @@
 import { Selection as EditorSelection, TextSelection } from 'prosemirror-state';
 import type { DirectEditorProps, EditorView } from 'prosemirror-view';
 
-// The view's reader of DOM changes, which ProseMirror keeps internal.
-interface ObservedView {
-  readonly domObserver?: { flush(): void };
+// The parts of the view that ProseMirror keeps internal: its reader of DOM changes, the focus its
+// handling sets, and the selection the browser shows in it.
+declare module 'prosemirror-view' {
+  interface EditorView {
+    focused: boolean;
+    readonly domObserver?: {
+      flush(): void;
+      stop(): void;
+      start(): void;
+      readonly currentSelection: { eq(selection: Selection): boolean };
+    };
+    domSelectionRange(): Selection;
+  }
 }
 
 // Per view, by its element, what notes the browser's selection before the view reads it.
@@ -33,21 +43,10 @@ export function beforeDomSelectionRead(view: EditorView, note: () => void): () =
 export function readDomSelection(view: EditorView): void {
   if (view.composing || view.isDestroyed) return;
   for (const note of beforeReads.get(view.dom) ?? []) note();
-  (view as unknown as ObservedView).domObserver?.flush();
+  view.domObserver?.flush();
 }
 
 type DomHandlers = NonNullable<DirectEditorProps['handleDOMEvents']>;
-
-// The parts of the view that ProseMirror keeps internal and its focus handling sets.
-interface FocusedView {
-  focused: boolean;
-  readonly domObserver?: {
-    stop(): void;
-    start(): void;
-    readonly currentSelection: { eq(selection: Selection): boolean };
-  };
-  domSelectionRange(): Selection;
-}
 
 // Per view, by its element, so wrapping the handlers again or seeing the view through another
 // (such as the canonical view over the pages) shares it: whether input came since a press on the
@@ -75,7 +74,7 @@ function pressBeforeFocus(view: EditorView): void {
 // browser cannot show, whatever it shows is its own placement, never the writer's.
 function showsNoSelection(view: EditorView): boolean {
   if (!(view.state.selection instanceof TextSelection)) return true;
-  const shown = (view as unknown as FocusedView).domSelectionRange();
+  const shown = view.domSelectionRange();
   const { anchorNode, anchorOffset } = shown;
   if (!anchorNode || !view.dom.contains(anchorNode)) return true;
   if (anchorNode !== shown.focusNode || anchorOffset !== shown.focusOffset) return false;
@@ -93,22 +92,21 @@ function showsNoSelection(view: EditorView): boolean {
 // ProseMirror's own guard misses a document that opens with a selectable block, and a layout drawn
 // or a selection change reported before the check would otherwise take that place for the writer's.
 function takeFocus(view: EditorView): void {
-  const own = view as unknown as FocusedView;
-  const observer = own.domObserver;
-  if (own.focused || !observer) return;
+  const observer = view.domObserver;
+  if (view.focused || !observer) return;
   // A press on the view that brings focus is the writer's input, as a later click or key is.
   const focusing = { input: noted.get(view.dom)?.input === true };
   noted.set(view.dom, focusing);
   observer.stop();
   view.dom.classList.add('ProseMirror-focused');
   observer.start();
-  own.focused = true;
+  view.focused = true;
   if (!focusing.input && showsNoSelection(view)) view.focus();
   view.dom.ownerDocument.defaultView?.setTimeout(() => {
     if (noted.get(view.dom) === focusing) noted.delete(view.dom);
     if (view.isDestroyed || !view.hasFocus()) return;
     if (focusing.input) readDomSelection(view);
-    else if (!observer.currentSelection.eq(own.domSelectionRange())) view.focus();
+    else if (!observer.currentSelection.eq(view.domSelectionRange())) view.focus();
   }, 20);
 }
 
@@ -120,11 +118,10 @@ interface DomPoint {
 
 // The selection the browser shows in the view, when the view has not read it yet; null otherwise.
 function unreadSelection(view: EditorView): { anchor: DomPoint; focus: DomPoint } | null {
-  const own = view as unknown as FocusedView;
-  if (view.composing || !own.domObserver || !view.hasFocus()) return null;
-  const shown = own.domSelectionRange();
+  if (view.composing || !view.domObserver || !view.hasFocus()) return null;
+  const shown = view.domSelectionRange();
   const { anchorNode, focusNode } = shown;
-  if (own.domObserver.currentSelection.eq(shown) || !anchorNode || !focusNode) return null;
+  if (view.domObserver.currentSelection.eq(shown) || !anchorNode || !focusNode) return null;
   return {
     anchor: { node: anchorNode, offset: shown.anchorOffset },
     focus: { node: focusNode, offset: shown.focusOffset },
@@ -195,7 +192,7 @@ export function keepInputAfterFocus(handlers: DomHandlers | undefined): DomHandl
       return handlers?.focus?.(view, event) === true;
     },
     mousedown(view, event) {
-      if ((view as unknown as FocusedView).focused) note(view);
+      if (view.focused) note(view);
       else pressBeforeFocus(view);
       readBeforeReleaseDraw(view);
       return handlers?.mousedown?.(view, event) === true;
