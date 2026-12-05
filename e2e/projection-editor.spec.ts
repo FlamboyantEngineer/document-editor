@@ -84,9 +84,9 @@ test.describe('DocumentEditor on the projection', () => {
         .nth(index)
         .evaluate(
           (shown, highlight) =>
-            [...(CSS.highlights.get(highlight) ?? [])]
-              .filter((range) => range instanceof Range && shown.contains(range.startContainer))
-              .map(String),
+            [...(CSS.highlights.get(highlight) ?? [])].flatMap((range) =>
+              range instanceof Range && shown.contains(range.startContainer) ? [String(range)] : [],
+            ),
           name,
         );
     await expect.poll(() => painted(0, 'de-code-keyword')).toContain('const');

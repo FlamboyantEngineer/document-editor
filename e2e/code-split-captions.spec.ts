@@ -19,21 +19,28 @@ test.describe('a split code block', () => {
     await page.goto('regression.html?document=code-block-stress&layout=page');
     await waitForLab(page);
     const parts = await page.evaluate((id) => {
-      const generated = (element: Element | null, pseudo: '::before' | '::after') => {
-        const content = element ? getComputedStyle(element, pseudo).content : 'none';
-        return content === 'none' ? '' : content.replaceAll(/^"|"$/g, '');
-      };
       return [...document.querySelectorAll(`pre[data-id="${id}"][data-split-part-index]`)].map(
         (code) => {
           const caption = code.parentElement?.querySelector('.doc-code-caption-line') ?? null;
           const text = caption?.querySelector('.doc-caption-text') ?? null;
           const continued = caption?.querySelector('.doc-caption-continued') ?? null;
+          // Each element's generated content, without its quotes.
+          const [label, repeated, suffix] = (
+            [
+              [caption, '::before'],
+              [text, '::before'],
+              [continued, '::after'],
+            ] as const
+          ).map(([element, pseudo]) => {
+            const content = element ? getComputedStyle(element, pseudo).content : 'none';
+            return content === 'none' ? '' : content.replaceAll(/^"|"$/g, '');
+          });
           const shown = [
-            generated(caption, '::before'),
+            label,
             text?.getAttribute('data-continued-text') === null
               ? (text?.textContent ?? '')
-              : generated(text, '::before'),
-            generated(continued, '::after'),
+              : repeated,
+            suffix,
           ].join('');
           const box = code.closest('.pm-page-content')?.getBoundingClientRect();
           const top = caption?.getBoundingClientRect().top ?? 0;

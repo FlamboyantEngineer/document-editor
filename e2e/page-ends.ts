@@ -7,6 +7,7 @@
 // Lengths are unscaled CSS pixels, so the zoom does not matter.
 
 import type { Page } from '@playwright/test';
+import { GEOMETRY_TOLERANCE } from './block-geometry.js';
 
 /** One page whose regions overlap or reach past its bottom margin. */
 export interface PageEndMismatch {
@@ -22,10 +23,14 @@ export interface PageEndMismatch {
 
 /** Every page of the editor whose regions overlap or end past its bottom margin. It runs in the page. */
 export function readPageEnds(page: Page): Promise<PageEndMismatch[]> {
-  return page.evaluate(() => {
-    // Half a pixel, as the other geometry readers allow at a page's scale.
-    const allowed = 0.5;
-    const round = (value: number) => Math.round(value * 100) / 100;
+  // Half a pixel, as the other geometry readers allow at a page's scale.
+  return page.evaluate(({ slack: allowed, hundredths }) => {
+    const round = (value: number) => Math.round(value * hundredths) / hundredths;
+    // Change bars, overlays and the like are drawn beside what they mark, not in its stack.
+    const besides = new Set(['absolute', 'fixed']);
+    const stacked = (element: Element) =>
+      !besides.has(getComputedStyle(element).position) &&
+      element.getBoundingClientRect().height > 0;
     const found: PageEndMismatch[] = [];
     const pages = document.querySelectorAll<HTMLElement>(
       ':not(.de-document-viewer) > .de-document-editor__content .pm-page',
@@ -39,10 +44,6 @@ export function readPageEnds(page: Page): Promise<PageEndMismatch[]> {
       const style = getComputedStyle(sheet);
       const top = box.top + Number.parseFloat(style.paddingTop) * scale;
       const bottom = box.bottom - Number.parseFloat(style.paddingBottom) * scale;
-      // Change bars, overlays and the like are drawn beside what they mark, not in its stack.
-      const stacked = (element: Element) =>
-        !['absolute', 'fixed'].includes(getComputedStyle(element).position) &&
-        element.getBoundingClientRect().height > 0;
       const alone = [...content.children].filter(stacked).length === 1;
       let end = top;
       let last = '';
@@ -61,5 +62,5 @@ export function readPageEnds(page: Page): Promise<PageEndMismatch[]> {
         found.push({ page: index, kind: 'past', region: last, by: round(past) });
     });
     return found;
-  });
+  }, GEOMETRY_TOLERANCE);
 }

@@ -76,7 +76,8 @@ const drawnOf = (page: Page): Promise<Drawn> =>
         ':not(.de-document-viewer) > .de-document-editor__content .pm-page',
       ),
     ].map((each) => {
-      const copy = each.cloneNode(true) as Element;
+      const copy = each.cloneNode(true);
+      if (!(copy instanceof Element)) throw new TypeError('A copy of an element is an element.');
       for (const widget of copy.querySelectorAll('.ProseMirror-widget, .de-presence-caret'))
         widget.remove();
       return (copy.textContent ?? '').replaceAll(' ', ' ');

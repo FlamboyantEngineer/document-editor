@@ -14,12 +14,14 @@ const words =
 const kerning = ['AVA', 'SPA', 'URL', 'XML', 'TXT', 'IT', 'TOY', 'KEY', 'ZIP', 'HTTP'];
 
 export type Mark = { type: string; attrs?: Record<string, string> };
-export const styles: Record<string, readonly Mark[]> = {
-  bold: [{ type: 'bold' }],
-  italic: [{ type: 'italic' }],
-  code: [{ type: 'code' }],
-  link: [{ type: 'link', attrs: { href: 'https://example.com/' } }],
-};
+export const styles = new Map<string, Mark[]>(
+  Object.entries({
+    bold: [{ type: 'bold' }],
+    italic: [{ type: 'italic' }],
+    code: [{ type: 'code' }],
+    link: [{ type: 'link', attrs: { href: 'https://example.com/' } }],
+  }),
+);
 
 export interface Kind {
   /** Styles drawn from for styled words; none for plain text. */
@@ -30,15 +32,17 @@ export interface Kind {
   readonly kerning: number;
 }
 
-export const kinds: Record<string, Kind> = {
-  plain: { styles: [], rate: 0, kerning: 0 },
-  kerning: { styles: [], rate: 0, kerning: 0.1 },
-  bold: { styles: ['bold'], rate: 0.25, kerning: 0 },
-  italic: { styles: ['italic'], rate: 0.25, kerning: 0 },
-  code: { styles: ['code'], rate: 0.25, kerning: 0 },
-  link: { styles: ['link'], rate: 0.25, kerning: 0 },
-  mixed: { styles: ['bold', 'italic', 'code', 'link'], rate: 0.6, kerning: 0.1 },
-};
+export const kinds = new Map<string, Kind>(
+  Object.entries({
+    plain: { styles: [], rate: 0, kerning: 0 },
+    kerning: { styles: [], rate: 0, kerning: 0.1 },
+    bold: { styles: ['bold'], rate: 0.25, kerning: 0 },
+    italic: { styles: ['italic'], rate: 0.25, kerning: 0 },
+    code: { styles: ['code'], rate: 0.25, kerning: 0 },
+    link: { styles: ['link'], rate: 0.25, kerning: 0 },
+    mixed: { styles: ['bold', 'italic', 'code', 'link'], rate: 0.6, kerning: 0.1 },
+  }),
+);
 
 function random(seed: number) {
   let state = seed >>> 0;
@@ -48,7 +52,7 @@ function random(seed: number) {
   };
 }
 
-export type Run = { type: 'text'; text: string; marks?: readonly Mark[] };
+export type Run = { type: 'text'; text: string; marks?: Mark[] };
 
 function paragraph(next: () => number, kind: Kind, id: string) {
   const count = 30 + Math.floor(next() * 50);
@@ -67,7 +71,7 @@ function paragraph(next: () => number, kind: Kind, id: string) {
     else {
       if (last && previous === null) last.text += gap;
       else if (gap) runs.push({ type: 'text', text: gap });
-      runs.push({ type: 'text', text: word, marks: styles[style] });
+      runs.push({ type: 'text', text: word, marks: styles.get(style) });
     }
     previous = style;
   }
@@ -79,7 +83,7 @@ function document(seed: number, kind: Kind, paragraphs: number): DocumentFile {
   const content = Array.from({ length: paragraphs }, (_, index) =>
     paragraph(next, kind, `p-${String(seed)}-${String(index)}`),
   );
-  return { formatVersion: 1, sections: [{ name: null, content }] } as unknown as DocumentFile;
+  return { formatVersion: 1, sections: [{ name: null, content }] };
 }
 
 export const seeds = [11, 23, 37, 51];

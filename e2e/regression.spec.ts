@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
 import type { RegressionDocumentName } from '../labs/src/regression/regression-documents.js';
+import type { HeadingRead, PageRead } from '../labs/src/regression/regression-pages.js';
 import type { FragmentEdge, RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
 import type { DocumentFile, StoredNode } from '../src/model/index.js';
+import type { JsonValue } from '../src/utils/value-guards.js';
 import { openScale, SIZE } from './budgets.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
@@ -41,225 +43,7 @@ const settle = (page: Page) =>
 // ---------------------------------------------------------------------------------------------
 // Reading the pages
 
-/** A heading on a page, its number as the reference stylesheet draws it before its text. */
-interface HeadingRead {
-  readonly level: number;
-  readonly label: string;
-  readonly text: string;
-}
-
-/** A block at the top level of a page's content. */
-interface BlockRead {
-  readonly tag: string;
-  readonly id: string | null;
-  readonly part: number | null;
-  /** How many lines the block's fragment shows on the page, for a paragraph. */
-  readonly lines: number;
-}
-
-/** A page as the reader sees it. */
-interface PageRead {
-  readonly section: string | null;
-  readonly width: number;
-  readonly height: number;
-  /** Whether the page's content runs past its bottom. */
-  readonly overflows: boolean;
-  readonly blocks: readonly BlockRead[];
-  readonly headings: readonly HeadingRead[];
-  /** The numbers of each ordered list fragment's items, as the stylesheet's counters draw them. */
-  readonly lists: readonly { id: string | null; part: number; numbers: number[] }[];
-  readonly tables: readonly {
-    id: string | null;
-    part: number;
-    headerRows: number;
-    bodyRows: string[];
-    caption: string | null;
-    /** Whether the stylesheet shows the caption on this part. */
-    captionShown: boolean;
-  }[];
-  readonly code: readonly { id: string | null; part: number; lineStart: number; lines: string[] }[];
-  /** The footnote marks in the page's text and its footnote entries, with their numbers. */
-  readonly footnoteMarks: readonly { id: string; number: string }[];
-  readonly footnoteEntries: readonly { id: string; number: string }[];
-  readonly header: string;
-  readonly footer: string;
-}
-
-// Reads every page of the document editor. It runs in the page, so it holds everything it uses.
-// Counters are followed in document order without nested scopes, which is how the reference
-// stylesheet uses them; an ordered list's own counter is followed inside the list.
-function readPages(): PageRead[] {
-  const counters = new Map<string, number>();
-  const pairs = (value: string, initial: number) => {
-    const out: [string, number][] = [];
-    const words = value === 'none' ? [] : value.trim().split(/\s+/);
-    for (let index = 0; index < words.length; index += 1) {
-      const name = words[index] ?? '';
-      const next = Number(words[index + 1]);
-      if (Number.isFinite(next) && words[index + 1] !== undefined && name !== '') {
-        out.push([name, next]);
-        index += 1;
-      } else if (name !== '') out.push([name, initial]);
-    }
-    return out;
-  };
-  const apply = (style: CSSStyleDeclaration, into: Map<string, number>) => {
-    for (const [name, value] of pairs(style.counterReset, 0)) into.set(name, value);
-    for (const [name, value] of pairs(style.counterIncrement, 1))
-      into.set(name, (into.get(name) ?? 0) + value);
-    for (const [name, value] of pairs(style.counterSet, 0)) into.set(name, value);
-  };
-  const roman = (value: number) => {
-    const numerals: [number, string][] = [
-      [1000, 'm'],
-      [900, 'cm'],
-      [500, 'd'],
-      [400, 'cd'],
-      [100, 'c'],
-      [90, 'xc'],
-      [50, 'l'],
-      [40, 'xl'],
-      [10, 'x'],
-      [9, 'ix'],
-      [5, 'v'],
-      [4, 'iv'],
-      [1, 'i'],
-    ];
-    let rest = value;
-    let out = '';
-    for (const [amount, numeral] of numerals) {
-      while (rest >= amount) {
-        out += numeral;
-        rest -= amount;
-      }
-    }
-    return out;
-  };
-  const alpha = (value: number) => {
-    let rest = value;
-    let out = '';
-    while (rest > 0) {
-      rest -= 1;
-      out = String.fromCharCode(97 + (rest % 26)) + out;
-      rest = Math.floor(rest / 26);
-    }
-    return out;
-  };
-  const formatted = (value: number, style: string) => {
-    // The reference stylesheet names its own counter styles after the built-in ones (`de-lower-roman`).
-    if (style.endsWith('lower-roman')) return roman(value);
-    if (style.endsWith('upper-roman')) return roman(value).toUpperCase();
-    if (/lower-(alpha|latin)$/.test(style)) return alpha(value);
-    if (/upper-(alpha|latin)$/.test(style)) return alpha(value).toUpperCase();
-    return String(value);
-  };
-  const label = (content: string) => {
-    if (content === 'none' || content === 'normal') return '';
-    const tokens = content.matchAll(
-      /"((?:[^"\\]|\\.)*)"|counter\(\s*([\w-]+)\s*(?:,\s*([\w-]+)\s*)?\)/g,
-    );
-    return [...tokens]
-      .map(([, text, name, style]) =>
-        name ? formatted(counters.get(name) ?? 0, style ?? 'decimal') : (text ?? ''),
-      )
-      .join('');
-  };
-  const content = document.querySelector('.de-document-editor__content');
-  const headings = new Map<Element, string>();
-  for (const element of content?.querySelectorAll('*') ?? []) {
-    apply(getComputedStyle(element), counters);
-    if (/^H[1-6]$/.test(element.tagName)) {
-      apply(getComputedStyle(element, '::before'), counters);
-      headings.set(element, label(getComputedStyle(element, '::before').content));
-    }
-  }
-  const part = (element: Element) => Number(element.getAttribute('data-split-part-index') ?? 0);
-  const listNumbers = (list: Element) => {
-    const own = new Map<string, number>();
-    apply(getComputedStyle(list), own);
-    return [...list.children].map((item) => {
-      apply(getComputedStyle(item), own);
-      return own.get('ordered-list') ?? 0;
-    });
-  };
-  const isHeaderRow = (row: Element) =>
-    row.children.length > 0 && [...row.children].every((cell) => cell.tagName === 'TH');
-  const text = (element: Element | null) => element?.textContent?.trim() ?? '';
-  return [...(content?.querySelectorAll('.pm-page') ?? [])].map((page) => {
-    const body = page.querySelector<HTMLElement>('.pm-page-content');
-    const box = page.getBoundingClientRect();
-    return {
-      section: page.closest('.pm-section')?.getAttribute('data-section-name') ?? null,
-      width: Math.round(box.width),
-      height: Math.round(box.height),
-      overflows: body ? body.scrollHeight > body.clientHeight + 1 : false,
-      blocks: [...(body?.children ?? [])].map((block) => {
-        const lineHeight = Number.parseFloat(getComputedStyle(block).lineHeight);
-        return {
-          tag: block.tagName.toLowerCase(),
-          id: block.getAttribute('data-id'),
-          part: block.hasAttribute('data-split-part-index') ? part(block) : null,
-          lines:
-            block.tagName === 'P' && lineHeight > 0
-              ? Math.round(block.getBoundingClientRect().height / lineHeight)
-              : 0,
-        };
-      }),
-      headings: [...(body?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].map((heading) => ({
-        level: Number(heading.tagName.slice(1)),
-        label: headings.get(heading) ?? '',
-        text: text(heading),
-      })),
-      lists: [...(body?.querySelectorAll(':scope > ol') ?? [])].map((list) => ({
-        id: list.getAttribute('data-id'),
-        part: part(list),
-        numbers: listNumbers(list),
-      })),
-      tables: [...(body?.querySelectorAll(':scope > .doc-table-figure > table') ?? [])].map(
-        (table) => {
-          const rows = [...table.querySelectorAll(':scope > tbody > tr, :scope > thead > tr')];
-          // The caption before the table, a later part's showing the caption's text it repeats.
-          const line = table.parentElement?.querySelector(':scope > .doc-caption-line') ?? null;
-          const repeated = line?.querySelector('[data-continued-text]') ?? null;
-          return {
-            id: table.getAttribute('data-id'),
-            part: part(table),
-            headerRows: rows.filter(isHeaderRow).length,
-            bodyRows: rows
-              .filter((row) => !isHeaderRow(row))
-              .map((row) => row.getAttribute('data-id') ?? ''),
-            caption: repeated
-              ? repeated.getAttribute('data-continued-text')
-              : line
-                ? text(line)
-                : null,
-            captionShown: line !== null && getComputedStyle(line).display !== 'none',
-          };
-        },
-      ),
-      code: [...(body?.querySelectorAll('pre') ?? [])].map((code) => ({
-        id: code.getAttribute('data-id'),
-        part: part(code),
-        lineStart: Number(code.getAttribute('data-code-line-start') ?? 1),
-        lines: (code.querySelector('code')?.textContent ?? code.textContent ?? '').split('\n'),
-      })),
-      footnoteMarks: [...(body?.querySelectorAll('sup[data-footnote-id]') ?? [])].map((mark) => ({
-        id: mark.getAttribute('data-footnote-id') ?? '',
-        number: text(mark),
-      })),
-      footnoteEntries: [...page.querySelectorAll('.pm-footnote-entry[data-footnote-id]')].map(
-        (entry) => ({
-          id: entry.getAttribute('data-footnote-id') ?? '',
-          number: text(entry.querySelector('.pm-footnote-entry-number')),
-        }),
-      ),
-      header: text(page.querySelector('.pm-page-header')),
-      footer: text(page.querySelector('.pm-page-footer')),
-    };
-  });
-}
-
-const pagesOf = (page: Page) => page.evaluate(readPages);
+const pagesOf = (page: Page) => page.evaluate(() => window.regressionLab.pages());
 
 /** A number in lower-case Roman numerals, up to 89. */
 function roman(value: number): string {
@@ -292,17 +76,19 @@ function expectPagesHoldContent(pages: readonly PageRead[]) {
 // ---------------------------------------------------------------------------------------------
 // Reading the stored document
 
-const storedOf = (page: Page) =>
-  page.evaluate(() => window.regressionLab.stored()) as Promise<DocumentFile>;
-
-// The stored document without element ids, which a new element takes at random.
-function withoutIds(file: DocumentFile): unknown {
-  return JSON.parse(
-    JSON.stringify(file, (key, value: unknown) =>
-      key === 'id' || key === 'elementId' ? undefined : value,
-    ),
-  );
+async function storedOf(page: Page): Promise<DocumentFile> {
+  const file = await page.evaluate(() => window.regressionLab.stored());
+  if (file === null) throw new Error('The regression lab shows no editor.');
+  return file;
 }
+
+// The stored document as JSON without element ids, which a new element takes at random.
+const withoutIds = (file: DocumentFile): string =>
+  JSON.stringify(
+    file,
+    (key, value: JsonValue) => (key === 'id' || key === 'elementId' ? undefined : value),
+    2,
+  );
 
 function storedNodes(file: DocumentFile, type: string): StoredNode[] {
   const found: StoredNode[] = [];
@@ -540,7 +326,7 @@ const read = () =>
     (paragraph) => getComputedStyle(paragraph).color,
   );
 
-const cell = (value: string, attrs: Record<string, unknown> = {}) => ({
+const cell = (value: string, attrs: StoredNode['attrs'] = {}) => ({
   type: 'tableCell',
   attrs,
   content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
@@ -551,7 +337,7 @@ test.describe('cell colours', () => {
     page,
   }) => {
     await openDocument(page, 'minimal-paragraph');
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       sections: [
         {
@@ -569,7 +355,7 @@ test.describe('cell colours', () => {
           ],
         },
       ],
-    } as unknown as DocumentFile;
+    };
     await page.evaluate((stored) => window.regressionLab.load(stored), file);
     await waitForLab(page);
     await settle(page);
@@ -593,6 +379,25 @@ const paragraph = (text: string) => ({
   content: [{ type: 'text', text }],
 });
 
+// Where the figure's page ends its content, and where the figure, its image and caption and
+// the page's footer end, from the page's top.
+const readTallFigure = () => {
+  const figure = document.querySelector('.pm-page-content figure');
+  const sheet = figure?.closest('.pm-page');
+  if (!figure || !sheet) return null;
+  const top = sheet.getBoundingClientRect().top;
+  const bottom = (element: Element | null | undefined) =>
+    element ? element.getBoundingClientRect().bottom - top : 0;
+  const style = getComputedStyle(sheet);
+  return {
+    contentEnd: sheet.getBoundingClientRect().height - Number.parseFloat(style.paddingBottom),
+    figure: bottom(figure),
+    image: figure.querySelector('.doc-figure-image')?.getBoundingClientRect().height ?? 0,
+    caption: bottom(figure.querySelector('.doc-figure-caption-slot')),
+    footer: bottom(sheet.querySelector('.pm-page-footer')),
+  };
+};
+
 test.describe('figures taller than the page', () => {
   test('DOCE-PAGINATION-10.4 draws a figure taller than the page within its page, caption and footer included, on the pages and in both prints', async ({
     page,
@@ -600,7 +405,7 @@ test.describe('figures taller than the page', () => {
     await openDocument(page, 'minimal-paragraph');
     const pixel =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       sections: [
         {
@@ -615,29 +420,11 @@ test.describe('figures taller than the page', () => {
           ],
         },
       ],
-    } as unknown as DocumentFile;
+    };
     await page.evaluate((stored) => window.regressionLab.load(stored), file);
     await waitForLab(page);
     await settle(page);
-    // Where the figure's page ends its content, and where the figure, its image and caption and
-    // the page's footer end, from the page's top.
-    const read = () => {
-      const figure = document.querySelector('.pm-page-content figure');
-      const sheet = figure?.closest('.pm-page');
-      if (!figure || !sheet) return null;
-      const top = sheet.getBoundingClientRect().top;
-      const bottom = (element: Element | null | undefined) =>
-        element ? element.getBoundingClientRect().bottom - top : 0;
-      const style = getComputedStyle(sheet);
-      return {
-        contentEnd: sheet.getBoundingClientRect().height - Number.parseFloat(style.paddingBottom),
-        figure: bottom(figure),
-        image: figure.querySelector('.doc-figure-image')?.getBoundingClientRect().height ?? 0,
-        caption: bottom(figure.querySelector('.doc-figure-caption-slot')),
-        footer: bottom(sheet.querySelector('.pm-page-footer')),
-      };
-    };
-    const drawn = await page.evaluate(read);
+    const drawn = await page.evaluate(readTallFigure);
     expect(drawn).not.toBeNull();
     if (!drawn) return;
     expect(drawn.image).toBeGreaterThan(100);
@@ -658,7 +445,7 @@ test.describe('figures taller than the page', () => {
       const printed = await page.context().newPage();
       await printed.setContent(html);
       await printed.emulateMedia({ media: 'print' });
-      const shown = await printed.evaluate(read);
+      const shown = await printed.evaluate(readTallFigure);
       expect(shown?.image).toBeCloseTo(drawn.image, 1);
       expect(shown?.caption).toBeLessThanOrEqual((shown?.contentEnd ?? 0) + 0.5);
       expect(shown?.footer).toBeLessThanOrEqual((shown?.contentEnd ?? 0) + 0.5);
@@ -673,7 +460,7 @@ test.describe('unserved characters', () => {
   }) => {
     await openDocument(page, 'minimal-paragraph');
     expect(await page.evaluate(() => window.regressionLab.unserved())).toEqual([]);
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       sections: [
         {
@@ -682,7 +469,7 @@ test.describe('unserved characters', () => {
           ],
         },
       ],
-    } as unknown as DocumentFile;
+    };
     await page.evaluate((stored) => window.regressionLab.load(stored), file);
     await waitForLab(page);
     await settle(page);
@@ -696,8 +483,20 @@ test.describe('unserved characters', () => {
 
 const text = (value: string) => ({ type: 'text', text: value });
 
+// Each nested list's first number, as its own counter starts it, and the long list's parts.
+const readNestedListStarts = () =>
+  [...document.querySelectorAll('ol ol')].map(
+    (list) =>
+      Number(/ordered-list (-?\d+)/u.exec(getComputedStyle(list).counterReset)?.[1] ?? 0) + 1,
+  );
+
+const listItemOf = (value: string, ...nested: StoredNode[]) => ({
+  type: 'listItem',
+  content: [{ type: 'paragraph', content: [text(value)] }, ...nested],
+});
+
 test.describe('list split stress', () => {
-  test('DOCE-LABS-4.3 DOCE-PAGINATION-4.1 splits a long ordered list between items, each item once', async ({
+  test('DOCE-LABS-4.3 DOCE-PAGINATION-4.1 splits a long ordered list between items, each listItemOf once', async ({
     page,
   }) => {
     await openDocument(page, 'long-ordered-list');
@@ -723,12 +522,11 @@ test.describe('list split stress', () => {
     page,
   }) => {
     await openDocument(page, 'minimal-paragraph');
-    const item = (value: string, ...nested: StoredNode[]) => ({
-      type: 'listItem',
-      content: [{ type: 'paragraph', content: [text(value)] }, ...nested],
-    });
-    const nested = { type: 'orderedList', content: [item('nested first'), item('nested second')] };
-    const file = {
+    const nested = {
+      type: 'orderedList',
+      content: [listItemOf('nested first'), listItemOf('nested second')],
+    };
+    const file: DocumentFile = {
       formatVersion: 1,
       sections: [
         {
@@ -736,34 +534,28 @@ test.describe('list split stress', () => {
             {
               type: 'orderedList',
               attrs: { start: 3 },
-              content: [item('three', nested), item('four')],
+              content: [listItemOf('three', nested), listItemOf('four')],
             },
             {
               type: 'orderedList',
               content: Array.from({ length: 70 }, (_, index) =>
                 index === 60
-                  ? item(`item ${String(index + 1)}`, nested)
-                  : item(`item ${String(index + 1)}`),
+                  ? listItemOf(`listItemOf ${String(index + 1)}`, nested)
+                  : listItemOf(`listItemOf ${String(index + 1)}`),
               ),
             },
           ],
         },
       ],
-    } as unknown as DocumentFile;
+    };
     await page.evaluate((stored) => window.regressionLab.load(stored), file);
     await waitForLab(page);
     await settle(page);
-    // Each nested list's first number, as its own counter starts it, and the long list's parts.
-    const read = () =>
-      [...document.querySelectorAll('ol ol')].map(
-        (list) =>
-          Number(/ordered-list (-?\d+)/u.exec(getComputedStyle(list).counterReset)?.[1] ?? 0) + 1,
-      );
     const parts = await page.evaluate(
       () => document.querySelectorAll('.pm-page-content > ol[data-split-part-index]').length,
     );
     expect(parts).toBeGreaterThan(1);
-    expect(await page.evaluate(read)).toEqual([1, 1]);
+    expect(await page.evaluate(readNestedListStarts)).toEqual([1, 1]);
     const html = await page.evaluate(
       (href) => window.regressionLab.snapshot({ stylesheets: [href] }) ?? '',
       new URL('build/reference.css', page.url()).href,
@@ -771,7 +563,7 @@ test.describe('list split stress', () => {
     const printed = await page.context().newPage();
     await printed.setContent(html);
     await printed.emulateMedia({ media: 'print' });
-    expect(await printed.evaluate(read)).toEqual([1, 1]);
+    expect(await printed.evaluate(readNestedListStarts)).toEqual([1, 1]);
     await printed.close();
   });
 
@@ -780,15 +572,17 @@ test.describe('list split stress', () => {
     'oversized-blocks',
     'list-split-stress',
   ] as const) {
-    test(`DOCE-LABS-4.3 DOCE-PAGINATION-4.2 splits the lists of ${name} and shows every item`, async ({
+    test(`DOCE-LABS-4.3 DOCE-PAGINATION-4.2 splits the lists of ${name} and shows every listItemOf`, async ({
       page,
     }) => {
       await openDocument(page, name);
       expectPagesHoldContent(await pagesOf(page));
-      const stored = storedNodes(await storedOf(page), 'listItem').map((item) => item.attrs?.id);
+      const stored = storedNodes(await storedOf(page), 'listItem').map(
+        (listItemOf) => listItemOf.attrs?.id,
+      );
       const shown = await page
         .locator('.de-document-editor__content li[data-id]')
-        .evaluateAll((all) => all.map((item) => item.getAttribute('data-id')));
+        .evaluateAll((all) => all.map((listItemOf) => listItemOf.getAttribute('data-id')));
       expect(new Set(shown)).toEqual(new Set(stored));
       expect(
         await page.locator('.de-document-editor__content li[data-split-part-index]').count(),
@@ -796,7 +590,7 @@ test.describe('list split stress', () => {
     });
   }
 
-  test('DOCE-LABS-4.3 DOCE-PAGINATION-4.3 draws no empty line where a split item continues', async ({
+  test('DOCE-LABS-4.3 DOCE-PAGINATION-4.3 draws no empty line where a split listItemOf continues', async ({
     page,
   }) => {
     await openDocument(page, 'long-bullet-list-with-nesting');
@@ -823,9 +617,9 @@ function readListPages() {
       Number.parseFloat(style.borderBottomWidth);
     const body = page.querySelector('.pm-page-content');
     const reach = Math.max(
-      ...[...page.children, body?.lastElementChild ?? page]
-        .filter((each) => each.getClientRects().length > 0)
-        .map((each) => each.getBoundingClientRect().bottom),
+      ...[...page.children, body?.lastElementChild ?? page].flatMap((each) =>
+        each.getClientRects().length > 0 ? [each.getBoundingClientRect().bottom] : [],
+      ),
     );
     const lists = [...(body?.querySelectorAll(':scope > :is(ol, ul)') ?? [])].map((list) => {
       const items = [...list.children];
@@ -887,7 +681,8 @@ test.describe('short lists at scale', () => {
     await item.scrollIntoViewIfNeeded();
     const before = (await item.textContent()) ?? '';
     const end = await item.evaluate((paragraph) => {
-      const text = paragraph.lastChild as Text;
+      const text = paragraph.lastChild;
+      if (!(text instanceof Text)) throw new Error('The item ends with no text.');
       const range = document.createRange();
       range.setStart(text, text.length - 1);
       range.setEnd(text, text.length);
@@ -1134,7 +929,9 @@ test.describe('code block stress', () => {
     const pages = await pagesOf(page);
     expectPagesHoldContent(pages);
     // The pages each linked block shows on, by the order the document stores them in.
-    const linked = storedNodes(await storedOf(page), 'linkedCode').map((node) => node.attrs?.id);
+    const linked = storedNodes(await storedOf(page), 'linkedCode').map((node) =>
+      String(node.attrs?.id),
+    );
     const shownOn = await page
       .locator('.de-document-editor__content .pm-page')
       .evaluateAll((all) =>
@@ -1144,7 +941,7 @@ test.describe('code block stress', () => {
           ),
         ),
       );
-    const pageCountOf = (id: unknown) => shownOn.filter((ids) => ids.includes(String(id))).length;
+    const pageCountOf = (id: string) => shownOn.filter((ids) => ids.includes(id)).length;
     // One page; the whole file, the range from line 120 and the block after prose split.
     expect(linked.map(pageCountOf).map((count) => count > 1)).toEqual([false, true, true, true]);
     // The block after prose starts on a page that holds other content before it.
@@ -1337,7 +1134,8 @@ test.describe('footnote stress', () => {
           const [header, content, footnotes, footer] = ['header', 'content', 'footnotes', 'footer']
             .map(box)
             .map((element) => (element ? element.getBoundingClientRect() : null));
-          const style = box('content') ? getComputedStyle(box('content') as Element) : null;
+          const contentBox = box('content');
+          const style = contentBox ? getComputedStyle(contentBox) : null;
           const shown = footnotes && footnotes.height > 0 ? footnotes : null;
           return {
             headerToContent: (content?.top ?? 0) - (header?.bottom ?? 0),
@@ -1444,7 +1242,11 @@ const numbered = (
 
 test.describe('mixed geometry', () => {
   // A5 portrait, US Legal portrait and A4 landscape at 96 pixels to the inch.
-  const SIZES = { cover: [559, 794], body: [816, 1344], appendix: [1123, 794] } as const;
+  const SIZES = new Map<string | null, readonly [number, number]>([
+    ['cover', [559, 794]],
+    ['body', [816, 1344]],
+    ['appendix', [1123, 794]],
+  ]);
 
   test('DOCE-LABS-4.10 lays each section out on pages of its own size, in order', async ({
     page,
@@ -1455,7 +1257,7 @@ test.describe('mixed geometry', () => {
     const sections = pages.map(({ section }) => section);
     expect([...new Set(sections)]).toEqual(['cover', 'body', 'appendix']);
     for (const each of pages) {
-      expect([each.width, each.height]).toEqual(SIZES[each.section as keyof typeof SIZES]);
+      expect([each.width, each.height]).toEqual(SIZES.get(each.section));
     }
   });
 
@@ -1586,14 +1388,14 @@ test.describe('mixed geometry', () => {
             ...document.querySelectorAll(
               '.de-document-editor__content .de-contents[data-contents-type]',
             ),
-          ]
-            .map((list) => [
-              list.getAttribute('data-contents-type'),
-              [...list.querySelectorAll('.de-contents__entry .de-contents__number')].map(
-                (number) => number.textContent,
-              ),
-            ])
-            .filter(([, entries]) => (entries?.length ?? 0) > 0),
+          ].flatMap((list): [string, (string | null)[]][] => {
+            const entries = [
+              ...list.querySelectorAll('.de-contents__entry .de-contents__number'),
+            ].map((number) => number.textContent);
+            return entries.length > 0
+              ? [[list.getAttribute('data-contents-type') ?? '', entries]]
+              : [];
+          }),
         ),
       );
     };
@@ -1710,7 +1512,9 @@ test.describe('mixed geometry', () => {
           // Where the caption's text is drawn in the figure, which spans the content width: the
           // room left of it, which holds its label too, and right of it.
           const text = document.createRange();
-          text.selectNodeContents(figure.querySelector('.doc-caption-text') as Element);
+          const caption = figure.querySelector('.doc-caption-text');
+          if (!caption) throw new Error('The figure shows no caption text.');
+          text.selectNodeContents(caption);
           const shown = text.getBoundingClientRect();
           const box = figure.getBoundingClientRect();
           return {
@@ -1748,34 +1552,34 @@ test.describe('mixed geometry', () => {
   });
 });
 
+const columnOf = (side: string): StoredNode => ({
+  type: 'column',
+  content: Array.from({ length: 52 }, (_, index) => ({
+    type: 'paragraph',
+    content: [{ type: 'text', text: `${side} column paragraph ${String(index + 1)}.` }],
+  })),
+});
+
 test('DOCE-PAGINATION-1.8 selects, edits and undoes in both columns on a continuation page', async ({
   page,
 }) => {
   await openDocument(page, 'minimal-paragraph');
-  await page.evaluate(() => {
-    const column = (side: string) => ({
-      type: 'column',
-      content: Array.from({ length: 52 }, (_, index) => ({
-        type: 'paragraph',
-        content: [{ type: 'text', text: `${side} column paragraph ${String(index + 1)}.` }],
-      })),
-    });
-    window.regressionLab.load({
-      formatVersion: 1,
-      sections: [
-        {
-          name: null,
-          content: [
-            {
-              type: 'columns',
-              attrs: { preset: 'halves' },
-              content: [column('Left'), column('Right')],
-            },
-          ],
-        },
-      ],
-    });
-  });
+  const file: DocumentFile = {
+    formatVersion: 1,
+    sections: [
+      {
+        name: null,
+        content: [
+          {
+            type: 'columns',
+            attrs: { preset: 'halves' },
+            content: [columnOf('Left'), columnOf('Right')],
+          },
+        ],
+      },
+    ],
+  };
+  await page.evaluate((stored) => window.regressionLab.load(stored), file);
   const continuation = page.locator(
     '.de-document-editor__content .doc-layout-section[data-split-part-index="1"]',
   );

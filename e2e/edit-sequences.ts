@@ -1,5 +1,7 @@
 import type { CDPSession, Page } from '@playwright/test';
 import type { PageTextLines } from '../src/pagination/index.js';
+import type { JsonValue } from '../src/utils/value-guards.js';
+import { isJsonArray, isJsonRecord, type JsonRecord, parseJson } from '../test/json.js';
 import { blocksToRead, type PagesIn, readDrawnLines, readDrawnPages } from './drawn-lines.js';
 
 // Seeded edit sequences for the checks that edited pages equal a fresh layout (specs/LABS.md
@@ -18,8 +20,11 @@ export function random(seed: number) {
 }
 
 export type Next = () => number;
-export const pick = <T>(next: Next, list: readonly T[]): T =>
-  list[Math.floor(next() * list.length)] as T;
+export function pick<T>(next: Next, list: readonly T[]): T {
+  const picked = list[Math.floor(next() * list.length)];
+  if (picked === undefined) throw new RangeError('Nothing to pick from an empty list.');
+  return picked;
+}
 export const between = (next: Next, low: number, high: number) =>
   low + Math.floor(next() * (high - low + 1));
 
@@ -61,23 +66,39 @@ export async function lineMismatches(
 const COLUMN_NAMES = /\.attrs\.columns?$/u;
 
 /** The first places two values differ, as paths, leaving out tables' column names. */
-export function differences(a: unknown, b: unknown, path = '', found: string[] = []): string[] {
+export function differences<V>(a: V, b: V, path = ''): string[] {
+  return jsonDifferences(asJson(a), asJson(b), path, []);
+}
+
+// A value read from a page, as the JSON it came as.
+function asJson<V>(value: V): JsonValue | undefined {
+  const text: string | undefined = JSON.stringify(value);
+  return text === undefined ? undefined : parseJson(text);
+}
+
+const childAt = (value: JsonRecord | readonly JsonValue[], key: string): JsonValue | undefined =>
+  isJsonArray(value) ? value[Number(key)] : value[key];
+
+function jsonDifferences(
+  a: JsonValue | undefined,
+  b: JsonValue | undefined,
+  path: string,
+  found: string[],
+): string[] {
   if (found.length >= 6) return found;
   if (Object.is(a, b) || COLUMN_NAMES.test(path)) return found;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+  const walkedA = isJsonRecord(a) || isJsonArray(a) ? a : null;
+  const walkedB = isJsonRecord(b) || isJsonArray(b) ? b : null;
+  if (!walkedA || !walkedB) {
     found.push(
       `${path || '.'}: ${JSON.stringify(a)?.slice(0, 160)} != ${JSON.stringify(b)?.slice(0, 160)}`,
     );
     return found;
   }
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const key of keys)
-    differences(
-      (a as Record<string, unknown>)[key],
-      (b as Record<string, unknown>)[key],
-      `${path}.${key}`,
-      found,
-    );
+  const keys = new Set([...Object.keys(walkedA), ...Object.keys(walkedB)]);
+  for (const key of keys) {
+    jsonDifferences(childAt(walkedA, key), childAt(walkedB, key), `${path}.${key}`, found);
+  }
   return found;
 }
 
@@ -397,5 +418,7 @@ export function drawStep(next: Next, steps = STEPS): Step {
     at -= weight;
     if (at < 0) return make(next);
   }
-  return (steps[0] as (typeof steps)[number])[1](next);
+  const [first] = steps;
+  if (!first) throw new RangeError('No steps to draw from.');
+  return first[1](next);
 }

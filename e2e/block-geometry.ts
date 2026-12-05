@@ -31,24 +31,27 @@ export interface GeometryMismatch {
   readonly brokenImage?: boolean;
 }
 
+/**
+ * How far a drawn length may differ from its plan: half a pixel, and one layout unit (1/64 px) for
+ * every 20 px, as Chromium rounds each line box to layout units; lengths are reported to hundredths.
+ */
+export const GEOMETRY_TOLERANCE = { slack: 0.5, pixelsPerUnit: 1280, hundredths: 100 } as const;
+
 /** The pages' geometry against their plan, in the order drawn. It runs in the page. */
 export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
-  return page.evaluate(() => {
-    // How far a drawn length may differ from its plan: half a pixel, and one layout unit (1/64 px)
-    // for every 20 px, as Chromium rounds each line box to layout units.
-    const allowed = (length: number) => 0.5 + Math.abs(length) / 1280;
-    const round = (value: number) => Math.round(value * 100) / 100;
-    const length = (value: string) => Number.parseFloat(value) || 0;
+  return page.evaluate(({ slack, pixelsPerUnit, hundredths }) => {
+    const allowed = (length: number) => slack + Math.abs(length) / pixelsPerUnit;
+    const round = (value: number) => Math.round(value * hundredths) / hundredths;
     // The margin a block draws below it, its last children's passed through as the browser
     // collapses them: through a block box with no padding or border at its end that is no flow root.
     const endMargin = (element: Element): number => {
       const style = getComputedStyle(element);
-      const own = length(style.marginBlockEnd);
+      const own = Number.parseFloat(style.marginBlockEnd) || 0;
       const open =
         ['block', 'list-item'].includes(style.display) &&
         style.overflowY === 'visible' &&
-        length(style.paddingBlockEnd) === 0 &&
-        length(style.borderBlockEndWidth) === 0;
+        (Number.parseFloat(style.paddingBlockEnd) || 0) === 0 &&
+        (Number.parseFloat(style.borderBlockEndWidth) || 0) === 0;
       const last = [...element.children]
         .reverse()
         .find((child) => getComputedStyle(child).display !== 'none');
@@ -128,7 +131,7 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
         });
     });
     return found;
-  });
+  }, GEOMETRY_TOLERANCE);
 }
 
 /** The pages whose content the browser drew past their room, by index. */

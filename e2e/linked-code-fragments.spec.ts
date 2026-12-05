@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
-import type { DocumentFile, StoredNode } from '../src/model/index.js';
+import type { StoredNode } from '../src/model/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
 // Split linked and authored code in the regression lab's `code-block-stress` document: the
@@ -32,7 +32,8 @@ const settle = (page: Page) =>
 
 // The stored blocks of the document's sections, in order.
 async function storedBlocks(page: Page): Promise<StoredNode[]> {
-  const file = (await page.evaluate(() => window.regressionLab.stored())) as DocumentFile;
+  const file = await page.evaluate(() => window.regressionLab.stored());
+  if (!file) throw new Error('The regression lab shows no editor.');
   return file.sections.flatMap((section) => section.content ?? []);
 }
 
@@ -44,7 +45,8 @@ const fragment = (page: Page, id: string, part: number) =>
 // A fragment's markup and box, without what selecting it adds.
 const shape = (locator: Locator) =>
   locator.evaluate((element) => {
-    const copy = element.cloneNode(true) as Element;
+    const copy = element.cloneNode(true);
+    if (!(copy instanceof Element)) throw new TypeError('A copy of an element is an element.');
     copy.classList.remove('ProseMirror-selectednode');
     copy.removeAttribute('draggable');
     const { x, y, width, height } = element.getBoundingClientRect();
@@ -201,7 +203,8 @@ test.describe('split authored code', () => {
     const end = await middle.evaluate((element) => {
       const code = element.querySelector('code');
       const walker = document.createTreeWalker(code ?? element, NodeFilter.SHOW_TEXT);
-      const text = walker.nextNode() as Text;
+      const text = walker.nextNode();
+      if (!(text instanceof Text)) throw new Error('The code shows no text.');
       const range = document.createRange();
       range.setStart(text, 4);
       range.setEnd(text, 5);

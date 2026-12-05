@@ -14,6 +14,8 @@ import type {
   TemplateSetting,
   TemplateSettingSection,
 } from '../src/components/template-editor/template-settings.js';
+import type { JsonValue } from '../src/utils/value-guards.js';
+import { isJsonArray, isJsonRecord, type JsonRecord, jsonRecordAt } from '../test/json.js';
 
 type FieldKind =
   'text' | 'points' | 'number' | 'color' | 'combobox' | 'check' | 'toggle' | 'segment' | 'select';
@@ -25,7 +27,7 @@ export interface SettingStep {
   readonly card?: string;
   readonly label: string;
   readonly kind: FieldKind;
-  readonly value: unknown;
+  readonly value: SettingValue;
   /** What its section shows first, such as the list type and heading level of the contents. */
   readonly picks?: readonly Pick[];
 }
@@ -36,54 +38,59 @@ export interface Pick {
   readonly option: string;
 }
 
-type Field = Omit<SettingStep, 'path' | 'section' | 'card' | 'value'> & { value: unknown };
+/** The value a setting's field is given: a leaf of the template's JSON. */
+export type SettingValue = string | number | boolean | null;
 
-const TEXT_STYLE_CARDS: Readonly<Record<string, string>> = {
-  title: 'Title',
-  ...Object.fromEntries(
-    [1, 2, 3, 4, 5, 6].map((level) => [`heading${String(level)}`, `Heading ${String(level)}`]),
+type Field = Omit<SettingStep, 'path' | 'section' | 'card'>;
+
+const TEXT_STYLE_CARDS = new Map<string, string>([
+  ['title', 'Title'],
+  ...[1, 2, 3, 4, 5, 6].map(
+    (level) => [`heading${String(level)}`, `Heading ${String(level)}`] as const,
   ),
-  paragraph: 'Paragraph',
-};
+  ['paragraph', 'Paragraph'],
+]);
 
-const ALIGNMENTS: Readonly<Record<string, string>> = {
-  left: 'Left',
-  center: 'Center',
-  right: 'Right',
-  justify: 'Justify',
-};
+const ALIGNMENTS = new Map<string, string>([
+  ['left', 'Left'],
+  ['center', 'Center'],
+  ['right', 'Right'],
+  ['justify', 'Justify'],
+]);
 
-const SIDES: Readonly<Record<string, string>> = {
-  top: 'Top',
-  right: 'Right',
-  bottom: 'Bottom',
-  left: 'Left',
-};
+const SIDES = new Map<string, string>([
+  ['top', 'Top'],
+  ['right', 'Right'],
+  ['bottom', 'Bottom'],
+  ['left', 'Left'],
+]);
 
 // The field of a style's part, by its key below the style.
-function styleField(key: string, value: unknown): Field | null {
-  const fields: Readonly<Record<string, Field>> = {
-    font: { label: 'Font', kind: 'select', value },
-    size: { label: 'Size', kind: 'points', value },
-    weight: { label: 'Bold', kind: 'toggle', value: Number(value) >= 600 },
-    italic: { label: 'Italic', kind: 'toggle', value },
-    underline: { label: 'Underline', kind: 'toggle', value },
-    color: { label: 'Color', kind: 'color', value },
-    alignment: { label: ALIGNMENTS[String(value)] ?? '', kind: 'segment', value },
-    spaceBefore: { label: 'Space before', kind: 'points', value },
-    spaceAfter: { label: 'Space after', kind: 'points', value },
-    lineHeight: { label: 'Line height', kind: 'number', value },
-    indentation: { label: 'Indentation', kind: 'text', value },
-    'numbering.enabled': { label: 'Numbered', kind: 'check', value },
-    'numbering.prefix': { label: 'Before the number', kind: 'text', value },
-    'numbering.format': { label: 'Numbering', kind: 'combobox', value },
-    'numbering.suffix': { label: 'After the number', kind: 'text', value },
-  };
-  return fields[key] ?? null;
+function styleField(key: string, value: SettingValue): Field | null {
+  const fields = new Map<string, Field>(
+    Object.entries({
+      font: { label: 'Font', kind: 'select', value },
+      size: { label: 'Size', kind: 'points', value },
+      weight: { label: 'Bold', kind: 'toggle', value: Number(value) >= 600 },
+      italic: { label: 'Italic', kind: 'toggle', value },
+      underline: { label: 'Underline', kind: 'toggle', value },
+      color: { label: 'Color', kind: 'color', value },
+      alignment: { label: ALIGNMENTS.get(String(value)) ?? '', kind: 'segment', value },
+      spaceBefore: { label: 'Space before', kind: 'points', value },
+      spaceAfter: { label: 'Space after', kind: 'points', value },
+      lineHeight: { label: 'Line height', kind: 'number', value },
+      indentation: { label: 'Indentation', kind: 'text', value },
+      'numbering.enabled': { label: 'Numbered', kind: 'check', value },
+      'numbering.prefix': { label: 'Before the number', kind: 'text', value },
+      'numbering.format': { label: 'Numbering', kind: 'combobox', value },
+      'numbering.suffix': { label: 'After the number', kind: 'text', value },
+    }),
+  );
+  return fields.get(key) ?? null;
 }
 
 // The field of a setting of a kind.
-function settingField(setting: TemplateSetting, value: unknown): Field {
+function settingField(setting: TemplateSetting, value: SettingValue): Field {
   const kind: SettingKind = setting.kind;
   const option = (options: readonly { id: string; label: string }[]) =>
     options.find((each) => each.id === value)?.label ?? String(value);
@@ -115,7 +122,7 @@ function startsWith(path: readonly string[], prefix: readonly string[]): boolean
 function findSetting(
   settings: readonly TemplateSetting[],
   rest: readonly string[],
-  value: unknown,
+  value: SettingValue,
 ): Field | null {
   const key = rest.join('.');
   for (const setting of settings) {
@@ -129,7 +136,7 @@ function findSetting(
     if (at === key) return settingField(setting, value);
     if (setting.kind.type === 'sides' && rest.length === setting.path.length + 1)
       if (key.startsWith(`${at}.`)) {
-        const side = SIDES[rest.at(-1) ?? ''] ?? '';
+        const side = SIDES.get(rest.at(-1) ?? '') ?? '';
         return { label: `${side} ${setting.kind.side}`, kind: 'number', value };
       }
   }
@@ -137,23 +144,27 @@ function findSetting(
 }
 
 // The part of a style's rows that sets a key below the style.
-const PART_OF: Readonly<Record<string, readonly StylePart[]>> = {
-  font: ['font'],
-  size: ['font', 'size'],
-  weight: ['face', 'emphasis'],
-  italic: ['face', 'emphasis'],
-  underline: ['face'],
-  color: ['color'],
-  alignment: ['align', 'justify'],
-  spaceBefore: ['spacing'],
-  spaceAfter: ['spacing'],
-  lineHeight: ['lineHeight'],
-  numbering: ['numbering'],
-};
+const PART_OF = new Map<string, readonly StylePart[]>([
+  ['font', ['font']],
+  ['size', ['font', 'size']],
+  ['weight', ['face', 'emphasis']],
+  ['italic', ['face', 'emphasis']],
+  ['underline', ['face']],
+  ['color', ['color']],
+  ['alignment', ['align', 'justify']],
+  ['spaceBefore', ['spacing']],
+  ['spaceAfter', ['spacing']],
+  ['lineHeight', ['lineHeight']],
+  ['numbering', ['numbering']],
+]);
 
 // The field of a style's part a card has, by its key below the card.
-const cardStyleField = (parts: readonly StylePart[], rest: readonly string[], value: unknown) =>
-  PART_OF[rest[0] ?? '']?.some((part) => parts.includes(part))
+const cardStyleField = (
+  parts: readonly StylePart[],
+  rest: readonly string[],
+  value: SettingValue,
+) =>
+  PART_OF.get(rest[0] ?? '')?.some((part) => parts.includes(part))
     ? styleField(rest.join('.'), value)
     : null;
 
@@ -161,7 +172,7 @@ const cardStyleField = (parts: readonly StylePart[], rest: readonly string[], va
 function sectionStep(
   section: TemplateSettingSection,
   path: readonly string[],
-  value: unknown,
+  value: SettingValue,
 ): SettingStep | null {
   if (!startsWith(path, section.scope)) return null;
   const below = path.slice(section.scope.length);
@@ -179,7 +190,7 @@ function sectionStep(
 }
 
 // The step that sets a contents setting: the list type and heading level picked, then its field.
-function contentsStep(path: readonly string[], value: unknown): SettingStep | null {
+function contentsStep(path: readonly string[], value: SettingValue): SettingStep | null {
   const kind = path[2] === 'kinds' ? (path[3] ?? null) : null;
   const rest = path.slice(kind === null ? 2 : 4);
   const level = rest[0] === 'levels' ? Number(rest[1]) : 0;
@@ -193,10 +204,10 @@ function contentsStep(path: readonly string[], value: unknown): SettingStep | nu
 }
 
 // The step that sets a setting of the template, by its path.
-function stepOf(path: readonly string[], value: unknown): SettingStep | null {
+function stepOf(path: readonly string[], value: SettingValue): SettingStep | null {
   const [top, style, ...rest] = path;
   // The paragraph's numbering has a section of its own.
-  const card = top === 'styles' && style ? TEXT_STYLE_CARDS[style] : undefined;
+  const card = top === 'styles' && style ? TEXT_STYLE_CARDS.get(style) : undefined;
   if (card && !(style === 'paragraph' && rest[0] === 'numbering')) {
     const field = styleField(rest.join('.'), value);
     return field ? { path, section: 'Text styles', card, ...field } : null;
@@ -225,21 +236,23 @@ const NOT_OFFERED = [
 ];
 
 /** A template without the settings the editor offers no field for, as one written in it is. */
-export function offeredOnly(template: unknown, path: readonly string[] = []): unknown {
-  if (template === null || typeof template !== 'object' || Array.isArray(template)) return template;
+export function offeredOnly(template: JsonValue, path: readonly string[] = []): JsonValue {
+  if (!isJsonRecord(template)) return template;
   return Object.fromEntries(
-    Object.entries(template)
-      .filter(([key]) => !NOT_OFFERED.some((rule) => rule.test([...path, key].join('.'))))
-      .map(([key, child]) => [key, offeredOnly(child, [...path, key])]),
+    Object.entries(template).flatMap(([key, child]) =>
+      NOT_OFFERED.some((rule) => rule.test([...path, key].join('.')))
+        ? []
+        : [[key, offeredOnly(child, [...path, key])] as const],
+    ),
   );
 }
 
 /** The steps that set each setting a template holds, below the keys left out. */
-export function settingSteps(template: unknown, leftOut: readonly string[]): SettingStep[] {
+export function settingSteps(template: JsonValue, leftOut: readonly string[]): SettingStep[] {
   const steps: SettingStep[] = [];
-  const walk = (value: unknown, path: string[]) => {
+  const walk = (value: JsonValue, path: string[]) => {
     if (leftOut.includes(path.join('.'))) return;
-    if (value !== null && typeof value === 'object') {
+    if (isJsonRecord(value) || isJsonArray(value)) {
       for (const [key, child] of Object.entries(value)) walk(child, [...path, key]);
       return;
     }
@@ -297,14 +310,14 @@ export async function closeCard(section: Locator, name: string): Promise<void> {
 
 // Presses a field that goes from unset to on, then off, until it shows the value: a checkbox
 // with Space, as its box is drawn over it, a toggle button with a click.
-async function cycle(field: Locator, value: unknown, key?: string) {
+async function cycle(field: Locator, value: SettingValue, key?: string) {
   const press = () => (key ? field.press(key) : field.click());
   await press();
   if (value === false) await press();
 }
 
 // What a field with points is typed as: its number of points.
-const pointsOf = (value: unknown) => {
+const pointsOf = (value: SettingValue) => {
   const match = /^(\d+(?:\.\d+)?)pt$/.exec(String(value));
   if (!match) throw new Error(`Not in points: ${String(value)}`);
   return match[1] ?? '';
@@ -317,24 +330,21 @@ async function typeIn(field: Locator, text: string) {
 }
 
 // An object left empty goes too, as the editor leaves it out.
-const isGone = (entry: unknown) =>
-  entry === '' ||
-  (typeof entry === 'object' &&
-    entry !== null &&
-    !Array.isArray(entry) &&
-    !Object.keys(entry).length);
+const isGone = (entry: JsonValue) =>
+  entry === '' || (isJsonRecord(entry) && Object.keys(entry).length === 0);
 
 /**
  * A template without its empty texts, and the objects they leave empty: an emptied field
  * inherits, so a template written field by field holds none.
  */
-export function withoutEmptyText(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutEmptyText);
-  if (typeof value !== 'object' || value === null) return value;
+export function withoutEmptyText(value: JsonValue): JsonValue {
+  if (isJsonArray(value)) return value.map((each) => withoutEmptyText(each));
+  if (!isJsonRecord(value)) return value;
   return Object.fromEntries(
-    Object.entries(value)
-      .map(([key, entry]) => [key, withoutEmptyText(entry)] as const)
-      .filter(([, entry]) => !isGone(entry)),
+    Object.entries(value).flatMap(([key, entry]) => {
+      const kept = withoutEmptyText(entry);
+      return isGone(kept) ? [] : [[key, kept] as const];
+    }),
   );
 }
 
@@ -409,7 +419,7 @@ export async function setField(scope: Locator, step: SettingStep): Promise<void>
  */
 export async function writeFields(
   settings: Locator,
-  template: Record<string, unknown>,
+  template: JsonRecord,
   leftOut: readonly string[],
 ): Promise<void> {
   const steps = settingSteps(template, [...leftOut, 'name', 'header.content', 'footer.content']);
@@ -419,9 +429,7 @@ export async function writeFields(
   await name.fill(String(template.name));
   await name.press('Enter');
   const styles = sectionOf(settings, 'Custom styles');
-  const custom = Object.keys(
-    (template.styles as { custom?: Record<string, unknown> }).custom ?? {},
-  );
+  const custom = Object.keys(jsonRecordAt(template, 'styles', 'custom'));
   // A style added takes the first free name, `custom_style_1` once the one before is renamed.
   for (const name of custom) {
     await styles.getByRole('button', { name: 'Add a style' }).click();

@@ -1,4 +1,42 @@
+import type { DocumentFile, StoredNode } from '../src/model/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
+
+const text = (value: string): StoredNode => ({ type: 'text', text: value });
+const cell = (id: string, value: string): StoredNode => ({
+  type: 'tableCell',
+  attrs: { id },
+  content: [{ type: 'paragraph', content: [text(value)] }],
+});
+const twoCellTable = (id: string): StoredNode => ({
+  type: 'table',
+  attrs: { id },
+  content: [{ type: 'tableRow', content: [cell(`${id}a`, 'One'), cell(`${id}b`, 'Two')] }],
+});
+const oneCellTable = (id: string): StoredNode => ({
+  type: 'table',
+  attrs: { id },
+  content: [{ type: 'tableRow', content: [cell(`${id.slice(0, 7)}a`, 'One')] }],
+});
+const code = (id: string): StoredNode => ({
+  type: 'codeBlock',
+  attrs: { id },
+  content: [text('run();')],
+});
+const caption = (value: string): StoredNode => ({
+  type: 'caption',
+  content: value ? [text(value)] : [],
+});
+const figure = (id: string, value: string): StoredNode => ({
+  type: 'figure',
+  attrs: {
+    id,
+    src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+    alt: '',
+    width: 1,
+    height: 1,
+  },
+  content: [caption(value)],
+});
 
 test.describe('numbering', () => {
   test('DOCE-NUMBERING-6.4 counts captioned objects on the pages', async ({ lab, page }) => {
@@ -21,39 +59,22 @@ test.describe('numbering', () => {
   }) => {
     await page.goto('regression.html?layout=web');
     await waitForLab(page);
-    await page.evaluate(() => {
-      const text = (value: string) => ({ type: 'text', text: value });
-      const cell = (id: string, value: string) => ({
-        type: 'tableCell',
-        attrs: { id },
-        content: [{ type: 'paragraph', content: [text(value)] }],
-      });
-      const table = (id: string) => ({
-        type: 'table',
-        attrs: { id },
-        content: [{ type: 'tableRow', content: [cell(`${id}a`, 'One'), cell(`${id}b`, 'Two')] }],
-      });
-      const code = (id: string) => ({
-        type: 'codeBlock',
-        attrs: { id },
-        content: [text('run();')],
-      });
-      window.regressionLab.load({
-        formatVersion: 1,
-        sections: [
-          {
-            name: null,
-            content: [
-              { type: 'heading', attrs: { level: 1 }, content: [text('Scope')] },
-              table('t0000001'),
-              code('k0000001'),
-              table('t0000002'),
-              code('k0000002'),
-            ],
-          },
-        ],
-      });
-    });
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            { type: 'heading', attrs: { level: 1 }, content: [text('Scope')] },
+            twoCellTable('t0000001'),
+            code('k0000001'),
+            twoCellTable('t0000002'),
+            code('k0000002'),
+          ],
+        },
+      ],
+    };
+    await page.evaluate((stored) => window.regressionLab.load(stored), file);
     const content = page.locator('.lab-document-editor .de-document-editor__content');
     await expect(content.locator('.doc-code-figure')).toHaveCount(2);
     // Each view may hold the table or the code in an element of its own: each is still counted.
@@ -68,54 +89,21 @@ test.describe('numbering', () => {
   }) => {
     await page.goto('regression.html?layout=web');
     await waitForLab(page);
-    await page.evaluate(() => {
-      const text = (value: string) => ({ type: 'text', text: value });
-      const caption = (value: string) => ({
-        type: 'caption',
-        content: value ? [text(value)] : [],
-      });
-      const figure = (id: string, value: string) => ({
-        type: 'figure',
-        attrs: {
-          id,
-          src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
-          alt: '',
-          width: 1,
-          height: 1,
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            figure('f0000001', ''),
+            figure('f0000002', 'Site map'),
+            oneCellTable('t0000001'),
+            { type: 'codeBlock', attrs: { id: 'k0000001' }, content: [text('run();')] },
+          ],
         },
-        content: [caption(value)],
-      });
-      const table = (id: string) => ({
-        type: 'table',
-        attrs: { id },
-        content: [
-          {
-            type: 'tableRow',
-            content: [
-              {
-                type: 'tableCell',
-                attrs: { id: `${id.slice(0, 7)}a` },
-                content: [{ type: 'paragraph', content: [text('One')] }],
-              },
-            ],
-          },
-        ],
-      });
-      window.regressionLab.load({
-        formatVersion: 1,
-        sections: [
-          {
-            name: null,
-            content: [
-              figure('f0000001', ''),
-              figure('f0000002', 'Site map'),
-              table('t0000001'),
-              { type: 'codeBlock', attrs: { id: 'k0000001' }, content: [text('run();')] },
-            ],
-          },
-        ],
-      });
-    });
+      ],
+    };
+    await page.evaluate((stored) => window.regressionLab.load(stored), file);
     const content = page.locator('.lab-document-editor .de-document-editor__content');
     await expect(content.locator('.doc-code-figure')).toHaveCount(1);
     // The separator belongs to the caption's text: a caption without any shows its label alone.

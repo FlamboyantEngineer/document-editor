@@ -496,9 +496,10 @@ test.describe('version cases lab', () => {
       const deleted = content(page).locator('.doc-code-figure[data-diff-deleted-block]');
       await expect(deleted).toHaveCount(1);
       const counted = await deleted.evaluate((holder) =>
-        [holder, ...holder.querySelectorAll('*')]
-          .map((element) => getComputedStyle(element).counterIncrement)
-          .filter((increment) => increment !== 'none'),
+        [holder, ...holder.querySelectorAll('*')].flatMap((element) => {
+          const increment = getComputedStyle(element).counterIncrement;
+          return increment === 'none' ? [] : [increment];
+        }),
       );
       expect(counted).toEqual([]);
     });
@@ -509,7 +510,9 @@ test.describe('version cases lab', () => {
         .locator('p:not([data-diff-deleted-block])')
         .evaluateAll((all) =>
           all.map((each) => {
-            const copy = each.cloneNode(true) as HTMLElement;
+            const copy = each.cloneNode(true);
+            if (!(copy instanceof HTMLElement))
+              throw new TypeError('A copy of an element is an element.');
             for (const deleted of copy.querySelectorAll('del, .ProseMirror-widget'))
               deleted.remove();
             return copy.textContent;

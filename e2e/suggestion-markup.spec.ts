@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
 import { printSnapshot } from '../src/document/index.js';
-import type { DocumentFile, TemplateFile } from '../src/model/index.js';
+import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
+import { isJsonArray, jsonAt, parseJson } from '../test/json.js';
 import { readBlockGeometry } from './block-geometry.js';
 import { expect, test, waitForLab } from './fixtures.js';
 import { pdfPageTexts } from './print-fidelity.js';
@@ -148,7 +149,7 @@ test.describe('DOCE-PAGINATION-11.12 suggestions as the markup shows them', () =
 });
 
 // A page whose content is 262 by about 167 CSS pixels.
-const SMALL_PAGE = {
+const SMALL_PAGE: TemplateFile = {
   formatVersion: 1,
   id: 'suggestion-markup',
   page: {
@@ -156,11 +157,11 @@ const SMALL_PAGE = {
     orientation: 'portrait',
     margins: { top: '30mm', right: '2.5mm', bottom: '30mm', left: '2.5mm' },
   },
-} as unknown as TemplateFile;
+};
 
 // One paragraph whose middle is a suggested insertion or deletion of many words, with an id.
 function longSuggestion(kind: 'insertion' | 'deletion'): DocumentFile {
-  const content = [
+  const content: StoredNode[] = [
     { type: 'text', text: 'Kept words before. ' },
     {
       type: 'text',
@@ -172,7 +173,7 @@ function longSuggestion(kind: 'insertion' | 'deletion'): DocumentFile {
   return {
     formatVersion: 1,
     sections: [{ name: null, content: [{ type: 'paragraph', attrs: { id: 'p1' }, content }] }],
-  } as unknown as DocumentFile;
+  };
 }
 
 async function load(page: Page, file: DocumentFile) {
@@ -184,17 +185,19 @@ async function load(page: Page, file: DocumentFile) {
   await page.evaluate(() => window.stressLab.whenSettled());
 }
 
-const pagesOf = (page: Page, markup: Markup) =>
-  page.evaluate(
-    (shown) => (window.regressionLab.layout(shown)?.doc.content as unknown[] | undefined) ?? [],
+// The pages of the layout in a markup: each section's pages, counted from its JSON.
+async function sheetsIn(page: Page, markup: Markup): Promise<number> {
+  const doc = await page.evaluate(
+    (shown) => JSON.stringify(window.regressionLab.layout(shown)?.doc ?? {}),
     markup,
   );
-
-const sheetsIn = (layout: unknown[]) =>
-  layout.reduce<number>(
-    (count, section) => count + ((section as { content?: unknown[] }).content?.length ?? 0),
-    0,
-  );
+  const sections = jsonAt(parseJson(doc), 'content');
+  if (!isJsonArray(sections)) return 0;
+  return sections.reduce<number>((count, section) => {
+    const sheets = jsonAt(section, 'content');
+    return count + (isJsonArray(sheets) ? sheets.length : 0);
+  }, 0);
+}
 
 test.describe('DOCE-PAGINATION-11.12 pages laid out in a markup', () => {
   for (const kind of ['deletion', 'insertion'] as const) {
@@ -205,10 +208,10 @@ test.describe('DOCE-PAGINATION-11.12 pages laid out in a markup', () => {
     }) => {
       await open(page);
       await load(page, longSuggestion(kind));
-      const all = sheetsIn(await pagesOf(page, 'all'));
+      const all = await sheetsIn(page, 'all');
       expect(all).toBeGreaterThan(10);
-      expect(sheetsIn(await pagesOf(page, showing))).toBe(all);
-      expect(sheetsIn(await pagesOf(page, hiding))).toBe(1);
+      expect(await sheetsIn(page, showing)).toBe(all);
+      expect(await sheetsIn(page, hiding)).toBe(1);
       // The PDF of the layout print has as many sheets as the layout, each with text on it.
       for (const markup of [hiding, showing]) {
         const html = await layoutPrint(page, markup);

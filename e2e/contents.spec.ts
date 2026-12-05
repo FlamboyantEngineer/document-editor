@@ -177,7 +177,7 @@ test.describe('contents lab', () => {
       all.map((row) => {
         const style = getComputedStyle(row);
         return {
-          level: Number((row as HTMLElement).dataset.level),
+          level: Number(row.getAttribute('data-level') ?? undefined),
           indent: Number.parseFloat(style.paddingLeft),
           weight: style.fontWeight,
           italic: style.fontStyle,

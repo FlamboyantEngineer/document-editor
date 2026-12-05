@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { jsonAt, jsonListAt, parseJson } from '../test/json.js';
 import { expect, test } from './fixtures.js';
 
 const content = (page: Page) => page.locator('.de-document-editor__content');
@@ -10,13 +11,9 @@ const part = (page: Page, name: string, which: 'content' | 'placeholder') =>
     .locator('.pm-page-content')
     .first();
 // The template as the lab shows it.
-const template = async (page: Page) =>
-  JSON.parse((await json(page).textContent()) ?? '{}') as {
-    sections: { name: string; content?: unknown; placeholder?: unknown }[];
-    header?: { content?: unknown };
-  };
+const template = async (page: Page) => parseJson((await json(page).textContent()) ?? '{}');
 const sectionOf = async (page: Page, name: string) =>
-  (await template(page)).sections.find((section) => section.name === name);
+  jsonListAt(await template(page), 'sections').find((section) => jsonAt(section, 'name') === name);
 
 test.describe('template content lab', () => {
   test('DOCE-SECTIONS-5.2 DOCE-SECTIONS-5.3 DOCE-LABS-3.7 edits section content and placeholder in place', async ({
@@ -32,7 +29,7 @@ test.describe('template content lab', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' Two lines at most.');
     await expect
-      .poll(async () => JSON.stringify((await sectionOf(page, 'summary'))?.placeholder))
+      .poll(async () => JSON.stringify(jsonAt(await sectionOf(page, 'summary'), 'placeholder')))
       .toContain('Summarise the document. Two lines at most.');
     await expect(part(page, 'summary', 'content').locator('.de-section-placeholder')).toHaveText(
       'Summarise the document. Two lines at most.',
@@ -41,7 +38,7 @@ test.describe('template content lab', () => {
     await part(page, 'summary', 'content').locator('p').first().click();
     await page.keyboard.type('Scope and purpose.');
     await expect
-      .poll(async () => JSON.stringify((await sectionOf(page, 'summary'))?.content))
+      .poll(async () => JSON.stringify(jsonAt(await sectionOf(page, 'summary'), 'content')))
       .toContain('Scope and purpose.');
 
     // The sample is read-only, and Backspace never joins the parts.
@@ -73,7 +70,7 @@ test.describe('template content lab', () => {
     await expect(headers.first()).toHaveText('Lab templateabcdefghijklmnop');
     await expect(headers.last()).toHaveText('Lab templateabcdefghijklmnop');
     await expect
-      .poll(async () => JSON.stringify((await template(page)).header?.content))
+      .poll(async () => JSON.stringify(jsonAt(await template(page), 'header', 'content')))
       .toContain('Lab templateabcdefghijklmnop');
     expect(lab.errors).toEqual([]);
   });
@@ -92,7 +89,7 @@ test.describe('template content lab', () => {
       part(page, 'approvals', 'content').locator('[data-template-variable="document.name"]'),
     ).toHaveText('Interface notes');
     await expect
-      .poll(async () => JSON.stringify((await sectionOf(page, 'approvals'))?.content))
+      .poll(async () => JSON.stringify(jsonAt(await sectionOf(page, 'approvals'), 'content')))
       .toContain('"key":"document.name"');
   });
 
@@ -110,10 +107,10 @@ test.describe('template content lab', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' Today.');
     await expect
-      .poll(async () => JSON.stringify((await sectionOf(page, 'approvals'))?.content))
+      .poll(async () => JSON.stringify(jsonAt(await sectionOf(page, 'approvals'), 'content')))
       .toContain('Today.');
-    const stored = (await sectionOf(page, 'approvals'))?.content as { type: string }[];
-    const script = stored.find((node) => node.type === 'script');
+    const stored = jsonListAt(await sectionOf(page, 'approvals'), 'content');
+    const script = stored.find((node) => jsonAt(node, 'type') === 'script');
     expect(script).toMatchObject({
       attrs: { source: 'render.paragraph("Signed by the approvers.")' },
     });
@@ -167,7 +164,7 @@ test.describe('template content lab', () => {
     await expect(bold).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Italic', exact: true }).click();
     await expect
-      .poll(async () => JSON.stringify((await template(page)).header?.content))
+      .poll(async () => JSON.stringify(jsonAt(await template(page), 'header', 'content')))
       .toMatch(/"bold".*"italic"|"italic".*"bold"/);
 
     // A bulleted list and underlined text in a section's starting content.
@@ -175,12 +172,12 @@ test.describe('template content lab', () => {
     await approvals.locator('p').first().click();
     await page.getByRole('button', { name: 'Bulleted list', exact: true }).click();
     await expect
-      .poll(async () => JSON.stringify((await sectionOf(page, 'approvals'))?.content))
+      .poll(async () => JSON.stringify(jsonAt(await sectionOf(page, 'approvals'), 'content')))
       .toContain('"bulletList"');
     await approvals.locator('li p').first().click({ clickCount: 3 });
     await page.getByRole('button', { name: 'Underline', exact: true }).click();
     await expect
-      .poll(async () => JSON.stringify((await sectionOf(page, 'approvals'))?.content))
+      .poll(async () => JSON.stringify(jsonAt(await sectionOf(page, 'approvals'), 'content')))
       .toContain('"underline"');
 
     // In the sample, the toolbar offers nothing that edits.
