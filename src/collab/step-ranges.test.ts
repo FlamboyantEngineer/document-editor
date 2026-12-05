@@ -4,6 +4,7 @@ import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { changedRanges } from './step-ranges.js';
 
 const SEEDS = 2000;
@@ -39,7 +40,7 @@ function textblockSpans(doc: Node): [number, number][] {
 // One random step: typing, deleting, replacing, formatting, a split or a deletion across blocks.
 function randomStep(tr: Transform, random: () => number): void {
   const spans = textblockSpans(tr.doc);
-  const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)] as T;
+  const pick = <T>(list: readonly T[]) => expectPresent(list[Math.floor(random() * list.length)]);
   const [from, to] = pick(spans);
   const at = from + Math.floor(random() * (to - from + 1));
   const end = Math.min(to, at + Math.floor(random() * 4));

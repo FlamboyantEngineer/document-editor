@@ -125,7 +125,7 @@ function sendChange(
   const schema = to.type.schema;
   doc.transact(() => {
     settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
-    type.applyDelta(change as never);
+    type.applyDelta(change);
   }, by);
 }
 

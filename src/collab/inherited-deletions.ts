@@ -203,7 +203,7 @@ function withdrawInherited(runs: readonly InheritedDeletion[]): void {
     const change = createDelta() as DeltaBuilderAny;
     if (from > 0) change.retain(from);
     change.retain(to - from, { [key]: null });
-    type.applyDelta(change.done() as never);
+    type.applyDelta(change.done());
   }
 }
 

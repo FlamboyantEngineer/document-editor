@@ -1,8 +1,9 @@
-import { type MeasureContext, setLocale, setMeasureContext } from '@chenglou/pretext';
+import { setLocale, setMeasureContext } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import type { TemplateFile } from '../model/format/template-format.js';
 import { splitCode } from '../model/pagination/code-split.js';
 import { type LayoutBlock, layoutNextPage } from '../model/pagination/page-layout.js';
@@ -134,7 +135,7 @@ describe('createTextLayout', () => {
   it('DOCE-PAGINATION-9.1 DOCE-PAGINATION-9.7 uses the document’s language and reuses its measured widths', () => {
     let measured = 0;
     setMeasureContext(() => {
-      const context = Object.assign(new OffscreenCanvas(1, 1).getContext('2d') as MeasureContext, {
+      const context = Object.assign(expectPresent(new OffscreenCanvas(1, 1).getContext('2d')), {
         lang: '',
       });
       const measure = context.measureText.bind(context);

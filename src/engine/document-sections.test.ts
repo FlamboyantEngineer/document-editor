@@ -1,9 +1,9 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
-import type { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { note, text } from '../../test/footnote-fixtures.js';
+import { expectPresent } from '../../test/narrowing.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -117,7 +117,7 @@ describe('section scopes', () => {
       doc,
       plugins: [createDocumentSections({ template: () => TEMPLATE })],
     });
-    const set = documentSectionsKey.getState(state) as DecorationSet;
+    const set = expectPresent(documentSectionsKey.getState(state));
     const found = set.find();
     expect(found).toHaveLength(2);
     const attrs = found.map(

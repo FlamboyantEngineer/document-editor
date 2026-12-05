@@ -109,6 +109,6 @@ export function deleteUnits(deletions: Deletions): void {
       change.delete(1);
       cursor = index + 1;
     }
-    type.applyDelta(change.done() as never);
+    type.applyDelta(change.done());
   }
 }

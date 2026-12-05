@@ -268,7 +268,7 @@ function change(doc: Doc, action: (state: EditorState) => EditorState, raw = fal
   const next = action(EditorState.create({ doc: held }));
   const tr = next.tr;
   const sent = !raw && assignElementIds(tr, {}) ? tr.doc : next.doc;
-  doc.get('content').applyDelta(diffNodes(held, sent) as never);
+  doc.get('content').applyDelta(diffNodes(held, sent));
 }
 
 // A change written as lib0's diff of the two documents, which keeps text by its characters alone:
@@ -277,7 +277,7 @@ function forgeChange(doc: Doc, action: (state: EditorState) => EditorState) {
   const held = readContent(schema, doc.get('content'));
   if (!held) throw new Error('Missing seeded content.');
   const next = action(EditorState.create({ doc: held })).doc;
-  doc.get('content').applyDelta(diffDelta(nodeToDelta(held), nodeToDelta(next)) as never);
+  doc.get('content').applyDelta(diffDelta(nodeToDelta(held), nodeToDelta(next)));
 }
 
 describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
@@ -703,7 +703,7 @@ function insertRawFigure(doc: Doc, attrs: Record<string, unknown>) {
   const blocks = below(below(below(doc.get('content'), 0), 0), 1);
   const caption = createDelta('figure_caption').done();
   const figure = createDelta('figure').setAttrs(attrs).insert([caption]).done();
-  blocks.applyDelta(createDelta().retain(1).insert([figure]).done() as never);
+  blocks.applyDelta(createDelta().retain(1).insert([figure]).done());
 }
 
 it('DOCE-COLLAB-7.2 DOCE-SCHEMA-3.14 refuses a figure without a size even from a direct editor', async () => {
@@ -819,7 +819,7 @@ it.each([
         start + 3,
         insertion.create({ dataId: 'b0000001', dataAuthor: author }),
       ).doc;
-      room.doc.get('content').applyDelta(nodeToDelta(marked) as never);
+      room.doc.get('content').applyDelta(nodeToDelta(marked));
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
       expect(yjsToDocument(room.handle.snapshot(), { schema })).toBeNull();
@@ -1595,7 +1595,7 @@ const withRaw = (doc: Doc, added: ProseMirrorNode) => {
     const node = $at.node(depth);
     next = node.copy(node.content.replaceChild($at.index(depth), next));
   }
-  doc.get('content').applyDelta(diffNodes(held, next) as never);
+  doc.get('content').applyDelta(diffNodes(held, next));
 };
 
 const deletingItem = (doc: Doc, index: number) => {
@@ -2428,7 +2428,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 code captions in a guarded room', () 
           const node = $at.node(depth);
           next = node.copy(node.content.replaceChild($at.index(depth), next));
         }
-        room.doc.get('content').applyDelta(diffNodes(held, next) as never);
+        room.doc.get('content').applyDelta(diffNodes(held, next));
         // Refused as a conflict, or for the writer's rights; either way the room keeps nothing.
         await vi.waitFor(() => {
           const { refusal, refusedChanges } = room.provider.getState();

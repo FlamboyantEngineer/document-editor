@@ -109,7 +109,7 @@ function sendCopiedId(rooms: SessionRooms) {
     if (!item.deleted && marker?.getAttr('dataId') === 'a0000002') {
       const copy = (marker as Type & { clone(): Type }).clone();
       const sentence = 'The system shall report each fault within one second.';
-      body.applyDelta(createDelta().retain(index).insert([copy]).insert(sentence).done() as never);
+      body.applyDelta(createDelta().retain(index).insert([copy]).insert(sentence).done());
       return;
     }
     if (!item.deleted && item.countable) index += item.length;
@@ -120,7 +120,7 @@ function sendCopiedId(rooms: SessionRooms) {
 function writeUnknownBlock(doc: Doc) {
   const blocks = bodyOf(doc);
   const added = createDelta('hologram').insert('Seen from every side.').done();
-  blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);
+  blocks.applyDelta(createDelta().retain(1).insert([added]).done());
 }
 
 /** The room's controls, above the readers. */

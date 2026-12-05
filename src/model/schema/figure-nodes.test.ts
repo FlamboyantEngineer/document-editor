@@ -7,6 +7,7 @@ import {
   roundTrip,
   writeMarkup,
 } from '../../../test/document-markup.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { createDocumentSchema } from '../index.js';
 import { createFigure } from './caption-content.js';
 
@@ -45,7 +46,10 @@ describe('figure nodes', () => {
     const written = (attrs: Record<string, unknown>) => {
       const figure = createFigure(documentSchema, { src: 'a.png', ...attrs });
       if (!figure) throw new Error('The schema has figures');
-      const dom = DOMSerializer.fromSchema(documentSchema).serializeNode(figure) as HTMLElement;
+      const dom = expectInstance(
+        DOMSerializer.fromSchema(documentSchema).serializeNode(figure),
+        HTMLElement,
+      );
       // Only an element in the document has a computed style, as in a browser.
       document.body.append(dom);
       return dom;

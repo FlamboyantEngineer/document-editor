@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Harness, seen, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { listCommentAnchors } from '../../engine/index.js';
 import {
   type CommentEntry,
@@ -44,7 +45,7 @@ function hostWith(entries: CommentEntry[], fields: Partial<CommentThread> = {}) 
       threads: { doc: [{ ...open, ...fields, entries: [...open.entries, ...entries] }] },
     },
   });
-  const store = host.comments as CommentStoreAdapter;
+  const store = expectPresent(host.comments);
   return { host: { ...host, comments: { ...store, settleEntry } } };
 }
 

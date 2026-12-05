@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { appendElement } from '../../test/elements.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
 import { setObjectLayout } from './figure-commands.js';
@@ -162,7 +163,7 @@ function tableView(attrs: Record<string, unknown> = {}, plugins: Plugin[] = []) 
 }
 
 const cellElement = (view: EditorView, text: string) =>
-  [...view.dom.querySelectorAll('td')].find((each) => each.textContent === text) as HTMLElement;
+  expectPresent([...view.dom.querySelectorAll('td')].find((each) => each.textContent === text));
 
 const pointer = (type: string, clientX: number) =>
   new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY: 10 });

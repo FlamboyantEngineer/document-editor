@@ -244,7 +244,7 @@ export function sendRoomDocument(doc: Doc, { from, to }: { from: EditorState; to
   if (base.eq(to.doc)) return;
   const change = diffNodes(base, to.doc, { tables: tablesOf(type) });
   doc.transact(() => {
-    type.applyDelta(change as never);
+    type.applyDelta(change);
   });
 }
 

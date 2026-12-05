@@ -2,6 +2,7 @@ import { Fragment, type Mark, type Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import {
   addMarkInOrder,
   compareMarks,
@@ -11,18 +12,20 @@ import {
 } from './mark-order.js';
 
 const { marks, nodes } = documentSchema;
-const comment = (id: string) => marks.comment_highlight?.create({ commentId: id }) as Mark;
+const comment = (id: string) => expectPresent(marks.comment_highlight?.create({ commentId: id }));
 const insertion = (id: string) =>
-  marks.insertion?.create({ dataId: id, dataAuthor: 'ada' }) as Mark;
-const strong = marks.strong?.create() as Mark;
+  expectPresent(marks.insertion?.create({ dataId: id, dataAuthor: 'ada' }));
+const strong = expectPresent(marks.strong?.create());
 
 // A paragraph whose text "Alpha blue" carries `held` on its last word, in the given order. A
 // transform on it counts positions in its content: "blue" is 6 to 10.
 function paragraphWith(held: readonly Mark[]): Node {
-  return nodes.paragraph?.create(null, [
-    documentSchema.text('Alpha '),
-    documentSchema.text('blue', held),
-  ]) as Node;
+  return expectPresent(
+    nodes.paragraph?.create(null, [
+      documentSchema.text('Alpha '),
+      documentSchema.text('blue', held),
+    ]),
+  );
 }
 
 const ids = (node: Node | null | undefined) =>
@@ -106,10 +109,12 @@ describe('mark order', () => {
   });
 
   it('DOCE-SCHEMA-5.1 puts a document in canonical order and joins the runs that then match', () => {
-    const doc = nodes.paragraph?.create(null, [
-      documentSchema.text('Alpha ', [comment('c2'), comment('c1')]),
-      documentSchema.text('blue', [comment('c1'), comment('c2')]),
-    ]) as Node;
+    const doc = expectPresent(
+      nodes.paragraph?.create(null, [
+        documentSchema.text('Alpha ', [comment('c2'), comment('c1')]),
+        documentSchema.text('blue', [comment('c1'), comment('c2')]),
+      ]),
+    );
     const ordered = orderDocumentMarks(doc);
     expect(ordered.childCount).toBe(1);
     expect(ids(ordered.firstChild)).toEqual(['c1', 'c2']);
@@ -121,11 +126,10 @@ describe('mark order', () => {
   });
 
   it('DOCE-SCHEMA-5.1 orders the marks of an inline node that holds content, as of a run', () => {
-    const math = nodes.math_inline?.create(null, documentSchema.text('x^2'), [
-      comment('c2'),
-      comment('c1'),
-    ]) as Node;
-    const doc = nodes.paragraph?.create(null, [documentSchema.text('Alpha '), math]) as Node;
+    const math = expectPresent(
+      nodes.math_inline?.create(null, documentSchema.text('x^2'), [comment('c2'), comment('c1')]),
+    );
+    const doc = expectPresent(nodes.paragraph?.create(null, [documentSchema.text('Alpha '), math]));
     const ordered = orderDocumentMarks(doc);
     expect(ids(ordered.lastChild)).toEqual(['c1', 'c2']);
     expect(orderDocumentMarks(ordered)).toBe(ordered);

@@ -1,7 +1,8 @@
 import type { Node } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { documentAuthors } from './authorship.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
@@ -34,7 +35,7 @@ function splitAt(doc: Node, at: number, writer: string | null) {
   const plugins = createDocumentEditing(documentSchema, { author: () => writer });
   let state = EditorState.create({ doc, plugins });
   state = state.apply(state.tr.setSelection(TextSelection.create(doc, at)));
-  const enter = documentKeys(documentSchema).Enter as Command;
+  const enter = expectPresent(documentKeys(documentSchema).Enter);
   expect(enter(state, (tr) => (state = state.apply(tr)))).toBe(true);
   return state;
 }

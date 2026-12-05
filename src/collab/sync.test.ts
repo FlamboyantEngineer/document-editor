@@ -510,7 +510,7 @@ function newerCopy(
   const newer = new Doc();
   applyUpdate(newer, encodeStateAsUpdate(editor.doc));
   const blocks = below(below(below(newer.get('content'), 0), 0), 1);
-  blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);
+  blocks.applyDelta(createDelta().retain(1).insert([added]).done());
   return newer;
 }
 

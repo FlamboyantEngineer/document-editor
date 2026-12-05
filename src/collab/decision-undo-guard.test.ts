@@ -22,6 +22,7 @@ import {
   undoManagerOf,
 } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { linkSuggestionThread } from '../engine/comments.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import {
@@ -172,13 +173,13 @@ async function settled(...readers: Reader[]) {
   for (const reader of readers) await reader.provider.whenStored();
   await vi.waitFor(() => {
     const docs = readers.map((reader) => sharedDocument(reader.provider.doc));
-    for (const doc of docs) expect(doc?.eq(docs[0] as Node)).toBe(true);
+    for (const doc of docs) expect(doc?.eq(expectPresent(docs[0]))).toBe(true);
   });
   for (const reader of readers) expect(reader.provider.getState().refusal).toBeNull();
 }
 
 const pending = (reader: Reader) =>
-  listSuggestions(sharedDocument(reader.provider.doc) as Node).map((each) => each.id);
+  listSuggestions(expectPresent(sharedDocument(reader.provider.doc))).map((each) => each.id);
 
 describe('DOCE-COLLAB-7.7 a decision on another writer’s suggestion taken back in a guarded room', () => {
   const cases = (['insertion', 'deletion', 'formatting', 'split', 'join'] as const)
@@ -221,7 +222,7 @@ describe('DOCE-COLLAB-7.7 a decision on another writer’s suggestion taken back
       ada.run(suggestions.split);
       await settled(ada, grace, dora);
       // Ada may edit: her split copies Grace's suggestion into its halves and is admitted.
-      const split = sharedDocument(ada.provider.doc) as Node;
+      const split = expectPresent(sharedDocument(ada.provider.doc));
       dora.run((state) => decide(state, decision));
       await settled(ada, grace, dora);
       expect(pending(ada)).toEqual(['b0000002']);
@@ -250,7 +251,9 @@ describe('DOCE-COLLAB-7.7 a decision on another writer’s suggestion taken back
     await settled(ada, grace);
     grace.undo.undo();
     await settled(ada, grace);
-    expect(listSuggestions(sharedDocument(ada.provider.doc) as Node)[0]?.thread).toBe('c0000001');
+    expect(listSuggestions(expectPresent(sharedDocument(ada.provider.doc)))[0]?.thread).toBe(
+      'c0000001',
+    );
   });
 });
 
@@ -273,7 +276,7 @@ describe('DOCE-COLLAB-7.7 what a writer may bring back', () => {
   const base = readFixture(file);
   const suggested = (make: (state: EditorState) => Transaction | null) => {
     const state = headlessEditor(base).state;
-    return state.apply(make(state) as Transaction).doc;
+    return state.apply(expectPresent(make(state))).doc;
   };
 
   it('lets a writer bring back only what their own admitted change took away, as it was', () => {

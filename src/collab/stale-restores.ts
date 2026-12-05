@@ -314,6 +314,6 @@ export function repairRestores(restores: readonly StaleRestore[]): void {
     const change = createDelta() as DeltaBuilderAny;
     if (from > 0) change.retain(from);
     change.retain(to - from, { [key]: value });
-    type.applyDelta(change.done() as never);
+    type.applyDelta(change.done());
   }
 }

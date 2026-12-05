@@ -74,7 +74,7 @@ function edit(doc: Doc, action: (state: EditorState) => EditorState) {
   const held = readContent(schema, doc.get('content'));
   if (!held) throw new Error('Missing seeded content.');
   const next = action(EditorState.create({ doc: held }));
-  doc.get('content').applyDelta(diffNodes(held, next.doc) as never);
+  doc.get('content').applyDelta(diffNodes(held, next.doc));
 }
 
 const open = (shadow: Doc) =>
@@ -286,7 +286,7 @@ describe('a guard whose kept reading the room no longer matches', () => {
       create()
         .retain(1)
         .insert([create('hologram').insert('New').done()])
-        .done() as never,
+        .done(),
     );
     expect(() => shadow.transact(() => shadow.get('meta').setAttr('note', 1))).not.toThrow();
     expect(guard.verify()).toBe(false);

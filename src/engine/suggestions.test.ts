@@ -5,6 +5,7 @@ import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list'
 import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
 import { documentKeys } from './document-editing.js';
 import {
@@ -168,7 +169,7 @@ describe('suggest mode', () => {
     const level = read({ ...paragraph('Alpha blue'), attrs: { level: 2 } });
     const enter = suggest(
       select(EditorState.create({ doc: level }), positionOf(level, ' blue')),
-      documentKeys(documentSchema).Enter as Command,
+      expectPresent(documentKeys(documentSchema).Enter),
     );
     expect(enter && markup(enter.doc)).toEqual(['Alpha', '¶+: blue']);
     expect(enter?.selection.$from.parent.attrs.paragraphLevel).toBe(2);

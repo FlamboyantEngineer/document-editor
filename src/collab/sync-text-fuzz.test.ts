@@ -19,6 +19,7 @@ import {
 import { documentSchema } from '../../test/document-markup.js';
 import blockquotes from '../../test/fixtures/documents/blockquotes.json' with { type: 'json' };
 import nestedLists from '../../test/fixtures/documents/nested-lists.json' with { type: 'json' };
+import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
 
 const DOCUMENTS = [blockquotes, nestedLists] as unknown as DocumentFile[];
@@ -137,7 +138,7 @@ type Run = { held: boolean; ids: 'rising' | 'falling' };
 
 function expectWordsKept(seed: number, { held, ids }: Run): void {
   const random = seededRandom(seed);
-  const start = readFixture(DOCUMENTS[seed % DOCUMENTS.length] as DocumentFile);
+  const start = readFixture(expectPresent(DOCUMENTS[seed % DOCUMENTS.length]));
   const seedEditor = headlessEditor(start);
   const room = createRelayRoom(seedEditor.doc);
   const count = 2 + (seed % 2);

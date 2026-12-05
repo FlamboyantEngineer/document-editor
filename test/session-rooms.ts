@@ -27,6 +27,7 @@ import type { CollaborationAdapter } from '../src/host/session-adapters.js';
 import type { DocumentFile } from '../src/model/index.js';
 import { isFunction } from '../src/utils/value-guards.js';
 import { documentSchema } from './document-markup.js';
+import { expectPresent } from './narrowing.js';
 
 /** A room's first state: a stored document, or a Yjs update the caller built, such as with threads. */
 export type SessionRoomDocument =
@@ -123,7 +124,7 @@ export function createSessionRooms({ documents, ...options }: SessionRoomsOption
   const sockets: PairedSocket[] = [];
   const createSocket: typeof paired.createSocket = (...args) => {
     const socket = paired.createSocket(...args);
-    sockets.push(paired.sockets.at(-1) as PairedSocket);
+    sockets.push(expectPresent(paired.sockets.at(-1)));
     return socket;
   };
   const providers: RoomProvider[] = [];

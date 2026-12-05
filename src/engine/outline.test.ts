@@ -2,6 +2,7 @@ import { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
 import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import {
@@ -214,7 +215,9 @@ describe('outline headings kept by block', () => {
     const again = outlineHeadings(typed, BASE_TEMPLATE);
     // The document's sections are listed, and none of its 200 paragraphs is looked up: the one typed
     // in is only seen to be no heading, and each heading's text is the one kept for it.
-    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual(['doc']);
+    expect(walked.mock.contexts.map((node) => expectInstance(node, Node).type.name)).toEqual([
+      'doc',
+    ]);
     const blocks = looked.mock.calls
       .map(([key]) => key)
       .filter((key): key is Node => key instanceof Node && key.type.name === 'paragraph');

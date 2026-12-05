@@ -4,6 +4,7 @@
 import { Node, type NodeType } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { checkReading } from './guard-check.js';
 
 function nodeType(name: string): NodeType {
@@ -21,11 +22,14 @@ describe('the guard’s check of a reading', () => {
     const [first, second] = [nodeType('list_item'), nodeType('list_item')].map((type, index) =>
       type.create(null, paragraph(`Item ${String(index + 1)}`)),
     );
-    const list = nodeType('bullet_list').create(null, [first as Node, second as Node]);
+    const list = nodeType('bullet_list').create(null, [
+      expectPresent(first),
+      expectPresent(second),
+    ]);
     expect(() => checkReading(list)).not.toThrow();
     // The second item, left alone, in a list the change made new.
     expect(() =>
-      checkReading(nodeType('bullet_list').create(null, [second as Node])),
+      checkReading(nodeType('bullet_list').create(null, [expectPresent(second)])),
     ).not.toThrow();
   });
 

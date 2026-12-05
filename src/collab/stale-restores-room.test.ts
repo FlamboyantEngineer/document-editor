@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { acceptSuggestion, listSuggestions } from '../engine/suggestion-decisions.js';
 
 const EDITOR: WriterRights = { edit: true, suggest: true, comment: true, decide: true };
@@ -76,7 +77,7 @@ describe('a plain insertion inside a run another writer takes off, in a room wit
         'The system shall report eaXYch fault within one second.',
       );
       for (const reader of room.readers)
-        expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
+        expect(reader.state.doc.eq(expectPresent(room.shared()))).toBe(true);
     });
 
     it(`DOCE-COLLAB-4.14 DOCE-COLLAB-6.10 accepts the whole insertion when the ${first} reaches the room first`, () => {
@@ -99,7 +100,7 @@ describe('a plain insertion inside a run another writer takes off, in a room wit
         'The system shall report each fault promptXYly within one second.',
       );
       for (const reader of room.readers)
-        expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
+        expect(reader.state.doc.eq(expectPresent(room.shared()))).toBe(true);
     });
   }
 });
@@ -128,7 +129,7 @@ describe('a format change inside a run another writer takes off', () => {
         'The system shall report each fault within one second.',
       );
       for (const reader of room.readers)
-        expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
+        expect(reader.state.doc.eq(expectPresent(room.shared()))).toBe(true);
     });
 
   for (const first of ['part', 'whole'] as const)
@@ -155,7 +156,8 @@ describe('a format change inside a run another writer takes off', () => {
       sync();
       expect(refused).toEqual([]);
       expect(marked(room(), 'strong')).toBe(SENTENCE);
-      for (const writer of [ada, linus]) expect(writer.state.doc.eq(room() as Node)).toBe(true);
+      for (const writer of [ada, linus])
+        expect(writer.state.doc.eq(expectPresent(room()))).toBe(true);
     });
 });
 
@@ -190,7 +192,7 @@ describe('a plain insertion inside a run another writer takes off, in a guarded 
             : 'The system shall report each fault prompt[XY]ly within one second.',
         );
         for (const writer of Object.values(writers))
-          expect(writer.state.doc.eq(room() as Node)).toBe(true);
+          expect(writer.state.doc.eq(expectPresent(room()))).toBe(true);
       });
     }
 
@@ -212,7 +214,8 @@ describe('a plain insertion inside a run another writer takes off, in a guarded 
       expect(marked(room(), 'strong')).toBe(
         'The system shall report eaXYch fault within one second.',
       );
-      for (const writer of [ada, linus]) expect(writer.state.doc.eq(room() as Node)).toBe(true);
+      for (const writer of [ada, linus])
+        expect(writer.state.doc.eq(expectPresent(room()))).toBe(true);
     });
   }
 });

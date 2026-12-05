@@ -5,11 +5,11 @@ import {
   createRelativePositionFromTypeIndex,
   Doc,
   relativePositionToJSON,
-  type Type,
 } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { withElementIds } from '../engine/element-ids.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import type { DocumentFile } from '../model/index.js';
@@ -67,7 +67,7 @@ function characterOf(value: unknown, doc: Doc): string | null {
     createRelativePositionFromJSON(value),
     doc,
   );
-  const item = absolute && unitAt(absolute.type as Type, absolute.index);
+  const item = absolute && unitAt(expectPresent(absolute.type), absolute.index);
   return item?.item.content instanceof ContentString
     ? (item.item.content.str[item.offset] ?? null)
     : null;
@@ -111,7 +111,7 @@ describe('guard positions', () => {
       if (!at && node.isText) at = pos;
     });
     const tr = EditorState.create({ doc: content }).tr.insertText('Zed ', at);
-    type.applyDelta(diffNodes(content, tr.doc) as never);
+    type.applyDelta(diffNodes(content, tr.doc));
     expect(readContent(schema, type)?.eq(tr.doc)).toBe(true);
     const moved = createGuardPositions(type, tr.doc);
     // A position inside a surrogate pair names half a character, which an edit need not keep.

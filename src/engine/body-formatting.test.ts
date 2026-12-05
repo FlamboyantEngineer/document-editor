@@ -2,6 +2,7 @@ import { toggleMark } from 'prosemirror-commands';
 import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { BASE_TEMPLATE, documentRegions } from '../model/index.js';
 import { setTextblockType } from './block-type.js';
@@ -128,7 +129,7 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     const state = run(start, insertMath('x^2'));
     expect(bodies(state).map((node) => node.textContent)).toEqual(['x^2', '']);
     expect(state.selection).toBeInstanceOf(NodeSelection);
-    expect((state.selection as NodeSelection).node.type.name).toBe('math_inline');
+    expect(expectInstance(state.selection, NodeSelection).node.type.name).toBe('math_inline');
     expect(chrome(state)).toEqual(chrome(start));
   });
 

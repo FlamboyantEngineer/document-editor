@@ -19,6 +19,7 @@ import {
 } from '../../../src/model/index.js';
 import { isString } from '../../../src/utils/value-guards.js';
 import { documentSchema } from '../../document-markup.js';
+import { expectPresent } from '../../narrowing.js';
 
 const here = import.meta.dirname;
 
@@ -132,7 +133,7 @@ describe('template fixtures', () => {
   });
 
   it('DOCE-TEMPLATES-10.8 inherits levels, kinds and extension entries through a chain', () => {
-    const handbook = resolve(store.get('field-handbook') as TemplateFile);
+    const handbook = resolve(expectPresent(store.get('field-handbook')));
     const paragraph = handbook.styles?.paragraph?.numbering;
     expect(paragraph?.enabled).toBe(false);
     expect(paragraph?.levels?.[1]).toMatchObject({ format: '1.a)', textIndent: '48pt' });

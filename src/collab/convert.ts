@@ -178,8 +178,7 @@ export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUp
         held,
         samePin,
       );
-      if (!held.eq(kept))
-        content.applyDelta(diffNodes(held, kept, { tables: tablesOf(content) }) as never);
+      if (!held.eq(kept)) content.applyDelta(diffNodes(held, kept, { tables: tablesOf(content) }));
     }
     if (meta.getAttr(FORMAT_VERSION_KEY) !== DOCUMENT_FORMAT_VERSION)
       meta.setAttr(FORMAT_VERSION_KEY, DOCUMENT_FORMAT_VERSION);

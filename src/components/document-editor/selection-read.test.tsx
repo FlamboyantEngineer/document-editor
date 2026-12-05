@@ -4,6 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import type { PagedProjection } from '../../pagination/index.js';
 import { PagesView } from './pages-view.js';
 import { hideFromSelectionRead } from './selection-read.js';
@@ -104,7 +105,7 @@ describe('the selection React reads before a commit', () => {
     );
     const editable = document.querySelector<HTMLElement>('[contenteditable]');
     editable?.focus();
-    const counted = countFirstChildReads(editable as HTMLElement);
+    const counted = countFirstChildReads(expectPresent(editable));
     act(() => source.bump());
     // A React release that stops this walk leaves the hiding with nothing to do: this fails first.
     expect(counted.reads).toBeGreaterThan(0);

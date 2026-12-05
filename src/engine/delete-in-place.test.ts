@@ -1,9 +1,10 @@
 import { Fragment, type Node, Slice } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
+import { expectPresent } from '../../test/narrowing.js';
 import { type DocumentFile, readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDeleteInPlace } from './delete-in-place.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
@@ -34,7 +35,7 @@ function selecting(doc: Node, from: string, to: string): EditorState {
 
 function press(state: EditorState, key: 'Backspace' | 'Delete'): EditorState {
   let next = state;
-  expect((keys[key] as Command)(state, (tr) => (next = next.apply(tr)))).toBe(true);
+  expect(expectPresent(keys[key])(state, (tr) => (next = next.apply(tr)))).toBe(true);
   return next;
 }
 

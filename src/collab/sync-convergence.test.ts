@@ -22,6 +22,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import footnotes from '../../test/fixtures/documents/footnotes-in-structures.json' with { type: 'json' };
 import pageBreaks from '../../test/fixtures/documents/page-breaks-and-rules.json' with { type: 'json' };
 import longTable from '../../test/fixtures/documents/table-long-repeated-header.json' with { type: 'json' };
+import { expectPresent } from '../../test/narrowing.js';
 import { addMarkInOrder, type DocumentFile } from '../model/index.js';
 
 const DOCUMENTS = [footnotes, pageBreaks, longTable] as unknown as DocumentFile[];
@@ -82,7 +83,7 @@ const WORDS = ['a', 'bc', ' de', 'fgh '];
 
 // One random edit of `tr` in or around `target`; throws when it does not apply there.
 function randomEdit(tr: Transaction, random: () => number, all: Textblock[]): void {
-  const pick = () => all[Math.floor(random() * all.length)] as Textblock;
+  const pick = () => expectPresent(all[Math.floor(random() * all.length)]);
   const target = pick();
   const at = target.from + Math.floor(random() * (target.to - target.from + 1));
   const roll = random();
@@ -143,7 +144,7 @@ function expectInSync(editor: HeadlessEditor): void {
 type Run = { seed: number; ids: 'rising' | 'falling' };
 
 function people({ seed, ids }: Run, count: number) {
-  const fixture = readFixture(DOCUMENTS[seed % DOCUMENTS.length] as DocumentFile);
+  const fixture = readFixture(expectPresent(DOCUMENTS[seed % DOCUMENTS.length]));
   const first = headlessEditor(fixture);
   const relay = createRelayRoom(first.doc);
   const start = sharedDocument(relay.room);

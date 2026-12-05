@@ -4,6 +4,7 @@ import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Harness, host, seen } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import {
   listCommentAnchors,
   listSuggestions,
@@ -42,7 +43,7 @@ describe('Undo and the comment threads', () => {
     render(<Harness host={store} handleRef={handle} />);
     const margin = screen.getByRole('list', { name: 'Comments' });
     await within(margin).findByText('Is blue right?');
-    await user.click(within(margin).getAllByRole('button', { name: 'Resolve' })[0] as HTMLElement);
+    await user.click(expectPresent(within(margin).getAllByRole('button', { name: 'Resolve' })[0]));
     await waitFor(() =>
       expect(within(margin).queryByText('Is blue right?')).not.toBeInTheDocument(),
     );

@@ -16,7 +16,7 @@ function peers() {
   seed
     .get('text')
     .applyDelta(
-      createDelta().insert('Report ').insert('each fault', BOLD).insert(' within.').done() as never,
+      createDelta().insert('Report ').insert('each fault', BOLD).insert(' within.').done(),
     );
   return [1, 2].map((client) => {
     const doc = new Doc();
@@ -29,7 +29,7 @@ function peers() {
 const change = (doc: Doc, ops: Ops) => {
   const built = createDelta() as DeltaBuilderAny;
   ops(built);
-  doc.get('text').applyDelta(built.done() as never);
+  doc.get('text').applyDelta(built.done());
 };
 
 // The text with each bold run in brackets.

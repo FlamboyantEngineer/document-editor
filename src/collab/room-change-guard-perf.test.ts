@@ -9,6 +9,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { calibrate, roundedReadings, runnerFactor } from '../../test/runner-speed.js';
 import type { DocumentFile } from '../model/index.js';
 import { writeRoomDocument } from './convert.js';
@@ -37,7 +38,7 @@ function seedDocument(file: DocumentFile, proposals: number): Uint8Array {
       }
       return true;
     });
-    doc.get('content').applyDelta(diffNodes(held, tr.doc) as never);
+    doc.get('content').applyDelta(diffNodes(held, tr.doc));
   }
   const update = encodeStateAsUpdate(doc);
   doc.destroy();
@@ -62,7 +63,7 @@ function prepareUpdates(doc: Doc): Uint8Array[] {
   return Array.from({ length: 25 }, () => {
     const before = encodeStateVector(doc);
     const next = EditorState.create({ doc: held }).tr.insertText('x', at).doc;
-    doc.get('content').applyDelta(diffNodes(held, next) as never);
+    doc.get('content').applyDelta(diffNodes(held, next));
     held = next;
     return encodeSyncUpdate(encodeStateAsUpdate(doc, before));
   });
@@ -185,7 +186,7 @@ it.each([
       applyUpdate(settled, handle.snapshot());
       expect(
         readContent(schema, settled.get('content'))?.eq(
-          readContent(schema, writer.get('content')) as NonNullable<ReturnType<typeof readContent>>,
+          expectPresent(readContent(schema, writer.get('content'))),
         ),
       ).toBe(true);
       settled.destroy();

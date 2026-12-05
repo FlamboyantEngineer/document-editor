@@ -20,6 +20,7 @@ import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
@@ -171,8 +172,8 @@ describe('the flowing room layout', () => {
           .done(),
       ])
       .done();
-    expect(deletedTextIn(ada, () => body.applyDelta(split as never))).toBe(0);
-    expect(outline(read(ada) as Node).slice(0, 2)).toEqual([
+    expect(deletedTextIn(ada, () => body.applyDelta(split))).toBe(0);
+    expect(outline(expectPresent(read(ada))).slice(0, 2)).toEqual([
       'paragraph a0000001: one',
       'paragraph a0000003:  two',
     ]);
@@ -180,10 +181,10 @@ describe('the flowing room layout', () => {
       .retain(4)
       .modify(createDelta().setAttr(TYPE_KEY, 'heading').setAttr('level', 2).done())
       .done();
-    expect(deletedTextIn(ada, () => body.applyDelta(retype as never))).toBe(0);
+    expect(deletedTextIn(ada, () => body.applyDelta(retype))).toBe(0);
     const join = createDelta().retain(4).delete(1).done();
-    expect(deletedTextIn(ada, () => body.applyDelta(join as never))).toBe(0);
-    expect(outline(read(ada) as Node)).toEqual([
+    expect(deletedTextIn(ada, () => body.applyDelta(join))).toBe(0);
+    expect(outline(expectPresent(read(ada)))).toEqual([
       'paragraph a0000001: one two',
       'paragraph a0000002: three four',
     ]);
@@ -192,23 +193,23 @@ describe('the flowing room layout', () => {
   it('DOCE-COLLAB-6.10 keeps text typed in a paragraph another writer deletes, at the end of the paragraph before', () => {
     const { ada, grace } = room(TWO);
     // Ada deletes the second paragraph, marker and text; Grace types inside it meanwhile.
-    bodyOf(ada).applyDelta(createDelta().retain(8).delete(11).done() as never);
-    bodyOf(grace).applyDelta(createDelta().retain(14).insert('GRACE ').done() as never);
+    bodyOf(ada).applyDelta(createDelta().retain(8).delete(11).done());
+    bodyOf(grace).applyDelta(createDelta().retain(14).insert('GRACE ').done());
     sync(ada, grace);
-    expect(outline(read(ada) as Node)).toEqual(['paragraph a0000001: one twoGRACE ']);
-    expect(read(grace)?.eq(read(ada) as Node)).toBe(true);
+    expect(outline(expectPresent(read(ada)))).toEqual(['paragraph a0000001: one twoGRACE ']);
+    expect(read(grace)?.eq(expectPresent(read(ada)))).toBe(true);
   });
 
   it('DOCE-COLLAB-6.10 reads text with no marker before it as a paragraph every reader names alike', () => {
     const { ada, grace } = room(TWO);
     // Ada deletes the first paragraph; Grace types inside it meanwhile.
-    bodyOf(ada).applyDelta(createDelta().delete(8).done() as never);
-    bodyOf(grace).applyDelta(createDelta().retain(4).insert('GRACE ').done() as never);
+    bodyOf(ada).applyDelta(createDelta().delete(8).done());
+    bodyOf(grace).applyDelta(createDelta().retain(4).insert('GRACE ').done());
     sync(ada, grace);
-    const [kept, next] = outline(read(ada) as Node);
+    const [kept, next] = outline(expectPresent(read(ada)));
     expect(kept).toMatch(/^paragraph [0-9a-f]{8}: GRACE $/);
     expect(next).toBe('paragraph a0000002: three four');
-    expect(read(grace)?.eq(read(ada) as Node)).toBe(true);
+    expect(read(grace)?.eq(expectPresent(read(ada)))).toBe(true);
   });
 
   it('DOCE-COLLAB-6.10 names the later group of a list split by another writer’s change alike on every client', () => {
@@ -224,11 +225,11 @@ describe('the flowing room layout', () => {
     const { ada, grace } = room(doc);
     // Ada takes the second item out of the list; Grace changes nothing but reads after.
     bodyOf(ada).applyDelta(
-      createDelta().retain(4).modify(createDelta().deleteAttr(IN_KEY).done()).done() as never,
+      createDelta().retain(4).modify(createDelta().deleteAttr(IN_KEY).done()).done(),
     );
     sync(ada, grace);
-    const held = read(ada) as Node;
-    expect(held.eq(read(grace) as Node)).toBe(true);
+    const held = expectPresent(read(ada));
+    expect(held.eq(expectPresent(read(grace)))).toBe(true);
     const lists: string[] = [];
     held.descendants((child) => {
       if (child.type.name === 'bullet_list') lists.push(String(child.attrs['dataId']));
@@ -269,12 +270,12 @@ describe('the flowing room layout', () => {
         ]),
       );
       const { ada, grace } = room(doc);
-      bodyOf(ada).applyDelta(createDelta().delete(4).done() as never);
+      bodyOf(ada).applyDelta(createDelta().delete(4).done());
       const moved = createDelta().setAttr(IN_KEY, wrappers);
       if (retyped) moved.setAttr(TYPE_KEY, retyped).setAttr('level', 2);
-      bodyOf(grace).applyDelta(createDelta().retain(4).modify(moved.done()).done() as never);
+      bodyOf(grace).applyDelta(createDelta().retain(4).modify(moved.done()).done());
       sync(ada, grace);
-      const held = read(ada) as Node;
+      const held = expectPresent(read(ada));
       expect(held.check()).toBeUndefined();
       expect(outline(held)).toEqual(['paragraph p0000002: two']);
       const lists: string[] = [];
@@ -282,7 +283,7 @@ describe('the flowing room layout', () => {
         if (child.type.name === 'list_item') lists.push(String(child.attrs['dataId']));
       });
       expect(lists).toEqual(['c0000001']);
-      expect(held.eq(read(grace) as Node)).toBe(true);
+      expect(held.eq(expectPresent(read(grace)))).toBe(true);
     },
   );
 
@@ -322,11 +323,11 @@ describe('the flowing room layout', () => {
     );
     const { ada, grace } = room(doc);
     // Ada deletes the item's paragraph, marker and text, as a join with a block before it would.
-    bodyOf(ada).applyDelta(createDelta().delete(4).done() as never);
+    bodyOf(ada).applyDelta(createDelta().delete(4).done());
     sync(ada, grace);
-    const held = read(ada) as Node;
+    const held = expectPresent(read(ada));
     expect(held.check()).toBeUndefined();
-    const body = (held.firstChild?.firstChild?.child(1) as Node).content;
+    const body = expectPresent(held.firstChild?.firstChild?.child(1)).content;
     expect(body.childCount).toBe(2);
     expect(body.child(0).type.name).toBe('table_figure');
     expect(body.child(1).type.name).toBe('bullet_list');
@@ -334,7 +335,7 @@ describe('the flowing room layout', () => {
       'paragraph a0000009: cell',
       'paragraph p0000002: two',
     ]);
-    expect(held.eq(read(grace) as Node)).toBe(true);
+    expect(held.eq(expectPresent(read(grace)))).toBe(true);
   });
 
   it('DOCE-COLLAB-6.10 writes a list’s later group with its own id before a change that adds to it', () => {
@@ -350,16 +351,20 @@ describe('the flowing room layout', () => {
     const { ada } = room(doc);
     // Another writer took the second item out of the list, leaving the list's items in two groups.
     bodyOf(ada).applyDelta(
-      createDelta().retain(4).modify(createDelta().deleteAttr(IN_KEY).done()).done() as never,
+      createDelta().retain(4).modify(createDelta().deleteAttr(IN_KEY).done()).done(),
     );
-    const before = read(ada) as Node;
+    const before = expectPresent(read(ada));
     let end = -1;
     before.descendants((node, pos) => {
       if (node.type.name === 'bullet_list') end = pos + node.nodeSize - 1;
     });
-    const added = schema.nodes['list_item']?.create({ dataId: 'c0000004' }, [
-      schema.nodes['paragraph']?.create({ dataId: 'p0000004' }, schema.text('four')) as Node,
-    ]) as Node;
+    const added = expectPresent(
+      schema.nodes['list_item']?.create({ dataId: 'c0000004' }, [
+        expectPresent(
+          schema.nodes['paragraph']?.create({ dataId: 'p0000004' }, schema.text('four')),
+        ),
+      ]),
+    );
     const after = before
       .copy(before.content)
       .replace(end, end, new Slice(Fragment.from(added), 0, 0));
@@ -367,7 +372,7 @@ describe('the flowing room layout', () => {
     const type = ada.get('content');
     ada.transact(() => {
       settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
-      type.applyDelta(change as never);
+      type.applyDelta(change);
     });
     expect(read(ada)?.toJSON()).toEqual(after.toJSON());
   });
@@ -395,20 +400,20 @@ describe('the flowing room layout', () => {
       ]),
     );
     const { ada, grace } = room(doc);
-    cellOf(ada).applyDelta(createDelta().delete(4).done() as never);
-    cellOf(grace).applyDelta(createDelta().retain(4).delete(4).done() as never);
+    cellOf(ada).applyDelta(createDelta().delete(4).done());
+    cellOf(grace).applyDelta(createDelta().retain(4).delete(4).done());
     sync(ada, grace);
-    const held = read(ada) as Node;
+    const held = expectPresent(read(ada));
     expect(held.check()).toBeUndefined();
     // The table's caption, then the cell's one paragraph.
     expect(outline(held).slice(1)).toEqual([expect.stringMatching(/^paragraph [0-9a-f]{8}: $/)]);
-    expect(held.eq(read(grace) as Node)).toBe(true);
+    expect(held.eq(expectPresent(read(grace)))).toBe(true);
   });
 
   it('DOCE-COLLAB-6.10 reads a block’s marker without the marks of a format across it', () => {
     const { ada } = room(TWO);
-    bodyOf(ada).applyDelta(createDelta().retain(5).retain(5, { strong: {} }).done() as never);
-    const held = read(ada) as Node;
+    bodyOf(ada).applyDelta(createDelta().retain(5).retain(5, { strong: {} }).done());
+    const held = expectPresent(read(ada));
     expect(held.check()).toBeUndefined();
     expect(outline(held)).toEqual([
       'paragraph a0000001: one two',

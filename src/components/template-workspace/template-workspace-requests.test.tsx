@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import {
   LOADED,
   nameField,
@@ -227,7 +228,7 @@ describe('TemplateWorkspace requests', () => {
       await rename(user, 'Unsaved');
       const history = await showHistory(user);
       const rows = await within(history).findAllByRole('row', {}, LOADED);
-      await versionAction(user, rows[1] as HTMLElement, 'View version');
+      await versionAction(user, expectPresent(rows[1]), 'View version');
       await user.click(await screen.findByRole('button', { name: 'Restore this version' }, LOADED));
       const confirm = await screen.findByRole('alertdialog', {}, LOADED);
       expect(within(confirm).getByText('Changes to Unsaved')).toBeVisible();
@@ -265,10 +266,10 @@ describe('TemplateWorkspace requests', () => {
       const history = await showHistory(user);
       const rows = await within(history).findAllByRole('row', {}, LOADED);
       const loads = holdBack(store, 'load');
-      await versionAction(user, rows[1] as HTMLElement, 'View version');
+      await versionAction(user, expectPresent(rows[1]), 'View version');
       await waitFor(() => expect(loads.held).toHaveLength(1), LOADED);
       // Back to the template before the version arrives: the current version is viewed.
-      await versionAction(user, rows[0] as HTMLElement, 'View version');
+      await versionAction(user, expectPresent(rows[0]), 'View version');
       loads.stop();
       await act(async () => loads.held[0]?.release());
       expect(screen.queryByText('Version 1, read only')).not.toBeInTheDocument();

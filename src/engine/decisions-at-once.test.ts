@@ -6,6 +6,7 @@ import type { Node } from 'prosemirror-model';
 import type { Command } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
+import { expectPresent } from '../../test/narrowing.js';
 import {
   blocksOf,
   paragraph,
@@ -45,7 +46,7 @@ function decideAtOnce(
   const start = pending(kind);
   const id = listSuggestions(start)[0]?.id ?? '';
   const room = editingRoom(start, ['ada', 'lin']);
-  room.readers.forEach((reader, index) => runOn(reader, (decisions[index] as Decide)(id)));
+  room.readers.forEach((reader, index) => runOn(reader, expectPresent(decisions[index])(id)));
   const gone = leaves === null ? null : room.readers[leaves];
   if (gone) room.leave(gone);
   room.settle();

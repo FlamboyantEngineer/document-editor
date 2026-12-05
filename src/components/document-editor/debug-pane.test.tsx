@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { TEST_FONTS } from '../../../test/served-fonts.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -189,7 +190,7 @@ describe('DebugPane', () => {
     expect(tip).toHaveTextContent('0.000 × 0.000');
     expect(tip).toHaveTextContent('With margins');
     expect(tip).toHaveTextContent('At 0.000, 0.000');
-    await user.hover(block.closest('.pm-page') as HTMLElement);
+    await user.hover(expectPresent(block.closest('.pm-page')));
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });

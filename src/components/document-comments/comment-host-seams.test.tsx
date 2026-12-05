@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Harness, host } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import type { CommentStoreAdapter, EditorHost } from '../../host/index.js';
 
 installEditorDom();
@@ -12,7 +13,7 @@ type Call = readonly [string, ...unknown[]];
 // The in-memory host with its comment store wrapped, recording each change the editor asks of it.
 function tracedHost(): { traced: EditorHost; calls: Call[] } {
   const store = host();
-  const comments = store.comments as CommentStoreAdapter;
+  const comments = expectPresent(store.comments);
   const calls: Call[] = [];
   const traced: CommentStoreAdapter = {
     ...comments,
@@ -79,7 +80,7 @@ describe('Comment store seams', () => {
   it('DOCE-COMMENTS-2.33 holds Resolve pending while the store answers, asking it once', async () => {
     const user = userEvent.setup();
     const store = host();
-    const comments = store.comments as CommentStoreAdapter;
+    const comments = expectPresent(store.comments);
     const asked: string[] = [];
     const slow: CommentStoreAdapter = {
       ...comments,

@@ -2,6 +2,7 @@ import { EditorState } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { pagesVisited } from '../../test/page-visits.js';
 import { splitBreaksPlugin } from './split-breaks.js';
 
@@ -92,9 +93,9 @@ describe('split breaks', () => {
       doc: typed.doc,
       plugins: [splitBreaksPlugin()],
     });
-    expect(breaks(plugin.getState(typed) as DecorationSet)).toEqual(
+    expect(breaks(expectPresent(plugin.getState(typed)))).toEqual(
       breaks(fresh.plugins[0]?.getState(fresh) as DecorationSet),
     );
-    expect(breaks(plugin.getState(typed) as DecorationSet)).toHaveLength(5);
+    expect(breaks(expectPresent(plugin.getState(typed)))).toHaveLength(5);
   });
 });

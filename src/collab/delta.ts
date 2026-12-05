@@ -329,7 +329,7 @@ export function deltaToFragment(
 
 /** Writes a document into an empty shared type, in the caller's Yjs transaction. */
 export function writeContent(type: Type, node: Node): void {
-  type.applyDelta(nodeToDelta(node) as never);
+  type.applyDelta(nodeToDelta(node));
 }
 
 /** The document a shared type holds, built by `schema`; `null` while it is empty. */

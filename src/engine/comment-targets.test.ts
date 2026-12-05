@@ -1,8 +1,9 @@
 import type { Node } from 'prosemirror-model';
-import { type Command, EditorState, type Plugin, TextSelection } from 'prosemirror-state';
+import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import type { CommentTarget } from '../host/index.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { commentAnchors, createCommentAnchors } from './comment-anchors.js';
@@ -177,7 +178,7 @@ describe('portable comment targets', () => {
     // The placed anchor follows the text and is drawn like a stored one.
     const typed = placed?.apply(placed.tr.insertText('Very ', positionOf(placed.doc, 'Alpha')));
     expect(typed && commentAnchors(typed)[0]?.text).toBe('blue sky Gamma');
-    const plugin = typed?.plugins[0] as Plugin;
+    const plugin = expectPresent(typed?.plugins[0]);
     const set = typed && (plugin.props.decorations?.call(plugin, typed) as DecorationSet | null);
     expect(set?.find().map((each) => typed?.doc.textBetween(each.from, each.to))).toEqual([
       'blue sky',

@@ -16,6 +16,7 @@ import {
   sharedDocument,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import { type DocumentFile, readDocumentFile } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
@@ -64,7 +65,7 @@ function openRoom(content: Content): Room {
   const relay = createRelayRoom(seed, { echo: true });
   const join = (client: number) => {
     const doc = relay.join(client);
-    return headlessEditor(sharedDocument(relay.room) as Node, {
+    return headlessEditor(expectPresent(sharedDocument(relay.room)), {
       doc,
       manual: true,
       isRemoteOrigin: (origin) => origin === 'network',
@@ -187,11 +188,11 @@ function wordCount(doc: Node, word: string): number {
 // What is wrong after two edits: words lost, doubled or back, or editors that differ.
 function faults(room: Room, edits: readonly string[]): string[] {
   const found: string[] = [];
-  const shared = sharedDocument(room.relay.room) as Node;
+  const shared = expectPresent(sharedDocument(room.relay.room));
   if (!room.ada.state.doc.eq(shared) || !room.grace.state.doc.eq(shared)) found.push('differs');
   const removed = new Set(edits.flatMap((name) => EDITS[name]?.removes ?? []));
   const added = edits.flatMap((name, index) =>
-    EDITS[name]?.adds ? [['ADA', 'GRACE'][index] as string] : [],
+    EDITS[name]?.adds ? [expectPresent(['ADA', 'GRACE'][index])] : [],
   );
   for (const word of [...WORDS, ...added]) {
     const count = wordCount(shared, word);
@@ -258,7 +259,7 @@ describe('changes that move text, made at once (DOCE-COLLAB-4.8, DOCE-COLLAB-4.9
     ada.runScheduled();
     settle(room);
     expect(faults(room, ['type before beta', 'join into the paragraph above'])).toEqual([]);
-    expect(wordCount(sharedDocument(relay.room) as Node, 'ADA beta')).toBe(1);
+    expect(wordCount(expectPresent(sharedDocument(relay.room)), 'ADA beta')).toBe(1);
   });
 });
 
@@ -308,7 +309,7 @@ const expectPastedAgain = (word: string, paste: (editor: HeadlessEditor) => void
   paste(room.ada);
   const shown = textsOf(room.ada.state.doc);
   settle(room);
-  const shared = readContent(documentSchema, room.relay.room.get(CONTENT_TYPE)) as Node;
+  const shared = expectPresent(readContent(documentSchema, room.relay.room.get(CONTENT_TYPE)));
   expect(textsOf(shared)).toEqual(shown);
   expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
 };
@@ -325,7 +326,9 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
       }
       settle(room);
       expect(faults(room, [edit])).toEqual([]);
-      expect(wordCount(sharedDocument(room.relay.room) as Node, 'alpha beta GRACE gamma')).toBe(1);
+      expect(
+        wordCount(expectPresent(sharedDocument(room.relay.room)), 'alpha beta GRACE gamma'),
+      ).toBe(1);
     }
   });
 
@@ -362,8 +365,8 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
       replaceText(room.ada, old, typed);
       const shown = textsOf(room.ada.state.doc);
       settle(room);
-      expect(textsOf(sharedDocument(room.relay.room) as Node)).toEqual(shown);
-      const shared = sharedDocument(room.relay.room) as Node;
+      expect(textsOf(expectPresent(sharedDocument(room.relay.room)))).toEqual(shown);
+      const shared = expectPresent(sharedDocument(room.relay.room));
       expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
     },
   );
@@ -378,7 +381,7 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
     settle(room);
     apply(room.ada, (doc) => room.ada.state.tr.delete(at(doc, 'two'), at(doc, 'Zl44Y')));
     settle(room);
-    const shared = sharedDocument(room.relay.room) as Node;
+    const shared = expectPresent(sharedDocument(room.relay.room));
     expect(textsOf(shared)).toEqual(['one Zl44Y end']);
     expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
   });
@@ -430,7 +433,7 @@ describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {
       });
     });
     settle(room);
-    const shared = sharedDocument(relay.room) as Node;
+    const shared = expectPresent(sharedDocument(relay.room));
     const ids: string[] = [];
     shared.descendants((node) => {
       if (isString(node.attrs.dataId)) ids.push(node.attrs.dataId);
@@ -468,7 +471,7 @@ describe('element ids two changes repeat (DOCE-COLLAB-4.11)', () => {
       const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
       for (const editor of order) room.relay.send(editor.doc);
       settle(room);
-      const shared = sharedDocument(room.relay.room) as Node;
+      const shared = expectPresent(sharedDocument(room.relay.room));
       const ids = idsOf(shared);
       expect(new Set(ids).size).toBe(ids.length);
       expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
@@ -481,9 +484,9 @@ describe('element ids two changes repeat (DOCE-COLLAB-4.11)', () => {
 const deleteRow = (editor: HeadlessEditor, word: string) =>
   apply(editor, (doc) => {
     const $pos = doc.resolve(at(doc, word));
-    const depth = [...Array($pos.depth + 1).keys()].find(
-      (each) => $pos.node(each).type.name === 'table_row',
-    ) as number;
+    const depth = expectPresent(
+      [...Array($pos.depth + 1).keys()].find((each) => $pos.node(each).type.name === 'table_row'),
+    );
     return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
   });
 
@@ -496,7 +499,7 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
       const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
       for (const editor of order) room.relay.send(editor.doc);
       settle(room);
-      const shared = sharedDocument(room.relay.room) as Node;
+      const shared = expectPresent(sharedDocument(room.relay.room));
       expect(() => shared.check()).not.toThrow();
       expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
       expect(wordCount(shared, 'Log the fault')).toBe(1);
@@ -540,7 +543,7 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
       const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
       for (const editor of order) room.relay.send(editor.doc);
       settle(room);
-      const shared = sharedDocument(room.relay.room) as Node;
+      const shared = expectPresent(sharedDocument(room.relay.room));
       expect(() => shared.check()).not.toThrow();
       expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
       let tables = 0;
@@ -593,7 +596,7 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
     const join = (client: number) => {
       const doc = relay.join(client);
       const permissions = rights.get(String(client)) ?? SUGGESTER;
-      return headlessEditor(sharedDocument(relay.room) as Node, {
+      return headlessEditor(expectPresent(sharedDocument(relay.room)), {
         doc,
         manual: true,
         isRemoteOrigin: (origin) => origin === 'network',
@@ -620,7 +623,7 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
   }
 
   const agree = (room: ReturnType<typeof guardedRoom>) => {
-    const shared = sharedDocument(room.relay.room) as Node;
+    const shared = expectPresent(sharedDocument(room.relay.room));
     for (const editor of [room.ada, room.grace, room.carol])
       expect(editor.state.doc.eq(shared)).toBe(true);
     return shared;

@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import { deleteEmptyListItem, wrapInListAndJoin } from './editing-commands.js';
@@ -126,7 +127,7 @@ describe('list joins', () => {
     const typed = shared.apply(shared.tr.insertText('!', at));
     expect(outline(typed)).toEqual(['bullet_list:One', 'bullet_list:Two!']);
     const marked = typed.apply(
-      typed.tr.addMark(at - 3, at, documentSchema.marks.strong?.create() as never),
+      typed.tr.addMark(at - 3, at, expectPresent(documentSchema.marks.strong?.create())),
     );
     expect(outline(marked)).toEqual(['bullet_list:One', 'bullet_list:Two!']);
   });

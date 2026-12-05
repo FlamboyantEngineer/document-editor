@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { expectJsonSnapshot } from '../../../test/json-snapshot.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { isBoolean, isFunction, isMissing, isNumber, isString } from '../../utils/value-guards.js';
 import { createDocumentSchema, DOCUMENT_MARK_ORDER, DOCUMENT_NODE_ORDER } from '../index.js';
 
@@ -199,14 +200,14 @@ describe('schema fingerprint', () => {
           extensions: [
             {
               name: 'drift',
-              refineNode: (name, spec) => (name === 'heading' ? (refine(spec) as never) : spec),
+              refineNode: (name, spec) => (name === 'heading' ? refine(spec) : spec),
             },
           ],
         }),
       );
     const defaults = refined((spec) => ({
       ...spec,
-      attrs: { ...(spec.attrs as object), level: { default: 3 } },
+      attrs: { ...expectPresent(spec.attrs), level: { default: 3 } },
     }));
     const tags = refined((spec) => ({ ...spec, parseDOM: [{ tag: 'h7' }] }));
     const markup = refined((spec) => ({ ...spec, toDOM: () => ['h6', 0] }));

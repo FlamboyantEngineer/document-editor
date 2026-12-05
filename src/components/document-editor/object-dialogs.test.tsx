@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { EditorModal, type HostDialogProps } from './dialog-parts.js';
@@ -133,7 +134,9 @@ describe('the dialog the editor shows', () => {
     await user.click(document.body);
     expect(math()).toBeInTheDocument();
     // The modal takes focus back from the stray click a frame later; Escape then reaches it.
-    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    await waitFor(() =>
+      expect(dialog).toContainElement(expectInstance(document.activeElement, HTMLElement)),
+    );
     await user.keyboard('{Escape}');
     await waitFor(() => expect(math()).not.toBeInTheDocument());
   });
@@ -160,7 +163,7 @@ describe('the dialog the editor shows', () => {
     render(<Harness editable />);
     await user.click(screen.getByRole('button', { name: 'Open figure' }));
     const dialog = await screen.findByRole('dialog', { name: 'Figure' });
-    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(dialog).toContainElement(expectInstance(document.activeElement, HTMLElement));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Figure' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Report' })).toHaveFocus();

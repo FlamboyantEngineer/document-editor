@@ -6,6 +6,7 @@ import type { Command } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import type { HeadlessEditor } from '../../test/collab-fixtures.js';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
+import { expectPresent } from '../../test/narrowing.js';
 import {
   paragraph,
   positionOf,
@@ -59,7 +60,8 @@ describe('typing inside an insertion as it is decided', () => {
       text: 'The system shall report each fault LY within one second.',
       suggestions: [{ author: 'grace', inserted: 'LY ' }],
     });
-    for (const reader of room.readers) expect(reader.state.doc.eq(shared as Node)).toBe(true);
+    for (const reader of room.readers)
+      expect(reader.state.doc.eq(expectPresent(shared))).toBe(true);
   });
 
   it('DOCE-SUGGESTIONS-2.11 leaves an accepted insertion with the text typed inside it accepted', () => {
@@ -113,7 +115,8 @@ describe('a decision the writer only receives', () => {
       text: 'The system shall report each fault promXXptly within one second.',
       suggestions: [],
     });
-    for (const reader of room.readers) expect(reader.state.doc.eq(shared as Node)).toBe(true);
+    for (const reader of room.readers)
+      expect(reader.state.doc.eq(expectPresent(shared))).toBe(true);
   });
 
   it('DOCE-SUGGESTIONS-2.11 leaves the same words an editor types plain as a rejection lands plain', () => {
@@ -129,7 +132,8 @@ describe('a decision the writer only receives', () => {
       text: 'The system shall report each fault promptly within one second.',
       suggestions: [],
     });
-    for (const reader of room.readers) expect(reader.state.doc.eq(shared as Node)).toBe(true);
+    for (const reader of room.readers)
+      expect(reader.state.doc.eq(expectPresent(shared))).toBe(true);
   });
 
   it('DOCE-SUGGESTIONS-2.11 leaves the writer’s insertion pending when a neighbouring suggestion is decided', () => {
@@ -142,7 +146,8 @@ describe('a decision the writer only receives', () => {
       room.settle();
       const shared = room.shared();
       expect(readOf(shared).suggestions).toEqual([{ author: 'grace', inserted: 'promptly ' }]);
-      for (const reader of room.readers) expect(reader.state.doc.eq(shared as Node)).toBe(true);
+      for (const reader of room.readers)
+        expect(reader.state.doc.eq(expectPresent(shared))).toBe(true);
     }
   });
 

@@ -149,7 +149,7 @@ function joinAs(
       const { state: next } = state.applyTransaction(rewritten);
       const delta = diffNodes(state.doc, next.doc);
       state = next;
-      send(() => doc.get(CONTENT_TYPE).applyDelta(delta as never));
+      send(() => doc.get(CONTENT_TYPE).applyDelta(delta));
     },
   };
 }

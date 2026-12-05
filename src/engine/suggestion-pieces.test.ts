@@ -2,6 +2,7 @@ import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import type * as SuggestedFormatting from './suggested-formatting.js';
 import { listSuggestions } from './suggestion-decisions.js';
@@ -22,7 +23,7 @@ vi.mock('./suggested-formatting.js', async (importOriginal) => {
 const { marks } = documentSchema;
 
 const inserted = (id: string, author: string | null, commentId: string | null = null) =>
-  marks.insertion?.create({ dataId: id, dataAuthor: author, commentId }) as Mark;
+  expectPresent(marks.insertion?.create({ dataId: id, dataAuthor: author, commentId }));
 
 const paragraph = (words: string, mark?: Mark) =>
   documentSchema.node('paragraph', null, documentSchema.text(words, mark ? [mark] : []));

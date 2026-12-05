@@ -3,6 +3,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
 import { createRowResize } from './table-row-resize.js';
@@ -38,7 +39,7 @@ function tableView(locked = false) {
 }
 
 const cellElement = (view: EditorView, text: string) =>
-  [...view.dom.querySelectorAll('td')].find((each) => each.textContent === text) as HTMLElement;
+  expectPresent([...view.dom.querySelectorAll('td')].find((each) => each.textContent === text));
 
 // Each row's first cell's text with the height its cells carry.
 function rowHeights(view: EditorView): [string, unknown][] {
@@ -160,7 +161,7 @@ describe('the row border under the pointer', () => {
     const view = tableView();
     press(cellElement(view, 'Valve'), 39);
     document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientY: 59 }));
-    const row = cellElement(view, 'Valve').parentElement as HTMLElement;
+    const row = expectPresent(cellElement(view, 'Valve').parentElement);
     expect(row.style.height).toBe('40px');
     release(59);
     expect(row).not.toHaveAttribute('style');

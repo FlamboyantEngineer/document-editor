@@ -15,6 +15,7 @@ import {
   sharedDocument,
 } from '../../test/collab-fixtures.js';
 import { positionOf } from '../../test/flow-edits.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { insertTable } from '../engine/tables.js';
 import type { DocumentFile } from '../model/index.js';
@@ -110,7 +111,7 @@ function room(start: Node = START) {
   const seed = headlessEditor(start);
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
-  const shared = sharedDocument(relay.room) as Node;
+  const shared = expectPresent(sharedDocument(relay.room));
   const [ada, lin] = [1, 2].map((id) =>
     headlessEditor(shared, { doc: relay.join(id), manual: true }),
   ) as [HeadlessEditor, HeadlessEditor];
@@ -140,7 +141,7 @@ function heldAfter(
     ada.runScheduled();
     lin.runScheduled();
   }
-  const shared = sharedDocument(relay.room) as Node;
+  const shared = expectPresent(sharedDocument(relay.room));
   for (const editor of [ada, lin]) expect(editor.state.doc.eq(shared)).toBe(true);
   return shared;
 }
@@ -278,7 +279,7 @@ describe('a deletion into a nested list while another writer types where it star
       ada.runScheduled();
       lin.runScheduled();
     }
-    const shared = sharedDocument(relay.room) as Node;
+    const shared = expectPresent(sharedDocument(relay.room));
     for (const editor of [ada, lin]) expect(editor.state.doc.eq(shared)).toBe(true);
     expect(shared.textContent.includes('NEW')).toBe(false);
   });

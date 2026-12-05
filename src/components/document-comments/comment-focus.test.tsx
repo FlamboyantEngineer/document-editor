@@ -4,6 +4,7 @@ import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Harness, host, seen, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { listCommentAnchors } from '../../engine/index.js';
 import { createMemoryHost } from '../../host/index.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
@@ -40,10 +41,10 @@ describe('Comment focus', () => {
     const blue = screen
       .getByRole('textbox', { name: 'Report' })
       .querySelector<HTMLElement>('mark[data-comment-id="open"]');
-    await user.click(blue as HTMLElement);
+    await user.click(expectPresent(blue));
     const thread = within(panel()).getAllByRole('group', { name: 'Comment thread' })[0];
     await waitFor(() =>
-      expect(within(thread as HTMLElement).getByRole('textbox', { name: 'Reply' })).toHaveFocus(),
+      expect(within(expectPresent(thread)).getByRole('textbox', { name: 'Reply' })).toHaveFocus(),
     );
   });
 

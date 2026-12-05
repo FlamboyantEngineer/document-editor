@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { createDocumentEditing, type ShortcutOverrides } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from './document-editor.js';
@@ -56,15 +57,15 @@ describe('the region keys', () => {
     expect(screen.getByRole('group', { name: 'Document status' })).toBeInTheDocument();
     await user.click(document);
     await user.keyboard('{F6}');
-    expect(toolbar()).toContainElement(window.document.activeElement as HTMLElement);
+    expect(toolbar()).toContainElement(expectInstance(window.document.activeElement, HTMLElement));
     await user.keyboard('{F6}');
     expect(document).toHaveFocus();
     await user.keyboard('{Shift>}{F6}{/Shift}');
-    expect(toolbar()).toContainElement(window.document.activeElement as HTMLElement);
+    expect(toolbar()).toContainElement(expectInstance(window.document.activeElement, HTMLElement));
     await user.keyboard('{Escape}');
     expect(document).toHaveFocus();
     await user.keyboard('{Alt>}{F10}{/Alt}');
-    expect(toolbar()).toContainElement(window.document.activeElement as HTMLElement);
+    expect(toolbar()).toContainElement(expectInstance(window.document.activeElement, HTMLElement));
   });
 
   it('DOCE-EDITING-2.14 follows a host remapping and leaves an unbound key alone', async () => {
@@ -75,7 +76,7 @@ describe('the region keys', () => {
     await user.keyboard('{F6}');
     expect(document).toHaveFocus();
     await user.keyboard('{Control>}{F6}{/Control}');
-    expect(toolbar()).toContainElement(window.document.activeElement as HTMLElement);
+    expect(toolbar()).toContainElement(expectInstance(window.document.activeElement, HTMLElement));
     await user.keyboard('{Escape}');
     expect(document).not.toHaveFocus();
   });
