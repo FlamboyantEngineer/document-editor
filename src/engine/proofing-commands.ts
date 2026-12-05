@@ -13,7 +13,7 @@ import {
   type ProofingMeta,
   type ProofingState,
 } from './proofing.js';
-import { issueFromDecoration } from './proofing-ranges.js';
+import { issueFromDecoration, issueOf } from './proofing-ranges.js';
 import { proofingRangeMatches } from './proofing-text.js';
 import { replaceMarkedText } from './replace-text.js';
 import { scrollRangeIntoView } from './reveal.js';
@@ -91,11 +91,7 @@ export function countDocumentIssues(state: EditorState): number {
     ? proofing.decorations
         .find()
         .filter(({ from, to, spec }) =>
-          proofingRangeMatches(
-            state.doc.resolve(from),
-            to,
-            (spec as { issue: ProofingIssueAt }).issue.text,
-          ),
+          proofingRangeMatches(state.doc.resolve(from), to, issueOf(spec).text),
         ).length
     : 0;
   return marked + listAbbreviationIssues(state).length;

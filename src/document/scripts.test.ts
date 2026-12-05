@@ -60,7 +60,7 @@ const table = () => buildScriptTable([['First', 'Second']], { widths: [100, 130]
 
 describe('runStoredScripts', () => {
   it('DOCE-OBJECTS-4.4 runs a stored document’s scripts with no DOM and writes their outputs', async () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const { runner, requests } = runnerOf({
       'return rows();': [buildScriptParagraph('Rows changed')],
       'return [];': [buildScriptParagraph('Now something')],
@@ -75,7 +75,7 @@ describe('runStoredScripts', () => {
     expect(third?.content?.[0]?.attrs?.id).toMatch(/^[0-9a-f]{8}$/);
     expect(run.file.template).toEqual(file.template);
     expect(run.failed.size).toBe(0);
-    expect(typeof window).toBe('undefined');
+    expect('window' in globalThis).toBe(false);
   });
 
   it('DOCE-OBJECTS-4.4 leaves the document as it was when every output is the same', async () => {
@@ -211,6 +211,6 @@ describe('runStoredScripts', () => {
     await expect(
       findStaleStoredScripts(source, { schema, runner: { run: runner.run } }),
     ).resolves.toEqual([]);
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
   });
 });

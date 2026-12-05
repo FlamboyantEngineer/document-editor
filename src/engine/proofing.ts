@@ -11,9 +11,15 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { type DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import type { ProoferAdapter, ProofingIssue, ProofingKind } from '../host/proofing-adapters.js';
+import { isFields } from '../utils/value-guards.js';
 import { viewOnlyInline } from '../utils/view-only-decorations.js';
 import { hasUncheckedText } from './proofing-pending.js';
-import { issueFromDecoration, mapProofingIssueKey, proofingIssueKey } from './proofing-ranges.js';
+import {
+  issueFromDecoration,
+  issueOf,
+  mapProofingIssueKey,
+  proofingIssueKey,
+} from './proofing-ranges.js';
 import {
   proofedBlocks,
   proofingLanguage,
@@ -151,6 +157,15 @@ export type ProofingMeta =
   | { readonly flash: string | null }
   | { readonly enabled: boolean }
   | { readonly visited: ProofingVisit | null };
+
+const META_FIELDS =
+  'results ignore ignoreOnce disableRule language recheck flash enabled visited'.split(' ');
+const isProofingMeta = (value: unknown): value is ProofingMeta =>
+  isFields(value) && META_FIELDS.some((field) => field in value);
+
+const isProoferList = (
+  proofer: ProoferAdapter | readonly ProoferAdapter[],
+): proofer is readonly ProoferAdapter[] => Array.isArray(proofer);
 
 /** An issue the reader moved to (`selectNextProofingIssue`). */
 interface ProofingVisit {
@@ -291,11 +306,12 @@ function mapDecorations({ decorations, language }: ProofingState, tr: Transactio
   if (decorations === DecorationSet.empty) return decorations;
   const mapped = decorations.map(tr.mapping, tr.doc);
   const changed = mapped.find().filter(({ from, to, spec }) => {
-    const marked = spec as { issue: ProofingIssueAt; language: string | null };
+    const marked: unknown = spec;
     const $from = tr.doc.resolve(from);
+    const was = isFields(marked) ? marked.language : undefined;
     return (
-      proofingLanguage($from.parent, language) !== marked.language ||
-      !proofingRangeMatches($from, to, marked.issue.text)
+      proofingLanguage($from.parent, language) !== was ||
+      !proofingRangeMatches($from, to, issueOf(marked).text)
     );
   });
   return changed.length > 0 ? mapped.remove(changed) : mapped;
@@ -310,7 +326,7 @@ function mapProofingState(value: ProofingState, tr: Transaction, remoteChange: b
     remoteChange,
     visited: visited && { key: remap(visited.key) ?? '', from: tr.mapping.map(visited.from) },
     ignoredOnce: ignoredOnce.size
-      ? new Set([...ignoredOnce].map(remap).filter((key) => key !== null))
+      ? new Set([...ignoredOnce].flatMap((key) => remap(key) ?? []))
       : ignoredOnce,
   };
 }
@@ -342,16 +358,16 @@ export function isProofingPending(state: EditorState): boolean {
  * this way so the results never land on a state the writer has typed past.
  */
 export function proofingUpdate(tr: Transaction): ((state: EditorState) => EditorState) | null {
-  const meta = tr.getMeta(proofingKey) as ProofingMeta | undefined;
-  if (!meta || tr.steps.length > 0 || tr.selectionSet) return null;
+  const meta: unknown = tr.getMeta(proofingKey);
+  if (!isProofingMeta(meta) || tr.steps.length > 0 || tr.selectionSet) return null;
   return (state) => state.apply(state.tr.setMeta(proofingKey, meta).setMeta('addToHistory', false));
 }
 
 /** The plugin that proofs a document with the host's proofers and marks the issues they find. */
 export function createProofing(options: ProofingOptions): Plugin<ProofingState> {
-  const proofers: readonly ProoferAdapter[] = Array.isArray(options.proofer)
+  const proofers: readonly ProoferAdapter[] = isProoferList(options.proofer)
     ? options.proofer
-    : [options.proofer as ProoferAdapter];
+    : [options.proofer];
   return new Plugin<ProofingState>({
     key: proofingKey,
     state: {
@@ -374,8 +390,8 @@ export function createProofing(options: ProofingOptions): Plugin<ProofingState> 
         onDecision: options.onDecision ?? null,
       }),
       apply(tr: Transaction, value) {
-        const meta = tr.getMeta(proofingKey) as ProofingMeta | undefined;
-        if (meta) return applyMeta(meta, value, tr.doc);
+        const meta: unknown = tr.getMeta(proofingKey);
+        if (isProofingMeta(meta)) return applyMeta(meta, value, tr.doc);
         if (!tr.docChanged) return value;
         return mapProofingState(value, tr, (options.isRemote ?? isRemoteTransaction)(tr));
       },

@@ -51,7 +51,8 @@ describe('typing inside an insertion as it is decided', () => {
     const start = pending();
     const id = listSuggestions(start)[0]?.id ?? '';
     const room = editingRoom(start, ['ada', 'grace']);
-    const [ada, grace] = room.readers as [HeadlessEditor, HeadlessEditor];
+    const ada = expectPresent(room.readers[0]);
+    const grace = expectPresent(room.readers[1]);
     runOn(ada, rejectSuggestion(id));
     typeInside(grace, 'LY ');
     room.settle();
@@ -68,7 +69,8 @@ describe('typing inside an insertion as it is decided', () => {
     const start = pending();
     const id = listSuggestions(start)[0]?.id ?? '';
     const room = editingRoom(start, ['ada', 'grace']);
-    const [ada, grace] = room.readers as [HeadlessEditor, HeadlessEditor];
+    const ada = expectPresent(room.readers[0]);
+    const grace = expectPresent(room.readers[1]);
     runOn(ada, acceptSuggestion(id));
     typeInside(grace, 'LY ');
     room.settle();
@@ -105,7 +107,8 @@ describe('a decision the writer only receives', () => {
     const start = pending();
     const id = listSuggestions(start)[0]?.id ?? '';
     const room = editingRoom(start, ['ada', 'grace', 'lin']);
-    const [ada, , lin] = room.readers as [HeadlessEditor, HeadlessEditor, HeadlessEditor];
+    const ada = expectPresent(room.readers[0]);
+    const lin = expectPresent(room.readers[2]);
     runOn(ada, acceptSuggestion(id));
     const at = positionOf(lin.state.doc, 'promptly') + 'prom'.length;
     lin.dispatch(lin.state.tr.insertText('XX', at));
@@ -123,7 +126,8 @@ describe('a decision the writer only receives', () => {
     const start = pending();
     const id = listSuggestions(start)[0]?.id ?? '';
     const room = editingRoom(start, ['ada', 'grace', 'lin']);
-    const [ada, , lin] = room.readers as [HeadlessEditor, HeadlessEditor, HeadlessEditor];
+    const ada = expectPresent(room.readers[0]);
+    const lin = expectPresent(room.readers[2]);
     runOn(ada, rejectSuggestion(id));
     plainAt(lin, positionOf(lin.state.doc, 'within'), 'promptly ');
     room.settle();
@@ -141,7 +145,7 @@ describe('a decision the writer only receives', () => {
     const lins = listSuggestions(start).find((each) => each.author === 'lin');
     for (const decide of [acceptSuggestion, rejectSuggestion]) {
       const room = editingRoom(start, ['ada', 'grace', 'lin']);
-      const [ada] = room.readers as [HeadlessEditor];
+      const ada = expectPresent(room.readers[0]);
       runOn(ada, decide(lins?.id ?? ''));
       room.settle();
       const shared = room.shared();

@@ -18,6 +18,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
   type DocumentSection,
   documentSections,
+  type DomAttributes,
   findTemplateSection,
   isStructureNode,
   readStoredContent,
@@ -53,9 +54,9 @@ const FOOTNOTES: ReadonlySet<RegionKind> = new Set(['footnotes']);
 const HEADER_FOOTER: ReadonlySet<RegionKind | null> = new Set(['header', 'footer']);
 
 // The attributes a section's element takes from its template section.
-function sectionAttrs(template: TemplateFile, section: TemplateSection): Record<string, string> {
+function sectionAttrs(template: TemplateFile, section: TemplateSection): DomAttributes {
   const properties = Object.entries(templateProperties(template, { section }));
-  const attrs: Record<string, string> = {
+  const attrs: DomAttributes = {
     style: properties.map(([name, value]) => `${name}: ${value}`).join('; '),
   };
   if (sectionRestartsNumbering(section)) attrs['data-numbering'] = 'restart';
@@ -143,6 +144,10 @@ export function createDocumentSections({
   template,
   isRemote = isRemoteTransaction,
 }: DocumentSectionsOptions): Plugin {
+  // A change the regions follow: one asking for them, or the writer's own change but typing.
+  const asked = (tr: Transaction) =>
+    Boolean(tr.getMeta(documentSectionsKey)) ||
+    (tr.docChanged && !isRemote(tr) && !isBodyTyping(tr));
   return new Plugin<DecorationSet>({
     key: documentSectionsKey,
     state: {
@@ -154,9 +159,6 @@ export function createDocumentSections({
       },
     },
     appendTransaction(transactions, _before, after) {
-      const asked = (tr: Transaction) =>
-        Boolean(tr.getMeta(documentSectionsKey)) ||
-        (tr.docChanged && !isRemote(tr) && !isBodyTyping(tr));
       if (!transactions.some(asked)) return null;
       const tr = setPageRegions(after.tr, template(), {
         editable: editsRegions(after),

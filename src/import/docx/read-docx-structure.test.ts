@@ -87,6 +87,8 @@ const body = (heading: string) => [
   paragraph(run('Annex B Extra'), style('Heading1')),
 ];
 
+const styledHeading = (text: string, id = 'Heading1') => paragraph(run(text), style(id));
+
 describe('reading the structure of word processing documents', () => {
   it('DOCE-IMPORT-2.2 DOCE-IMPORT-2.4 honors disabled page breaks and table headers', async () => {
     const result = await read([
@@ -270,18 +272,23 @@ describe('reading the structure of word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.12 takes off bare numbers before a space only where the headings count up from 1', async () => {
-    const heading = (text: string, id = 'Heading1') => paragraph(run(text), style(id));
     const counted = await read([
-      heading('1 Scope'),
-      heading('1.1 Details', 'Heading2'),
-      heading('2 Conclusion'),
+      styledHeading('1 Scope'),
+      styledHeading('1.1 Details', 'Heading2'),
+      styledHeading('2 Conclusion'),
     ]);
     expect(blocks(counted).map(textOf)).toEqual(['Scope', 'Details', 'Conclusion']);
-    const continued = await read([heading('1 Scope'), heading('1.1 Details', 'Heading2')]);
+    const continued = await read([
+      styledHeading('1 Scope'),
+      styledHeading('1.1 Details', 'Heading2'),
+    ]);
     expect(blocks(continued).map(textOf)).toEqual(['Scope', 'Details']);
-    const alone = await read([heading('1 Scope'), heading('Details', 'Heading2')]);
+    const alone = await read([styledHeading('1 Scope'), styledHeading('Details', 'Heading2')]);
     expect(blocks(alone).map(textOf)).toEqual(['1 Scope', 'Details']);
-    const fleet = await read([heading('100 Hour Inspection'), heading('747 Fleet Data')]);
+    const fleet = await read([
+      styledHeading('100 Hour Inspection'),
+      styledHeading('747 Fleet Data'),
+    ]);
     expect(blocks(fleet).map(textOf)).toEqual(['100 Hour Inspection', '747 Fleet Data']);
   });
 

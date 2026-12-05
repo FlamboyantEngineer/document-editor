@@ -30,10 +30,13 @@ export interface TemplateContentEditingOptions {
 /** The template content editing plugin's key. */
 export const templateContentEditingKey = new PluginKey<DecorationSet>('templateContentEditing');
 
+// Whether each template content editing plugin edits in place now, set when it is made.
+const enabledBy = new WeakMap<Plugin<DecorationSet>, () => boolean>();
+
 /** Whether a template's section content and placeholders are edited in place. */
 export function editsTemplateContent(state: EditorState): boolean {
   const plugin = templateContentEditingKey.get(state);
-  return Boolean(plugin && (plugin.spec as { enabled: () => boolean }).enabled());
+  return Boolean(plugin && enabledBy.get(plugin)?.());
 }
 
 /**
@@ -113,9 +116,8 @@ function changedParts(before: ProseMirrorNode, after: ProseMirrorNode): Template
  * marked `data-template-editing` meanwhile.
  */
 export function createTemplateContentEditing(options: TemplateContentEditingOptions): Plugin {
-  return new Plugin<DecorationSet>({
+  const plugin = new Plugin<DecorationSet>({
     key: templateContentEditingKey,
-    enabled: options.enabled,
     state: {
       init: (_config, state) => (options.enabled() ? decorate(state.doc) : DecorationSet.empty),
       // A writer keeps the sections, so their marks move with the change.
@@ -140,4 +142,6 @@ export function createTemplateContentEditing(options: TemplateContentEditingOpti
       },
     }),
   });
+  enabledBy.set(plugin, options.enabled);
+  return plugin;
 }

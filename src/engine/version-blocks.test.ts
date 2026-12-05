@@ -1,6 +1,10 @@
+import type { Decoration } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
+import { decorationAttrsIfAny } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { diffText } from './text-diff.js';
 import { compareVersions } from './version-compare.js';
 import { versionChangeDecorations } from './version-decorations.js';
@@ -15,9 +19,8 @@ const read = (...content: StoredNode[]) =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
 
 // A node or inline decoration's attributes (ProseMirror keeps them on its type), or a widget's key.
-const drawn = (decoration: object) =>
-  (decoration as { type: { attrs?: object } }).type.attrs ??
-  String((decoration as { spec: { key?: string } }).spec.key);
+const drawn = (decoration: Decoration) =>
+  decorationAttrsIfAny(decoration) ?? String(specValue(decoration, 'key', isString));
 
 describe('blocks that moved', () => {
   const one = paragraph('a0000001', 'One stays');
@@ -277,7 +280,7 @@ describe('footnotes', () => {
     expect(changes.map(({ kind, id }) => [kind, id])).toEqual([['modification', 'a0000001']]);
     const titled = versionChangeDecorations(newer, changes, 'markup')
       .find()
-      .map((decoration) => String((decoration.spec as { key?: string }).key))
+      .map((decoration) => String(specValue(decoration, 'key', isString)))
       .filter((key) => key.endsWith('|The note about faults.'));
     expect(titled).toHaveLength(1);
   });

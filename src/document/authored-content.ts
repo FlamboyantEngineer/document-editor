@@ -38,7 +38,7 @@ interface Projection {
   readonly leaveOutput: (source: string) => boolean;
 }
 
-function projectAttrs(attrs: Record<string, unknown> | undefined, { attrs: left }: Projection) {
+function projectAttrs(attrs: StoredNode['attrs'], { attrs: left }: Projection) {
   const kept = Object.entries(attrs ?? {}).filter(([name]) => !left.has(name));
   return kept.length ? Object.fromEntries(kept) : undefined;
 }

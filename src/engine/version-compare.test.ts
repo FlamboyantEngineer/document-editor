@@ -1,5 +1,6 @@
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { decorationAttrsIfAny } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import {
   assignStoredIds,
@@ -8,12 +9,18 @@ import {
   templatePreviewDocument,
   templatePreviewPrevious,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { diffText } from './text-diff.js';
 import { createVersionChanges, refreshVersionChanges, versionChanges } from './version-changes.js';
 import { compareVersions, compareWithOlder, readOlderVersion } from './version-compare.js';
 import { changeLineMarks, versionChangeDecorations } from './version-decorations.js';
 
-const paragraph = (id: string, value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const paragraph = (
+  id: string,
+  value: string,
+  attrs: NonNullable<StoredNode['attrs']> = {},
+): StoredNode => ({
   type: 'paragraph',
   attrs: { id, ...attrs },
   content: value ? [{ type: 'text', text: value }] : [],
@@ -29,7 +36,7 @@ const keys = (older: StoredNode, newer: StoredNode) => {
   const changes = compareVersions(read(older), doc, { suggestions: 'accepted' });
   return versionChangeDecorations(doc, changes, 'markup')
     .find()
-    .map((decoration) => String((decoration.spec as { key?: string }).key ?? ''));
+    .map((decoration) => String(specValue(decoration, 'key', isString) ?? ''));
 };
 
 describe('comparing versions', () => {
@@ -482,9 +489,7 @@ describe('showing version changes', () => {
     const markup = versionChangeDecorations(newer, changes, 'markup').find();
     // A node or inline decoration's attributes (ProseMirror keeps them on its type).
     const attrsOf = (decorations: typeof markup) =>
-      decorations.map(
-        (decoration) => (decoration as unknown as { type: { attrs?: object } }).type.attrs,
-      );
+      decorations.map((decoration) => decorationAttrsIfAny(decoration));
     expect(attrsOf(markup)).toEqual(
       expect.arrayContaining([
         { 'data-diff-change': 'modification', 'data-diff-lines': 'kept' },

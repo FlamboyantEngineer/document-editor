@@ -21,7 +21,7 @@ export const MIN_ROW_HEIGHT = 16;
 export function selectCellTo(cellPos: number): Command {
   return (state, dispatch) => {
     const cell = state.doc.nodeAt(cellPos);
-    const role = cell?.type.spec.tableRole;
+    const role: unknown = cell?.type.spec.tableRole;
     if (role !== 'cell' && role !== 'header_cell') return false;
     const $cell = state.doc.resolve(cellPos);
     const { selection } = state;
@@ -65,7 +65,7 @@ function cellAt(view: EditorView, target: EventTarget | null) {
   const inside = view.posAtDOM(element, 0);
   const $inside = view.state.doc.resolve(inside);
   for (let depth = $inside.depth; depth > 0; depth -= 1) {
-    const role = $inside.node(depth).type.spec.tableRole;
+    const role: unknown = $inside.node(depth).type.spec.tableRole;
     if (role !== 'cell' && role !== 'header_cell') continue;
     return {
       element,
@@ -140,9 +140,9 @@ export function selectWholeTable(table: number): Command {
 function keepSelectedCells(view: EditorView, event: MouseEvent): boolean {
   const { selection } = view.state;
   const cell = selection instanceof CellSelection ? cellAt(view, event.target) : null;
-  if (!cell) return false;
+  if (!cell || !(selection instanceof CellSelection)) return false;
   let inside = false;
-  (selection as CellSelection).forEachCell((_node, pos) => (inside ||= pos === cell.pos));
+  selection.forEachCell((_node, pos) => (inside ||= pos === cell.pos));
   if (inside) event.preventDefault();
   return inside;
 }
@@ -174,7 +174,7 @@ export function createTablePointer(): Plugin {
           }
           const cell = cellAt(view, event.target);
           // A Ctrl click on a reference follows it instead.
-          const onReference = (event.target as Element).closest?.('[data-reference]');
+          const onReference = elementOf(event.target)?.closest('[data-reference]');
           if (!cell || onReference || isCellLocked(view.state, cell.pos)) return false;
           event.preventDefault();
           // The prevented press will not focus the editor for the next key or clipboard event.

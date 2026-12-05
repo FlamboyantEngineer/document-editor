@@ -112,10 +112,8 @@ function spacing(
 
 // Settings over others, where the settings on top set a value.
 function over(base: TextSettings | null | undefined, top: TextSettings): TextSettings {
-  const merged: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(top))
-    if (value !== null && value !== undefined) merged[key] = value;
-  return merged;
+  const set = Object.entries(top).filter(([, value]) => value !== null && value !== undefined);
+  return { ...base, ...Object.fromEntries(set) };
 }
 
 interface ScopeFonts {
@@ -193,10 +191,18 @@ function scopeFonts(styles: TemplateStyles, fontStacks: FontStacks | undefined):
   };
 }
 
+const HEADING_STYLES = [
+  'heading1',
+  'heading2',
+  'heading3',
+  'heading4',
+  'heading5',
+  'heading6',
+] as const;
+
 function headingStyle(styles: TemplateStyles, level: number) {
-  const key =
-    `heading${String(Math.min(6, Math.max(1, level)))}` as `heading${1 | 2 | 3 | 4 | 5 | 6}`;
-  return styles[key];
+  const key = HEADING_STYLES[Math.min(6, Math.max(1, level)) - 1];
+  return key && styles[key];
 }
 
 // A custom style over a heading changes only its size, slant and colour, as the stylesheet does.

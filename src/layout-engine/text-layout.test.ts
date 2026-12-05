@@ -74,6 +74,38 @@ const paragraph = (...children: ProseMirrorNode[]) => {
 const caption = (text: string) =>
   documentSchema.nodes.table_caption?.create(null, text ? [documentSchema.text(text)] : []);
 
+// Reserves each ideograph, in any font, at the font's size.
+const reserveCluster = (cluster: string, font: string) =>
+  /\p{Script=Han}/u.test(cluster) ? Number(/(\d+)px/u.exec(font)?.[1]) : null;
+
+const measuredWidth = (text: string) => {
+  const atom = embed(text);
+  if (!atom) throw new Error('schema lacks an inline embed');
+  const node = documentSchema.node('paragraph', null, [
+    documentSchema.text('x '),
+    atom,
+    documentSchema.text(' y'),
+  ]);
+  return table(node, 400).lines[0]?.width;
+};
+
+const variableBox = (key: string) => {
+  const node = documentSchema.nodes.template_variable?.create({ variableKey: key });
+  if (!node) throw new Error('schema has no template variable');
+  return node;
+};
+
+const layText = (text: string, width: number) => {
+  const node = caption(text);
+  if (!node) throw new Error('no table caption');
+  const result = createTextLayout({ template: BASE_TEMPLATE }).layoutText(node, {
+    width,
+    label: 'Table 1 - ',
+  });
+  if (!result.ok) throw new Error(result.reason);
+  return result.table;
+};
+
 describe('createTextLayout', () => {
   it('DOCE-PAGINATION-11.12 lays a paragraph out without the suggestions its markup hides', () => {
     const node = block(
@@ -182,12 +214,12 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-12.4 lists the reserved clusters of a heading’s number and a caption’s label', () => {
-    // Reserves each ideograph, in any font, at the font's size.
-    const reserve = (cluster: string, font: string) =>
-      /\p{Script=Han}/u.test(cluster) ? Number(/(\d+)px/u.exec(font)?.[1]) : null;
     const heading = block('<h1>aaaa</h1>', 'heading');
     const size = createTextLayout({ template: BASE_TEMPLATE }).typography(heading).font.size;
-    const numbered = createTextLayout({ template: BASE_TEMPLATE, reserve }).layoutText(heading, {
+    const numbered = createTextLayout({
+      template: BASE_TEMPLATE,
+      reserve: reserveCluster,
+    }).layoutText(heading, {
       width: 400,
       prefix: '第1章 ',
     });
@@ -200,15 +232,21 @@ describe('createTextLayout', () => {
     ]);
     // The heading's content holds none.
     expect(numbered.table.reserved).toBeUndefined();
-    const plain = createTextLayout({ template: BASE_TEMPLATE, reserve }).layoutText(heading, {
-      width: 400,
-      prefix: '1. ',
-    });
+    const plain = createTextLayout({ template: BASE_TEMPLATE, reserve: reserveCluster }).layoutText(
+      heading,
+      {
+        width: 400,
+        prefix: '1. ',
+      },
+    );
     expect(plain.ok && plain.table.prefixReserved).toBeUndefined();
 
     const caption = documentSchema.nodes.table_caption?.create(null, [documentSchema.text('ff')]);
     if (!caption) throw new Error('no table caption');
-    const labelled = createTextLayout({ template: BASE_TEMPLATE, reserve }).layoutText(caption, {
+    const labelled = createTextLayout({
+      template: BASE_TEMPLATE,
+      reserve: reserveCluster,
+    }).layoutText(caption, {
       width: 400,
       label: '表 1 - ',
     });
@@ -218,10 +256,13 @@ describe('createTextLayout', () => {
       label: '表 1 - ',
       prefixReserved: [{ from: 0, to: 1 }],
     });
-    const latin = createTextLayout({ template: BASE_TEMPLATE, reserve }).layoutText(caption, {
-      width: 400,
-      label: 'Table 1 - ',
-    });
+    const latin = createTextLayout({ template: BASE_TEMPLATE, reserve: reserveCluster }).layoutText(
+      caption,
+      {
+        width: 400,
+        label: 'Table 1 - ',
+      },
+    );
     expect(latin.ok && latin.table).toMatchObject({ lines: [{ from: 0 }] });
     expect(latin.ok && [latin.table.label, latin.table.prefixReserved]).toEqual([
       undefined,
@@ -388,27 +429,22 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-9.5 lays a text atom out with its white space collapsed and a space at either end kept', () => {
-    const width = (text: string) => {
-      const atom = embed(text);
-      if (!atom) throw new Error('schema lacks an inline embed');
-      const node = documentSchema.node('paragraph', null, [
-        documentSchema.text('x '),
-        atom,
-        documentSchema.text(' y'),
-      ]);
-      return table(node, 400).lines[0]?.width;
-    };
     // `x a b y` is 33px: white space inside collapses to one space, as `white-space: nowrap`
     // draws it, a tab and a line feed too.
-    expect([width('a b'), width('a  b'), width('a\tb'), width('a\nb')]).toEqual([33, 33, 33, 33]);
+    expect([
+      measuredWidth('a b'),
+      measuredWidth('a  b'),
+      measuredWidth('a\tb'),
+      measuredWidth('a\nb'),
+    ]).toEqual([33, 33, 33, 33]);
     // A space at either end is drawn, after the space before it, which is kept: `x  a  y`.
-    expect(width(' a ')).toBe(30);
-    expect(width('  a')).toBe(27);
+    expect(measuredWidth(' a ')).toBe(30);
+    expect(measuredWidth('  a')).toBe(27);
     // White space alone is one space.
-    expect(width('   ')).toBe(21);
-    expect(width('\u00a0a\u00a0')).toBe(width('xax'));
-    expect(width('\u3000\u3000')).toBe(width('xx'));
-    expect(width(' \u2003 ')).toBe(width(' x '));
+    expect(measuredWidth('   ')).toBe(21);
+    expect(measuredWidth('\u00a0a\u00a0')).toBe(measuredWidth('xax'));
+    expect(measuredWidth('\u3000\u3000')).toBe(measuredWidth('xx'));
+    expect(measuredWidth(' \u2003 ')).toBe(measuredWidth(' x '));
   });
 
   it('DOCE-PAGINATION-9.5 lays footnote markers, mentions and glossary references out as their text', () => {
@@ -531,16 +567,11 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-11.13 lays a body variable out as its text and a page variable in a box of room for its digits', () => {
-    const variable = (key: string) => {
-      const node = documentSchema.nodes.template_variable?.create({ variableKey: key });
-      if (!node) throw new Error('schema has no template variable');
-      return node;
-    };
     const paragraph = documentSchema.nodes.paragraph?.create(null, [
       documentSchema.text('aaaa '),
-      variable('document.title'),
+      variableBox('document.title'),
       documentSchema.text(' '),
-      variable('page.current'),
+      variableBox('page.current'),
     ]);
     if (!paragraph) throw new Error('schema has no paragraph');
     const font = fontString(layoutWith(3).typography(paragraph).font);
@@ -920,26 +951,16 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-9.11 records the parts of a caption label its lines break inside or after', () => {
-    const lay = (text: string, width: number) => {
-      const node = caption(text);
-      if (!node) throw new Error('no table caption');
-      const result = createTextLayout({ template: BASE_TEMPLATE }).layoutText(node, {
-        width,
-        label: 'Table 1 - ',
-      });
-      if (!result.ok) throw new Error(result.reason);
-      return result.table;
-    };
     // `Table 1 - ` is 51px: at 40px a line breaks inside it, before the content.
-    expect(lay('ff gg', 40)).toMatchObject({ label: 'Table 1 \n- ' });
-    expect(starts(lay('ff gg', 40))).toEqual([
+    expect(layText('ff gg', 40)).toMatchObject({ label: 'Table 1 \n- ' });
+    expect(starts(layText('ff gg', 40))).toEqual([
       [0, 0, 'wrap'],
       [0, 5, 'end'],
     ]);
     // The label and the content start on one line: nothing is recorded.
-    expect(lay('ff gg', 66).label).toBeUndefined();
+    expect(layText('ff gg', 66).label).toBeUndefined();
     // The label fills its line, the content starting on the next.
-    expect(lay('ffffffffff', 60)).toMatchObject({ label: 'Table 1 - \n' });
+    expect(layText('ffffffffff', 60)).toMatchObject({ label: 'Table 1 - \n' });
   });
 
   it('DOCE-PAGINATION-9.7 refuses a block whose font is not served', () => {

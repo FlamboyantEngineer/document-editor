@@ -4,6 +4,7 @@
 
 import { DOMSerializer, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { isHtmlElement } from './html-elements.js';
 import type { DeletedBlock } from './version-deleted-blocks.js';
 import { isObjectBlock } from './version-objects.js';
 
@@ -35,7 +36,7 @@ function drawBlock(node: ProseMirrorNode, view: EditorView): HTMLElement {
   const owner = view.dom.ownerDocument;
   const drawn = drawnAsInView(node, view);
   // A block is drawn as an element; anything else is held by one.
-  const element = drawn.nodeType === 1 ? (drawn as HTMLElement) : owner.createElement('div');
+  const element = isHtmlElement(drawn) ? drawn : owner.createElement('div');
   if (element !== drawn) element.append(drawn);
   element.setAttribute(DELETED_BLOCK_ATTR, 'true');
   element.setAttribute('contenteditable', 'false');

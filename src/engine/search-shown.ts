@@ -52,10 +52,10 @@ function firstBelow(elements: readonly Element[], top: number): number {
 
 // The blocks of the pages from one to another, by index: the first and the last block they hold.
 function blocksOf(pages: readonly Element[], first: number, last: number) {
-  const contents = pages
-    .slice(first, last + 1)
-    .map((page) => page.querySelector(`[${CONTENT_ATTR}]`))
-    .filter((content) => content?.firstElementChild);
+  const contents = pages.slice(first, last + 1).flatMap((page) => {
+    const content = page.querySelector(`[${CONTENT_ATTR}]`);
+    return content?.firstElementChild ? [content] : [];
+  });
   const start = contents[0]?.firstElementChild;
   const end = contents.at(-1)?.lastElementChild;
   return start && end ? { start, end } : null;

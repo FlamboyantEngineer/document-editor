@@ -324,7 +324,7 @@ Verification: `src/engine/typing-rules.test.ts`
 
 While suggesting, a shortcut a suggestion cannot record, such as wrapping a paragraph in a list, shall suggest the text as it was typed instead, so no keystroke is lost (`typedAsWritten`).
 
-Implementation: `src/engine/typing-rules.ts`, `src/components/document-editor/use-editor-engine.ts`
+Implementation: `src/engine/typing-rules.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/engine/typed-as-written.ts`
 Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-6.7 - Addresses as links

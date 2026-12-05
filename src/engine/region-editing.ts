@@ -37,6 +37,16 @@ export type RegionEdits = ReadonlyMap<string, Fragment>;
 export const regionKey = (section: string | null, region: PageRegion) =>
   `${section ?? ''}\u0000${region}`;
 
+// The section's name and the region a key names (`regionKey`).
+function regionOfKey(key: string): readonly [name: string, region: PageRegion] {
+  const [name = '', region] = key.split('\u0000');
+  if (region !== 'header' && region !== 'footer') throw new Error(`No region key: ${key}`);
+  return [name, region];
+}
+
+// Whether each region editing plugin edits regions now, set when it is made.
+const enabledBy = new WeakMap<Plugin<RegionEditingState>, () => boolean>();
+
 interface RegionEditingState {
   readonly edits: RegionEdits;
   /** The keys the last change edited, which the other pages and the host still need. */
@@ -56,7 +66,7 @@ export function regionEdits(state: EditorState): RegionEdits {
 /** Whether the pages' headers and footers are edited in place. */
 export function editsRegions(state: EditorState): boolean {
   const plugin = regionEditingKey.get(state);
-  return Boolean(plugin && (plugin.spec as { enabled: () => boolean }).enabled());
+  return Boolean(plugin && enabledBy.get(plugin)?.());
 }
 
 /** A region node at a position, with the section it is in. */
@@ -78,14 +88,16 @@ function regionsOf(doc: ProseMirrorNode): RegionAt[] {
 // The range a step changed, in the document after it: what it replaced, or the text it marked or
 // the node whose attributes it set, which change no positions.
 function stepRange(tr: Transaction, index: number): readonly [number, number][] {
-  const step = tr.steps[index] as { from?: unknown; to?: unknown; pos?: unknown } | undefined;
+  const step = tr.steps[index];
   const ranges: [number, number][] = [];
   tr.mapping.maps[index]?.forEach((...range: number[]) =>
     ranges.push([range[2] ?? 0, range[3] ?? 0]),
   );
   if (ranges.length) return ranges;
-  if (isNumber(step?.from) && isNumber(step.to)) return [[step.from, step.to]];
-  return isNumber(step?.pos) ? [[step.pos, step.pos + 1]] : [];
+  if (!step) return [];
+  if ('from' in step && 'to' in step && isNumber(step.from) && isNumber(step.to))
+    return [[step.from, step.to]];
+  return 'pos' in step && isNumber(step.pos) ? [[step.pos, step.pos + 1]] : [];
 }
 
 // The regions a writer's change edited, by key, with their content now.
@@ -115,7 +127,7 @@ const isWriters = (tr: Transaction) =>
 
 // The template's content of a region, read as the pages show it.
 function templateContent(template: TemplateFile, key: string, doc: ProseMirrorNode): Fragment {
-  const [name, region] = key.split('\u0000') as [string, PageRegion];
+  const [name, region] = regionOfKey(key);
   const section = findTemplateSection(template, name || null);
   const stored = resolveSectionRegion(template, section, region)?.content ?? [];
   return Fragment.from(readTemplateContent(stored, doc.type.schema));
@@ -159,9 +171,8 @@ export const templateEditingAttributes = (enabled: boolean): Record<string, stri
  * root is marked `data-template-editing` meanwhile.
  */
 export function createRegionEditing(options: RegionEditingOptions): Plugin<RegionEditingState> {
-  return new Plugin<RegionEditingState>({
+  const plugin = new Plugin<RegionEditingState>({
     key: regionEditingKey,
-    enabled: options.enabled,
     state: {
       init: () => ({ edits: NO_EDITS, changed: [] }),
       apply: (tr, value) => applyEdits(tr, value, options),
@@ -190,10 +201,12 @@ export function createRegionEditing(options: RegionEditingOptions): Plugin<Regio
         for (const key of now.changed) {
           const edit = now.edits.get(key);
           if (!edit) continue;
-          const [name, region] = key.split('\u0000') as [string, PageRegion];
+          const [name, region] = regionOfKey(key);
           options.onChange({ section: name || null, region, content: writeStoredContent(edit) });
         }
       },
     }),
   });
+  enabledBy.set(plugin, options.enabled);
+  return plugin;
 }

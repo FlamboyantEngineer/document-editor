@@ -233,23 +233,19 @@ async function readSections(
   const sections: StoredSection[] = [];
   const pages: (ImportedPage | null)[] = [];
   // A section without its own header or footer continues the one before it, as in Word.
-  let regions: { header: StoredNode[] | null; footer: StoredNode[] | null } = {
-    header: null,
-    footer: null,
-  };
+  let header: StoredNode[] | null = null;
+  let footer: StoredNode[] | null = null;
   for (const [index, { elements, sectPr }] of bodySections(shared.parts.body).entries()) {
     const ids = sectionRegionIds(sectPr);
     if (ids.header) shared.warnings.add('header-footer-skipped', 'header');
     if (ids.footer) shared.warnings.add('header-footer-skipped', 'footer');
-    regions = {
-      header: ids.header ? await regionContent(ids.header, shared) : regions.header,
-      footer: ids.footer ? await regionContent(ids.footer, shared) : regions.footer,
-    };
+    if (ids.header) header = await regionContent(ids.header, shared);
+    if (ids.footer) footer = await regionContent(ids.footer, shared);
     const name = names[index];
     const settings: Omit<StoredSection, 'content'> = {};
     if (name) settings.name = name;
-    if (regions.header) settings.header = { content: regions.header };
-    if (regions.footer) settings.footer = { content: regions.footer };
+    if (header) settings.header = { content: header };
+    if (footer) settings.footer = { content: footer };
     const content = stripHeadingNumbers(readBlockElements(elements, reading), shared.warnings);
     sections.push({ ...settings, content });
     const page = readSectionPage(sectPr);

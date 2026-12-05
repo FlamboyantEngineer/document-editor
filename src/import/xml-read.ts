@@ -3,6 +3,7 @@
 // CDATA and the document type handled. It has no DOM, so it runs the same in a browser and in Node.
 // A caller may supply canonical prefixes for the namespaces its format uses.
 
+import { isString } from '../utils/value-guards.js';
 import { importError } from './import-error.js';
 
 /** An element: its qualified name, attributes and children in order. */
@@ -240,7 +241,12 @@ export function readXml(
     at = special === -1 ? readTag(source, at, tags) : special;
   }
   const element = root.children[0];
-  if (stack.length !== 1 || root.children.length !== 1 || typeof element !== 'object')
+  if (
+    stack.length !== 1 ||
+    root.children.length !== 1 ||
+    element === undefined ||
+    isString(element)
+  )
     throw malformed();
   return element;
 }

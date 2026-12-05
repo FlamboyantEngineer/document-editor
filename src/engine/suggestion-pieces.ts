@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
+import { stringOrNull } from './attr-values.js';
 import { previousVersion } from './child-sums.js';
 import type { SuggestedFormat } from './format-change-marks.js';
 import { type BreakChange, breakOf } from './suggested-breaks.js';
@@ -40,7 +41,7 @@ export interface Piece {
 }
 
 /** A string attribute's value, or null for none or an empty one. */
-export const text = (value: unknown) => (isString(value) && value ? value : null);
+export const text = <V>(value: V): string | null => (isString(value) && value ? value : null);
 
 /** The key of a part: its own id, or, for a part that has none, the thread it is discussed in. */
 export function keyOf(dataId: string | null, thread: string | null): string | null {
@@ -62,7 +63,7 @@ function holdsSuggestedInline(node: ProseMirrorNode): boolean {
 
 // The object a suggested block is, when nothing in it shows as the suggestion's text: an empty
 // paragraph, or a block whose content no mark of the suggestion's covers.
-function blockObject(node: ProseMirrorNode, kind: unknown): readonly PieceObject[] | undefined {
+function blockObject(node: ProseMirrorNode, kind: string): readonly PieceObject[] | undefined {
   if (holdsSuggestedInline(node)) return undefined;
   return [{ change: kind === 'insertion' ? 'insert' : 'delete', node }];
 }
@@ -107,7 +108,7 @@ function addMarkPieces(node: ProseMirrorNode, range: Range, pieces: Piece[]) {
 // marks. Returns whether its children can hold more.
 function addOwnPieces(node: ProseMirrorNode, pos: number, pieces: Piece[]): boolean {
   const block = text(node.attrs.suggestionSplitId);
-  const kind: unknown = node.attrs.suggestionSplitKind;
+  const kind = stringOrNull(node.attrs.suggestionSplitKind);
   const range: Range = { from: pos, to: pos + node.nodeSize, inserted: '', deleted: '' };
   if (kind && block) {
     // An inserted block is the suggester's own; a block suggested for deletion is its writer's.

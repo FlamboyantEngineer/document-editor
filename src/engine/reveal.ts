@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isElement } from '../utils/is-element.js';
 import {
   type RevealAlign,
   revealBox,
@@ -70,8 +71,8 @@ export function scrollRangeIntoView(
 // The box of a node's drawing: its element's, or its start's line when it draws no element.
 function nodeBox(view: EditorView, pos: number): WindowBox | null {
   const dom = view.nodeDOM(pos);
-  if (dom?.nodeType === 1) {
-    const box = (dom as Element).getBoundingClientRect();
+  if (isElement(dom)) {
+    const box = dom.getBoundingClientRect();
     if (isPlaced(box)) return box;
   }
   return rangeBox(view, pos + 1, pos + 1);

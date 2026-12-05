@@ -52,12 +52,22 @@ interface HostStatusSpec<Item, Answer> {
 
 type Meta<Answer> = ReadonlyMap<string, Answer> | 'refresh';
 
+// What the host status commands set on a transaction: the host's answers, or a refresh.
+const isMeta = <Answer>(value: unknown): value is Meta<Answer> =>
+  value === 'refresh' || value instanceof Map;
+
+// The meta a transaction carries for a status, when it has one.
+function metaOf<Answer>(tr: Transaction, key: PluginKey): Meta<Answer> | undefined {
+  const given: unknown = tr.getMeta(key);
+  return isMeta<Answer>(given) ? given : undefined;
+}
+
 function apply<Item, Answer>(
   spec: HostStatusSpec<Item, Answer>,
   tr: Transaction,
   value: HostStatusState<Answer>,
 ): HostStatusState<Answer> {
-  const meta = tr.getMeta(spec.key) as Meta<Answer> | undefined;
+  const meta = metaOf<Answer>(tr, spec.key);
   if (!meta && !tr.docChanged) return value;
   const moved =
     (isInlineTextOnly(tr) && !spec.addsMarked?.(tr)) || (spec.touches && !spec.touches(tr));

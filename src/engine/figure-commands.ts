@@ -17,7 +17,7 @@ export function setFigureSize(size: { width: number; height: number }): Command 
     const found = nodeAtSelection(state, ['figure']);
     const valid = [size.width, size.height].every((side) => Number.isInteger(side) && side >= 1);
     if (!found || !valid) return false;
-    const { objectLayout } = found.node.attrs;
+    const objectLayout: unknown = found.node.attrs.objectLayout;
     const tr = state.tr.setNodeMarkup(found.pos, undefined, {
       ...found.node.attrs,
       width: size.width,

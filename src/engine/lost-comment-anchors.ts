@@ -64,6 +64,12 @@ function restoredPlace(lost: LostAnchor, tr: Transaction): AnchorStretch[] | nul
   return back.every((stretch) => stretch !== null) ? back : null;
 }
 
+/** The threads still lost after a change, and those an undo placed back, with their stretches. */
+interface LostAnchorsUpdate {
+  readonly lost: ReadonlyMap<string, LostAnchor>;
+  readonly restored: Map<string, AnchorStretch[]>;
+}
+
 /**
  * The lost anchors after a change, and the placed anchors an undo brought back: a thread anchored
  * before the change and not after it is lost, unless the change is a system change or replaces the
@@ -73,7 +79,7 @@ export function updateLostAnchors(
   lost: ReadonlyMap<string, LostAnchor>,
   { before, after }: { before: Anchors; after: Anchors },
   tr: Transaction,
-): { lost: ReadonlyMap<string, LostAnchor>; restored: Map<string, AnchorStretch[]> } {
+): LostAnchorsUpdate {
   const anchored = (thread: string) => after.marks.has(thread) || after.placed.has(thread);
   const next = new Map<string, LostAnchor>();
   const restored = new Map<string, AnchorStretch[]>();

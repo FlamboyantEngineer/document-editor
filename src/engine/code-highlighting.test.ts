@@ -2,6 +2,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import { codeHighlightName, copyCodeHighlights, highlightCode } from './code-highlighting.js';
 import { setCodeLanguage } from './object-commands.js';
@@ -107,7 +108,7 @@ describe('code highlighting', () => {
 
   it('DOCE-EDITOR-6.19 draws the painted highlights into a copy of the view as token elements', () => {
     const shown = viewOfCode('typescript');
-    const copy = shown.dom.cloneNode(true) as HTMLElement;
+    const copy = expectInstance(shown.dom.cloneNode(true), HTMLElement);
     copyCodeHighlights(shown, copy);
     const code = copy.querySelector('pre:not(.linked-code-block pre) code');
     expect(tokens(code, 'keyword')).toEqual(['const']);
@@ -126,7 +127,7 @@ describe('code highlighting', () => {
       if (!owner?.defaultView) throw new Error('Expected an iframe document');
       Object.assign(owner.defaultView, { CSS: { highlights }, Highlight: Set });
       const shown = viewOfCode('typescript', 'none', owner);
-      const copy = shown.dom.cloneNode(true) as HTMLElement;
+      const copy = expectInstance(shown.dom.cloneNode(true), owner.defaultView.HTMLElement);
       copyCodeHighlights(shown, copy);
       const code = copy.querySelector('pre:not(.linked-code-block pre) code');
       expect(tokens(code, 'keyword')).toEqual(['const']);

@@ -43,7 +43,7 @@ const address = {
   additionalProperties: false,
 } as const;
 
-const edit = (op: string, properties: Record<string, unknown>, required: readonly string[]) => ({
+const edit = <P extends object>(op: string, properties: P, required: readonly string[]) => ({
   type: 'object',
   properties: { op: { const: op }, ...properties },
   required: ['op', ...required],

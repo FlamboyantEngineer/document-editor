@@ -18,6 +18,7 @@ import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { type Command, NodeSelection, type Plugin, type Transaction } from 'prosemirror-state';
 import type { TelemetryAdapter } from '../host/index.js';
 import { findTemplateSection, type TemplateFile, templatePageMetrics } from '../model/index.js';
+import { isBoolean } from '../utils/value-guards.js';
 import {
   addParagraphNear,
   deleteEmptyParagraph,
@@ -44,6 +45,7 @@ import { createElementIds } from './element-ids.js';
 import { footnotePlugins } from './footnote-plugins.js';
 import { createHistoryReveal } from './history-reveal.js';
 import { keptTyping } from './kept-typing.js';
+import type { KeyCommands } from './key-commands.js';
 import { createListJoins } from './list-joins.js';
 import type { InvalidMathText } from './math-views.js';
 import { type EditingMathOptions, objectPlugins } from './object-plugins.js';
@@ -172,7 +174,7 @@ export function documentKeys(
   schema: Schema,
   template: () => TemplateFile = NO_TEMPLATE,
   table: ShortcutTable = DEFAULT_SHORTCUTS,
-): Record<string, Command> {
+): KeyCommands {
   const item = schema.nodes.list_item;
   const listKey = (command: (type: NonNullable<typeof item>) => Command): Command =>
     item ? command(item) : () => false;
@@ -238,12 +240,12 @@ const paragraphNumberingPlugin = (template: (() => TemplateFile) | undefined) =>
 
 // The typing shortcuts, before the variable tokens and the keymaps, so Backspace takes one back
 // before it deletes.
-const typingRulesPlugin = (rules: DocumentEditingOptions['typingRules']) => ({
+const typingRulesPlugin = <C>(rules: DocumentEditingOptions['typingRules']) => ({
   name: 'typing-rules',
   priority: 835,
   when: () => rules !== false,
-  build: (_context: unknown, schema: Schema) =>
-    createTypingRules(schema, typeof rules === 'object' ? rules : {}),
+  build: (_context: C, schema: Schema) =>
+    createTypingRules(schema, rules === undefined || isBoolean(rules) ? {} : rules),
 });
 
 // Typed `{{key}}` tokens becoming variables, before the table and key handling.
@@ -299,7 +301,7 @@ export function createDocumentEditingExtension<C = unknown>(
         build: () => (template ? [createCustomStyles({ template })] : []),
       },
       paragraphNumberingPlugin(template),
-      typingRulesPlugin(options.typingRules),
+      typingRulesPlugin<C>(options.typingRules),
       VARIABLE_TOKENS_PLUGIN,
       {
         name: 'table-width',

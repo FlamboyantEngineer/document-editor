@@ -16,7 +16,7 @@ const VERTICAL: ReadonlySet<string> = new Set(['top', 'bottom']);
 
 interface Cell {
   readonly type: string;
-  readonly attrs: Record<string, unknown>;
+  readonly attrs: NonNullable<StoredNode['attrs']>;
   readonly content: StoredNode[];
 }
 

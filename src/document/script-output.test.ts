@@ -66,8 +66,18 @@ describe('script output builders', () => {
       'bullet_list',
       'table',
     ]);
-    expect(nodes.slice(0, 4).map((node) => node.attrs.level)).toEqual([2, 1, 6, 2]);
-    expect(nodes.slice(0, 4).map((node) => node.attrs.numbered)).toEqual([true, true, true, false]);
+    expect(nodes.slice(0, 4).map((node) => node.attrs)).toMatchObject([
+      { level: 2 },
+      { level: 1 },
+      { level: 6 },
+      { level: 2 },
+    ]);
+    expect(nodes.slice(0, 4).map((node) => node.attrs)).toMatchObject([
+      { numbered: true },
+      { numbered: true },
+      { numbered: true },
+      { numbered: false },
+    ]);
     const table = nodes[6];
     expect(table?.child(0).child(0).type.name).toBe('table_header');
     expect(table?.child(1).child(1).type.name).toBe('table_cell');

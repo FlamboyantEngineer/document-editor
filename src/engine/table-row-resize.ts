@@ -6,10 +6,12 @@ import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { cellAround, TableMap } from 'prosemirror-tables';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { rowBoxOf } from '../pagination/object-boxes.js';
-import { elementOf } from '../utils/is-element.js';
+import { elementOf, isElement } from '../utils/is-element.js';
+import { isHtmlElement } from './html-elements.js';
 import {
   type BorderState,
   forgetBorderOnScroll,
+  isBorderState,
   isCellLocked,
   NO_BORDER,
 } from './table-border-hover.js';
@@ -38,8 +40,8 @@ function cellAbove(view: EditorView, below: number, element: Element): number {
   const start = $below.start(-1);
   const map = TableMap.get(table);
   const above = start + map.positionAt(row - 1, map.colCount(below - start), table);
-  const drawn = view.nodeDOM(above) as Element | null;
-  return drawn?.closest('table') === element.closest('table') ? above : -1;
+  const drawn = view.nodeDOM(above);
+  return isElement(drawn) && drawn.closest('table') === element.closest('table') ? above : -1;
 }
 
 /**
@@ -89,9 +91,10 @@ function borderDecorations(state: EditorState, handle: number): DecorationSet {
 // until the pointer is released. The row is where the cell is at the release, whatever changed
 // meanwhile; a cell no longer drawn sets nothing.
 function dragRow(view: EditorView, event: MouseEvent, handle: number): void {
-  const pressed = view.nodeDOM(handle) as HTMLElement | null;
-  const row = pressed?.parentElement;
-  if (!pressed || !row) return;
+  const pressed = view.nodeDOM(handle);
+  if (!isHtmlElement(pressed)) return;
+  const row = pressed.parentElement;
+  if (!row) return;
   const start = event.clientY;
   const scale = pointerScale(view);
   // The row's height as the engine laid it out on the pages (DOCE-PAGINATION-10.12).
@@ -129,11 +132,11 @@ export function createRowResize(): Plugin<BorderState> {
     state: {
       init: () => NO_BORDER,
       apply(tr, value) {
-        const meta = tr.getMeta(rowResizeKey) as BorderState | undefined;
-        if (meta) return meta;
+        const meta: unknown = tr.getMeta(rowResizeKey);
+        if (isBorderState(meta)) return meta;
         if (value.handle < 0 || !tr.docChanged) return value;
         const handle = tr.mapping.map(value.handle, -1);
-        const role = tr.doc.nodeAt(handle)?.type.spec.tableRole;
+        const role: unknown = tr.doc.nodeAt(handle)?.type.spec.tableRole;
         return role === 'cell' || role === 'header_cell' ? { ...value, handle } : NO_BORDER;
       },
     },

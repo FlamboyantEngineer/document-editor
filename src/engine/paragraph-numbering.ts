@@ -31,6 +31,7 @@ import {
   templateScopeStyles,
 } from '../model/index.js';
 import { textFragmentChains } from '../model/pagination/text-fragment-chains.js';
+import { stringOrNull } from './attr-values.js';
 import { documentSectionsKey } from './document-sections.js';
 import { isInlineTextOnly } from './transaction-kind.js';
 
@@ -109,7 +110,7 @@ const freshCounting = (): Counting => ({
 // The paragraph and heading numbering of a page section's scope; paragraphs null where its
 // template numbers none.
 function sectionNumbering(template: TemplateFile, section: ProseMirrorNode) {
-  const scope = findTemplateSection(template, section.attrs.sectionName as string | null);
+  const scope = findTemplateSection(template, stringOrNull(section.attrs.sectionName));
   const styles = templateScopeStyles(template, scope);
   const config = resolveParagraphNumberingConfig(styles.paragraph);
   return {

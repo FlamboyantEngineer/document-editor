@@ -6,10 +6,16 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { ContentsLabels } from '../model/contents/contents-labels.js';
-import type { CatalogEntry, ContentsListProperties, CustomProperties } from '../model/index.js';
+import type {
+  CatalogEntry,
+  ContentsListProperties,
+  CustomProperties,
+  DomAttributes,
+} from '../model/index.js';
 import { isElement } from '../utils/is-element.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { chooseEntryWith } from './contents-keys.js';
+import { specValueIn } from './decoration-spec.js';
 
 export type { ContentsLabels } from '../model/contents/contents-labels.js';
 
@@ -24,6 +30,14 @@ export interface ContentsRows {
   /** Whether the entries are the whole list's, not yet a split part's range of them. */
   readonly whole?: boolean | undefined;
 }
+
+// The rows the contents plugin hands a list's view.
+const isContentsRows = (value: unknown): value is ContentsRows =>
+  isFields(value) && Array.isArray(value.entries) && isBoolean(value.empty);
+
+// The rows' layout the contents plugin hands a list's view.
+const isContentsDrawn = (value: unknown): value is ContentsDrawn =>
+  isFields(value) && Array.isArray(value.pageWidths) && Array.isArray(value.rows);
 
 // A short hash naming the rows a list draws, so pagination measures it again when they change.
 function measureKey(
@@ -54,11 +68,14 @@ function measureKey(
 
 /** The rows a list block's decorations hand its view. */
 export function rowsIn(decorations: readonly Decoration[]): ContentsRows {
-  for (const decoration of decorations) {
-    const rows = (decoration.spec as { contents?: ContentsRows }).contents;
-    if (rows) return rows;
-  }
-  return { entries: [], empty: true, showPage: false, separator: '' };
+  return (
+    specValueIn(decorations, 'contents', isContentsRows) ?? {
+      entries: [],
+      empty: true,
+      showPage: false,
+      separator: '',
+    }
+  );
 }
 
 /**
@@ -120,11 +137,7 @@ export interface Drawing extends ContentsDrawing {
 
 /** How the layout engine laid a list's rows out, as a decoration hands it to the list's view. */
 export function drawnIn(decorations: readonly Decoration[]): ContentsDrawn | null {
-  for (const decoration of decorations) {
-    const drawn = (decoration.spec as { contentsDrawn?: ContentsDrawn }).contentsDrawn;
-    if (drawn) return drawn;
-  }
-  return null;
+  return specValueIn(decorations, 'contentsDrawn', isContentsDrawn);
 }
 
 // How many times a leader repeats: enough to fill the widest row, as the row clips it on the
@@ -164,7 +177,7 @@ function onLines(
   text: string,
   { tag, starts }: { tag: 'div' | 'span'; starts: readonly number[] | undefined },
 ): ContentsPart {
-  const attrs: Record<string, string> = { class: className };
+  const attrs: DomAttributes = { class: className };
   if (starts) attrs['data-engine-lines'] = 'true';
   if (!starts || starts.length < 2) return part(tag, attrs, [text]);
   const children: (ContentsPart | string)[] = [];
@@ -198,7 +211,7 @@ function entryPart(entry: CatalogEntry, index: number, drawing: ContentsDrawing)
   ]
     .filter(Boolean)
     .join(' ');
-  const attrs: Record<string, string> = {
+  const attrs: DomAttributes = {
     ...row.attrs,
     class: entry.heading ? 'de-contents__group de-contents__entry' : 'de-contents__entry',
     'data-level': String(level),
@@ -284,6 +297,14 @@ export function draw(dom: HTMLElement, node: ProseMirrorNode, drawing: Drawing) 
   dom.dataset.deMeasureKey = key;
 }
 
+// A row's text as it reads: its number, separator, text and page, those it shows.
+function rowText(row: Element): string {
+  const parts = row.querySelectorAll(
+    '.de-contents__number, .de-contents__separator, .de-contents__text, .de-contents__page',
+  );
+  return [...parts].flatMap((part) => part.textContent.trim() || []).join(' ');
+}
+
 /**
  * Copies the rows a selection in a list holds as their number, text and page, one space apart,
  * one row a line, without their leaders; false for a selection that does not start in a list.
@@ -296,18 +317,9 @@ export function copyRows(view: EditorView, event: ClipboardEvent): boolean {
   if (!range || range.collapsed || !element?.closest('.de-contents') || !event.clipboardData) {
     return false;
   }
-  const lines = [...view.dom.querySelectorAll('.de-contents__entry')]
-    .filter((row) => range.intersectsNode(row))
-    .map((row) =>
-      [
-        ...row.querySelectorAll(
-          '.de-contents__number, .de-contents__separator, .de-contents__text, .de-contents__page',
-        ),
-      ]
-        .map((part) => part.textContent.trim())
-        .filter(Boolean)
-        .join(' '),
-    );
+  const lines = [...view.dom.querySelectorAll('.de-contents__entry')].flatMap((row) =>
+    range.intersectsNode(row) ? [rowText(row)] : [],
+  );
   if (!lines.length) return false;
   event.clipboardData.setData('text/plain', lines.join('\n'));
   event.preventDefault();

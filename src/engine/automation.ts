@@ -9,6 +9,7 @@ import { kindProblem } from '../model/format/document-format-attrs.js';
 import { isEmbed, readStoredContent, type StoredNode } from '../model/index.js';
 import { EMPTY_AI_SESSION } from '../model/schema/dom-attributes.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import {
   type EditAddress,
   type FoundElement,
@@ -94,9 +95,14 @@ export type AutomationResult =
 /** Marks the transactions the automation API makes, with their actor. */
 export const automationKey = new PluginKey<Actor>('automation');
 
+// The actor a batch records on its transaction.
+const isActor = (value: unknown): value is Actor =>
+  isFields(value) && isString(value.id) && isString(value.kind);
+
 /** The actor of a transaction the automation API made, or null. */
 export function automationActor(tr: Transaction): Actor | null {
-  return (tr.getMeta(automationKey) as Actor | undefined) ?? null;
+  const actor: unknown = tr.getMeta(automationKey);
+  return isActor(actor) ? actor : null;
 }
 
 interface Refusal {
@@ -116,7 +122,8 @@ interface Batch {
 const element = (tr: Transaction, id: string): FoundElement | Refusal =>
   wholeElement(tr.doc, id) ?? refuse('not-found', `No element ${id}`);
 
-const isRefusal = (value: object): value is Refusal => 'kind' in value && 'message' in value;
+const isRefusal = <V extends object>(value: V | Refusal): value is Refusal =>
+  'kind' in value && 'message' in value;
 
 // Refuses an edit whose steps, from `fromStep` on, the state's edit lock would refuse: the same
 // check the lock makes, so a batch the caller is told applied is never dropped once dispatched.
@@ -216,13 +223,16 @@ function insertionPoint(tr: Transaction, at: EditAddress): EditAddress {
   return { ...at, from: end, to: end };
 }
 
+const isAddressList = (at: EditAddress | readonly EditAddress[]): at is readonly EditAddress[] =>
+  Array.isArray(at);
+
 // Anchors a new thread on one range or several, each resolved as an edit's range is, refused
 // whole when any range does not resolve.
 function applyComment(batch: Batch, edit: Extract<AutomationEdit, { op: 'comment' }>) {
   const { tr, options } = batch;
   const found = [];
-  for (const at of Array.isArray(edit.at) ? edit.at : [edit.at]) {
-    const each = range(batch, at as EditAddress);
+  for (const at of isAddressList(edit.at) ? edit.at : [edit.at]) {
+    const each = range(batch, at);
     if (isRefusal(each)) return each;
     found.push(each);
   }
@@ -271,9 +281,12 @@ function insertBlocks(batch: Batch, edit: Extract<AutomationEdit, { op: 'insertB
 
 type BlockEdit = Extract<AutomationEdit, { op: 'replaceBlock' | 'deleteBlock' | 'setAttrs' }>;
 
+// The attributes a `setAttrs` edit sets.
+type SetAttrs = Extract<AutomationEdit, { op: 'setAttrs' }>['attrs'];
+
 // Why attributes may not be set on an element: one says which element it is, which comments,
 // references and later edits find it by, or its type does not define it.
-function refusedAttrs(node: ProseMirrorNode, attrs: Readonly<Record<string, unknown>>) {
+function refusedAttrs(node: ProseMirrorNode, attrs: SetAttrs) {
   const identity = new Set(identityAttributesOf(node.type).map(({ name }) => name));
   const defined = node.type.spec.attrs ?? {};
   const name = Object.keys(attrs).find((each) => identity.has(each) || !(each in defined));
@@ -283,10 +296,7 @@ function refusedAttrs(node: ProseMirrorNode, attrs: Readonly<Record<string, unkn
 
 // Why a value may not be set: its attribute is required, as a figure's width is, and it is left
 // out, or the value is not of the kind the attribute takes (DOCE-SCHEMA-3.14).
-function refusedValue(
-  defined: Readonly<Record<string, AttributeSpec>>,
-  attrs: Readonly<Record<string, unknown>>,
-) {
+function refusedValue(defined: Readonly<Record<string, AttributeSpec>>, attrs: SetAttrs) {
   for (const [name, value] of Object.entries(attrs)) {
     const spec = defined[name];
     const required = !Object.hasOwn(spec ?? {}, 'default');
@@ -355,8 +365,12 @@ export function applyEdits(
     options.newId ? { author, newId: options.newId } : { author },
   );
   if (!suggested) {
-    const error = { kind: 'unsupported', index: 0, message: 'A suggestion cannot record this' };
-    return { ok: false, error: error as AutomationError };
+    const error: AutomationError = {
+      kind: 'unsupported',
+      index: 0,
+      message: 'A suggestion cannot record this',
+    };
+    return { ok: false, error };
   }
   return {
     ok: true,

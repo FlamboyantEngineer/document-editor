@@ -1,4 +1,4 @@
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -30,8 +30,7 @@ const text = (value: string, marks: string[] = []) =>
     value,
     marks.map((name) => documentSchema.mark(name)),
   );
-const paragraph = (content: Node[], attrs: Record<string, unknown> = {}) =>
-  node('paragraph', attrs, content);
+const paragraph = (content: Node[], attrs: Attrs = {}) => node('paragraph', attrs, content);
 
 const views: EditorView[] = [];
 afterEach(() => {
@@ -98,6 +97,48 @@ const drawn = (root: ParentNode) =>
     each.className.replace(' ProseMirror-widget', '').replace('ProseMirror-widget', ''),
     each.textContent,
   ]);
+
+const variableWordParts = (root: ParentNode) => {
+  const words = [...(root.querySelector('p [data-template-variable]')?.children ?? [])];
+  return words.map((word) =>
+    [...word.childNodes].map((each) =>
+      each instanceof Element
+        ? `${each.className}|${each.getAttribute('style') ?? ''}`
+        : (each.textContent ?? ''),
+    ),
+  );
+};
+
+// Each end, the content before it and the text after it.
+const forcedLineEnds = (root: ParentNode) =>
+  [...root.querySelectorAll('p .de-forced-lines__end')].map((end) => [
+    end.previousSibling?.textContent,
+    end.childNodes.length,
+    end.nextSibling?.textContent,
+  ]);
+
+const objectBoxHooks = (root: ParentNode) => {
+  const element = root.querySelector<HTMLElement>('.de-object-box');
+  return [
+    element?.dataset.objectBox,
+    ...['--de-object-width', '--de-object-height', '--de-object-baseline'].map((name) =>
+      element?.style.getPropertyValue(name),
+    ),
+  ];
+};
+
+const variableHooks = (root: ParentNode) =>
+  [...root.querySelectorAll('p [data-template-variable]')].map((each) => [
+    each.className,
+    each.getAttribute('style'),
+    each.firstElementChild?.textContent,
+  ]);
+
+// The line ends after the variable, in an element of its own.
+const variableLineEnds = (root: ParentNode) =>
+  [...root.querySelectorAll('p .de-forced-lines__end')].map(
+    (end) => end.previousElementSibling?.getAttribute('data-template-variable') ?? null,
+  );
 
 describe('renderLayoutPrintPage', () => {
   it('DOCE-PAGINATION-13.3 draws each forced block on its lines as the pages view draws it', () => {
@@ -196,18 +237,11 @@ describe('renderLayoutPrintPage', () => {
     const content = [text('aaaaa'), mention, text(' bbbbb'), mention, text(' cc')];
     const doc = pagesDocument([page([paragraph(content, { dataId: 'p1' })])]);
     const { view, printed } = bothDrawings(doc, stubEngine({ perLine: 7 }));
-    // Each end, the content before it and the text after it.
-    const ends = (root: ParentNode) =>
-      [...root.querySelectorAll('p .de-forced-lines__end')].map((end) => [
-        end.previousSibling?.textContent,
-        end.childNodes.length,
-        end.nextSibling?.textContent,
-      ]);
-    expect(ends(view)).toEqual([
+    expect(forcedLineEnds(view)).toEqual([
       [' ', 0, 'bbbbb'],
       [' ', 0, 'cc'],
     ]);
-    expect(ends(printed)).toEqual(ends(view));
+    expect(forcedLineEnds(printed)).toEqual(forcedLineEnds(view));
   });
 
   it('DOCE-PAGINATION-12.11 draws math as SVG at the box the engine placed it at, its MathML kept hidden', () => {
@@ -262,17 +296,8 @@ describe('renderLayoutPrintPage', () => {
       renderLayoutPrintPage(layout, BASE_TEMPLATE),
       'text/html',
     );
-    const hooks = (root: ParentNode) => {
-      const element = root.querySelector<HTMLElement>('.de-object-box');
-      return [
-        element?.dataset.objectBox,
-        ...['--de-object-width', '--de-object-height', '--de-object-baseline'].map((name) =>
-          element?.style.getPropertyValue(name),
-        ),
-      ];
-    };
-    expect(hooks(printed)).toEqual(['inline', '120.000px', '19.000px', '19.000px']);
-    expect(hooks(printed)).toEqual(hooks(view.dom));
+    expect(objectBoxHooks(printed)).toEqual(['inline', '120.000px', '19.000px', '19.000px']);
+    expect(objectBoxHooks(printed)).toEqual(objectBoxHooks(view.dom));
   });
 
   it('DOCE-PAGINATION-9.12 prints every block in the document direction, as the pages view draws it', () => {
@@ -440,24 +465,13 @@ describe('renderLayoutPrintPage', () => {
     ]);
     // The first line ends at the page's number.
     const { view, printed } = bothDrawings(doc, stubEngine({ perLine: 7, pageBox: 24 }));
-    const hooks = (root: ParentNode) =>
-      [...root.querySelectorAll('p [data-template-variable]')].map((each) => [
-        each.className,
-        each.getAttribute('style'),
-        each.firstElementChild?.textContent,
-      ]);
-    expect(hooks(view)).toEqual([
+    expect(variableHooks(view)).toEqual([
       ['de-forced-lines__reserved', '--de-reserved-width: 24.000px;', '1'],
       ['de-forced-lines__reserved', '--de-reserved-width: 24.000px;', '1'],
     ]);
-    expect(hooks(printed)).toEqual(hooks(view));
-    // The line ends after the variable, in an element of its own.
-    const ends = (root: ParentNode) =>
-      [...root.querySelectorAll('p .de-forced-lines__end')].map(
-        (end) => end.previousElementSibling?.getAttribute('data-template-variable') ?? null,
-      );
-    expect(ends(view)).toEqual(['page.current']);
-    expect(ends(printed)).toEqual(ends(view));
+    expect(variableHooks(printed)).toEqual(variableHooks(view));
+    expect(variableLineEnds(view)).toEqual(['page.current']);
+    expect(variableLineEnds(printed)).toEqual(variableLineEnds(view));
   });
 
   it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-13.3 draws a projected reserved row and its indents in the editor and print', () => {
@@ -569,17 +583,7 @@ describe('renderLayoutPrintPage', () => {
       justify: false,
     });
     const { view, printed } = bothDrawings(doc, engine);
-    const drawn = (root: ParentNode) => {
-      const words = [...(root.querySelector('p [data-template-variable]')?.children ?? [])];
-      return words.map((word) =>
-        [...word.childNodes].map((each) =>
-          each instanceof Element
-            ? `${each.className}|${each.getAttribute('style') ?? ''}`
-            : (each.textContent ?? ''),
-        ),
-      );
-    };
-    expect(drawn(view)).toEqual([
+    expect(variableWordParts(view)).toEqual([
       [
         'x'.repeat(12),
         'de-forced-lines__break|',
@@ -589,7 +593,7 @@ describe('renderLayoutPrintPage', () => {
       ],
       ['yy'],
     ]);
-    expect(drawn(printed)).toEqual(drawn(view));
+    expect(variableWordParts(printed)).toEqual(variableWordParts(view));
     // The variable's text, what a reader copies, is the value unbroken.
     expect(view.querySelector('p [data-template-variable]')?.textContent).toBe(value);
   });
@@ -775,6 +779,15 @@ const label = (root: ParentNode) => {
   return [found?.getAttribute('aria-hidden'), found?.innerHTML];
 };
 
+const numberedParagraphHooks = (root: ParentNode) =>
+  [...root.querySelectorAll('p')].map((each) => ({
+    label: each.dataset.paragraphNumber,
+    continued: each.dataset.paragraphContinued,
+    level: each.dataset.paragraphLevel,
+    first: each.style.getPropertyValue('--de-first-indent'),
+    text: each.style.getPropertyValue('--doc-paragraph-text-indent'),
+  }));
+
 describe("the engine's numbers in static pages", () => {
   it('DOCE-PAGINATION-13.7 draws paragraph numbers and measured indents in print and individually drawn pages', () => {
     installFakeCanvas();
@@ -823,17 +836,9 @@ describe("the engine's numbers in static pages", () => {
       const printed = parse(renderLayoutPrintPage(layout, template));
       const viewed = drawLayoutPages(layout, template).sections[0]?.pages[1];
       if (!viewed) throw new Error('no second page');
-      const hooks = (root: ParentNode) =>
-        [...root.querySelectorAll('p')].map((each) => ({
-          label: each.dataset.paragraphNumber,
-          continued: each.dataset.paragraphContinued,
-          level: each.dataset.paragraphLevel,
-          first: each.style.getPropertyValue('--de-first-indent'),
-          text: each.style.getPropertyValue('--doc-paragraph-text-indent'),
-        }));
-      const expected = hooks(view.dom);
-      expect(hooks(printed)).toEqual(expected);
-      expect(hooks(parse(viewed.html()))).toEqual(expected.slice(1));
+      const expected = numberedParagraphHooks(view.dom);
+      expect(numberedParagraphHooks(printed)).toEqual(expected);
+      expect(numberedParagraphHooks(parse(viewed.html()))).toEqual(expected.slice(1));
       expect(expected[0]).toEqual({
         label: '1.1.',
         continued: undefined,
@@ -1120,39 +1125,43 @@ describe('footnotes drawn on more than one page', () => {
 });
 // A drawn list's elements with their hooks and text, links taken out.
 const shape = (list: Element | null) =>
-  [...(list?.querySelectorAll('*') ?? [])]
-    .filter((element) => element.tagName !== 'A' || element.hasAttribute('target'))
-    .map((element) => ({
-      tag: element.tagName,
-      className: element.className,
-      level: element.getAttribute('data-level'),
-      target: element.getAttribute('data-target'),
-      style: element.getAttribute('style'),
-      text: element.textContent,
-    }));
+  [...(list?.querySelectorAll('*') ?? [])].flatMap((element) =>
+    element.tagName !== 'A' || element.hasAttribute('target')
+      ? [
+          {
+            tag: element.tagName,
+            className: element.className,
+            level: element.getAttribute('data-level'),
+            target: element.getAttribute('data-target'),
+            style: element.getAttribute('style'),
+            text: element.textContent,
+          },
+        ]
+      : [],
+  );
+
+const contentsHeading = (id: string, value: string) =>
+  node('heading', { level: 1, dataId: id }, [text(value)]);
+
+// A list of contents before two headings, the pages laid out with the contents plugin, and the
+// contents engine lines the engine gives.
+function contentsPages(drawn: ContentsDrawn | null) {
+  const doc = pagesDocument([
+    page([node('toc_block', { tocType: 'toc', dataId: 'list' }), contentsHeading('h1', 'Scope')]),
+    page([contentsHeading('h2', 'Results of the survey')]),
+  ]);
+  const engine = { ...stubEngine(), contentsDrawn: () => drawn };
+  const state = pagesState(doc, engine, [createContents({ template: () => BASE_TEMPLATE })]);
+  const view = new EditorView(document.createElement('div'), { state, editable: () => false });
+  views.push(view);
+  const layout = pagesLayout(state, {
+    contentsOf: (list, decorations) => printedContents(state, list, decorations),
+  });
+  if (!layout) throw new Error('no layout');
+  return { view: view.dom, layout };
+}
 
 describe('lists of contents drawn from the layout', () => {
-  // A list of contents before two headings, the pages laid out with the contents plugin, and the
-  // contents engine lines the engine gives.
-  function contentsPages(drawn: ContentsDrawn | null) {
-    const heading = (id: string, value: string) =>
-      node('heading', { level: 1, dataId: id }, [text(value)]);
-    const doc = pagesDocument([
-      page([node('toc_block', { tocType: 'toc', dataId: 'list' }), heading('h1', 'Scope')]),
-      page([heading('h2', 'Results of the survey')]),
-    ]);
-    const engine = { ...stubEngine(), contentsDrawn: () => drawn };
-    const state = pagesState(doc, engine, [createContents({ template: () => BASE_TEMPLATE })]);
-    const view = new EditorView(document.createElement('div'), { state, editable: () => false });
-    views.push(view);
-    const layout = pagesLayout(state, {
-      contentsOf: (list, decorations) => printedContents(state, list, decorations),
-    });
-    if (!layout) throw new Error('no layout');
-    return { view: view.dom, layout };
-  }
-  const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
-
   it('DOCE-PAGINATION-13.14 holds each list with its rows and the lines the engine laid them on', () => {
     const drawn: ContentsDrawn = { pageWidths: [24], rows: [[0], [0, 8]], title: [0] };
     const { layout } = contentsPages(drawn);

@@ -9,6 +9,7 @@ import {
 } from 'prosemirror-state';
 import { DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import {
@@ -65,9 +66,7 @@ const marks = (each: EditorState) =>
   (searchKey.getState(each)?.decorations.find() ?? []).map((decoration) => [
     decoration.from,
     decoration.to,
-    (decoration as unknown as { type: { attrs: Record<string, string> } }).type.attrs[
-      SEARCH_MATCH_ATTR
-    ],
+    decorationAttrs(decoration)[SEARCH_MATCH_ATTR],
   ]);
 
 describe('search', () => {

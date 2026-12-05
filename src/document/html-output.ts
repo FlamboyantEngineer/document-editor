@@ -3,7 +3,7 @@
 // elements written with no closing tag.
 
 import type { DOMOutputSpec } from 'prosemirror-model';
-import { isFields } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 
 /** An output spec's element: its tag and attributes by local name, and the children after them. */
 interface OutputSpecElement {
@@ -11,8 +11,18 @@ interface OutputSpecElement {
   /** The attributes in order, those without a value left out. */
   readonly attrs: [string, string][];
   /** The children: output specs, and `0` for the content hole. */
-  readonly children: readonly unknown[];
+  readonly children: readonly OutputChild[];
 }
+
+/** A child in an output spec: a nested spec, or `0` for the content hole. */
+type OutputChild = DOMOutputSpec | 0;
+
+// A static render writes text and element arrays; a DOM node it cannot write.
+const isOutputChild = (value: unknown): value is OutputChild =>
+  value === 0 || isString(value) || Array.isArray(value);
+
+const isOutputChildren = (values: readonly unknown[]): values is readonly OutputChild[] =>
+  values.every(isOutputChild);
 
 /** How text is escaped: `nbsp` writes a no-break space as `&nbsp;`, as `innerHTML` does. */
 interface EscapeOptions {
@@ -36,25 +46,25 @@ export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
   'wbr',
 ]);
 
-const localName = (name: string) => name.split(' ').pop() ?? name;
+const STATIC_ONLY = 'A static render needs output specs, not DOM nodes.';
 
-function isAttrs(value: unknown): value is Record<string, unknown> {
-  return isFields(value);
-}
+const localName = (name: string) => name.split(' ').pop() ?? name;
 
 /**
  * The element an output spec that is not text describes. A namespaced tag or attribute (`ns name`)
  * is read by its local name. A spec that is a DOM node cannot be written without a DOM.
  */
 export function readOutputSpec(spec: DOMOutputSpec): OutputSpecElement {
-  if (!Array.isArray(spec)) throw new Error('A static render needs output specs, not DOM nodes.');
+  if (!Array.isArray(spec)) throw new Error(STATIC_ONLY);
   const [name, ...rest] = spec as readonly unknown[];
   const first = rest[0];
-  if (!isAttrs(first)) return { tag: localName(String(name)), attrs: [], children: rest };
+  const children = isFields(first) ? rest.slice(1) : rest;
+  if (!isOutputChildren(children)) throw new Error(STATIC_ONLY);
+  if (!isFields(first)) return { tag: localName(String(name)), attrs: [], children };
   const attrs = Object.entries(first)
     .filter(([, value]) => value !== null && value !== undefined)
-    .map(([key, value]): [string, string] => [localName(key), String(value as string)]);
-  return { tag: localName(String(name)), attrs, children: rest.slice(1) };
+    .map(([key, value]): [string, string] => [localName(key), String(value)]);
+  return { tag: localName(String(name)), attrs, children };
 }
 
 /** Text escaped for HTML content. */

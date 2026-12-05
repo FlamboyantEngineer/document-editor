@@ -12,37 +12,39 @@ import {
 } from '@flamboyantengineer/ui-components/code-editor';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import type { DomAttributes } from '../model/index.js';
+import { stringOrNull } from './attr-values.js';
 
 // The base library's preset for each language name a block may carry; the others are plain text.
-const LANGUAGES: Readonly<Record<string, CodeLanguage>> = {
-  javascript: 'javascript',
-  js: 'javascript',
-  typescript: 'typescript',
-  ts: 'typescript',
-  python: 'python',
-  py: 'python',
-  java: 'java',
-  c: 'c',
-  cpp: 'cpp',
-  'c++': 'cpp',
-  json: 'json',
-  xml: 'xml',
-  html: 'html',
-  css: 'css',
-  yaml: 'yaml',
-  yml: 'yaml',
-  sql: 'sql',
-  shell: 'shell',
-  bash: 'shell',
-  sh: 'shell',
-  markdown: 'markdown',
-  md: 'markdown',
-};
+const LANGUAGES = new Map<string, CodeLanguage>([
+  ['javascript', 'javascript'],
+  ['js', 'javascript'],
+  ['typescript', 'typescript'],
+  ['ts', 'typescript'],
+  ['python', 'python'],
+  ['py', 'python'],
+  ['java', 'java'],
+  ['c', 'c'],
+  ['cpp', 'cpp'],
+  ['c++', 'cpp'],
+  ['json', 'json'],
+  ['xml', 'xml'],
+  ['html', 'html'],
+  ['css', 'css'],
+  ['yaml', 'yaml'],
+  ['yml', 'yaml'],
+  ['sql', 'sql'],
+  ['shell', 'shell'],
+  ['bash', 'shell'],
+  ['sh', 'shell'],
+  ['markdown', 'markdown'],
+  ['md', 'markdown'],
+]);
 
 /** The base library's tokenizer for a language name a block may carry; none for plain text. */
-export function codeTokenizerOf(language: unknown): CodeTokenizer | undefined {
+export function codeTokenizerOf<V>(language: V): CodeTokenizer | undefined {
   const name = String(language ?? '').toLowerCase();
-  const preset = Object.hasOwn(LANGUAGES, name) ? LANGUAGES[name] : undefined;
+  const preset = LANGUAGES.get(name);
   return preset ? resolveCodeTokenizer({ language: preset }) : undefined;
 }
 
@@ -57,7 +59,7 @@ interface CodeTokenAt {
  * The tokens of a kind in code of a language, by offset, a run of one kind as one; none for plain
  * text or another language.
  */
-export function highlightCode(code: string, language: unknown): CodeTokenAt[] {
+export function highlightCode(code: string, language: string | null): CodeTokenAt[] {
   const tokenize = codeTokenizerOf(language);
   if (!tokenize) return [];
   const found: CodeTokenAt[] = [];
@@ -75,10 +77,16 @@ export function highlightCode(code: string, language: unknown): CodeTokenAt[] {
 }
 
 /** The marked token's attributes, for a decoration or an element. */
-export const codeTokenAttrs = (kind: string): Record<string, string> => ({
+export const codeTokenAttrs = (kind: string): DomAttributes => ({
   class: 'de-code-token',
   'data-token': kind,
 });
+
+/** The painting of a view's code blocks: drawn again on `update`, taken away on `destroy`. */
+interface CodePainting {
+  readonly update: () => void;
+  readonly destroy: () => void;
+}
 
 // The tokens of each code block node, kept while the node lives.
 const blockTokens = new WeakMap<ProseMirrorNode, readonly CodeTokenAt[]>();
@@ -86,7 +94,7 @@ const blockTokens = new WeakMap<ProseMirrorNode, readonly CodeTokenAt[]>();
 function tokensOf(node: ProseMirrorNode): readonly CodeTokenAt[] {
   let tokens = blockTokens.get(node);
   if (!tokens) {
-    tokens = highlightCode(node.textContent, node.attrs.language);
+    tokens = highlightCode(node.textContent, stringOrNull(node.attrs.language));
     blockTokens.set(node, tokens);
   }
   return tokens;
@@ -159,7 +167,7 @@ function paintBlock(
  * painted again when its node or the elements of its text change; other views' ranges in the same
  * highlights are kept. Without highlights in the window, nothing is painted.
  */
-export function paintCodeHighlights(view: EditorView): { update: () => void; destroy: () => void } {
+export function paintCodeHighlights(view: EditorView): CodePainting {
   const highlights = highlightsOf(view);
   // The blocks painted, by the element that draws each.
   let painted = new Map<Node, PaintedBlock>();

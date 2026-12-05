@@ -23,7 +23,7 @@ const ROOM = sectionContentWidth(BASE_TEMPLATE, null);
 // The whole-pixel size of a 2:1 figure fitted to the page's content.
 const FITTED = { width: Math.floor(ROOM), height: Math.round(Math.floor(ROOM) / 2) };
 
-const cell = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const cell = (value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'tableCell',
   attrs,
   content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
@@ -102,9 +102,9 @@ describe('resizing from the layout engine', () => {
   it('DOCE-PAGINATION-10.12 DOCE-OBJECTS-1.11 keeps the image box a figure was fitted at when it leaves the fit', () => {
     let state = stateOf([FIGURE], [engineHeld(engine)]);
     const pos = positionOf(state, 'figure');
-    expect(laidOutFigureSize({ state } as EditorView, pos)).toEqual(FITTED);
+    expect(laidOutFigureSize(new EditorView(null, { state }), pos)).toEqual(FITTED);
     state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
-    const view = { state } as EditorView;
+    const view = new EditorView(null, { state });
     setObjectLayout('left')(state, (tr) => (state = state.apply(tr)), view);
     expect(state.doc.nodeAt(pos)?.attrs).toMatchObject({
       objectLayout: 'left',
@@ -114,10 +114,12 @@ describe('resizing from the layout engine', () => {
 
   it('DOCE-PAGINATION-10.12 gives a figure its stored size where the engine does not lay it out', () => {
     const state = stateOf([FIGURE], []);
-    expect(laidOutFigureSize({ state } as EditorView, positionOf(state, 'figure'))).toEqual({
-      width: 300,
-      height: 150,
-    });
+    expect(laidOutFigureSize(new EditorView(null, { state }), positionOf(state, 'figure'))).toEqual(
+      {
+        width: 300,
+        height: 150,
+      },
+    );
   });
 
   it("DOCE-PAGINATION-10.12 DOCE-TABLES-3.12 keeps the engine's column widths when a fitted table is aligned", () => {
@@ -125,7 +127,7 @@ describe('resizing from the layout engine', () => {
     const columns = tableBox(state).columns.map((width) => Math.round(width));
     const inside = TextSelection.near(state.doc.resolve(positionOf(state, 'table') + 4));
     state = state.apply(state.tr.setSelection(inside));
-    const view = { state } as EditorView;
+    const view = new EditorView(null, { state });
     setObjectLayout('center')(state, (tr) => (state = state.apply(tr)), view);
     expect(cellAttrs(state, 'colwidth')).toEqual([
       [columns[0]],
@@ -186,7 +188,7 @@ describe('resizing from the layout engine', () => {
     const contents = box.rows.map((height) => Math.round(height - 2 * box.edge));
     const inside = TextSelection.near(state.doc.resolve(positionOf(state, 'table') + 4));
     state = state.apply(state.tr.setSelection(inside));
-    const view = { state } as EditorView;
+    const view = new EditorView(null, { state });
     expect(distributeRows(state, (tr) => (state = state.apply(tr)), view)).toBe(true);
     const even = Math.round(((contents[0] ?? 0) + (contents[1] ?? 0)) / 2);
     expect(cellAttrs(state, 'rowHeight')).toEqual([even, even, even, even]);

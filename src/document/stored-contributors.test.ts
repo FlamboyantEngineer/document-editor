@@ -11,7 +11,7 @@ const withBlocks = (file: DocumentFile, blocks: (content: StoredNode[]) => Store
 
 describe('storedContributors', () => {
   it('DOCE-FORMAT-9.10 lists the writers of a stored document in reading order', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const file = readRegressionDocument('authorship');
     expect(storedContributors(file)).toEqual(['person-01', 'person-02', 'person-03']);
   });

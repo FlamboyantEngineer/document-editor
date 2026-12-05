@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Attrs } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import {
@@ -32,7 +33,7 @@ function table(size: number, perLine: number, options: Partial<JustifiedLines> =
   return { ...drawn, ...options };
 }
 
-const inline = (name: string, attrs: Record<string, unknown> | null = null, text = '') =>
+const inline = (name: string, attrs: Attrs | null = null, text = '') =>
   documentSchema.node(name, attrs, text ? [documentSchema.text(text)] : []);
 // Each line is ten characters of 10px; the room of 90px goes to the spaces after the tab.
 const justified = (text: string, perLine: number) =>

@@ -105,9 +105,13 @@ function checkBudget(budget: Budget, size: number, more: number): void {
   }
 }
 
+// Whether bytes lie on a plain ArrayBuffer, as a Blob part needs, rather than a shared one.
+const onArrayBuffer = (bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer;
+
 // Inflates raw deflate data, stopping once it passes the budget.
 async function inflate(data: Uint8Array, budget: Budget): Promise<Uint8Array> {
-  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
+  const stream = new Blob([onArrayBuffer(data) ? data : data.slice()])
     .stream()
     .pipeThrough(new DecompressionStream('deflate-raw'));
   const reader = stream.getReader();

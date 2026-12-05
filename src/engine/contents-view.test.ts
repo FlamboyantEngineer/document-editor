@@ -1,3 +1,4 @@
+import type { Attrs } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type { CatalogEntry } from '../model/index.js';
@@ -20,7 +21,7 @@ const whole: ContentsRows = {
   separator: '',
 };
 
-function list(attrs: Record<string, unknown>) {
+function list(attrs: Attrs) {
   const type = documentSchema.nodes.toc_block;
   if (!type) throw new Error('no toc_block');
   return type.create({ tocType: 'toc', ...attrs });

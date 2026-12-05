@@ -6,7 +6,7 @@ import type { EditorView } from 'prosemirror-view';
 import { objectBoxOf } from '../pagination/object-boxes.js';
 import { isNumber } from '../utils/value-guards.js';
 
-const side = (value: unknown) =>
+const side = <V>(value: V): number | null =>
   isNumber(value) && Number.isFinite(value) && value > 0 ? value : null;
 
 /**

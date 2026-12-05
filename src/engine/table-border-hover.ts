@@ -3,6 +3,7 @@
 
 import type { EditorState, PluginKey, PluginView } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isBoolean, isFields, isNumber } from '../utils/value-guards.js';
 import { editLockKey } from './edit-lock.js';
 
 /** The cell whose border the pointer is on, or -1, and whether it is being dragged. */
@@ -13,6 +14,10 @@ export interface BorderState {
 
 /** No border under the pointer. */
 export const NO_BORDER: BorderState = { handle: -1, dragging: false };
+
+/** Whether a transaction's value is a border state, as the resize plugins set it. */
+export const isBorderState = (value: unknown): value is BorderState =>
+  isFields(value) && isNumber(value.handle) && isBoolean(value.dragging);
 
 /** Whether a host's lock keeps the writer from changing the cell at a position before it. */
 export function isCellLocked(state: EditorState, cellPos: number): boolean {

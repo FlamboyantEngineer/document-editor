@@ -2,6 +2,7 @@ import { Node } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
@@ -148,11 +149,7 @@ describe('comment anchor index', () => {
     const plugin = expectPresent(state.plugins[0]);
     const decorations = (at: number) => {
       const set = plugin.props.decorations?.call(plugin, caret(at)) as DecorationSet | null;
-      return (set?.find() ?? []).map((each) => [
-        each.from,
-        each.to,
-        (each as unknown as { type: { attrs: Record<string, string> } }).type.attrs,
-      ]);
+      return (set?.find() ?? []).map((each) => [each.from, each.to, decorationAttrs(each)]);
     };
     const two = positionOf(doc, 'two');
     expect(decorations(two + 1)).toEqual([[two, two + 3, { 'data-comment-active': 'true' }]]);

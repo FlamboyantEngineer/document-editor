@@ -32,7 +32,7 @@ function stateWith(content: StoredNode[], plugins = createDocumentEditing(docume
   return EditorState.create({ doc: readDocumentFile(file, documentSchema).doc, plugins });
 }
 
-const inlineEmbed = (attrs: Record<string, unknown> = {}): StoredNode => ({
+const inlineEmbed = (attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'embed_inline',
   attrs: {
     id: 'e0000009',

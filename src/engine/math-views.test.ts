@@ -165,15 +165,16 @@ describe('math typeset ahead', () => {
   });
 });
 
+const renderMath = () =>
+  new Promise<{ ok: true; mathml: string }>(() => {
+    // Never settles.
+  });
+
 describe("the editing's math options", () => {
   it("DOCE-PAGINATION-10.8 waits for the editing's renderer as long as its timeout, with the host's reason", async () => {
     vi.useFakeTimers();
-    const render = () =>
-      new Promise<{ ok: true; mathml: string }>(() => {
-        // Never settles.
-      });
     const plugins = createDocumentEditing(documentSchema, {
-      math: { render, timeout: 2000, timeoutMessage: 'The typesetter is busy' },
+      math: { render: renderMath, timeout: 2000, timeoutMessage: 'The typesetter is busy' },
     });
     const inline = nodes.math_inline?.create(null, documentSchema.text('x'));
     const paragraph = nodes.paragraph?.create(null, inline ? [inline] : []);
@@ -192,12 +193,13 @@ describe("the editing's math options", () => {
   });
 });
 
+const renderSource = (source: string) => ({
+  ok: true as const,
+  mathml: `<math><mi>${source}</mi></math>`,
+});
+
 describe('math drawn from its layout', () => {
   it('DOCE-PAGINATION-12.11 draws the SVG its decoration places before the typeset MathML, and again when the placement changes', async () => {
-    const render = (source: string) => ({
-      ok: true as const,
-      mathml: `<math><mi>${source}</mi></math>`,
-    });
     const laid = standInMathLayouter().layouter.layout(mathOf(['x']), false, 20);
     if (!laid) throw new Error('the stand-in refused');
     const atom = nodes.math_inline?.create(null, documentSchema.text('x'));
@@ -216,7 +218,10 @@ describe('math drawn from its layout', () => {
       },
     });
     view = new EditorView(document.createElement('div'), {
-      state: EditorState.create({ doc, plugins: [createMathViews({ render }), placing] }),
+      state: EditorState.create({
+        doc,
+        plugins: [createMathViews({ render: renderSource }), placing],
+      }),
     });
     const math = view.dom.querySelector<HTMLElement>('.de-math');
     await expect.poll(() => math?.dataset.state).toBe('ready');

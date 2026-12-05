@@ -10,7 +10,7 @@ import type { MathJaxStix2Font } from '@mathjax/mathjax-stix2-font/js/svg.js';
 import type { SVG as SvgOutput } from '@mathjax/src/js/output/svg.js';
 import type { MathTree } from '../../engine/math-typeset.js';
 import { askBefore } from '../../utils/ask-before.js';
-import { isString } from '../../utils/value-guards.js';
+import { isFields, isString } from '../../utils/value-guards.js';
 import { ceilUnit } from '../layout-units.js';
 import {
   type LaidMath,
@@ -18,6 +18,7 @@ import {
   MATH_DRAWING_ELEMENTS,
   type MathLayouter,
 } from '../math-atoms.js';
+import { type LiteNode, liteNodeOf } from './lite-node.js';
 
 // The dash patterns MathJax's stylesheet gives a table's dashed and dotted lines, as attributes.
 const LINE_STYLES = new Map<string, Readonly<Record<string, string>>>([
@@ -27,7 +28,7 @@ const LINE_STYLES = new Map<string, Readonly<Record<string, string>>>([
 
 // The font's glyph ranges MathJax loads as an equation needs them, as static imports so a bundler
 // keeps each as a chunk of its own.
-const RANGES = new Map<string, () => Promise<unknown>>([
+const RANGES = new Map<string, () => Promise<object>>([
   ['accents-other', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/accents-other.js')],
   ['accents', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/accents.js')],
   ['arrows', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/arrows.js')],
@@ -134,14 +135,6 @@ export function mathMarkup(tree: MathTree | string): string {
   return `<${tree.tag}${attrs}>${tree.children.map(mathMarkup).join('')}</${tree.tag}>`;
 }
 
-// The subset of MathJax's lite adaptor's nodes the drawing is read from.
-interface LiteNode {
-  readonly kind: string;
-  readonly value?: string;
-  readonly attributes?: Readonly<Record<string, unknown>>;
-  readonly children?: readonly LiteNode[];
-}
-
 // A lite node as a drawing: the kept elements and attributes, and the text MathJax could not draw.
 function drawingOf(node: LiteNode, missing: string[]): MathTree | null {
   if (node.kind === 'text') {
@@ -207,7 +200,7 @@ function emLayout(container: LiteNode): EmLayout | null {
 interface Converter {
   convert(markup: string, display: boolean): LiteNode;
   convertLoading(markup: string, display: boolean): Promise<LiteNode>;
-  isRetry(error: unknown): boolean;
+  isRetry<E>(error: E): boolean;
 }
 // Sizes are read in ems, so the em and ex given here only set the attributes left out.
 const options = (display: boolean) => ({ display, em: 16, ex: 8, containerWidth: 1_000_000 });
@@ -230,10 +223,10 @@ async function createConverter(loads: MathJaxLoads): Promise<Converter | null> {
     return convert(markup, options);
   };
   return {
-    convert: (markup, display) => document.convert(markup, options(display)) as LiteNode,
+    convert: (markup, display) => liteNodeOf(document.convert(markup, options(display))),
     convertLoading: async (markup, display) =>
-      (await document.convertPromise(markup, options(display))) as LiteNode,
-    isRetry: (error) => Boolean((error as { retry?: unknown } | null)?.retry),
+      liteNodeOf(await document.convertPromise(markup, options(display))),
+    isRetry: (error) => isFields(error) && Boolean(error.retry),
   };
 }
 

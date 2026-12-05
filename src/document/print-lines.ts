@@ -25,9 +25,8 @@ function hooksOf(marks: readonly LineMark[]) {
 }
 
 function inHooks(trees: PrintTree[], hooks: { class: string; style: string }): PrintTree[] {
-  const attrs: Record<string, string> = { class: hooks.class };
-  if (hooks.style) attrs.style = hooks.style;
-  return [printElement('span', attrs, trees)];
+  if (!hooks.style) return [printElement('span', { class: hooks.class }, trees)];
+  return [printElement('span', { class: hooks.class, style: hooks.style }, trees)];
 }
 
 // Adds hooks to a drawn inline node's own element, or wraps it in a span when it has none.

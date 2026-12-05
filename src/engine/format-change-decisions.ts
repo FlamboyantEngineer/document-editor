@@ -12,6 +12,7 @@ import {
   changedToOf,
   changedTypesOf,
   formatChangesOf,
+  recordedBefore,
   type RecordedMark,
   recordedMarkOf,
   sameRecorded,
@@ -29,9 +30,7 @@ type Range = readonly [number, number];
 function rewritten(record: Mark, marks: readonly Mark[], rewrite: Rewrite): Mark | null {
   const types = [...changedTypesOf(record, marks)].filter((type) => !rewrite.dropped.has(type));
   if (!types.length) return null;
-  const before = (record.attrs.before as RecordedMark[]).filter(
-    (mark) => !rewrite.recorded.has(mark.type),
-  );
+  const before = recordedBefore(record).filter((mark) => !rewrite.recorded.has(mark.type));
   for (const mark of rewrite.recorded.values()) if (mark) before.push(mark);
   return record.type.create({ ...record.attrs, before, changed: types.sort() });
 }

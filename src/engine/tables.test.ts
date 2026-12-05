@@ -1,9 +1,10 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { addRowBefore, CellSelection, findTable } from 'prosemirror-tables';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode, TABLE_BORDER_1PX_CLASS } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { createDocumentEditing } from './document-editing.js';
@@ -17,7 +18,7 @@ import {
 } from './tables.js';
 import { markRemote } from './transaction-kind.js';
 
-const cell = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const cell = (value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'tableCell',
   attrs,
   content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
@@ -98,7 +99,7 @@ describe('table keys', () => {
     let changed = false;
     expect(tableKeys()['Shift-Tab']?.(first, () => (changed = true))).toBe(true);
     const last = stateAt(grid(), 'C2');
-    const readOnly = { editable: false } as EditorView;
+    const readOnly = new EditorView(null, { state: last, editable: () => false });
     expect(tableKeys().Tab?.(last, () => (changed = true), readOnly)).toBe(true);
     expect(changed).toBe(false);
     // Read only, Tab still moves between cells.
@@ -149,7 +150,7 @@ describe('table lines', () => {
       ['C1', 'A1', 'B1'],
       ['C2', 'A2', 'B2'],
     ]);
-    const still = moved.selection as CellSelection;
+    const still = expectInstance(moved.selection, CellSelection);
     const cells: string[] = [];
     still.forEachCell((node) => cells.push(node.textContent));
     expect(cells).toEqual(['A1', 'B1', 'A2', 'B2']);
@@ -170,7 +171,9 @@ describe('table lines', () => {
     const moved = run(start, tableKeys()['Alt-Shift-ArrowDown']);
     expect(rows(moved)).toEqual([['A4', 'B4'], ['A1', 'B1'], ['B2'], ['B3'], ['A5', 'B5']]);
     const cells: string[] = [];
-    (moved.selection as CellSelection).forEachCell((node) => cells.push(node.textContent));
+    expectInstance(moved.selection, CellSelection).forEachCell((node) =>
+      cells.push(node.textContent),
+    );
     expect(cells).toEqual(['A1', 'B1', 'B2', 'B3']);
   });
   it('DOCE-TABLES-1.2 moves a row’s identity and writer with its cells', () => {
@@ -201,7 +204,9 @@ describe('table lines', () => {
       selectTableLine({ table: tablePos(start)?.pos ?? -1, axis: 'row', index: 1 }),
     );
     const cells: string[] = [];
-    (selected.selection as CellSelection).forEachCell((node) => cells.push(node.textContent));
+    expectInstance(selected.selection, CellSelection).forEachCell((node) =>
+      cells.push(node.textContent),
+    );
     expect(cells).toEqual(['A1', 'B1']);
   });
 
@@ -245,7 +250,9 @@ describe('table lines', () => {
     const at = tablePos(state)?.pos ?? -1;
     const column = run(state, selectTableLine({ table: at, axis: 'column', index: 1 }));
     const selected: string[] = [];
-    (column.selection as CellSelection).forEachCell((node) => selected.push(node.textContent));
+    expectInstance(column.selection, CellSelection).forEachCell((node) =>
+      selected.push(node.textContent),
+    );
     expect(selected).toEqual(['B1', 'B2']);
     expect(selectTableLine({ table: at, axis: 'row', index: 5 })(state)).toBe(false);
   });

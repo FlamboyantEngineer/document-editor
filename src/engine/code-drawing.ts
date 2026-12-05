@@ -4,6 +4,7 @@
 // gutter of line numbers, one line per line of code, which breaks where the code's lines wrap it.
 
 import type { LineMark } from '../layout-engine/line-marks.js';
+import type { DomAttributes } from '../model/index.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
 import { codeTokenAttrs, highlightCode } from './code-highlighting.js';
 
@@ -96,7 +97,7 @@ function drawRuns(text: string, runs: readonly Run[], level: number): CodeTree[]
     }
     let end = index + 1;
     while (end < runs.length && runs[end]?.marks[level] === mark) end += 1;
-    const attrs: Record<string, string> = { class: mark.class };
+    const attrs: DomAttributes = { class: mark.class };
     if (mark.style) attrs.style = mark.style;
     trees.push(element('span', attrs, drawRuns(text, runs.slice(index, end), level + 1)));
     index = end;
@@ -111,7 +112,7 @@ function drawRuns(text: string, runs: readonly Run[], level: number): CodeTree[]
  */
 export function codeTrees(
   text: string,
-  language: unknown,
+  language: string | null,
   marks: readonly LineMark[] = [],
 ): CodeTree[] {
   const ranged = marks.filter(({ from, to }) => to > from);
@@ -139,7 +140,9 @@ export function gutterRows(text: string, wraps: ReadonlySet<number> | null): str
 
 /** Where the line marks of a code text wrap it: the end of each line that ends with an end mark. */
 export const wrapsOfMarks = (marks: readonly LineMark[]): ReadonlySet<number> =>
-  new Set(marks.filter((mark) => /\bde-forced-lines__end\b/u.test(mark.class)).map(({ to }) => to));
+  new Set(
+    marks.flatMap(({ class: name, to }) => (/\bde-forced-lines__end\b/u.test(name) ? [to] : [])),
+  );
 
 /**
  * A gutter line: its number, then the hidden copy of its line of code, a break between the pieces
@@ -150,7 +153,7 @@ export function gutterLine(line: {
   readonly pieces: readonly string[];
   readonly forced: boolean;
 }): CodeTree {
-  const attrs: Record<string, string> = {
+  const attrs: DomAttributes = {
     class: 'de-code-gutter__line',
     'data-line-number': line.number,
   };
@@ -169,7 +172,7 @@ export const gutterNumber = (first: number, index: number, continued: boolean): 
   continued && index === 0 ? '' : String(first + index);
 
 /** The gutter element, drawn beside the code and hidden from assistive technology. */
-const GUTTER_ATTRS: Readonly<Record<string, string>> = {
+const GUTTER_ATTRS: Readonly<DomAttributes> = {
   class: 'de-code-gutter',
   'aria-hidden': 'true',
   contenteditable: 'false',

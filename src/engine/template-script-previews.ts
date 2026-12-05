@@ -21,7 +21,7 @@ const previews = new WeakMap<ScriptRunnerAdapter, Map<string, Fragment | null>>(
 
 const previewsOf = (runner: ScriptRunnerAdapter) => {
   let kept = previews.get(runner);
-  if (!kept) previews.set(runner, (kept = new Map()));
+  if (!kept) previews.set(runner, (kept = new Map<string, Fragment | null>()));
   return kept;
 };
 

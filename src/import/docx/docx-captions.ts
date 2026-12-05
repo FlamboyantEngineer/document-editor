@@ -129,11 +129,15 @@ function setCaption(node: StoredNode, caption: CaptionPiece): void {
   node.content = [{ type: 'caption', ...content }, ...storedBodyOf(node)];
 }
 
+// Whether an entry is a caption still to be joined.
+const isCaption = (entry: Entry | undefined): entry is CaptionPiece =>
+  !!entry && !isNode(entry) && entry.kind === 'caption';
+
 // Each caption joined to the figure, table or code block beside it, its paragraph gone; one with
 // nothing beside it stays a paragraph, reported when Word's own caption style or field made it.
 export function joinCaptions(entries: Entry[], reading: BlockReading): void {
   entries.forEach((entry, at) => {
-    if (entry && !isNode(entry) && entry.kind === 'caption') joinCaption(entries, at, reading);
+    if (isCaption(entry)) joinCaption(entries, at, reading);
   });
 }
 
@@ -153,7 +157,8 @@ function captionedBlock(
 
 // The caption at `at` joined to its block, or left as a paragraph.
 function joinCaption(entries: Entry[], at: number, reading: BlockReading): void {
-  const entry = entries[at] as CaptionPiece;
+  const entry = entries[at];
+  if (!isCaption(entry)) return;
   const node = captionedBlock(entries, at, entry);
   if (node) {
     setCaption(node, entry);

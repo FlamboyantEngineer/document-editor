@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { type Command, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isCaptionNode } from '../model/schema/caption-content.js';
+import { elementOf } from '../utils/is-element.js';
 import { isBodyParent } from './block-place.js';
 import { isPositionLocked } from './edit-lock.js';
 
@@ -150,9 +151,9 @@ function pressedContent(target: Element, event: MouseEvent): Element | null {
 // A press in the empty space below the block, whose last row or line is its page's last text.
 function leaveByPress(view: EditorView, event: MouseEvent): boolean {
   if (event.button !== 0 || event.detail > 1 || hasModifier(event) || !view.editable) return false;
-  const { target } = event;
-  if (!target || (target as Node).nodeType !== 1) return false;
-  const content = pressedContent(target as Element, event);
+  const target = elementOf(event.target);
+  if (!target) return false;
+  const content = pressedContent(target, event);
   if (!content || !view.dom.contains(content)) return false;
   const end = view.posAtDOM(content, content.childNodes.length);
   const last = Selection.findFrom(view.state.doc.resolve(end), -1, true);

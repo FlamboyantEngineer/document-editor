@@ -7,7 +7,7 @@ import { lengthToCssPx } from '../model/templates/template-css-values.js';
 import { TEMPLATE_ROOT_SIZE } from '../model/templates/template-property-values.js';
 
 // A length's amount and unit, or null for a form the format does not take.
-function lengthParts(value: unknown, size: boolean) {
+function lengthParts<V>(value: V, size: boolean) {
   if (!(size ? isTemplateSize(value) : isTemplateLength(value))) return null;
   const match = /^(\d+(?:\.\d+)?)([a-z%]+)$/.exec(String(value));
   return match ? { amount: Number(match[1]), unit: match[2] ?? '' } : null;
@@ -22,7 +22,7 @@ function toPixels(parts: { amount: number; unit: string } | null, base: number):
 }
 
 /** A length in CSS pixels, `em` against a base size and `rem` against the root's; null for none. */
-export const resolveLength = (value: unknown, base: number): number | null =>
+export const resolveLength = <V>(value: V, base: number): number | null =>
   toPixels(lengthParts(value, false), base);
 
 /** A font size in CSS pixels, a percentage of the size around it too; null for none. */

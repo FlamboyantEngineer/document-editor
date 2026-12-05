@@ -3,6 +3,7 @@
 // stacks its heights, and the renderer draws exactly these lines, breaking at each line's start, so
 // calculation, editing, the viewer and print agree by construction.
 
+import { isFields, isNumber } from '../utils/value-guards.js';
 import type { ReservedBox } from './reserved-boxes.js';
 
 /** How a line ends. */
@@ -94,6 +95,10 @@ export interface LineTable {
   /** The logical value rows drawn as measured boxes, by position and widget sides. */
   readonly valueBoxes?: readonly ValueBoxAt[] | undefined;
 }
+
+/** Whether a value is a line table, as a decoration hands one to a block's view. */
+export const isLineTable = (value: unknown): value is LineTable =>
+  isFields(value) && Array.isArray(value.lines) && isNumber(value.width);
 
 /** A value row with an unserved cluster, drawn as one box with the explicit break outside it. */
 export interface ValueBoxAt {

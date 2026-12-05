@@ -11,7 +11,7 @@ import { keepOthersSuggestions } from './others-suggestion-edits.js';
 import { isReviewOnlyChange } from './review-changes.js';
 import { keepStruckBlocks, markSuggestionRefused } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
-import { typedAsWritten } from './typing-rules.js';
+import { typedAsWritten } from './typed-as-written.js';
 
 /** How a writer's changes are made. */
 interface WriterChangeOptions {

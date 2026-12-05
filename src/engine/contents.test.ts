@@ -304,7 +304,7 @@ const rows = (view: EditorView) =>
     [row.tagName, row.textContent, row.getAttribute('href') ?? ''].join('|'),
   );
 
-const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
+const cite = (value: string, attrs: NonNullable<StoredNode['attrs']>): StoredNode => ({
   type: 'text',
   text: value,
   marks: [{ type: 'reference', attrs }],

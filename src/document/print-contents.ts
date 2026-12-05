@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type ContentsPart, contentsParts, propertiesStyle } from '../engine/contents-view.js';
+import type { CatalogEntry } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import type { PagesLayoutContents } from './pages-layout.js';
 import { type PrintElement, printElement, type PrintTree } from './print-tree.js';
@@ -28,6 +29,6 @@ export function contentsHooks(
   const style = propertiesStyle(printed.properties.list);
   const before = element.attrs.get('style');
   if (style) element.attrs.set('style', before ? `${before}; ${style}` : style);
-  const href = (_entry: unknown, index: number) => printed.hrefs[index] ?? null;
+  const href = (_entry: CatalogEntry, index: number) => printed.hrefs[index] ?? null;
   element.children = contentsParts(node, { ...printed, href }).map(contentsTree);
 }

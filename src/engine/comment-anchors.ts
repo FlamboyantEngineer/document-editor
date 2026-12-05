@@ -16,6 +16,7 @@ import {
 } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { changedRanges, stepSpan } from '../utils/changed-ranges.js';
+import { isString } from '../utils/value-guards.js';
 import { keepCommentsTyped } from './comment-typing.js';
 import {
   type CommentAnchor,
@@ -39,13 +40,16 @@ type IndexedRange = AnchorStretch;
 /** The anchors by thread, each with its stretches in reading order. */
 type AnchorIndex = AnchorStretches;
 
+// The anchors `placeAnchors` sets on a transaction.
+const placedIn = <V>(meta: V): AnchorIndex | undefined => (meta instanceof Map ? meta : undefined);
+
 // How many text blocks a change may touch before the index is built again from the document.
 const rescanLimit = 64;
 
 // A deleted thread's mark is a record of it, not an anchor.
 const isAnchorMark = (mark: Mark) =>
   mark.type.name === 'comment_highlight' &&
-  typeof mark.attrs.commentId === 'string' &&
+  isString(mark.attrs.commentId) &&
   commentStateOf(mark) !== 'deleted';
 
 // Adds the stretches a text block's anchor marks cover to the index, joining runs that continue;
@@ -66,9 +70,7 @@ function scanBlock(
       const last = ranges.at(-1);
       const text = child.text ?? '';
       if (last?.to === from) ranges[ranges.length - 1] = { ...last, to, text: last.text + text };
-      else {
-        ranges.push({ from, to, text, state: commentStateOf(mark) });
-      }
+      else ranges.push({ from, to, text, state: commentStateOf(mark) });
       index.set(thread, ranges);
       found.add(thread);
     }
@@ -206,7 +208,7 @@ export function placeCommentAnchors(
 }
 
 function applyAnchors(tr: Transaction, value: AnchorsState): AnchorsState {
-  const given = tr.getMeta(anchorsKey) as AnchorIndex | undefined;
+  const given = placedIn(tr.getMeta(anchorsKey));
   if (!tr.docChanged) {
     return given ? { ...value, placed: given, lost: withoutPlaced(value.lost, given) } : value;
   }

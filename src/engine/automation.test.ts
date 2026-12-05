@@ -1,3 +1,4 @@
+import type { Attrs } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -59,7 +60,7 @@ function apply(
 const insert = (from: number, text: string) =>
   [{ op: 'insertText', at: { elementId: 'a1a1a1a1', from }, text }] as const;
 
-const marked = (type: string, attrs: Record<string, unknown>): StoredNode => ({
+const marked = (type: string, attrs: NonNullable<StoredNode['attrs']>): StoredNode => ({
   type: 'paragraph',
   attrs: { id: 'c3c3c3c3' },
   content: [{ type: 'text', text: 'Forged', marks: [{ type, attrs }] }],
@@ -186,7 +187,7 @@ describe('automation', () => {
       AGENT,
     );
     expect(describeBlocks(next.doc).map((block) => block.text)).toEqual(['Added', 'Swapped']);
-    let added = null as Record<string, unknown> | null;
+    let added = null as Attrs | null;
     next.doc.descendants((node) => {
       if (node.attrs.dataId === 'c3c3c3c3') added = node.attrs;
     });
@@ -245,7 +246,7 @@ describe('automation', () => {
 
   it('DOCE-AUTOMATION-1.4 refuses attributes that say which element it is, or that its type lacks', () => {
     const state = stateOf(paragraph('a1a1a1a1', 'Keep this.'));
-    const refused = (attrs: Record<string, unknown>) => {
+    const refused = (attrs: Attrs) => {
       const result = applyEdits(state, [{ op: 'setAttrs', elementId: 'a1a1a1a1', attrs }], AGENT);
       return result.ok ? null : result.error;
     };
@@ -262,7 +263,7 @@ describe('automation', () => {
       content: [{ type: 'caption' }],
     };
     const state = stateOf(paragraph('a1a1a1a1', 'Intro'), figure);
-    const refused = (attrs: Record<string, unknown>, mode: 'direct' | 'suggest' = 'direct') => {
+    const refused = (attrs: Attrs, mode: 'direct' | 'suggest' = 'direct') => {
       const edit: AutomationEdit = { op: 'setAttrs', elementId: 'f0000001', attrs };
       const result = applyEdits(state, [edit], { ...AGENT, mode });
       return result.ok ? null : result.error;

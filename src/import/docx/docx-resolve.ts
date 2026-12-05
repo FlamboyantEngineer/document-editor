@@ -160,11 +160,14 @@ export function fitPictures(
 const textOf = (node: StoredNode): string =>
   node.type === 'text' ? (node.text ?? '') : (node.content ?? []).map(textOf).join('');
 
-// How many headings, tables, images and footnotes the body holds, and its title's text.
-export function readSummary(sections: readonly StoredSection[]): {
+/** A body's title text and how many headings, tables, images and footnotes it holds. */
+interface DocxSummary {
   title: string | null;
   counts: DocxCounts;
-} {
+}
+
+// How many headings, tables, images and footnotes the body holds, and its title's text.
+export function readSummary(sections: readonly StoredSection[]): DocxSummary {
   const counts = { headings: 0, tables: 0, images: 0, footnotes: 0 };
   let title: string | null = null;
   const walk = (nodes: readonly StoredNode[] | undefined) => {

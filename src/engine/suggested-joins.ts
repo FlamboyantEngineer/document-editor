@@ -8,7 +8,7 @@
 import type { Fragment, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { Mapping } from 'prosemirror-transform';
-import { isMissing } from '../utils/value-guards.js';
+import { isFields, isMissing } from '../utils/value-guards.js';
 import { isOwnInserted } from './suggested-blocks.js';
 import { breakOf, breakRecord, joinBreak, setBreak } from './suggested-breaks.js';
 import { isContainer } from './suggested-containers.js';
@@ -81,8 +81,7 @@ const takesBreak = (node: ProseMirrorNode | null | undefined): node is ProseMirr
 // suggested formatting or a suggested break, which joining it would decide unread.
 function holdsOthersRecord(node: ProseMirrorNode, author: string | null): boolean {
   const record: unknown = node.attrs.suggestionFormat;
-  const recordAuthor =
-    record && typeof record === 'object' ? (record as { author?: unknown }).author : undefined;
+  const recordAuthor = isFields(record) ? record.author : undefined;
   const pending = breakOf(node);
   return (
     (Boolean(node.attrs.suggestionSplitKind) && !isOwnInserted(node, author)) ||

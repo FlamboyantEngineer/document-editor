@@ -138,8 +138,13 @@ export function typesetMathOf(state: EditorState, node: ProseMirrorNode): Typese
 }
 
 // The typesetter of a state's math views, if it runs them.
-const typesetterOf = (state: EditorState) =>
-  (mathViewsKey.get(state)?.spec as { typesets?: MathTypesetter } | undefined)?.typesets ?? null;
+const typesetterOf = (state: EditorState) => {
+  const plugin = mathViewsKey.get(state);
+  return (plugin && typesetters.get(plugin)) ?? null;
+};
+
+// Each math views plugin's typesetter, set when it is made.
+const typesetters = new WeakMap<Plugin<MathInputState>, MathTypesetter>();
 
 /**
  * Settles once the math views of a state have typeset every math node of a document, which the
@@ -199,9 +204,8 @@ export function createMathViews({
       timeout: { ms: timeout, message: timeoutMessage },
     }),
   };
-  return new Plugin<MathInputState>({
+  const plugin = new Plugin<MathInputState>({
     key: mathViewsKey,
-    typesets: drawing.typesets,
     state: mathInputField(mathViewsKey),
     props: {
       ...mathInputProps(mathViewsKey),
@@ -211,4 +215,6 @@ export function createMathViews({
       },
     },
   });
+  typesetters.set(plugin, drawing.typesets);
+  return plugin;
 }

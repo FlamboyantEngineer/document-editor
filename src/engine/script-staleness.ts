@@ -5,13 +5,14 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { ScriptRunnerAdapter } from '../host/index.js';
 import { type DocumentFile, writeDocumentFile } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import { listScriptBlocks, type ScriptOutput } from './script-output.js';
 
 // The inputs key an output recorded, or null for none.
 function recordedInputs(node: ProseMirrorNode): string | null {
-  const provenance = node.attrs.provenance as { inputs?: unknown } | null;
-  return isString(provenance?.inputs) ? provenance.inputs : null;
+  const provenance: unknown = node.attrs.provenance;
+  const inputs = isFields(provenance) ? provenance.inputs : null;
+  return isString(inputs) ? inputs : null;
 }
 
 /**

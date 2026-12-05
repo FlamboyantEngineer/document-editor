@@ -7,6 +7,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import type { DomAttributes } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import type { VersionChange } from './version-compare.js';
@@ -148,7 +149,7 @@ function textDecorations(
     if (mark.from !== mark.to) {
       // In markup, an object marked whole is outlined in its change's color; a run of text is
       // marked as inserted.
-      const attrs: Record<string, string> = { [LINE_ATTR]: mark.kind };
+      const attrs: DomAttributes = { [LINE_ATTR]: mark.kind };
       if (markup) attrs[CHANGE_ATTR] = mark.object ? mark.kind : 'insertion';
       if (markup && mark.object) attrs['data-diff-object'] = mark.kind;
       // An object is marked as a node: an inline decoration passes over an object with content.
@@ -282,7 +283,7 @@ export function blockChangeDecorations(
   const worded =
     (change.segments.length > 0 || Boolean(change.changedObjects?.length)) && !objects.whole;
   const lines = change.kind === 'modification' && worded;
-  const attrs: Record<string, string> = { [CHANGE_ATTR]: change.kind };
+  const attrs: DomAttributes = { [CHANGE_ATTR]: change.kind };
   if (lines) attrs['data-diff-lines'] = change.formatChanged ? 'formatting' : 'kept';
   const object = objectMark(change, display);
   if (objects.whole) Object.assign(attrs, object);

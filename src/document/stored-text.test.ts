@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Attrs } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readRegressionDocument } from '../../test/stored-fixtures.js';
@@ -6,7 +7,7 @@ import type { DocumentFile } from '../model/index.js';
 import { acceptedDocumentText } from './accepted-text.js';
 import { storedDocumentText } from './stored-text.js';
 
-const paragraph = (text: string, attrs: Record<string, unknown> = {}) => ({
+const paragraph = (text: string, attrs: Attrs = {}) => ({
   type: 'paragraph',
   attrs,
   content: [{ type: 'text', text }],
@@ -15,7 +16,7 @@ const text = (value: string) => ({ type: 'text', text: value });
 
 describe('storedDocumentText', () => {
   it('DOCE-FORMAT-9.2 reads a line per text block, with suggestions as if accepted', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     expect(
       storedDocumentText(readRegressionDocument('comments-and-suggestions'), documentSchema),
     ).toBe(

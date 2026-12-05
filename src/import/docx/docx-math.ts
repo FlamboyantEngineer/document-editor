@@ -181,44 +181,69 @@ function func(element: XmlElement): string {
   return join([known, group(argument(element, 'm:e'))]);
 }
 
-const STRUCTURES: Readonly<Record<string, (element: XmlElement) => string>> = {
-  'm:r': runLatex,
-  'm:f': fraction,
-  'm:sSup': (element) =>
-    `${group(argument(element, 'm:e'))}${scripts('', argument(element, 'm:sup'))}`,
-  'm:sSub': (element) =>
-    `${group(argument(element, 'm:e'))}${scripts(argument(element, 'm:sub'), '')}`,
-  'm:sSubSup': (element) =>
-    `${group(argument(element, 'm:e'))}${scripts(argument(element, 'm:sub'), argument(element, 'm:sup'))}`,
-  'm:sPre': (element) =>
-    `{}${scripts(argument(element, 'm:sub'), argument(element, 'm:sup'))}${group(argument(element, 'm:e'))}`,
-  'm:rad': radical,
-  'm:nary': nary,
-  'm:d': delimited,
-  'm:acc': accent,
-  'm:bar': (element) =>
-    `${property(element, 'm:barPr', 'm:pos') === 'top' ? String.raw`\overline` : String.raw`\underline`}{${argument(element, 'm:e')}}`,
-  'm:limLow': lowerLimit,
-  'm:limUpp': (element) => `\\overset{${argument(element, 'm:lim')}}{${argument(element, 'm:e')}}`,
-  'm:groupChr': groupCharacter,
-  'm:m': (element) =>
-    environment(
-      'matrix',
-      childElements(element, 'm:mr').map((row) =>
-        childElements(row, 'm:e').map(content).join(' & '),
+const STRUCTURES: ReadonlyMap<string, (element: XmlElement) => string> = new Map<
+  string,
+  (element: XmlElement) => string
+>([
+  ['m:r', runLatex],
+  ['m:f', fraction],
+  [
+    'm:sSup',
+    (element) => `${group(argument(element, 'm:e'))}${scripts('', argument(element, 'm:sup'))}`,
+  ],
+  [
+    'm:sSub',
+    (element) => `${group(argument(element, 'm:e'))}${scripts(argument(element, 'm:sub'), '')}`,
+  ],
+  [
+    'm:sSubSup',
+    (element) =>
+      `${group(argument(element, 'm:e'))}${scripts(argument(element, 'm:sub'), argument(element, 'm:sup'))}`,
+  ],
+  [
+    'm:sPre',
+    (element) =>
+      `{}${scripts(argument(element, 'm:sub'), argument(element, 'm:sup'))}${group(argument(element, 'm:e'))}`,
+  ],
+  ['m:rad', radical],
+  ['m:nary', nary],
+  ['m:d', delimited],
+  ['m:acc', accent],
+  [
+    'm:bar',
+    (element) =>
+      `${property(element, 'm:barPr', 'm:pos') === 'top' ? String.raw`\overline` : String.raw`\underline`}{${argument(element, 'm:e')}}`,
+  ],
+  ['m:limLow', lowerLimit],
+  [
+    'm:limUpp',
+    (element) => `\\overset{${argument(element, 'm:lim')}}{${argument(element, 'm:e')}}`,
+  ],
+  ['m:groupChr', groupCharacter],
+  [
+    'm:m',
+    (element) =>
+      environment(
+        'matrix',
+        childElements(element, 'm:mr').map((row) =>
+          childElements(row, 'm:e').map(content).join(' & '),
+        ),
       ),
-    ),
+  ],
   // An ampersand in an equation array's line is an alignment point, not a character.
-  'm:eqArr': (element) =>
-    environment(
-      'aligned',
-      childElements(element, 'm:e').map((line) => content(line).replaceAll(String.raw`\&`, '&')),
-    ),
-  'm:func': func,
-  'm:box': (element) => argument(element, 'm:e'),
-  'm:borderBox': (element) => `\\boxed{${argument(element, 'm:e')}}`,
-  'm:phant': (element) => `\\phantom{${argument(element, 'm:e')}}`,
-};
+  [
+    'm:eqArr',
+    (element) =>
+      environment(
+        'aligned',
+        childElements(element, 'm:e').map((line) => content(line).replaceAll(String.raw`\&`, '&')),
+      ),
+  ],
+  ['m:func', func],
+  ['m:box', (element) => argument(element, 'm:e')],
+  ['m:borderBox', (element) => `\\boxed{${argument(element, 'm:e')}}`],
+  ['m:phant', (element) => `\\phantom{${argument(element, 'm:e')}}`],
+]);
 
 // Elements of an equation that hold no content of their own: properties and markers.
 const IGNORED =
@@ -229,7 +254,9 @@ function content(element: XmlElement | null): string {
   return join(
     childElements(element).map((child) => {
       if (IGNORED.test(child.name)) return '';
-      const read = Object.hasOwn(MATH_STRUCTURES, child.name) ? STRUCTURES[child.name] : undefined;
+      const read = Object.hasOwn(MATH_STRUCTURES, child.name)
+        ? STRUCTURES.get(child.name)
+        : undefined;
       return read ? read(child) : unknown();
     }),
   ).trim();

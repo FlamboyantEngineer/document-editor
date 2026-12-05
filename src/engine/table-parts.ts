@@ -6,11 +6,11 @@ import { Mapping } from 'prosemirror-transform';
 
 /** The transaction a command would dispatch on a state, or null when it does not apply. */
 export function captureTransaction(command: Command, state: EditorState): Transaction | null {
-  const captured: { tr: Transaction | null } = { tr: null };
+  let captured: Transaction | null = null;
   command(state, (tr) => {
-    captured.tr = tr;
+    captured = tr;
   });
-  return captured.tr;
+  return captured;
 }
 
 /** Copies a transaction's steps and selection onto `tr`, whose document is the one it started on. */

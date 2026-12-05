@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readRegressionDocument } from '../../test/stored-fixtures.js';
-import { type DocumentFile, readDocumentFile, writeDocumentFile } from '../model/index.js';
+import {
+  type DocumentFile,
+  readDocumentFile,
+  type StoredMark,
+  writeDocumentFile,
+} from '../model/index.js';
 import {
   findStoredElement,
   storedCitations,
@@ -10,12 +15,12 @@ import {
   threadAnchors,
 } from './stored-elements.js';
 
-const text = (value: string, marks?: { type: string; attrs?: Record<string, unknown> }[]) =>
+const text = (value: string, marks?: StoredMark[]) =>
   marks ? { type: 'text', text: value, marks } : { type: 'text', text: value };
 
 describe('stored-file readers on the stored JSON', () => {
   it('DOCE-FORMAT-9.1 finds an element by its id, with its path and the element holding it', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const file = readRegressionDocument('cross-references');
     const cell = findStoredElement(file, 'c52657e3');
     expect(cell?.node.type).toBe('paragraph');

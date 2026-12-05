@@ -56,7 +56,7 @@ function changeList(tr: Transaction, pos: number, { type, checklist }: ListForma
   if (!list) return;
   if (list.type !== type) tr.setNodeMarkup(pos, type, pickIdentityAttrs(list.type, list.attrs));
   list.forEach((item, offset) => {
-    const checked = checklist ? (item.attrs.checked ?? false) : null;
+    const checked: unknown = checklist ? (item.attrs.checked ?? false) : null;
     if (item.attrs.checked !== checked) tr.setNodeAttribute(pos + 1 + offset, 'checked', checked);
   });
 }

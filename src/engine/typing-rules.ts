@@ -19,12 +19,14 @@ import {
   Plugin,
   PluginKey,
   TextSelection,
-  type Transaction,
+  Transaction,
 } from 'prosemirror-state';
 import { canJoin, findWrapping, type Step } from 'prosemirror-transform';
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
 import { addressRules, createAddressLinks } from './address-links.js';
+import type { KeyCommands } from './key-commands.js';
+import { isTypedText } from './typed-as-written.js';
 
 /** Which typing shortcuts run. Each group is on unless turned off. */
 export interface TypingRulesOptions {
@@ -278,8 +280,8 @@ export const typingRulesKey = new PluginKey<LastShortcut | null>('typing-rules')
 
 // The record of the shortcut a transaction made; null for any other transaction.
 function shortcutOf(tr: Transaction, rules: Plugin): LastShortcut | null {
-  const typed = tr.getMeta(rules) as { from: number; to: number; text: string } | undefined;
-  if (!typed) return null;
+  const typed: unknown = tr.getMeta(rules);
+  if (!isTypedText(typed)) return null;
   const storedMarks = tr.storedMarksSet ? tr.storedMarks : undefined;
   return { steps: tr.steps, docs: tr.docs, ...typed, storedMarks };
 }
@@ -292,8 +294,8 @@ function lastShortcut(rules: Plugin): Plugin {
       apply(tr, last) {
         const made = shortcutOf(tr, rules);
         if (made) return made;
-        const root = tr.getMeta('appendedTransaction') as Transaction | undefined;
-        if (last && root && shortcutOf(root, rules)) {
+        const root: unknown = tr.getMeta('appendedTransaction');
+        if (last && root instanceof Transaction && shortcutOf(root, rules)) {
           return { ...last, steps: [...last.steps, ...tr.steps], docs: [...last.docs, ...tr.docs] };
         }
         return tr.docChanged || tr.selectionSet ? null : last;
@@ -346,36 +348,8 @@ export function createTypingRules(schema: Schema, options: TypingRulesOptions = 
   ];
   if (!rules.length) return [];
   const plugin = inputRules({ rules });
-  const keys: Record<string, Command> = { Backspace: undoTypingRule };
+  const keys: KeyCommands = { Backspace: undoTypingRule };
   if (blocks && schema.nodes.code_figure) keys.Enter = fenceEnter(plugin);
   const typed = [plugin, lastShortcut(plugin), keymap(keys)];
   return links ? [...typed, createAddressLinks()] : typed;
-}
-
-/** What a typing shortcut replaced with its change: the range typed over and the text typed. */
-export interface TypedText {
-  readonly from: number;
-  readonly to: number;
-  readonly text: string;
-}
-
-/** The meta a typing shortcut outside the input rules, such as a closed token, keeps its typed text in. */
-export const TYPED_TEXT = 'typedText';
-
-/**
- * For a transaction a typing shortcut made, the transaction that types its text as written, on
- * the state it was made on; null for any other transaction. A writer whose shortcut cannot be
- * kept, such as one a suggestion cannot record, keeps what they typed.
- */
-export function typedAsWritten(tr: Transaction, state: EditorState): Transaction | null {
-  const shortcut = tr.getMeta(TYPED_TEXT) as TypedText | undefined;
-  if (shortcut) return state.tr.insertText(shortcut.text, shortcut.from, shortcut.to);
-  for (const plugin of state.plugins) {
-    if (!(plugin.spec as { isInputRules?: boolean }).isInputRules) continue;
-    const typed = tr.getMeta(plugin) as { from: number; to: number; text: string } | undefined;
-    // A shortcut a key made, typing nothing, such as Enter after a code fence, has no text to keep.
-    if (typed && !typed.text && typed.from === typed.to) return null;
-    if (typed) return state.tr.insertText(typed.text, typed.from, typed.to);
-  }
-  return null;
 }

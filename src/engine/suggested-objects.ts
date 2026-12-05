@@ -58,7 +58,7 @@ const isOwnBlock = (node: ProseMirrorNode, author: string | null) =>
 function cutsTable(doc: ProseMirrorNode, from: number, to: number): boolean {
   const $from = doc.resolve(from);
   const shared = $from.sharedDepth(to);
-  const role = $from.node(shared).type.spec.tableRole;
+  const role: unknown = $from.node(shared).type.spec.tableRole;
   if (role === 'row' || role === 'table') return true;
   for (const edge of [$from, doc.resolve(to)]) {
     for (let depth = edge.depth; depth > shared; depth--) {

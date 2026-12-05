@@ -4,25 +4,23 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration } from 'prosemirror-view';
-import type { LineTable } from '../layout-engine/line-table.js';
+import { isLineTable, type LineTable } from '../layout-engine/line-table.js';
 import {
   continuesCodeLine,
   firstCodeLine,
   gutterDigits,
   gutterText,
 } from '../model/pagination/code-lines.js';
+import { isElement } from '../utils/is-element.js';
 import { codeElements, gutterLine, gutterNumber, gutterRows } from './code-drawing.js';
+import { specValueIn } from './decoration-spec.js';
 
 /**
  * The lines the pages draw a block on, which forced lines hand its element's view with its
  * decorations (DOCE-PAGINATION-11.2); null when the browser chooses its lines.
  */
 export function forcedLinesIn(decorations: readonly Decoration[]): LineTable | null {
-  for (const decoration of decorations) {
-    const lines = (decoration.spec as { forcedLines?: LineTable }).forcedLines;
-    if (lines) return lines;
-  }
-  return null;
+  return specValueIn(decorations, 'forcedLines', isLineTable);
 }
 
 // Where a code text's lines wrap on the lines it is drawn on: each line's end that is not at a line
@@ -55,7 +53,8 @@ export function drawGutter(gutter: HTMLElement, node: ProseMirrorNode, table: Li
     const key = `${number}|${String(forced)}|${pieces.join('\n')}`;
     const existing = kept[index];
     if (existing && drawnRows.get(existing) === key) return;
-    const [row] = codeElements(owner, [gutterLine({ number, pieces, forced })]) as [Element];
+    const [row] = codeElements(owner, [gutterLine({ number, pieces, forced })]);
+    if (!isElement(row)) throw new Error('A gutter line is drawn as an element.');
     drawnRows.set(row, key);
     if (existing) existing.replaceWith(row);
     else gutter.append(row);

@@ -51,7 +51,7 @@ const part = (partIndex: number, text: string) =>
     documentSchema.text(text),
   ]);
 
-const set = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const set = (value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'heading',
   attrs: { level: 1, ...attrs },
   content: [{ type: 'text', text: value }],

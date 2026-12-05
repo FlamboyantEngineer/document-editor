@@ -4,6 +4,7 @@
 // (DOCE-PAGINATION-11.2).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { stringOrNull } from '../../engine/attr-values.js';
 import { firstCodeLine } from '../../model/pagination/code-lines.js';
 import { deriveLinkedCodeBlockCaption } from '../../model/schema/caption-text.js';
 
@@ -42,7 +43,7 @@ function figureOf(node: ProseMirrorNode): LinkedCodeFigure | null {
   );
   const code = codeType.create(
     {
-      language: node.attrs.language,
+      language: stringOrNull(node.attrs.language),
       codeLineStart: firstCodeLine(node),
       codeLineContinued: node.attrs.codeLineContinued === true,
     },

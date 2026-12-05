@@ -10,7 +10,8 @@ import type { Transaction } from 'prosemirror-state';
 import { ReplaceStep } from 'prosemirror-transform';
 import { isStructureNode } from '../model/schema/document-structure.js';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isString } from '../utils/value-guards.js';
+import { isNumber, isString } from '../utils/value-guards.js';
+import { stringOrNull } from './attr-values.js';
 import { automationActor } from './automation.js';
 import { isInPageRegion } from './block-place.js';
 import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
@@ -58,13 +59,19 @@ function laysOut(step: ReplaceStep): boolean {
 
 const COPIED_STEPS = 'copiedSteps';
 
+// The steps of a transaction that insert copied text, by index (`noteCopiedStep`).
+function copiedSteps(tr: Transaction): readonly number[] {
+  const copied: unknown = tr.getMeta(COPIED_STEPS);
+  return Array.isArray(copied) ? copied.filter(isNumber) : [];
+}
+
 /**
  * Notes that the next step of `tr` inserts text copied from the document rather than written, as a
  * suggested split's halves copy the block it strikes (DOCE-SUGGESTIONS-1.4): the copy keeps its
  * writers' contributor marks (`markContributors`).
  */
 export function noteCopiedStep(tr: Transaction): void {
-  const copied = (tr.getMeta(COPIED_STEPS) as readonly number[] | undefined) ?? [];
+  const copied = copiedSteps(tr);
   tr.setMeta(COPIED_STEPS, [...copied, tr.steps.length]);
 }
 
@@ -74,7 +81,7 @@ function insertedRanges(transactions: readonly Transaction[], own: (tr: Transact
   transactions.forEach((tr, index) => {
     if (!own(tr)) return;
     const later = transactions.slice(index + 1);
-    const copied = new Set((tr.getMeta(COPIED_STEPS) as readonly number[] | undefined) ?? []);
+    const copied = new Set(copiedSteps(tr));
     tr.steps.forEach((step, stepIndex) => {
       if (!(step instanceof ReplaceStep) || step.slice.size === 0 || laysOut(step)) return;
       if (copied.has(stepIndex)) return;
@@ -101,7 +108,7 @@ function writtenBy(node: ProseMirrorNode, block: ProseMirrorNode | null): Contri
   if (!mark) return blockWriter(block);
   const author: unknown = mark.attrs.dataAuthor;
   if (!isString(author) || !author) return null;
-  return { author, aiSession: (mark.attrs.dataAiSession as string | null | undefined) ?? null };
+  return { author, aiSession: stringOrNull(mark.attrs.dataAiSession) };
 }
 
 // The writer of a block, which its unmarked text reads as.

@@ -271,9 +271,9 @@ export {
   REMOTE_META,
   SYSTEM_META,
 } from './transaction-kind.js';
+export { typedAsWritten } from './typed-as-written.js';
 export {
   createTypingRules,
-  typedAsWritten,
   typingRulesKey,
   type TypingRulesOptions,
   TYPOGRAPHY_RULES,

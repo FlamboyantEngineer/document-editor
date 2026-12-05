@@ -52,6 +52,12 @@ export interface OpenCode {
   readonly index: number | null;
 }
 
+/** The code element open after a node, and whether the node continues the one open before it. */
+interface CodeContinuation {
+  readonly open: OpenCode | null;
+  readonly continues: boolean;
+}
+
 /**
  * The code element open after a node with these marks, hidden or not, and whether the node
  * continues the one open before it.
@@ -59,7 +65,7 @@ export interface OpenCode {
 export function continueCode(
   open: OpenCode | null,
   marks: readonly Mark[] | null,
-): { readonly open: OpenCode | null; readonly continues: boolean } {
+): CodeContinuation {
   const prefix = marks ? codePrefix(marks) : null;
   if (!prefix) return { open: null, continues: false };
   const continues = !!open && samePrefix(prefix, open.prefix);

@@ -12,10 +12,12 @@ import type { EntryLayout, RegionGeometry } from './types.js';
 
 type Lay = (node: ProseMirrorNode) => ReturnType<typeof layTextBlock>;
 
-function stackedRegion(
-  region: ProseMirrorNode,
-  lay: Lay,
-): { blocks: LayoutBlock[] } | RegionGeometry {
+// A region's blocks stacked, before they are placed.
+interface Stacked {
+  readonly blocks: LayoutBlock[];
+}
+
+function stackedRegion(region: ProseMirrorNode, lay: Lay): Stacked | RegionGeometry {
   const blocks: LayoutBlock[] = [];
   for (let index = 0; index < region.childCount; index += 1) {
     const result = lay(region.child(index));
@@ -25,7 +27,7 @@ function stackedRegion(
   return { blocks };
 }
 
-const isGeometry = (value: object): value is RegionGeometry => 'ok' in value;
+const isGeometry = (value: Stacked | RegionGeometry): value is RegionGeometry => 'ok' in value;
 
 const EMPTY: RegionGeometry = { ok: true, height: 0, gap: 0, children: [] };
 

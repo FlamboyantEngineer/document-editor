@@ -2,9 +2,9 @@
 // a footnote may be cited, the footnote area of a page, and the plugin's state.
 
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from 'prosemirror-model';
-import { type EditorState, PluginKey } from 'prosemirror-state';
+import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
 import { regionBeside, regionKind } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isBoolean, isFields, isString } from '../utils/value-guards.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
 
 /** Where a footnote is, its marker in the text and its entry. */
@@ -36,6 +36,18 @@ export interface FootnotesMeta {
   readonly reveal?: FootnoteRevealed | null | undefined;
   /** Set on the plugin's own reconcile, which needs no reconcile of its own. */
   readonly reconciled?: boolean | undefined;
+}
+
+const isFootnotesMeta = (value: unknown): value is FootnotesMeta =>
+  isFields(value) &&
+  (value.bodies === undefined || value.bodies instanceof Map) &&
+  (value.reveal === undefined || value.reveal === null || isFields(value.reveal)) &&
+  (value.reconciled === undefined || isBoolean(value.reconciled));
+
+/** What a transaction tells the footnotes plugin, as its commands set it; none when nothing. */
+export function footnotesMetaOf(tr: Transaction): FootnotesMeta | undefined {
+  const meta: unknown = tr.getMeta(footnotesKey);
+  return isFootnotesMeta(meta) ? meta : undefined;
 }
 
 /**

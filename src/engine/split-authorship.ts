@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isNumber, isString } from '../utils/value-guards.js';
 
 const SPLIT_SOURCE = 'splitSource';
 
@@ -15,10 +15,13 @@ interface SplitSource {
   readonly former: string | null;
 }
 
+const isSplitSource = (value: unknown): value is SplitSource =>
+  isFields(value) && isNumber(value.from) && isNumber(value.to);
+
 // The marks whose text keeps a writer of its own, which the former writer's mark must not cover.
 const OWN_WRITER = new Set(['contributor', 'insertion', 'reference']);
 
-const named = (value: unknown) => (isString(value) && value ? value : null);
+const named = <V>(value: V): string | null => (isString(value) && value ? value : null);
 
 /**
  * Runs a command that splits a text block, such as Enter's, noting on its change the blocks it
@@ -97,8 +100,8 @@ export function attributeSplits(
 ): boolean {
   const steps = tr.steps.length;
   transactions.forEach((each, index) => {
-    const source = each.getMeta(SPLIT_SOURCE) as SplitSource | undefined;
-    if (!source) return;
+    const source: unknown = each.getMeta(SPLIT_SOURCE);
+    if (!isSplitSource(source)) return;
     let { from, to } = source;
     for (const later of transactions.slice(index + 1)) {
       from = later.mapping.map(from, -1);

@@ -9,7 +9,7 @@ import {
   type EditorState,
   Plugin,
   TextSelection,
-  type Transaction,
+  Transaction,
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isEditRangeLocked } from './edit-lock.js';
@@ -68,8 +68,8 @@ export function createSearch(scope: SearchScope = 'find'): Plugin<SearchState> {
     view: (view) => followShown(view, { key: searchKeys[scope], meta: (drawn) => ({ drawn }) }),
     appendTransaction(transactions, _previous, state) {
       const first = transactions[0];
-      const root = first?.getMeta('appendedTransaction') as Transaction | undefined;
-      const applied = first && replacing.get(root ?? first);
+      const root: unknown = first?.getMeta('appendedTransaction');
+      const applied = first && replacing.get(root instanceof Transaction ? root : first);
       if (applied) applied.state = state;
       return null;
     },

@@ -13,7 +13,7 @@ const paragraphs = (file: DocumentFile) => storedDocumentText(file, schema).spli
 
 describe('decideStoredSuggestions', () => {
   it('DOCE-FORMAT-9.8 accepts every suggestion in a stored document', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const file = readRegressionDocument('comments-and-suggestions');
     const {
       file: accepted,

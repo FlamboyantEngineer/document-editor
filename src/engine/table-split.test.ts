@@ -4,10 +4,11 @@ import { CellSelection, findTable, TableMap } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { numbersOrNull } from './attr-values.js';
 import { createDocumentEditing } from './document-editing.js';
 import { splitTableCell } from './table-split.js';
 
-const cell = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const cell = (value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'tableCell',
   attrs,
   content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
@@ -52,8 +53,8 @@ function shape(state: EditorState): string[] {
   found?.node.forEach((line) => {
     const texts: string[] = [];
     line.forEach((entry) => {
-      const { colspan, rowspan, colwidth } = entry.attrs;
-      const widths = (colwidth as number[] | null)?.join(',') ?? '-';
+      const { colspan, rowspan } = entry.attrs;
+      const widths = numbersOrNull(entry.attrs.colwidth)?.join(',') ?? '-';
       texts.push(`${entry.textContent || '_'} ${String(colspan)}x${String(rowspan)} ${widths}`);
     });
     lines.push(texts.join(' | '));

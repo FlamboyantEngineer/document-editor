@@ -32,8 +32,10 @@ async function resolveImages(
     const src = image.getAttribute('src');
     if (src) sources.add(src);
   }
-  const resolved = await Promise.all([...sources].map(async (src) => [src, await resolve(src)]));
-  return new Map(resolved as [string, string | null][]);
+  const resolved = await Promise.all(
+    [...sources].map(async (src): Promise<[string, string | null]> => [src, await resolve(src)]),
+  );
+  return new Map(resolved);
 }
 
 /**

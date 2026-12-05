@@ -9,7 +9,9 @@ import {
   MATH_DRAWING_ELEMENTS,
   type PlacedMath,
 } from '../layout-engine/math-atoms.js';
-import { isString } from '../utils/value-guards.js';
+import type { DomAttributes } from '../model/index.js';
+import { isFields, isNumber, isString } from '../utils/value-guards.js';
+import { specValueIn } from './decoration-spec.js';
 import type { MathTree } from './math-typeset.js';
 
 /** What a math node's decoration says: where the engine placed its layout. */
@@ -37,10 +39,7 @@ const px = (value: number) => `${length(value)}px`;
  * `--de-math-tag-descent`, and a numbered one's number line and how far the equation sits down to
  * be centred in it as `--de-math-number-line` and `--de-math-number-lift` (DOCE-PAGINATION-12.14).
  */
-export function mathDrawingHooks(placed: PlacedMath): {
-  'data-math-layout': string;
-  style: string;
-} {
+export function mathDrawingHooks(placed: PlacedMath): DomAttributes {
   const { box, tag } = placed;
   const lengths = [
     `--de-math-width: ${px(box.width)}`,
@@ -109,13 +108,13 @@ export function mathDrawingTrees(placed: PlacedMath): MathTree[] {
   return tagged ? [drawing, tagged] : [drawing];
 }
 
+// A math node's layout, as the pagination hands it in its decorations.
+const isPlacedMath = (value: unknown): value is PlacedMath =>
+  isFields(value) && isFields(value.box) && isNumber(value.end);
+
 // The layout a math node's decorations place it at (`MathDrawingSpec`), if any.
 function placedIn(decorations: readonly Decoration[]): PlacedMath | null {
-  for (const decoration of decorations) {
-    const spec = decoration.spec as Partial<MathDrawingSpec> | undefined;
-    if (spec?.mathDrawing) return spec.mathDrawing;
-  }
-  return null;
+  return specValueIn(decorations, 'mathDrawing', isPlacedMath);
 }
 
 /**

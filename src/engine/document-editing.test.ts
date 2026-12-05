@@ -11,6 +11,7 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
+import { stringOrNull } from './attr-values.js';
 import { documentAuthors } from './authorship.js';
 import {
   createDocumentEditing,
@@ -26,7 +27,7 @@ import {
 import { canInsertFootnote } from './footnotes.js';
 
 const text = (value: string): StoredNode[] => (value ? [{ type: 'text', text: value }] : []);
-const paragraph = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const paragraph = (value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'paragraph',
   attrs,
   content: text(value),
@@ -179,7 +180,10 @@ describe('document keys', () => {
     const doc = read(paragraph('Alpha blue', { level: 2 }));
     const state = run(stateAt(doc, 'blue'), key('Enter'));
     expect(outline(state)).toEqual(['paragraph:Alpha ', 'paragraph:blue']);
-    expect(body(state).children.map((block) => block.attrs.paragraphLevel)).toEqual([2, 2]);
+    expect(body(state).children.map((block) => block.attrs)).toMatchObject([
+      { paragraphLevel: 2 },
+      { paragraphLevel: 2 },
+    ]);
   });
 
   it('DOCE-EDITING-2.3 replaces a selected range with the split when Enter is pressed over it', () => {
@@ -199,7 +203,9 @@ describe('document keys', () => {
     let state = run(stateAt(read(heading), 'Title', plugins), key('Enter'));
     const [empty, title] = body(state).children;
     expect(title?.attrs).toMatchObject({ dataId: '0000000a', dataAuthor: 'writer', level: 2 });
-    expect(title?.firstChild?.marks.map((mark) => mark.attrs.dataAuthor)).toEqual(['first']);
+    expect(title?.firstChild?.marks.map((mark) => mark.attrs)).toMatchObject([
+      { dataAuthor: 'first' },
+    ]);
     expect(title?.type.name).toBe('heading');
     expect(String(empty?.attrs.dataId)).toMatch(ELEMENT_ID_PATTERN);
     expect(empty?.attrs).toMatchObject({ dataAuthor: 'writer' });
@@ -241,7 +247,7 @@ describe('document keys', () => {
     expect(String(blank?.attrs.dataId)).toMatch(ELEMENT_ID_PATTERN);
     expect(original?.attrs.dataId).toBe('0000001b');
     // No id is held twice.
-    const ids = blocks.map((block) => block.attrs.dataId as string);
+    const ids = blocks.map((block) => stringOrNull(block.attrs.dataId));
     expect(new Set(ids).size).toBe(3);
     // Later edits reach the original element by its id.
     let at = -1;
@@ -262,7 +268,10 @@ describe('document keys', () => {
       state,
       key('Tab', () => NUMBERED),
     );
-    expect(body(next).children.map((node) => node.attrs.paragraphLevel)).toEqual([2, 1]);
+    expect(body(next).children.map((node) => node.attrs)).toMatchObject([
+      { paragraphLevel: 2 },
+      { paragraphLevel: 1 },
+    ]);
   });
   it('DOCE-EDITING-2.5 changes paragraph levels with Tab where the template numbers paragraphs', () => {
     const doc = read(paragraph('Alpha'));

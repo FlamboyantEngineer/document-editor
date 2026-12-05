@@ -9,7 +9,7 @@ import {
   type ScriptSignature,
   type StoredContent,
 } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 
 /** A script block of a document, by its element id. */
 export interface ScriptBlockAt {
@@ -58,7 +58,8 @@ function sameOutput(a: ProseMirrorNode, b: ProseMirrorNode): boolean {
   if (a.isText) return a.eq(b);
   const attrs = { ...b.attrs };
   for (const key of IDENTITY_ATTRS) {
-    if (Object.hasOwn(a.attrs, key)) attrs[key] = a.attrs[key];
+    const kept: unknown = a.attrs[key];
+    if (Object.hasOwn(a.attrs, key)) attrs[key] = kept;
   }
   return a.hasMarkup(b.type, attrs, b.marks) && sameOutputContent(a.content, b.content);
 }
@@ -73,7 +74,7 @@ export function sameOutputContent(a: Fragment, b: Fragment): boolean {
 }
 
 // The inputs key a provenance records, or null.
-const inputsOf = (provenance: unknown) => (provenance as ScriptProvenance | null)?.inputs ?? null;
+const inputsOf = <P>(provenance: P) => (isFields(provenance) ? provenance.inputs : null) ?? null;
 
 // The element id of the output element at a place, counted in document order from 0, of the
 // script block with an id: the same block and place always give the same id (FNV-1a, 32 bits).

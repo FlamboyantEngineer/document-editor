@@ -176,8 +176,6 @@ describe('line numbers', () => {
     const doc = documentSchema.topNodeType.createAndFill(null, [linked]);
     if (!doc) throw new Error('The document is valid');
     // `const ` wraps, `a = 1;\n` ends at the line feed.
-    const line = (from: number, to: number, end: 'wrap' | 'end') =>
-      ({ from, to, width: 10, left: 0, top: 0, height: 14, end }) as const;
     const forcedLines = {
       width: 100,
       lines: [line(0, 6, 'wrap'), line(6, 13, 'end')],

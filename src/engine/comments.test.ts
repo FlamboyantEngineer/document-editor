@@ -198,7 +198,10 @@ describe('comment anchors', () => {
     const ba = anchor('t2', 't1');
     expect(ab && ba && ab.doc.eq(ba.doc)).toBe(true);
     const marks = ab?.doc.nodeAt(positionOf(state.doc, 'blue'))?.marks ?? [];
-    expect(marks.map((mark) => mark.attrs.commentId)).toEqual(['t1', 't2']);
+    expect(marks.map((mark) => mark.attrs)).toMatchObject([
+      { commentId: 't1' },
+      { commentId: 't2' },
+    ]);
   });
 
   it('DOCE-COMMENTS-1.7 keeps anchors in order when a thread is resolved or reopened', () => {
@@ -211,7 +214,10 @@ describe('comment anchors', () => {
     const reopened = resolved && run(resolved, setCommentState('t1', 'open'));
     expect(reopened && both && reopened.doc.eq(both.doc)).toBe(true);
     const marks = resolved?.doc.nodeAt(positionOf(state.doc, 'blue'))?.marks ?? [];
-    expect(marks.map((mark) => mark.attrs.commentId)).toEqual(['t1', 't2']);
+    expect(marks.map((mark) => mark.attrs)).toMatchObject([
+      { commentId: 't1' },
+      { commentId: 't2' },
+    ]);
   });
 
   it('DOCE-COMMENTS-1.2 lists anchors in reading order, one per thread', () => {

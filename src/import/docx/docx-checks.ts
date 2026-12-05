@@ -3,6 +3,7 @@
 // size of each XML part, how deep its elements nest, and the size of the document read, counted
 // as the reader makes it so that a small file cannot grow past the limit before it is refused.
 
+import type { DocumentFile } from '../../model/index.js';
 import { importError } from '../import-error.js';
 import { jsonBytesWithin } from '../json-size.js';
 import { childElements, type XmlElement } from '../xml-read.js';
@@ -90,14 +91,14 @@ const tooLarge = (limits: DocxLimits) =>
   importError('too-large', `The document read is larger than ${String(limits.outputBytes)} bytes.`);
 
 /** Refuses a document read larger than the limit allows, measuring no further than the limit. */
-export function refuseLargeOutput(file: unknown, limits: DocxLimits): void {
+export function refuseLargeOutput(file: DocumentFile, limits: DocxLimits): void {
   if (jsonBytesWithin(file, limits.outputBytes) > limits.outputBytes) throw tooLarge(limits);
 }
 
 /** What the reader has made so far, counted against the limit on the document read. */
 export interface OutputBudget {
   /** Counts content just made, by the bytes it takes as JSON, refusing the reading once past the limit. */
-  readonly charge: (made: unknown) => void;
+  readonly charge: <M>(made: M) => void;
 }
 
 /**

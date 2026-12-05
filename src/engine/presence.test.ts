@@ -2,6 +2,7 @@ import { getColorIndex } from '@flamboyantengineer/ui-components/core';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { decorationAttrs, widgetElement } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
 import {
@@ -165,12 +166,9 @@ describe('presence', () => {
     const statuses = (presenceKey.getState(next)?.decorations.find() ?? []).map((decoration) => {
       const spec = decoration.spec as { peer?: unknown };
       if (spec.peer) {
-        const toDOM = (decoration as unknown as { type: { toDOM: (v: unknown) => Element } }).type
-          .toDOM;
-        return toDOM(view).getAttribute('data-presence-status');
+        return widgetElement(decoration, view).getAttribute('data-presence-status');
       }
-      const attrs = (decoration as unknown as { type: { attrs: Record<string, string> } }).type
-        .attrs;
+      const attrs = decorationAttrs(decoration);
       return attrs['data-presence-status'] ?? null;
     });
     expect(statuses.sort((a, b) => String(a).localeCompare(String(b)))).toEqual([

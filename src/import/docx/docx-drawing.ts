@@ -60,7 +60,7 @@ function drawingKind(element: XmlElement): string {
 }
 
 // A drawing's alternative text, when it sets one.
-function altOf(element: XmlElement): Record<string, unknown> {
+function altOf(element: XmlElement): NonNullable<StoredNode['attrs']> {
   const drawing = findElement(element, 'wp:docPr')?.attrs;
   const picture = findElement(element, 'pic:cNvPr')?.attrs;
   const alt =

@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
+import { isFields, isString } from '../utils/value-guards.js';
+import { stringOrNull } from './attr-values.js';
 import { documentKeys } from './document-editing.js';
 import {
   acceptAllSuggestions,
@@ -94,9 +96,10 @@ function markup(doc: Node): string[] {
       else if (marks.has('insertion')) text += `[+${value}]`;
       else text += value;
     });
-    const kind = node.attrs.suggestionSplitKind as string | null;
-    const pending = node.attrs.suggestionBreak as { change: string } | null;
-    const lead = pending ? (pending.change === 'insert' ? '¶+' : '¶-') : kind;
+    const kind = stringOrNull(node.attrs.suggestionSplitKind);
+    const pending: unknown = node.attrs.suggestionBreak;
+    const change = isFields(pending) ? pending.change : null;
+    const lead = change ? (change === 'insert' ? '¶+' : '¶-') : kind;
     blocks.push(lead ? `${lead}:${text}` : text);
     return false;
   });
@@ -427,7 +430,7 @@ const types = (doc: Node) => {
   const names: string[] = [];
   doc.descendants((node) => {
     if (node.type.name === 'figure' || node.type.name === 'table_figure') {
-      const kind = node.attrs.suggestionSplitKind as string | null;
+      const kind = stringOrNull(node.attrs.suggestionSplitKind);
       names.push(kind ? `${node.type.name}:${kind}` : node.type.name);
     }
     return true;
@@ -548,8 +551,8 @@ describe('whole objects while suggesting', () => {
         'all suggested for deletion by another',
         [{ type: 'text', text: 'Theirs', marks: [mark('deletion', 'other')] }],
       ],
-    ] as const) {
-      const doc = figureOnly(caption as StoredNode['content']);
+    ] satisfies (readonly [string, StoredNode['content']])[]) {
+      const doc = figureOnly(caption);
       expect(
         suggest(selectNode(EditorState.create({ doc }), 'figure'), deleteSelection),
         name,
@@ -645,7 +648,7 @@ const deciding = (state: EditorState, decision: 'accept' | 'reject', id?: string
 };
 const runs = (...content: (StoredNode | string)[]): StoredNode => ({
   type: 'paragraph',
-  content: content.map((each) => (typeof each === 'string' ? { type: 'text', text: each } : each)),
+  content: content.map((each) => (isString(each) ? { type: 'text', text: each } : each)),
 });
 
 const start = (...content: StoredNode[]) => EditorState.create({ doc: read(...content) });

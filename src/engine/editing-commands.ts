@@ -88,7 +88,8 @@ export function changeParagraphLevel(direction: 1 | -1, template: () => Template
       if (parts.size)
         state.doc.descendants((node, pos, parent) => {
           if (node.type.name !== 'paragraph' || !isBodyParent(parent)) return true;
-          const next = parts.get(node.attrs.dataId as string);
+          const id: unknown = node.attrs.dataId;
+          const next = isString(id) ? parts.get(id) : undefined;
           if (!isMissing(node.attrs.splitPartIndex) && next !== undefined) levels.set(pos, next);
           return false;
         });

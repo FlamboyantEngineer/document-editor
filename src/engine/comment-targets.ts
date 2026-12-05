@@ -350,7 +350,7 @@ export function anchorThreads(threads: readonly AnchoredThread[]): Command {
 export function unplacedThreads(state: EditorState, threads: readonly AnchoredThread[]): string[] {
   const anchored = new Set(commentAnchors(state).map((anchor) => anchor.thread));
   const lost = lostCommentThreads(state);
-  return threads
-    .filter((thread) => isPlaceable(thread) && !anchored.has(thread.id) && !lost.has(thread.id))
-    .map(({ id }) => id);
+  return threads.flatMap((thread) =>
+    isPlaceable(thread) && !anchored.has(thread.id) && !lost.has(thread.id) ? [thread.id] : [],
+  );
 }

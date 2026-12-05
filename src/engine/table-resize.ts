@@ -16,9 +16,12 @@ import { cellAround, TableMap } from 'prosemirror-tables';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { DATA_ID_ATTR } from '../model/index.js';
 import { elementOf } from '../utils/is-element.js';
+import { stringOrNull } from './attr-values.js';
+import { isHtmlElement } from './html-elements.js';
 import {
   type BorderState as ResizeState,
   forgetBorderOnScroll,
+  isBorderState,
   isCellLocked,
   NO_BORDER,
 } from './table-border-hover.js';
@@ -99,8 +102,8 @@ function borderAt(view: EditorView, event: MouseEvent): number {
 function showWidths(table: HTMLElement, widths: readonly number[]): void {
   const columns = table.querySelectorAll(':scope > colgroup > col');
   widths.forEach((width, index) => {
-    const col = columns[index] as HTMLElement | undefined;
-    if (col) col.style.width = `${String(width)}px`;
+    const col = columns[index];
+    if (isHtmlElement(col)) col.style.width = `${String(width)}px`;
   });
   table.style.width = `${String(widths.reduce((sum, width) => sum + width, 0))}px`;
 }
@@ -118,7 +121,7 @@ function partsOf(view: EditorView, table: HTMLElement): HTMLElement[] {
 
 // The whole table a resize runs on: the one at `pos`, or, once the pages its parts sat on joined,
 // the table with its id.
-function wholeTable(doc: ProseMirrorNode, pos: number, id: unknown) {
+function wholeTable(doc: ProseMirrorNode, pos: number, id: string | null) {
   const node = doc.nodeAt(pos);
   if (node?.type.spec.tableRole === 'table' && (!id || node.attrs.dataId === id)) {
     return { node, pos };
@@ -179,7 +182,7 @@ export function setColumnWidths(
   return (state, dispatch, view) => {
     const node = state.doc.nodeAt(table);
     if (node?.type.spec.tableRole !== 'table') return false;
-    const id = node.attrs.dataId as unknown;
+    const id = stringOrNull(node.attrs.dataId);
     const set: Command = (inner, done) => {
       const found = wholeTable(inner.doc, table, id);
       // Widths for another number of columns would leave cells without one.
@@ -225,8 +228,8 @@ function endDrag(view: EditorView): number {
 // Drags the right border of the cell at `handle` until the pointer is released.
 function dragBorder(view: EditorView, event: MouseEvent, handle: number): void {
   const at = tableOfCell(view.state, handle);
-  const dom = view.nodeDOM(at.pos) as HTMLElement | null;
-  if (!dom) return;
+  const dom = view.nodeDOM(at.pos);
+  if (!isHtmlElement(dom)) return;
   const start = laidOutWidths(view, at);
   const resize = { column: at.column, max: roomFor(view, at, dom) };
   const scale = pointerScale(view);
@@ -296,11 +299,11 @@ export function createColumnResize(): Plugin<ResizeState> {
     state: {
       init: () => NO_BORDER,
       apply(tr, value) {
-        const meta = tr.getMeta(resizeKey) as ResizeState | undefined;
-        if (meta) return meta;
+        const meta: unknown = tr.getMeta(resizeKey);
+        if (isBorderState(meta)) return meta;
         if (value.handle < 0 || !tr.docChanged) return value;
         const handle = tr.mapping.map(value.handle, -1);
-        const role = tr.doc.nodeAt(handle)?.type.spec.tableRole;
+        const role: unknown = tr.doc.nodeAt(handle)?.type.spec.tableRole;
         return role === 'cell' || role === 'header_cell' ? { ...value, handle } : NO_BORDER;
       },
     },

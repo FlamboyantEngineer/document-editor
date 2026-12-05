@@ -1,5 +1,5 @@
 import { undo } from 'prosemirror-history';
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
@@ -47,11 +47,7 @@ const rows = (...values: string[]): StoredContent => [
   },
 ];
 
-const embedded = (
-  snapshot: string,
-  content: StoredContent,
-  attrs: Record<string, unknown> = {},
-): StoredNode => ({
+const embedded = (snapshot: string, content: StoredContent, attrs: Attrs = {}): StoredNode => ({
   type: 'embed',
   attrs: { id: 'e0000001', kind: KIND, source: 'set-7', snapshot, label: 'Set 7', ...attrs },
   content,

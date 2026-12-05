@@ -7,7 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
-import { isString } from '../utils/value-guards.js';
+import { isBoolean, isString } from '../utils/value-guards.js';
 import { changedChildren, previousVersion } from './child-sums.js';
 import { colorSlotsSetBy, placePeers, PRESENCE_COLOR_SLOTS } from './presence.js';
 
@@ -19,7 +19,7 @@ export interface DocumentAuthor {
   readonly slot: number;
 }
 
-const named = (value: unknown) => (isString(value) && value ? value : null);
+const named = <V>(value: V): string | null => (isString(value) && value ? value : null);
 
 // Who wrote a text node: its contributor, its suggested insertion's writer, or its block's writer.
 function writerOf(node: ProseMirrorNode, block: string | null): string | null {
@@ -198,7 +198,8 @@ export function createAuthorship(): Plugin<AuthorshipState> {
     state: {
       init: () => ({ shown: false, slots: PRESENCE_COLOR_SLOTS, decorations: DecorationSet.empty }),
       apply(tr, value) {
-        const shown = (tr.getMeta(authorshipKey) as boolean | undefined) ?? value.shown;
+        const meta: unknown = tr.getMeta(authorshipKey);
+        const shown = isBoolean(meta) ? meta : value.shown;
         const slots = colorSlotsSetBy(tr) ?? value.slots;
         const same = shown === value.shown && slots === value.slots;
         if (same && !(shown && tr.docChanged)) return value;

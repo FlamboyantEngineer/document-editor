@@ -175,13 +175,13 @@ describe('a paragraph in an emptied section', () => {
     expect(second(state).firstChild?.type.name).toBe('paragraph');
     expect(second(state).firstChild?.content.size).toBe(0);
     const read = readDocumentFile(writeDocumentFile(state.doc), documentSchema).doc;
-    expect(second({ doc: read } as EditorState).childCount).toBe(1);
+    expect(second(EditorState.create({ doc: read })).childCount).toBe(1);
     let undone = state;
     undo(state, (tr) => (undone = state.apply(tr)));
     // Element ids the first edit assigned stay; the blocks and their text come back.
     const shape = (doc: typeof before) => {
       const found: string[] = [];
-      second({ doc } as EditorState).forEach((node) =>
+      second(EditorState.create({ doc })).forEach((node) =>
         found.push(`${node.type.name}:${node.textContent}`),
       );
       return found;

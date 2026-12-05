@@ -1,3 +1,4 @@
+import type { DomAttributes } from '../model/index.js';
 // The hooks a node a host's layout rule sized is drawn with (DOCE-PAGINATION-14.2): the box the
 // engine laid it out at, which the reference stylesheet gives it exactly, clipping what it draws,
 // so a drawing never moves the pages. The editor's pages, a viewer and a print draw the same hooks.
@@ -13,11 +14,7 @@ interface ObjectBoxSize {
 const px = (value: number) => `${value.toFixed(3)}px`;
 
 /** The hooks a sized node is drawn in its box with: its kind and its box's lengths. */
-export function objectBoxHooks(box: ObjectBoxSize): {
-  class: string;
-  'data-object-box': string;
-  style: string;
-} {
+export function objectBoxHooks(box: ObjectBoxSize): DomAttributes {
   const lengths = [`--de-object-height: ${px(box.height)}`];
   if (box.inline)
     lengths.push(

@@ -4,6 +4,7 @@
 
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { isFields } from '../utils/value-guards.js';
 
 /**
  * The kinds of change a line shows, strongest first: a comparison's four kinds, then a pending
@@ -47,6 +48,10 @@ interface Drawn {
   readonly lines: ChangeLines;
   readonly insets: ChangeInsets;
 }
+
+// The lines a measure sets on a transaction (`setChangeLines`).
+const isDrawn = (value: unknown): value is Drawn =>
+  isFields(value) && value.lines instanceof Map && value.insets instanceof Map;
 
 /** The stronger of two kinds of change on one line, by `CHANGE_LINE_KINDS`'s order. */
 export function strongerChange(
@@ -172,8 +177,8 @@ export function createChangeLines(): Plugin<Drawn> {
     state: {
       init: () => NOTHING,
       apply: (tr, value) => {
-        const set = tr.getMeta(changeLinesKey) as Drawn | undefined;
-        if (set) return set;
+        const set: unknown = tr.getMeta(changeLinesKey);
+        if (isDrawn(set)) return set;
         if (!tr.docChanged) return value;
         return { lines: mapByBlock(value.lines, tr), insets: mapByBlock(value.insets, tr) };
       },

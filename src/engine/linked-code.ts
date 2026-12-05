@@ -7,6 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import { lineMarks } from '../layout-engine/line-marks.js';
 import type { LineTable } from '../layout-engine/line-table.js';
+import { stringOrNull } from './attr-values.js';
 import { codeElements, codeTrees } from './code-drawing.js';
 
 /**
@@ -23,7 +24,10 @@ export function drawLinkedCode(
   const marks = laid && lines ? lineMarks(laid, { ...lines, justify: false }) : [];
   const owner = code.ownerDocument;
   const content = owner.createDocumentFragment();
-  for (const child of codeElements(owner, codeTrees(text, node.attrs.language, marks)))
+  for (const child of codeElements(
+    owner,
+    codeTrees(text, stringOrNull(node.attrs.language), marks),
+  ))
     content.append(child);
   code.replaceChildren(content);
 }

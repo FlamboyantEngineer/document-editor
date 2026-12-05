@@ -199,6 +199,14 @@ function withReserved(
   return reserved.length ? { ...values, reserved } : values;
 }
 
+// Where a block's first and other lines start, and the room a number or a gutter takes before them.
+interface LineStarts {
+  readonly firstStart: number;
+  readonly restStart: number;
+  readonly lead?: number | undefined;
+  readonly inset?: number;
+}
+
 // Where a block's lines start from its left content edge: a numbered paragraph's first line at its
 // number's box and the others at its text position, a code block's beside its gutter.
 function lineStarts(
@@ -209,7 +217,7 @@ function lineStarts(
     codeLineNumbers: CodeLineNumbers | undefined;
     width: typeof textWidth;
   },
-): { firstStart: number; restStart: number; lead?: number | undefined; inset?: number } {
+): LineStarts {
   const { style, place } = input;
   const font = fontString(style.font);
   if (place.number) {

@@ -1,5 +1,5 @@
 import type { ProoferAdapter, ProofingText } from '../host/proofing-adapters.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import type { ProofingOptions, ProofingStatus, SourcedIssue } from './proofing.js';
 import { type ProofedBlock, proofingTextKey, segmentsOf } from './proofing-text.js';
 
@@ -65,8 +65,8 @@ function collectIssues(
   });
 }
 
-function reasonOf(error: unknown): string | null {
-  const reason = (error as { reason?: unknown } | null | undefined)?.reason;
+function reasonOf<E>(error: E): string | null {
+  const reason = isFields(error) ? error.reason : undefined;
   return isString(reason) ? reason : null;
 }
 

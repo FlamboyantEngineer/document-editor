@@ -7,6 +7,7 @@
 
 import { NodeSelection, Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isElement } from '../utils/is-element.js';
 import { revealBox, scrollerOf, type WindowBox } from '../utils/scroll-frame.js';
 import { revealHistoryChange } from './history-reveal.js';
 import { scrollRangeIntoView } from './reveal.js';
@@ -29,7 +30,7 @@ function selectionInside(view: EditorView): Selection | null {
 // The box of a node beside a DOM position: the one after it, else the one before, else its own.
 function besideBox(container: Node, offset: number): DOMRect | null {
   const node = container.childNodes[offset] ?? container.childNodes[offset - 1] ?? container;
-  if (node.nodeType === 1) return (node as Element).getBoundingClientRect();
+  if (isElement(node)) return node.getBoundingClientRect();
   const range = node.ownerDocument?.createRange();
   if (!range) return null;
   range.selectNodeContents(node);
@@ -48,7 +49,7 @@ export function caretBox(view: EditorView): WindowBox | null {
   const { focusNode, focusOffset } = selection;
   if (view.state.selection instanceof NodeSelection) {
     const dom = view.nodeDOM(view.state.selection.from);
-    if (dom?.nodeType === 1) return (dom as Element).getBoundingClientRect();
+    if (isElement(dom)) return dom.getBoundingClientRect();
   }
   const range = view.dom.ownerDocument.createRange();
   range.setStart(focusNode, focusOffset);

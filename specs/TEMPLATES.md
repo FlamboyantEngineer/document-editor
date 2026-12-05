@@ -211,7 +211,7 @@ Verification: `src/model/templates/template-preview.test.ts`, `e2e/template-edit
 
 `createVariableTokens()` shall turn a `{{key}}` token a writer types into a live variable of that key as soon as its closing braces are typed, wherever the schema allows a variable. Text in code, other bracketings and an unclosed token shall stay as typed. The change shall carry the text it typed (`TYPED_TEXT`), so `typedAsWritten` gives it as typed for a writer whose variable cannot be kept: a suggestion cannot hold a variable, so a suggester keeps the token as suggested text (DOCE-EDITING-6.6). The variable keeps the marks of its token. Inline code stays literal and prose entered in the same input event before the token is preserved.
 
-Implementation: `src/engine/variable-tokens.ts`, `src/engine/typing-rules.ts`
+Implementation: `src/engine/variable-tokens.ts`, `src/engine/typing-rules.ts`, `src/engine/typed-as-written.ts`
 Verification: `src/engine/variable-tokens.test.ts`
 
 ### DOCE-TEMPLATES-8.4 - Variable catalog

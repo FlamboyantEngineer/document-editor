@@ -23,6 +23,7 @@ import {
   type FootnoteRevealed,
   footnotesKey,
   type FootnotesMeta,
+  footnotesMetaOf,
   type FootnotesPluginState,
   idOf,
   listFootnotes,
@@ -196,7 +197,7 @@ export function deleteFootnote(id: string): Command {
 // Where the reader arrived, followed through layout and remote changes, and forgotten once the
 // writer moves on or edits.
 function nextRevealed(tr: Transaction, revealed: FootnoteRevealed | null) {
-  const meta = tr.getMeta(footnotesKey) as FootnotesMeta | undefined;
+  const meta = footnotesMetaOf(tr);
   if (meta?.reveal !== undefined) return meta.reveal;
   if (!revealed || !(tr.docChanged || tr.selectionSet)) return revealed;
   if (tr.getMeta('addToHistory') !== false) return null;
@@ -206,7 +207,7 @@ function nextRevealed(tr: Transaction, revealed: FootnoteRevealed | null) {
 }
 
 function applyState(tr: Transaction, value: FootnotesPluginState): FootnotesPluginState {
-  const bodies = (tr.getMeta(footnotesKey) as FootnotesMeta | undefined)?.bodies;
+  const bodies = footnotesMetaOf(tr)?.bodies;
   const revealed = nextRevealed(tr, value.revealed);
   if (!bodies && revealed === value.revealed) return value;
   return {
@@ -215,7 +216,7 @@ function applyState(tr: Transaction, value: FootnotesPluginState): FootnotesPlug
     revealed,
   };
 }
-const own = (t: Transaction) => (t.getMeta(footnotesKey) as FootnotesMeta | undefined)?.reconciled;
+const own = (t: Transaction) => footnotesMetaOf(t)?.reconciled;
 
 // The footnotes put back in order after the writer's changes, except changes to text alone.
 function reconcileAfter(

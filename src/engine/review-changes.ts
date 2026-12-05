@@ -19,13 +19,12 @@ const isSuggestionMark = (mark: Mark) =>
 
 // A mark as content sees it: no comment anchor, and a suggestion without the thread it names.
 function contentMarks(marks: readonly Mark[]): readonly Mark[] {
-  return marks
-    .filter((mark) => mark.type.name !== 'comment_highlight')
-    .map((mark) =>
-      isSuggestionMark(mark) && mark.attrs.commentId !== null
-        ? mark.type.create({ ...mark.attrs, commentId: null })
-        : mark,
-    );
+  return marks.flatMap((mark) => {
+    if (mark.type.name === 'comment_highlight') return [];
+    return isSuggestionMark(mark) && mark.attrs.commentId !== null
+      ? [mark.type.create({ ...mark.attrs, commentId: null })]
+      : [mark];
+  });
 }
 
 // A fragment as content sees it, with only its content marks.
@@ -41,7 +40,7 @@ function contentOf(fragment: Fragment): Fragment {
   return Fragment.fromArray(nodes);
 }
 
-const idOf = (value: unknown): string[] => (isString(value) && value ? [value] : []);
+const idOf = <V>(value: V): string[] => (isString(value) && value ? [value] : []);
 
 /**
  * What a change touched when it is review-only: every step adds or removes a comment anchor, or

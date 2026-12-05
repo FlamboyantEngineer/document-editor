@@ -1,3 +1,4 @@
+import type { Attrs } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -41,7 +42,7 @@ describe('placing an image asset in template content', () => {
       height: 96,
     });
     expect(command(state, (tr) => (state = state.apply(tr)))).toBe(true);
-    let image: Record<string, unknown> | null = null;
+    let image: Attrs | null = null;
     state.doc.descendants((node) => {
       if (node.type.name === 'image') image = node.attrs;
     });
@@ -67,7 +68,7 @@ describe('placing an image asset in template content', () => {
       width: 24,
       height: 24,
     })(state, (tr) => (state = state.apply(tr)));
-    let attrs: Record<string, unknown> = {};
+    let attrs: Attrs = {};
     state.doc.descendants((node) => {
       if (node.type.name === 'image') attrs = node.attrs;
     });

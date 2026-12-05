@@ -97,7 +97,7 @@ const DEFAULT_BORDER = '1px';
 
 // A template length in CSS pixels, in a form the stylesheet is given (`resolveLength`), `em` at
 // `em`, the font size of the element the stylesheet sets it on; the fallback for any other form.
-function pixels(length: unknown, fallback = '0px', em = DEFAULT_FONT_SIZE): number {
+function pixels<L>(length: L, fallback = '0px', em = DEFAULT_FONT_SIZE): number {
   return resolveLength(length, em) ?? resolveLength(fallback, em) ?? 0;
 }
 

@@ -44,6 +44,12 @@ const isBreakOrEmpty = (node: StoredNode | undefined) =>
       !textOf(node).trim() &&
       !node.content?.some((c) => c.type !== 'text')));
 
+/** Sections after an appendix split, with the index of the section each came from. */
+interface AppendixSplit {
+  sections: StoredSection[];
+  from: number[];
+}
+
 /**
  * The sections with the appendices, from their start to the end, in sections named `name`, the
  * page breaks and empty paragraphs right before the start left out, each with the index of the
@@ -53,7 +59,7 @@ export function splitAppendix(
   sections: readonly StoredSection[],
   styled: ReadonlySet<StoredNode>,
   name: string,
-): { sections: StoredSection[]; from: number[] } {
+): AppendixSplit {
   const start = appendixStart(sections, styled);
   if (!start) return { sections: [...sections], from: sections.map((_, index) => index) };
   const [index, at] = start;

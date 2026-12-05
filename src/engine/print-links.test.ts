@@ -16,7 +16,7 @@ const BASELINE: ReferenceBaseline = {
   defaultLabel: 'SPEC-7',
 };
 
-const reference = (value: string, attrs: Record<string, unknown>): StoredNode =>
+const reference = (value: string, attrs: NonNullable<StoredNode['attrs']>): StoredNode =>
   text(value, [{ type: 'reference', attrs }]);
 
 const heading = (id: string, value: string): StoredNode => ({

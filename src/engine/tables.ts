@@ -18,8 +18,10 @@ import {
 import { Mapping } from 'prosemirror-transform';
 import { TABLE_BORDER_1PX_CLASS } from '../model/index.js';
 import { createTableFigure } from '../model/schema/caption-content.js';
+import { isNumber } from '../utils/value-guards.js';
 import { newBlockRange } from './block-place.js';
 import { createCellPaste } from './cell-paste.js';
+import type { KeyCommands } from './key-commands.js';
 import { lineSelection, moveLines, tableAt } from './table-line-moves.js';
 import { appendTransaction, captureTransaction } from './table-parts.js';
 import { createTablePointer } from './table-pointer.js';
@@ -200,7 +202,7 @@ const addRowWhereEditable: Command = (state, dispatch, view) =>
 const insideTable: Command = (state) => Boolean(findTable(state.selection.$from));
 
 /** The keys of tables, ahead of the document's own Tab. */
-export function tableKeys(): Record<string, Command> {
+export function tableKeys(): KeyCommands {
   return {
     Tab: chainCommands(goToNextCell(1), addRowWhereEditable, insideTable),
     'Shift-Tab': chainCommands(goToNextCell(-1), insideTable),
@@ -224,7 +226,7 @@ export interface TableEditingOptions {
 function emptyTables(doc: ProseMirrorNode, repair: Transaction): { from: number; to: number }[] {
   const found = new Map<number, number>();
   for (const step of repair.steps) {
-    const { from } = step as { from?: number };
+    const from = 'from' in step && isNumber(step.from) ? step.from : undefined;
     if (from === undefined || from > doc.content.size) continue;
     const table = doc.nodeAt(from);
     if (table?.type.spec.tableRole !== 'table' || TableMap.get(table).width > 0) continue;

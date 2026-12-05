@@ -273,7 +273,7 @@ describe('the paste pipeline', () => {
 
 const template = () => BASE_TEMPLATE;
 
-const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => {
+const cell = (value: string, attrs?: NonNullable<StoredNode['attrs']>): StoredNode => {
   const node: StoredNode = { type: 'tableCell' };
   if (attrs) node.attrs = attrs;
   node.content = [paragraph(text(value)), paragraph(text(`${value}\tmore`))];

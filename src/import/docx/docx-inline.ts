@@ -78,9 +78,8 @@ function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
   const color = childValue(rPr, 'w:color');
   if (color && !/^(auto|000000)$/i.test(color))
     reading.warnings.add('formatting-left-out', 'color');
-  if (childElement(rPr, 'w:highlight') || childElement(rPr, 'w:shd')) {
+  if (childElement(rPr, 'w:highlight') || childElement(rPr, 'w:shd'))
     reading.warnings.add('formatting-left-out', 'highlight');
-  }
   const font = childValue(rPr, 'w:rFonts', 'w:ascii');
   const code = childValue(rPr, 'w:rStyle') === INLINE_CODE;
   if (font && !code && !MONOSPACE.test(font) && !symbolFont(font))
@@ -96,10 +95,11 @@ function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
 // The marks a run's properties give.
 function runMarks(rPr: XmlElement | null, reading: DocxReading): StoredMark[] {
   const style = childValue(rPr, 'w:rStyle');
-  const marks: StoredMark[] = TOGGLES.filter(([, names, named]) => {
+  const marks: StoredMark[] = TOGGLES.flatMap(([type, names, named]) => {
     const direct = names.map((name) => childElement(rPr, name));
-    return direct.some(Boolean) ? direct.some(isOn) : !!named && style === named;
-  }).map(([type]) => ({ type }));
+    const on = direct.some(Boolean) ? direct.some(isOn) : !!named && style === named;
+    return on ? [{ type }] : [];
+  });
   const align = childValue(rPr, 'w:vertAlign') ?? scriptOf(rPr);
   if (align === 'superscript' || align === 'subscript') marks.push({ type: align });
   const font = childValue(rPr, 'w:rFonts', 'w:ascii') ?? reading.styles.fontOf(style);

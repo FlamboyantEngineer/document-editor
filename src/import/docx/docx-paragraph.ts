@@ -67,7 +67,7 @@ function splitAtPageBreaks(content: readonly StoredNode[]): (StoredNode[] | null
 
 const withContent = (
   type: string,
-  attrs: Record<string, unknown>,
+  attrs: NonNullable<StoredNode['attrs']>,
   content: StoredNode[],
 ): StoredNode => {
   const node: StoredNode = { type };

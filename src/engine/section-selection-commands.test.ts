@@ -1,7 +1,8 @@
 import { toggleMark } from 'prosemirror-commands';
-import { type Command, EditorState, type NodeSelection } from 'prosemirror-state';
+import { type Command, EditorState, NodeSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { documentRegions } from '../model/index.js';
 import { isActive } from './active.js';
@@ -118,7 +119,7 @@ describe('DOCE-EDITING-2.6 manual cross-section selection', () => {
     const start = selected(true);
     const state = run(start, insertMath('x^2'));
     expect(bodies(state).map((block) => block?.textContent)).toEqual(['keep x^2', '', ' safe']);
-    expect((state.selection as NodeSelection).node.type.name).toBe('math_inline');
+    expect(expectInstance(state.selection, NodeSelection).node.type.name).toBe('math_inline');
     expect(chrome(state)).toEqual(chrome(start));
   });
 
