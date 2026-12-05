@@ -5,6 +5,7 @@
 
 import type { Token } from 'markdown-it';
 import type { ImportWarnings } from '../../import/import-warnings.js';
+import { requireDefined } from '../../utils/value-guards.js';
 import type { StoredNode } from './document-format.js';
 
 /** The deepest nesting read as it is written. */
@@ -17,10 +18,11 @@ function flatBlocks(node: StoredNode): StoredNode[] {
   const out: StoredNode[] = [];
   const stack: StoredNode[] = [node];
   while (stack.length) {
-    const next = stack.pop() as StoredNode;
+    const next = requireDefined(stack.pop(), 'stack.pop()');
     if (FLATTENED.has(next.type)) {
       const content = next.content ?? [];
-      for (let at = content.length - 1; at >= 0; at -= 1) stack.push(content[at] as StoredNode);
+      for (let at = content.length - 1; at >= 0; at -= 1)
+        stack.push(requireDefined(content[at], 'content[at]'));
     } else out.push(next);
   }
   return out;
@@ -31,7 +33,7 @@ export function flattenDeepNesting(blocks: StoredNode[], warnings: ImportWarning
   const root: StoredNode = { type: 'doc', content: blocks };
   const stack: { parent: StoredNode; depth: number }[] = [{ parent: root, depth: 0 }];
   while (stack.length) {
-    const { parent, depth } = stack.pop() as { parent: StoredNode; depth: number };
+    const { parent, depth } = requireDefined(stack.pop(), 'stack.pop()');
     if (!parent.content) continue;
     const deep = depth >= MAX_MARKDOWN_DEPTH;
     const content = parent.content.flatMap((child) => {

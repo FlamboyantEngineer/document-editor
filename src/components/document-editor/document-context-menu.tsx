@@ -14,7 +14,7 @@ import { type RefObject, useContext, useEffect, useLayoutEffect, useRef } from '
 import { PROOFING_ISSUE_ATTR } from '../../engine/index.js';
 import { isFocusLost } from '../../utils/composed-focus.js';
 import { showViewSelection } from '../../utils/dom-selection.js';
-import { isElement } from '../../utils/is-element.js';
+import { isElement, nodeOf } from '../../utils/is-element.js';
 import type { ContextEntriesOptions } from './context-entries.js';
 import { composeContextMenu, type DocumentContextMenuOptions } from './context-providers.js';
 import { resolveContextTarget } from './context-target.js';
@@ -105,8 +105,8 @@ function commentOnLeft(
 
 // Whether a pointer event landed on a proofing issue's mark.
 function onProofingMark(target: EventTarget | null): boolean {
-  const node = target as Node | null;
-  const element = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null);
+  const node = nodeOf(target);
+  const element = isElement(node) ? node : (node?.parentElement ?? null);
   return Boolean(element?.closest(`[${PROOFING_ISSUE_ATTR}]`));
 }
 
@@ -149,7 +149,7 @@ interface MenuHold {
 function contentElementAt(view: EditorView, pos: number): Element | null {
   try {
     const { node } = view.domAtPos(pos);
-    return node.nodeType === node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+    return isElement(node) ? node : node.parentElement;
   } catch {
     return null;
   }

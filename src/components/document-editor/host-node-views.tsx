@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { createHooks } from '../../utils/hooks.js';
+import { nodeOf } from '../../utils/is-element.js';
 import { ownControlOf } from './typed-text.js';
 
 /** The host's React node views by node type name. */
@@ -142,7 +143,7 @@ export function useHostNodeViews(views: HostNodeViews | undefined): {
           ignoreMutation: outsideContent(content),
           // An event in a control the view draws, such as a text field, is that control's.
           stopEvent: (event) =>
-            !(content && content.contains(event.target as Node | null)) &&
+            !(content && content.contains(nodeOf(event.target))) &&
             ownControlOf(event.target, dom) !== null,
           destroy: () => change((next) => next.delete(key)),
         };

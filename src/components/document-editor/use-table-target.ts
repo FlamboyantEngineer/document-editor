@@ -7,6 +7,7 @@ import { cellAround, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useState } from 'react';
 import { tableLineCount } from '../../engine/index.js';
+import { elementOf } from '../../utils/is-element.js';
 import { isNumber, isString } from '../../utils/value-guards.js';
 
 /**
@@ -114,7 +115,7 @@ export function useTableTarget({ view, layer, heldRef }: TableTargetOptions) {
     const area = layer?.parentElement;
     if (!view || !layer || !area) return undefined;
     const move = (event: PointerEvent) => {
-      const element = event.target as Element | null;
+      const element = elementOf(event.target);
       if (heldRef.current || !element?.closest || layer.contains(element)) return;
       const next = cellTarget(view, element);
       setTarget((current) => (isSameTarget(current, next) ? current : next));

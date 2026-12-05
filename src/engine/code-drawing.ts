@@ -4,7 +4,7 @@
 // gutter of line numbers, one line per line of code, which breaks where the code's lines wrap it.
 
 import type { LineMark } from '../layout-engine/line-marks.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { codeTokenAttrs, highlightCode } from './code-highlighting.js';
 
 /** An element of drawn code, or its text. */
@@ -87,7 +87,7 @@ const tokenTree = (text: string, kind: string | undefined): CodeTree =>
 function drawRuns(text: string, runs: readonly Run[], level: number): CodeTree[] {
   const trees: CodeTree[] = [];
   for (let index = 0; index < runs.length;) {
-    const run = runs[index] as Run;
+    const run = requireDefined(runs[index], 'runs[index]');
     const mark = run.marks[level];
     if (!mark) {
       trees.push(tokenTree(text.slice(run.from, run.to), run.kind));

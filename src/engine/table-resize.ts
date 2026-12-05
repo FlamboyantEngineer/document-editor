@@ -15,6 +15,7 @@ import {
 import { cellAround, TableMap } from 'prosemirror-tables';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { DATA_ID_ATTR } from '../model/index.js';
+import { elementOf } from '../utils/is-element.js';
 import {
   type BorderState as ResizeState,
   forgetBorderOnScroll,
@@ -76,7 +77,7 @@ function tableOfCell(state: EditorState, cellPos: number) {
 
 // The cell whose right border is under the pointer, or -1.
 function borderAt(view: EditorView, event: MouseEvent): number {
-  const target = (event.target as Element | null)?.closest?.('td, th');
+  const target = elementOf(event.target)?.closest?.('td, th');
   if (!target || !view.dom.contains(target)) return -1;
   const { left, right } = target.getBoundingClientRect();
   const onRight = right - event.clientX <= HANDLE_WIDTH;

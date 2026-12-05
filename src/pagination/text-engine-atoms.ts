@@ -14,6 +14,7 @@ import {
 } from '../layout-engine/math-atoms.js';
 import type { TextLayout } from '../layout-engine/text-layout.js';
 import { markedFont } from '../layout-engine/typography.js';
+import { requireDefined } from '../utils/value-guards.js';
 import type { TextEngineOptions, TextEngineStats } from './text-engine-types.js';
 
 // What math was typeset as: by the options' reader, or the math views of the state the pages are
@@ -57,7 +58,9 @@ export function provisionalMath(options: TextEngineOptions) {
       waiting.add(node);
       // Math deleted before it was typeset never settles: the oldest waiting are let go.
       if (waiting.size > WAITING_KEPT)
-        waiting.delete(waiting.values().next().value as ProseMirrorNode);
+        waiting.delete(
+          requireDefined(waiting.values().next().value, 'waiting.values().next().value'),
+        );
     },
     count: () => count,
     /** Moves once any math given a provisional box can be sized; `settled` is told first. */

@@ -9,6 +9,7 @@ import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popov
 import type { EditorView } from 'prosemirror-view';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { insertCharacter } from '../../engine/index.js';
+import { isElement } from '../../utils/is-element.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
 import { useCommandShown, usePopoverCommand } from './popover-command.js';
 
@@ -22,7 +23,7 @@ const CharacterGrid = /* @__PURE__ */ lazy(async () => ({
 export function lookAtCaret(view: EditorView | null) {
   if (!view) return {};
   const { node } = view.domAtPos(view.state.selection.from);
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  const element = isElement(node) ? node : node.parentElement;
   const window = element?.ownerDocument.defaultView;
   if (!element || !window) return {};
   const style = window.getComputedStyle(element);

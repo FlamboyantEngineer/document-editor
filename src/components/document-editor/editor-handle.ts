@@ -29,6 +29,7 @@ import type { ReferenceSourceAdapter, SelectionActionsAdapter } from '../../host
 import type { SuggestionMarkup } from '../../layout-engine/hidden-suggestions.js';
 import type { TemplateFile } from '../../model/index.js';
 import type { LayoutState, PageTextLines, PaginationStats } from '../../pagination/index.js';
+import { isElement } from '../../utils/is-element.js';
 import { keepCentred } from '../../utils/keep-centred.js';
 import type {
   CommentPointer,
@@ -205,7 +206,7 @@ function placeInThread(
   view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
   // The anchor's text, centred: a text node's parent, since only elements scroll into view.
   const { node } = view.domAtPos(anchor.from);
-  const element = node.nodeType === node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+  const element = isElement(node) ? node : node.parentElement;
   stopCentring.current?.();
   stopCentring.current = element ? keepCentred(element) : null;
   view.focus();

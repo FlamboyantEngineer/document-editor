@@ -7,6 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { keepsNumbering } from '../engine/paragraph-numbering.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
+import { requireDefined } from '../utils/value-guards.js';
 import { keepsAllNumbers } from './engine-numbers.js';
 import type { Builder } from './forced-sets.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -66,7 +67,7 @@ function sameAt<T>(
   if (a.size !== b.size) return false;
   for (const [pos, value] of a) {
     const at = map(pos);
-    if (!b.has(at) || !equal(value, b.get(at) as T)) return false;
+    if (!b.has(at) || !equal(value, requireDefined(b.get(at), 'b.get(at)'))) return false;
   }
   return true;
 }

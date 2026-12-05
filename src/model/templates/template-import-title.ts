@@ -1,4 +1,5 @@
 // How template composition recognizes a supplied title and removes a duplicate imported title page.
+import { requireDefined } from '../../utils/value-guards.js';
 import type { StoredNode, StoredSection } from '../format/document-format.js';
 import { hasTemplateVariable } from './template-content.js';
 
@@ -34,6 +35,7 @@ export function withoutTitle(content: readonly StoredNode[]): StoredNode[] {
   const leads = content.slice(0, at).every(isEmptyBlock);
   if (!leads) return content.filter((_, index) => index !== at);
   let end = at + 1;
-  while (end < content.length && isEmptyBlock(content[end] as StoredNode)) end += 1;
+  while (end < content.length && isEmptyBlock(requireDefined(content[end], 'content[end]')))
+    end += 1;
   return content.slice(end);
 }

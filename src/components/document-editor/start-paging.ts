@@ -62,9 +62,9 @@ function bodyHeight(template: TemplateFile, section: ProseMirrorNode): number {
 // contents. Proofing and search are left out: their marks take no room, and that state would do
 // their work again. So is a plugin whose spec says `measured: false`, such as the shared
 // document's sync, which belongs to the editor's own state alone.
-const UNMEASURED = new Set<PluginKey>([proofingKey, searchKey, searchPaneKey]);
+const UNMEASURED = new Set<PluginKey | undefined>([proofingKey, searchKey, searchPaneKey]);
 const measured = (plugin: Plugin) =>
-  plugin.spec.measured !== false && !UNMEASURED.has(plugin.spec.key as PluginKey);
+  plugin.spec.measured !== false && !UNMEASURED.has(plugin.spec.key);
 
 function withOwn(plugins: readonly Plugin[], own: readonly Plugin[]): Plugin[] {
   const hosts = plugins.filter((plugin) => !own.includes(plugin));
@@ -233,8 +233,8 @@ export function startPaging(
 
 // The layout's plugins that read the pages, which run on a projection's pages rather than on the
 // canonical state.
-const ON_PAGES = new Set<PluginKey>([listStartsKey, pageDebugKey, pageVariablesKey]);
-const onPages = (plugin: Plugin) => ON_PAGES.has(plugin.spec.key as PluginKey);
+const ON_PAGES = new Set<PluginKey | undefined>([listStartsKey, pageDebugKey, pageVariablesKey]);
+const onPages = (plugin: Plugin) => ON_PAGES.has(plugin.spec.key);
 
 type PagingSetup = Omit<
   PagedProjectionOptions,

@@ -6,6 +6,7 @@ import type { EditorView } from 'prosemirror-view';
 import { type CSSProperties, memo, useEffect, useState } from 'react';
 import { debugLength } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import { isElement, nodeOf } from '../../utils/is-element.js';
 import type { DebuggingLabels } from './debugging-labels.js';
 
 const hooks = createHooks('document-editor', ['debug-tip']);
@@ -71,9 +72,8 @@ export const DebugTooltip = memo(function DebugTooltip({
     const pages = view.dom;
     let hovered: Element | null = null;
     const onMove = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      const element =
-        target?.nodeType === 1 ? (target as Element) : (target?.parentElement ?? null);
+      const target = nodeOf(event.target);
+      const element = isElement(target) ? target : (target?.parentElement ?? null);
       const marked = element?.closest<HTMLElement>('[data-debug-type]') ?? null;
       if (marked === hovered) return;
       hovered = marked;

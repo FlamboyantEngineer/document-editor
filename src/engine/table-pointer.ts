@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import { CellSelection, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
+import { elementOf } from '../utils/is-element.js';
 import { isCellLocked } from './table-border-hover.js';
 
 /** The nearest a row can be dragged to, in pixels. */
@@ -59,7 +60,7 @@ export function setRowHeight(table: number, row: number, height: number | null):
 
 // The cell element a pointer event is in, with its position, its table's and its row's index.
 function cellAt(view: EditorView, target: EventTarget | null) {
-  const element = (target as Element | null)?.closest?.('td, th');
+  const element = elementOf(target)?.closest?.('td, th');
   if (!element || !view.dom.contains(element)) return null;
   const inside = view.posAtDOM(element, 0);
   const $inside = view.state.doc.resolve(inside);

@@ -2,6 +2,7 @@
 // document, in the annotation layer's content coordinates.
 
 import type { AnnotationRect } from '@flamboyantengineer/ui-components/annotation-layer';
+import { isElement } from '../../utils/is-element.js';
 
 /** How an annotation's anchor is found in the document. */
 export type AnchorTarget =
@@ -81,7 +82,7 @@ function anchorElement(layer: HTMLElement, marking: Marking, target: AnchorTarge
   if (!selection?.rangeCount) return null;
   const { startContainer } = selection.getRangeAt(0);
   if (!layer.contains(startContainer)) return null;
-  return startContainer.nodeType === 1 ? (startContainer as Element) : startContainer.parentElement;
+  return isElement(startContainer) ? startContainer : startContainer.parentElement;
 }
 
 /** The space between a page's edge and the cards beside it, in pixels, unless the host sets one. */

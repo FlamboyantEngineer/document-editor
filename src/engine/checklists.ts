@@ -15,6 +15,7 @@ import {
 import type { EditorProps } from 'prosemirror-view';
 import { TASK_BOX_CLASS } from '../model/index.js';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
+import { isElement, nodeOf } from '../utils/is-element.js';
 import { isBoolean } from '../utils/value-guards.js';
 import { bodyListsMatch, wrapBodyLists } from './body-list.js';
 import { isBodySelection } from './body-selection.js';
@@ -141,8 +142,8 @@ export function createChecklists(): Plugin {
     key: new PluginKey('checklists'),
     props: {
       handleClickOn(...[view, , node, nodePos, event]: ClickOn) {
-        const target = event.target as Node | null;
-        const element = target?.nodeType === 1 ? (target as Element) : null;
+        const target = nodeOf(event.target);
+        const element = isElement(target) ? target : null;
         if (!isTaskItem(node) || !element?.closest(`.${TASK_BOX_CLASS}`)) return false;
         if (!view.editable) return true;
         const tr = toggleItemAt(view.state, nodePos);

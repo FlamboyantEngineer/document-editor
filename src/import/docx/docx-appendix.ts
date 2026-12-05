@@ -4,7 +4,7 @@
 // out so the section before does not end on an empty page.
 
 import type { StoredNode, StoredSection } from '../../model/format/document-format.js';
-import { isNumber } from '../../utils/value-guards.js';
+import { isNumber, requireDefined } from '../../utils/value-guards.js';
 
 const LABELLED = /^\s*(appendix|annex)\s+([A-Z]|\d+)\b/i;
 
@@ -57,7 +57,7 @@ export function splitAppendix(
   const start = appendixStart(sections, styled);
   if (!start) return { sections: [...sections], from: sections.map((_, index) => index) };
   const [index, at] = start;
-  const section = sections[index] as StoredSection;
+  const section = requireDefined(sections[index], 'sections[index]');
   let end = at;
   while (isBreakOrEmpty(section.content[end - 1])) end -= 1;
   const before = { ...section, content: section.content.slice(0, end) };

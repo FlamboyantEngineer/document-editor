@@ -2,7 +2,7 @@
 // DOM, and that tree as HTML: what a static render of a stored document passes through.
 
 import type { DOMOutputSpec, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import {
   escapeHtmlAttribute,
   escapeHtmlText,
@@ -63,7 +63,7 @@ export function markedContent(items: readonly MarkedTrees[], depth = 0): PrintTr
   const out: PrintTree[] = [];
   let index = 0;
   while (index < items.length) {
-    const item = items[index] as MarkedTrees;
+    const item = requireDefined(items[index], 'items[index]');
     const mark = item.marks[depth];
     if (!mark) {
       for (const tree of item.trees) out.push(tree);

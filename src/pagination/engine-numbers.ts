@@ -15,7 +15,7 @@ import {
   trackTableHeaderCopies,
 } from '../model/pagination/table-header-copies.js';
 import { CAPTION_HOLDER_TYPES, isCaptionNode } from '../model/schema/caption-content.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { equationNumbers } from './equation-numbers.js';
 import type { ProjectionMap } from './projection-map.js';
 import { isContinued } from './split-parts.js';
@@ -158,7 +158,7 @@ function keepsNumbers(tr: Transaction, index: number): boolean {
   let inline = true;
   slice.content.forEach((node) => (inline &&= node.isInline));
   if (!inline || slice.openStart || slice.openEnd) return false;
-  const doc = tr.docs[index] as ProseMirrorNode;
+  const doc = requireDefined(tr.docs[index], 'tr.docs[index]');
   const start = doc.resolve(from);
   return start.parent.isTextblock && start.end() >= to;
 }

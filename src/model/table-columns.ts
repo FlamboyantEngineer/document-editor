@@ -6,7 +6,7 @@
 import type { Fragment, Node } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
 import { ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
-import { isFields, isString } from '../utils/value-guards.js';
+import { isFields, isString, requireDefined } from '../utils/value-guards.js';
 import { createElementId, derivedId } from './element-id.js';
 
 /** A table's columns: each column's id, with the key that orders it. */
@@ -137,7 +137,7 @@ function increasingKeys(keys: readonly (string | null)[]): Set<number> {
     if (key === null) return;
     let best: number[] = [];
     for (const run of runs) {
-      const last = keys[run.at(-1) as number] as string;
+      const last = requireDefined(keys[run.at(-1) as number], 'keys[run.at(-1) as number]');
       if (last < key && run.length > best.length) best = run;
     }
     runs.push([...best, index]);
@@ -148,17 +148,19 @@ function increasingKeys(keys: readonly (string | null)[]): Set<number> {
 // The keys of the grid's columns: a column's own where the kept keys increase, else a new key
 // between its neighbours'.
 function keysOf(ids: readonly string[], held: TableColumns): string[] {
-  const own = ids.map((id) => (Object.hasOwn(held, id) ? (held[id] as string) : null));
+  const own = ids.map((id) =>
+    Object.hasOwn(held, id) ? requireDefined(held[id], 'held[id]') : null,
+  );
   const kept = increasingKeys(own);
   const keys: string[] = [];
   ids.forEach((_, index) => {
     if (kept.has(index)) {
-      keys.push(own[index] as string);
+      keys.push(requireDefined(own[index], 'own[index]'));
       return;
     }
     let next: string | null = null;
     for (let after = index + 1; after < ids.length && next === null; after += 1)
-      if (kept.has(after)) next = own[after] as string;
+      if (kept.has(after)) next = requireDefined(own[after], 'own[after]');
     keys.push(keyBetween(keys.at(-1) ?? null, next));
   });
   return keys;
@@ -171,7 +173,7 @@ function derivedIds(table: Node): string[] {
   const map = TableMap.get(table);
   const id = String(table.attrs.dataId ?? '');
   return Array.from({ length: map.width }, (_, column) => {
-    const pos = map.map[column] as number;
+    const pos = requireDefined(map.map[column], 'map.map[column]');
     const cell: unknown = table.nodeAt(pos)?.attrs.dataId;
     const offset = column - map.findCell(pos).left;
     const by = isString(cell) && cell ? `${cell}:${String(offset)}` : String(column);
@@ -200,10 +202,12 @@ export function namedColumns(
   const keys = keysOf(ids, held ?? {});
   // A table without columns names none, as the room reads it.
   if (ids.length === 0) return held === null ? null : { columns: null, cells: [] };
-  const columns = Object.fromEntries(ids.map((each, index) => [each, keys[index] as string]));
+  const columns = Object.fromEntries(
+    ids.map((each, index) => [each, requireDefined(keys[index], 'keys[index]')]),
+  );
   const cells = cellsOf(table)
     .filter(({ node, left }) => columnOfCell(node) !== ids[left])
-    .map(({ pos, left }) => ({ pos, column: ids[left] as string }));
+    .map(({ pos, left }) => ({ pos, column: requireDefined(ids[left], 'ids[left]') }));
   const same =
     held !== null &&
     Object.keys(held).length === ids.length &&

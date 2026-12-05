@@ -23,6 +23,7 @@ import {
   shortcutsOf,
 } from '../../engine/index.js';
 import { isKeyTaken } from '../../engine/taken-keys.js';
+import { nodeOf } from '../../utils/is-element.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import type { EditorPanes } from '../document-panels/document-panels.js';
 import { focusDocument } from './document-focus.js';
@@ -122,7 +123,7 @@ function useFindShortcuts(
       if (view.isDestroyed) return;
       // The engine prevents every Escape's default in the document, so one something there took
       // is told apart (`takeKey`).
-      if (event.key === 'Escape' && view.dom.contains(event.target as Node | null)) {
+      if (event.key === 'Escape' && view.dom.contains(nodeOf(event.target))) {
         if (close && !isKeyTaken(event)) closeFindBar(view, close);
         return;
       }

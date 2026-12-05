@@ -11,6 +11,7 @@ import { CellSelection } from 'prosemirror-tables';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { contentSlice } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
+import { requireDefined } from '../utils/value-guards.js';
 import { type CanonicalPluginsSource, canonicalViewOf } from './canonical-plugins.js';
 import { canonicalSelection } from './selection-mirror.js';
 
@@ -112,7 +113,8 @@ type ClipboardProps = Pick<
 /** The canonical plugins' clipboard props, for a projection plugin. */
 export function canonicalClipboard(source: CanonicalPluginsSource): ClipboardProps {
   // With no canonical parse, the view's own parse of the text stands, as ProseMirror's does.
-  const parse = (view: EditorView, pasted: PastedText) => parsedText(source, view, pasted) as Slice;
+  const parse = (view: EditorView, pasted: PastedText) =>
+    requireDefined(parsedText(source, view, pasted), 'parsedText(source, view, pasted)');
   return {
     transformCopied: (slice, view) =>
       transformed(source, view, {
