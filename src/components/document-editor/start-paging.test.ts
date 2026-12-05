@@ -8,7 +8,6 @@ import {
   signatureSize,
   type TemplateFile,
 } from '../../model/index.js';
-import type { PagedProjection } from '../../pagination/index.js';
 import { isFunction } from '../../utils/value-guards.js';
 import { engineRules, projectionStates, sameRules, sectionRules } from './start-paging.js';
 import type { DocumentLayoutOptions } from './use-document-layout.js';
@@ -33,9 +32,9 @@ const size = () => ({ width: 80, height: 30 });
 
 describe('the layout rules of each section', () => {
   it('DOCE-PAGINATION-4.5 reads the latest template and host rules as a section lays out', () => {
-    const latest = {
+    const latest: RefObject<Pick<DocumentLayoutOptions, 'template' | 'layoutRules'>> = {
       current: { template: withSections('annex') },
-    } as unknown as RefObject<DocumentLayoutOptions>;
+    };
     const rulesOf = sectionRules(latest);
     if (!isFunction(rulesOf)) throw new Error('no rules by section');
     expect(rulesOf(section('annex'), 0)).not.toBe(rulesOf(section('other'), 1));
@@ -103,7 +102,7 @@ describe('the projection states told to the pages', () => {
           states.take(state);
         }
       },
-    } as unknown as PagedProjection;
+    };
     states.handing(projection)(shown);
     expect(told).toEqual([opened, shown]);
     // A host state handed in while another is, as a resync of a refused change: told once, at the
@@ -118,7 +117,7 @@ describe('the projection states told to the pages', () => {
         latest = opened;
         states.take(opened);
       },
-    } as unknown as PagedProjection;
+    };
     states.handing(nested)(opened);
     expect(told).toEqual([opened, shown, opened]);
     stop();

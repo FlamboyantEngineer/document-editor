@@ -104,7 +104,9 @@ export function engineRules(host: () => LayoutRules | undefined): () => LayoutRu
  * own setting, else the template's (DOCE-PAGINATION-4.5), and the host's rules go over them; both
  * read from the latest options as each section lays out.
  */
-export function sectionRules(latest: RefObject<DocumentLayoutOptions>): SectionLayoutRules {
+export function sectionRules(
+  latest: RefObject<Pick<DocumentLayoutOptions, 'template' | 'layoutRules'>>,
+): SectionLayoutRules {
   // The rules for each repeat-header value, made again when the host passes other layout rules.
   let made = { layoutRules: latest.current.layoutRules, byRepeat: new Map<boolean, LayoutRules>() };
   return (section) => {
@@ -320,18 +322,19 @@ export function projectionStates() {
       if (handing.depth > 0) handing.passed = true;
       else tell(state);
     },
-    handing: (projection: PagedProjection) => (state: EditorState) => {
-      handing.depth += 1;
-      try {
-        projection.update(state);
-      } finally {
-        handing.depth -= 1;
-        if (handing.depth === 0 && handing.passed) {
-          handing.passed = false;
-          tell(projection.projection);
+    handing:
+      (projection: Pick<PagedProjection, 'projection' | 'update'>) => (state: EditorState) => {
+        handing.depth += 1;
+        try {
+          projection.update(state);
+        } finally {
+          handing.depth -= 1;
+          if (handing.depth === 0 && handing.passed) {
+            handing.passed = false;
+            tell(projection.projection);
+          }
         }
-      }
-    },
+      },
   };
 }
 
