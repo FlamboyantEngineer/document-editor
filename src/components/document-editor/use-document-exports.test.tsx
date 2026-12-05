@@ -219,7 +219,9 @@ describe('File > Export', () => {
     rerender(shown(changed, 'web'));
     expect(handle.current?.view()).not.toBe(view);
     await expect(request.snapshot()).rejects.toThrow('The document layout is unavailable.');
-    await act(() => pdf.end({ ok: true, value: undefined }));
+    await act(async () => {
+      pdf.end({ ok: true, value: undefined });
+    });
   });
 
   it('DOCE-EDITOR-6.28 hands an export the document with the template it pins', async () => {

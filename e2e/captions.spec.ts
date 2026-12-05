@@ -28,7 +28,7 @@ test.describe('captions', () => {
     const figureLabel = await page.evaluate(() => {
       const probe = document.createElement('div');
       probe.className = 'doc-caption-line doc-figure-caption-line';
-      document.querySelector('.de-document-editor')?.appendChild(probe);
+      document.querySelector('.de-document-editor')?.append(probe);
       const value = getComputedStyle(probe, '::before').content;
       probe.remove();
       return value;

@@ -29,7 +29,7 @@ export function useCommentPointer(
   const latest = useRef({ editor, ...actions });
   useEffect(() => {
     latest.current = { editor, ...actions };
-  });
+  }, [editor, actions]);
   const { pointerRef } = props;
   useEffect(() => {
     if (!pointerRef) return;

@@ -32,7 +32,7 @@ function viewOf(content: StoredNode[], values: Record<string, string>, enabled =
 
 const holder = (fragment: Fragment) => {
   const element = document.createElement('div');
-  element.appendChild(DOMSerializer.fromSchema(documentSchema).serializeFragment(fragment));
+  element.append(DOMSerializer.fromSchema(documentSchema).serializeFragment(fragment));
   return element;
 };
 

@@ -33,7 +33,7 @@ import {
 import { MATH_ACCENTS, MATH_FUNCTIONS, MATH_OPERATORS } from './word-math.js';
 
 // Relations and the operators between terms, which end the term an n-ary operator applies to.
-const TERM_ENDS = new Set([...'+-−=<>,;', ...'±∓≤≥≠≈≡∼≃≅∝≪≫→←↔⇒⇐⇔↦∈∉⊂⊃⊆⊇⟹⟺']);
+const TERM_ENDS = new Set(Array.from('+-−=<>,;±∓≤≥≠≈≡∼≃≅∝≪≫→←↔⇒⇐⇔↦∈∉⊂⊃⊆⊇⟹⟺'));
 
 const endsTerm = (token: LatexToken): boolean =>
   endsCell(token) ||

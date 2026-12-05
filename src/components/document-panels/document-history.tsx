@@ -97,7 +97,7 @@ export function useDocumentVersions<R>(
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
-  });
+  }, [options]);
   const { session } = options;
   useEffect(() => {
     if (!session) return;

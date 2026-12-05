@@ -145,7 +145,7 @@ describe('pasting paragraphs while suggesting', () => {
     expect(
       listSuggestions(pasted.doc)
         .map((each) => each.author)
-        .sort(),
+        .sort((a, b) => String(a).localeCompare(String(b))),
     ).toEqual(['ada', 'grace']);
     const accepted = run(pasted, acceptAllSuggestions);
     expect(blocksOf(accepted.doc)).toEqual(['-:first halfone', '-:two second part', '-:next line']);

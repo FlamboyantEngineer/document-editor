@@ -172,14 +172,14 @@ function signatureView(node: ProseMirrorNode, view: EditorView): NodeView {
         if (path.strokeWidth !== null)
           stroke.setAttribute('stroke-width', String(path.strokeWidth));
         if (path.transform) stroke.setAttribute('transform', `matrix(${path.transform.join(' ')})`);
-        svg.appendChild(stroke);
+        svg.append(stroke);
       }
-      dom.appendChild(svg);
+      dom.append(svg);
     }
     const label = owner.createElement('span');
     label.className = 'de-signature__name';
     label.textContent = name;
-    dom.appendChild(label);
+    dom.append(label);
   };
   let current = node;
   draw(node);

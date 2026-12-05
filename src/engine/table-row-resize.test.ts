@@ -2,6 +2,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
 import { createRowResize } from './table-row-resize.js';
@@ -24,7 +25,7 @@ function tableView(locked = false) {
     { formatVersion: 1, sections: [{ name: null, content }] },
     documentSchema,
   );
-  const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+  const view = new EditorView(appendElement(document.body, 'div'), {
     state: EditorState.create({
       doc,
       plugins: [createRowResize(), ...(locked ? [createEditLock({ isLocked: () => true })] : [])],

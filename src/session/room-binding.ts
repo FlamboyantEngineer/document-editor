@@ -41,10 +41,7 @@ export interface RoomBinding {
    * Pins a template for every reader; given `move`, also writes the room's content as `move` gives
    * it from what the room holds, in the same change, so no reader sees one without the other.
    */
-  setPin(
-    pin: TemplatePin | null,
-    move?: ((held: ProseMirrorNode) => ProseMirrorNode | null) | undefined,
-  ): void;
+  setPin(pin: TemplatePin | null, move?: (held: ProseMirrorNode) => ProseMirrorNode | null): void;
   /** Calls `onPin` whenever another writer pins another template, until the returned function. */
   followPin(onPin: (pin: TemplatePin | null) => void): () => void;
   /**

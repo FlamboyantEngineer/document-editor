@@ -6,6 +6,7 @@ import { CommentComposer } from '@flamboyantengineer/ui-components/comment-compo
 import { CommentThread } from '@flamboyantengineer/ui-components/comment-thread';
 import { ChatBubblePlusGlyph } from '@flamboyantengineer/ui-components/core';
 import { useState } from 'react';
+import { isMissing } from '../../utils/value-guards.js';
 import type { CardContext } from './comment-cards.js';
 import { useFocusOnMount } from './comment-mentions.js';
 
@@ -51,7 +52,7 @@ export function PendingCard({
           autoFocus
           defaultValue={context.newText ?? undefined}
           persistKey={
-            context.newText == null ? `de-comments:${context.documentId}:new:${id}` : undefined
+            isMissing(context.newText) ? `de-comments:${context.documentId}:new:${id}` : undefined
           }
           submitLabel={context.labels.submitComment}
           onSubmit={submit}

@@ -58,7 +58,7 @@ function cjkChunks() {
     });
   const text = `${CJK_TEXT}改ページ`;
   return rules
-    .filter(([, , range]) => [...text].some((c) => inRange(c.codePointAt(0), range)))
+    .filter(([, , range]) => Array.from(text).some((c) => inRange(c.codePointAt(0), range)))
     .map(([, file, unicodeRange]) => ({
       family: 'Lab Noto JP',
       weight: 400,

@@ -107,7 +107,7 @@ function commentOnLeft(
 function onProofingMark(target: EventTarget | null): boolean {
   const node = target as Node | null;
   const element = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null);
-  return element?.closest(`[${PROOFING_ISSUE_ATTR}]`) != null;
+  return Boolean(element?.closest(`[${PROOFING_ISSUE_ATTR}]`));
 }
 
 const isMenuKey = (event: KeyboardEvent) =>
@@ -203,7 +203,7 @@ function useMenuInputs(props: DocumentContextMenuProps) {
   const clipboardTargetRef = useRef<object>({});
   useEffect(() => {
     latestRef.current = props;
-  });
+  }, [props]);
   // A new target whenever the host's document or its configuration changes, as the editor shows
   // each state, without drawing the menu; transactions that only update plugin metadata keep it.
   useLayoutEffect(() => {

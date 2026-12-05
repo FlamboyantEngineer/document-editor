@@ -95,7 +95,11 @@ export function saveItem(
   if (!save) return [];
   return [
     {
-      ...{ kind: 'button', id: 'save', label: labels.save, icon: SaveGlyph, shortcut },
+      kind: 'button',
+      id: 'save',
+      label: labels.save,
+      icon: SaveGlyph,
+      shortcut,
       // A locked place in the document keeps nothing from being saved; reading does.
       isEnabled: (context) => context.editable,
       run: save,

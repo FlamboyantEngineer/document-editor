@@ -112,7 +112,7 @@ export function Harness(props: {
   const [state, setState] = useState(() => initial(props.select, props.content));
   useEffect(() => {
     seen.state = state;
-  });
+  }, [state]);
   const { comments, identity } = props.host;
   return (
     <DocumentEditor

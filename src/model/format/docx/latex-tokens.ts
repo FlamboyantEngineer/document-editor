@@ -23,7 +23,7 @@ const LETTER = /^[a-zA-Z]$/;
 
 /** An equation's LaTeX as tokens, a command's name its letters or the one other character after `\`. */
 export function latexTokens(latex: string): LatexToken[] {
-  const chars = [...latex];
+  const chars = Array.from(latex);
   const tokens: LatexToken[] = [];
   let at = 0;
   while (at < chars.length) {

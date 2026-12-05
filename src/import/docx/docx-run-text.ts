@@ -45,7 +45,7 @@ export function shownText(
   warnings: ImportWarnings,
 ): string {
   const mapped = run?.font
-    ? [...text]
+    ? Array.from(text)
         .map((character) => {
           const code = character.codePointAt(0) ?? 0;
           const shown = symbolText(run.font ?? 'symbol', code);

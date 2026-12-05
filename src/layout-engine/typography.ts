@@ -15,6 +15,7 @@ import { resolveFootnoteSettings } from '../model/templates/template-scopes.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
 import { isBoolean, isNumber } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import { blockMetrics } from './blocks/metrics.js';
 import { floorUnit, snap } from './layout-units.js';
 import { scopeStyles } from './scope-styles.js';
@@ -352,21 +353,22 @@ export function scopeTypography({
 
 /** The font text with these marks takes inside a block. */
 export function markedFont(typography: BlockTypography, marks: readonly Mark[]): FontStyle {
-  let font = typography.font;
+  const font: Writable<FontStyle> = { ...typography.font };
   for (const mark of marks) {
     switch (mark.type.name) {
       case 'strong':
-        font = { ...font, weight: bolder(font.weight) };
+        font.weight = bolder(font.weight);
         break;
       case 'em':
-        font = { ...font, italic: true };
+        font.italic = true;
         break;
       case 'code':
-        font = { ...font, family: typography.codeFamily, size: typography.codeSize ?? font.size };
+        font.family = typography.codeFamily;
+        font.size = typography.codeSize ?? font.size;
         break;
       case 'subscript':
       case 'superscript':
-        font = smallerFont(font);
+        Object.assign(font, smallerFont(font));
         break;
       default:
         break;

@@ -62,7 +62,7 @@ function writers(text: string, { graceFirst = false }: { graceFirst?: boolean } 
 
 // Types a text one key at a time, the editor sending after each key, as a writer types.
 function typeKeys(editor: HeadlessEditor, at: number, value: string): void {
-  [...value].forEach((key, index) => {
+  Array.from(value).forEach((key, index) => {
     editor.dispatch(editor.state.tr.insertText(key, at + index));
   });
 }

@@ -30,7 +30,7 @@ export interface ContentsLists {
 /** The lists of contents the pages' blocks show, read from the plugin of the state laid out. */
 export function createContentsLists(
   template: TemplateFile,
-  laid?: (() => EditorState | null) | undefined,
+  laid?: () => EditorState | null,
 ): ContentsLists {
   const catalogs = new WeakMap<ProseMirrorNode, DocumentCatalog>();
   const look = listLook({ template: () => template, kinds: DEFAULT_KINDS });

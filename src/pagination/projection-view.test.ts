@@ -7,6 +7,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { heldEngine, stubEngine } from '../../test/pages-fixtures.js';
 import {
   canonicalState,
@@ -306,7 +307,7 @@ describe('projection view', () => {
     const caret = (text: string) =>
       projection.map.toProjection(positionOf(projection.state.doc, text));
     // Focus in a find field outside the pages, as when picking a result or an outline entry.
-    const field = document.body.appendChild(document.createElement('input'));
+    const field = appendElement(document.body, 'input');
     field.focus();
     projection.update(jumpTo('Delta'));
     expect(view.state.selection.from).toBe(caret('Delta'));
@@ -410,7 +411,7 @@ describe('projection view', () => {
       // The second page's copy: neither the first page's header nor the last page's footer.
       const start = regionAt(view.state.doc, name, 1) + 3;
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, start)));
-      for (const [index, letter] of [...'XY'].entries()) {
+      for (const [index, letter] of Array.from('XY').entries()) {
         view.dispatch(view.state.tr.insertText(letter));
         drain();
         expect(view.state.selection.head).toBe(regionAt(view.state.doc, name, 1) + 4 + index);

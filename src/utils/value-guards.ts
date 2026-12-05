@@ -33,3 +33,7 @@ export const isFields = (value: unknown): value is Fields =>
 /** A value as JSON, a stored document or a room's record holds it, before a reader decodes it. */
 export type JsonValue =
   string | number | boolean | null | readonly JsonValue[] | { readonly [field: string]: JsonValue };
+
+/** Whether a value is absent: `null` or `undefined`. */
+export const isMissing = <T>(value: T | null | undefined): value is null | undefined =>
+  value === null || value === undefined;

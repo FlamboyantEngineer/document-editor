@@ -36,6 +36,8 @@ document.querySelector('nav')?.addEventListener('click', (event) => {
   const link = event.target instanceof Element && event.target.closest('a');
   if (link && link.hash === location.hash) pages.jump(linkedPage());
 });
-void openDocument().catch((error: unknown) => {
+try {
+  await openDocument();
+} catch (error: unknown) {
   status.textContent = error instanceof Error ? error.message : String(error);
-});
+}

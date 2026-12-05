@@ -87,10 +87,10 @@ function markup(doc: Node): string[] {
     if (!node.isTextblock) return true;
     let text = '';
     node.forEach((child) => {
-      const marks = child.marks.map((mark) => mark.type.name);
+      const marks = new Set(child.marks.map((mark) => mark.type.name));
       const value = child.text ?? '';
-      if (marks.includes('deletion')) text += `[-${value}]`;
-      else if (marks.includes('insertion')) text += `[+${value}]`;
+      if (marks.has('deletion')) text += `[-${value}]`;
+      else if (marks.has('insertion')) text += `[+${value}]`;
       else text += value;
     });
     const kind = node.attrs.suggestionSplitKind as string | null;

@@ -139,8 +139,8 @@ export const scriptCharacters = () =>
   [
     ...new Set(
       Object.values(scriptKinds)
-        .flatMap(({ words }) => [...words.join('')])
-        .concat([...PROBES]),
+        .flatMap(({ words }) => Array.from(words.join('')))
+        .concat(Array.from(PROBES)),
     ),
   ].join('');
 

@@ -299,12 +299,12 @@ function startProjectionOf(
 export function projectionStates() {
   const listeners = new Set<(state: EditorState) => void>();
   const tell = (state: EditorState) => {
-    for (const listener of [...listeners]) listener(state);
+    for (const listener of Array.from(listeners)) listener(state);
   };
   // How many host states are being handed in: an update can reach another, as a resync does.
   const handing = { depth: 0, passed: false };
   return {
-    onState(listener: (state: EditorState) => void) {
+    onState: (listener: (state: EditorState) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },

@@ -62,7 +62,12 @@ export function toWordColor(color: unknown): string | null {
       .toUpperCase();
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim())?.[1];
   if (!hex) return null;
-  const full = hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex;
+  const full =
+    hex.length === 3
+      ? Array.from(hex)
+          .map((digit) => digit + digit)
+          .join('')
+      : hex;
   return full.toUpperCase();
 }
 

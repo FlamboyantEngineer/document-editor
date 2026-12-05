@@ -3,6 +3,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { headlessEditor, readFixture } from '../../test/collab-fixtures.js';
+import { appendElement } from '../../test/elements.js';
 import type { DocumentFile } from '../model/index.js';
 import type { JsonValue } from '../utils/value-guards.js';
 import { holdDuringGestures } from './gesture-hold.js';
@@ -36,7 +37,7 @@ function room() {
   writerDoc.on('update', (update: Uint8Array, origin: JsonValue) => {
     if (origin !== 'network') applyUpdate(readerDoc, update, 'network');
   });
-  const host = document.body.appendChild(document.createElement('div'));
+  const host = appendElement(document.body, 'div');
   const view = new EditorView(host, {
     state: EditorState.create({
       doc: readFixture(FILE),
@@ -96,7 +97,7 @@ describe('the others’ changes during a gesture', () => {
   it('DOCE-COLLAB-2.3 stops holding once a gesture outlasts its limit', () => {
     vi.useFakeTimers();
     try {
-      const host = document.body.appendChild(document.createElement('div'));
+      const host = appendElement(document.body, 'div');
       const view = new EditorView(host, { state: EditorState.create({ doc: readFixture(FILE) }) });
       const onRelease = vi.fn();
       const hold = holdDuringGestures(view, onRelease, 1000);

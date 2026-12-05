@@ -78,7 +78,7 @@ export function createLayoutReadiness({ schedule, onChange }: LayoutReadinessOpt
       cancel = failOnThrow(() => schedule(afterDraw));
     },
     /** Resolves with `settled` or `failed` once no layout is pending. */
-    whenSettled(): Promise<LayoutState> {
+    whenSettled: (): Promise<LayoutState> => {
       if (state !== 'pending') return Promise.resolve(state);
       return new Promise((resolve) => {
         waiting.push(resolve);

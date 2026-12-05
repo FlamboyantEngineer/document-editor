@@ -104,7 +104,7 @@ describe('a cell read but not held, in a guarded room', () => {
     expect(
       listSuggestions(shared)
         .map(({ author }) => author)
-        .sort(),
+        .sort((a, b) => String(a).localeCompare(String(b))),
     ).toEqual(['lin', 'mo']);
     for (const writer of [ada, grace, lin, mo]) expect(writer.state.doc.eq(shared)).toBe(true);
   });

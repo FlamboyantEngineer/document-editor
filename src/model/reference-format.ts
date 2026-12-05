@@ -6,7 +6,7 @@
 // inside that document, which refines its format key to `<type>-<kind>`. A host adds its own external
 // types through the schema options.
 
-import { isBoolean, isString } from '../utils/value-guards.js';
+import { isBoolean, isMissing, isString } from '../utils/value-guards.js';
 import { textOf as toText } from './stored-text.js';
 
 /** The kinds of target a reference can point at. */
@@ -110,7 +110,7 @@ export function readReferenceBaseline(value: unknown): ReferenceBaseline | null 
   if (!hasStringKeys(record, ['numbering', 'title', 'revisionLabel', 'defaultLabel'])) return null;
   const optionalText = ['revisionId', 'revisionRootId', 'bibliographyLabel'];
   if (optionalText.some((key) => record[key] !== undefined && !isString(record[key]))) return null;
-  if (record.target != null && !isTargetBaseline(record.target)) return null;
+  if (!isMissing(record.target) && !isTargetBaseline(record.target)) return null;
   return {
     ...(record as unknown as ReferenceBaseline),
     revision: normalizeStructuredRevision(record.revision),

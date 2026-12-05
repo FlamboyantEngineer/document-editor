@@ -3,6 +3,7 @@
 
 import { cloneJson } from '../model/clone-json.js';
 import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
+import { isMissing } from '../utils/value-guards.js';
 import type { MergeConflict } from './merge.js';
 import { elementIdKey, elementIdOf } from './stored-elements.js';
 import { sameStored } from './stored-equality.js';
@@ -80,12 +81,12 @@ function findElement(content: DocumentFile, id: string): StoredNode | null {
 }
 
 function sectionIndex(content: DocumentFile, held: StoredSection): number {
-  if (held.id != null) return content.sections.findIndex((section) => section.id === held.id);
+  if (!isMissing(held.id)) return content.sections.findIndex((section) => section.id === held.id);
   // An earlier settlement can move an anonymous section away from its merge position.
   const ids = new Set(held.content.map(elementIdOf).filter((id) => id !== null));
   let found = -1;
   for (const [index, section] of content.sections.entries()) {
-    if (section.id != null) continue;
+    if (!isMissing(section.id)) continue;
     const sharesBlock = section.content.some((node) => {
       const id = elementIdOf(node);
       return id !== null && ids.has(id);
@@ -105,7 +106,7 @@ export function findConflictVersion(
   const section = asSection(conflict.theirs ?? conflict.mine);
   if (!section) return findElement(content, conflict.id);
   const at = content.sections[sectionIndex(content, section)];
-  return at ?? (section.id != null ? null : undefined);
+  return at ?? (isMissing(section.id) ? undefined : null);
 }
 
 function resolveSection(
@@ -116,7 +117,7 @@ function resolveSection(
   const kept = choice === 'theirs' ? conflict.theirs : conflict.mine;
   if (isBlock(kept)) return content;
   const index = sectionIndex(content, section);
-  if (index < 0) return section.id != null && kept === null ? cloneJson(content) : content;
+  if (index < 0) return !isMissing(section.id) && kept === null ? cloneJson(content) : content;
   if (!kept && content.sections.length === 1) return content;
   const copy = cloneJson(content);
   if (!kept) copy.sections.splice(index, 1);

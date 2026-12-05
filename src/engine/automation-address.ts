@@ -54,7 +54,7 @@ export function textOf(block: FoundElement) {
   });
   return {
     text,
-    positionAt(offset: number) {
+    positionAt: (offset: number) => {
       let pos = start + offset;
       for (const object of objects) {
         if (offset <= object.textOffset) break;
@@ -62,7 +62,7 @@ export function textOf(block: FoundElement) {
       }
       return pos;
     },
-    offsetAt(pos: number) {
+    offsetAt: (pos: number) => {
       let offset = pos - start;
       for (const object of objects) {
         if (pos <= object.pos) break;

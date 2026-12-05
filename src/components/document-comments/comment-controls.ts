@@ -85,7 +85,7 @@ function usePlacedThreads(
   const latest = useRef(run);
   useEffect(() => {
     latest.current = run;
-  });
+  }, [run]);
   const editor = useEditorStore();
   useEffect(() => {
     const listed = [...threads.values()];

@@ -5,8 +5,7 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "e2e/block-geometry.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-set-has)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/block-geometry.ts": {
     "unicorn(consistent-function-scoping)": 3
@@ -15,11 +14,7 @@
     "quality(no-chained-type-assertions)": 7,
     "typescript(no-unsafe-type-assertion)": 10,
     "typescript(unbound-method)": 1,
-    "unicorn(consistent-function-scoping)": 2,
-    "unicorn(prefer-single-call)": 1
-  },
-  "e2e/captions.spec.ts": {
-    "unicorn(prefer-dom-node-append)": 1
+    "unicorn(consistent-function-scoping)": 2
   },
   "e2e/caret-keys.spec.ts": {
     "anti-slop(no-runtime-typeof)": 1,
@@ -141,8 +136,7 @@
     "typescript(no-unsafe-type-assertion)": 4
   },
   "e2e/objects.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 5,
-    "unicorn(prefer-native-coercion-functions)": 1
+    "typescript(no-unsafe-type-assertion)": 5
   },
   "e2e/offline.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -172,7 +166,6 @@
   "e2e/pretext-scripts.ts": {
     "quality(no-chained-type-assertions)": 1,
     "quality(no-known-value-widening)": 1,
-    "typescript(no-misused-spread)": 2,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/print-fidelity.ts": {
@@ -188,8 +181,7 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "e2e/projection-editor.spec.ts": {
-    "quality(no-array-filter-map)": 1,
-    "unicorn(prefer-native-coercion-functions)": 1
+    "quality(no-array-filter-map)": 1
   },
   "e2e/random-documents.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -222,8 +214,7 @@
     "unicorn(consistent-function-scoping)": 17
   },
   "e2e/reveal.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/search.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -320,8 +311,7 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "e2e/versions.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "typescript(require-array-sort-compare)": 4
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/web-layout.spec.ts": {
     "unicorn(consistent-function-scoping)": 1
@@ -368,10 +358,9 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "labs/src/font-widths.lab.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
     "quality(no-chained-type-assertions)": 2,
     "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-top-level-await)": 2
+    "unicorn(prefer-top-level-await)": 1
   },
   "labs/src/full-editor-options.tsx": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -380,8 +369,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "labs/src/history.lab.tsx": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-top-level-await)": 1
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "labs/src/host-services.lab.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -413,11 +401,8 @@
   "labs/src/offline.lab.tsx": {
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 2,
-    "react(no-unescaped-entities)": 1,
     "typescript(no-unsafe-type-assertion)": 3,
-    "typescript(unbound-method)": 1,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(no-useless-spread)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "labs/src/pagination.lab.ts": {
     "unicorn(consistent-function-scoping)": 1
@@ -447,8 +432,7 @@
   },
   "labs/src/room-guard.ts": {
     "quality(no-known-value-widening)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "unicorn(no-useless-spread)": 1
+    "quality(no-unsafe-dictionary-type)": 1
   },
   "labs/src/room-tools.tsx": {
     "typescript(no-unsafe-type-assertion)": 3,
@@ -460,19 +444,9 @@
   "labs/src/session.lab.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "labs/src/spikes/pretext-page-link.lab.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "unicorn(prefer-top-level-await)": 1
-  },
   "labs/src/spikes/pretext-pagination.lab.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "typescript(no-unsafe-type-assertion)": 3
-  },
-  "labs/src/spikes/pretext/benchmark.ts": {
-    "typescript(await-thenable)": 1
-  },
-  "labs/src/spikes/pretext/client.test.ts": {
-    "eslint(prefer-arrow-callback)": 1
   },
   "labs/src/spikes/pretext/client.ts": {
     "anti-slop(no-unknown-parameters)": 2
@@ -514,8 +488,7 @@
   },
   "labs/src/stress/stress-documents.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-single-call)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "labs/src/suggestions.lab.tsx": {
     "unicorn(consistent-function-scoping)": 1
@@ -532,20 +505,13 @@
   "labs/src/version-cases.ts": {
     "quality(no-known-value-widening)": 1
   },
-  "labs/src/versions.lab.tsx": {
-    "unicorn(prefer-top-level-await)": 1
-  },
   "labs/src/web-layout.lab.ts": {
     "typescript(no-unsafe-type-assertion)": 2
   },
   "scripts/font-widths-coverage.mjs": {
     "quality(no-array-filter-map)": 2,
-    "typescript(no-misused-spread)": 1,
     "typescript(no-unsafe-type-assertion)": 1,
     "unicorn(consistent-function-scoping)": 1
-  },
-  "scripts/lab-shards.mjs": {
-    "typescript(require-array-sort-compare)": 1
   },
   "scripts/lib/bundle-budgets.mjs": {
     "quality(no-array-filter-map)": 1
@@ -560,9 +526,7 @@
     "anti-slop(no-module-mocking)": 1,
     "import(no-namespace)": 1,
     "quality(no-unsafe-dictionary-type)": 2,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(no-useless-spread)": 2,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/awareness.ts": {
     "anti-slop(no-unknown-parameters)": 7,
@@ -633,7 +597,6 @@
     "typescript(no-unsafe-type-assertion)": 5
   },
   "src/collab/diff.test.ts": {
-    "typescript(no-misused-spread)": 1,
     "unicorn(consistent-function-scoping)": 1
   },
   "src/collab/diff.ts": {
@@ -694,9 +657,6 @@
     "typescript(no-unsafe-member-access)": 1,
     "typescript(no-unsafe-type-assertion)": 11
   },
-  "src/collab/gesture-hold.test.ts": {
-    "unicorn(prefer-dom-node-append)": 2
-  },
   "src/collab/gesture-hold.ts": {
     "quality(no-known-value-widening)": 2
   },
@@ -721,7 +681,6 @@
   },
   "src/collab/guard-honest-writers.test.ts": {
     "typescript(no-unsafe-type-assertion)": 36,
-    "typescript(require-array-sort-compare)": 1,
     "unicorn(consistent-function-scoping)": 1
   },
   "src/collab/guard-items.test.ts": {
@@ -766,9 +725,6 @@
     "anti-slop(no-unknown-parameters)": 10,
     "quality(no-known-value-widening)": 1,
     "quality(no-unsafe-dictionary-type)": 2
-  },
-  "src/collab/guard-retyped-blocks.test.ts": {
-    "typescript(require-array-sort-compare)": 1
   },
   "src/collab/guard-self-check.test.ts": {
     "anti-slop(no-module-mocking)": 1,
@@ -828,9 +784,6 @@
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 3
-  },
-  "src/collab/presence-activity.test.ts": {
-    "unicorn(prefer-dom-node-append)": 3
   },
   "src/collab/presence-activity.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -997,7 +950,6 @@
     "typescript(no-unsafe-type-assertion)": 7
   },
   "src/collab/step-ranges.test.ts": {
-    "typescript(no-misused-spread)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/step-ranges.ts": {
@@ -1006,9 +958,6 @@
   "src/collab/suggested-match.ts": {
     "quality(no-array-filter-map)": 1,
     "typescript(no-unsafe-type-assertion)": 6
-  },
-  "src/collab/suggested-paste-room.test.ts": {
-    "typescript(require-array-sort-compare)": 1
   },
   "src/collab/suggested-split-format-room.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -1032,7 +981,6 @@
   },
   "src/collab/sync-text-fuzz.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-misused-spread)": 1,
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/sync.test.ts": {
@@ -1045,8 +993,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/table-columns-guard.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 3,
-    "typescript(require-array-sort-compare)": 1
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "src/collab/table-columns-room-guard.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -1078,7 +1025,6 @@
     "typescript(no-unsafe-type-assertion)": 6
   },
   "src/collab/text-sends-room.test.ts": {
-    "typescript(no-misused-spread)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/undo-inverse.ts": {
@@ -1119,7 +1065,7 @@
     "quality(no-unknown-returns)": 1
   },
   "src/components/document-comments/comment-controls.ts": {
-    "@nkzw(require-use-effect-arguments)": 2
+    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/document-comments/comment-focus.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -1128,14 +1074,8 @@
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 3
   },
-  "src/components/document-comments/comment-mentions.ts": {
-    "typescript(no-duplicate-type-constituents)": 1
-  },
   "src/components/document-comments/comment-opening.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/components/document-comments/comment-pointer-controls.ts": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/document-comments/comment-records.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 1,
@@ -1157,7 +1097,6 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-comments/new-thread-cards.tsx": {
-    "eslint(eqeqeq)": 1,
     "quality(no-unknown-returns)": 1
   },
   "src/components/document-comments/reply-typing.test.tsx": {
@@ -1181,17 +1120,11 @@
   "src/components/document-comments/use-comment-threads.test.tsx": {
     "unicorn(consistent-function-scoping)": 1
   },
-  "src/components/document-comments/use-comment-threads.ts": {
-    "unicorn(catch-error-name)": 1
-  },
   "src/components/document-comments/use-decision-records.ts": {
     "unicorn(consistent-function-scoping)": 1
   },
   "src/components/document-comments/use-suggestion-threads.ts": {
     "quality(no-array-filter-map)": 1
-  },
-  "src/components/document-comments/use-thread-activity.ts": {
-    "unicorn(catch-error-name)": 1
   },
   "src/components/document-comments/use-typing-signal.ts": {
     "quality(no-known-value-widening)": 1
@@ -1201,9 +1134,6 @@
   },
   "src/components/document-editor/abbreviation-tip.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/components/document-editor/banners.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/document-editor/block-styles.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -1260,35 +1190,23 @@
     "unicorn(consistent-function-scoping)": 2
   },
   "src/components/document-editor/document-context-menu.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
-    "eslint(eqeqeq)": 1,
     "typescript(no-unsafe-type-assertion)": 3
   },
   "src/components/document-editor/document-editor.test.tsx": {
-    "@nkzw(require-use-effect-arguments)": 3,
     "quality(no-array-filter-map)": 1,
     "quality(no-known-value-widening)": 3,
-    "typescript(await-thenable)": 2,
     "typescript(no-unsafe-return)": 1,
-    "unicorn(consistent-function-scoping)": 10,
-    "unicorn(no-useless-promise-resolve-reject)": 1
+    "unicorn(consistent-function-scoping)": 10
   },
   "src/components/document-editor/document-find-bar.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/components/document-editor/document-menu.ts": {
-    "unicorn(no-useless-spread)": 1
-  },
   "src/components/document-editor/document-place.test.ts": {
     "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-dom-node-append)": 4
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "src/components/document-editor/document-toolbar.tsx": {
     "quality(no-array-filter-map)": 1
-  },
-  "src/components/document-editor/document-values.ts": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/document-editor/editor-body.test.tsx": {
     "quality(no-chained-type-assertions)": 1,
@@ -1304,25 +1222,18 @@
     "quality(no-array-filter-map)": 1
   },
   "src/components/document-editor/editor-overview.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/editor-renders.test.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "anti-slop(no-module-mocking)": 2,
     "import(no-namespace)": 2,
     "quality(no-known-value-widening)": 1
   },
   "src/components/document-editor/editor-store.test.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "anti-slop(no-runtime-typeof)": 3,
     "quality(no-known-value-widening)": 1,
-    "react(button-has-type)": 2,
     "unicorn(consistent-function-scoping)": 14
-  },
-  "src/components/document-editor/editor-store.ts": {
-    "unicorn(no-useless-spread)": 1
   },
   "src/components/document-editor/figure-dialog.test.tsx": {
     "quality(no-unsafe-dictionary-type)": 2,
@@ -1346,18 +1257,11 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/figure-sources.tsx": {
-    "anti-slop(no-unknown-parameters)": 3,
-    "unicorn(catch-error-name)": 2
-  },
-  "src/components/document-editor/first-layout.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1
+    "anti-slop(no-unknown-parameters)": 3
   },
   "src/components/document-editor/footnote-keys.test.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/components/document-editor/held-keys.test.ts": {
-    "unicorn(prefer-dom-node-append)": 1
   },
   "src/components/document-editor/held-keys.ts": {
     "quality(no-chained-type-assertions)": 2,
@@ -1368,8 +1272,7 @@
   },
   "src/components/document-editor/host-node-views.tsx": {
     "quality(no-known-value-widening)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/layout-items.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -1390,8 +1293,7 @@
     "anti-slop(no-unknown-parameters)": 1
   },
   "src/components/document-editor/math-copy-entries.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 3,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "src/components/document-editor/math-copy-entries.ts": {
     "quality(no-unknown-returns)": 1,
@@ -1399,9 +1301,6 @@
   },
   "src/components/document-editor/math-field-loader.tsx": {
     "anti-slop(no-unknown-parameters)": 1
-  },
-  "src/components/document-editor/menubar-menus.test.ts": {
-    "unicorn(prefer-dom-node-append)": 1
   },
   "src/components/document-editor/menubar-menus.ts": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -1426,8 +1325,7 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/components/document-editor/pages-view.tsx": {
-    "anti-slop(no-runtime-typeof)": 1,
-    "typescript(unbound-method)": 1
+    "anti-slop(no-runtime-typeof)": 1
   },
   "src/components/document-editor/pasted-addresses.ts": {
     "quality(no-array-filter-map)": 1
@@ -1444,19 +1342,12 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/proofing-status.test.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/root-data.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "quality(no-known-value-widening)": 1
-  },
-  "src/components/document-editor/script-dialog.test.tsx": {
-    "unicorn(prefer-dom-node-append)": 1
-  },
-  "src/components/document-editor/script-editor.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/document-editor/script-entries.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 2,
@@ -1482,8 +1373,7 @@
     "typescript(no-unsafe-type-assertion)": 5
   },
   "src/components/document-editor/slash-menu.test.tsx": {
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/components/document-editor/slash-menu.tsx": {
     "quality(no-array-filter-map)": 3,
@@ -1498,17 +1388,10 @@
     "quality(no-object-parameters)": 2,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 5,
-    "typescript(unbound-method)": 1,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(no-useless-spread)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/components/document-editor/status-counts.test.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
-    "quality(no-known-value-widening)": 1,
-    "unicorn(prefer-set-has)": 1
-  },
-  "src/components/document-editor/status-items.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1
+    "quality(no-known-value-widening)": 1
   },
   "src/components/document-editor/symbol-button.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -1520,9 +1403,6 @@
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/components/document-editor/table-handles.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1
-  },
   "src/components/document-editor/toolbar-groups.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
   },
@@ -1530,8 +1410,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/toolbar-renders.test.tsx": {
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(prefer-set-has)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/components/document-editor/typed-text.ts": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -1540,29 +1419,13 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/use-document-exports.test.tsx": {
-    "typescript(await-thenable)": 1,
     "typescript(no-unsafe-type-assertion)": 2
   },
-  "src/components/document-editor/use-document-exports.ts": {
-    "@nkzw(require-use-effect-arguments)": 2
-  },
-  "src/components/document-editor/use-document-layout.ts": {
-    "@nkzw(require-use-effect-arguments)": 4,
-    "typescript(unbound-method)": 1
-  },
-  "src/components/document-editor/use-editor-engine.ts": {
-    "@nkzw(require-use-effect-arguments)": 1
-  },
-  "src/components/document-editor/use-editor-layout.tsx": {
-    "typescript(unbound-method)": 2
-  },
   "src/components/document-editor/use-editor-telemetry.ts": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "quality(no-object-parameters)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/use-host-events.ts": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 2,
     "quality(no-chained-type-assertions)": 1,
@@ -1578,7 +1441,6 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "src/components/document-editor/use-paged-projection.ts": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "quality(no-reflect-get)": 1,
     "typescript(no-unsafe-return)": 1,
     "typescript(no-unsafe-type-assertion)": 1
@@ -1592,18 +1454,12 @@
   "src/components/document-editor/use-pages-fonts.ts": {
     "quality(no-known-value-widening)": 1
   },
-  "src/components/document-editor/use-table-drag.ts": {
-    "@nkzw(require-use-effect-arguments)": 1
-  },
   "src/components/document-editor/use-table-target.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-editor/visible-elements.test.ts": {
     "quality(no-chained-type-assertions)": 4,
     "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/components/document-editor/visible-elements.ts": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/document-editor/writing-decorations.ts": {
     "anti-slop(no-runtime-typeof)": 1
@@ -1615,12 +1471,10 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/components/document-panels/document-history.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "unicorn(catch-error-name)": 1
   },
   "src/components/document-panels/document-panels.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "typescript(unbound-method)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-panels/document-properties.tsx": {
     "anti-slop(no-unknown-parameters)": 1
@@ -1628,14 +1482,10 @@
   "src/components/document-panels/document-search-pane.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/components/document-panels/document-search-pane.tsx": {
-    "typescript(unbound-method)": 1
-  },
   "src/components/document-panels/document-side-panel.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 3
   },
   "src/components/document-panels/document-side-panel.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "anti-slop(no-runtime-typeof)": 2,
     "anti-slop(no-unknown-parameters)": 2,
     "quality(no-object-parameters)": 1,
@@ -1658,11 +1508,7 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "src/components/document-panels/side-panel-counts.test.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "quality(no-known-value-widening)": 1
-  },
-  "src/components/document-session/document-session.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/document-session/save-status.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -1674,7 +1520,6 @@
     "unicorn(consistent-function-scoping)": 4
   },
   "src/components/document-viewer/document-viewer.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
@@ -1697,7 +1542,6 @@
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/components/template-editor/draft-controls.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "anti-slop(no-unknown-parameters)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
@@ -1712,9 +1556,6 @@
   "src/components/template-editor/setting-controls.tsx": {
     "anti-slop(no-unknown-parameters)": 5,
     "quality(no-known-value-widening)": 2
-  },
-  "src/components/template-editor/setting-drafts.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/template-editor/setting-row.test.tsx": {
     "anti-slop(no-unknown-parameters)": 1
@@ -1787,17 +1628,8 @@
     "quality(no-unknown-returns)": 1,
     "typescript(no-unsafe-type-assertion)": 4
   },
-  "src/components/template-workspace/template-workspace-source.test.tsx": {
-    "typescript(await-thenable)": 3
-  },
   "src/components/template-workspace/template-workspace.test.tsx": {
     "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/components/template-workspace/use-template-workspace.ts": {
-    "@nkzw(require-use-effect-arguments)": 1
-  },
-  "src/components/template-workspace/use-workspace-controls.ts": {
-    "@nkzw(require-use-effect-arguments)": 1
   },
   "src/components/template-workspace/workspace-assembly.tsx": {
     "quality(no-unknown-returns)": 2
@@ -1856,8 +1688,7 @@
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/document/print-content.ts": {
-    "typescript(no-unsafe-assignment)": 1,
-    "unicorn(no-useless-spread)": 1
+    "typescript(no-unsafe-assignment)": 1
   },
   "src/document/print-contents.ts": {
     "anti-slop(no-unknown-parameters)": 1
@@ -1877,8 +1708,7 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/document/print-tree.ts": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "src/document/print.test.ts": {
     "anti-slop(no-runtime-typeof)": 2
@@ -1946,15 +1776,11 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/authorship.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 3,
-    "typescript(require-array-sort-compare)": 2
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "src/engine/authorship.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/engine/automation-address.ts": {
-    "typescript(unbound-method)": 1
   },
   "src/engine/automation.test.ts": {
     "quality(no-unsafe-dictionary-type)": 4
@@ -2009,17 +1835,14 @@
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-array-filter-map)": 1,
     "quality(no-known-value-widening)": 3,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/code-gutter.ts": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "src/engine/code-highlighting.test.ts": {
     "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-dom-node-append)": 1,
-    "unicorn(prefer-native-coercion-functions)": 1
+    "unicorn(prefer-dom-node-append)": 1
   },
   "src/engine/code-highlighting.ts": {
     "anti-slop(no-unknown-parameters)": 2,
@@ -2074,9 +1897,7 @@
   },
   "src/engine/contents.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-misused-spread)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 3
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/contents.ts": {
     "typescript(no-unsafe-type-assertion)": 6
@@ -2136,9 +1957,6 @@
     "quality(no-unsafe-dictionary-type)": 2,
     "typescript(no-unsafe-type-assertion)": 2
   },
-  "src/engine/dynamic-templates.test.ts": {
-    "unicorn(prefer-dom-node-append)": 1
-  },
   "src/engine/edit-lock-perf.test.ts": {
     "quality(no-known-value-widening)": 1
   },
@@ -2150,7 +1968,6 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/editing-commands.ts": {
-    "eslint(eqeqeq)": 2,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/element-ids.ts": {
@@ -2172,10 +1989,7 @@
   },
   "src/engine/embeds.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(prefer-single-call)": 1,
-    "unicorn(prefer-structured-clone)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/engine/features.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -2215,8 +2029,7 @@
   },
   "src/engine/history-reveal.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/host-status.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -2237,9 +2050,6 @@
   },
   "src/engine/layout-sections.test.ts": {
     "unicorn(consistent-function-scoping)": 1
-  },
-  "src/engine/linked-code.ts": {
-    "unicorn(prefer-dom-node-append)": 1
   },
   "src/engine/list-joins.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -2277,25 +2087,19 @@
   },
   "src/engine/object-resize.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 6,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 6
   },
   "src/engine/object-views.test.ts": {
-    "unicorn(consistent-function-scoping)": 2,
-    "unicorn(prefer-dom-node-append)": 2
+    "unicorn(consistent-function-scoping)": 2
   },
   "src/engine/object-views.ts": {
     "typescript(no-unsafe-type-assertion)": 3,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(prefer-dom-node-append)": 3
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/engine/outline.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 1,
     "unicorn(consistent-function-scoping)": 1
-  },
-  "src/engine/page-keys.test.ts": {
-    "unicorn(prefer-dom-node-append)": 2
   },
   "src/engine/paragraph-numbering.test.ts": {
     "quality(no-object-parameters)": 1,
@@ -2312,15 +2116,10 @@
   "src/engine/presence.test.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 3,
-    "typescript(require-array-sort-compare)": 3
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "src/engine/presence.ts": {
     "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/engine/print-allow-list.ts": {
-    "typescript(no-misused-spread)": 1,
-    "unicorn(no-useless-spread)": 2
   },
   "src/engine/print-links.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1
@@ -2337,8 +2136,7 @@
   },
   "src/engine/proofing-options.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(prefer-dom-node-append)": 2
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/engine/proofing-pending.test.ts": {
     "anti-slop(no-module-mocking)": 1,
@@ -2346,9 +2144,6 @@
   },
   "src/engine/proofing-ranges.ts": {
     "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/engine/proofing.test.ts": {
-    "unicorn(prefer-dom-node-append)": 2
   },
   "src/engine/proofing.ts": {
     "quality(no-array-filter-map)": 1,
@@ -2376,12 +2171,8 @@
   "src/engine/region-editing.ts": {
     "typescript(no-unsafe-type-assertion)": 4
   },
-  "src/engine/reveal.test.ts": {
-    "unicorn(prefer-dom-node-append)": 3
-  },
   "src/engine/reveal.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "typescript(unbound-method)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/review-changes.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -2433,13 +2224,11 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/selection-actions.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "typescript(unbound-method)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/selection-reveal.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 3
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/selection-reveal.ts": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -2454,7 +2243,6 @@
   },
   "src/engine/shortcuts.ts": {
     "quality(no-known-value-widening)": 2,
-    "typescript(no-misused-spread)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/snapshot-ready.test.ts": {
@@ -2483,9 +2271,6 @@
   "src/engine/stranded-footnotes.test.ts": {
     "typescript(no-unsafe-type-assertion)": 4
   },
-  "src/engine/suggested-blocks.ts": {
-    "eslint(eqeqeq)": 1
-  },
   "src/engine/suggested-break-marks.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
@@ -2500,7 +2285,6 @@
   },
   "src/engine/suggested-formatting.test.ts": {
     "typescript(no-unsafe-type-assertion)": 25,
-    "typescript(require-array-sort-compare)": 1,
     "unicorn(consistent-function-scoping)": 2
   },
   "src/engine/suggested-formatting.ts": {
@@ -2515,26 +2299,17 @@
     "unicorn(consistent-function-scoping)": 2
   },
   "src/engine/suggested-joins.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
-    "eslint(eqeqeq)": 1
+    "anti-slop(no-runtime-typeof)": 1
   },
   "src/engine/suggested-objects.ts": {
     "typescript(no-unsafe-assignment)": 1
   },
-  "src/engine/suggested-paste.test.ts": {
-    "typescript(require-array-sort-compare)": 1
-  },
   "src/engine/suggested-paste.ts": {
-    "eslint(eqeqeq)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 5
   },
-  "src/engine/suggested-replacement.ts": {
-    "eslint(eqeqeq)": 1
-  },
   "src/engine/suggestion-decisions.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(no-useless-spread)": 2
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/suggestion-formats.test.ts": {
     "typescript(no-unsafe-return)": 1
@@ -2552,18 +2327,13 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/suggestion-refusal.ts": {
-    "eslint(eqeqeq)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/suggestions.test.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "typescript(no-unsafe-return)": 2,
     "typescript(no-unsafe-type-assertion)": 5,
-    "unicorn(consistent-function-scoping)": 4,
-    "unicorn(prefer-set-has)": 1
-  },
-  "src/engine/suggestions.ts": {
-    "eslint(eqeqeq)": 1
+    "unicorn(consistent-function-scoping)": 4
   },
   "src/engine/table-format.test.ts": {
     "quality(no-unsafe-dictionary-type)": 2,
@@ -2580,8 +2350,7 @@
   },
   "src/engine/table-pointer.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 7,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 7
   },
   "src/engine/table-pointer.ts": {
     "typescript(no-unsafe-assignment)": 2,
@@ -2590,8 +2359,7 @@
   "src/engine/table-resize.test.ts": {
     "quality(no-unsafe-dictionary-type)": 3,
     "typescript(no-unsafe-return)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/engine/table-resize.ts": {
     "anti-slop(no-unknown-parameters)": 1,
@@ -2599,8 +2367,7 @@
     "typescript(no-unsafe-type-assertion)": 4
   },
   "src/engine/table-row-resize.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "src/engine/table-row-resize.ts": {
     "typescript(no-unsafe-assignment)": 1,
@@ -2639,8 +2406,7 @@
     "quality(no-array-filter-map)": 2
   },
   "src/engine/template-script-previews.ts": {
-    "typescript(no-unsafe-argument)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-argument)": 1
   },
   "src/engine/template-sync.ts": {
     "quality(no-known-value-widening)": 4,
@@ -2692,7 +2458,6 @@
   },
   "src/engine/version-decorations.ts": {
     "quality(no-known-value-widening)": 2,
-    "typescript(unbound-method)": 2,
     "unicorn(consistent-function-scoping)": 1
   },
   "src/engine/version-deleted-blocks.test.ts": {
@@ -2708,9 +2473,6 @@
     "anti-slop(no-unknown-parameters)": 2,
     "quality(no-chained-type-assertions)": 3,
     "typescript(no-unsafe-type-assertion)": 7
-  },
-  "src/engine/version-objects.ts": {
-    "typescript(no-misused-spread)": 1
   },
   "src/engine/version-scope.ts": {
     "typescript(no-unsafe-assignment)": 1
@@ -2739,8 +2501,7 @@
   "src/host/linked-spreadsheet-table.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 1,
-    "typescript(no-unsafe-assignment)": 1,
-    "unicorn(no-useless-spread)": 2
+    "typescript(no-unsafe-assignment)": 1
   },
   "src/host/linked-spreadsheet.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -2751,8 +2512,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/host/memory-documents.ts": {
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(no-useless-spread)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/host/memory-host.test.ts": {
     "anti-slop(no-runtime-typeof)": 2
@@ -2760,12 +2520,6 @@
   "src/host/memory-host.ts": {
     "quality(no-array-filter-map)": 1,
     "unicorn(consistent-function-scoping)": 1
-  },
-  "src/host/memory-session.ts": {
-    "unicorn(no-useless-spread)": 1
-  },
-  "src/host/memory-templates.ts": {
-    "unicorn(no-useless-spread)": 1
   },
   "src/host/pdf-export.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -2797,18 +2551,13 @@
     "quality(no-array-filter-map)": 1
   },
   "src/import/docx/docx-math.ts": {
-    "quality(no-known-value-widening)": 2,
-    "typescript(no-misused-spread)": 1,
-    "unicorn(prefer-string-raw)": 1
+    "quality(no-known-value-widening)": 2
   },
   "src/import/docx/docx-notes.ts": {
     "unicorn(consistent-function-scoping)": 1
   },
   "src/import/docx/docx-package.test.ts": {
     "quality(no-known-value-widening)": 1
-  },
-  "src/import/docx/docx-package.ts": {
-    "unicorn(catch-error-name)": 1
   },
   "src/import/docx/docx-paragraph.ts": {
     "quality(no-unsafe-dictionary-type)": 1
@@ -2821,16 +2570,12 @@
     "quality(no-known-value-widening)": 3,
     "unicorn(consistent-function-scoping)": 1
   },
-  "src/import/docx/docx-run-text.ts": {
-    "typescript(no-misused-spread)": 1
-  },
   "src/import/docx/docx-sections.ts": {
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/import/docx/docx-tables.ts": {
-    "quality(no-unsafe-dictionary-type)": 1,
-    "unicorn(prefer-native-coercion-functions)": 1
+    "quality(no-unsafe-dictionary-type)": 1
   },
   "src/import/docx/read-docx-shapes.test.ts": {
     "unicorn(consistent-function-scoping)": 4
@@ -2925,9 +2670,6 @@
   "src/layout-engine/continued-caption.ts": {
     "quality(no-known-value-widening)": 1
   },
-  "src/layout-engine/font-files/cluster-faces.ts": {
-    "typescript(no-misused-spread)": 2
-  },
   "src/layout-engine/font-files/faces.ts": {
     "quality(no-known-value-widening)": 1
   },
@@ -2949,13 +2691,9 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/layout-engine/font-files/measurer.ts": {
-    "unicorn(no-useless-spread)": 1
-  },
   "src/layout-engine/font-files/script-runs.ts": {
     "quality(no-array-filter-map)": 1,
-    "quality(no-known-value-widening)": 1,
-    "typescript(no-misused-spread)": 1
+    "quality(no-known-value-widening)": 1
   },
   "src/layout-engine/line-marks.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
@@ -2965,12 +2703,10 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/layout-engine/lines.ts": {
-    "eslint(eqeqeq)": 1,
     "quality(no-object-parameters)": 1
   },
   "src/layout-engine/math/mathjax-layouter.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(no-useless-spread)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/layout-engine/math/mathjax-layouter.ts": {
     "anti-slop(no-unknown-parameters)": 1,
@@ -2987,9 +2723,6 @@
   "src/layout-engine/metrics.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/layout-engine/reserved-boxes.test.ts": {
-    "typescript(no-misused-spread)": 1
-  },
   "src/layout-engine/rule-sizes.test.ts": {
     "quality(no-unknown-returns)": 1,
     "typescript(no-unsafe-type-assertion)": 1,
@@ -3003,8 +2736,7 @@
     "quality(no-unknown-returns)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(no-useless-spread)": 2
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/layout-engine/template-lengths.ts": {
     "anti-slop(no-unknown-parameters)": 3
@@ -3033,7 +2765,6 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "src/layout-engine/typography.ts": {
-    "oxc(no-accumulating-spread)": 1,
     "quality(no-known-value-widening)": 2,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 1
@@ -3097,7 +2828,6 @@
   },
   "src/model/format/document-format-convert.ts": {
     "anti-slop(no-unknown-parameters)": 8,
-    "eslint(eqeqeq)": 1,
     "quality(no-known-value-widening)": 2,
     "quality(no-unsafe-dictionary-type)": 1,
     "unicorn(consistent-function-scoping)": 1
@@ -3140,9 +2870,6 @@
   "src/model/format/docx.test.ts": {
     "unicorn(consistent-function-scoping)": 1
   },
-  "src/model/format/docx.ts": {
-    "unicorn(prefer-single-call)": 1
-  },
   "src/model/format/docx/blocks.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-known-value-widening)": 2
@@ -3165,25 +2892,20 @@
     "quality(no-known-value-widening)": 1
   },
   "src/model/format/docx/equation-commands.ts": {
-    "quality(no-known-value-widening)": 4,
-    "typescript(no-misused-spread)": 2
+    "quality(no-known-value-widening)": 4
   },
   "src/model/format/docx/equations.ts": {
-    "quality(no-known-value-widening)": 1,
-    "unicorn(no-magic-array-flat-depth)": 1
+    "quality(no-known-value-widening)": 1
   },
   "src/model/format/docx/inline.ts": {
     "anti-slop(no-unknown-parameters)": 1,
-    "eslint(eqeqeq)": 1,
     "quality(no-array-filter-map)": 1,
     "quality(no-known-value-widening)": 1
   },
   "src/model/format/docx/latex-tokens.ts": {
-    "quality(no-known-value-widening)": 4,
-    "typescript(no-misused-spread)": 1
+    "quality(no-known-value-widening)": 4
   },
   "src/model/format/docx/numbering-levels.ts": {
-    "eslint(object-shorthand)": 1,
     "quality(no-known-value-widening)": 2
   },
   "src/model/format/docx/paragraphs.ts": {
@@ -3220,8 +2942,7 @@
   },
   "src/model/format/docx/word-xml.ts": {
     "anti-slop(no-unknown-parameters)": 5,
-    "quality(no-known-value-widening)": 1,
-    "typescript(no-misused-spread)": 1
+    "quality(no-known-value-widening)": 1
   },
   "src/model/format/format-records.ts": {
     "anti-slop(no-unknown-parameters)": 12,
@@ -3241,12 +2962,6 @@
     "typescript(no-unsafe-type-assertion)": 2,
     "unicorn(consistent-function-scoping)": 2
   },
-  "src/model/format/html.ts": {
-    "unicorn(prefer-dom-node-append)": 5
-  },
-  "src/model/format/index.ts": {
-    "import(export)": 2
-  },
   "src/model/format/left-out.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
     "unicorn(consistent-function-scoping)": 2
@@ -3254,8 +2969,7 @@
   "src/model/format/left-out.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 1,
-    "unicorn(consistent-function-scoping)": 2,
-    "unicorn(prefer-set-has)": 1
+    "unicorn(consistent-function-scoping)": 2
   },
   "src/model/format/markdown-appendix.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1
@@ -3297,7 +3011,6 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "src/model/format/markdown/inlines.ts": {
-    "eslint(eqeqeq)": 1,
     "quality(no-known-value-widening)": 1
   },
   "src/model/format/markdown/tables.ts": {
@@ -3346,9 +3059,7 @@
     "typescript(no-unsafe-type-assertion)": 3
   },
   "src/model/format/template-format-values.ts": {
-    "anti-slop(no-unknown-parameters)": 9,
-    "typescript(no-misused-spread)": 1,
-    "unicorn(prefer-set-has)": 1
+    "anti-slop(no-unknown-parameters)": 9
   },
   "src/model/format/template-format.test.ts": {
     "quality(no-unsafe-dictionary-type)": 2,
@@ -3378,9 +3089,6 @@
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-known-value-widening)": 1
   },
-  "src/model/numbering/paragraph-numbering.ts": {
-    "typescript(no-misused-spread)": 1
-  },
   "src/model/pagination/code-lines.ts": {
     "typescript(no-unsafe-assignment)": 1
   },
@@ -3396,11 +3104,9 @@
   "src/model/pagination/fragments.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-return)": 4,
-    "unicorn(consistent-function-scoping)": 2,
-    "unicorn(no-useless-spread)": 1
+    "unicorn(consistent-function-scoping)": 2
   },
   "src/model/pagination/fragments.ts": {
-    "eslint(eqeqeq)": 1,
     "quality(no-unsafe-dictionary-type)": 2
   },
   "src/model/pagination/held-split.ts": {
@@ -3443,8 +3149,7 @@
   },
   "src/model/pagination/text-split.test.ts": {
     "typescript(no-unsafe-return)": 2,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(no-useless-spread)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/model/pagination/text-split.ts": {
     "quality(no-unsafe-dictionary-type)": 1
@@ -3452,7 +3157,6 @@
   "src/model/reference-format.ts": {
     "anti-slop(no-runtime-typeof)": 3,
     "anti-slop(no-unknown-parameters)": 6,
-    "eslint(eqeqeq)": 1,
     "quality(no-chained-type-assertions)": 1,
     "quality(no-known-value-widening)": 1,
     "quality(no-unsafe-dictionary-type)": 4,
@@ -3502,8 +3206,7 @@
   "src/model/schema/figure-nodes.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/model/schema/figure-nodes.ts": {
     "anti-slop(no-unknown-parameters)": 1
@@ -3543,7 +3246,6 @@
   },
   "src/model/schema/object-layout.ts": {
     "anti-slop(no-unknown-parameters)": 4,
-    "eslint(eqeqeq)": 1,
     "quality(no-known-value-widening)": 4,
     "typescript(no-unsafe-member-access)": 1
   },
@@ -3560,7 +3262,6 @@
   "src/model/schema/schema-fingerprint.test.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 2,
-    "eslint(eqeqeq)": 2,
     "quality(no-array-filter-map)": 1,
     "quality(no-known-value-widening)": 5,
     "quality(no-unknown-returns)": 1,
@@ -3582,8 +3283,7 @@
     "quality(no-chained-type-assertions)": 2,
     "quality(no-known-value-widening)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 4,
-    "unicorn(prefer-dom-node-append)": 2
+    "typescript(no-unsafe-type-assertion)": 4
   },
   "src/model/schema/template-nodes.ts": {
     "quality(no-known-value-widening)": 1
@@ -3628,8 +3328,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/templates/template-preview.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "typescript(require-array-sort-compare)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/templates/template-properties.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -3698,9 +3397,6 @@
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 2
   },
-  "src/pagination/caret.test.ts": {
-    "unicorn(prefer-dom-node-append)": 1
-  },
   "src/pagination/cell-drag.test.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1,
@@ -3711,9 +3407,6 @@
   },
   "src/pagination/contents-drawn.ts": {
     "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/pagination/contents-lists.ts": {
-    "typescript(no-duplicate-type-constituents)": 1
   },
   "src/pagination/deleted-copies.test.ts": {
     "quality(no-chained-type-assertions)": 2,
@@ -3767,7 +3460,7 @@
     "quality(no-unsafe-dictionary-type)": 4,
     "typescript(no-unsafe-type-assertion)": 10,
     "unicorn(consistent-function-scoping)": 10,
-    "unicorn(prefer-dom-node-append)": 5
+    "unicorn(prefer-dom-node-append)": 1
   },
   "src/pagination/forced-lines.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -3830,8 +3523,7 @@
   },
   "src/pagination/layout-triggers.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 2
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/pagination/layout-validation.test.ts": {
     "quality(no-chained-type-assertions)": 6,
@@ -3910,15 +3602,13 @@
   },
   "src/pagination/projection-map.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-single-call)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/pagination/projection-map.ts": {
     "unicorn(consistent-function-scoping)": 1
   },
   "src/pagination/projection-session.test.ts": {
-    "quality(no-known-value-widening)": 1,
-    "unicorn(prefer-dom-node-append)": 7
+    "quality(no-known-value-widening)": 1
   },
   "src/pagination/projection-steps.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -3934,13 +3624,8 @@
   },
   "src/pagination/projection-view.test.ts": {
     "quality(no-chained-type-assertions)": 2,
-    "typescript(no-misused-spread)": 1,
     "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(consistent-function-scoping)": 2,
-    "unicorn(prefer-dom-node-append)": 1
-  },
-  "src/pagination/projection.ts": {
-    "typescript(unbound-method)": 2
+    "unicorn(consistent-function-scoping)": 2
   },
   "src/pagination/prosemirror-internals.test.ts": {
     "anti-slop(no-runtime-typeof)": 3,
@@ -3971,9 +3656,7 @@
   },
   "src/pagination/served-fonts.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "typescript(unbound-method)": 1,
-    "unicorn(no-useless-spread)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/pagination/served-template.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -4021,8 +3704,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/pagination/text-engine-refusals.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "typescript(require-array-sort-compare)": 1
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "src/pagination/text-engine-rules.test.ts": {
     "unicorn(consistent-function-scoping)": 2
@@ -4035,22 +3717,12 @@
     "typescript(no-unsafe-type-assertion)": 6,
     "unicorn(consistent-function-scoping)": 1
   },
-  "src/pagination/text-engine.ts": {
-    "typescript(unbound-method)": 7
-  },
-  "src/pagination/typing-probe.test.ts": {
-    "eslint(eqeqeq)": 1
-  },
   "src/pagination/typing-probe.ts": {
-    "eslint(eqeqeq)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/pagination/typing-reveal.test.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/pagination/unserved-characters.ts": {
-    "typescript(no-misused-spread)": 1
   },
   "src/session/dirty.ts": {
     "quality(no-known-value-widening)": 1,
@@ -4065,18 +3737,13 @@
     "quality(no-unknown-returns)": 1
   },
   "src/session/drafts.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(prefer-structured-clone)": 1
-  },
-  "src/session/merge-conflicts.ts": {
-    "eslint(eqeqeq)": 4
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/session/merge-identity.ts": {
     "unicorn(consistent-function-scoping)": 2
   },
   "src/session/merge.test.ts": {
     "anti-slop(no-runtime-typeof)": 1,
-    "typescript(require-array-sort-compare)": 1,
     "unicorn(consistent-function-scoping)": 6
   },
   "src/session/merge.ts": {
@@ -4085,13 +3752,9 @@
     "typescript(no-unsafe-type-assertion)": 4,
     "unicorn(consistent-function-scoping)": 3
   },
-  "src/session/pending-edits.ts": {
-    "unicorn(no-useless-spread)": 1
-  },
   "src/session/room-binding.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 8,
-    "typescript(no-duplicate-type-constituents)": 1,
     "typescript(no-unsafe-type-assertion)": 7
   },
   "src/session/room-drafts.test.ts": {
@@ -4125,8 +3788,7 @@
     "anti-slop(no-unknown-parameters)": 2
   },
   "src/session/session-follow.ts": {
-    "unicorn(consistent-function-scoping)": 1,
-    "unicorn(prefer-single-call)": 1
+    "unicorn(consistent-function-scoping)": 1
   },
   "src/session/store-refresh.test.ts": {
     "unicorn(consistent-function-scoping)": 2
@@ -4135,15 +3797,11 @@
     "anti-slop(no-runtime-typeof)": 1,
     "unicorn(no-useless-spread)": 1
   },
-  "src/session/stored-elements.ts": {
-    "eslint(eqeqeq)": 1
-  },
   "src/session/stored-equality.ts": {
     "anti-slop(no-unknown-parameters)": 2
   },
   "src/session/value-store.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "unicorn(no-useless-spread)": 1
+    "anti-slop(no-unknown-parameters)": 1
   },
   "src/session/version-snapshot.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -4161,8 +3819,7 @@
   },
   "src/utils/dom-selection.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 2
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/utils/dom-selection.ts": {
     "quality(no-chained-type-assertions)": 5,
@@ -4205,22 +3862,17 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "test/comment-fixtures.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
     "anti-slop(no-runtime-typeof)": 1,
     "quality(no-known-value-widening)": 1
   },
   "test/deferred.ts": {
     "unicorn(consistent-function-scoping)": 1
   },
-  "test/document-markup.ts": {
-    "unicorn(prefer-dom-node-append)": 1
-  },
   "test/editor-dom.ts": {
     "typescript(unbound-method)": 4
   },
   "test/fixtures/documents/regression-set.test.ts": {
     "anti-slop(no-unknown-parameters)": 1,
-    "eslint(eqeqeq)": 1,
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 4
   },
@@ -4252,9 +3904,6 @@
     "quality(no-known-value-widening)": 1,
     "quality(no-unsafe-dictionary-type)": 4
   },
-  "test/math-layout-fixtures.ts": {
-    "typescript(no-misused-spread)": 1
-  },
   "test/math-layouts.ts": {
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-assignment)": 1,
@@ -4273,8 +3922,7 @@
   },
   "test/projection-fixtures.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-dom-node-append)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "test/reference-stylesheet.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1,

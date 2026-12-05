@@ -193,12 +193,14 @@ function regionParts(sections: readonly WrittenSection[], parts: Parts): Section
     const gap = section.scope.reserved[kind]?.gap ?? 0;
     const region = writeRegionPart({ kind, gap }, section.scope[kind], section.writing);
     const data = applyScopedStyles(region.data, section.scoped);
-    parts.parts.push({ path, type: CONTENT_TYPES[kind], data });
-    parts.parts.push({
-      path: path.replace('word/', 'word/_rels/').replace(/\.xml$/, '.xml.rels'),
-      type: '',
-      data: writeRelationships(partRelationships(region)),
-    });
+    parts.parts.push(
+      { path, type: CONTENT_TYPES[kind], data },
+      {
+        path: path.replace('word/', 'word/_rels/').replace(/\.xml$/, '.xml.rels'),
+        type: '',
+        data: writeRelationships(partRelationships(region)),
+      },
+    );
     parts.relationships.push({ id, kind: RELATIONSHIP_KINDS[kind], target: path.slice(5) });
     written.set(key, id);
     return id;

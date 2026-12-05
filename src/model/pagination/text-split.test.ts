@@ -137,12 +137,14 @@ describe('text splits', () => {
   it('DOCE-PAGINATION-3.6 keeps the empty line after a last hard break in the last fragment', () => {
     const schema = documentSchema;
     // a, b, c and d, then the empty line the last break ends with.
-    const node = schema.node('paragraph', { dataId: 'p1' }, [
-      ...['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd'].flatMap((text) => [
+    const node = schema.node(
+      'paragraph',
+      { dataId: 'p1' },
+      ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd'].flatMap((text) => [
         schema.text(text),
         schema.node('hard_break'),
       ]),
-    ]);
+    );
     const lines = [0, 9, 18, 27, 36].map((from) => ({ from, height: LINE }));
     const block: LayoutBlock = {
       node,

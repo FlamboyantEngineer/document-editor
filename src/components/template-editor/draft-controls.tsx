@@ -117,7 +117,7 @@ function useComboboxDraft(
   const latest = useRef({ draft, revert });
   useEffect(() => {
     latest.current = { draft, revert };
-  });
+  }, [draft, revert]);
   useEffect(() => {
     const element = input.current;
     if (!element) return;

@@ -106,8 +106,10 @@ function generate(rng: Random): Generated {
     const content: Node[] = [documentSchema.text(text)];
     if (rng.next() < 0.3) {
       const footnoteId = `n${String(index)}`;
-      content.push(create('footnote_reference', { footnoteId }));
-      content.push(documentSchema.text(` ${words(rng, rng.int(1, 6))}`));
+      content.push(
+        create('footnote_reference', { footnoteId }),
+        documentSchema.text(` ${words(rng, rng.int(1, 6))}`),
+      );
       entries.push(create('footnote_entry', { footnoteId }, `Note ${words(rng, rng.int(1, 5))}`));
     }
     const node = create('paragraph', { dataId: id }, content);

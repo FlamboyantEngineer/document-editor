@@ -11,7 +11,7 @@ import {
   Slice,
 } from 'prosemirror-model';
 import { ReplaceStep, Transform } from 'prosemirror-transform';
-import { isString } from '../../utils/value-guards.js';
+import { isMissing, isString } from '../../utils/value-guards.js';
 import {
   type FacingBlocks,
   matchFragmentParts,
@@ -255,7 +255,7 @@ function joinLayoutSections(tr: Transform, pos: number, rules: FragmentRules) {
         { from: from + (added?.nodeSize ?? 0), target: columnPos },
         extra,
       );
-      if (seam != null) joinFacingChildren(tr, seam, rules);
+      if (!isMissing(seam)) joinFacingChildren(tr, seam, rules);
     }
     columnPos += tr.doc.nodeAt(columnPos)?.nodeSize ?? 0;
   });

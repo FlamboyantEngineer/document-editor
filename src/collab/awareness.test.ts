@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type HeadlessEditor, headlessEditor, readFixture } from '../../test/collab-fixtures.js';
+import { appendElement } from '../../test/elements.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { createPresence, listPeers, presenceKey } from '../engine/presence.js';
@@ -56,7 +57,7 @@ function awarenessRoom() {
   const states = new Map<number, Record<string, unknown>>();
   const listeners = new Set<Listener>();
   const notify = (clientID: number) => {
-    for (const listener of [...listeners]) {
+    for (const listener of Array.from(listeners)) {
       listener({ added: [], updated: [clientID], removed: [] }, 'local');
     }
   };
@@ -80,7 +81,7 @@ function awarenessRoom() {
         },
         leave() {
           states.delete(clientID);
-          for (const listener of [...listeners]) {
+          for (const listener of Array.from(listeners)) {
             listener({ added: [], updated: [], removed: [clientID] }, 'local');
           }
         },
@@ -369,7 +370,7 @@ describe('awareness presence', () => {
       vi.advanceTimersByTime(1500);
       await settle();
       expect(listPeers(b.state)[0]?.status).toBe('idle');
-      const elsewhere = document.body.appendChild(document.createElement('aside'));
+      const elsewhere = appendElement(document.body, 'aside');
       elsewhere.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
       elsewhere.remove();
       await settle();

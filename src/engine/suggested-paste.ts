@@ -3,6 +3,7 @@
 
 import type { Fragment, Node as ProseMirrorNode, ResolvedPos, Slice } from 'prosemirror-model';
 import { canSplit } from 'prosemirror-transform';
+import { isMissing } from '../utils/value-guards.js';
 import { noteCopiedStep } from './provenance.js';
 import { insertedBlock, isOwnInserted, isSplit, markBlocksInserted } from './suggested-blocks.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
@@ -192,7 +193,7 @@ function pasteAtBlockEdge(
 function pasteThroughBreak(suggesting: Suggesting, pos: number, slice: Slice): number | null {
   const { tr, author } = suggesting;
   const source = tr.doc.resolve(pos).parent;
-  if (source.attrs.suggestionSplitKind || source.attrs.splitPartIndex != null) return null;
+  if (source.attrs.suggestionSplitKind || !isMissing(source.attrs.splitPartIndex)) return null;
   const nodes = childrenOf(slice.content);
   const first = nodes.shift() as ProseMirrorNode;
   const last = nodes.pop() as ProseMirrorNode;

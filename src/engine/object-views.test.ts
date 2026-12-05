@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
+import { appendElement } from '../../test/elements.js';
 import { BASE_TEMPLATE, readDocumentFile, type TemplateFile } from '../model/index.js';
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import type { JsonValue } from '../utils/value-guards.js';
@@ -37,7 +38,7 @@ afterEach(() => {
 // A view of the document, focused, with the object at a position selected.
 function viewSelecting(state: EditorState, pos: number, plugins: Plugin[] = []): EditorView {
   const place = document.createElement('div');
-  document.body.appendChild(place);
+  document.body.append(place);
   const selected = EditorState.create({
     doc: state.doc,
     plugins: [createObjectViews(), ...plugins],
@@ -279,7 +280,7 @@ describe('signatures', () => {
       },
       documentSchema,
     );
-    view = new EditorView(document.body.appendChild(document.createElement('div')), {
+    view = new EditorView(appendElement(document.body, 'div'), {
       state: EditorState.create({ doc, plugins: [createObjectViews()] }),
     });
     const [unsigned, signed] = view.dom.querySelectorAll('.de-signature');

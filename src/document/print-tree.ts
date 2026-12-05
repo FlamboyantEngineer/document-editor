@@ -163,7 +163,7 @@ export function printNodes(doc: Document, trees: readonly PrintTree[]): Node[] {
     if ('markup' in tree) return doc.createRange().createContextualFragment(tree.markup);
     const element = doc.createElement(tree.tag);
     for (const [name, value] of tree.attrs) element.setAttribute(name, value);
-    for (const child of printNodes(doc, tree.children)) element.appendChild(child);
+    for (const child of printNodes(doc, tree.children)) element.append(child);
     return element;
   });
 }

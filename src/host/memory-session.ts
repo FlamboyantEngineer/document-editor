@@ -64,7 +64,7 @@ function createSubscribers<T>() {
       };
     },
     call: (value: T) => {
-      for (const listener of [...listeners]) listener(value);
+      for (const listener of Array.from(listeners)) listener(value);
     },
   };
 }

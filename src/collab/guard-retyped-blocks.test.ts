@@ -46,7 +46,7 @@ describe('a block’s type changed around another writer’s suggestion, in a gu
       shared &&
         listSuggestions(shared)
           .map(({ author }) => author)
-          .sort(),
+          .sort((a, b) => String(a).localeCompare(String(b))),
     ).toEqual(['grace', 'lin']);
   });
 

@@ -147,7 +147,7 @@ function useRequestedTemplate(
   const latest = useRef(core);
   useEffect(() => {
     latest.current = core;
-  });
+  }, [core]);
   useEffect(() => {
     const { id, store } = requested;
     if (id === null) return;

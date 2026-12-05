@@ -53,7 +53,7 @@ export function useScriptCheck(
   const contextRef = useRef(context);
   useEffect(() => {
     contextRef.current = context;
-  });
+  }, [context]);
   useEffect(() => {
     if (!runner.check || !script.trim()) return undefined;
     const controller = new AbortController();

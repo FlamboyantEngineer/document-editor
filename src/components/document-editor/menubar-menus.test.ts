@@ -4,6 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { appendElement } from '../../../test/elements.js';
 import { createEditLock } from '../../engine/index.js';
 import type { EditorZoom } from './document-status-bar.js';
 import { createEditorContext } from './editor-context.js';
@@ -17,7 +18,7 @@ installEditorDom();
 // The Edit menu's items, apart from its separators, for a view the writer can edit or reads.
 function editItems(editable: boolean) {
   const state = EditorState.create({ schema: documentSchema });
-  const view = new EditorView(document.body.appendChild(document.createElement('div')), { state });
+  const view = new EditorView(appendElement(document.body, 'div'), { state });
   const context = createEditorContext(view, state, { editable, labels: DEFAULT_EDITOR_LABELS });
   const menus = menubarMenus(context, {
     view,

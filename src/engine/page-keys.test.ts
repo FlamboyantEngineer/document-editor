@@ -2,12 +2,13 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { createPageKeys } from './page-keys.js';
 
 // An editor in an area 300 pixels high whose content is 3000 pixels tall, every position drawn
 // on screen where the area scrolls it, at `positionTop` down the document.
 function editorIn({ editable = true } = {}) {
-  const scroller = document.body.appendChild(document.createElement('div'));
+  const scroller = appendElement(document.body, 'div');
   scroller.style.overflowY = 'auto';
   Object.defineProperties(scroller, {
     clientHeight: { value: 300 },
@@ -25,7 +26,7 @@ function editorIn({ editable = true } = {}) {
     doc: parseMarkup('<p>Alpha</p><p>Beta</p><p>Gamma</p>'),
     plugins: [createPageKeys()],
   });
-  const view = new EditorView(scroller.appendChild(document.createElement('div')), {
+  const view = new EditorView(appendElement(scroller, 'div'), {
     state,
     editable: () => editable,
   });

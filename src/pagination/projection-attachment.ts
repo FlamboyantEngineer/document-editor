@@ -8,7 +8,7 @@ import { createTypingReveal } from './typing-reveal.js';
 export function bindProjectionView(session: Session) {
   let detach: (() => void) | null = null;
   return {
-    attach(view: EditorView) {
+    attach: (view: EditorView) => {
       detach?.();
       session.view = view;
       const unbind = bindPageMaps(view, session.pageMaps.read);

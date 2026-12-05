@@ -112,7 +112,7 @@ function useSettledAnnouncement(count: number | null, announce: (count: number) 
   const latest = useRef(announce);
   useEffect(() => {
     latest.current = announce;
-  });
+  }, [announce]);
   useEffect(() => {
     if (count === null) return;
     if (last.current !== null && last.current !== count) latest.current(count);

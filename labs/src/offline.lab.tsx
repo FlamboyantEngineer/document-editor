@@ -67,7 +67,7 @@ const KEPT = (() => {
   return {
     add: () => {
       count += 1;
-      for (const listener of [...listeners]) listener();
+      for (const listener of Array.from(listeners)) listener();
     },
     get: () => count,
     subscribe: (listener: () => void) => {
@@ -116,7 +116,7 @@ function createSessionStoragePersistence() {
   if (kept) initial[DOCUMENT_ID] = JSON.parse(kept, reviver) as StoredRoomState;
   const memory = createMemoryPersistence({ initial });
   return {
-    load: memory.load,
+    load: (room: string) => memory.load(room),
     store: async (input: Parameters<typeof memory.store>[0]) => {
       const stored = await memory.store(input);
       const state = memory.peek(input.room);
@@ -178,7 +178,7 @@ function Leftovers({ session }: { session: DocumentSession }) {
             Keep mine
           </button>{' '}
           <button type="button" onClick={() => void session.resolveConflict(leftover.id, 'theirs')}>
-            Keep the room's
+            Keep the room’s
           </button>
         </li>
       ))}

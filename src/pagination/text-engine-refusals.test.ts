@@ -71,7 +71,11 @@ function refusalsOf(file: DocumentFile): Refusals {
   });
   const { laid, refused, reasons } = engine.stats();
   engine.destroy();
-  return { laid, refused, reasons: Object.fromEntries([...reasons].sort()) };
+  return {
+    laid,
+    refused,
+    reasons: Object.fromEntries([...reasons].sort(([a], [b]) => a.localeCompare(b))),
+  };
 }
 
 // The blocks each document leaves to the DOM today, and why, over the whole set (1148 laid): none,

@@ -12,6 +12,7 @@ import {
   type ProjectionViewOptions,
 } from '../src/pagination/projection-view.js';
 import { documentSchema } from './document-markup.js';
+import { appendElement } from './elements.js';
 import { heldEngine, stubEngine } from './pages-fixtures.js';
 
 export const PARAGRAPH_HEIGHT = 400;
@@ -86,7 +87,7 @@ export function mount(options: Partial<ProjectionViewOptions> = {}, layout: Stub
           node.type.name === 'paragraph' ? (layout.paragraph?.(node) ?? blockHeight) : 0,
       }),
     ),
-    mount: document.body.appendChild(document.createElement('div')),
+    mount: appendElement(document.body, 'div'),
     state: canonicalState(),
     pageHeight: 1000,
     settle: 0,

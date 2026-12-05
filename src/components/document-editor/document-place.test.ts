@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { appendElement } from '../../../test/elements.js';
 import { useDocumentPlace } from './document-place.js';
 
 // Resize observers the test calls back by hand.
@@ -30,7 +31,7 @@ afterEach(() => {
  */
 function documentIn(width: number) {
   const frame = { top: 0, zoom: 1, width };
-  const scroller = document.body.appendChild(document.createElement('div'));
+  const scroller = appendElement(document.body, 'div');
   scroller.style.overflowY = 'auto';
   const offsets = { top: 0, left: 0 };
   const size = () => ({ height: 1600 * frame.zoom, width: 1000 * frame.zoom });
@@ -52,13 +53,13 @@ function documentIn(width: number) {
     },
   });
   scroller.getBoundingClientRect = () => new DOMRect(0, frame.top, frame.width, 400);
-  const dom = scroller.appendChild(document.createElement('div'));
+  const dom = appendElement(scroller, 'div');
   dom.getBoundingClientRect = () =>
     new DOMRect(-offsets.left, frame.top - offsets.top, size().width, size().height);
-  const section = dom.appendChild(document.createElement('div'));
+  const section = appendElement(dom, 'div');
   section.className = 'pm-section';
   for (const index of [0, 1]) {
-    const page = section.appendChild(document.createElement('div'));
+    const page = appendElement(section, 'div');
     page.className = 'pm-page';
     page.getBoundingClientRect = () =>
       new DOMRect(

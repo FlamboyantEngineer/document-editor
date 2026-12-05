@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
+// Change kinds in one order, so two lists of them compare as sets.
+const byText = (a: string | null, b: string | null) => String(a).localeCompare(String(b));
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const block = (page: Page, text: string) =>
   content(page).locator('.pm-page-content > *', { hasText: text });
@@ -206,7 +209,7 @@ test.describe('versions lab', () => {
     // Enter, so the item that changed is still a modification, not deleted and inserted again.
     await expect(changes).toHaveText('9 changes');
     await expect(block(page, 'A new paragraph.')).toHaveAttribute('data-diff-change', 'insertion');
-    expect((await kinds()).toSorted()).toEqual([...before, 'insertion'].toSorted());
+    expect((await kinds()).toSorted(byText)).toEqual([...before, 'insertion'].toSorted(byText));
     await page.keyboard.press('ControlOrMeta+z');
     await expect(changes).toHaveText('8 changes');
     await expect(block(page, 'A new paragraph.')).toHaveCount(0);
@@ -214,7 +217,7 @@ test.describe('versions lab', () => {
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(changes).toHaveText('9 changes');
     await expect(block(page, 'A new paragraph.')).toHaveAttribute('data-diff-change', 'insertion');
-    expect((await kinds()).toSorted()).toEqual([...before, 'insertion'].toSorted());
+    expect((await kinds()).toSorted(byText)).toEqual([...before, 'insertion'].toSorted(byText));
   });
 
   test('DOCE-EDITOR-6.11 tells the host the change bars, measured on their pages', async ({

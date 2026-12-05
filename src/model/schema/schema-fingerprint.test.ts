@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { expectJsonSnapshot } from '../../../test/json-snapshot.js';
-import { isBoolean, isFunction, isNumber, isString } from '../../utils/value-guards.js';
+import { isBoolean, isFunction, isMissing, isNumber, isString } from '../../utils/value-guards.js';
 import { createDocumentSchema, DOCUMENT_MARK_ORDER, DOCUMENT_NODE_ORDER } from '../index.js';
 
 // The schema's fingerprint: everything about each type that decides how stored and pasted
@@ -69,9 +69,9 @@ function sampleValue(name: string, attr: AttrSpec): unknown {
   if (Object.hasOwn(SAMPLES, name)) return SAMPLES[name];
   const kinds = isString(attr.validate) ? attr.validate.split('|') : [];
   const fallback = attr.default;
-  if (isBoolean(fallback) || (fallback == null && kinds.includes('boolean'))) return !fallback;
+  if (isBoolean(fallback) || (isMissing(fallback) && kinds.includes('boolean'))) return !fallback;
   if (isNumber(fallback)) return fallback + 2;
-  if (fallback == null && kinds.includes('number')) return 2;
+  if (isMissing(fallback) && kinds.includes('number')) return 2;
   if (Array.isArray(fallback)) return [...(fallback as unknown[]), 2];
   return `sample-${name}`;
 }

@@ -118,7 +118,7 @@ export function useEngineView(
   const latest = useRef({ events, onContentChange, onReviewChange, tap });
   useEffect(() => {
     latest.current = { events, onContentChange, onReviewChange, tap };
-  });
+  }, [events, onContentChange, onReviewChange, tap]);
   const withView = useMemo<EngineViewEvents>(
     () => ({
       onTransaction: (tr, current) => {

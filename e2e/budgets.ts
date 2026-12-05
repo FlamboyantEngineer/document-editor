@@ -552,8 +552,10 @@ export async function measureSuggestionSteps(lab: LabFixture, page: Page) {
   for (let index = 0; index < 5; index += 1) {
     steps.push(await step(() => window.stressLab.suggestRemotely('x')));
     await expect(suggested).toHaveCount(1);
-    steps.push(await step(() => window.stressLab.linkSuggestions()));
-    steps.push(await step(() => window.stressLab.acceptSuggestions()));
+    steps.push(
+      await step(() => window.stressLab.linkSuggestions()),
+      await step(() => window.stressLab.acceptSuggestions()),
+    );
     await expect(suggested).toHaveCount(0);
   }
   const worst = (key: keyof PaginationStats) => Math.max(...steps.map((each) => each[key]));

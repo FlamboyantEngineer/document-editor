@@ -24,6 +24,6 @@ export function drawLinkedCode(
   const owner = code.ownerDocument;
   const content = owner.createDocumentFragment();
   for (const child of codeElements(owner, codeTrees(text, node.attrs.language, marks)))
-    content.appendChild(child);
+    content.append(child);
   code.replaceChildren(content);
 }

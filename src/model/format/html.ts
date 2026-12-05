@@ -17,7 +17,7 @@ import { writeStoredContent } from './document-format-write.js';
 export function writeHtml(doc: ProseMirrorNode, owner: Document): string {
   const inert = owner.implementation.createHTMLDocument('');
   const container = inert.createElement('div');
-  container.appendChild(
+  container.append(
     DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document: inert }),
   );
   return container.innerHTML;
@@ -59,7 +59,7 @@ export function writeHtmlContent(content: StoredContent, schema: Schema, owner: 
   const inert = owner.implementation.createHTMLDocument('');
   const container = inert.createElement('div');
   const nodes = readStoredContent(content, schema);
-  container.appendChild(
+  container.append(
     DOMSerializer.fromSchema(schema).serializeFragment(Fragment.from(nodes), { document: inert }),
   );
   return container.innerHTML;
@@ -116,7 +116,7 @@ function listFor(
     element.setAttribute('start', String(item.start));
   }
   const parentItem = stack.at(-1)?.element.lastElementChild;
-  if (parentItem) parentItem.appendChild(element);
+  if (parentItem) parentItem.append(element);
   else paragraph.before(element);
   const list = { ...item, element };
   stack.push(list);
@@ -135,8 +135,8 @@ function rebuildLists(body: HTMLElement, owner: Document) {
     for (const marker of paragraph.querySelectorAll('[style*="mso-list"]')) marker.remove();
     const list = listFor(stack, item, { paragraph, owner });
     const li = owner.createElement('li');
-    li.appendChild(paragraph);
-    list.element.appendChild(li);
+    li.append(paragraph);
+    list.element.append(li);
   }
 }
 

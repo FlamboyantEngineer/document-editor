@@ -152,8 +152,11 @@ function textDecorations(
       if (markup) attrs[CHANGE_ATTR] = mark.object ? mark.kind : 'insertion';
       if (markup && mark.object) attrs['data-diff-object'] = mark.kind;
       // An object is marked as a node: an inline decoration passes over an object with content.
-      const decorate = mark.object ? Decoration.node : Decoration.inline;
-      decorations.push(decorate(mark.from, mark.to, attrs, OWN));
+      decorations.push(
+        mark.object
+          ? Decoration.node(mark.from, mark.to, attrs, OWN)
+          : Decoration.inline(mark.from, mark.to, attrs, OWN),
+      );
       if (markup && mark.previous !== undefined) decorations.push(...previousObject(mark));
       continue;
     }

@@ -5,6 +5,7 @@ import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { appendElement } from '../../../test/elements.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
@@ -134,7 +135,7 @@ describe('the slash menu', () => {
   });
 
   it('DOCE-EDITOR-4.22 closes when focus leaves the document or the window', async () => {
-    const outside = document.body.appendChild(document.createElement('button'));
+    const outside = appendElement(document.body, 'button');
     try {
       const { type, view } = await setup();
       type('/');

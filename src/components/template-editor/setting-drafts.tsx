@@ -45,7 +45,7 @@ export function TemplateDrafts({
   const latest = useRef(onDraftsChange);
   useEffect(() => {
     latest.current = onDraftsChange;
-  });
+  }, [onDraftsChange]);
   const [report] = useState<Report>(() => (id: string, state: TemplateDraftState) => {
     const before = stateOf(drafts.current);
     if (state === 'clean') drafts.current.delete(id);

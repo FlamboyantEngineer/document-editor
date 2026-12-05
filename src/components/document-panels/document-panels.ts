@@ -59,7 +59,7 @@ function createPaneHolders() {
         holders.delete(holder);
       };
     },
-    reveal(paneId: string, options: RevealPaneOptions = {}, requireRoom = false) {
+    reveal: (paneId: string, options: RevealPaneOptions = {}, requireRoom = false) => {
       for (const holder of holders) {
         if (!holder.has(paneId) || (requireRoom && !holder.canExpand())) continue;
         holder.reveal(paneId, options);

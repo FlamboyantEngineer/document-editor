@@ -9,7 +9,7 @@ export function createObjectRecorder() {
   let boxes: Map<ProseMirrorNode, ObjectBox> | null = null;
   return {
     /** Block geometry's `onObject`. */
-    record(node: ProseMirrorNode, box: ObjectBox): void {
+    record: (node: ProseMirrorNode, box: ObjectBox): void => {
       boxes?.set(node, box);
     },
     /** What `lay` laid out, and the boxes told while it did. */

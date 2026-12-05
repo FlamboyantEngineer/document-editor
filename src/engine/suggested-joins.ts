@@ -8,6 +8,7 @@
 import type { Fragment, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { Mapping } from 'prosemirror-transform';
+import { isMissing } from '../utils/value-guards.js';
 import { isOwnInserted } from './suggested-blocks.js';
 import { breakOf, breakRecord, joinBreak, setBreak } from './suggested-breaks.js';
 import { isContainer } from './suggested-containers.js';
@@ -73,7 +74,7 @@ const takesBreak = (node: ProseMirrorNode | null | undefined): node is ProseMirr
     node?.isTextblock &&
     'suggestionBreak' in node.attrs &&
     !isWholeBlock(node) &&
-    node.attrs.splitPartIndex == null,
+    isMissing(node.attrs.splitPartIndex),
   );
 
 // Whether a block holds a record another writer suggested on it: a block suggested whole, a

@@ -307,7 +307,7 @@ describe('DocumentEditor', () => {
       const [state, setState] = useState(initial);
       useEffect(() => {
         held.current = state;
-      });
+      }, [state]);
       return (
         <>
           <button
@@ -545,7 +545,7 @@ describe('DocumentEditor', () => {
       const [state, setState] = useState(initial);
       useEffect(() => {
         held.current = state;
-      });
+      }, [state]);
       return (
         <DocumentEditor
           state={state}
@@ -577,7 +577,7 @@ describe('DocumentEditor', () => {
       const [state, setState] = useState(initial);
       useEffect(() => {
         held.current = state;
-      });
+      }, [state]);
       return (
         <DocumentEditor
           state={state}
@@ -736,14 +736,16 @@ describe('DocumentEditor', () => {
     const snapshot = handle.current?.exportSnapshotAsync();
     const resolved = vi.fn();
     void settled?.then(resolved);
-    await act(async () => Promise.resolve());
+    await act(() => Promise.resolve());
     expect(drawn()).not.toContain('Later Face');
     expect(screen.queryByText(/shows in a fallback font/u)).not.toBeInTheDocument();
     expect(handle.current?.pagesLayout()?.provisional).toBe(true);
     expect(resolved).not.toHaveBeenCalled();
     const laterResult = await serve(['Later Face'], {});
     const otherResult = await serve([], {});
-    await act(() => laterFiles.resolve(laterResult));
+    await act(async () => {
+      laterFiles.resolve(laterResult);
+    });
     await waitFor(() => expect(drawn()).toContain('Later Face'));
     expect(
       await screen.findByText(/Unavailable Face shows in a fallback font/u),
@@ -754,7 +756,9 @@ describe('DocumentEditor', () => {
     const html = await snapshot;
     expect(html?.match(/--doc-paragraph-font-family: ([^;]+);/u)?.[1]).toBe('"Later Face"');
     expect(html?.includes('@font-face { font-family: "Later Face";')).toBe(true);
-    await act(() => otherFiles.resolve(otherResult));
+    await act(async () => {
+      otherFiles.resolve(otherResult);
+    });
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
     expect(screen.getByText(/Unavailable Face shows in a fallback font/u)).toBeInTheDocument();
     expect(screen.queryByText(/Later Face shows in a fallback font/u)).not.toBeInTheDocument();

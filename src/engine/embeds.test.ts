@@ -323,7 +323,7 @@ describe('embed status and updates', () => {
     const command = applyEmbedUpdate(embedOf(state).pos, {
       snapshot: 'r1',
       label: 'Set 7',
-      content: JSON.parse(JSON.stringify(content)) as StoredContent,
+      content: structuredClone(content),
     });
     expect(command(state)).toBe(false);
   });
@@ -600,8 +600,10 @@ describe('embed pagination', () => {
     const blocks: LayoutBlock[] = [];
     const content = embedOf(state).node;
     const paragraph = defined(state.doc.nodeAt(textPos(state.doc, 'Before') - 1));
-    blocks.push({ node: paragraph, height: 60, marginTop: 0, marginBottom: 0 });
-    blocks.push({ node: content, height: 80, marginTop: 0, marginBottom: 0 });
+    blocks.push(
+      { node: paragraph, height: 60, marginTop: 0, marginBottom: 0 },
+      { node: content, height: 80, marginTop: 0, marginBottom: 0 },
+    );
     const pages = layoutPages(blocks, { pageHeight: 100, rules: LAYOUT_RULES });
     expect(pages.map((page) => page.map((block) => block.node.type.name))).toEqual([
       ['paragraph'],

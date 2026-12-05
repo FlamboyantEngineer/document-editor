@@ -206,7 +206,7 @@ export function holdNodeNumbers(template: TemplateFile) {
       if (key !== footnotes) [footnotes, version] = [key, version + 1];
       measuredNumbering = numbering;
     },
-    numbering(doc: ProseMirrorNode) {
+    numbering: (doc: ProseMirrorNode) => {
       const numbering =
         drawn.get(doc) ?? numbersByNode(doc, template, defaultNumbering === 'page').numbering;
       drawn.set(doc, numbering);

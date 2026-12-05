@@ -94,7 +94,7 @@ function useHeldDuringGesture(
   const latest = useRef(banners);
   useEffect(() => {
     latest.current = banners;
-  });
+  }, [banners]);
   useEffect(() => {
     const element = root.current;
     const owner = element?.ownerDocument.defaultView;

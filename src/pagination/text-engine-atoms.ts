@@ -51,7 +51,7 @@ export function provisionalMath(options: TextEngineOptions) {
   let count = 0;
   let version = 0;
   return {
-    note(node: ProseMirrorNode) {
+    note: (node: ProseMirrorNode) => {
       count += 1;
       waiting.delete(node);
       waiting.add(node);
@@ -176,7 +176,7 @@ export function mathPlaces(
       doc = next;
       if (recorded) keepIn(next);
     },
-    record(node: ProseMirrorNode, at: PlacedMath) {
+    record: (node: ProseMirrorNode, at: PlacedMath) => {
       if (!recorded && doc) keepIn(doc);
       recorded = true;
       const was = placed.get(node);
@@ -196,7 +196,7 @@ export function mathPlaces(
       mathVersion: () => version,
       stats: (): TextEngineStats => ({ ...stats(), smallMath }),
     }),
-    forget() {
+    forget: () => {
       placed = new WeakMap();
       byId.clear();
       live.clear();

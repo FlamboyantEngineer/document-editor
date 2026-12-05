@@ -134,8 +134,10 @@ async function readXmlPart(
   let text: string;
   try {
     text = xmlSource(bytes);
-  } catch (cause) {
-    throw Object.assign(importError('damaged', 'An XML part could not be decoded.'), { cause });
+  } catch (error) {
+    throw Object.assign(importError('damaged', 'An XML part could not be decoded.'), {
+      cause: error,
+    });
   }
   return readXml(text, limits.xmlDepth, namespaces);
 }

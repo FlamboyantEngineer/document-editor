@@ -2,11 +2,12 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { caretPlace, keepCaretInPlace } from './caret.js';
 
 // An editor in a scrolling pane whose caret the test places on screen.
 function mountInPane() {
-  const pane = document.body.appendChild(document.createElement('div'));
+  const pane = appendElement(document.body, 'div');
   pane.style.overflowY = 'auto';
   Object.defineProperty(pane, 'scrollHeight', { value: 2000 });
   Object.defineProperty(pane, 'clientHeight', { value: 500 });

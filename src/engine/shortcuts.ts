@@ -184,7 +184,7 @@ function codeOf(key: string): string | null {
 function typesAltGraph(event: KeyboardEvent): boolean {
   if (event.metaKey) return false;
   if (event.getModifierState('AltGraph')) return true;
-  if (!event.ctrlKey || !event.altKey || [...event.key].length !== 1) return false;
+  if (!event.ctrlKey || !event.altKey || Array.from(event.key).length !== 1) return false;
   // Shift turns a digit into a character of the layout's own (Ctrl+Alt+Shift+1 types `!`).
   if (event.shiftKey && event.code.startsWith('Digit')) return false;
   const base = /^(?:Key|Digit)(.)$/.exec(event.code)?.[1];

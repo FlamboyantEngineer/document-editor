@@ -3,7 +3,7 @@
 // the first problem; a lenient one drops or keeps what it cannot read and lists each problem.
 
 import type { Node as ProseMirrorNode, NodeType, Schema } from 'prosemirror-model';
-import { isBoolean, isString } from '../../utils/value-guards.js';
+import { isBoolean, isMissing, isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { orderDocumentMarks } from '../schema/mark-order.js';
@@ -116,7 +116,7 @@ function readSectionAttrs(stored: Attrs, at: Located): Attrs {
     return null;
   };
   const region = (value: unknown) =>
-    isRecord(value) && (value.content == null || Array.isArray(value.content));
+    isRecord(value) && (isMissing(value.content) || Array.isArray(value.content));
   for (const key of Object.keys(stored))
     if (!SECTION_KEYS.has(key))
       report({ ...at, path: `${at.path}.${key}` }, `unknown setting ${key}`);

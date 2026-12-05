@@ -1,5 +1,6 @@
 import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
+import { appendElement } from '../../test/elements.js';
 import { awaitReady, frameIn, settleEdits } from './layout-triggers.js';
 
 describe('what the layout waits for', () => {
@@ -47,9 +48,9 @@ describe('settling edits', () => {
       vi.spyOn(window.performance, 'now').mockImplementation(() => time);
       try {
         const request = vi.fn();
-        const element = document.body.appendChild(document.createElement('div'));
+        const element = appendElement(document.body, 'div');
         const edits = settleEdits({ element, settle }, request);
-        const dom = document.body.appendChild(document.createElement('div'));
+        const dom = appendElement(document.body, 'div');
         const stop = edits.watch({ dom } as unknown as EditorView);
         dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         edits.request();

@@ -2,7 +2,7 @@
 // footnote references, abbreviations, mentions, signers' names, page fields and variables, each run inside the
 // ranges of the comments that mark it. Suggestions are left out by the writers' rule.
 
-import { isString } from '../../../utils/value-guards.js';
+import { isMissing, isString } from '../../../utils/value-guards.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
@@ -132,7 +132,7 @@ function footnoteRun(node: StoredNode, writing: Writing): string {
 function signatureRun(node: StoredNode, writing: Writing): string {
   const name = text(node.attrs?.label).trim();
   const line = run(name || '\u00a0'.repeat(24), '<w:u w:val="single"/>');
-  if (node.attrs?.vector == null) return line;
+  if (isMissing(node.attrs?.vector)) return line;
   const drawing = signaturePictureRun(node.attrs.vector, name, writing);
   if (drawing) return `${drawing}<w:r><w:br/></w:r>${line}`;
   writing.leftOut({ type: 'signature', reason: 'image-unavailable' });

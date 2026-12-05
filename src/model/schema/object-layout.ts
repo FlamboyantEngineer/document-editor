@@ -2,6 +2,7 @@
 // page width, and the column widths an aligned table renders at.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isMissing } from '../../utils/value-guards.js';
 import {
   TABLE_BORDER_1PX_CLASS,
   TABLE_BORDER_HORIZONTAL_CLASS,
@@ -31,7 +32,7 @@ export function objectLayoutStyle(value: unknown): { marginLeft?: string; margin
 
 export function objectLayoutCss(value: unknown): string {
   const style = objectLayoutStyle(value);
-  return style.marginLeft == null
+  return isMissing(style.marginLeft)
     ? ''
     : `margin-left:${style.marginLeft};margin-right:${style.marginRight}`;
 }

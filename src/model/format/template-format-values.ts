@@ -14,7 +14,7 @@ const PAGE_LENGTH = /^\d+(?:\.\d+)?(?:px|pt|mm|cm|in)$/;
 const SIZE = /^\d+(?:\.\d+)?(?:px|pt|mm|cm|in|em|rem|%)$/;
 // One to six levels, each a counter character and the separators after it.
 const NUMBERING_FORMAT = /^(?:[1aAiI][.\-:_/ )]*){0,6}$/;
-const BULLET_KEYWORDS: readonly string[] = ['disc', 'circle', 'square', 'none'];
+const BULLET_KEYWORDS: ReadonlySet<string> = new Set(['disc', 'circle', 'square', 'none']);
 const BULLET_MAX_LENGTH = 8;
 /** Control characters, line and paragraph separators, and bidi and zero-width formatting. */
 export const NAME_DISALLOWED =
@@ -46,7 +46,7 @@ export function isNumberingFormat(value: unknown): boolean {
 
 /** Whether a bullet is a marker keyword (`BulletKeyword`) rather than the text it shows. */
 export function isBulletKeyword(value: unknown): boolean {
-  return isString(value) && BULLET_KEYWORDS.includes(value);
+  return isString(value) && BULLET_KEYWORDS.has(value);
 }
 
 /** Whether a value is a bullet: a marker keyword, or up to 8 characters of plain text. */
@@ -55,7 +55,7 @@ export function isTemplateBullet(value: unknown): boolean {
   return (
     isString(value) &&
     value.trim() !== '' &&
-    [...value].length <= BULLET_MAX_LENGTH &&
+    Array.from(value).length <= BULLET_MAX_LENGTH &&
     !NAME_DISALLOWED.test(value)
   );
 }

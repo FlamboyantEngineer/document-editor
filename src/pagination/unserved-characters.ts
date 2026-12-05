@@ -80,7 +80,7 @@ export function createUnservedReport(fonts: FontsAdapter | undefined): UnservedR
     const characters = String.fromCodePoint(...codes);
     const report: UnservedCharacters = {
       characters,
-      scripts: [...new Set([...characters].map(scriptOf))],
+      scripts: [...new Set(Array.from(characters).map(scriptOf))],
     };
     try {
       fonts?.unserved?.(report);

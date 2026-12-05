@@ -125,7 +125,7 @@ export function useDocumentExports(
   const started = useRef(new Map<RunKey, AbortController>());
   useEffect(() => {
     sources.current = { props, view, progress };
-  });
+  }, [props, view, progress]);
   useEffect(() => {
     const active = started.current;
     return () => {
@@ -191,7 +191,7 @@ export function usePrintShortcut(
   const given = useRef(labels);
   useEffect(() => {
     given.current = labels;
-  });
+  }, [labels]);
   useEffect(() => {
     const element = root.current;
     if (!element || !print) return undefined;

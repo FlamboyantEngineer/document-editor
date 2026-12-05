@@ -13,7 +13,7 @@ import { getComposedActiveElement } from '../../utils/composed-focus.js';
  */
 export function useCommentMentions(
   identity: IdentityAdapter,
-  mentions?: MentionsAdapter | undefined,
+  mentions?: MentionsAdapter,
 ): CommentMentions {
   return useMemo(() => {
     if (!mentions) {

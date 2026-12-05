@@ -144,7 +144,7 @@ export function useViewportFrames(view: EditorView | null, measure: () => void) 
   const latest = useRef(measure);
   useEffect(() => {
     latest.current = measure;
-  });
+  }, [measure]);
   useEffect(() => {
     const owner = view?.dom.ownerDocument.defaultView;
     if (!view || !owner) return undefined;

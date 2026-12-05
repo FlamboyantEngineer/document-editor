@@ -80,7 +80,7 @@ function useMovingEditor() {
           current.tr.setSelection(TextSelection.create(current.doc, startOf(current, text) + 1)),
         ),
       );
-  });
+  }, []);
   return { state, setState };
 }
 
@@ -288,7 +288,11 @@ describe('the editor state for a host component', () => {
     function HostControl() {
       const [property, show] = useState<'layout' | 'mode'>('layout');
       const value = useDocumentEditorState((editor) => editor[property]);
-      return <button onClick={() => show('mode')}>{value}</button>;
+      return (
+        <button type="button" onClick={() => show('mode')}>
+          {value}
+        </button>
+      );
     }
     render(
       <DocumentEditor state={initial()} onStateChange={() => {}} template={TEMPLATE} layout="web">
@@ -306,7 +310,11 @@ describe('the editor state for a host component', () => {
     function Toggle() {
       const [open, setOpen] = useState(true);
       const value = useDocumentEditorState(open ? bold : closed);
-      return <button onClick={() => setOpen(!open)}>{value}</button>;
+      return (
+        <button type="button" onClick={() => setOpen(!open)}>
+          {value}
+        </button>
+      );
     }
     function Bold() {
       return <output aria-label="Bold">{useDocumentEditorState(bold)}</output>;

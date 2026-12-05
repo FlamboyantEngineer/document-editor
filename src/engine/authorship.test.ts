@@ -76,10 +76,13 @@ const suggested = (author: string) =>
     documentSchema.mark('insertion', { dataId: `s-${author}`, dataAuthor: author }),
   ]);
 
+// Writers' counts in one order, by writer.
+const byWriter = ([a]: [string, number], [b]: [string, number]) => a.localeCompare(b);
+
 const counted = (node: Node) => ({
   characters: documentAuthors(node)
     .map(({ id, characters }) => [id, characters] as [string, number])
-    .sort(),
+    .sort(byWriter),
   unknown: hasUnattributedText(node),
 });
 
@@ -98,7 +101,7 @@ const whole = (node: Node) => {
     });
     return false;
   });
-  return { characters: [...characters].sort(), unknown };
+  return { characters: [...characters].sort(byWriter), unknown };
 };
 
 const total = (each: readonly { characters: number }[]) =>

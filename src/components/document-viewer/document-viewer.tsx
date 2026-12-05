@@ -264,7 +264,7 @@ function useAddressClicks(content: RefObject<HTMLElement | null>, links: LinkAda
   const latest = useRef(links);
   useEffect(() => {
     latest.current = links;
-  });
+  }, [links]);
   useEffect(() => {
     const element = content.current;
     if (!element) return undefined;

@@ -99,8 +99,8 @@ export function useFigureUpload(
       let result: Awaited<ReturnType<AssetAdapter['upload']>>;
       try {
         result = await assets.upload(file, controller.signal, options);
-      } catch (reason) {
-        failed(reason);
+      } catch (error) {
+        failed(error);
         return;
       }
       if (controller.signal.aborted) return;
@@ -245,8 +245,8 @@ export async function editHostedDiagram(
   let result: Awaited<ReturnType<DiagramAdapter['edit']>>;
   try {
     result = await diagrams.edit(current, signal, { onSave: save });
-  } catch (reason) {
-    failed(reason);
+  } catch (error) {
+    failed(error);
     return;
   }
   if (signal.aborted) return;

@@ -46,7 +46,7 @@ function createShownStore<T>(first: T): OwnedShownStore<T> {
       drawing = value;
       if (value === current) return;
       current = value;
-      for (const listener of [...listeners]) listener();
+      for (const listener of Array.from(listeners)) listener();
     },
     subscribe(listener) {
       listeners.add(listener);

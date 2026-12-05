@@ -247,8 +247,7 @@ function Lab() {
 
 const container = document.querySelector('#lab-editor');
 if (container) {
-  void saveHistory().then(() => {
-    createRoot(container).render(<Lab />);
-    markReadyWhenSettled();
-  });
+  await saveHistory();
+  createRoot(container).render(<Lab />);
+  markReadyWhenSettled();
 }

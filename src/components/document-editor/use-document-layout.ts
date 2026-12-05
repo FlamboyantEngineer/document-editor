@@ -71,7 +71,7 @@ function useRegionsEditable(
   const latest = useRef(onStateChange);
   useEffect(() => {
     latest.current = onStateChange;
-  });
+  }, [onStateChange]);
   useEffect(() => {
     latest.current((state) =>
       state.apply(state.tr.setMeta(documentSectionsKey, true).setMeta('addToHistory', false)),
@@ -88,7 +88,7 @@ function useLayoutDebug(
   const latest = useRef(onStateChange);
   useEffect(() => {
     latest.current = onStateChange;
-  });
+  }, [onStateChange]);
   const shown = `${String(debug?.pages ?? false)} ${String(debug?.blocks ?? false)}`;
   useEffect(() => {
     latest.current((state) => state.apply(state.tr.setMeta(pageDebugKey, true)));
@@ -230,7 +230,7 @@ function useLayoutPlugins(options: DocumentLayoutOptions, own: RefObject<readonl
   const latestTemplate = useRef(options.template);
   useEffect(() => {
     latestTemplate.current = options.template;
-  });
+  }, [options]);
   useEffect(() => {
     const layoutPlugins = own.current;
     if (layoutPlugins.every((plugin) => plugins.includes(plugin))) return;
@@ -262,7 +262,7 @@ export function useDocumentLayout(
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
-  });
+  }, [options]);
   const refresh = useRef<(() => void) | null>(null);
   const redraw = useRef<Redraw | null>(null);
   const ownPlugins = useRef<readonly Plugin[]>([]);

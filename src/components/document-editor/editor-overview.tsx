@@ -143,7 +143,7 @@ export function useDocumentOverview(
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
-  });
+  }, [options]);
   const shown = options !== null;
   const unread = options?.unread;
   useEffect(() => {

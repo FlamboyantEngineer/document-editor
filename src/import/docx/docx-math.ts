@@ -85,7 +85,7 @@ function runLatex(run: XmlElement): string {
   const rPr = childElement(run, 'm:rPr');
   if (childElement(rPr, 'm:nor')) return `\\text{${textMode(text)}}`;
   const latex = join(
-    [...text].map((character) => {
+    Array.from(text).map((character) => {
       const plain = plainLetter(character);
       return MATH_SYMBOLS[plain] ?? ESCAPES[plain] ?? (/\s/.test(plain) ? '' : plain);
     }),
@@ -212,7 +212,7 @@ const STRUCTURES: Readonly<Record<string, (element: XmlElement) => string>> = {
   'm:eqArr': (element) =>
     environment(
       'aligned',
-      childElements(element, 'm:e').map((line) => content(line).replaceAll('\\&', '&')),
+      childElements(element, 'm:e').map((line) => content(line).replaceAll(String.raw`\&`, '&')),
     ),
   'm:func': func,
   'm:box': (element) => argument(element, 'm:e'),

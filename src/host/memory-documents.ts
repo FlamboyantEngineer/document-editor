@@ -67,7 +67,7 @@ function listeners<T>() {
       };
     },
     call: (id: string, value: T) => {
-      for (const listener of [...(byId.get(id) ?? [])]) listener(value);
+      for (const listener of Array.from(byId.get(id) ?? [])) listener(value);
     },
   };
 }

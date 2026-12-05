@@ -45,8 +45,7 @@ const tokens = (element: Element | null, kind: string) =>
   );
 
 // The text of the ranges painted with a kind's highlight, in the order they were painted.
-const painted = (kind: string) =>
-  [...(highlights.get(codeHighlightName(kind)) ?? [])].map((range) => String(range));
+const painted = (kind: string) => [...(highlights.get(codeHighlightName(kind)) ?? [])].map(String);
 
 describe('code highlighting', () => {
   it('DOCE-OBJECTS-3.3 splits code into its tokens by language, and plain text into none', () => {

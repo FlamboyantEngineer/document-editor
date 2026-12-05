@@ -3,6 +3,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
+import { appendElement } from '../../test/elements.js';
 import { baseEngine, engineHeld } from '../../test/engine-plugin.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
@@ -60,7 +61,7 @@ function stateOf(content: StoredNode[], plugins: Plugin[]): EditorState {
 // A view drawn at `zoom` on screen, every element drawn 100 by 20 screen pixels whatever the
 // engine laid it out at, so only the engine's numbers can give the sizes the tests expect.
 function zoomedView(content: StoredNode[], plugins: Plugin[], zoom = 2): EditorView {
-  const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+  const view = new EditorView(appendElement(document.body, 'div'), {
     state: stateOf(content, [engineHeld(engine), ...plugins]),
   });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
