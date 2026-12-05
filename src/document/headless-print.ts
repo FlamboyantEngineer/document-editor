@@ -16,7 +16,7 @@ export interface HeadlessPdfOptions {
 
 /** A page of a headless browser, such as a Playwright or Puppeteer page. */
 export interface HeadlessPage {
-  setContent(html: string, options: { waitUntil: 'load' }): Promise<unknown>;
+  setContent(html: string, options: { waitUntil: 'load' }): Promise<void>;
   /** Runs a function in the page and resolves with what it resolves with. */
   evaluate<T>(run: () => Promise<T>): Promise<T>;
   pdf(options: HeadlessPdfOptions): Promise<Uint8Array>;

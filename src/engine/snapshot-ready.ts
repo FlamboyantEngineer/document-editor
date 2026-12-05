@@ -8,10 +8,13 @@ import { captureDocumentSnapshot, type SnapshotOptions } from './snapshot.js';
 /** The address a printed image loads from, given the one the pages show; null keeps it. */
 export type ResolveImageAsync = (src: string) => Promise<string | null> | string | null;
 
+/** Whether an editor's pages are being laid out, are settled, or failed to settle. */
+export type LayoutState = 'pending' | 'settled' | 'failed';
+
 /** What a snapshot made once the pages are ready holds, and what it waits for. */
 export interface ReadySnapshotOptions extends Omit<SnapshotOptions, 'resolveImage'> {
   /** Resolves once the pages are laid out with no layout due (the handle's `whenSettled`). */
-  readonly whenSettled: () => Promise<unknown>;
+  readonly whenSettled: () => Promise<LayoutState>;
   /** The address each image prints from; it may answer later. */
   readonly resolveImage?: ResolveImageAsync | undefined;
 }

@@ -22,8 +22,8 @@ function History({
   onRestore,
 }: {
   onCompare?: (keys: [Key, Key]) => void;
-  onRename?: (key: Key, label: string) => unknown;
-  onRestore?: (key: Key) => unknown;
+  onRename?: (key: Key, label: string) => void | Promise<void>;
+  onRestore?: (key: Key) => void | Promise<void>;
 }) {
   const [selected, setSelected] = useState<Set<Key>>(new Set());
   return (

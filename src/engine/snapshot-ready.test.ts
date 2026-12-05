@@ -35,6 +35,7 @@ describe('documentSnapshotWhenReady', () => {
       whenSettled: async () => {
         steps.push('settled');
         await Promise.resolve();
+        return 'settled';
       },
     });
     steps.push('snapshot');
@@ -59,7 +60,7 @@ describe('documentSnapshotWhenReady', () => {
     const asked: string[] = [];
     const html = await documentSnapshotWhenReady(view, {
       template: BASE_TEMPLATE,
-      whenSettled: () => Promise.resolve(),
+      whenSettled: () => Promise.resolve('settled'),
       resolveImage: async (src) => {
         asked.push(src);
         await Promise.resolve();
@@ -82,7 +83,7 @@ describe('documentSnapshotWhenReady', () => {
     const asked: string[] = [];
     const snapshot = documentSnapshotWhenReady(view, {
       template: BASE_TEMPLATE,
-      whenSettled: () => Promise.resolve(),
+      whenSettled: () => Promise.resolve('settled'),
       resolveImage(src) {
         asked.push(src);
         if (src !== 'a.png') return null;
@@ -110,7 +111,7 @@ describe('documentSnapshotWhenReady', () => {
     const resolved = deferred<string>();
     const snapshot = documentSnapshotWhenReady(view, {
       template: BASE_TEMPLATE,
-      whenSettled: () => Promise.resolve(),
+      whenSettled: () => Promise.resolve('settled'),
       resolveImage() {
         started.resolve();
         return resolved.promise;

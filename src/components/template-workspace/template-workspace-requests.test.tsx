@@ -23,24 +23,22 @@ const REPORT: TemplateFile = { formatVersion: 1, id: 'report', name: 'Report' };
 const LETTER: TemplateFile = { formatVersion: 1, id: 'letter', name: 'Letter' };
 const MEMO: TemplateFile = { formatVersion: 1, id: 'memo', name: 'Memo' };
 
-type Store = ReturnType<typeof storeOf>;
-type Method = 'save' | 'load' | 'versions';
-
-// Holds back the store's answers to one method until the test lets each go, in any order.
-function holdBack(store: Store, method: Method) {
-  const held: { args: unknown[]; release: () => Promise<void> }[] = [];
-  const original = store[method]?.bind(store) as
-    ((...args: unknown[]) => Promise<unknown>) | undefined;
-  if (!original) throw new Error(`No ${method} method to hold.`);
-  const holding = (...args: unknown[]) =>
-    new Promise((resolve) => {
-      held.push({ args, release: () => original(...args).then(resolve) });
-    });
-  Object.assign(store, { [method]: holding });
+// Holds back a store method's answers until the test lets each go, in any order.
+function holdBack<A extends unknown[], R>(
+  original: (...args: A) => Promise<R>,
+  install: (call: (...args: A) => Promise<R>) => void,
+) {
+  const held: { args: A; release: () => Promise<void> }[] = [];
+  install(
+    (...args) =>
+      new Promise<R>((resolve) => {
+        held.push({ args, release: () => original(...args).then(resolve) });
+      }),
+  );
   return {
     held,
     /** Stops holding answers back; those held stay held. */
-    stop: () => Object.assign(store, { [method]: original }),
+    stop: () => install(original),
   };
 }
 
@@ -70,7 +68,9 @@ describe('TemplateWorkspace requests', () => {
       const store = storeOf(REPORT);
       render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
       await rename(user, 'First');
-      const saves = holdBack(store, 'save');
+      const saves = holdBack(store.save.bind(store), (call) => {
+        store.save = call;
+      });
       await user.click(saveButton());
       await waitFor(() => expect(saves.held).toHaveLength(1), LOADED);
       await rename(user, 'Second');
@@ -103,7 +103,9 @@ describe('TemplateWorkspace requests', () => {
       const store = storeOf(REPORT, LETTER);
       render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
       await rename(user, 'Annual report');
-      const saves = holdBack(store, 'save');
+      const saves = holdBack(store.save.bind(store), (call) => {
+        store.save = call;
+      });
       await user.click(saveButton());
       await waitFor(() => expect(saves.held).toHaveLength(1), LOADED);
       await openFromDialog(user, /Letter/);
@@ -265,7 +267,9 @@ describe('TemplateWorkspace requests', () => {
       await waitFor(() => expect(root()).not.toHaveAttribute('data-loading'), LOADED);
       const history = await showHistory(user);
       const rows = await within(history).findAllByRole('row', {}, LOADED);
-      const loads = holdBack(store, 'load');
+      const loads = holdBack(store.load.bind(store), (call) => {
+        store.load = call;
+      });
       await versionAction(user, expectPresent(rows[1]), 'View version');
       await waitFor(() => expect(loads.held).toHaveLength(1), LOADED);
       // Back to the template before the version arrives: the current version is viewed.
@@ -291,7 +295,9 @@ describe('TemplateWorkspace requests', () => {
       };
       const { rerender } = render(<TemplateWorkspace {...props} templateId="report" />);
       await screen.findByText('Report preview', {}, LOADED);
-      const loads = holdBack(store, 'load');
+      const loads = holdBack(store.load.bind(store), (call) => {
+        store.load = call;
+      });
       rerender(<TemplateWorkspace {...props} templateId="letter" />);
       await waitFor(() => expect(loads.held[0]?.args[0]).toBe('letter'));
       rerender(<TemplateWorkspace {...props} templateId="memo" />);
@@ -332,7 +338,14 @@ describe('TemplateWorkspace requests', () => {
               })
             : read(id, options);
       }
-      const requests = holdBack(store, phase === 'lookup' ? 'versions' : 'load');
+      const requests =
+        phase === 'lookup'
+          ? holdBack(expectPresent(store.versions).bind(store), (call) => {
+              store.versions = call;
+            })
+          : holdBack(store.load.bind(store), (call) => {
+              store.load = call;
+            });
       rerender(<TemplateWorkspace {...props} revision="rev-1" />);
       await waitFor(() => expect(requests.held).toHaveLength(1));
 

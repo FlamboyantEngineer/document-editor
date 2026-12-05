@@ -29,8 +29,8 @@ interface RevisionListProps {
   onCompare?: ((keys: [Key, Key]) => void) | undefined;
   /** Offers to view a version from its row's actions. */
   onView?: ((key: Key) => void) | undefined;
-  onRestore?: ((key: Key) => unknown) | undefined;
-  onRename?: ((key: Key, label: string) => unknown) | undefined;
+  onRestore?: ((key: Key) => void | Promise<void>) | undefined;
+  onRename?: ((key: Key, label: string) => void | Promise<void>) | undefined;
   /** The host's own entries in a version's row actions, after the editor's. */
   rowActions?: ((key: Key) => readonly MenuEntry[]) | undefined;
   showFilters?: boolean | undefined;
