@@ -1,4 +1,5 @@
-import { isNumber, isString } from '../../utils/value-guards.js';
+import type { Mark, Node } from 'prosemirror-model';
+import { isBoolean, isNumber, isString } from '../../utils/value-guards.js';
 // The DOM attribute names document nodes and marks share, and the helpers that read and write
 // them. Server-safe: these helpers read only the elements they are given.
 
@@ -54,7 +55,7 @@ const LINK_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 't
  * address. Control characters are removed first, since a browser ignores them when it reads the
  * scheme, so they cannot hide one.
  */
-export function safeHref(value: unknown): string | null {
+export function safeHref(value: string | null | undefined): string | null {
   if (!isString(value)) return null;
   const address = value.replaceAll(/\p{Cc}/gu, '').trim();
   const scheme = /^([a-z][\d+.a-z-]*):/i.exec(address)?.[1];
@@ -67,14 +68,15 @@ export function readContributorAuthorAttr(dom: Element): string | null {
   return dom.getAttribute(DATA_CONTRIBUTOR_ATTR) || null;
 }
 
-/** Writes who wrote an element and the assistant session that did, when known. */
+/** Writes who wrote a node or mark and the assistant session that did, when its attributes say. */
 export function appendContributorAttrs(
   attrs: DomAttributes,
-  authorId: unknown,
-  aiSessionId: unknown = null,
+  { attrs: { dataAuthor, dataAiSession } }: Node | Mark,
 ): DomAttributes {
-  if (authorId) attrs[DATA_CONTRIBUTOR_ATTR] = String(authorId);
-  if (aiSessionId) attrs[DATA_AI_SESSION_ATTR] = String(aiSessionId);
+  const authorId: unknown = dataAuthor;
+  const aiSessionId: unknown = dataAiSession;
+  if (isString(authorId) && authorId) attrs[DATA_CONTRIBUTOR_ATTR] = authorId;
+  if (isString(aiSessionId) && aiSessionId) attrs[DATA_AI_SESSION_ATTR] = aiSessionId;
   return attrs;
 }
 
@@ -87,12 +89,10 @@ export function parsePageRegionEditable(dom: Element): boolean | null {
   return null;
 }
 
-/** Writes whether a page region is editable, when it says. */
-export function appendPageRegionEditableAttrs(
-  attrs: DomAttributes,
-  editable: unknown,
-): DomAttributes {
-  if (editable === true || editable === false) {
+/** Writes whether a page region node is editable, when it says. */
+export function appendPageRegionEditableAttrs(attrs: DomAttributes, node: Node): DomAttributes {
+  const editable: unknown = node.attrs.editable;
+  if (isBoolean(editable)) {
     attrs['data-page-region-editable'] = String(editable);
     attrs.contenteditable = String(editable);
   }

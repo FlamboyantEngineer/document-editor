@@ -211,7 +211,7 @@ function writeElementAttrs(node: ProseMirrorNode, attrs: DomAttributes): DomAttr
   if (node.type.name === 'paragraph' && normalizeParagraphLevel(paragraphLevel) > 1) {
     attrs[PARAGRAPH_LEVEL_ATTR] = String(normalizeParagraphLevel(paragraphLevel));
   }
-  appendContributorAttrs(attrs, node.attrs.dataAuthor, node.attrs.dataAiSession);
+  appendContributorAttrs(attrs, node);
   if (Number.isInteger(splitPartIndex)) attrs[SPLIT_PART_INDEX_ATTR] = String(splitPartIndex);
   if (node.attrs.orphanedListContinuation) attrs[ORPHANED_LIST_CONTINUATION_ATTR] = 'true';
   if (node.attrs.continuationPlaceholder) attrs[CONTINUATION_PLACEHOLDER_ATTR] = 'true';

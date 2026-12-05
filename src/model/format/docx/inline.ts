@@ -3,8 +3,8 @@
 // ranges of the comments that mark it. Suggestions are left out by the writers' rule.
 
 import { isMissing, isString } from '../../../utils/value-guards.js';
-import { signatureVectorOf } from '../../signature-vector.js';
 import { safeHref } from '../../schema/dom-attributes.js';
+import { signatureVectorOf } from '../../signature-vector.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
 import { variableValue } from '../writer-values.js';
@@ -85,7 +85,8 @@ function textRun(node: StoredNode, writing: Writing): string {
     const shown = run(value, markProperties(marks, writing, link ? 'Hyperlink' : '') + direction);
     return `<w:hyperlink w:anchor="${escapeXml(bookmarkName(target))}">${shown}</w:hyperlink>`;
   }
-  const href = safeHref(link?.attrs?.href);
+  const stored = link?.attrs?.href;
+  const href = safeHref(isString(stored) ? stored : null);
   if (href === null) return run(value, markProperties(marks, writing) + direction);
   writing.links.push(href);
   const shown = run(value, markProperties(marks, writing, 'Hyperlink') + direction);

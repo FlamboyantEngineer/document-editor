@@ -25,7 +25,8 @@ export const bookmarkName = (id: string): string =>
 
 /** The element id a link points at in the document: its `#id`; null for any other address. */
 export function linkTarget(mark: StoredMark | undefined): string | null {
-  const href = safeHref(mark?.attrs?.href);
+  const stored = mark?.attrs?.href;
+  const href = safeHref(isString(stored) ? stored : null);
   return href?.startsWith('#') && href.length > 1 ? href.slice(1) : null;
 }
 

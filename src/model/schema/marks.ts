@@ -7,6 +7,7 @@ import type {
 } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Mark, MarkSpec } from 'prosemirror-model';
 import { marks as basicMarks } from 'prosemirror-schema-basic';
+import { isString } from '../../utils/value-guards.js';
 import {
   appendContributorAttrs,
   DATA_AI_SESSION_ATTR,
@@ -44,7 +45,7 @@ function readAuthorAttrs(dom: HTMLElement) {
 
 function writeAuthorAttrs(mark: Mark, attrs: DomAttributes): DomAttributes {
   if (mark.attrs.dataId) attrs[DATA_ID_ATTR] = String(mark.attrs.dataId);
-  return appendContributorAttrs(attrs, mark.attrs.dataAuthor, mark.attrs.dataAiSession);
+  return appendContributorAttrs(attrs, mark);
 }
 
 function link(options: ResolvedSchemaOptions): MarkSpec {
@@ -69,7 +70,8 @@ function link(options: ResolvedSchemaOptions): MarkSpec {
     ],
     toDOM(mark: Mark) {
       // A link stored or synced with another address stays a link, but leads nowhere.
-      const href = safeHref(mark.attrs.href);
+      const stored: unknown = mark.attrs.href;
+      const href = safeHref(isString(stored) ? stored : null);
       const attrs: DomAttributes = href === null ? {} : { href };
       if (mark.attrs.target === '_blank') {
         attrs.target = '_blank';
@@ -105,11 +107,7 @@ const contributor: MarkSpec = {
       }),
     },
   ],
-  toDOM: (mark: Mark) => [
-    'span',
-    appendContributorAttrs({}, mark.attrs.dataAuthor, mark.attrs.dataAiSession),
-    0,
-  ],
+  toDOM: (mark: Mark) => ['span', appendContributorAttrs({}, mark), 0],
 };
 
 const strike: MarkSpec = {

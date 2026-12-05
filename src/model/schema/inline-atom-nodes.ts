@@ -3,6 +3,7 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+import { isFields } from '../../utils/value-guards.js';
 import { abbreviationDisplayText, abbreviationTargetId, abbreviationTooltip } from '../glossary.js';
 import {
   normalizeSignatureVector,
@@ -11,7 +12,6 @@ import {
 } from '../signature-vector.js';
 import type { DomAttributes } from './dom-attributes.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
-import { isFields } from '../../utils/value-guards.js';
 import {
   type DocumentSchemaOptions,
   type ResolvedSchemaOptions,
