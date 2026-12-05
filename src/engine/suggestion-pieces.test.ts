@@ -1,24 +1,10 @@
-import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { type Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
-import type * as SuggestedFormatting from './suggested-formatting.js';
 import { listSuggestions } from './suggestion-decisions.js';
-
-// Counts the nodes whose own parts are read: each is asked for its suggested formatting once.
-const read = vi.hoisted(() => ({ nodes: 0 }));
-vi.mock('./suggested-formatting.js', async (importOriginal) => {
-  const original = await importOriginal<typeof SuggestedFormatting>();
-  return {
-    ...original,
-    formatPartsOf: (...args: Parameters<typeof original.formatPartsOf>) => {
-      read.nodes += 1;
-      return original.formatPartsOf(...args);
-    },
-  };
-});
 
 const { marks } = documentSchema;
 
@@ -68,11 +54,21 @@ describe('suggestion parts kept by node', () => {
       ]),
     });
     listSuggestions(state.doc);
-    read.nodes = 0;
     state = state.apply(state.tr.insertText('x', 100));
+    // The nodes whose parts are read: each is kept by node once read.
+    const kept = vi.spyOn(WeakMap.prototype, 'set');
     const suggestions = listSuggestions(state.doc);
+    const read = new Set(
+      kept.mock.calls.flatMap(([node]) =>
+        node instanceof ProseMirrorNode && node !== state.doc ? [node] : [],
+      ),
+    );
+    kept.mockRestore();
     // The changed paragraph and its one text node, not the document's 800.
-    expect(read.nodes).toBe(2);
+    expect([...read].map((node) => [node.type.name, node.textContent])).toEqual([
+      ['text', 'Bloxck 7'],
+      ['paragraph', 'Bloxck 7'],
+    ]);
     expect(suggestions.map(({ id, author }) => [id, author])).toEqual([
       ['a', 'Ada'],
       ['c', 'Alan'],
