@@ -78,7 +78,7 @@ function randomChange(state: EditorState, next: (below: number) => number): Tran
   return tr;
 }
 
-const walked = (node: unknown) =>
+const walked = <V>(node: V) =>
   node instanceof Node && (node.type.name === 'doc' || node.type.name === 'page_section');
 
 afterEach(() => {
