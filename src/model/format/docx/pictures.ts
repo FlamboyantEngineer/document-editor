@@ -7,7 +7,7 @@
 import { isString } from '../../../utils/value-guards.js';
 import { SIGNATURE_DRAWING } from '../../pagination/signature-size.js';
 import { type ImageSize, imageSizeOf, wholeSize } from '../../schema/image-size.js';
-import { signatureSvgMarkup } from '../../signature-vector.js';
+import { type SignatureVector, signatureSvgMarkup } from '../../signature-vector.js';
 import type { StoredNode } from '../document-format.js';
 import { assetAddress } from '../writer-values.js';
 import { escapeXml } from './word-xml.js';
@@ -192,8 +192,12 @@ function embeddedRun(
  * (`SIGNATURE_DRAWING`): the host draws them from their SVG, handed it as a `data:` address
  * (`DocxOptions.images`). Null when the host draws none.
  */
-export function signaturePictureRun(vector: unknown, alt: string, writing: Writing): string | null {
-  const svg = signatureSvgMarkup(vector, alt);
+export function signaturePictureRun(
+  vector: SignatureVector | null,
+  alt: string,
+  writing: Writing,
+): string | null {
+  const svg = vector && signatureSvgMarkup(vector, alt);
   const file = svg && mediaFile(writing.pictures, `data:image/svg+xml,${encodeURIComponent(svg)}`);
   const natural = file ? file.natural : null;
   if (!file || !natural) return null;

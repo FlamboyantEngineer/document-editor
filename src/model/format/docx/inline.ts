@@ -3,6 +3,7 @@
 // ranges of the comments that mark it. Suggestions are left out by the writers' rule.
 
 import { isMissing, isString } from '../../../utils/value-guards.js';
+import { signatureVectorOf } from '../../signature-vector.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
@@ -133,7 +134,7 @@ function signatureRun(node: StoredNode, writing: Writing): string {
   const name = text(node.attrs?.label).trim();
   const line = run(name || '\u00a0'.repeat(24), '<w:u w:val="single"/>');
   if (isMissing(node.attrs?.vector)) return line;
-  const drawing = signaturePictureRun(node.attrs.vector, name, writing);
+  const drawing = signaturePictureRun(signatureVectorOf(node), name, writing);
   if (drawing) return `${drawing}<w:r><w:br/></w:r>${line}`;
   writing.leftOut({ type: 'signature', reason: 'image-unavailable' });
   return line;

@@ -24,7 +24,7 @@ export const isObject = (value: unknown): value is object =>
  * that knows what it holds.
  */
 // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- the decoding boundary: a field's type is unknown until the reader that owns it decodes it.
-type Fields = { readonly [field: string]: unknown };
+export type Fields = { readonly [field: string]: unknown };
 
 /** Whether a value is an object with fields: not null, not an array. */
 export const isFields = (value: unknown): value is Fields =>

@@ -2,6 +2,8 @@
 // path definitions. Raw SVG markup is never stored, so a signature cannot carry script, links or
 // styling; parsing reads geometry only and fails closed on anything else. Server-safe.
 
+import { type Fields, isFields } from '../utils/value-guards.js';
+
 /** One stroke or filled region; paint resolves to `currentColor` when rendered. */
 export interface SignaturePath {
   d: string;
@@ -43,12 +45,11 @@ type Failure = { ok: false; reason: string };
 
 const fail = (reason: string): Failure => ({ ok: false, reason });
 
+const isFailure = <V>(value: V | Failure): value is Failure =>
+  typeof value === 'object' && value !== null && 'ok' in value;
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** Whether a value is path data: non-empty, within bounds, starting with a moveto. */
@@ -63,7 +64,7 @@ export function validateSignaturePathData(value: unknown): value is string {
   );
 }
 
-function readMatrix(value: unknown): SignatureMatrix | null {
+function readMatrix({ transform: value }: Fields): SignatureMatrix | null {
   if (!Array.isArray(value) || value.length !== 6) return null;
   return value.every(isFiniteNumber) ? (value as SignatureMatrix) : null;
 }
@@ -72,8 +73,8 @@ function isIdentity([a, b, c, d, e, f]: SignatureMatrix): boolean {
   return a === 1 && b === 0 && c === 0 && d === 1 && e === 0 && f === 0;
 }
 
-function readViewBox(value: unknown): SignatureVector['viewBox'] | Failure {
-  if (!isObject(value)) return fail('Signature vector requires a viewBox.');
+function readViewBox({ viewBox: value }: Fields): SignatureVector['viewBox'] | Failure {
+  if (!isFields(value)) return fail('Signature vector requires a viewBox.');
   const { width, height } = value;
   if (!isFiniteNumber(width) || !isFiniteNumber(height) || width <= 0 || height <= 0) {
     return fail('Signature viewBox width and height must be positive numbers.');
@@ -85,7 +86,7 @@ function readViewBox(value: unknown): SignatureVector['viewBox'] | Failure {
   return { width, height };
 }
 
-function readStrokeWidth(value: unknown): number | null | Failure {
+function readStrokeWidth({ strokeWidth: value }: Fields): number | null | Failure {
   if (value === undefined || value === null) return null;
   if (!isFiniteNumber(value) || value <= 0 || value > SIGNATURE_VECTOR_LIMITS.maxStrokeWidth) {
     return fail('Signature stroke width must be a positive number within bounds.');
@@ -93,16 +94,15 @@ function readStrokeWidth(value: unknown): number | null | Failure {
   return value;
 }
 
-function readPath(entry: unknown): SignaturePath | Failure {
-  if (!isObject(entry)) return fail('Each signature path must be an object.');
+function readPath(entry: Fields): SignaturePath | Failure {
   if (!validateSignaturePathData(entry.d)) {
     return fail('Signature path data contains characters outside the allowed SVG path grammar.');
   }
-  const strokeWidth = readStrokeWidth(entry.strokeWidth);
-  if (isObject(strokeWidth)) return strokeWidth;
+  const strokeWidth = readStrokeWidth(entry);
+  if (isFailure(strokeWidth)) return strokeWidth;
   const path: SignaturePath = { d: entry.d.trim(), fill: entry.fill === true, strokeWidth };
   if (entry.transform !== undefined && entry.transform !== null) {
-    const matrix = readMatrix(entry.transform);
+    const matrix = readMatrix(entry);
     if (!matrix) return fail('Signature path transform must be six finite numbers.');
     if (!isIdentity(matrix)) path.transform = matrix;
   }
@@ -112,7 +112,7 @@ function readPath(entry: unknown): SignaturePath | Failure {
   return path;
 }
 
-function readPaths(value: unknown): SignaturePath[] | Failure {
+function readPaths({ paths: value }: Fields): SignaturePath[] | Failure {
   if (!Array.isArray(value) || value.length === 0) {
     return fail('Signature vector requires at least one path.');
   }
@@ -123,6 +123,7 @@ function readPaths(value: unknown): SignaturePath[] | Failure {
   const paths: SignaturePath[] = [];
   let total = 0;
   for (const entry of value) {
+    if (!isFields(entry)) return fail('Each signature path must be an object.');
     const path = readPath(entry);
     if ('ok' in path) return path;
     total += path.d.length;
@@ -137,22 +138,32 @@ function readPaths(value: unknown): SignaturePath[] | Failure {
 }
 
 /**
- * Reads an untrusted value as a signature vector. Any violation rejects the whole value, so a
- * caller never stores a signature it only partly understood.
+ * Reads the fields of an untrusted object (`isFields`) as a signature vector. Any violation
+ * rejects the whole value, so a caller never stores a signature it only partly understood.
  */
-export function parseSignatureVector(value: unknown): SignatureVectorParseResult {
-  if (!isObject(value)) return fail('Signature vector must be an object.');
-  const viewBox = readViewBox(value.viewBox);
+export function parseSignatureVector(value: Fields): SignatureVectorParseResult {
+  const viewBox = readViewBox(value);
   if ('ok' in viewBox) return viewBox;
-  const paths = readPaths(value.paths);
+  const paths = readPaths(value);
   if ('ok' in paths) return paths;
   return { ok: true, vector: { viewBox, paths } };
 }
 
-/** The signature vector a value holds, or null when it holds none. */
-export function normalizeSignatureVector(value: unknown): SignatureVector | null {
+/** The signature vector an untrusted object's fields hold, or null when they hold none. */
+export function normalizeSignatureVector(value: Fields): SignatureVector | null {
   const result = parseSignatureVector(value);
   return result.ok ? result.vector : null;
+}
+
+/** A signature node, in the editor's schema or in the stored format. */
+interface SignatureNode {
+  readonly attrs?: Fields | null | undefined;
+}
+
+/** The signature vector a signature node stores, or null when it stores none. */
+export function signatureVectorOf(node: SignatureNode): SignatureVector | null {
+  const stored = node.attrs?.vector;
+  return isFields(stored) ? normalizeSignatureVector(stored) : null;
 }
 
 const escapeMarkup = (value: string) =>
@@ -164,12 +175,10 @@ const escapeMarkup = (value: string) =>
 
 /**
  * A signature vector as SVG markup, drawn in `currentColor` as the editor draws it, for print and
- * static renders without a DOM. It reads the value through `normalizeSignatureVector`, so only
- * validated geometry is written; null when the value holds no signature. `label` names the image.
+ * static renders without a DOM. Read the stored value with `normalizeSignatureVector` first, so
+ * only validated geometry is written. `label` names the image.
  */
-export function signatureSvgMarkup(value: unknown, label = ''): string | null {
-  const vector = normalizeSignatureVector(value);
-  if (!vector) return null;
+export function signatureSvgMarkup(vector: SignatureVector, label = ''): string {
   const { width, height } = vector.viewBox;
   const paths = vector.paths.map((path) => {
     const attrs = [
