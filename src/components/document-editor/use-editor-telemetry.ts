@@ -11,6 +11,7 @@ import {
   layoutStats,
   type PaginationStats,
 } from '../../pagination/index.js';
+import { keysOf } from '../keys-of.js';
 import { isContentChange, useLayoutReady } from './use-host-events.js';
 
 /** The names the editor measures under. */
@@ -49,7 +50,7 @@ function countLayout(
   before: PaginationStats | null,
 ) {
   const from = before && before.layouts < stats.layouts ? before : null;
-  for (const key of Object.keys(EDITOR_COUNTS) as (keyof typeof EDITOR_COUNTS)[]) {
+  for (const key of keysOf(EDITOR_COUNTS)) {
     count(EDITOR_COUNTS[key], stats[key] - (from?.[key] ?? 0));
   }
 }
@@ -129,7 +130,7 @@ export function useLayoutTap(
 export function useMountTelemetry(
   telemetry: TelemetryAdapter | undefined,
   view: EditorView | null,
-  pages: object | null,
+  pagesMounted: boolean,
 ) {
   const [started] = useState(() => globalThis.performance.now());
   const measured = useRef({ view: false, pages: false });
@@ -138,8 +139,8 @@ export function useMountTelemetry(
     if (!telemetry) return;
     const elapsed = globalThis.performance.now() - started;
     if (view && !done.view) telemetry.measure(EDITOR_MEASURES.mountView, elapsed);
-    if (pages && !done.pages) telemetry.measure(EDITOR_MEASURES.mountPages, elapsed);
+    if (pagesMounted && !done.pages) telemetry.measure(EDITOR_MEASURES.mountPages, elapsed);
     done.view ||= Boolean(view);
-    done.pages ||= Boolean(pages);
-  }, [telemetry, view, pages, started]);
+    done.pages ||= pagesMounted;
+  }, [telemetry, view, pagesMounted, started]);
 }

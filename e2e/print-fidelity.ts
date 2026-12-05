@@ -221,6 +221,8 @@ function placeInScroller(element: Element): ScrolledPlace {
   };
 }
 
+const fraction = (value: number) => value - Math.floor(value);
+
 // Lays the printed document out in a box that scrolls, as the editor's pages are, at the same
 // fraction of a pixel of the window: a browser may draw text in a scrolled box otherwise than in
 // the window, with its glyphs snapped to the box's content. Then moves each printed page by less than a pixel, so it sits at the same fraction of a pixel of
@@ -234,7 +236,6 @@ async function alignToEditor(
   pages: Locator,
   editor: readonly ScrolledPlace[],
 ): Promise<void> {
-  const fraction = (value: number) => value - Math.floor(value);
   const { scrollerX = 0, scrollerY = 0 } = editor[0] ?? {};
   await printed.addStyleTag({
     content: `html { overflow: hidden; height: 100%; }

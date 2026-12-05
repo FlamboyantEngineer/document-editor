@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test, waitForLab } from './fixtures.js';
 
+declare global {
+  interface Window {
+    held: Held;
+  }
+}
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 
 async function openCase(page: Page, name: string, query = '') {
@@ -45,7 +51,7 @@ const holdFramesAndSelection = (page: Page) =>
 
 const setHeld = (page: Page, on: boolean) =>
   page.evaluate((value) => {
-    const { held } = window as unknown as { held: Held };
+    const { held } = window;
     held.frames = value;
     held.selection = value;
     if (value) return;

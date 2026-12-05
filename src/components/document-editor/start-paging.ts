@@ -16,6 +16,7 @@ import {
   FRAGMENT_RULES,
   type FragmentRules,
   LAYOUT_RULES,
+  type LayoutRule,
   type LayoutRules,
   type TemplateFile,
   templatePageMetrics,
@@ -32,6 +33,7 @@ import {
   pageVariablesKey,
   type SectionLayoutRules,
 } from '../../pagination/index.js';
+import { isString } from '../../utils/value-guards.js';
 import type { DocumentLayoutOptions } from './use-document-layout.js';
 import type { PagedEditor } from './use-paged-projection.js';
 
@@ -50,9 +52,15 @@ export type LayoutRunner = Pick<
   | 'layout'
 >;
 
+// The template scope a section names, if it names one.
+function sectionNameOf(section: ProseMirrorNode): string | null {
+  const name: unknown = section.attrs['sectionName'];
+  return isString(name) ? name : null;
+}
+
 // The height inside the page margins of a section's template scope.
 function bodyHeight(template: TemplateFile, section: ProseMirrorNode): number {
-  const scope = findTemplateSection(template, section.attrs.sectionName as string | null);
+  const scope = findTemplateSection(template, sectionNameOf(section));
   const { height, margins } = templatePageMetrics(template, scope);
   return height - margins.top - margins.bottom;
 }
@@ -100,7 +108,7 @@ export function sectionRules(latest: RefObject<DocumentLayoutOptions>): SectionL
   return (section) => {
     // Read as each section lays out, so a renamed section or other host rules apply at once.
     const { template, layoutRules } = latest.current;
-    const scope = findTemplateSection(template, section.attrs.sectionName as string | null);
+    const scope = findTemplateSection(template, sectionNameOf(section));
     const repeat =
       scope?.styles?.table?.repeatHeader ?? template.styles?.table?.repeatHeader ?? true;
     if (!sameRules(made.layoutRules, layoutRules)) made = { layoutRules, byRepeat: new Map() };
@@ -114,14 +122,12 @@ export function sectionRules(latest: RefObject<DocumentLayoutOptions>): SectionL
 }
 
 // Whether two objects hold the same values under the same keys.
-function sameEntries(a: object | undefined, b: object | undefined): boolean {
+function sameEntries(a: LayoutRule | undefined, b: LayoutRule | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   const entries = Object.entries(a);
-  return (
-    entries.length === Object.keys(b).length &&
-    entries.every(([key, value]) => (b as Record<string, unknown>)[key] === value)
-  );
+  const other = new Map(Object.entries(b));
+  return entries.length === other.size && entries.every(([key, value]) => other.get(key) === value);
 }
 
 /**
@@ -133,7 +139,7 @@ export function sameRules(a: LayoutRules | undefined, b: LayoutRules | undefined
   const types = Object.entries(a ?? {});
   return (
     types.length === Object.keys(b ?? {}).length &&
-    types.every(([type, rule]) => sameEntries(rule as object | undefined, b?.[type]))
+    types.every(([type, rule]) => sameEntries(rule, b?.[type]))
   );
 }
 

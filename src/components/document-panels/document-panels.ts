@@ -109,8 +109,11 @@ function sameComments(
 ): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  const keys = Object.keys(a) as (keyof DocumentCommentsOptions)[];
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
+  const given = Object.entries(a);
+  const other = new Map(Object.entries(b));
+  return (
+    given.length === other.size && given.every(([key, value]) => Object.is(value, other.get(key)))
+  );
 }
 
 /**

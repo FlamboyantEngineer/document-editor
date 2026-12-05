@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
@@ -49,7 +49,7 @@ const initial = () => {
 };
 
 // How a test changes the editor's state from outside it, as the writer's keys do.
-const change: { current: (edit: (state: EditorState) => EditorState) => void } = {
+const change: RefObject<(edit: (state: EditorState) => EditorState) => void> = {
   current: () => undefined,
 };
 

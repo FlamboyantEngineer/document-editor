@@ -2,6 +2,7 @@ import { EditorState, Selection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../../test/document-markup.js';
+import { menuItem } from '../../../test/menu-entries.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { layoutEntries, layoutItem } from './layout-items.js';
@@ -18,12 +19,7 @@ function contextFor(html: string) {
     createEditorContext(current, current.state, { editable: true, labels: DEFAULT_EDITOR_LABELS });
 }
 
-type Entry = { id: unknown; isSelected?: boolean; isDisabled?: boolean; onAction?: () => void };
-const entry = (entries: readonly unknown[], id: string) => {
-  const found = (entries as Entry[]).find((each) => each.id === id);
-  if (!found) throw new Error(`No ${id} entry.`);
-  return found;
-};
+const entry = menuItem;
 
 describe('the layout menu', () => {
   it('DOCE-EDITOR-4.13 inserts a layout section of a preset, then offers its actions', () => {

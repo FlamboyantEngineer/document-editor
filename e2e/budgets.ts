@@ -6,6 +6,15 @@ import { holdPausesWhileCounting } from './counted-pauses.js';
 import { expect, type LabFixture, waitForLab } from './fixtures.js';
 import { installSelectorVisits } from './selector-visits.js';
 
+declare global {
+  interface Window {
+    keyWorks: number[];
+    keyLatencies: number[];
+    renderedRegions: Set<Element>;
+    pageReads?: number;
+  }
+}
+
 // The performance budgets (specs/LABS.md DOCE-LABS-2.3) and how each is measured on the scale lab.
 // `performance.spec.ts` reports every budget; `budget-counters.performance.spec.ts` holds the
 // counter budgets, which do not depend on the machine, on every pull request.
@@ -391,7 +400,7 @@ export async function keystrokeWork(page: Page, keys: number): Promise<number[]>
   });
   await page.keyboard.type('x'.repeat(keys), { delay: 60 });
   await settle(page);
-  return page.evaluate(() => (window as unknown as { keyWorks: number[] }).keyWorks);
+  return page.evaluate(() => window.keyWorks);
 }
 
 // The time from each key's press to the frame after it was drawn, while typing.
@@ -412,7 +421,7 @@ export async function keystrokeLatencies(page: Page, keys: number): Promise<numb
   });
   await page.keyboard.type('x'.repeat(keys), { delay: 60 });
   await settle(page);
-  return page.evaluate(() => (window as unknown as { keyLatencies: number[] }).keyLatencies);
+  return page.evaluate(() => window.keyLatencies);
 }
 
 /**
@@ -464,9 +473,7 @@ export async function measureSectionsEdit(lab: LabFixture, page: Page) {
   await page.keyboard.press('Enter');
   await settle(page);
   const change = difference(await stats(page), before);
-  const regions = await page.evaluate(
-    () => (window as unknown as { renderedRegions: Set<Element> }).renderedRegions.size,
-  );
+  const regions = await page.evaluate(() => window.renderedRegions.size);
   return {
     layouts: change.layouts,
     regions,
@@ -579,7 +586,7 @@ export interface WheelRun {
 // Counts the reads of a page's box from now on, in the page's own window.
 async function countPageReads(page: Page) {
   await page.evaluate(() => {
-    const counted = window as unknown as { pageReads?: number };
+    const counted = window;
     counted.pageReads = 0;
     const read = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = function (this: Element) {
@@ -587,7 +594,7 @@ async function countPageReads(page: Page) {
       return read.call(this);
     };
   });
-  return () => page.evaluate(() => (window as unknown as { pageReads?: number }).pageReads ?? 0);
+  return () => page.evaluate(() => window.pageReads ?? 0);
 }
 
 /** The browser's layouts per wheel event on 5 and 40 pages, and what each run did. */
@@ -624,6 +631,9 @@ export async function measureWheel(lab: LabFixture, page: Page) {
   return { five: small?.layoutsPerWheel ?? 0, forty: large?.layoutsPerWheel ?? 0, runs };
 }
 
+const growth = ([five = 0, forty = 0]: readonly number[]) =>
+  Math.round((forty / Math.max(five, 1)) * 100) / 100;
+
 /** How many times as many elements a keystroke restyles on 40 pages as on 5. */
 export async function measureStyleScope(lab: LabFixture, page: Page) {
   const perKey: number[] = [];
@@ -658,8 +668,6 @@ export async function measureStyleScope(lab: LabFixture, page: Page) {
       }),
     );
   }
-  const growth = ([five = 0, forty = 0]: readonly number[]) =>
-    Math.round((forty / Math.max(five, 1)) * 100) / 100;
   // `perKey` and `perEnter` are the raw counts, 5 pages then 40: a typed key restyles nothing at
   // either size today, so `keys` is 0 and only Enter's count shows the trace counts at all.
   return { keys: growth(perKey), enter: perEnter[1] ?? 0, perKey, perEnter, heights };
@@ -680,13 +688,14 @@ export interface ChromeRenders {
   readonly byName: readonly (readonly [string, number])[];
 }
 
+const sum = (record: Readonly<Record<string, number>>) =>
+  Object.values(record).reduce((total, count) => total + count, 0);
+
 const perKey = (
   counts: CommitCounts,
   { visits, passes }: { readonly visits: number; readonly passes: number },
   keys: number,
 ): ChromeRenders => {
-  const sum = (record: Readonly<Record<string, number>>) =>
-    Object.values(record).reduce((total, count) => total + count, 0);
   const round = (value: number) => Math.round((value / keys) * 100) / 100;
   return {
     commits: round(counts.commits),

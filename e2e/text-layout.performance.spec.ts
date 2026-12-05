@@ -3,6 +3,12 @@ import type { Page } from '@playwright/test';
 import { caretAtEnd, keystrokeWork, openScale, percentile, SIZE } from './budgets.js';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    editStart: { at: number; layouts: number };
+  }
+}
+
 // The layout engine's budgets (specs/LABS.md DOCE-LABS-2.6): on about 300 pages, the first layout, an Enter, a long insert as a paste gives, a range deleted,
 // and typing far down the document after a scroll, each the median of three rounds. The engine
 // becomes the only text layout, so each budget is a time of its own, not one against the DOM's
@@ -36,7 +42,7 @@ async function settledAfter(page: Page, act: () => Promise<void>): Promise<numbe
     window.addEventListener(
       'keydown',
       (event) => {
-        const start = (window as unknown as { editStart: { at: number } }).editStart;
+        const start = window.editStart;
         if (Number.isNaN(start.at)) start.at = event.timeStamp;
       },
       { capture: true, once: true },
@@ -44,7 +50,7 @@ async function settledAfter(page: Page, act: () => Promise<void>): Promise<numbe
   });
   await act();
   return page.evaluate(async () => {
-    const start = (window as unknown as { editStart: { at: number; layouts: number } }).editStart;
+    const start = window.editStart;
     const frame = () =>
       new Promise((resolve) => {
         requestAnimationFrame(resolve);

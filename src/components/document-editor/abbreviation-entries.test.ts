@@ -1,8 +1,9 @@
-import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
+import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { isMenuItem } from '../../../test/menu-entries.js';
 import { expectInstance } from '../../../test/narrowing.js';
 import { createAbbreviationHealth, recordGlossaryEntries } from '../../engine/index.js';
 import { readDocumentFile, type StoredNode } from '../../model/index.js';
@@ -58,9 +59,7 @@ function viewOf() {
 }
 
 const item = (entries: readonly MenuEntry[], id: string) =>
-  entries.find(
-    (entry) => entry.type !== 'section' && entry.type !== 'separator' && entry.id === id,
-  ) as MenuItemEntry | undefined;
+  entries.filter(isMenuItem).find((entry) => entry.id === id);
 
 describe('abbreviation entries', () => {
   it('DOCE-REFERENCES-2.3 offers to cite another entry for a duplicate, and does it', () => {
@@ -104,7 +103,7 @@ describe('abbreviation entries', () => {
     const entries = abbreviationEntries(view, {
       labels: DEFAULT_EDITOR_LABELS,
       openDialog: vi.fn(),
-    }) as MenuItemEntry[];
+    }).filter(isMenuItem);
     expect(entries.map((entry) => entry.id)).toEqual([
       'relink-abbreviation',
       'abbreviation-form',

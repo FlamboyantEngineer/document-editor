@@ -8,6 +8,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { DATA_ID_ATTR, SPLIT_PART_INDEX_ATTR } from '../../model/schema/dom-attributes.js';
+import type { LayoutState } from '../../pagination/index.js';
 import { isElement } from '../../utils/is-element.js';
 import { scrollerOf } from '../../utils/scroll-frame.js';
 import { focusDocument } from './document-focus.js';
@@ -82,7 +83,7 @@ function restoreAnchor(view: EditorView, scroller: Element, anchor: Anchor): boo
 
 /** The pages a switch to them waits for, until they settle. */
 interface Settling {
-  whenSettled(): Promise<unknown>;
+  whenSettled(): Promise<LayoutState>;
 }
 
 /** The place as last read, and what a switch of layout puts back. */

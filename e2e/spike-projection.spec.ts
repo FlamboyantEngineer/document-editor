@@ -7,6 +7,12 @@ import type { Page } from '@playwright/test';
 import { sampleId } from '../labs/src/sample-ids.js';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    breakKeys?: string[];
+  }
+}
+
 interface CanonicalSelection {
   from: number;
   to: number;
@@ -86,7 +92,7 @@ async function expectInSync(page: Page) {
 // press was lost and why. CI keeps no traces.
 function recordBreakKeys() {
   const log: string[] = [];
-  (window as unknown as { breakKeys: string[] }).breakKeys = log;
+  window.breakKeys = log;
   const where = () => {
     const selection = document.getSelection();
     const side = (node: Node | null | undefined, offset: number | undefined) => {
@@ -136,9 +142,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }, testInfo) => {
   if (testInfo.status === testInfo.expectedStatus) return;
-  const log = await page
-    .evaluate(() => (window as unknown as { breakKeys?: string[] }).breakKeys ?? [])
-    .catch(() => []);
+  const log = await page.evaluate(() => window.breakKeys ?? []).catch(() => []);
   const body = log.join('\n');
   console.log(`Keys at the break (${testInfo.title}):\n${body}`);
   await testInfo.attach('break-keys.log', { body, contentType: 'text/plain' });

@@ -10,6 +10,7 @@ import { Shortcut } from '@flamboyantengineer/ui-components/shortcut';
 import { type CSSProperties, memo, type ReactNode, useCallback, useMemo } from 'react';
 import { customStyleAt, insertTable } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import { customPropertiesStyle, type MeasuredStyle } from '../measured-style.js';
 import { blockStyle, blockStyles } from './block-styles.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -21,10 +22,12 @@ import { sameBasics, toolbarBasics } from './toolbar-items.js';
 const hooks = createHooks('document-editor', ['block-style', 'style-preview']);
 
 // The template properties a text style preview reads: the paragraph's and the headings'.
-function previewProperties(templateStyle: Readonly<Record<string, string>>): CSSProperties {
-  return Object.fromEntries(
-    Object.entries(templateStyle).filter(([name]) => PREVIEW_PROPERTY.test(name)),
-  ) as CSSProperties;
+function previewProperties(templateStyle: Readonly<Record<string, string>>): MeasuredStyle {
+  return customPropertiesStyle(
+    Object.fromEntries(
+      Object.entries(templateStyle).filter(([name]) => PREVIEW_PROPERTY.test(name)),
+    ),
+  );
 }
 
 const PREVIEW_PROPERTY = /^--doc-(paragraph|heading-[1-6])-/;

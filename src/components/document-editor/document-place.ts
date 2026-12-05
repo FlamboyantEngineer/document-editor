@@ -5,12 +5,15 @@
 // wider than the view show the page in view centred, or from its left edge where it is wider.
 
 import type { EditorView } from 'prosemirror-view';
+
+// The view's element, which is all of the view the place reads.
+type ViewDom = Pick<EditorView, 'dom'>;
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { scrollerOf } from '../../utils/scroll-frame.js';
 
 interface Place {
   /** The view the place is in. */
-  view: EditorView;
+  view: ViewDom;
   /** The zoom the place was read at, as a factor. */
   zoom: number;
   /** The scroller's offsets, as the last scroll left them. */
@@ -26,7 +29,7 @@ interface Place {
 }
 
 // The area that scrolls the document, when it is the editor's own rather than the host's page.
-function ownScroller(view: EditorView): Element | null {
+function ownScroller(view: ViewDom): Element | null {
   const scroller = scrollerOf(view.dom);
   return scroller && scroller !== view.dom.ownerDocument.scrollingElement ? scroller : null;
 }
@@ -52,7 +55,7 @@ function readPlace(
 }
 
 // The page at the middle of the view, found by halves among the pages in order; else the first.
-function pageInView(view: EditorView, middle: number): Element | null {
+function pageInView(view: ViewDom, middle: number): Element | null {
   const pages = view.dom.querySelectorAll(':scope > .pm-page, :scope > .pm-section > .pm-page');
   let low = 0;
   let high = pages.length - 1;
@@ -66,7 +69,7 @@ function pageInView(view: EditorView, middle: number): Element | null {
 
 // Centres the page in view, or shows it from its left edge where it is wider than the view;
 // returns the offset left, or the one kept where nothing is wider than the view.
-function centrePages(view: EditorView, scroller: Element): number {
+function centrePages(view: ViewDom, scroller: Element): number {
   if (scroller.scrollWidth <= scroller.clientWidth) return scroller.scrollLeft;
   const frame = scroller.getBoundingClientRect();
   const page = pageInView(view, frame.top + scroller.clientHeight / 2);
@@ -136,7 +139,7 @@ function onResized(scroller: Element, place: Place): Place {
  * the zoom changes, as the chrome above the document grows or shrinks and, while the reader has
  * not scrolled sideways, the page in view centred.
  */
-export function useDocumentPlace(view: EditorView | null, zoom: number) {
+export function useDocumentPlace(view: ViewDom | null, zoom: number) {
   const place = useRef<Place | null>(null);
   useLayoutEffect(() => {
     const scroller = view ? ownScroller(view) : null;

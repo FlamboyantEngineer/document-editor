@@ -31,7 +31,7 @@ export type SaveAsFields = (
 // While a request is on its way, its dialog stays open.
 function usePending() {
   const [isPending, setPending] = useState(false);
-  const run = async (request: () => Promise<unknown>) => {
+  const run = async (request: () => Promise<void>) => {
     setPending(true);
     try {
       await request();

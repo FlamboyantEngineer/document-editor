@@ -91,7 +91,7 @@ function caretNodes(state: EditorState) {
 const extraRows = ({ extension }: Described) => extension?.renderRows?.();
 const extraActions = ({ extension }: Described) => extension?.renderActions?.();
 
-const text = (value: unknown, none: string) =>
+const text = <V,>(value: V, none: string) =>
   value === null || value === undefined || value === '' ? none : String(value);
 
 // The pages a state is laid out on, as the status bar counts them; 1 in the web layout.

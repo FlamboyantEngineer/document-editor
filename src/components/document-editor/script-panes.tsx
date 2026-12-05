@@ -10,7 +10,7 @@ import { SearchField } from '@flamboyantengineer/ui-components/search-field';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { EditorState, type Plugin, type PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type ComponentType, type CSSProperties, useMemo, useState } from 'react';
+import { type ComponentType, useMemo, useState } from 'react';
 import { contentsKey } from '../../engine/index.js';
 import type { ScriptRunnerAdapter, ScriptVocabularyEntry } from '../../host/index.js';
 import {
@@ -25,6 +25,7 @@ import {
   writeDocumentFile,
 } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import { DocumentEditor } from './document-editor.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { groupScriptVocabulary } from './script-language.js';
@@ -186,11 +187,9 @@ export function ScriptPreview({
   views?: ScriptPreviewViews | undefined;
 }) {
   const message = previewMessage(preview, labels, blocked);
-  const counters =
+  const counters: MeasuredStyle | undefined =
     preview.status === 'ready'
-      ? ({
-          '--de-script-editor-counters': numberingCounterValues(preview.counters),
-        } as CSSProperties)
+      ? { '--de-script-editor-counters': numberingCounterValues(preview.counters) }
       : undefined;
   return (
     <div {...hooks.slot('preview', { status: preview.status })} style={counters}>

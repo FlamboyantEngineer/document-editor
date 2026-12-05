@@ -15,6 +15,7 @@ import {
   resolveTemplateFileAsync,
   type TemplateFile,
 } from '../../model/index.js';
+import { isFields } from '../../utils/value-guards.js';
 
 /** A template open in the workspace: as stored, as edited, and the saved state it was read at. */
 export interface OpenTemplate {
@@ -35,7 +36,7 @@ export async function valueOf<T>(request: Promise<HostResult<T>>): Promise<T> {
 
 /** Whether an error is a store's failure of this kind. */
 export const isFailure = (error: unknown, kind: HostError['kind']) =>
-  error instanceof Error && (error.cause as HostError | undefined)?.kind === kind;
+  error instanceof Error && isFields(error.cause) && error.cause['kind'] === kind;
 
 /** Whether the draft differs from the template as stored. */
 export const isChanged = (open: OpenTemplate | null) =>
@@ -60,7 +61,7 @@ export async function loadInherited(
     return id === BASE_TEMPLATE_ID ? BASE_TEMPLATE : null;
   };
   const parent = await load(parentId);
-  if (!parent || typeof parent !== 'object') return null;
+  if (!isFields(parent)) return null;
   return resolveTemplateFileAsync(parent, { loadTemplate: load, baseTemplateId: BASE_TEMPLATE_ID });
 }
 
@@ -70,11 +71,15 @@ export async function loadInherited(
  */
 export function parentOptionsOf(templateId: string, templates: readonly TemplateSummary[]) {
   const byId = new Map(templates.map((template) => [template.id, template]));
-  return templates
-    .filter((template) => template.id !== templateId)
-    .map((template) => ({
-      id: template.id,
-      label: template.name ?? template.id,
-      cycle: hasTemplateParentCycle(templateId, template.id, (id) => byId.get(id)),
-    }));
+  return templates.flatMap((template) =>
+    template.id === templateId
+      ? []
+      : [
+          {
+            id: template.id,
+            label: template.name ?? template.id,
+            cycle: hasTemplateParentCycle(templateId, template.id, (id) => byId.get(id)),
+          },
+        ],
+  );
 }

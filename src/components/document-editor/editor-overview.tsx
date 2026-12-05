@@ -80,12 +80,17 @@ function barColor(element: Element): string | null {
   return `color-mix(in srgb, ${color} 50%, transparent)`;
 }
 
+// Each kind of change bar's priority, by its kind: the order of the kinds.
+const KIND_PRIORITIES = new Map<string, number>(
+  CHANGE_LINE_KINDS.map((kind, index) => [kind, index]),
+);
+
 function changeBarMarkers(dom: Element) {
   return [...dom.querySelectorAll(DRAWN_BARS)].flatMap((element) => {
     const color = barColor(element);
     if (!color) return [];
-    const kind = CHANGE_LINE_KINDS.indexOf(barKind(element) as (typeof CHANGE_LINE_KINDS)[number]);
-    return [{ element, color, priority: kind < 0 ? CHANGE_LINE_KINDS.length : kind }];
+    const priority = KIND_PRIORITIES.get(barKind(element)) ?? CHANGE_LINE_KINDS.length;
+    return [{ element, color, priority }];
   });
 }
 

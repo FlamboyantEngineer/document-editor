@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    printed?: string[];
+  }
+}
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const options = (page: Page) => page.getByRole('group', { name: 'Host options' });
 const issues = (page: Page, text: string) =>
@@ -120,7 +126,7 @@ test.describe('full editor lab host options', () => {
       };
     });
     await lab.open('full-editor');
-    const printed = () => page.evaluate(() => (window as { printed?: string[] }).printed ?? []);
+    const printed = () => page.evaluate(() => window.printed ?? []);
     const pages = await page.locator('.de-document-editor__content .pm-page').count();
     await content(page).getByText(/\w/).first().click();
     await page.keyboard.press('ControlOrMeta+p');

@@ -125,9 +125,9 @@ test.describe('stored-file readers in the automation lab', () => {
   });
 });
 
-test.describe('stored-file tools in the automation lab', () => {
-  const shown = async (page: Page) => JSON.parse((await output(page).textContent()) ?? 'null');
+const shown = async (page: Page) => JSON.parse((await output(page).textContent()) ?? 'null');
 
+test.describe('stored-file tools in the automation lab', () => {
   test('DOCE-LABS-3.5 DOCE-AUTOMATION-1.4 DOCE-TABLES-4.1 replaces, deletes and re-levels blocks and adds a table of rows', async ({
     lab,
     page,

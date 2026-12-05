@@ -10,6 +10,7 @@ import { type DirectEditorProps, EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DomAttributes } from '../../model/index.js';
 import { drawKeepingSelection, readDomSelection } from '../../utils/dom-selection.js';
+import { isFunction } from '../../utils/value-guards.js';
 import { canvasPageView, type DocumentRendering } from './canvas-page-view.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { createHeldKeys, type HeldKeys, inputWaits } from './held-keys.js';
@@ -61,7 +62,7 @@ function directProps(
   nodeViews: DirectEditorProps['nodeViews'],
   { dispatch, catchUp, typed }: ViewTies,
 ): Omit<DirectEditorProps, 'state'> {
-  const own = typeof viewProps.attributes === 'object' ? viewProps.attributes : {};
+  const own = viewProps.attributes && !isFunction(viewProps.attributes) ? viewProps.attributes : {};
   const handlers = viewProps.handleDOMEvents;
   return {
     ...viewProps,

@@ -3,6 +3,12 @@ import type { Page } from '@playwright/test';
 import { BUDGETS, caretAtEnd, keystrokeWork, openScale, percentile, SIZE } from './budgets.js';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    heldKey: { typed: number; first: number; last: number; longest: number };
+  }
+}
+
 // The 300-page typing budget with the chrome around the pages (specs/LABS.md DOCE-LABS-2.9): p95 of
 // each key's own work, as the budget's own lab measures it (DOCE-LABS-2.3). With a host's chrome
 // (menubar, find bar, two side panels) it is enforced: on 30 November 2026 it read p95 20.1 and
@@ -110,14 +116,7 @@ test('DOCE-EDITOR-1.11 takes every key of a key held on a slow machine on 300 pa
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'x', code: 'KeyX' });
   await Promise.all(sent);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  const seen = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          heldKey: { typed: number; first: number; last: number; longest: number };
-        }
-      ).heldKey,
-  );
+  const seen = await page.evaluate(() => window.heldKey);
   const reading = `took ${String(Math.round(seen.last - seen.first))} ms for ${String(keys)} keys held 5 s, longest task ${String(Math.round(seen.longest))} ms`;
   test.info().annotations.push({ type: 'held key, 4x slower', description: reading });
   const readings = process.env.TIMING_READINGS;

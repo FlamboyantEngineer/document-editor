@@ -10,19 +10,19 @@ const BARRED = '[data-diff-change], [data-diff-deletion]';
 
 // The box a block's bars keep their column against: its page's content or footnote area, or the
 // editor's content.
-function contentBoxOf(view: EditorView, block: HTMLElement): DOMRect {
+function contentBoxOf(view: EditorView, block: Element): DOMRect {
   const content = block.closest('.pm-page-content, .pm-page-footnotes') ?? view.dom;
   return content.getBoundingClientRect();
 }
 
-function insetOf(view: EditorView, block: HTMLElement, scale: number): ChangeInset {
+function insetOf(view: EditorView, block: Element, scale: number): ChangeInset {
   const box = block.getBoundingClientRect();
   const content = contentBoxOf(view, block);
   return { left: (box.left - content.left) / scale, right: (content.right - box.right) / scale };
 }
 
 // The position of the node a block draws: before its content, or, for a leaf, where it is.
-function positionOf(view: EditorView, block: HTMLElement): number | null {
+function positionOf(view: EditorView, block: Element): number | null {
   const inside = view.posAtDOM(block, 0);
   for (const pos of [inside - 1, inside]) {
     if (pos >= 0 && view.nodeDOM(pos) === block) return pos;
@@ -36,7 +36,7 @@ function positionOf(view: EditorView, block: HTMLElement): number | null {
  */
 export function measureChangeInsets(
   view: EditorView,
-  { scale, lined }: { readonly scale: number; readonly lined: ReadonlyMap<number, HTMLElement> },
+  { scale, lined }: { readonly scale: number; readonly lined: ReadonlyMap<number, Element> },
 ): ChangeInsets {
   const insets = new Map<number, ChangeInset>();
   for (const [pos, block] of lined) insets.set(pos, insetOf(view, block, scale));

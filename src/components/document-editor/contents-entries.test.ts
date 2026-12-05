@@ -3,6 +3,7 @@ import { EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { isMenuItem } from '../../../test/menu-entries.js';
 import { createContents } from '../../engine/index.js';
 import { BASE_TEMPLATE, readDocumentFile } from '../../model/index.js';
 import { contentsEntries } from './contents-entries.js';
@@ -66,7 +67,7 @@ interface Item {
 
 const items = (entries: MenuEntry[]): readonly Item[] => {
   const [groups] = entries;
-  return groups && 'items' in groups ? (groups.items as readonly Item[]) : [];
+  return groups && 'items' in groups ? (groups.items?.filter(isMenuItem) ?? []) : [];
 };
 
 describe('a list of references in the context menu', () => {

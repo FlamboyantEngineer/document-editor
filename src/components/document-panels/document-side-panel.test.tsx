@@ -6,7 +6,7 @@ import { createRef, type Ref, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { expectPresent } from '../../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../../test/narrowing.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { type CommentThread, createMemoryHost } from '../../host/index.js';
 import { FRAGMENT_RULES, readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -212,7 +212,7 @@ describe('DocumentSidePanel', () => {
     const pane = await screen.findByRole('region', { name: 'Contributors' });
     await waitFor(() =>
       expect(pane.closest('.de-document-side-panel__pane')).toContainElement(
-        document.activeElement as HTMLElement,
+        expectInstance(document.activeElement, HTMLElement),
       ),
     );
   });
@@ -225,7 +225,7 @@ describe('DocumentSidePanel', () => {
     );
     const tab = within(details()).getByRole('tab', { name: 'Properties' });
     await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'));
-    expect(details()).not.toContainElement(document.activeElement as HTMLElement);
+    expect(details()).not.toContainElement(expectInstance(document.activeElement, HTMLElement));
   });
 
   it('DOCE-EDITOR-8.3 adds the comments pane with the open threads counted, ', async () => {

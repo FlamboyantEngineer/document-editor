@@ -73,7 +73,7 @@ async function paste(
 ): Promise<void> {
   const clipboard = clipboardOf(view);
   if (!clipboard) return;
-  if (!plain && typeof clipboard.read === 'function') {
+  if (!plain && 'read' in clipboard) {
     const content = await clipboardContent(await clipboard.read());
     if (!isCurrent() || (images && pasteImages(view, content, { ...images, isCurrent }))) return;
     if (content.html) {
@@ -106,7 +106,7 @@ export function clipboardEntries(view: EditorView, options: ClipboardEntriesOpti
     view.state.doc === doc &&
     view.state.selection.eq(selection);
   const clipboard = clipboardOf(view);
-  const canPaste = editable && typeof clipboard?.readText === 'function';
+  const canPaste = editable && clipboard !== null && 'readText' in clipboard;
   return [
     {
       id: 'cut',

@@ -119,7 +119,7 @@ export function DraftComposer({
   /** The stored thread the reply goes to, which the store hears the reader writing in. */
   threadId?: string | undefined;
   first: boolean;
-  onSubmit: (text: string) => Promise<unknown>;
+  onSubmit: (text: string) => Promise<StoredThread | null>;
   /** The text to begin with, such as a reply a link starts, in place of the kept draft. */
   defaultValue?: string | undefined;
   /** The text to begin with when nothing is kept for the thread. */

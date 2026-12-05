@@ -111,34 +111,38 @@ function nameWhitespace(text: string): string {
   return `(${parts.join(', ') || 'whitespace'})`;
 }
 
-const OBJECT_NAMES: Readonly<Record<string, string>> = {
-  footnote_reference: 'footnote',
-  image: 'picture',
-  math_inline: 'equation',
-  math_display: 'equation',
-  mention: 'mention',
-  template_variable: 'variable',
-  signature: 'signature',
-  abbreviation_reference: 'abbreviation',
-  embed_inline: 'embed',
-  hard_break: 'line break',
-  paragraph: 'paragraph',
-  heading: 'heading',
-};
+const OBJECT_NAMES = new Map(
+  Object.entries({
+    footnote_reference: 'footnote',
+    image: 'picture',
+    math_inline: 'equation',
+    math_display: 'equation',
+    mention: 'mention',
+    template_variable: 'variable',
+    signature: 'signature',
+    abbreviation_reference: 'abbreviation',
+    embed_inline: 'embed',
+    hard_break: 'line break',
+    paragraph: 'paragraph',
+    heading: 'heading',
+  }),
+);
 
-const FORMAT_NAMES: Readonly<Record<string, string>> = {
-  strong: 'bold',
-  em: 'italic',
-  underline: 'underline',
-  strike: 'strikethrough',
-  code: 'code',
-  link: 'link',
-  superscript: 'superscript',
-  subscript: 'subscript',
-  paragraph: 'paragraph',
-  heading: 'heading',
-  code_block: 'code block',
-};
+const FORMAT_NAMES = new Map(
+  Object.entries({
+    strong: 'bold',
+    em: 'italic',
+    underline: 'underline',
+    strike: 'strikethrough',
+    code: 'code',
+    link: 'link',
+    superscript: 'superscript',
+    subscript: 'subscript',
+    paragraph: 'paragraph',
+    heading: 'heading',
+    code_block: 'code block',
+  }),
+);
 
 const FORMAT_CHANGES = { remove: 'Remove', change: 'Change', set: 'Turn into' } as const;
 
@@ -169,8 +173,7 @@ export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
   blockBreak: ' ¶ ',
   whitespace: nameWhitespace,
   format: 'Change the formatting',
-  formatName: (type) =>
-    (Object.hasOwn(FORMAT_NAMES, type) ? FORMAT_NAMES[type] : undefined) ?? 'formatting',
+  formatName: (type) => FORMAT_NAMES.get(type) ?? 'formatting',
   formatChange: (change, name) =>
     change === 'add'
       ? `${name.charAt(0).toUpperCase()}${name.slice(1)}`
@@ -179,8 +182,7 @@ export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
     phrases
       .map((phrase, at) => (at ? `${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}` : phrase))
       .join(', '),
-  objectName: (type) =>
-    (Object.hasOwn(OBJECT_NAMES, type) ? OBJECT_NAMES[type] : undefined) ?? 'object',
+  objectName: (type) => OBJECT_NAMES.get(type) ?? 'object',
   objectChange: (change, name) => `${change === 'insert' ? 'Add' : 'Delete'} ${name}`,
   suggestion: 'Suggestion',
   decide: 'Decide',

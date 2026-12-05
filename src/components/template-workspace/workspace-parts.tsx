@@ -39,7 +39,7 @@ export function WorkspaceMessages({
   isInvalid,
   onShowSettings,
 }: PartProps & {
-  onRestore: (revision: string) => Promise<unknown>;
+  onRestore: (revision: string) => Promise<void>;
   /** Whether a setting is not valid, which holds the save. */
   isInvalid: boolean;
   /** Opens the side panel on the template's properties. */

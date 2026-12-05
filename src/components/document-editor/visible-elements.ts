@@ -4,6 +4,9 @@
 // whether the editor scrolls the document itself or the page does.
 
 import type { EditorView } from 'prosemirror-view';
+
+// The view's element, which is all of the view these measures read.
+type ViewDom = Pick<EditorView, 'dom'>;
 import { useEffect, useRef, useState } from 'react';
 import { DATA_ID_ATTR } from '../../model/schema/dom-attributes.js';
 
@@ -51,7 +54,7 @@ function isClipping(owner: Window, element: Element): boolean {
 }
 
 // The window's height the document's scrolling ancestors leave visible.
-function visibleBand(view: EditorView): Band {
+function visibleBand(view: ViewDom): Band {
   const { ownerDocument } = view.dom;
   const owner = ownerDocument.defaultView;
   let top = 0;
@@ -66,7 +69,7 @@ function visibleBand(view: EditorView): Band {
 }
 
 // The document's pages, or the document as one page while it shows none, as in the web layout.
-function pagesOf(view: EditorView): readonly Element[] {
+function pagesOf(view: ViewDom): readonly Element[] {
   const pages = view.dom.querySelectorAll('.pm-page');
   return pages.length > 0 ? [...pages] : [view.dom];
 }
@@ -97,7 +100,7 @@ function pagesInBand(pages: readonly Element[], band: Band) {
 }
 
 /** The page in view and the pages on screen, as the window shows the view now. */
-export function measureViewport(view: EditorView): DocumentViewport {
+export function measureViewport(view: ViewDom): DocumentViewport {
   if (!view.dom.querySelector('.pm-page')) return NO_PAGES;
   const shown = pagesInBand(pagesOf(view), visibleBand(view));
   if (shown.length === 0) return NO_PAGES;
@@ -106,7 +109,7 @@ export function measureViewport(view: EditorView): DocumentViewport {
 }
 
 /** The elements with an element id on screen, in document order, nested ones included. */
-export function measureVisibleElements(view: EditorView): readonly VisibleElement[] {
+export function measureVisibleElements(view: ViewDom): readonly VisibleElement[] {
   const band = visibleBand(view);
   const pages = pagesOf(view);
   const found = new Map<string, { rects: DOMRectReadOnly[]; pages: number[] }>();
@@ -125,7 +128,7 @@ export function measureVisibleElements(view: EditorView): readonly VisibleElemen
 }
 
 /** The pages on screen, in order, each with its sheet and its content's box in the window. */
-export function measureVisiblePages(view: EditorView): readonly VisiblePage[] {
+export function measureVisiblePages(view: ViewDom): readonly VisiblePage[] {
   const pages = pagesOf(view);
   return pagesInBand(pages, visibleBand(view)).flatMap(({ index }) => {
     const sheet = pages[index];
@@ -140,7 +143,7 @@ export function measureVisiblePages(view: EditorView): readonly VisiblePage[] {
  * Calls `measure` once a frame while anything scrolls, the window resizes or the view's elements
  * change, as when its pages are laid out again.
  */
-export function useViewportFrames(view: EditorView | null, measure: () => void) {
+export function useViewportFrames(view: ViewDom | null, measure: () => void) {
   const latest = useRef(measure);
   useEffect(() => {
     latest.current = measure;
@@ -188,7 +191,7 @@ const samePages = (a: PagesInView | null, b: PagesInView | null) =>
  * draws again only when one of them changed.
  */
 export function usePagesInView(
-  view: EditorView | null,
+  view: ViewDom | null,
   place: (inView: number | null) => PagesInView | null,
   follow?: (schedule: () => void) => () => void,
 ): PagesInView | null {
@@ -231,7 +234,7 @@ export function usePagesInView(
  * or the document changes or is laid out again.
  */
 export function useVisibleElementsFeed(
-  view: EditorView | null,
+  view: ViewDom | null,
   onChange: ((elements: readonly VisibleElement[]) => void) | undefined,
 ) {
   const last = useRef<string | null>(null);

@@ -562,17 +562,17 @@ const lineInsets = (page: Page, selector: string, last = false) =>
         .map(([, line]) => ({ before: line.left - left, after: right - line.right }));
     }, last);
 
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    return window.stressLab.whenSettled();
+  });
+
 // Editing on the engine's lines: what the forced-lines spike showed on its own lab (DOCE-LABS-6.1,
 // withdrawn), shown on the editor's pages.
 test.describe('editing on the engine lines', () => {
-  const settle = (page: Page) =>
-    page.evaluate(async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 100);
-      });
-      return window.stressLab.whenSettled();
-    });
-
   async function expectOnLines(page: Page) {
     await settle(page);
     const laid = await readLines(page);

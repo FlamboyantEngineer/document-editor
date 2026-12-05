@@ -1,13 +1,13 @@
 // The editor root's data attributes: how it shows the document, and what its debugging shows.
 
-import type { CSSProperties } from 'react';
 import type { LayoutState } from '../../pagination/index.js';
+import { customPropertiesStyle, type MeasuredStyle } from '../measured-style.js';
 import type { DocumentEditorDebug, DocumentEditorProps } from './document-editor.js';
 import type { PagesFontsState } from './use-pages-fonts.js';
 
 /** The parts of the layout debugging shown: `true` shows the pages'. */
 export function debugParts(debug: DocumentEditorProps['debug']): DocumentEditorDebug {
-  return typeof debug === 'object' ? debug : { pages: debug ?? false };
+  return debug && debug !== true ? debug : { pages: debug ?? false };
 }
 
 // The root's debugging states: which parts of the layout debugging show.
@@ -56,11 +56,10 @@ export function rootData(
 export function rootStyle(
   props: DocumentEditorProps,
   templateStyle: Readonly<Record<string, string>>,
-): CSSProperties {
-  const style: Record<string, string> = {
-    ...templateStyle,
+): MeasuredStyle {
+  const style = {
+    ...customPropertiesStyle(templateStyle),
     '--de-zoom': String((props.zoom ?? 100) / 100),
   };
-  if (props.webMaxWidth) style['--de-web-max-width'] = props.webMaxWidth;
-  return style;
+  return props.webMaxWidth ? { ...style, '--de-web-max-width': props.webMaxWidth } : style;
 }

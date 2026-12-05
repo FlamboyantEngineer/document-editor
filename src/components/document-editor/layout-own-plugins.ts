@@ -23,6 +23,7 @@ import {
 } from '../../engine/index.js';
 import { findTemplateSection, templatePageMetrics } from '../../model/index.js';
 import { createListStarts, createPageDebug, createPageVariables } from '../../pagination/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { editorContents } from './editor-contents.js';
 import type { DocumentLayoutOptions } from './use-document-layout.js';
 
@@ -36,7 +37,8 @@ export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plug
       shown: () => latest.current.debug ?? {},
       sheet: (section) => {
         const { template } = latest.current;
-        const name = section.attrs.sectionName as string | null;
+        const stored: unknown = section.attrs['sectionName'];
+        const name = isString(stored) ? stored : null;
         return templatePageMetrics(template, findTemplateSection(template, name));
       },
     }),

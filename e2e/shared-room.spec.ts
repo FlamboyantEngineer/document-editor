@@ -73,6 +73,10 @@ async function countsOf(page: Page, token: string) {
   ];
 }
 
+const expectOnce = async (page: Page, token: string) => {
+  await expect.poll(() => countsOf(page, token)).toEqual([1, 1, 1, 1]);
+};
+
 test.describe('shared room lab', () => {
   test('DOCE-COLLAB-6.4 shows one document to two writers at their own widths and zooms', async ({
     lab,
@@ -178,10 +182,6 @@ test.describe('shared room lab', () => {
     await web.uncheck();
     await expectSameDocument(page);
   });
-
-  const expectOnce = async (page: Page, token: string) => {
-    await expect.poll(() => countsOf(page, token)).toEqual([1, 1, 1, 1]);
-  };
 
   test('DOCE-COLLAB-6.4 DOCE-EDITOR-2.2 keeps each change of a writer once while the other switches between page and web view', async ({
     lab,
