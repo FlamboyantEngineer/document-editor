@@ -4,7 +4,7 @@
 // deletion mark; a suggested paragraph break by its record on the block after it. Every writer
 // applies this one rule.
 
-import { isObject } from '../../utils/value-guards.js';
+import { isFields, isObject } from '../../utils/value-guards.js';
 import type { StoredMark, StoredNode } from './document-format.js';
 
 /** A stored node a writer leaves out because it cannot write it, reported to the host. */
@@ -41,8 +41,7 @@ const BREAK_BLOCKS = new Set(['paragraph', 'heading']);
 // away; rejected, a break added. The block then joins the one before it.
 function joinsBefore(node: StoredNode, suggestions: SuggestionsMode): boolean {
   const record: unknown = node.attrs?.suggestionBreak;
-  const change =
-    record && typeof record === 'object' ? (record as { change?: unknown }).change : null;
+  const change = isFields(record) ? record.change : null;
   return change === (suggestions === 'accepted' ? 'delete' : 'insert');
 }
 
@@ -77,7 +76,7 @@ export function keptContent(
 const isStoredMark = (value: unknown): value is StoredMark =>
   isObject(value) && 'type' in value && typeof value.type === 'string';
 
-const listOf = (value: unknown): string[] | null =>
+const listOf = <V>(value: V): string[] | null =>
   Array.isArray(value) ? value.filter((each): each is string => typeof each === 'string') : null;
 const recorded = (change: StoredMark) =>
   Array.isArray(change.attrs?.before) ? change.attrs.before.filter(isStoredMark) : [];

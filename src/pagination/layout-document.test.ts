@@ -147,6 +147,12 @@ const regionRoom: RegionRoomBy = (texts) => {
   return { height, gap: 0, children: [] };
 };
 
+// A footer taller the more pages there are: each count lays out more pages than the one before.
+const roomOfRegions: RegionRoomBy = (texts) => {
+  const total = Number(texts?.get('page.total') ?? 0);
+  return { height: Math.min(total * 6, 200), gap: 0, children: [] };
+};
+
 describe('headers and footers showing page numbers', () => {
   beforeEach(() => {
     installFakeCanvas();
@@ -326,14 +332,12 @@ describe('headers and footers showing page numbers', () => {
   });
 
   it('DOCE-PAGINATION-11.10 says why when the page count still moves after its last pass', () => {
-    // A footer taller the more pages there are: each count lays out more pages than the one before.
-    const regionRoom: RegionRoomBy = (texts) => {
-      const total = Number(texts?.get('page.total') ?? 0);
-      return { height: Math.min(total * 6, 200), gap: 0, children: [] };
-    };
     const template = templateWith({ footer: [line(variable('page.total'))] });
     const reasons: string[] = [];
-    layOut(template, 76, 276, { regionRoom, onUnsettled: (reason) => reasons.push(reason) });
+    layOut(template, 76, 276, {
+      regionRoom: roomOfRegions,
+      onUnsettled: (reason) => reasons.push(reason),
+    });
     expect(reasons).toEqual([
       'the page count moved after 3 passes',
       'the page count moved after 3 passes',
@@ -485,20 +489,23 @@ function pagesOf(
   return pages;
 }
 
+const repeatedWords = (word: string, count: number) =>
+  Array.from({ length: count }, () => word).join(' ');
+
 describe('footnote room of a split paragraph', () => {
   beforeEach(() => {
     installFakeCanvas();
   });
 
-  const words = (word: string, count: number) =>
-    Array.from({ length: count }, () => word).join(' ');
-
   it.each(['document', 'page'] as const)(
     'DOCE-PAGINATION-7.2 leaves the room of a footnote cited at a paragraph’s end only on its page, numbered by %s',
     (numbering) => {
-      const plain = fill(pagesOf([stored(text(words('word', 400)))], numbering));
+      const plain = fill(pagesOf([stored(text(repeatedWords('word', 400)))], numbering));
       const noted = fill(
-        pagesOf([stored(text(words('word', 400)), note('a', words('note', 200)))], numbering),
+        pagesOf(
+          [stored(text(repeatedWords('word', 400)), note('a', repeatedWords('note', 200)))],
+          numbering,
+        ),
       );
       expect(plain).toHaveLength(2);
       // The first page takes as much of the paragraph as it does without the footnote.
@@ -512,15 +519,18 @@ describe('footnote room of a split paragraph', () => {
     'DOCE-PAGINATION-7.2 leaves the room on the page that holds a mid-paragraph marker, numbered by %s',
     (numbering) => {
       const plain = fill(
-        pagesOf([stored(text(words('word', 600)), text(words('more', 600)))], numbering),
+        pagesOf(
+          [stored(text(repeatedWords('word', 600)), text(repeatedWords('more', 600)))],
+          numbering,
+        ),
       );
       const noted = fill(
         pagesOf(
           [
             stored(
-              text(words('word', 600)),
-              note('a', words('note', 40)),
-              text(` ${words('more', 600)}`),
+              text(repeatedWords('word', 600)),
+              note('a', repeatedWords('note', 40)),
+              text(` ${repeatedWords('more', 600)}`),
             ),
           ],
           numbering,
@@ -642,35 +652,35 @@ const inserted = (node: StoredNode): StoredNode => ({
   marks: [{ type: 'insertion', attrs: { id: 's0000001', author: 'other' } }],
 });
 
+// The footnote room of each page, laid out in a markup, and the entries the pages hold.
+function footnotesIn(markup: SuggestionMarkup) {
+  const state = footnoteState([stored(text('Cited '), inserted(note('a', 'A suggested note.')))]);
+  const paged = EditorState.create({
+    doc: setPageRegions(new Transform(state.doc), BASE_TEMPLATE).doc,
+    plugins: state.plugins,
+  });
+  const engine = createPagesTextEngine({ template: BASE_TEMPLATE, markup: () => markup });
+  const pages: PageMetric[] = [];
+  const sections = layoutDocument(paged, {
+    pageHeight: 300,
+    engine,
+    onPage: (page) => pages.push(page),
+  });
+  const hidden = engine.hiddenSuggestion?.() ?? null;
+  const projected = projectDocument(paged.doc, sections, { hidden });
+  const entries: string[] = [];
+  projected.descendants((node) => {
+    if (node.type.name === 'footnote_entry') entries.push(String(node.attrs.footnoteId));
+    return true;
+  });
+  engine.destroy();
+  return { room: pages.map((page) => page.footnotes > 0), entries };
+}
+
 describe('footnotes a markup hides', () => {
   beforeEach(() => {
     installFakeCanvas();
   });
-
-  // The footnote room of each page, laid out in a markup, and the entries the pages hold.
-  function footnotesIn(markup: SuggestionMarkup) {
-    const state = footnoteState([stored(text('Cited '), inserted(note('a', 'A suggested note.')))]);
-    const paged = EditorState.create({
-      doc: setPageRegions(new Transform(state.doc), BASE_TEMPLATE).doc,
-      plugins: state.plugins,
-    });
-    const engine = createPagesTextEngine({ template: BASE_TEMPLATE, markup: () => markup });
-    const pages: PageMetric[] = [];
-    const sections = layoutDocument(paged, {
-      pageHeight: 300,
-      engine,
-      onPage: (page) => pages.push(page),
-    });
-    const hidden = engine.hiddenSuggestion?.() ?? null;
-    const projected = projectDocument(paged.doc, sections, { hidden });
-    const entries: string[] = [];
-    projected.descendants((node) => {
-      if (node.type.name === 'footnote_entry') entries.push(String(node.attrs.footnoteId));
-      return true;
-    });
-    engine.destroy();
-    return { room: pages.map((page) => page.footnotes > 0), entries };
-  }
 
   it('DOCE-PAGINATION-11.12 leaves no room and no entry for a footnote cited only in a suggestion the markup hides', () => {
     expect(footnotesIn('all')).toEqual({ room: [true], entries: ['a'] });

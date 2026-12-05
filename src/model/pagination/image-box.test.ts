@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import { imageBox } from './image-box.js';
 import { LAYOUT_RULES, type SizeInput, type SizeText } from './page-layout.js';
 
 const text: SizeText = { width: () => 0, lines: () => ({ count: 1, height: 18 }) };
 
-function input(attrs: Record<string, unknown>, width = 400): SizeInput {
+function input(attrs: Fields, width = 400): SizeInput {
   const node = documentSchema.nodes.image?.create(attrs);
   if (!node) throw new Error('The schema has images');
   return { node, width, scope: null, text, language: '', markup: 'all' };

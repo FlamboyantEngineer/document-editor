@@ -4,6 +4,7 @@
 // every page from there, each with the header and footer its new index has. A section whose blocks and inputs are all as they were reuses every page.
 
 import { headingLevel, type LayoutBlock } from '../model/index.js';
+import { isFields, isObject } from '../utils/value-guards.js';
 
 /** A page laid out, with where it started, so a later layout can reuse it or start from it. */
 interface PageRecord<Kept> {
@@ -157,7 +158,7 @@ function oldStarts<Kept>(
 // cannot be assumed to produce the same split.
 function sameMeasurement<V>(a: V, b: V): boolean {
   if (a === b) return true;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (!isObject(a) || !isObject(b)) return false;
   if (Array.isArray(a)) {
     return (
       Array.isArray(b) &&
@@ -167,15 +168,15 @@ function sameMeasurement<V>(a: V, b: V): boolean {
   }
   if (
     Object.getPrototypeOf(a) !== Object.prototype ||
-    Object.getPrototypeOf(b) !== Object.prototype
+    Object.getPrototypeOf(b) !== Object.prototype ||
+    !isFields(a) ||
+    !isFields(b)
   )
     return false;
-  const first = a as Readonly<Record<string, unknown>>;
-  const second = b as Readonly<Record<string, unknown>>;
-  const keys = Object.keys(first);
+  const keys = Object.keys(a);
   return (
-    keys.length === Object.keys(second).length &&
-    keys.every((key) => Object.hasOwn(second, key) && sameMeasurement(first[key], second[key]))
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameMeasurement(a[key], b[key]))
   );
 }
 

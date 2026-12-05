@@ -14,7 +14,6 @@ import type { IdentityAttribute } from './element-attributes.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 import { tableContentElement } from './table-nodes.js';
 
-type OutputSpec = ReturnType<NonNullable<NodeSpec['toDOM']>>;
 type CaptionKind = 'figure' | 'table' | 'code';
 
 const TEXT = { class: 'doc-caption-text', 'data-doc-caption-text': 'true' };
@@ -60,11 +59,11 @@ function captionSpec(kind: CaptionKind, tag: string): NodeSpec {
   nodeSpec.toDOM = (node) => {
     const continued: unknown = node.attrs.continuedText;
     if (!isString(continued)) {
-      return [tag, line, ['span', TEXT, 0], ['span', CONTINUED, '']] as unknown as OutputSpec;
+      return [tag, line, ['span', TEXT, 0], ['span', CONTINUED, '']];
     }
     const text = { ...TEXT, [CONTINUED_TEXT_ATTR]: continued };
     const repeated = { ...line, contenteditable: 'false' };
-    return [tag, repeated, ['span', text, 0], ['span', CONTINUED, '']] as unknown as OutputSpec;
+    return [tag, repeated, ['span', text, 0], ['span', CONTINUED, '']];
   };
   return nodeSpec;
 }

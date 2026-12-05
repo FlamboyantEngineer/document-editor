@@ -11,7 +11,7 @@ import {
   Slice,
 } from 'prosemirror-model';
 import { ReplaceStep, Transform } from 'prosemirror-transform';
-import { isMissing, isString } from '../../utils/value-guards.js';
+import { type Fields, isMissing, isString } from '../../utils/value-guards.js';
 import {
   type FacingBlocks,
   matchFragmentParts,
@@ -21,7 +21,7 @@ import {
 import { mirrorPageMove } from './page-moves.js';
 import { leadingHeaderRows, projectedHeaderRows } from './table-headers.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 
 /** How one node type's fragments are recognised and joined. */
 export interface FragmentRule {

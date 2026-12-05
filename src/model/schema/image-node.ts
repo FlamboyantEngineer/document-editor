@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { nodes as basicNodes } from 'prosemirror-schema-basic';
+import type { Fields } from '../../utils/value-guards.js';
 import {
   type DomAttributes,
   parseTemplateAssetImageAlignment,
@@ -98,7 +99,7 @@ function plainImageAttrs(node: ProseMirrorNode, options: ResolvedSchemaOptions):
     height: node.attrs.templateImageHeight,
     loading: 'lazy',
     decoding: 'async',
-  } satisfies Record<string, unknown>;
+  } satisfies Fields;
   const written: DomAttributes = {};
   for (const [key, value] of Object.entries(attrs)) {
     if (value !== null && value !== undefined && value !== '') written[key] = String(value);

@@ -2,6 +2,7 @@ import { Fragment, type Node } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import {
   type ChildLayout,
   createDocumentSchema,
@@ -31,9 +32,9 @@ const context: SplitContext = {
   context: null,
 };
 
-const node = (name: string, attrs: Record<string, unknown> | null, content: Node[] = []) =>
+const node = (name: string, attrs: Fields | null, content: Node[] = []) =>
   documentSchema.node(name, attrs, content);
-const paragraph = (text: string, attrs: Record<string, unknown> | null = null) =>
+const paragraph = (text: string, attrs: Fields | null = null) =>
   node('paragraph', attrs, [documentSchema.text(text)]);
 const item = (id: string, children: Node[]) => node('list_item', { dataId: id }, children);
 const rows = (count: number, height: number, from = 0): ChildLayout[] =>

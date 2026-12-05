@@ -4,17 +4,22 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
-import { isObject, isString } from '../../utils/value-guards.js';
+import { type Fields, isFields, isString } from '../../utils/value-guards.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 
 const KEPT_ATTR = 'data-kept-node';
 
+// The stored type of the node a kept node holds, as its element names it.
+function keptType(node: ProseMirrorNode): string {
+  const stored: unknown = node.attrs.stored;
+  return String((isFields(stored) ? stored.type : undefined) ?? '');
+}
+
 // The stored node an element carries, when it is one: an object with a type, as it was stored.
-function storedOf(element: HTMLElement): Record<string, unknown> | false {
+function storedOf(element: HTMLElement): Fields | false {
   try {
     const stored: unknown = JSON.parse(element.getAttribute(KEPT_ATTR) ?? '');
-    const isNode = isObject(stored) && isString((stored as { type?: unknown }).type);
-    return isNode ? (stored as Record<string, unknown>) : false;
+    return isFields(stored) && isString(stored.type) ? stored : false;
   } catch {
     return false;
   }
@@ -33,7 +38,7 @@ function keptNode(display: boolean): NodeSpec {
       tag,
       {
         class: 'kept-node',
-        'data-kept-type': String((node.attrs.stored as { type?: unknown } | null)?.type ?? ''),
+        'data-kept-type': keptType(node),
         [KEPT_ATTR]: JSON.stringify(node.attrs.stored),
         contenteditable: 'false',
       },

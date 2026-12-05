@@ -5,7 +5,7 @@
 import { UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { type Step, Transform } from 'prosemirror-transform';
+import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { markChangeNotMerged } from '../engine/suggestion-refusal.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
@@ -120,7 +120,7 @@ function localSends(
   source: BindingSource,
   state: EditorState,
   { confirmed, waiting }: { confirmed: Node; waiting: Waiting },
-): { by: object; own: { doc: Node; steps: readonly Step[] } | null } {
+) {
   const by = originOfLocal(source, state, confirmed);
   const tracked = source.tracked(state);
   if (by !== source.origin || tracked.base !== confirmed || !tracked.review.some(Boolean))

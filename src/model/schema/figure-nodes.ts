@@ -24,7 +24,7 @@ const DIAGRAM_PLACEHOLDER =
 // A size in pixels: a positive number, or none. A figure's size is written into its image's style,
 // so any other text, which could carry declarations of its own, is no size. A figure in a document
 // always has one (DOCE-SCHEMA-3.14).
-function sizeOf(value: unknown): number | null {
+function sizeOf<V>(value: V): number | null {
   const size = isString(value) ? Number(value) : value;
   return isNumber(size) && Number.isFinite(size) && size > 0 ? size : null;
 }

@@ -1,8 +1,8 @@
 import { EditorState } from 'prosemirror-state';
-import type { DecorationSet } from 'prosemirror-view';
+import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
-import { expectPresent } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { pagesVisited } from '../../test/page-visits.js';
 import { splitBreaksPlugin } from './split-breaks.js';
 
@@ -13,15 +13,22 @@ const page = (content: string) =>
 const section = (...pages: string[]) =>
   `<div class="pm-section" data-pm-section="true" data-section-name="Main">${pages.join('')}</div>`;
 
+// The set of breaks the plugin keeps in a state.
+function setOf(state: EditorState): DecorationSet {
+  const kept: unknown = state.plugins[0]?.getState(state);
+  return expectInstance(kept, DecorationSet);
+}
+
 // The breaks the plugin hides, by the text after each.
 function hidden(markup: string): string[] {
   const doc = parseMarkup(markup);
   const state = EditorState.create({ schema: documentSchema, doc, plugins: [splitBreaksPlugin()] });
-  const set = state.plugins[0]?.getState(state) as DecorationSet;
-  return set.find().map((each) => {
-    expect(doc.nodeAt(each.from)?.type.name).toBe('hard_break');
-    return doc.textBetween(each.to, doc.resolve(each.to).end(), '', '|');
-  });
+  return setOf(state)
+    .find()
+    .map((each) => {
+      expect(doc.nodeAt(each.from)?.type.name).toBe('hard_break');
+      return doc.textBetween(each.to, doc.resolve(each.to).end(), '', '|');
+    });
 }
 
 const breaks = (set: DecorationSet) => set.find().map(({ from, to }) => [from, to]);
@@ -93,9 +100,7 @@ describe('split breaks', () => {
       doc: typed.doc,
       plugins: [splitBreaksPlugin()],
     });
-    expect(breaks(expectPresent(plugin.getState(typed)))).toEqual(
-      breaks(fresh.plugins[0]?.getState(fresh) as DecorationSet),
-    );
+    expect(breaks(expectPresent(plugin.getState(typed)))).toEqual(breaks(setOf(fresh)));
     expect(breaks(expectPresent(plugin.getState(typed)))).toHaveLength(5);
   });
 });

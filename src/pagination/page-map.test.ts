@@ -3,11 +3,11 @@ import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { FRAGMENT_RULES, joinFragments } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { type Fields, isString } from '../utils/value-guards.js';
 import { createPageMap, createPageMapScope, pageMap } from './page-map.js';
 import { createProjectionMap } from './projection-map.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 
 function create(name: string, attrs: Attrs | null, content?: Node[] | string): Node {
   const type = documentSchema.nodes[name];

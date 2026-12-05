@@ -116,7 +116,7 @@ function sharedChange(before: Node, after: Node): Step {
 
 // The writer's steps from `base`: typing in the cell's last paragraph, then Backspace on a
 // selection from the first caption into the second, as the editing plugins make it.
-function writerSteps(base: Node): { steps: Step[]; doc: Node } {
+function writerSteps(base: Node) {
   let state = EditorState.create({ doc: base, plugins: createDocumentEditing(documentSchema) });
   const steps: Step[] = [];
   const apply = (tr: Transaction) => {
@@ -139,7 +139,7 @@ function writerSteps(base: Node): { steps: Step[]; doc: Node } {
   return { steps, doc: state.doc };
 }
 
-function rebased(kept: string): { text: string; lost: boolean | undefined } {
+function rebased(kept: string) {
   const base = file(null);
   const shared = sharedChange(base, file({ kept }));
   const local = writerSteps(base);

@@ -4,7 +4,7 @@
 // than that room. Lengths in `em` are read of the scope's paragraph size; the bounds are generous,
 // so only a value that leaves a page unreadable breaks one.
 
-import { isNumber, isString } from '../../utils/value-guards.js';
+import { type Fields, isNumber, isString } from '../../utils/value-guards.js';
 import { lengthToCssPx } from '../templates/template-css-values.js';
 import { type SettingShape, TEMPLATE_SHAPE } from './template-format-shape.js';
 
@@ -46,7 +46,7 @@ const INDENTS: ReadonlySet<string> = new Set([
   'quoteIndent',
 ]);
 
-type LooseRecord = Readonly<Record<string, unknown>>;
+type LooseRecord = Fields;
 
 const isRecord = (value: unknown): value is LooseRecord =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -55,7 +55,7 @@ const isRecord = (value: unknown): value is LooseRecord =>
 export const leastTextWidth = (text: number) => (LEAST_CHARACTERS * text) / 2;
 
 // A length or font size in pixels, a relative one of `around`; null when it is not one.
-export function pixelsOf(value: unknown, around: number): number | null {
+export function pixelsOf<V>(value: V, around: number): number | null {
   if (!isString(value)) return null;
   const absolute = lengthToCssPx(value);
   if (absolute !== null) return Number.parseFloat(absolute);
@@ -101,7 +101,7 @@ function leavesOf(shape: SettingShape, value: unknown, path: string): Leaf[] {
 }
 
 /** A line height within its bounds: one outside them is read as the nearest bound, none as 1. */
-export const readableLineHeight = (value: unknown) =>
+export const readableLineHeight = <V>(value: V): number =>
   isNumber(value) && Number.isFinite(value)
     ? Math.min(Math.max(value, LINE_HEIGHT_MIN), LINE_HEIGHT_MAX)
     : 1;

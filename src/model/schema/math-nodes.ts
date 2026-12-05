@@ -3,13 +3,14 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import { Fragment, type NodeSpec, type TagParseRule } from 'prosemirror-model';
+import { isElement } from '../../utils/is-element.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 
 const TEX_ANNOTATION = 'annotation[encoding="application/x-tex"]';
 
 // The LaTeX a pasted MathML `<math>` carries as its TeX annotation, as copied equations and
 // typeset web pages hold it, or none.
-const texOf = (dom: HTMLElement) => dom.querySelector(TEX_ANNOTATION)?.textContent?.trim() ?? '';
+const texOf = (dom: Element) => dom.querySelector(TEX_ANNOTATION)?.textContent?.trim() ?? '';
 
 /**
  * MathML with a TeX annotation, pasted back as math of its own display: a `<math display="block">`
@@ -20,10 +21,10 @@ function mathMLRule(display: boolean): TagParseRule {
     tag: 'math',
     getAttrs: (dom) =>
       texOf(dom) !== '' && (dom.getAttribute('display') === 'block') === display ? null : false,
-    getContent: (dom, schema) => Fragment.from(schema.text(texOf(dom as HTMLElement))),
+    getContent: (dom, schema) => Fragment.from(schema.text(isElement(dom) ? texOf(dom) : '')),
   };
 }
-const latexOf = (dom: HTMLElement) => dom.getAttribute('data-latex')?.trim() ?? '';
+const latexOf = (dom: Element) => dom.getAttribute('data-latex')?.trim() ?? '';
 
 /**
  * An image of math that carries its LaTeX (`data-latex`, as a copied math image does), pasted back
@@ -38,7 +39,7 @@ function mathImageRule(display: boolean): TagParseRule {
       latexOf(dom) !== '' && (dom.getAttribute('data-math-display') === 'display') === display
         ? null
         : false,
-    getContent: (dom, schema) => Fragment.from(schema.text(latexOf(dom as HTMLElement))),
+    getContent: (dom, schema) => Fragment.from(schema.text(isElement(dom) ? latexOf(dom) : '')),
   };
 }
 

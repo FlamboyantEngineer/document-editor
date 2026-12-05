@@ -55,7 +55,7 @@ function readCodeBlockAttrs(dom: HTMLElement) {
   };
 }
 
-function renderCodeBlock(node: ProseMirrorNode) {
+function renderCodeBlock(node: ProseMirrorNode): OutputSpec {
   const { language, captionEnabled, codeBlockContinued, codeLineContinued, codeLineStart } =
     node.attrs;
   const attrs: DomAttributes = {
@@ -92,7 +92,7 @@ const codeBlock: NodeSpec = {
       getAttrs: readCodeBlockAttrs,
     },
   ],
-  toDOM: (node) => renderCodeBlock(node) as unknown as OutputSpec,
+  toDOM: (node) => renderCodeBlock(node),
 };
 
 // A code block pasted alone, read as its caption and the code: the caption from the caption line an
@@ -122,7 +122,7 @@ const codeFigure: NodeSpec = captionHolder({
   attributes: SUGGESTED_WHOLE,
 });
 
-function renderLinkedCodeBlock(node: ProseMirrorNode) {
+function renderLinkedCodeBlock(node: ProseMirrorNode): OutputSpec {
   const language = String(node.attrs.language || 'plaintext');
   const attrs: DomAttributes = {
     'data-linked-code-block': 'true',
@@ -164,7 +164,7 @@ const linkedCodeBlock: NodeSpec = {
       }),
     },
   ],
-  toDOM: (node) => renderLinkedCodeBlock(node) as unknown as OutputSpec,
+  toDOM: (node) => renderLinkedCodeBlock(node),
 };
 
 /** Code blocks with their holders, and linked code blocks. */

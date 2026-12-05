@@ -68,28 +68,29 @@ describe('layout validation', () => {
 });
 const pageOf = (element: HTMLElement) => element.closest('.pm-page');
 
+const pageRect = (element: HTMLElement) => {
+  const sheet = pageOf(element);
+  const all = [...element.ownerDocument.querySelectorAll('.pm-page')];
+  const top = sheet ? all.indexOf(sheet) * 5000 : 0;
+  if (element.classList.contains('pm-page')) return new DOMRect(0, top, 300, 400);
+  const last = element.tagName === 'P' && !element.nextElementSibling;
+  return new DOMRect(0, top, 300, last ? 450 : 100);
+};
+
 // Pages one under another, 5,000 pixels apart, each 400 tall with its last block 450 below its top.
 function drawPagesApart() {
-  const rect = (element: HTMLElement) => {
-    const sheet = pageOf(element);
-    const all = [...element.ownerDocument.querySelectorAll('.pm-page')];
-    const top = sheet ? all.indexOf(sheet) * 5000 : 0;
-    if (element.classList.contains('pm-page')) return new DOMRect(0, top, 300, 400);
-    const last = element.tagName === 'P' && !element.nextElementSibling;
-    return new DOMRect(0, top, 300, last ? 450 : 100);
-  };
   const read: Element[] = [];
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
     if (!this.classList.contains('pm-page')) read.push(this);
-    return rect(this);
+    return pageRect(this);
   });
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (
     this: HTMLElement,
   ) {
     read.push(this);
-    return [rect(this)] as unknown as DOMRectList;
+    return [pageRect(this)] as unknown as DOMRectList;
   });
   return read;
 }

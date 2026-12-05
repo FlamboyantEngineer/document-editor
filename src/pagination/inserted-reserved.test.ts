@@ -6,6 +6,7 @@ import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pa
 import { compareVersions } from '../engine/version-compare.js';
 import { versionChangeDecorations } from '../engine/version-decorations.js';
 import { readDocumentFile } from '../model/index.js';
+import { decorationSpec } from './decoration-parts.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { drawReservedText, insertedReservedBoxes, withReservedWords } from './inserted-reserved.js';
 import { insertedTexts } from './inserted-texts.js';
@@ -94,7 +95,7 @@ describe('inserted words on the pages', () => {
       compareVersions(stored('Keep sn\u2603w words'), newer),
     )
       .find()
-      .find((each) => (each.spec as { insertedText?: string }).insertedText === 'sn\u2603w ');
+      .find((each) => decorationSpec(each).insertedText === 'sn\u2603w ');
     if (!deleted) throw new Error('no deleted word');
     const { toDOM } = (
       deleted as unknown as { type: { toDOM: Parameters<typeof Decoration.widget>[1] } }

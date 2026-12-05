@@ -81,6 +81,12 @@ function twinKey(
   return `${String(place.width)}|${place.scope ?? ''}|${place.prefix ?? ''}|${paragraphPlacementKey(number)}|${insertedKey(place.inserted)}|${suggestionKey(node, markup)}`;
 }
 
+/** A text layout that lays out a block again only when it differs from the last, and its reset. */
+interface SharedTwins {
+  readonly text: TextLayout;
+  forget(): void;
+}
+
 /**
  * The text layout giving a plain text block the lines laid out last for an equal block in the same
  * place (DOCE-PAGINATION-11.16): the pages draw a typed paragraph from their own copy of it, and
@@ -89,7 +95,7 @@ function twinKey(
 export function sharingTwins(
   text: TextLayout,
   markup: (() => SuggestionMarkup) | undefined,
-): { readonly text: TextLayout; forget(): void } {
+): SharedTwins {
   let last: { key: string; node: ProseMirrorNode; laid: TextBlockLayout } | null = null;
   const layoutText: TextLayout['layoutText'] = (node, place) => {
     const key = twinKey(node, place, markup);

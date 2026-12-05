@@ -6,6 +6,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { createVersionChanges } from '../engine/version-changes.js';
 import { isDeletedCopy, readDocumentFile, type StoredNode } from '../model/index.js';
 import { dropDeletedCopies } from '../model/pagination/deleted-copies.js';
+import { decorationAttrs } from './decoration-parts.js';
 import { deletedCopyDecorations, withDeletedCopies } from './deleted-copies.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
@@ -88,7 +89,7 @@ describe('deleted blocks laid out on the pages', () => {
     expect(tr.doc.eq(state.doc)).toBe(true);
     const attrs = deletedCopyDecorations(shown)
       .find()
-      .map((decoration) => (decoration as unknown as { type: { attrs: object } }).type.attrs);
+      .map((decoration) => decorationAttrs(decoration));
     expect(attrs).toEqual([
       { 'data-diff-deleted-block': 'true', contenteditable: 'false' },
       { 'data-diff-change': 'deletion' },
@@ -118,7 +119,7 @@ describe('deleted blocks laid out on the pages', () => {
     const marked = deletedCopyDecorations(shown)
       .find()
       .map((decoration) => {
-        const { attrs } = (decoration as unknown as { type: { attrs: object } }).type;
+        const attrs = decorationAttrs(decoration);
         return `${String(shown.nodeAt(decoration.from)?.type.name)} ${JSON.stringify(attrs)}`;
       });
     expect(marked).toEqual([

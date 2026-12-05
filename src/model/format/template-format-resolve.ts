@@ -2,7 +2,7 @@
 // names none inherits the host's base template. The host loads each template from its own store; the
 // one walk is driven by a synchronous or an asynchronous loader.
 
-import { isString, requireDefined } from '../../utils/value-guards.js';
+import { type Fields, isString, requireDefined } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import type {
   RegionSettings,
@@ -11,7 +11,7 @@ import type {
   TemplateStyles,
 } from './template-format.js';
 
-type LooseRecord = Record<string, unknown>;
+type LooseRecord = Fields;
 
 function isRecord(value: unknown): value is LooseRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);

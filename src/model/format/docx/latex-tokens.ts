@@ -44,7 +44,7 @@ export function latexTokens(latex: string): LatexToken[] {
 }
 
 // Symbol commands the shared table does not name, by the character they stand for.
-const MORE_SYMBOLS: Readonly<Record<string, string>> = {
+const MORE_SYMBOLS = {
   le: '≤',
   ge: '≥',
   ne: '≠',
@@ -91,7 +91,7 @@ const MORE_SYMBOLS: Readonly<Record<string, string>> = {
 };
 
 // The spaces LaTeX's spacing commands put between the pieces of an equation.
-const SPACES: Readonly<Record<string, string>> = {
+const SPACES = {
   ',': ' ',
   ':': ' ',
   '>': ' ',
@@ -105,19 +105,24 @@ const SPACES: Readonly<Record<string, string>> = {
 };
 
 // The character each command of the shared tables stands for, the first a command names.
-function inverse(table: Readonly<Record<string, string>>): Record<string, string> {
-  const commands: Record<string, string> = {};
+function inverse(table: Readonly<Record<string, string>>): Map<string, string> {
+  const commands = new Map<string, string>();
   for (const [character, latex] of Object.entries(table)) {
     const name = /^\\([a-zA-Z]+)$/.exec(latex)?.[1];
-    if (name && character && !Object.hasOwn(commands, name)) commands[name] = character;
+    if (name && character && !commands.has(name)) commands.set(name, character);
   }
   return commands;
 }
 
 /** The character a symbol, delimiter or spacing command stands for; undefined for another command. */
 export const commandCharacter: (name: string) => string | undefined = (() => {
-  const all = { ...inverse(MATH_DELIMITERS), ...MORE_SYMBOLS, ...inverse(MATH_SYMBOLS), ...SPACES };
-  return (name: string) => (Object.hasOwn(all, name) ? all[name] : undefined);
+  const all = new Map([
+    ...inverse(MATH_DELIMITERS),
+    ...Object.entries(MORE_SYMBOLS),
+    ...inverse(MATH_SYMBOLS),
+    ...Object.entries(SPACES),
+  ]);
+  return (name: string) => all.get(name);
 })();
 
 /** The character a delimiter token stands for, `.` for none; undefined when it is no delimiter. */

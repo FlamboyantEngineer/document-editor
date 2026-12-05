@@ -4,6 +4,7 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+import { type Fields, isFields } from '../../utils/value-guards.js';
 import type { DomAttributes } from './dom-attributes.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 
@@ -34,16 +35,23 @@ export interface ScriptSignature {
   revision?: string | null;
 }
 
-// A JSON attribute: an object or a list, else none.
-function readJson(dom: HTMLElement, name: string, list: boolean): unknown {
+// A JSON attribute that holds an object, else none.
+function readJsonObject(dom: HTMLElement, name: string): Fields | null {
   const value = dom.getAttribute(name);
-  if (!value) return null;
   try {
-    const parsed = JSON.parse(value) as unknown;
-    const valid = list
-      ? Array.isArray(parsed)
-      : Boolean(parsed) && typeof parsed === 'object' && !Array.isArray(parsed);
-    return valid ? parsed : null;
+    const parsed: unknown = value ? JSON.parse(value) : null;
+    return isFields(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// A JSON attribute that holds a list, else none.
+function readJsonList(dom: HTMLElement, name: string): readonly unknown[] | null {
+  const value = dom.getAttribute(name);
+  try {
+    const parsed: unknown = value ? JSON.parse(value) : null;
+    return Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -73,8 +81,8 @@ const scriptBlock: NodeSpec = {
         script: dom.getAttribute('data-script') ?? '',
         refreshPolicy: dom.getAttribute('data-refresh-policy') === 'open' ? 'open' : 'manual',
         renderedAt: dom.getAttribute('data-rendered-at') || null,
-        provenance: readJson(dom, 'data-provenance', false),
-        signatures: readJson(dom, 'data-signatures', true),
+        provenance: readJsonObject(dom, 'data-provenance'),
+        signatures: readJsonList(dom, 'data-signatures'),
       }),
     },
   ],

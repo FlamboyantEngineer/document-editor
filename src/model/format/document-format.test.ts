@@ -2,6 +2,7 @@ import { Fragment, type Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
   isDocumentFormatError,
@@ -164,7 +165,7 @@ describe('stored document format', () => {
 
   it('DOCE-FORMAT-1.3 stores content only, without layout attributes or rendered text', () => {
     const { nodes } = documentSchema;
-    const create = (name: string, attrs: Record<string, unknown> | null, content?: Node[]) => {
+    const create = (name: string, attrs: Fields | null, content?: Node[]) => {
       const type = nodes[name];
       if (!type) throw new Error(name);
       return type.create(attrs, content);

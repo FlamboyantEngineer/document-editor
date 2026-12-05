@@ -11,6 +11,7 @@ import {
   selectNextMatch,
   setSearch,
 } from '../engine/search.js';
+import { decorationAttrs } from './decoration-parts.js';
 
 // Paragraphs of matching words, each laid out taller the more text it holds, so typing moves the
 // page breaks.
@@ -45,7 +46,7 @@ function drawnMarks(view: EditorView) {
     const set = decorations.call(view, view.state);
     if (!(set instanceof DecorationSet)) return;
     for (const mark of set.find()) {
-      const attrs = (mark as unknown as { type: { attrs: Record<string, string> } }).type.attrs;
+      const attrs = decorationAttrs(mark) ?? {};
       const kind = attrs[SEARCH_MATCH_ATTR];
       if (kind) found.push(`${String(mark.from)}-${String(mark.to)} ${kind}`);
     }
@@ -61,7 +62,7 @@ function mappedMarks(projection: ReturnType<typeof mount>['projection']) {
     .map(map.toProjectionMapping(), map.projection)
     .find()
     .map((mark) => {
-      const attrs = (mark as unknown as { type: { attrs: Record<string, string> } }).type.attrs;
+      const attrs = decorationAttrs(mark) ?? {};
       return `${String(mark.from)}-${String(mark.to)} ${attrs[SEARCH_MATCH_ATTR] ?? ''}`;
     })
     .sort();

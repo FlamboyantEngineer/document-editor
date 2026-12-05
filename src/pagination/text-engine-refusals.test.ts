@@ -16,6 +16,7 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../model/index.js';
+import { sectionScope } from '../model/pagination/document-pages.js';
 import { isString } from '../utils/value-guards.js';
 import { createPagesTextEngine } from './text-engine.js';
 
@@ -62,7 +63,7 @@ function refusalsOf(file: DocumentFile): Refusals {
   });
   engine.number(doc);
   doc.forEach((section) => {
-    const scope = (section.attrs.sectionName as string | null | undefined) ?? null;
+    const scope = sectionScope(section);
     section.descendants((node) => {
       if (node.type.name !== 'page_content') return true;
       node.forEach((block) => engine.measureBlock(block, scope));

@@ -59,7 +59,7 @@ function suggest(state: EditorState, change: Transaction, author: string, id = '
 }
 
 // A table the writer suggested inserting after the paragraph, with text suggested in its cell.
-function suggestedTable(author = 'writer'): { before: EditorState; after: EditorState } {
+function suggestedTable(author = 'writer') {
   const start = stateOf(paragraph('Intro'));
   const before = start.apply(
     start.tr.setSelection(TextSelection.create(start.doc, textAt(start.doc, 'Intro'))),

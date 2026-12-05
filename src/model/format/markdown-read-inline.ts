@@ -5,6 +5,7 @@
 
 import type { Token } from 'markdown-it';
 import { joinText, textNode, withMark } from '../../import/stored-inline.js';
+import { type Fields, isFields, isNumber } from '../../utils/value-guards.js';
 import type { ImageSize } from '../schema/image-size.js';
 import type { StoredMark, StoredNode } from './document-format.js';
 import { deeperThanStored } from './markdown-read-depth.js';
@@ -104,9 +105,17 @@ function noteContent(id: number, context: InlineContext): StoredNode[] {
   return structuredClone(content);
 }
 
+/** What markdown-it's plugins keep on a token, such as a footnote's id and label or a variable's key. */
+export function tokenMeta(token: Token): Fields {
+  const meta: unknown = token.meta;
+  return isFields(meta) ? meta : {};
+}
+
 function footnoteOf(token: Token, marks: readonly StoredMark[], context: InlineContext) {
-  const { id, label } = token.meta as { id: number; label?: string };
-  if (context.inNote || label === undefined) return [textNode(`[^${label ?? ''}]`, marks)];
+  const { id, label } = tokenMeta(token);
+  if (context.inNote || label === undefined || !isNumber(id)) {
+    return [textNode(`[^${String(label ?? '')}]`, marks)];
+  }
   const content = noteContent(id, context);
   return [content.length ? { type: 'footnote', content } : { type: 'footnote' }];
 }
@@ -124,9 +133,9 @@ function imageDescription(tokens: readonly Token[]): string {
     .map((token) => {
       if (token.type === 'image') return imageDescription(token.children ?? []);
       if (token.type === 'softbreak' || token.type === 'hardbreak') return '\n';
-      if (token.type === 'variable') return `{{${(token.meta as { key: string }).key}}}`;
+      if (token.type === 'variable') return `{{${String(tokenMeta(token).key)}}}`;
       if (token.type === 'math_inline') return token.markup + token.content + token.markup;
-      if (token.type === 'footnote_ref') return `[^${(token.meta as { label: string }).label}]`;
+      if (token.type === 'footnote_ref') return `[^${String(tokenMeta(token).label)}]`;
       return token.content;
     })
     .join('');
@@ -163,7 +172,7 @@ function leafOf(token: Token, marks: readonly StoredMark[], context: InlineConte
     case 'math_inline':
       return [{ type: 'math', attrs: { source: token.content } }];
     case 'variable':
-      return [{ type: 'variable', attrs: { key: (token.meta as { key: string }).key } }];
+      return [{ type: 'variable', attrs: { key: tokenMeta(token).key } }];
     case 'image':
       return imageOf(token, context);
     case 'footnote_ref':

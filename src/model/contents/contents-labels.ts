@@ -32,11 +32,12 @@ export const CONTENTS_LABELS: Readonly<
 /** The labels of a kind of list that neither the defaults nor the host label. */
 const UNLABELLED_CONTENTS: ContentsLabels = { title: 'Contents', empty: 'Nothing to list.' };
 
+const DEFAULT_LABELS = new Map<string, ContentsLabels>(Object.entries(CONTENTS_LABELS));
+
 /** A kind of list's labels: the host's over the defaults'. */
 export function contentsLabels(
   key: string,
   labels: Readonly<Record<string, Partial<ContentsLabels>>> = {},
 ): ContentsLabels {
-  const defaults: Readonly<Record<string, ContentsLabels>> = CONTENTS_LABELS;
-  return { ...(defaults[key] ?? UNLABELLED_CONTENTS), ...labels[key] };
+  return { ...(DEFAULT_LABELS.get(key) ?? UNLABELLED_CONTENTS), ...labels[key] };
 }

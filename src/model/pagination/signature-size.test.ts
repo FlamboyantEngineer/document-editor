@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import { createLayoutRules, type SizeInput, type SizeText } from './page-layout.js';
 import { SIGNATURE_DRAWING, SIGNATURE_RULE, signatureSize } from './signature-size.js';
 
@@ -14,7 +15,7 @@ const text: SizeText = {
   lines: () => ({ count: 1, height: 18 }),
 };
 
-function input(attrs: Record<string, unknown>): SizeInput {
+function input(attrs: Fields): SizeInput {
   const node = documentSchema.nodes.signature?.create(attrs);
   if (!node) throw new Error('The schema has signatures');
   return { node, width: 400, scope: null, text, language: '', markup: 'all' };

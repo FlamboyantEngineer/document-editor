@@ -41,7 +41,7 @@ function midpoint(a: string, b: string | null): string {
 const keyBetween = (a: string | null, b: string | null): string => midpoint(a ?? '', b);
 
 /** A `columns` attribute's value as a table's columns, or null when it names none. */
-export const asColumns = (value: unknown): TableColumns | null =>
+export const asColumns = <V>(value: V): TableColumns | null =>
   isFields(value) && Object.values(value).every((key) => isString(key))
     ? (value as TableColumns)
     : null;
@@ -137,7 +137,9 @@ function increasingKeys(keys: readonly (string | null)[]): Set<number> {
     if (key === null) return;
     let best: number[] = [];
     for (const run of runs) {
-      const last = requireDefined(keys[run.at(-1) as number], 'keys[run.at(-1) as number]');
+      const end = run.at(-1);
+      if (end === undefined) throw new RangeError('A run of columns is never empty.');
+      const last = requireDefined(keys[end], 'keys[end]');
       if (last < key && run.length > best.length) best = run;
     }
     runs.push([...best, index]);
@@ -230,6 +232,6 @@ const holdsTableParts = (content: Fragment): boolean => {
  */
 export function changesTableParts(step: Step, before: Node): boolean {
   if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) return false;
-  const { from, to } = step as unknown as { from: number; to: number };
+  const { from, to } = step;
   return holdsTableParts(step.slice.content) || holdsTableParts(before.slice(from, to).content);
 }

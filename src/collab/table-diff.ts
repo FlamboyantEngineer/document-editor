@@ -44,7 +44,7 @@ export function tablesOf(root: Type): (id: string) => Type | undefined {
 }
 
 // The room's cells of a row by the column each names, in the room's order.
-function roomCells(row: Type): { cells: (Type | null)[]; byColumn: Map<string, number[]> } {
+function roomCells(row: Type) {
   const cells: (Type | null)[] = [];
   const byColumn = new Map<string, number[]>();
   for (let index = 0; index < row.length; index += 1) {
@@ -126,7 +126,7 @@ function sharedOutChange(
   change: CellChange,
 ): AnyDelta[] {
   const nodes = cells.map((shared) =>
-    deltaToNode(schema, shared.toDelta({ deep: true }) as unknown as AnyDelta, {
+    deltaToNode(schema, shared.toDelta({ deep: true }), {
       shared: () => shared,
     }),
   );

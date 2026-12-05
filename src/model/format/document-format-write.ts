@@ -3,7 +3,8 @@
 // cited, with its text, and the editor keeps its text in the page's footnote area.
 
 import type { Fragment, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
-import { isFields, isString } from '../../utils/value-guards.js';
+import { type Fields, isFields, isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { cloneJson } from '../clone-json.js';
 import { ownDirection, ownLanguage, storedValues } from '../document-values.js';
 import { FRAGMENT_RULES, type FragmentRules, joinFragments } from '../pagination/fragments.js';
@@ -26,7 +27,7 @@ import { convertBlockRecord, writeMarkRecords } from './format-records.js';
 import { withHolderSuggestion } from './stored-holder-suggestion.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Writable<Fields>;
 
 /** What a stored document is written with. */
 export interface DocumentWriteOptions {
@@ -132,7 +133,7 @@ function writeElement(node: ProseMirrorNode, context: WriteContext): StoredNode 
     return stored;
   }
   if (name === 'footnote_reference') {
-    const entry = context.footnotes.get(String(node.attrs.footnoteId as string));
+    const entry = context.footnotes.get(String(node.attrs.footnoteId));
     if (entry?.childCount) stored.content = writeChildren(entry, context);
     return stored;
   }
@@ -160,7 +161,7 @@ function sectionContent(section: ProseMirrorNode, footnotes: Map<string, ProseMi
   section.descendants((node) => {
     if (node.type.name === 'page_content') node.forEach((block) => blocks.push(block));
     if (node.type.name === 'footnote_entry') {
-      const id = String(node.attrs.footnoteId as string);
+      const id = String(node.attrs.footnoteId);
       if (!footnotes.has(id)) footnotes.set(id, node);
     }
     return node.type.name === 'page' || node.type.name === 'page_footnotes';
