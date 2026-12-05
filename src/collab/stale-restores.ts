@@ -108,7 +108,7 @@ function opensContent(doc: Doc, marker: Item): boolean {
 }
 
 /** The items of a shared type in order, each with its index. */
-function orderOf(type: Type): { items: Item[]; index: Map<Item, number> } {
+function orderOf(type: Type) {
   const items: Item[] = [];
   const index = new Map<Item, number>();
   for (let item = type._start; item !== null; item = item.right) {
