@@ -49,7 +49,7 @@ import { decideWithPolicy, type SuggestionPolicy } from '../engine/suggestion-po
 import { suggestTransaction } from '../engine/suggestions.js';
 import { insertTable } from '../engine/tables.js';
 import { createMemoryHost } from '../host/index.js';
-import { type DocumentFile, readDocumentFile } from '../model/index.js';
+import { type DocumentFile, readDocumentFile, type StoredNode } from '../model/index.js';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { createFigure } from '../model/schema/caption-content.js';
 import { createRoomCommentStore } from './comment-store.js';
@@ -2260,7 +2260,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 the blocks a pending suggestion h
   const permissions = { edit: false, suggest: true, comment: true, decide: true };
 
   // Marks the figure for deletion under a suggestion id, as a suggest and decide writer.
-  function markFigure(runs: readonly object[], id: string) {
+  function markFigure(runs: StoredNode[], id: string) {
     const before = EditorState.create({
       doc: readDocumentFile(
         {

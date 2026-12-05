@@ -3,11 +3,13 @@ import { forgetMeasureContext, prepare, setMeasureContext } from '@chenglou/pret
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { harfBuzzWasm, referenceFaces, scriptFaces } from '../../test/font-files-node.js';
-import { registerFaces } from '../document/font-registry.js';
+import { expectInstance } from '../../test/narrowing.js';
+import { type FontsDocument, registerFaces } from '../document/font-registry.js';
 import type { FontsAdapter, HostResult, UnservedCharacters } from '../host/adapters.js';
 import type { FontFaceFile, FontFiles, FontShaper } from '../host/font-files.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { replaceFonts } from './font-settings.js';
 import { loadPagesFonts, type ServedFonts } from './served-fonts.js';
 import { holdTextEngine } from './text-engine-holder.js';
 
@@ -21,7 +23,7 @@ const filesOf = (families: readonly string[]): FontFiles => ({
   generics: { monospace: 'Lab Geist Mono' },
 });
 
-const doc = {} as Document;
+const doc: FontsDocument = {};
 
 function fontDocument(
   waitFor?: (family: string, descriptors: FontFaceDescriptors) => Promise<void>,
@@ -40,7 +42,13 @@ function fontDocument(
   }
   vi.stubGlobal('FontFace', TestFace);
   const faces = new Set<TestFace>();
-  return { doc: { fonts: faces } as unknown as Document, faces };
+  const doc: FontsDocument = {
+    fonts: {
+      add: (face) => faces.add(expectInstance(face, TestFace)),
+      delete: (face) => faces.delete(expectInstance(face, TestFace)),
+    },
+  };
+  return { doc, faces };
 }
 
 const fontAdapter = (files: NonNullable<FontsAdapter['files']>): FontsAdapter => ({
@@ -473,13 +481,8 @@ describe('loadPagesFonts', () => {
 
   it('DOCE-PAGINATION-12.5 does not serve a family the browser refuses a face of, nor a generic for it', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const added = new Set<unknown>();
-    const browserDoc = {
-      fonts: {
-        add: (face: unknown) => added.add(face),
-        delete: (face: unknown) => added.delete(face),
-      },
-    } as unknown as Document;
+    const added = new Set<FontFace>();
+    const browserDoc: FontsDocument = { fonts: added };
     class RefusingFace {
       constructor(readonly family: string) {}
       load() {
@@ -503,7 +506,7 @@ describe('loadPagesFonts', () => {
     expect(served.isFontServed('Lab Geist Mono')).toBe(false);
     expect(served.generics).toEqual({});
     expect(served.files().faces.map((face) => face.family)).not.toContain('Lab Geist Mono');
-    expect([...added].every((face) => (face as RefusingFace).family === 'Lab Geist')).toBe(true);
+    expect([...added].every((face) => face.family === 'Lab Geist')).toBe(true);
     vi.advanceTimersByTime(1000);
     expect(await served.add(['Lab Geist Mono'])).toBe(false);
     expect(files).toHaveBeenCalledTimes(1);
@@ -699,9 +702,9 @@ afterEach(() => vi.useRealTimers());
 // A template whose every font is a stack, the sans family and then a Hebrew one, so the Hebrew
 // family arriving later changes the widths of Hebrew text without changing any font string.
 const HEBREW = 'Lab Noto Hebrew';
-const stacked = JSON.parse(
-  JSON.stringify(BASE_TEMPLATE).replaceAll(/"(?:Arial|Courier New)"/gu, `"Lab Geist, ${HEBREW}"`),
-) as typeof BASE_TEMPLATE;
+const stacked = replaceFonts(BASE_TEMPLATE, (stack) =>
+  stack === 'Arial' || stack === 'Courier New' ? `Lab Geist, ${HEBREW}` : stack,
+);
 const withHebrew = (families: readonly string[]): FontFiles => ({
   ...filesOf(families),
   faces: [

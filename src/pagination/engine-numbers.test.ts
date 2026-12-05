@@ -48,7 +48,7 @@ const continuation = (current: EditorState) =>
   engineNumbersKey
     .getState(current)
     ?.find()
-    .map(({ from }) => current.doc.nodeAt(from)?.attrs.splitPartIndex);
+    .map(({ from }) => current.doc.nodeAt(from)?.attrs);
 
 describe('engine numbers', () => {
   it('DOCE-PAGINATION-11.9 updates continuation marks when typing earns a split paragraph a number', () => {
@@ -65,7 +65,7 @@ describe('engine numbers', () => {
     expect(continuation(state)).toEqual([]);
     const at = doc.child(0).child(0).nodeSize + 6;
     const edited = state.apply(state.tr.insertText('Text', at));
-    expect(continuation(edited)).toEqual([1]);
+    expect(continuation(edited)).toMatchObject([{ splitPartIndex: 1 }]);
     expect(continuation(edited.apply(edited.tr.delete(at, at + 4)))).toEqual([]);
   });
 

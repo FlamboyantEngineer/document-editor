@@ -313,8 +313,8 @@ describe('a typed paragraph laid out once', () => {
     const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
     const node = firstParagraph(sectionsState([section('One', 1)]).doc);
     const drawn = engine.lines(twinOf(node), { scope: null });
-    const { measurement } = engine.measureBlock(node, null) as { measurement: unknown };
-    expect((measurement as { lines: { lines: unknown } }).lines.lines).toBe(drawn?.lines);
+    const { measurement } = engine.measureBlock(node, null);
+    expect(measurement?.kind === 'text' && measurement.lines?.lines).toBe(drawn?.lines);
     // Drawn again from the node measured, the lines are those it was measured with.
     expect(engine.lines(node, { scope: null })?.lines).toBe(drawn?.lines);
     engine.destroy();
@@ -354,7 +354,8 @@ describe('a typed paragraph laid out once', () => {
 // A block's height, margins and line table as an engine measures it.
 function laidOf(engine: PagesTextEngine, node: ProseMirrorNode, scope: string | null) {
   const { height, marginTop, marginBottom, measurement } = engine.measureBlock(node, scope);
-  return { height, marginTop, marginBottom, lines: (measurement as { lines: unknown }).lines };
+  const lines = measurement?.kind === 'text' ? measurement.lines : undefined;
+  return { height, marginTop, marginBottom, lines };
 }
 
 // The first block of a section holding one stored block.

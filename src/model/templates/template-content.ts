@@ -117,7 +117,7 @@ export function storedContentsTokens(
 
 /** A template's stored content as a document holds it, its tokens live. */
 export function readTemplateContent(
-  content: unknown,
+  content: readonly StoredNode[],
   schema: Schema,
   options: TemplateContentOptions = {},
 ): ProseMirrorNode[] {
@@ -126,7 +126,7 @@ export function readTemplateContent(
 
 /** A template section's blocks and the entries its markers cite, both with their tokens expanded. */
 export function readTemplateParts(
-  content: unknown,
+  content: readonly StoredNode[],
   schema: Schema,
   {
     contentsTokens = CONTENTS_TOKENS,

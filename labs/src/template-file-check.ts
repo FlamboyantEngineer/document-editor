@@ -11,6 +11,8 @@ import {
   BASE_TEMPLATE_ID,
   createDocumentSchema,
   extensionRecord,
+  isStoredFile,
+  isTemplateFile,
   missingTemplateSettings,
   requiredTemplateSections,
   resolveTemplateFile,
@@ -78,18 +80,25 @@ const resolved = (template: TemplateFile) =>
     baseTemplateId: BASE_TEMPLATE_ID,
   });
 
+/** What the checks report on a template file. */
+interface TemplateFileReport {
+  errors: readonly string[];
+  required?: readonly string[];
+  missing?: number;
+}
+
 // What the checks report on the template file given as JSON.
-function check(source: string): unknown {
+function check(source: string): TemplateFileReport {
   let file: unknown;
   try {
     file = JSON.parse(source);
   } catch {
     return { errors: ['The template file is not JSON'] };
   }
-  const upgraded = upgradeTemplateFile(file);
-  const errors = validateTemplateFile(upgraded, { schema: SCHEMA });
-  if (errors.length) return { errors };
-  const template = upgraded as TemplateFile;
+  if (!isStoredFile(file)) return { errors: ['template must be an object'] };
+  const template = upgradeTemplateFile(file);
+  const errors = validateTemplateFile(template, { schema: SCHEMA });
+  if (errors.length || !isTemplateFile(template)) return { errors };
   return {
     errors,
     required: requiredTemplateSections(template).map((section) => section.name),

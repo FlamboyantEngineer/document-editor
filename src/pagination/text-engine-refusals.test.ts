@@ -3,11 +3,12 @@
 // number of blocks it refuses and why. The counts are pinned: a change that refuses more fails, and
 // so does one that refuses fewer, so the pull request that lowers a count writes the new one.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { readDocumentFixture, readTemplateFixture } from '../../test/stored-files.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
@@ -22,18 +23,18 @@ import { createPagesTextEngine } from './text-engine.js';
 
 const SET = join(import.meta.dirname, '../../test/fixtures/documents');
 
-const readJson = <T>(dir: string) =>
+const jsonFiles = (dir: string) =>
   readdirSync(dir)
     .filter((file) => file.endsWith('.json'))
     .sort()
-    .map((file) => ({
-      name: file.slice(0, -'.json'.length),
-      value: JSON.parse(readFileSync(join(dir, file), 'utf8')) as T,
-    }));
+    .map((file) => ({ name: file.slice(0, -'.json'.length), path: join(dir, file) }));
 
 const TEMPLATES = new Map<string, TemplateFile>([
   [BASE_TEMPLATE_ID, BASE_TEMPLATE],
-  ...readJson<TemplateFile>(join(SET, 'templates')).map(({ value }) => [value.id, value] as const),
+  ...jsonFiles(join(SET, 'templates')).map(({ path }) => {
+    const template = readTemplateFixture(path);
+    return [template.id, template] as const;
+  }),
 ]);
 
 // A stored document's template, resolved on the set's templates over the base template.
@@ -91,7 +92,7 @@ beforeEach(() => {
 });
 
 const counts = () =>
-  readJson<DocumentFile>(SET).map(({ name, value }) => ({ name, ...refusalsOf(value) }));
+  jsonFiles(SET).map(({ name, path }) => ({ name, ...refusalsOf(readDocumentFixture(path)) }));
 
 describe('the blocks the pages text layout engine leaves to the DOM', () => {
   it('DOCE-LABS-8.11 refuses no more and no fewer blocks of each document than pinned', () => {

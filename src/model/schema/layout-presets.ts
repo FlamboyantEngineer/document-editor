@@ -32,7 +32,7 @@ export function findDocumentLayoutPreset(id: string): DocumentLayoutPreset | nul
 }
 
 /** The stored preset id, or the default for a blank or malformed value. */
-export function normalizeDocumentLayoutPresetId(value: unknown): string {
+export function normalizeDocumentLayoutPresetId(value: string | null | undefined): string {
   return isString(value) && /^[a-z0-9-]{1,40}$/.test(value)
     ? value
     : DEFAULT_DOCUMENT_LAYOUT_PRESET;

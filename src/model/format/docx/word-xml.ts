@@ -25,7 +25,7 @@ export function escapeXml(value: string): string {
 }
 
 // CSS pixels in a length, or null for one that is not an absolute length.
-function pixels<V>(length: V): number | null {
+function pixels(length: string | null | undefined): number | null {
   const css = lengthToCssPx(length);
   return css === null ? null : Number.parseFloat(css);
 }

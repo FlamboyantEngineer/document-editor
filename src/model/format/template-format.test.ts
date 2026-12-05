@@ -4,6 +4,7 @@ import type { Fields } from '../../utils/value-guards.js';
 import {
   CUSTOM_STYLE_NAME,
   isNumberingFormat,
+  isStoredFile,
   isTemplateBullet,
   TEMPLATE_SHAPE,
   type TemplateFile,
@@ -159,7 +160,7 @@ describe('stored template format', () => {
       '{"formatVersion":1,"id":"plain","constructor":{"size":"A4"},"__proto__":{"size":"A4"},' +
         '"toString":null,"styles":{"hasOwnProperty":{},"paragraph":{"valueOf":"12pt"}}}',
     );
-    expect(validateTemplateFile(stored)).toEqual([
+    expect(isStoredFile(stored) && validateTemplateFile(stored)).toEqual([
       'template.constructor is not a template setting',
       'template.__proto__ is not a template setting',
       'template.toString is not a template setting',
@@ -206,15 +207,17 @@ describe('stored template format', () => {
     );
   });
 
-  it('DOCE-FORMAT-2.4 checks only recognizable images when no schema was supplied', () => {
+  it('DOCE-FORMAT-2.4 checks the shape of content and its images when no schema was supplied', () => {
     expect(
       validateTemplateFile({
         ...TEMPLATE,
-        header: {
-          content: [null, { type: 'future', content: {} }, { type: 'image', attrs: {} }],
-        },
+        header: { content: [{ type: 'future' }, { type: 'image', attrs: {} }] },
       }),
-    ).toEqual(['template.header.content[2]: a template image must name its asset (assetId)']);
+    ).toEqual(['template.header.content[1]: a template image must name its asset (assetId)']);
+    const malformed = { content: [null, { type: 'future', content: {} }] };
+    expect(validateTemplateFile({ ...TEMPLATE, header: malformed })).toEqual([
+      'template.header.content must be a list of content',
+    ]);
   });
 
   it('DOCE-FORMAT-2.4 reports content a page header or footer cannot hold', () => {

@@ -28,6 +28,8 @@ import {
   createDocumentSchema,
   type DocumentFile,
   findAppendixSection,
+  isDocumentFile,
+  isStoredFile,
   readDocumentFile,
   readHtmlContent,
   resolveTemplateFile,
@@ -330,7 +332,9 @@ function Lab() {
       );
     } else if (name.endsWith('.json')) {
       try {
-        const stored = upgradeDocumentFile(JSON.parse(await file.text())) as DocumentFile;
+        const parsed: unknown = JSON.parse(await file.text());
+        const stored = isStoredFile(parsed) ? upgradeDocumentFile(parsed) : null;
+        if (!isDocumentFile(stored)) throw new TypeError('not a stored document');
         open(stored, file.name);
       } catch {
         fail(`${file.name} is not a stored document`);

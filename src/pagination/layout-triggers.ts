@@ -58,7 +58,7 @@ export function settleEdits(
   };
   return {
     /** Starts following the pointer on the editor; returns how to stop. */
-    watch(editor: EditorView) {
+    watch(editor: Pick<EditorView, 'dom'>) {
       editor.dom.addEventListener('mousedown', press);
       // A native drag ends with no mouseup, and a press may end in another window: the window's own
       // blur, which an element's blur does not reach, as it does not bubble.

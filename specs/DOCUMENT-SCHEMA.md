@@ -172,14 +172,14 @@ Verification: `src/model/reference-format.test.ts`, `src/model/schema/marks.test
 
 ### DOCE-SCHEMA-4.2 - Recorded citation data
 
-`readReferenceBaseline` shall read the citation data a reference recorded, from an object or JSON text, and return none for anything that is not version 1 with its text fields and, when present, a complete target. Optional revision identifiers and the bibliography label shall be text when present. A recorded revision without a major part shall read as none.
+`readReferenceBaseline` shall read the citation data a reference recorded, from an object or JSON text, and `referenceBaselineOf` shall read it from a reference mark's attributes (none when the attribute is neither), and return none for anything that is not version 1 with its text fields and, when present, a complete target. Optional revision identifiers and the bibliography label shall be text when present. A recorded revision without a major part shall read as none.
 
 Implementation: `src/model/reference-format.ts`
 Verification: `src/model/reference-format.test.ts`
 
 ### DOCE-SCHEMA-4.3 - Formatted references
 
-`formatReference` shall fill the template's format for the reference's key with `ref.numbering`, `ref.title`, `ref.revision`, `doc.numbering` and `doc.title`, showing the revision only when asked, and return text, never markup. A missing, empty or invalid format shall give the fallback, by default the citation's default label. `referenceFormatError` shall reject a format that is not text, longer than 2,000 characters or using another token.
+`formatReference` shall fill the template's format for the reference's key with `ref.numbering`, `ref.title`, `ref.revision`, `doc.numbering` and `doc.title`, showing the revision only when asked, and return text, never markup. A missing, empty or invalid format shall give the fallback, by default the citation's default label. `referenceFormatError` shall reject a format longer than 2,000 characters or using another token.
 
 Implementation: `src/model/reference-format.ts`
 Verification: `src/model/reference-format.test.ts`

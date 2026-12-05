@@ -12,7 +12,7 @@ import {
 } from 'prosemirror-model';
 import { nodes as basicNodes } from 'prosemirror-schema-basic';
 import { captionHolder, SUGGESTED_WHOLE } from './caption-holder.js';
-import { deriveLinkedCodeBlockCaption, normalizeCaptionText } from './caption-text.js';
+import { linkedCodeCaptionOf, normalizeCaptionText } from './caption-text.js';
 import {
   CODE_BLOCK_CONTINUED_ATTR,
   CODE_CAPTION_TEXT_ATTR,
@@ -133,7 +133,7 @@ function renderLinkedCodeBlock(node: ProseMirrorNode): OutputSpec {
   };
   if (node.attrs.codeBlockContinued) attrs[CODE_BLOCK_CONTINUED_ATTR] = 'true';
   if (node.attrs.codeLineContinued) attrs[CODE_LINE_CONTINUED_ATTR] = 'true';
-  const caption = linkedCaptionLine(deriveLinkedCodeBlockCaption(node.attrs.url || ''));
+  const caption = linkedCaptionLine(linkedCodeCaptionOf(node));
   const code = ['code', { spellcheck: 'false' }, String(node.attrs.code || '')];
   const pre = ['pre', { 'data-code-language': language, spellcheck: 'false' }, caption, code];
   return ['div', attrs, pre];

@@ -15,11 +15,7 @@ import {
 import { ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { ReferenceSourceAdapter } from '../host/index.js';
-import {
-  readReferenceBaseline,
-  type ReferenceBaseline,
-  type TemplateFile,
-} from '../model/index.js';
+import { type ReferenceBaseline, referenceBaselineOf, type TemplateFile } from '../model/index.js';
 import {
   createHostStatus,
   type HostStatusState,
@@ -71,7 +67,7 @@ const citationOf = (
   mark: Mark,
 ): { key: string; citation: CitationKey; baseline: ReferenceBaseline } | null => {
   if (internalTargetId(mark)) return null;
-  const baseline = readReferenceBaseline(mark.attrs.referenceBaseline);
+  const baseline = referenceBaselineOf(mark);
   if (!baseline) return null;
   const citation = { documentId: baseline.documentId, targetId: baseline.target?.id ?? null };
   return { key: keyOf(citation), citation, baseline };

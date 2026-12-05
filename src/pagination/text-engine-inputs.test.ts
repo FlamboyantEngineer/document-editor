@@ -7,7 +7,7 @@ import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { note, paragraph, text } from '../../test/footnote-fixtures.js';
 import { readRegressionDocument, readRegressionTemplate } from '../../test/stored-fixtures.js';
-import type { LineTable } from '../layout-engine/line-table.js';
+import { isLineTable, type LineTable } from '../layout-engine/line-table.js';
 import { type LayoutBlock, readDocumentFile, type StoredNode } from '../model/index.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { isString } from '../utils/value-guards.js';
@@ -70,7 +70,8 @@ function engineOfEquations() {
 // The line table a block was laid out with, which the engine keeps in its measurement.
 function tableOf(block: LayoutBlock | null | undefined): LineTable | undefined {
   const measurement = block?.measurement;
-  return measurement?.kind === 'text' ? (measurement.lines as LineTable | undefined) : undefined;
+  const lines = measurement?.kind === 'text' ? measurement.lines : undefined;
+  return isLineTable(lines) ? lines : undefined;
 }
 
 const notes = (count: number) =>

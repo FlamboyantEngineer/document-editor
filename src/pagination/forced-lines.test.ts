@@ -7,10 +7,11 @@ import { documentSchema, findNode, parseMarkup } from '../../test/document-marku
 import { appendElement } from '../../test/elements.js';
 import { pagesVisited } from '../../test/page-visits.js';
 import { ENGINE_DEFAULTS, STUB_INPUTS } from '../../test/pages-fixtures.js';
+import { drawnIn } from '../engine/contents-view.js';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
-import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { TextLine } from '../layout-engine/line-table.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
+import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from '../model/index.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { type Fields, isNumber, isString } from '../utils/value-guards.js';
 import { decorationAttrs, decorationKind, decorationSpec } from './decoration-parts.js';
@@ -62,6 +63,9 @@ interface StubOptions {
 }
 
 // An engine that breaks a block's text every `perLine` characters, each line 10px wide in 100px.
+// A template that sets nothing.
+const EMPTY_TEMPLATE: TemplateFile = { formatVersion: TEMPLATE_FORMAT_VERSION, id: 'empty' };
+
 function stubEngine(options: StubOptions = {}) {
   const calls: {
     text: string;
@@ -72,7 +76,7 @@ function stubEngine(options: StubOptions = {}) {
   }[] = [];
   const perLine = options.perLine ?? 10;
   const engine: PagesTextEngine = {
-    template: options.template ?? ({} as PagesTextEngine['template']),
+    template: options.template ?? EMPTY_TEMPLATE,
     ...ENGINE_DEFAULTS,
     inputs: () => STUB_INPUTS,
     number: () => undefined,
@@ -153,14 +157,18 @@ const decorations = (state: EditorState): DecorationSet => {
   return set;
 };
 
+/** A decoration's attributes, with where it is. */
+interface DrawnDecoration {
+  readonly [name: string]: string | number | undefined;
+}
+
 // The decorations' classes and attributes, with where they are.
 function drawn(state: EditorState) {
   return decorations(state)
     .find()
-    .map((each: Decoration) => {
+    .map((each: Decoration): DrawnDecoration => {
       const attrs = decorationAttrs(each);
-      const found: Record<string, string | number> = { from: each.from, to: each.to, ...attrs };
-      return found;
+      return { from: each.from, to: each.to, ...attrs };
     });
 }
 
@@ -173,11 +181,7 @@ function positionOf(doc: Node, text: string): number {
   return found;
 }
 
-const contentsDrawing = (state: EditorState) =>
-  decorations(state)
-    .find()
-    .map((each) => (each.spec as { contentsDrawn?: ContentsDrawn }).contentsDrawn)
-    .find((each) => each !== undefined);
+const contentsDrawing = (state: EditorState) => drawnIn(decorations(state).find());
 
 function stateWithWords(doc: Node, read: () => { pos: number; side: number }) {
   installFakeCanvas();
@@ -355,7 +359,7 @@ describe('forcedLines', () => {
     expect(directions(state)).toEqual(['ltr', 'ltr', 'ltr']);
     expect(pagesLayout(state)?.direction).toBeUndefined();
     // The template's, when the document sets none.
-    const template = { direction: 'rtl' } as PagesTextEngine['template'];
+    const template: TemplateFile = { ...EMPTY_TEMPLATE, direction: 'rtl' };
     const rtl = stateWith(doc, stubEngine({ template }).engine);
     expect(directions(rtl)).toEqual(['rtl', 'rtl', 'rtl']);
     expect(pagesLayout(rtl)?.blocks.map(({ direction }) => direction)).toEqual([
@@ -1642,7 +1646,8 @@ describe('the caret at a forced line start', () => {
       });
       const frame = surface === 'iframe' ? appendElement(document.body, 'iframe') : null;
       const owner = frame?.contentDocument ?? document;
-      const mount = owner.body.appendChild(owner.createElement('div'));
+      const mount = owner.createElement('div');
+      owner.body.append(mount);
       const view = new EditorView(mount, { state });
       view.focus();
       // The position between the two lines, which ProseMirror writes after the first line's text.

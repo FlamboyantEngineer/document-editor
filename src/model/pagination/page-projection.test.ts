@@ -162,11 +162,11 @@ describe('page projection', () => {
     const pages = layoutPages(blocks, { pageHeight: 25 }).map((page) =>
       page.map((block) => block.node),
     );
-    expect(pages.map((page) => page.map((list) => list.attrs.entryStart))).toEqual([
-      [0],
-      [1],
-      [0],
-      [1],
+    expect(pages.map((page) => page.map((list) => list.attrs))).toMatchObject([
+      [{ entryStart: 0 }],
+      [{ entryStart: 1 }],
+      [{ entryStart: 0 }],
+      [{ entryStart: 1 }],
     ]);
     const projected = projectDocument(whole, [pages]);
     const joined = joinDocumentPages(projected).doc.child(0);

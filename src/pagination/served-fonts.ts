@@ -4,6 +4,7 @@
 // web layout, and the reason says why; no other width source is used.
 
 import type { MeasureContext } from '@chenglou/pretext';
+import type { FontsDocument } from '../document/font-registry.js';
 import type { FontsAdapter } from '../host/adapters.js';
 import type { FontFiles } from '../host/font-files.js';
 import type { FontFileMeasurer } from '../layout-engine/font-files/measurer.js';
@@ -324,7 +325,7 @@ export async function loadPagesFonts(
     doc,
     signal,
     retried,
-  }: { doc: Document; signal?: AbortSignal | undefined; retried?: (() => void) | undefined },
+  }: { doc: FontsDocument; signal?: AbortSignal | undefined; retried?: (() => void) | undefined },
 ): Promise<PagesFonts> {
   // The shaper and its measurer load only with the pages, as the engine does.
   const { loadHostFonts } = await import('../layout-engine/font-files/host-fonts.js');

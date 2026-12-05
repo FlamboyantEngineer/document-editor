@@ -49,7 +49,7 @@ describe('document values', () => {
     expect(canonicalLanguage(' th ')).toBe('th');
     expect(canonicalLanguage('')).toBeNull();
     expect(canonicalLanguage('en_GB!')).toBeNull();
-    expect(canonicalLanguage(3)).toBeNull();
+    expect(canonicalLanguage(null)).toBeNull();
   });
 
   it('DOCE-FORMAT-1.7 refuses a language or values of the wrong kind on the top node', () => {

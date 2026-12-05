@@ -39,7 +39,11 @@ function random(seed: number) {
   return {
     next,
     int: (min: number, max: number) => min + Math.floor(next() * (max - min + 1)),
-    pick: <T>(values: readonly T[]): T => values[Math.floor(next() * values.length)] as T,
+    pick: <T>(values: readonly T[]): T => {
+      const index = Math.floor(next() * values.length);
+      for (const [at, value] of values.entries()) if (at === index) return value;
+      throw new Error('nothing to pick');
+    },
   };
 }
 type Random = ReturnType<typeof random>;

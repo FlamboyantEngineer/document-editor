@@ -92,7 +92,7 @@ const sameShown = (one: ParagraphNumber, other: ParagraphNumber) =>
 // took is drawn again, though the numbers in order are the same, and a part whose next part now
 // starts at a hard break draws its last line as the block's own (DOCE-PAGINATION-11.2).
 export function sameNumbers(
-  previous: DrawnNumbers,
+  previous: Pick<DrawnNumbers, 'doc' | 'headings' | 'paragraphs' | 'continuing'>,
   next: {
     headings: ReadonlyMap<number, string>;
     paragraphs: ReadonlyMap<number, ParagraphNumber>;
