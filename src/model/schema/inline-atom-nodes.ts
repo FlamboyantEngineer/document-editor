@@ -3,8 +3,13 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+import { isFields } from '../../utils/value-guards.js';
 import { abbreviationDisplayText, abbreviationTargetId, abbreviationTooltip } from '../glossary.js';
-import { normalizeSignatureVector, type SignatureVector } from '../signature-vector.js';
+import {
+  normalizeSignatureVector,
+  type SignatureVector,
+  signatureVectorOf,
+} from '../signature-vector.js';
 import type { DomAttributes } from './dom-attributes.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 import {
@@ -108,7 +113,8 @@ function abbreviationReference(options: ResolvedSchemaOptions): NodeSpec {
 function parseVectorAttribute(raw: string | null): SignatureVector | null {
   if (!raw) return null;
   try {
-    return normalizeSignatureVector(JSON.parse(raw));
+    const parsed: unknown = JSON.parse(raw);
+    return isFields(parsed) ? normalizeSignatureVector(parsed) : null;
   } catch {
     return null;
   }
@@ -145,7 +151,7 @@ const signature: NodeSpec = {
     },
   ],
   toDOM(node: ProseMirrorNode) {
-    const vector = normalizeSignatureVector(node.attrs.vector);
+    const vector = signatureVectorOf(node);
     const attrs: DomAttributes = {
       class: 'signature-inline',
       'data-signature': String(node.attrs.userId || ''),

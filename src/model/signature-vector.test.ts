@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { signatureSvgMarkup } from './signature-vector.js';
+import { expectPresent } from '../../test/narrowing.js';
+import { normalizeSignatureVector, signatureSvgMarkup } from './signature-vector.js';
 
 const vector = {
   viewBox: { width: 200, height: 80 },
@@ -20,7 +21,9 @@ function parse(markup: string): Element {
 
 describe('signatureSvgMarkup', () => {
   it('DOCE-EDITOR-6.23 draws a signature vector as SVG in the current colour', () => {
-    const svg = parse(signatureSvgMarkup(vector, 'Ada <Admin>') ?? '');
+    const svg = parse(
+      signatureSvgMarkup(expectPresent(normalizeSignatureVector(vector)), 'Ada <Admin>'),
+    );
     expect(svg).toHaveAttribute('viewBox', '0 0 200 80');
     expect(svg).toHaveAttribute('aria-label', 'Ada <Admin>');
     const paths = [...svg.querySelectorAll('path')].map((path) =>
@@ -32,9 +35,9 @@ describe('signatureSvgMarkup', () => {
     ]);
   });
 
-  it('DOCE-EDITOR-6.23 writes nothing for a value that is not a valid signature', () => {
-    expect(signatureSvgMarkup(null)).toBeNull();
+  it('DOCE-EDITOR-6.23 reads no signature from a value that is not a valid one', () => {
     const scripted = { ...vector, paths: [{ d: 'M0 0"/><script>x()</script>', fill: true }] };
-    expect(signatureSvgMarkup(scripted)).toBeNull();
+    expect(normalizeSignatureVector(scripted)).toBeNull();
+    expect(normalizeSignatureVector({})).toBeNull();
   });
 });

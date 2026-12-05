@@ -2,7 +2,7 @@
 // footnote references, abbreviations, mentions, variables and images.
 
 import { joinText } from '../../../import/stored-inline.js';
-import { isMissing } from '../../../utils/value-guards.js';
+import { isMissing, isString } from '../../../utils/value-guards.js';
 import { storedCaptionOf } from '../../schema/caption-content.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
@@ -32,7 +32,9 @@ const edges = (value: string) => /^(\s*)(.*?)(\s*)$/s.exec(value) ?? ['', '', va
 
 const writtenMarks = (node: StoredNode, writing: Writing) =>
   writtenFormats(node, writing.suggestions).filter(
-    (mark) => FORMATS.has(mark.type) || (mark.type === 'link' && safeHref(mark.attrs?.href)),
+    (mark) =>
+      FORMATS.has(mark.type) ||
+      (mark.type === 'link' && isString(mark.attrs?.href) && safeHref(mark.attrs.href)),
   );
 
 // A text node's Markdown, in its marks and its link.
@@ -56,7 +58,8 @@ function markedText(node: StoredNode, writing: Writing): string {
 // Text in its link, when it has one whose address a link may hold; otherwise the text alone.
 function linked(value: string, marks: readonly StoredMark[], writing: Writing): string {
   const link = marks.find((mark) => mark.type === 'link');
-  const href = safeHref(link?.attrs?.href);
+  const stored = link?.attrs?.href;
+  const href = safeHref(isString(stored) ? stored : null);
   if (!href) return value;
   const title = text(link?.attrs?.title);
   const destination = linkAddress(href) + (title ? linkTitle(title) : '');

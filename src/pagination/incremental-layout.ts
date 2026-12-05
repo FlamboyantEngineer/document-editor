@@ -155,7 +155,7 @@ function oldStarts<Kept>(
 // Split measurements are records of numeric geometry, child arrays and the text measurer itself.
 // Shared measurements and line tables need no walk. Different functions or non-record objects
 // cannot be assumed to produce the same split.
-function sameMeasurement(a: unknown, b: unknown): boolean {
+function sameMeasurement<V>(a: V, b: V): boolean {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   if (Array.isArray(a)) {

@@ -22,17 +22,17 @@ export const NAME_DISALLOWED =
   /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\ufeff]/;
 
 /** Whether a value is a CSS length with its unit, not negative and no percentage. */
-export function isTemplateLength(value: unknown): boolean {
+export function isTemplateLength(value: unknown): value is string {
   return isString(value) && LENGTH.test(value);
 }
 
 /** Whether a value is an absolute CSS length with its unit, as a page's geometry takes. */
-export function isTemplatePageLength(value: unknown): boolean {
+export function isTemplatePageLength(value: unknown): value is string {
   return isString(value) && PAGE_LENGTH.test(value);
 }
 
 /** Whether a value is a font size: a length, or a percentage of the size around it. */
-export function isTemplateSize(value: unknown): boolean {
+export function isTemplateSize(value: unknown): value is string {
   return isString(value) && SIZE.test(value);
 }
 
@@ -40,17 +40,17 @@ export function isTemplateSize(value: unknown): boolean {
  * Whether a value is a numbering format: up to six levels, each `1`, `a`, `A`, `i` or `I` and the
  * separators after it (`.`, `-`, `:`, `_`, `/`, `)` and space). Empty numbers nothing.
  */
-export function isNumberingFormat(value: unknown): boolean {
+export function isNumberingFormat(value: unknown): value is string {
   return isString(value) && NUMBERING_FORMAT.test(value);
 }
 
 /** Whether a bullet is a marker keyword (`BulletKeyword`) rather than the text it shows. */
-export function isBulletKeyword(value: unknown): boolean {
+export function isBulletKeyword(value: unknown): value is string {
   return isString(value) && BULLET_KEYWORDS.has(value);
 }
 
 /** Whether a value is a bullet: a marker keyword, or up to 8 characters of plain text. */
-export function isTemplateBullet(value: unknown): boolean {
+export function isTemplateBullet(value: unknown): value is string {
   if (isBulletKeyword(value)) return true;
   return (
     isString(value) &&
@@ -67,16 +67,16 @@ export const CUSTOM_STYLE_NAME = /^[a-z][a-z0-9_-]{0,15}$/i;
  * Whether a value is a template color: a CSS color written plainly, as a hex color, a color's name
  * or a color function of numbers (`isCssColor`).
  */
-export function isTemplateColor(value: unknown): boolean {
+export function isTemplateColor(value: unknown): value is string {
   return isCssColor(value);
 }
 
 /** Whether a value is a line height: a positive multiple of the font size. */
-export function isTemplateLineHeight(value: unknown): boolean {
+export function isTemplateLineHeight(value: unknown): value is number {
   return isNumber(value) && Number.isFinite(value) && value > 0;
 }
 
 /** Whether a value is a font weight: a whole number from 1 to 1000. */
-export function isTemplateWeight(value: unknown): boolean {
+export function isTemplateWeight(value: unknown): value is number {
   return isNumber(value) && Number.isInteger(value) && value >= 1 && value <= 1000;
 }

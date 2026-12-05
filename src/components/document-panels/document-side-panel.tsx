@@ -219,7 +219,7 @@ const plain = (value: object) =>
 // Whether two values say the same to the panel: equal, or arrays or plain objects whose items say
 // the same, a host's pane or properties written inline giving new ones with the same content.
 // Functions and elements are compared as they are: a new one draws what it gives again.
-function sameValue(a: unknown, b: unknown, depth = 0): boolean {
+function sameValue<V>(a: V, b: V, depth = 0): boolean {
   if (Object.is(a, b)) return true;
   if (depth > 3 || typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;

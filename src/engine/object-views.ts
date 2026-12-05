@@ -21,7 +21,7 @@ import type {
   NodeViewConstructor,
 } from 'prosemirror-view';
 import type { LineTable } from '../layout-engine/line-table.js';
-import { normalizeSignatureVector } from '../model/index.js';
+import { signatureVectorOf } from '../model/index.js';
 import { firstRowColumnWidths } from '../model/schema/object-layout.js';
 import { COLUMNS_ATTR } from '../model/table-columns.js';
 import { isElement } from '../utils/is-element.js';
@@ -153,7 +153,7 @@ function signatureView(node: ProseMirrorNode, view: EditorView): NodeView {
   dom.className = 'de-signature';
   dom.contentEditable = 'false';
   const draw = (next: ProseMirrorNode) => {
-    const vector = normalizeSignatureVector(next.attrs.vector);
+    const vector = signatureVectorOf(next);
     const name = String(next.attrs.displayName ?? '');
     dom.dataset.signed = vector ? 'true' : 'false';
     dom.setAttribute('data-signature', String(next.attrs.userId ?? ''));

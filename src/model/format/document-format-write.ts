@@ -41,7 +41,7 @@ const MATH_TYPES = new Set(['math_inline', 'math_display']);
 // Stored nodes the schema does not know, kept whole by a lenient read (DOCE-FORMAT-1.5).
 const KEPT_TYPES = new Set(['kept_block', 'kept_inline']);
 
-function sameValue(left: unknown, right: unknown): boolean {
+function sameValue<V>(left: V, right: V): boolean {
   return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
 

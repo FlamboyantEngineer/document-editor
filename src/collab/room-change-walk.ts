@@ -100,7 +100,7 @@ const isFormatting = (mark: Mark) => !UNTRACKED_MARKS.has(mark.type.name);
 const hasMark = (marks: readonly Mark[], names: ReadonlySet<string>): boolean =>
   marks.some((mark) => names.has(mark.type.name));
 
-const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const sameValue = <V>(a: V, b: V): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 const authorOf = (attrs: Readonly<Record<string, unknown>>): string | null =>
   isString(attrs.dataAuthor) ? attrs.dataAuthor : null;

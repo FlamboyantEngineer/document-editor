@@ -4,6 +4,7 @@
 
 import { isMissing, isString } from '../../../utils/value-guards.js';
 import { safeHref } from '../../schema/dom-attributes.js';
+import { signatureVectorOf } from '../../signature-vector.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
 import { variableValue } from '../writer-values.js';
@@ -84,7 +85,8 @@ function textRun(node: StoredNode, writing: Writing): string {
     const shown = run(value, markProperties(marks, writing, link ? 'Hyperlink' : '') + direction);
     return `<w:hyperlink w:anchor="${escapeXml(bookmarkName(target))}">${shown}</w:hyperlink>`;
   }
-  const href = safeHref(link?.attrs?.href);
+  const stored = link?.attrs?.href;
+  const href = safeHref(isString(stored) ? stored : null);
   if (href === null) return run(value, markProperties(marks, writing) + direction);
   writing.links.push(href);
   const shown = run(value, markProperties(marks, writing, 'Hyperlink') + direction);
@@ -133,7 +135,7 @@ function signatureRun(node: StoredNode, writing: Writing): string {
   const name = text(node.attrs?.label).trim();
   const line = run(name || '\u00a0'.repeat(24), '<w:u w:val="single"/>');
   if (isMissing(node.attrs?.vector)) return line;
-  const drawing = signaturePictureRun(node.attrs.vector, name, writing);
+  const drawing = signaturePictureRun(signatureVectorOf(node), name, writing);
   if (drawing) return `${drawing}<w:r><w:br/></w:r>${line}`;
   writing.leftOut({ type: 'signature', reason: 'image-unavailable' });
   return line;

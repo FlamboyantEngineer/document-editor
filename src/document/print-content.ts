@@ -13,7 +13,12 @@ import {
 } from '../engine/print-allow-list.js';
 import type { ResolveImage } from '../engine/print-images.js';
 import { PRINT_MARKER_RULES } from '../engine/print-view.js';
-import { signatureSvgMarkup, type TemplateFile, templateProperties } from '../model/index.js';
+import {
+  signatureSvgMarkup,
+  signatureVectorOf,
+  type TemplateFile,
+  templateProperties,
+} from '../model/index.js';
 import { type CitationHref, referencePrintHref } from '../model/schema/reference-mark.js';
 import { isString } from '../utils/value-guards.js';
 import {
@@ -47,7 +52,8 @@ const escapeHtml = (value: string) =>
 export function drawNode(node: ProseMirrorNode, drawn: PrintTree[]): PrintTree[] {
   if (node.type.name !== 'signature') return drawn;
   const [element] = drawn;
-  const svg = signatureSvgMarkup(node.attrs.vector, String(node.attrs.displayName ?? ''));
+  const vector = signatureVectorOf(node);
+  const svg = vector && signatureSvgMarkup(vector, String(node.attrs.displayName ?? ''));
   if (!element || !isPrintElement(element)) return drawn;
   element.attrs.delete('data-signature-vector');
   const name = printElement('span', { class: 'de-signature__name' }, [

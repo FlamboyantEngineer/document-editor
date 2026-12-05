@@ -156,10 +156,7 @@ function pageRegion(
     ],
     toDOM: (node: ProseMirrorNode) => [
       'div',
-      appendPageRegionEditableAttrs(
-        { class: `pm-${name}`, [`data-pm-${name}`]: 'true' },
-        node.attrs.editable,
-      ),
+      appendPageRegionEditableAttrs({ class: `pm-${name}`, [`data-pm-${name}`]: 'true' }, node),
       0,
     ],
   };
