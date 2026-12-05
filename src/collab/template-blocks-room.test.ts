@@ -22,6 +22,7 @@ import {
   undoManagerOf,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { createDynamicTemplates } from '../engine/dynamic-templates.js';
 import { createElementIds } from '../engine/element-ids.js';
 import type { DocumentFile } from '../model/index.js';
@@ -343,7 +344,8 @@ describe('template blocks in a room', () => {
     async (seed) => {
       const { relay, join, deliver, unsettled } = roomOf();
       const random = seededRandom(seed);
-      const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
+      const pick = <T>(items: readonly T[]): T =>
+        expectPresent(items[Math.floor(random() * items.length)]);
       const writers = [join(1, 'ada'), join(2, 'grace'), join(5, 'lin')];
       const reader = join(3, 'reader', false);
       for (let step = 0; step < 6; step += 1) {

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { editingRoom } from '../../test/editing-room-fixtures.js';
 import { textAt } from '../../test/guarded-writers.js';
+import { expectPresent } from '../../test/narrowing.js';
 
 const start = documentSchema.node('doc', null, [
   documentSchema.node('paragraph', null, [documentSchema.text('one two three')]),
@@ -34,7 +35,7 @@ describe('text replaced whole while another writer types inside it', () => {
         grace.runScheduled();
       }
       room.settle();
-      const text = textOf(room.shared() as Node);
+      const text = textOf(expectPresent(room.shared()));
       expect(['big New', 'Newbig ']).toContain(text);
       for (const reader of room.readers) expect(textOf(reader.state.doc)).toBe(text);
     });

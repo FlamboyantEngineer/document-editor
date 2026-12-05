@@ -6,6 +6,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { positionOf } from '../../test/projection-fixtures.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
@@ -109,7 +110,7 @@ function writeUnknownBlock(room: SessionRooms, person: string) {
   if (!doc) throw new Error(`${person} has no connection.`);
   const blocks = below(below(below(doc.get('content'), 0), 0), 1);
   const added = createDelta('hologram').insert('Seen from every side.').done();
-  blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);
+  blocks.applyDelta(createDelta().retain(1).insert([added]).done());
 }
 
 describe('createDocumentSession in room mode', () => {
@@ -482,7 +483,7 @@ describe('createDocumentSession in room mode', () => {
             },
           ],
         },
-        DOCUMENT.sections[0] as DocumentFile['sections'][number],
+        expectPresent(DOCUMENT.sections[0]),
       ],
     });
     const templates = [

@@ -2,7 +2,7 @@
 // connected, and an edit the room's rules refuse is refused in the editor with a notice before it
 // is sent (DOCE-COLLAB-7.2, DOCE-SUGGESTIONS-1.15).
 import { toggleMark } from 'prosemirror-commands';
-import type { MarkType, Node } from 'prosemirror-model';
+import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import {
@@ -11,6 +11,7 @@ import {
   textAt,
   type WriterRights,
 } from '../../test/guarded-writers.js';
+import { expectPresent } from '../../test/narrowing.js';
 import {
   acceptSuggestion,
   listSuggestions,
@@ -79,8 +80,8 @@ describe('DOCE-COLLAB-7.2 a suggester’s own text takes the formatting around i
     grace.type('Y');
     sync();
     expect(refused).toEqual([]);
-    expect(marksAt(shared() as Node, 'X')).toEqual(['insertion:grace', 'strong']);
-    expect(marksAt(shared() as Node, 'Y')).toEqual(['insertion:grace', 'strong']);
+    expect(marksAt(expectPresent(shared()), 'X')).toEqual(['insertion:grace', 'strong']);
+    expect(marksAt(expectPresent(shared()), 'Y')).toEqual(['insertion:grace', 'strong']);
     expect(writers.ada.state.doc.eq(grace.state.doc)).toBe(true);
   });
 
@@ -91,7 +92,7 @@ describe('DOCE-COLLAB-7.2 a suggester’s own text takes the formatting around i
     grace.key('Enter');
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node)).toHaveLength(1);
+    expect(listSuggestions(expectPresent(shared()))).toHaveLength(1);
     expect(writers.ada.state.doc.eq(grace.state.doc)).toBe(true);
   });
 
@@ -108,7 +109,7 @@ describe('DOCE-COLLAB-7.2 a suggester’s own text takes the formatting around i
     grace.dispatch(grace.state.tr.addMark(at, at + 3, schema.mark('strong')));
     sync();
     expect(refused).toEqual([]);
-    expect(marksAt(shared() as Node, 'new')).toEqual(['insertion:grace', 'strong']);
+    expect(marksAt(expectPresent(shared()), 'new')).toEqual(['insertion:grace', 'strong']);
   });
 });
 
@@ -139,7 +140,7 @@ describe('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 an editor deleting across another wri
     sync();
     expect(refused).toEqual([]);
     expect(textOf(shared())).toBe(textOf(ada.state.doc));
-    expect(listSuggestions(shared() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
       { author: 'grace', deleted: 'mma delta' },
     ]);
   });
@@ -212,7 +213,7 @@ describe('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 an editor deleting across another wri
     sync();
     expect(refused).toEqual([]);
     expect(textOf(shared())).toBe(textOf(ada.state.doc));
-    expect(listSuggestions(shared() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
       { author: 'grace', inserted: 'Nine', deleted: 'Eight' },
     ]);
   });
@@ -240,7 +241,7 @@ describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion',
       sync();
     }
     expect(refused).toEqual([]);
-    const [suggestion] = listSuggestions(shared() as Node);
+    const [suggestion] = listSuggestions(expectPresent(shared()));
     expect(suggestion).toMatchObject({ author: 'grace', inserted: 'GRACE ' });
     expect(textOf(shared())).toContain('alpha GRACE NNbeta');
   });
@@ -256,7 +257,10 @@ describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion',
     lin.type('LIN');
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node).map(({ author }) => author)).toEqual(['grace', 'lin']);
+    expect(listSuggestions(expectPresent(shared())).map(({ author }) => author)).toEqual([
+      'grace',
+      'lin',
+    ]);
     expect(textOf(shared())).toContain('deltaLIN');
   });
 });
@@ -285,7 +289,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     ada.type('N');
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
       { author: 'grace', inserted: 'GRNACE ' },
     ]);
   });
@@ -300,7 +304,9 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     ada.dispatch(ada.state.tr.addMark(0, ada.state.doc.content.size, schema.mark('em')));
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node)).toMatchObject([{ author: 'grace', inserted: 'GE ' }]);
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
+      { author: 'grace', inserted: 'GE ' },
+    ]);
   });
 
   it('admits Enter inside it, the text and the break staying the suggester’s', () => {
@@ -313,7 +319,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     ada.key('Enter');
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node).map((each) => each.author)).toEqual([
+    expect(listSuggestions(expectPresent(shared())).map((each) => each.author)).toEqual([
       'grace',
       'grace',
     ]);
@@ -383,7 +389,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     sync();
     expect(max.state.doc.eq(before)).toBe(true);
     expect(refused).toEqual([]);
-    expect((shared() as Node).eq(before)).toBe(true);
+    expect(expectPresent(shared()).eq(before)).toBe(true);
     // Beside the suggestion, the same writer edits as before.
     max.select(textAt(max.state.doc, 'gamma'));
     max.type('Z');
@@ -415,8 +421,10 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     expect(max.refusal()).toBe('othersSuggestion');
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node)).toMatchObject([{ author: 'grace', formatted: true }]);
-    expect(marksAt(shared() as Node, 'N')).toContain('format_change:grace');
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
+      { author: 'grace', formatted: true },
+    ]);
+    expect(marksAt(expectPresent(shared()), 'N')).toContain('format_change:grace');
   });
 
   it('admits an editor suggesting Enter in a paragraph another writer suggested formatting', () => {
@@ -456,7 +464,7 @@ describe('DOCE-COLLAB-7.2 a suggested join that takes in long paragraphs', () =>
     grace.key('Backspace');
     opened.sync();
     expect(opened.refused).toEqual([]);
-    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(opened.room()))).toMatchObject([
       { author: 'grace', inserted: '', deleted: '', breaks: ['delete', 'delete'] },
     ]);
   });
@@ -486,7 +494,10 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 a suggestion over a long paragraph', (
     grace.key('Backspace');
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node).map((each) => each.deleted)).toEqual([long, long]);
+    expect(listSuggestions(expectPresent(shared())).map((each) => each.deleted)).toEqual([
+      long,
+      long,
+    ]);
   });
 
   it('admits striking from one long paragraph into another, over the writer’s own text there', () => {
@@ -511,7 +522,7 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 a suggestion over a long paragraph', (
     grace.key('Backspace');
     sync();
     expect(refused).toEqual([]);
-    expect(listSuggestions(shared() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
       { author: 'grace', inserted: '', breaks: ['delete', 'delete'] },
     ]);
   });
@@ -576,7 +587,7 @@ describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion
     expect(refused).toEqual([]);
     expect(conflicted).toEqual(['grace']);
     expect(textOf(shared())).toContain('alpha beta promptly gamma delta');
-    expect(listSuggestions(shared() as Node)).toEqual([]);
+    expect(listSuggestions(expectPresent(shared()))).toEqual([]);
   });
 });
 
@@ -587,7 +598,7 @@ const enterAfter = (word: string) => {
   const { lin, grace } = opened.writers;
   const from = textAt(lin.state.doc, word);
   lin.select(from, from + word.length);
-  lin.run(toggleMark(schema.marks.strong as MarkType));
+  lin.run(toggleMark(expectPresent(schema.marks.strong)));
   opened.sync();
   grace.select(textAt(grace.state.doc, word) + word.length);
   grace.key('Enter');
@@ -600,7 +611,7 @@ describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format ch
     const { refused, conflicted, room: shared } = enterAfter('beta');
     expect(refused).toEqual([]);
     expect(conflicted).toEqual([]);
-    expect(marksAt(shared() as Node, 'beta')).toEqual(['format_change:lin', 'strong']);
+    expect(marksAt(expectPresent(shared()), 'beta')).toEqual(['format_change:lin', 'strong']);
   });
 
   it('admits deleting the formatted word after an Enter at the end of the last block and typing there', () => {
@@ -614,7 +625,7 @@ describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format ch
     sync();
     expect(refused).toEqual([]);
     expect(conflicted).toEqual([]);
-    expect(marksAt(shared() as Node, 'delta')).toEqual([
+    expect(marksAt(expectPresent(shared()), 'delta')).toEqual([
       'deletion:grace',
       'format_change:lin',
       'strong',
@@ -631,7 +642,7 @@ describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format ch
     sync();
     expect(refused).toEqual([]);
     expect(conflicted).toEqual([]);
-    expect(marksAt(shared() as Node, 'delta')).toEqual([
+    expect(marksAt(expectPresent(shared()), 'delta')).toEqual([
       'deletion:grace',
       'format_change:lin',
       'strong',
@@ -675,7 +686,7 @@ describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s 
     });
     expect(refused).toEqual([]);
     expect(conflicted).toEqual(['grace']);
-    const kept = shared() as Node;
+    const kept = expectPresent(shared());
     expect(textOf(kept)).toContain('alpha beta promptly gamma delta');
     expect(marksAt(kept, 'promptly')).toEqual(['deletion:lin', 'insertion:grace']);
   });
@@ -692,7 +703,7 @@ describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s 
     expect(refused).toEqual([]);
     expect(conflicted).toEqual(['grace']);
     expect(textOf(shared())).toContain('alpha beta promptly gamma delta');
-    expect(listSuggestions(shared() as Node)).toEqual([]);
+    expect(listSuggestions(expectPresent(shared()))).toEqual([]);
   });
 });
 
@@ -743,11 +754,11 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     expect(refused).toEqual([]);
     expect(conflicted).toEqual([]);
     expect(textOf(shared())).toContain('alpha beta NEW gamma delta');
-    expect(listSuggestions(shared() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
       { author: 'grace', deleted: 'beta gamma' },
     ]);
-    expect(writers.ada.state.doc.eq(shared() as Node)).toBe(true);
-    expect(writers.grace.state.doc.eq(shared() as Node)).toBe(true);
+    expect(writers.ada.state.doc.eq(expectPresent(shared()))).toBe(true);
+    expect(writers.grace.state.doc.eq(expectPresent(shared()))).toBe(true);
   });
 
   // Her own admitted change took that part of Grace's suggestion away, so bringing it back as it
@@ -758,10 +769,10 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     expect(opened.refused).toEqual([]);
     expect(opened.conflicted).toEqual([]);
     expect(textOf(opened.room())).toContain('alpha beta gamma delta');
-    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(opened.room()))).toMatchObject([
       { author: 'grace', deleted: 'beta ' },
     ]);
-    expect(opened.writers.ada.state.doc.eq(opened.room() as Node)).toBe(true);
+    expect(opened.writers.ada.state.doc.eq(expectPresent(opened.room()))).toBe(true);
   });
 
   // Grace changes her suggestion after ada took part of it: the form ada's change took is no longer
@@ -780,7 +791,7 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     const delta = textAt(grace.state.doc, 'delta');
     grace.raw(grace.state.tr.removeMark(delta, delta + 'delta'.length, schema.marks.deletion));
     opened.sync();
-    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(opened.room()))).toMatchObject([
       { author: 'grace', deleted: 'beta  ' },
     ]);
     const was = paragraph(taken);
@@ -788,7 +799,7 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     ada.raw(ada.state.tr.replace(now.from, now.to, taken.slice(was.from, was.to)));
     opened.sync();
     expect(opened.refused.concat(opened.conflicted)).toEqual(['ada']);
-    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(opened.room()))).toMatchObject([
       { author: 'grace', deleted: 'beta  ' },
     ]);
   });
@@ -800,7 +811,7 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     const opened = restoredUnder('GAMMA');
     expect(opened.refused).toEqual([]);
     expect(opened.conflicted).toEqual(['ada']);
-    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(opened.room()))).toMatchObject([
       { author: 'grace', deleted: 'beta ' },
     ]);
   });
@@ -828,7 +839,7 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     const { refused, conflicted, room: shared } = typedInside('grace');
     expect(refused).toEqual([]);
     expect(conflicted).toEqual(['ada']);
-    expect(listSuggestions(shared() as Node)).toMatchObject([
+    expect(listSuggestions(expectPresent(shared()))).toMatchObject([
       { author: 'grace', deleted: 'beta gamma' },
     ]);
   });
@@ -855,7 +866,7 @@ describe('DOCE-COLLAB-4.15 an editor joining paragraphs a pending deletion cross
         ada.key('Backspace');
       }
       opened.sync();
-      const shared = opened.room() as Node;
+      const shared = expectPresent(opened.room());
       expect(opened.refused).toEqual([]);
       expect(opened.conflicted).toEqual([]);
       expect(shared.childCount).toBe(1);
@@ -880,7 +891,7 @@ describe('DOCE-COLLAB-4.15 an editor joining paragraphs a deletion suggested at 
     ada.select(textAt(ada.state.doc, 'four') + 'four'.length);
     ada.key('Delete');
     opened.sync();
-    const shared = opened.room() as Node;
+    const shared = expectPresent(opened.room());
     expect(opened.refused).toEqual([]);
     expect(shared.childCount).toBe(1);
     for (const word of ['four', 'alpha', 'beta'])

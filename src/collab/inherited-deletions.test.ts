@@ -12,8 +12,8 @@ function seeded() {
   const grace = new Doc();
   const first = grace.get('first');
   const second = grace.get('second');
-  first.applyDelta(createDelta().insert('one two', STRUCK).done() as never);
-  second.applyDelta(createDelta().insert('three', STRUCK).done() as never);
+  first.applyDelta(createDelta().insert('one two', STRUCK).done());
+  second.applyDelta(createDelta().insert('three', STRUCK).done());
   const other = new Doc();
   applyUpdate(other, encodeStateAsUpdate(grace));
   return { grace, other };
@@ -37,8 +37,8 @@ describe('DOCE-COLLAB-4.15 text a change moves under a deletion, not typed insid
   it('reads text the change deleted under the deletion and wrote again under it as moved', () => {
     const { grace, other } = seeded();
     const runs = readOnArrival(grace, other, (doc) => {
-      doc.get('second').applyDelta(createDelta().delete(5).done() as never);
-      doc.get('first').applyDelta(createDelta().retain(7).insert('three', STRUCK).done() as never);
+      doc.get('second').applyDelta(createDelta().delete(5).done());
+      doc.get('first').applyDelta(createDelta().retain(7).insert('three', STRUCK).done());
     });
     expect(runs).toEqual([]);
   });
@@ -46,16 +46,11 @@ describe('DOCE-COLLAB-4.15 text a change moves under a deletion, not typed insid
   it('still reads a letter the same change typed elsewhere under the deletion as typed', () => {
     const { grace, other } = seeded();
     const runs = readOnArrival(grace, other, (doc) => {
-      doc.get('second').applyDelta(createDelta().delete(5).done() as never);
+      doc.get('second').applyDelta(createDelta().delete(5).done());
       doc
         .get('first')
         .applyDelta(
-          createDelta()
-            .retain(3)
-            .insert('e', STRUCK)
-            .retain(4)
-            .insert('three', STRUCK)
-            .done() as never,
+          createDelta().retain(3).insert('e', STRUCK).retain(4).insert('three', STRUCK).done(),
         );
     });
     expect(runs).toEqual(['e']);

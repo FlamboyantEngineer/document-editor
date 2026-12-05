@@ -15,6 +15,7 @@ import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { describeCommentTarget } from '../engine/comment-targets.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { suggestTransaction } from '../engine/suggestions.js';
@@ -170,7 +171,7 @@ function editing(provider: RoomProvider) {
     const after = before.apply(tr);
     const named = after.tr;
     const sent = assignElementIds(named, {}) ? after.apply(named) : after;
-    provider.doc.get('content').applyDelta(diffNodes(before.doc, sent.doc) as never);
+    provider.doc.get('content').applyDelta(diffNodes(before.doc, sent.doc));
     return sent;
   };
   return { state, edit };
@@ -621,7 +622,7 @@ describe('DOCE-COLLAB-7.6 the guard’s rule for targets and quotes', () => {
       }),
     ).toBe(false);
     // The thread started again by Ada over Grace's start.
-    const thread = before.get(name('thread')) as object;
+    const thread = expectPresent(before.get(name('thread')));
     const restarted = new Map([[name('thread'), { ...thread, author: 'ada' }]]);
     expect(crossed(restarted, 'ada', before)).toBe(true);
     // A thread record naming someone else is forged, crossed or not.

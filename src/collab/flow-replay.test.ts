@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type YEvent } from '@y/y';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
-import type { MarkType, Node } from 'prosemirror-model';
+import type { Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
 import { EditorState } from 'prosemirror-state';
 import { AddMarkStep, ReplaceStep, Transform } from 'prosemirror-transform';
@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { afterCommand, FLOW_START as START, positionOf } from '../../test/flow-edits.js';
+import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
 import { type AnyDelta, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
@@ -39,7 +40,7 @@ function replayed(a: Node, b: Node): Transform {
     replayChange({ tr, schema, at: -1, shared }, change);
   }) as never);
   const before = encodeStateVector(writer);
-  writer.transact(() => writer.get('content').applyDelta(diffNodes(a, b) as never));
+  writer.transact(() => writer.get('content').applyDelta(diffNodes(a, b)));
   applyUpdate(reader, encodeStateAsUpdate(writer, before));
   return tr;
 }
@@ -72,13 +73,13 @@ describe('changes replayed on the flowing layout', () => {
     ['a join', joinBackward, 'four', 'five'],
     [
       'a change of type',
-      setBlockType(schema.nodes['heading'] as never, { level: 2 }),
+      setBlockType(expectPresent(schema.nodes['heading']), { level: 2 }),
       'four',
       'five',
     ],
-    ['a list wrapped', wrapInList(schema.nodes['bullet_list'] as never), 'four', 'five'],
-    ['a list item lifted', liftListItem(schema.nodes['list_item'] as never), 'eight', 'ight'],
-    ['a list item sunk', sinkListItem(schema.nodes['list_item'] as never), 'eight', 'ight'],
+    ['a list wrapped', wrapInList(expectPresent(schema.nodes['bullet_list'])), 'four', 'five'],
+    ['a list item lifted', liftListItem(expectPresent(schema.nodes['list_item'])), 'eight', 'ight'],
+    ['a list item sunk', sinkListItem(expectPresent(schema.nodes['list_item'])), 'eight', 'ight'],
   ] as const)(
     'DOCE-COLLAB-6.10 replays %s, carets following the text',
     (_name, command, at, kept) => {
@@ -95,7 +96,7 @@ describe('changes replayed on the flowing layout', () => {
     edit.addMark(
       positionOf(edit.doc, 'four'),
       positionOf(edit.doc, 'four') + 4,
-      (schema.marks['strong'] as MarkType).create(),
+      expectPresent(schema.marks['strong']).create(),
     );
     const tr = replayed(START, edit.doc);
     expect(tr.doc.toJSON()).toEqual(edit.doc.toJSON());
@@ -110,7 +111,7 @@ describe('changes replayed on the flowing layout', () => {
   // Yjs reports a mark given to an inline node together with a new attribute as the attribute
   // alone; the replay reads that block from the flow (DOCE-COLLAB-4.1).
   it('DOCE-COLLAB-6.10 DOCE-COLLAB-4.1 replays a mark and an attribute given to an inline node at once', () => {
-    const mark = (schema.marks['insertion'] as MarkType).create({ dataId: 's0000001' });
+    const mark = expectPresent(schema.marks['insertion']).create({ dataId: 's0000001' });
     const footnote = schema.nodes['footnote_reference'];
     if (!footnote) throw new Error('No footnote markers.');
     const from = positionOf(START, 'two');
@@ -135,7 +136,7 @@ describe('changes replayed on the flowing layout', () => {
 
   it('DOCE-COLLAB-6.10 replays any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1) {
-      const [a, b] = [documents[index - 1] as Node, documents[index] as Node];
+      const [a, b] = [expectPresent(documents[index - 1]), expectPresent(documents[index])];
       expect(replayed(a, b).doc.toJSON()).toEqual(b.toJSON());
     }
   }, 30_000);

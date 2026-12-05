@@ -1,6 +1,7 @@
 import type { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectInstance } from '../../test/narrowing.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { createMemoryHost, type MemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
@@ -147,7 +148,9 @@ describe('room-mode drafts in a session', () => {
           if (draft.mode === 'store') return save(id, draft);
           const bytes = [draft.state, ...draft.unconfirmed];
           if (draft.confirmed) bytes.push(draft.confirmed);
-          const buffers = [...new Set(bytes.map((value) => value.buffer as ArrayBuffer))];
+          const buffers = [
+            ...new Set(bytes.map((value) => expectInstance(value.buffer, ArrayBuffer))),
+          ];
           return save(id, structuredClone(draft, { transfer: buffers }));
         });
       }

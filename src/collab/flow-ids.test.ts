@@ -14,6 +14,7 @@ import {
 } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { positionOf } from '../../test/flow-edits.js';
+import { expectPresent } from '../../test/narrowing.js';
 
 const paragraph = (id: string, text: string) => ({
   type: 'paragraph',
@@ -33,7 +34,7 @@ function room() {
   const seed = headlessEditor(START);
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
-  const start = sharedDocument(relay.room) as Node;
+  const start = expectPresent(sharedDocument(relay.room));
   const [ada, grace] = [1, 2].map((id) =>
     headlessEditor(start, { doc: relay.join(id), manual: true }),
   ) as [HeadlessEditor, HeadlessEditor];
@@ -68,7 +69,7 @@ describe('element ids two writers repeat on the flowing layout', () => {
     insertAfter(ada, 'one', copy('copied by Ada'));
     insertAfter(grace, 'two', copy('copied by Grace'));
     settle();
-    const shared = sharedDocument(relay.room) as Node;
+    const shared = expectPresent(sharedDocument(relay.room));
     const ids = idsOf(shared);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids[1]).toBe('c0000001');
@@ -80,7 +81,7 @@ describe('element ids two writers repeat on the flowing layout', () => {
     insertAfter(ada, 'one', copy('the same'));
     insertAfter(grace, 'one', copy('the same'));
     settle();
-    const shared = sharedDocument(relay.room) as Node;
+    const shared = expectPresent(sharedDocument(relay.room));
     const ids = idsOf(shared);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(4);

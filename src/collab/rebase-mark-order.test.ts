@@ -15,6 +15,7 @@ import {
 } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { positionOf } from '../../test/flow-edits.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { addMarkInOrder } from '../model/index.js';
 
 const START = readFixture({
@@ -52,7 +53,7 @@ describe('a writer’s own mark moved after another writer’s', () => {
     const seed = headlessEditor(START);
     const relay = createRelayRoom(seed.doc);
     seed.destroy();
-    const start = sharedDocument(relay.room) as Node;
+    const start = expectPresent(sharedDocument(relay.room));
     const [ada, grace] = [1, 2].map((id) =>
       headlessEditor(start, { doc: relay.join(id), manual: true }),
     ) as [HeadlessEditor, HeadlessEditor];
@@ -71,7 +72,7 @@ describe('a writer’s own mark moved after another writer’s', () => {
     relay.send(grace.doc);
     relay.receive(ada.doc);
     ada.runScheduled();
-    const room = sharedDocument(relay.room) as Node;
+    const room = expectPresent(sharedDocument(relay.room));
     expect(commentsOn(room, 'beta')).toEqual(['c0', 'c2']);
     for (const editor of [ada, grace]) expect(editor.state.doc.toJSON()).toEqual(room.toJSON());
   });

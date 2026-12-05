@@ -13,7 +13,7 @@ import {
   type Transaction as YTransaction,
 } from '@y/y';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
-import type { MarkType, Node } from 'prosemirror-model';
+import type { Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { afterCommand, FLOW_START as START, positionOf } from '../../test/flow-edits.js';
+import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
@@ -48,7 +49,7 @@ function expectSent(a: Node, b: Node): number {
         deleted += struct.length;
     });
   });
-  doc.transact(() => type.applyDelta(diffNodes(a, b) as never));
+  doc.transact(() => type.applyDelta(diffNodes(a, b)));
   expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
   return deleted;
 }
@@ -66,7 +67,7 @@ const withoutNotes = (tr: Transaction) => {
 // suggestion that the editor keeps: the room keeps that character, not the deleted one beside
 // it, so no change lays a suggestion on text the room held outside it (DOCE-COLLAB-7.2).
 const suggest = (kind: 'insertion' | 'deletion', author: string, id: string) =>
-  (schema.marks[kind] as MarkType).create({ dataId: id, dataAuthor: author });
+  expectPresent(schema.marks[kind]).create({ dataId: id, dataAuthor: author });
 
 const pages = (...content: object[]) =>
   readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
@@ -83,10 +84,14 @@ describe('changes sent on the flowing layout', () => {
     ['a split', splitBlock, 'two'],
     ['a split at a block’s start', splitBlock, 'four'],
     ['a join', joinBackward, 'four'],
-    ['a change of type', setBlockType(schema.nodes['heading'] as never, { level: 2 }), 'four'],
-    ['a list wrapped', wrapInList(schema.nodes['bullet_list'] as never), 'four'],
-    ['a list item lifted', liftListItem(schema.nodes['list_item'] as never), 'eight'],
-    ['a list item sunk', sinkListItem(schema.nodes['list_item'] as never), 'eight'],
+    [
+      'a change of type',
+      setBlockType(expectPresent(schema.nodes['heading']), { level: 2 }),
+      'four',
+    ],
+    ['a list wrapped', wrapInList(expectPresent(schema.nodes['bullet_list'])), 'four'],
+    ['a list item lifted', liftListItem(expectPresent(schema.nodes['list_item'])), 'eight'],
+    ['a list item sunk', sinkListItem(expectPresent(schema.nodes['list_item'])), 'eight'],
   ] as const)('DOCE-COLLAB-6.10 sends %s without deleting text', (_name, command, text) => {
     expect(expectSent(START, afterCommand(command, text))).toBe(0);
   });
@@ -149,7 +154,7 @@ describe('changes sent on the flowing layout', () => {
     tr.addMark(
       positionOf(tr.doc, 'four'),
       positionOf(tr.doc, 'four') + 4,
-      (schema.marks['strong'] as MarkType).create(),
+      expectPresent(schema.marks['strong']).create(),
     );
     expect(expectSent(START, tr.doc)).toBe(3);
   });
@@ -185,7 +190,7 @@ describe('changes sent on the flowing layout', () => {
       const type = doc.get('content');
       writeContent(type, a);
       const kept = createGuardPositions(type, a).idAt(five + 4);
-      type.applyDelta(diffNodes(a, b) as never);
+      type.applyDelta(diffNodes(a, b));
       expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
       expect(createGuardPositions(type, b).idAt(space)).toEqual(kept);
     },
@@ -207,7 +212,7 @@ describe('changes sent on the flowing layout', () => {
     const type = doc.get('content');
     writeContent(type, a);
     const kept = createGuardPositions(type, a).idAt(north + 6);
-    type.applyDelta(diffNodes(a, b) as never);
+    type.applyDelta(diffNodes(a, b));
     expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
     expect(createGuardPositions(type, b).idAt(end + 2)).toEqual(kept);
   });
@@ -228,7 +233,7 @@ describe('changes sent on the flowing layout', () => {
     const type = doc.get('content');
     writeContent(type, a);
     const grace = createGuardPositions(type, a).idAt(space);
-    type.applyDelta(diffNodes(a, b) as never);
+    type.applyDelta(diffNodes(a, b));
     expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
     expect(createGuardPositions(type, b).idAt(space)).not.toEqual(grace);
   });
@@ -245,14 +250,14 @@ describe('changes sent on the flowing layout', () => {
     const type = doc.get('content');
     writeContent(type, a);
     const kept = createGuardPositions(type, a).idAt(four - 1);
-    type.applyDelta(diffNodes(a, b) as never);
+    type.applyDelta(diffNodes(a, b));
     expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
     expect(createGuardPositions(type, b).idAt(two - 1)).toEqual(kept);
   });
 
   it('DOCE-COLLAB-6.10 sends any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1)
-      expectSent(documents[index - 1] as Node, documents[index] as Node);
+      expectSent(expectPresent(documents[index - 1]), expectPresent(documents[index]));
   });
 });
 
@@ -313,12 +318,12 @@ describe('a word typed in the change that joins blocks', () => {
     writeContent(ada.get('content'), a);
     applyUpdate(lin, encodeStateAsUpdate(ada));
     const change = diffNodes(a, tr.doc, { places: { ranges, a: -1, b: -1 } });
-    ada.get('content').applyDelta(change as never);
+    ada.get('content').applyDelta(change);
     expect(readContent(schema, ada.get('content'))?.eq(tr.doc)).toBe(true);
     // Another writer types right after the old "l" at the same moment.
-    const other = readContent(schema, lin.get('content')) as Node;
+    const other = expectPresent(readContent(schema, lin.get('content')));
     const typed = new Transform(other).insert(positionOf(other, 'lx') + 1, schema.text('Z')).doc;
-    lin.get('content').applyDelta(diffNodes(other, typed) as never);
+    lin.get('content').applyDelta(diffNodes(other, typed));
     applyUpdate(ada, encodeStateAsUpdate(lin));
     expect(readContent(schema, ada.get('content'))?.textContent).toContain('ly');
   });

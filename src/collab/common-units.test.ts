@@ -1,10 +1,11 @@
 // Text kept in place by a replacement that deletes far more than Myers' search follows
 // (DOCE-COLLAB-4.8): the units are matched through the table of longest common subsequences.
 
-import { Fragment, type Node, Slice } from 'prosemirror-model';
+import { Fragment, Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { tableMatches } from './common-units.js';
 import { keptTextStep } from './kept-text.js';
 
@@ -52,7 +53,7 @@ describe('units shared by a long run and a short one (DOCE-COLLAB-4.8)', () => {
       true,
     );
     expect(step).not.toBeNull();
-    const doc = step?.apply(START).doc as Node;
+    const doc = expectPresent(step?.apply(START).doc);
     const inWord = from + 1 + LONG.indexOf('kept') + 2;
     const mapped = step?.getMap().mapResult(inWord, 1);
     expect(mapped?.deleted).toBe(false);

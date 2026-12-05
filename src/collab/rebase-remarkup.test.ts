@@ -2,7 +2,7 @@
 // where the shared steps put it, or dropped where that place cannot hold the type.
 
 import { wrapIn } from 'prosemirror-commands';
-import { Fragment, type Node, type NodeType, Slice } from 'prosemirror-model';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { ReplaceStep, Transform } from 'prosemirror-transform';
@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
+import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
 import { keptTextStep } from './kept-text.js';
 import { rebaseSteps } from './rebase.js';
@@ -46,7 +47,7 @@ describe('local steps moved after shared ones (DOCE-COLLAB-4.8)', () => {
       state.tr.setSelection(TextSelection.create(BASE, startOf(BASE, 'one') + 1)),
     );
     const shared: Transform['steps'] = [];
-    wrapInList(schema.nodes['bullet_list'] as never)(state, (tr) => shared.push(...tr.steps));
+    wrapInList(expectPresent(schema.nodes['bullet_list']))(state, (tr) => shared.push(...tr.steps));
     const tr = new Transform(BASE);
     expect(() => rebaseSteps(tr, { base: BASE, local, shared })).not.toThrow();
     expect(tr.doc.check()).toBeUndefined();
@@ -92,7 +93,7 @@ function movedRun(): ReplaceStep {
   const to = $one.end();
   const [first, second, list] = [0, 1, 2].map((index) => container.child(index));
   const lifted = list?.firstChild?.firstChild;
-  const blockquote = schema.nodes['blockquote'] as NodeType;
+  const blockquote = expectPresent(schema.nodes['blockquote']);
   const content = Fragment.from([blockquote.create(null, first), second, lifted] as Node[]);
   const step = keptTextStep(
     container,
@@ -107,7 +108,7 @@ describe('positions between blocks a replaced run keeps (DOCE-COLLAB-4.8)', () =
   it('maps a position between two kept blocks between them', () => {
     const step = movedRun();
     const afterTwo = startOf(MOVED, 'two') + 5;
-    const doc = step.apply(MOVED).doc as Node;
+    const doc = expectPresent(step.apply(MOVED).doc);
     const mapped = step.getMap().mapResult(afterTwo, -1);
     expect(mapped.deleted).toBe(false);
     expect(mapped.pos).toBe(startOf(doc, 'two') + 5);
@@ -118,7 +119,9 @@ describe('positions between blocks a replaced run keeps (DOCE-COLLAB-4.8)', () =
       startOf(MOVED, 'one') + 2,
       startOf(MOVED, 'two') + 5,
     ).steps;
-    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, MOVED));
+    const tr = new Transform(
+      local.reduce((doc, step) => expectPresent(step.apply(doc).doc), MOVED),
+    );
     const rebased = rebaseSteps(tr, { base: MOVED, local, shared: [movedRun()] });
     expect(rebased?.lost).toBe(false);
     expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('o|three');
@@ -142,7 +145,7 @@ describe('letters a replaced run only happens to share (DOCE-COLLAB-4.8)', () =>
     const $hello = BEFORE.resolve(hello);
     const container = $hello.parent;
     const [first, second] = [container.child(0), container.child(1)];
-    const blockquote = schema.nodes['blockquote'] as NodeType;
+    const blockquote = expectPresent(schema.nodes['blockquote']);
     const content = Fragment.from([
       blockquote.create(null, first.cut(0, 'hello '.length + 2)),
       second.copy(Fragment.from(schema.text('rx'))),
@@ -155,7 +158,9 @@ describe('letters a replaced run only happens to share (DOCE-COLLAB-4.8)', () =>
     );
     const word = hello + 1 + 'hello '.length;
     const local = new Transform(BEFORE).delete(word, word + 'word'.length).steps;
-    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, BEFORE));
+    const tr = new Transform(
+      local.reduce((doc, step) => expectPresent(step.apply(doc).doc), BEFORE),
+    );
     rebaseSteps(tr, { base: BEFORE, local, shared: shared ? [shared] : [] });
     expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('hello |rx');
   });
@@ -201,8 +206,10 @@ describe('a local deletion across blocks that no longer applies (DOCE-COLLAB-4.1
     const def = startOf(BEFORE, 'def') + 1;
     state = state.apply(state.tr.setSelection(TextSelection.create(BEFORE, def)));
     const shared: Transform['steps'] = [];
-    wrapIn(schema.nodes['blockquote'] as never)(state, (tr) => shared.push(...tr.steps));
-    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, BEFORE));
+    wrapIn(expectPresent(schema.nodes['blockquote']))(state, (tr) => shared.push(...tr.steps));
+    const tr = new Transform(
+      local.reduce((doc, step) => expectPresent(step.apply(doc).doc), BEFORE),
+    );
     const rebased = rebaseSteps(tr, { base: BEFORE, local, shared });
     expect(rebased?.lost).toBe(false);
     expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('|a|def|ghi');
@@ -237,7 +244,7 @@ describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)'
     local.insert(part + 6, schema.text('X'));
     local.join(begins(local.doc, 'dddd'));
     const $one = BASE_SPLIT.resolve(one);
-    const first = $one.nodeAfter as Node;
+    const first = expectPresent($one.nodeAfter);
     const split = Fragment.from([
       first.cut(0, 10),
       first.type.create({ ...first.attrs, dataId: 'g0000004' }, first.content.cut(10)),
@@ -310,7 +317,7 @@ describe('a local deletion from the first block of a flow, keeping typing inside
     // range opens at the flow container, and the slice opens it, its list and its item again.
     const content = NESTED.resolve(startOf(NESTED, 'aaaa')).before();
     const nested = startOf(NESTED, 'bbbb') + 6;
-    const container = NESTED.nodeAt(content) as Node;
+    const container = expectPresent(NESTED.nodeAt(content));
     const list = container.child(1);
     const item = list.child(0);
     const empty = item.child(0).type.create();
@@ -322,7 +329,9 @@ describe('a local deletion from the first block of a flow, keeping typing inside
       startOf(NESTED, 'bbbb') + 3,
       schema.text('X'),
     ).steps;
-    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, NESTED));
+    const tr = new Transform(
+      local.reduce((doc, step) => expectPresent(step.apply(doc).doc), NESTED),
+    );
     const rebased = rebaseSteps(tr, { base: NESTED, local, shared });
     expect(rebased?.lost).toBe(false);
     expect(count(tr.doc, 'page')).toBe(1);
@@ -345,15 +354,17 @@ describe('typing whose block the shared steps replaced, refitted (DOCE-COLLAB-4.
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 puts it in the block that took its place, making up no blocks', () => {
     const caption = startOf(TABLE, 'Weekly rainfall');
-    const node = TABLE.nodeAt(caption) as Node;
+    const node = expectPresent(TABLE.nodeAt(caption));
     const local = new Transform(TABLE).insert(caption + 1, schema.text('X')).steps;
     // Another writer's change gives the caption a new identity, as a deletion into it can.
     const fresh = node.type.create({ ...node.attrs, dataId: 'c0000099' });
     const shared = new Transform(TABLE).replaceWith(caption, caption + node.nodeSize, fresh).steps;
-    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, TABLE));
+    const tr = new Transform(
+      local.reduce((doc, step) => expectPresent(step.apply(doc).doc), TABLE),
+    );
     const rebased = rebaseSteps(tr, { base: TABLE, local, shared });
     expect(rebased?.lost).toBe(false);
-    const room = shared.reduce((doc, step) => step.apply(doc).doc as Node, TABLE);
+    const room = shared.reduce((doc, step) => expectPresent(step.apply(doc).doc), TABLE);
     expect(unnamed(tr.doc)).toBe(unnamed(room));
     expect(startOf(tr.doc, 'X')).toBe(caption);
   });
@@ -384,7 +395,7 @@ describe('a local deletion of the writer’s own typing between texts another wr
     const shared = new Transform(base)
       .replaceWith(text + 2, text + 3, schema.text('XX'))
       .replaceWith(text + 4, text + 5, schema.text('YY')).steps;
-    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    const tr = new Transform(local.reduce((doc, each) => expectPresent(each.apply(doc).doc), base));
     rebaseSteps(tr, { base, local, shared });
     expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('abXXYYef');
   });
@@ -412,7 +423,7 @@ describe('typing made again in a block whose text another writer replaced (DOCE-
       .insert(text + 4, schema.text('PQ'))
       .insert(text + 3, schema.text('XY')).steps;
     const shared = new Transform(base).delete(text + 1, text + 5).steps;
-    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    const tr = new Transform(local.reduce((doc, each) => expectPresent(each.apply(doc).doc), base));
     rebaseSteps(tr, { base, local, shared });
     const result = tr.doc.textBetween(0, tr.doc.content.size);
     expect([result.includes('PQ'), result.includes('XY')]).toEqual([true, true]);
@@ -445,7 +456,7 @@ describe('a local split in typing whose block another writer deleted (DOCE-COLLA
       .insert(empty + 1, schema.text('abcdef'))
       .split(empty + 6).steps;
     const shared = new Transform(base).delete(empty, empty + 2).steps;
-    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    const tr = new Transform(local.reduce((doc, each) => expectPresent(each.apply(doc).doc), base));
     rebaseSteps(tr, { base, local, shared });
     const texts: string[] = [];
     tr.doc.descendants((node) => {
@@ -476,7 +487,7 @@ describe('typing inside text another writer deleted from its block (DOCE-COLLAB-
     const text = startOf(base, 'Item with abc a word after') + 1;
     const local = new Transform(base).insert(text + 4, schema.text('Q')).steps;
     const shared = new Transform(base).delete(text, text + 16).steps;
-    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    const tr = new Transform(local.reduce((doc, each) => expectPresent(each.apply(doc).doc), base));
     rebaseSteps(tr, { base, local, shared });
     expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('Qword after');
   });

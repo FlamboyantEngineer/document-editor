@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { HeadlessEditor } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { withElementIds } from '../engine/element-ids.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { CONTENT_TYPE } from './delta.js';
@@ -81,10 +82,10 @@ function typeInLastRow(reader: HeadlessEditor, column: number, text: string): vo
   let at = -1;
   reader.state.doc.descendants((node, pos) => {
     if (node.type.name !== 'table') return at < 0;
-    let cellPos = pos + 1 + node.content.size - (node.lastChild as Node).nodeSize + 1;
-    const last = node.lastChild as Node;
+    let cellPos = pos + 1 + node.content.size - expectPresent(node.lastChild).nodeSize + 1;
+    const last = expectPresent(node.lastChild);
     for (let index = 0; index < column; index += 1) cellPos += last.child(index).nodeSize;
-    at = cellPos + 2 + (last.child(column).firstChild as Node).content.size;
+    at = cellPos + 2 + expectPresent(last.child(column).firstChild).content.size;
     return false;
   });
   reader.dispatch(reader.state.tr.insertText(text, at));

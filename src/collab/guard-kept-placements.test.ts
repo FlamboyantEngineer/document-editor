@@ -46,7 +46,7 @@ function room(): Doc {
   const mark = schema.marks['insertion']?.create({ dataId: 's1', dataAuthor: 'reviewer' });
   if (!mark) throw new Error('No insertion mark.');
   const after = EditorState.create({ doc: before }).tr.addMark(at, at + 6, mark).doc;
-  doc.get('content').applyDelta(diffNodes(before, after) as never);
+  doc.get('content').applyDelta(diffNodes(before, after));
   return doc;
 }
 
@@ -57,7 +57,7 @@ function typeAtStart(doc: Doc, text: string): Transaction {
   let captured: Transaction | null = null;
   doc.transact((transaction) => {
     captured = transaction;
-    doc.get('content').applyDelta(diffNodes(before, after) as never);
+    doc.get('content').applyDelta(diffNodes(before, after));
   });
   return captured as unknown as Transaction;
 }

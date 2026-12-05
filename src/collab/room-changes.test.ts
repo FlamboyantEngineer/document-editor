@@ -6,6 +6,7 @@ import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { addCommentAnchor, setCommentState } from '../engine/comments.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import {
@@ -83,7 +84,7 @@ function createRoom(...texts: string[]) {
   const send = (next: EditorState) => {
     const change = diffNodes(state.doc, next.doc);
     doc.transact(() => {
-      doc.get(CONTENT_TYPE).applyDelta(change as never);
+      doc.get(CONTENT_TYPE).applyDelta(change);
     }, 'writer');
     state = next;
   };
@@ -323,7 +324,7 @@ describe('room change classification', () => {
       const [from, end] = places[Math.floor(random() * places.length)] ?? [1, 1];
       const to = random() < 0.5 ? from : Math.min(from + 3, end);
       const choices = suggesting ? commands : plainCommands;
-      const command = choices[Math.floor(random() * choices.length)] as Command;
+      const command = expectPresent(choices[Math.floor(random() * choices.length)]);
       room.as('w1');
       const tier = room.run(command, { at: [from, to], suggesting: suggesting ? 'w1' : undefined });
       if (tier === undefined || tier === null) continue;

@@ -6,6 +6,7 @@ import type { Node } from 'prosemirror-model';
 import { addColumnAfter, addRowAfter } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { listSuggestions, rejectAllSuggestions } from '../engine/suggestion-decisions.js';
 import type { StoredNode } from '../model/index.js';
 
@@ -43,7 +44,7 @@ function lastRowCell(doc: Node, column: number): number {
   let at = -1;
   doc.descendants((node, pos) => {
     if (node.type.name !== 'table') return at < 0;
-    const last = node.lastChild as Node;
+    const last = expectPresent(node.lastChild);
     let cellPos = pos + 1 + node.content.size - last.nodeSize + 1;
     for (let index = 0; index < column; index += 1) cellPos += last.child(index).nodeSize;
     at = cellPos + 2;
@@ -83,7 +84,7 @@ describe('a cell read but not held, in a guarded room', () => {
     const shared = room.room();
     expect(rowsOf(shared)).toEqual(['H1||H2', 'a1||a2', 'b1||b2', '|LIN|']);
     expect(shared && listSuggestions(shared).map(({ author }) => author)).toEqual(['lin']);
-    expect(ada.state.doc.eq(shared as Node)).toBe(true);
+    expect(ada.state.doc.eq(expectPresent(shared))).toBe(true);
     ada.run(rejectAllSuggestions);
     room.sync();
     expect(room.refused).toEqual([]);
@@ -99,7 +100,7 @@ describe('a cell read but not held, in a guarded room', () => {
     mo.type('MO');
     room.sync();
     expect(room.refused).toEqual([]);
-    const shared = room.room() as Node;
+    const shared = expectPresent(room.room());
     expect(['|LINMO|', '|MOLIN|']).toContain(rowsOf(shared)[3]);
     expect(
       listSuggestions(shared)

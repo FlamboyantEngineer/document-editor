@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import footnotes from '../../test/fixtures/documents/footnotes-in-structures.json' with { type: 'json' };
+import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
 import { rebaseSteps } from './rebase.js';
 import { entriesAsShared } from './rebase-footnotes.js';
@@ -31,7 +32,7 @@ const entryTexts = (doc: Node) => {
 };
 
 const applied = (doc: Node, steps: readonly Step[]) =>
-  steps.reduce((each, step) => step.apply(each).doc as Node, doc);
+  steps.reduce((each, step) => expectPresent(step.apply(each).doc), doc);
 
 describe('footnote entries written again after another writer typed in one', () => {
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 keeps the typing, the entries in the order the change wrote', () => {

@@ -19,6 +19,7 @@ import {
 } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { positionOf } from '../../test/flow-edits.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { assignElementIds } from '../engine/element-ids.js';
 
 const paragraph = (id: string, text: string) => ({
@@ -66,8 +67,8 @@ const EDITS: Record<string, (editor: HeadlessEditor) => void> = {
   },
   'join into the paragraph above': (editor) => run(editor, joinBackward, 'one'),
   'join the next paragraph in': (editor) => run(editor, joinBackward, 'alpha'),
-  'a heading': (editor) => run(editor, setBlockType(schema.nodes['heading'] as never), 'one'),
-  'a list': (editor) => run(editor, wrapInList(schema.nodes['bullet_list'] as never), 'one'),
+  'a heading': (editor) => run(editor, setBlockType(expectPresent(schema.nodes['heading'])), 'one'),
+  'a list': (editor) => run(editor, wrapInList(expectPresent(schema.nodes['bullet_list'])), 'one'),
   'Enter before four and typing': (editor) => {
     run(editor, splitBlock, 'four');
     editor.dispatch(editor.state.tr.insertText('NEW '));
@@ -97,7 +98,7 @@ function together(edits: [string, string], order: { ids: [number, number]; adaFi
   const seed = headlessEditor(START);
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
-  const start = sharedDocument(relay.room) as Node;
+  const start = expectPresent(sharedDocument(relay.room));
   const [ada, grace] = order.ids.map((id) =>
     headlessEditor(start, { doc: relay.join(id), manual: true }),
   ) as [HeadlessEditor, HeadlessEditor];
@@ -111,7 +112,7 @@ function together(edits: [string, string], order: { ids: [number, number]; adaFi
     ada.runScheduled();
     grace.runScheduled();
   }
-  const room = sharedDocument(relay.room) as Node;
+  const room = expectPresent(sharedDocument(relay.room));
   const docs = [ada.state.doc, grace.state.doc];
   ada.destroy();
   grace.destroy();
@@ -133,7 +134,7 @@ describe('structure changed at once on the flowing layout', () => {
         const places = WORDS.map((word) => text.indexOf(word));
         for (const word of WORDS) expect(text.split(word).length - 1, `${tag}: ${word}`).toBe(1);
         expect(
-          places.every((at, index) => index === 0 || at > (places[index - 1] as number)),
+          places.every((at, index) => index === 0 || at > expectPresent(places[index - 1])),
           `${tag}: ${text}`,
         ).toBe(true);
       }

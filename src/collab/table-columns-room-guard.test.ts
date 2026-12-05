@@ -16,6 +16,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { withElementIds } from '../engine/element-ids.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
@@ -116,7 +117,7 @@ function appendCell(writer: Doc, at: number, cellNode: Node): void {
   const change = createDelta()
     .retain(target.length)
     .insert([nodeToDelta(cellNode)]);
-  target.applyDelta(change.done() as never);
+  target.applyDelta(change.done());
 }
 
 const column = (writer: Doc) => rowOf(sharedTable(writer), 1).get(1) as Type;
@@ -182,7 +183,7 @@ describe('two writers changing a table at once, in a guarded room', () => {
     grace.type('gone');
     room.sync();
     expect(room.refused).toEqual([]);
-    const shared = room.room() as Node;
+    const shared = expectPresent(room.room());
     for (const writer of [ada, grace]) expect(writer.state.doc.eq(shared)).toBe(true);
     expect(shared.textContent.includes('gone')).toBe(false);
   });
@@ -199,7 +200,7 @@ describe('two writers changing a table at once, in a guarded room', () => {
     grace.run(deleteColumn);
     room.sync();
     expect(room.refused).toEqual([]);
-    const shared = room.room() as Node;
+    const shared = expectPresent(room.room());
     for (const writer of [ada, grace]) expect(writer.state.doc.eq(shared)).toBe(true);
   });
 
@@ -215,7 +216,7 @@ describe('two writers changing a table at once, in a guarded room', () => {
     grace.run(deleteRow);
     room.sync();
     expect(room.refused).toEqual([]);
-    const shared = room.room() as Node;
+    const shared = expectPresent(room.room());
     for (const writer of [ada, grace]) expect(writer.state.doc.eq(shared)).toBe(true);
   });
 });
