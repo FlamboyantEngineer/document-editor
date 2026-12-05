@@ -7,12 +7,17 @@ import type { LayoutBlock, SplitBlock } from './page-layout.js';
 export interface RowLayout {
   readonly top: number;
   readonly bottom: number;
+  /** Where each line of the row's text starts, when the layout engine laid it out. */
+  readonly starts?: readonly number[] | undefined;
 }
 
 /** What the editor measured a list of contents from: one layout per entry row it shows. */
 export interface RowsMeasurement {
   readonly kind: 'rows';
   readonly rows: readonly RowLayout[];
+  /** Where the title's lines start, and the lines of what the list shows when it lists nothing. */
+  readonly title?: readonly number[] | undefined;
+  readonly empty?: readonly number[] | undefined;
 }
 
 /**

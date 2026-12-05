@@ -49,8 +49,10 @@ export function splitHeldWith(splitObject: Split): Split {
     if (node.childCount !== 2 || !caption || !object) return null;
     const split = splitObject({ ...block, node: object }, fitting, context);
     if (!split) return null;
-    const holder = (part: ProseMirrorNode, line: ProseMirrorNode) =>
-      node.type.create({ ...node.attrs, splitPartIndex: part.attrs.splitPartIndex }, [line, part]);
+    const holder = (part: ProseMirrorNode, line: ProseMirrorNode) => {
+      const splitPartIndex: unknown = part.attrs.splitPartIndex;
+      return node.type.create({ ...node.attrs, splitPartIndex }, [line, part]);
+    };
     // A later part split again repeats the text its own empty caption shows.
     const shown: unknown = caption.attrs.continuedText;
     const text = isString(shown) ? shown : caption.textContent;

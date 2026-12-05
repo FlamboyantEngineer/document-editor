@@ -41,10 +41,11 @@ function midpoint(a: string, b: string | null): string {
 const keyBetween = (a: string | null, b: string | null): string => midpoint(a ?? '', b);
 
 /** A `columns` attribute's value as a table's columns, or null when it names none. */
+const isTableColumns = <V>(value: V): value is V & TableColumns =>
+  isFields(value) && Object.values(value).every((key) => isString(key));
+
 export const asColumns = <V>(value: V): TableColumns | null =>
-  isFields(value) && Object.values(value).every((key) => isString(key))
-    ? (value as TableColumns)
-    : null;
+  isTableColumns(value) ? value : null;
 
 /** Columns whose keys differ between two records, each with its key in `from`, null for none. */
 export type ColumnChanges = Readonly<Record<string, string | null>>;
@@ -53,7 +54,7 @@ export type ColumnChanges = Readonly<Record<string, string | null>>;
 export function columnChanges(from: TableColumns | null, to: TableColumns | null): ColumnChanges {
   const ids = new Set([...Object.keys(from ?? {}), ...Object.keys(to ?? {})]);
   return Object.fromEntries(
-    [...ids].filter((id) => from?.[id] !== to?.[id]).map((id) => [id, from?.[id] ?? null]),
+    [...ids].flatMap((id) => (from?.[id] === to?.[id] ? [] : [[id, from?.[id] ?? null]])),
   );
 }
 

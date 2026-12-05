@@ -21,7 +21,13 @@ export function parseObjectLayout(value: unknown): ObjectLayout | null {
   return OBJECT_LAYOUT_OPTIONS.find((option) => option.value === value)?.value ?? null;
 }
 
-export function objectLayoutStyle(value: unknown): { marginLeft?: string; marginRight?: string } {
+/** An aligned object's side margins, as CSS. */
+interface ObjectLayoutStyle {
+  marginLeft?: string;
+  marginRight?: string;
+}
+
+export function objectLayoutStyle(value: unknown): ObjectLayoutStyle {
   const layout = parseObjectLayout(value);
   if (!layout) return {};
   return {
@@ -48,8 +54,10 @@ export function firstRowColumnWidths(node: ProseMirrorNode): number[] {
   if (Array.isArray(projected)) return projected.map(storedColumnWidth);
   const widths: number[] = [];
   node.firstChild?.forEach((cell) => {
+    const stored: unknown = cell.attrs.colwidth;
+    const cellWidths: readonly unknown[] = Array.isArray(stored) ? stored : [];
     for (let index = 0; index < (Number(cell.attrs.colspan) || 1); index += 1) {
-      widths.push(storedColumnWidth(cell.attrs.colwidth?.[index]));
+      widths.push(storedColumnWidth(cellWidths[index]));
     }
   });
   return widths;
@@ -74,11 +82,12 @@ export function tableColumnTotalCss(widths: number[], node: ProseMirrorNode): st
   return `calc(${widths.reduce((sum, width) => sum + width, 0)}px + ${border})`;
 }
 
-export function tableObjectLayoutStyle(node: ProseMirrorNode): {
+/** A table's width and side margins, as CSS. */
+interface TableLayoutStyle extends ObjectLayoutStyle {
   width?: string;
-  marginLeft?: string;
-  marginRight?: string;
-} {
+}
+
+export function tableObjectLayoutStyle(node: ProseMirrorNode): TableLayoutStyle {
   if (!parseObjectLayout(node.attrs.objectLayout)) return {};
   // The aligned wrapper includes the outer border so the page's content clip retains it.
   return {

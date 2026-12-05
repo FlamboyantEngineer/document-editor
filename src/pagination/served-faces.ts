@@ -64,11 +64,14 @@ function releaseFamilies(families: Iterable<RegisteredFamily>): void {
   for (const { registration } of families) registration.release();
 }
 
+// What stops the wait before it has started.
+const stopNothing = (): void => undefined;
+
 async function waitForRefusedFamilies(
   families: Iterable<RegisteredFamily>,
   signal: AbortSignal,
 ): Promise<ReadonlySet<string> | null> {
-  let stop: () => void = () => undefined;
+  let stop = stopNothing;
   const stopped = new Promise<null>((resolve) => {
     stop = () => resolve(null);
   });

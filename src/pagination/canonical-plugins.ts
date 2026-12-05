@@ -7,9 +7,10 @@
 import type { Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, type PluginView, type Transaction } from 'prosemirror-state';
 import { tableEditingKey } from 'prosemirror-tables';
-import type { EditorProps, EditorView } from 'prosemirror-view';
+import type { DOMEventMap, EditorProps, EditorView } from 'prosemirror-view';
 import type { FragmentRules } from '../model/index.js';
-import { canonicalClipboard, copySelectedCells } from './canonical-clipboard.js';
+import { isString } from '../utils/value-guards.js';
+import { canonicalClipboard, copySelectedCells, isClipboardEvent } from './canonical-clipboard.js';
 import {
   canonicalAttributes,
   canonicalDrop,
@@ -60,6 +61,7 @@ const DOM_EVENTS = [
 ] as const;
 
 type Props = EditorProps;
+type DomHandlers = NonNullable<Props['handleDOMEvents']>;
 type Handler = (plugin: Plugin, view: EditorView) => boolean | void | undefined;
 
 // Each projection view as its canonical view.
@@ -189,26 +191,31 @@ function sharedStart(was: string, typed: string): number {
   return index;
 }
 
-function domEvents(source: CanonicalPluginsSource): NonNullable<Props['handleDOMEvents']> {
-  return Object.fromEntries(
-    DOM_EVENTS.map((name) => [
-      name,
-      (view: EditorView, event: Event) =>
-        offered(view, source, {
-          has: (plugin) =>
-            Boolean(plugin.props.handleDOMEvents?.[name]) &&
-            !(name === 'mousedown' && plugin.spec.key === tableEditingKey),
-          handle(plugin, canonical) {
-            const handler = plugin.props.handleDOMEvents?.[name] as
-              ((view: EditorView, event: Event) => boolean | undefined) | undefined;
-            return handler?.call(plugin, canonical, event);
-          },
-          input: false,
-        }) ||
-        ((name === 'copy' || name === 'cut') &&
-          copySelectedCells(source, view, event as ClipboardEvent)),
-    ]),
-  );
+type DomEventName = (typeof DOM_EVENTS)[number];
+
+// A plugin's handler of one DOM event.
+function handlerOf<K extends DomEventName>(plugin: Plugin, name: K): DomHandlers[K] {
+  const handlers: DomHandlers = plugin.props.handleDOMEvents ?? {};
+  return handlers[name];
+}
+
+function domEvent<K extends DomEventName>(source: CanonicalPluginsSource, name: K) {
+  return (view: EditorView, event: DOMEventMap[K]) =>
+    offered(view, source, {
+      has: (plugin) =>
+        Boolean(plugin.props.handleDOMEvents?.[name]) &&
+        !(name === 'mousedown' && plugin.spec.key === tableEditingKey),
+      handle: (plugin, canonical) =>
+        handlerOf(plugin, name)?.call(plugin, canonical, event) ?? undefined,
+      input: false,
+    }) ||
+    ((name === 'copy' || name === 'cut') &&
+      isClipboardEvent(event) &&
+      copySelectedCells(source, view, event));
+}
+
+function domEvents(source: CanonicalPluginsSource): DomHandlers {
+  return Object.fromEntries(DOM_EVENTS.map((name) => [name, domEvent(source, name)]));
 }
 
 /** The canonical plugins' keys, run on the canonical view of the projection view. */
@@ -281,7 +288,7 @@ function lazyNodeViews(source: CanonicalPluginsSource): NodeViews {
     {
       ownKeys: () => Reflect.ownKeys(current()),
       getOwnPropertyDescriptor: (_target, key) => Reflect.getOwnPropertyDescriptor(current(), key),
-      get: (_target, key) => Reflect.get(current(), key),
+      get: (_target, key) => (isString(key) ? current()[key] : undefined),
       has: (_target, key) => Reflect.has(current(), key),
     },
   );

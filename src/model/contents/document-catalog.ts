@@ -18,7 +18,7 @@ import {
   type ObjectNumbering,
   type ResolvedNumbering,
   resolveHeadingNumbering,
-  resolveObjectNumbering,
+  resolveObjectNumberings,
 } from '../templates/template-numbering.js';
 import { templateScopeStyles } from '../templates/template-properties.js';
 import { sectionRestartsNumbering } from '../templates/template-scopes.js';
@@ -79,9 +79,7 @@ interface Counting {
 
 function scopeOf(template: TemplateFile, section: TemplateSection | null): Scope {
   const styles = templateScopeStyles(template, section);
-  const objects = Object.fromEntries(
-    NUMBERED_OBJECT_KINDS.map((kind) => [kind, resolveObjectNumbering(styles, kind)]),
-  ) as Record<NumberedObjectKind, ObjectNumbering>;
+  const objects = resolveObjectNumberings(styles);
   return { headings: resolveHeadingNumbering(styles), objects };
 }
 
@@ -293,12 +291,12 @@ export function numberingCountersAt(
 }
 
 // The stylesheet's counters, for each numbered object kind.
-const OBJECT_COUNTERS = {
-  figure: 'figure',
-  table: 'table',
-  codeBlock: 'codeblock',
-  equation: 'equation',
-} as const;
+const OBJECT_COUNTERS: readonly (readonly [NumberedObjectKind, string])[] = [
+  ['figure', 'figure'],
+  ['table', 'table'],
+  ['codeBlock', 'codeblock'],
+  ['equation', 'equation'],
+];
 
 /**
  * The counters as a `counter-reset` or `counter-set` value naming each heading level's and
@@ -306,9 +304,7 @@ const OBJECT_COUNTERS = {
  */
 export function numberingCounterValues({ headings, objects }: NumberingCounters): string {
   const levels = headings.map((count, index) => `h${String(index + 1)} ${String(count)}`);
-  const kinds = Object.entries(OBJECT_COUNTERS).map(
-    ([kind, counter]) => `${counter} ${String(objects[kind as keyof typeof OBJECT_COUNTERS])}`,
-  );
+  const kinds = OBJECT_COUNTERS.map(([kind, counter]) => `${counter} ${String(objects[kind])}`);
   return [...levels, ...kinds, 'ordered-list 0'].join(' ');
 }
 

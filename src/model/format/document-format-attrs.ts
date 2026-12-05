@@ -3,18 +3,35 @@
 // stored node without them cannot be read, and the reader says why (DOCE-FORMAT-1.5).
 
 import type { AttributeSpec, NodeType } from 'prosemirror-model';
-import { type Fields, isString } from '../../utils/value-guards.js';
+import {
+  type Fields,
+  isBoolean,
+  isFunction,
+  isNumber,
+  isObject,
+  isString,
+} from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { STORED_NODE_TYPES, storedAttrName } from './document-format.js';
 
 type Attrs = Fields;
 
 /** A JSON attribute detached from its source, so serialized files and editor nodes own their data. */
-export const copyAttribute = <V>(value: V): V =>
-  value !== null && typeof value === 'object' ? cloneJson(value) : value;
+export const copyAttribute = <V>(value: V): V => (isObject(value) ? cloneJson(value) : value);
 
 const isRecord = (value: unknown): value is Attrs =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+// A value's kind as ProseMirror names it in a `validate` string: `typeof`'s, with `null` its own.
+function jsKind<V>(value: V): string {
+  if (value === null) return 'null';
+  if (value === undefined) return 'undefined';
+  if (isString(value)) return 'string';
+  if (isNumber(value)) return 'number';
+  if (isBoolean(value)) return 'boolean';
+  if (isFunction(value)) return 'function';
+  return isObject(value) ? 'object' : 'other';
+}
 
 /**
  * What is wrong with a value by the kinds its attribute takes (its `validate`, checked as
@@ -25,9 +42,7 @@ export function kindProblem<V>(attribute: AttributeSpec | undefined, value: V): 
   const validate = attribute?.validate;
   if (isString(validate)) {
     const kinds = validate.split('|');
-    return kinds.includes(value === null ? 'null' : typeof value)
-      ? null
-      : `it must be ${kinds.join(' or ')}`;
+    return kinds.includes(jsKind(value)) ? null : `it must be ${kinds.join(' or ')}`;
   }
   if (!validate) return null;
   try {

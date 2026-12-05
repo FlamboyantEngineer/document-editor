@@ -89,7 +89,7 @@ export interface ContentsDrawn {
   /** Each level's page box width in CSS pixels, from level 1; null where rows show no page. */
   readonly pageWidths: readonly (number | null)[];
   /** Where each row's text starts each of its lines, by offset in its text. */
-  readonly rows: readonly (readonly number[])[];
+  readonly rows: readonly (readonly number[] | undefined)[];
   /** Where the title, and the message shown when the list lists nothing, start each line. */
   readonly title?: readonly number[] | undefined;
   readonly empty?: readonly number[] | undefined;

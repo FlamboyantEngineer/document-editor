@@ -29,7 +29,7 @@ import {
 } from '../model/index.js';
 import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph-numbering.js';
 import { documentPages } from '../model/pagination/document-pages.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import { isFields, isNumber, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { decorationSpec } from './decoration-parts.js';
 import { engineNumbersKey } from './engine-numbers.js';
@@ -237,9 +237,10 @@ export function pagesLayout(
   // The layout's inputs and their one key.
   const laidInputs =
     footnoteNumbering === templateNumbering ? inputs : { ...inputs, footnoteNumbering };
+  const json: unknown = state.doc.toJSON();
   const layout: Writable<PagesLayout> = {
     formatVersion: 1,
-    doc: state.doc.toJSON() as Record<string, unknown>,
+    doc: isFields(json) ? json : {},
     footnoteNumbering,
     markup: options.markup ?? 'all',
     blocks,

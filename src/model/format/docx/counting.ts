@@ -11,7 +11,7 @@ import {
   type ObjectNumbering,
   type ResolvedNumbering,
   resolveHeadingNumbering,
-  resolveObjectNumbering,
+  resolveObjectNumberings,
 } from '../../templates/template-numbering.js';
 import { templateScopeStyles } from '../../templates/template-properties.js';
 import { sectionRestartsNumbering } from '../../templates/template-scopes.js';
@@ -55,9 +55,7 @@ export function startSectionCounting(
 ): Counting {
   const restart = !previous || sectionRestartsNumbering(scope.section);
   const styles = templateScopeStyles(scope.template, scope.section);
-  const objectNumbering = Object.fromEntries(
-    NUMBERED_OBJECT_KINDS.map((kind) => [kind, resolveObjectNumbering(styles, kind)]),
-  ) as Record<NumberedObjectKind, ObjectNumbering>;
+  const objectNumbering = resolveObjectNumberings(styles);
   return {
     styles,
     paragraphsNumbered: numbersParagraphs(resolveParagraphNumberingConfig(styles.paragraph)),

@@ -13,6 +13,7 @@ declare module 'prosemirror-view' {
     focused: boolean;
     readonly domObserver?: {
       flush(): void;
+      setCurSelection(): void;
       stop(): void;
       start(): void;
       readonly currentSelection: { eq(selection: Selection): boolean };

@@ -27,8 +27,8 @@ const parts = (decoration: Decoration) =>
 
 describe('the ProseMirror internals the pages use', () => {
   it("DOCE-PAGINATION-11.2 builds a set from local decorations and children's sets (`makeSet`)", () => {
-    const inner = new makeSet([Decoration.inline(0, 2, { class: 'inner' })], []);
-    const outer = new makeSet([Decoration.node(0, 4, { class: 'outer' })], [1, 3, inner]);
+    const inner = makeSet([Decoration.inline(0, 2, { class: 'inner' })], []);
+    const outer = makeSet([Decoration.node(0, 4, { class: 'outer' })], [1, 3, inner]);
     expect(outer).toBeInstanceOf(DecorationSet);
     // A child's set is relative to the child's content, which starts past the child's start.
     const found = outer.find().map((each) => [each.from, each.to]);

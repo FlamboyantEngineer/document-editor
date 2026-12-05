@@ -9,6 +9,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { beforeDomSelectionRead } from '../utils/dom-selection.js';
 import { isElement } from '../utils/is-element.js';
+import { runDomObserver } from './view-internals.js';
 
 /** Keeps a view's caret on the browser's side of its forced line starts. */
 interface ForcedCaret {
@@ -70,11 +71,6 @@ function nextLineStart(view: EditorView, node: Node | null, offset: number) {
   return view.posAtDOM(next, 0) === pos ? { next, pos } : null;
 }
 
-// The view's own selection, which ProseMirror reads back without a change.
-interface ObservedView {
-  readonly domObserver?: { setCurSelection(): void };
-}
-
 /** Watches where the browser draws a view's caret, and corrects where the view writes it. */
 export function keepForcedCaret(view: EditorView): ForcedCaret {
   const document = view.dom.ownerDocument;
@@ -100,7 +96,7 @@ export function keepForcedCaret(view: EditorView): ForcedCaret {
       const start = nextLineStart(updated, current.anchorNode, current.anchorOffset);
       if (start?.pos !== head) return;
       current.collapse(start.next, 0);
-      (updated as unknown as ObservedView).domObserver?.setCurSelection();
+      runDomObserver(updated, 'setCurSelection');
     },
     destroy() {
       document.removeEventListener('selectionchange', watch);

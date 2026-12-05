@@ -33,14 +33,17 @@ const baseNodes = tableNodes({
 /** A table's rows, header and footer rows included, as one body to parse. */
 export function tableContentElement(dom: HTMLElement): HTMLElement {
   if (dom.tagName.toLowerCase() !== 'table') return dom;
-  const table = dom as HTMLTableElement;
   const body = dom.ownerDocument.createElement('tbody');
-  const sections = [table.tHead, ...Array.from(table.tBodies), table.tFoot];
+  // The table's head, bodies and foot in that order, as `tHead`, `tBodies` and `tFoot` give them.
+  const parts = [...dom.children];
+  const named = (name: string) => parts.filter((part) => part.localName === name);
+  const sections = [named('thead')[0], ...named('tbody'), named('tfoot')[0]];
   for (const section of sections) {
-    for (const row of Array.from(section?.rows ?? [])) body.append(row.cloneNode(true));
+    for (const row of section?.children ?? [])
+      if (row.localName === 'tr') body.append(row.cloneNode(true));
   }
   if (!body.children.length) {
-    for (const row of Array.from(table.querySelectorAll(':scope > tr'))) {
+    for (const row of Array.from(dom.querySelectorAll(':scope > tr'))) {
       body.append(row.cloneNode(true));
     }
   }

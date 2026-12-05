@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isElement, isHTMLElement } from '../utils/is-element.js';
 import { scrollerOf } from '../utils/scroll-frame.js';
 import { keepCaretInPlace } from './caret.js';
 import { forcedLinesKey } from './forced-lines.js';
@@ -191,12 +192,11 @@ function contentBoxes(element: Element): DOMRect[] {
       if (child.nodeType === 3) {
         range.selectNodeContents(child);
         boxes.push(...range.getClientRects());
-      } else if (child.nodeType === 1) {
-        const inner = child as HTMLElement;
-        if (inner.contentEditable === 'false' && besideLines(inner)) continue;
-        if (inner.contentEditable === 'false' || inner.tagName === 'BR')
-          boxes.push(...inner.getClientRects());
-        else visit(inner);
+      } else if (isElement(child)) {
+        const atom = isHTMLElement(child) && child.contentEditable === 'false';
+        if (atom && besideLines(child)) continue;
+        if (atom || child.tagName === 'BR') boxes.push(...child.getClientRects());
+        else visit(child);
       }
     }
   };
