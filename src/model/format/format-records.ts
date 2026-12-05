@@ -3,7 +3,7 @@
 // as the rest of the document is.
 
 import type { Mark, NodeType, Schema } from 'prosemirror-model';
-import { isFields, isString, requireDefined } from '../../utils/value-guards.js';
+import { isFields, isString } from '../../utils/value-guards.js';
 import { STORED_MARK_TYPES, STORED_NODE_TYPES } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
@@ -26,7 +26,7 @@ export function writeRecordedMarks(
   return value.map((each: unknown) => {
     const type = isRecord(each) && isString(each.type) ? schema.marks[each.type] : null;
     return type && isRecord(each)
-      ? writeMark(type.create(requireDefined(each.attrs, 'each.attrs')))
+      ? writeMark(type.create(isRecord(each.attrs) ? each.attrs : null))
       : each;
   });
 }

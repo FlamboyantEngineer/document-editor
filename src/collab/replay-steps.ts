@@ -6,7 +6,7 @@ import { create as createDelta, type InsertOp, type TextOp } from 'lib0/delta';
 import type { Mark, MarkType, Node, Schema } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
-import { requireDefined } from '../utils/value-guards.js';
+import { isFields } from '../utils/value-guards.js';
 import { deltaToFragment } from './delta.js';
 
 // Where a unit of the shared text falls in a node's inline content, which counts an inline node as
@@ -28,8 +28,9 @@ const KEY_SEPARATOR = '--';
 // A mark of a format key's type, or null where the shared text's attributes do not make one; the
 // comparison after the walk puts such a run right.
 function markOf(type: MarkType, attrs: () => unknown): Mark | null {
+  const value = attrs();
   try {
-    return type.create(requireDefined(attrs(), 'attrs()'));
+    return type.create(isFields(value) ? value : null);
   } catch {
     return null;
   }
