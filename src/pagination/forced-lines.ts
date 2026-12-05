@@ -41,6 +41,7 @@ import { type InsertedTexts, insertedTexts, NO_INSERTED, sameInserted } from './
 import { isPaginationTransaction } from './layout-marks.js';
 import { makeSet, pagesSet } from './page-sets.js';
 import type { PagesTextEngine } from './text-engine-types.js';
+import { runDomObserver } from './view-internals.js';
 
 /** What the forced lines drew a state's pages with. */
 export interface ForcedLinesState {
@@ -119,7 +120,7 @@ function contentSet(
     const set = blockSet(builder, child, { table, key, prefixed: Boolean(prefixed) });
     if (set !== DecorationSet.empty) children.push(offset, end, set);
   });
-  return locals.length || children.length ? new makeSet(locals, children) : DecorationSet.empty;
+  return locals.length || children.length ? makeSet(locals, children) : DecorationSet.empty;
 }
 
 // A page's set, kept while its scope and the measured inputs of its lists are the same.
@@ -135,7 +136,7 @@ function pageSet(builder: ContentBuilder, page: ProseMirrorNode, at: BlockPlace)
     const set = contentSet(builder, child, { pos, scope: at.scope, lists, heads });
     if (set !== DecorationSet.empty) children.push(offset, offset + child.nodeSize, set);
   });
-  const set = children.length ? new makeSet([], children) : DecorationSet.empty;
+  const set = children.length ? makeSet([], children) : DecorationSet.empty;
   builder.pages.set(page, { scope: at.scope, lists, heads, set });
   return set;
 }
@@ -249,11 +250,6 @@ interface DrawAllPages {
   readonly drawAll: boolean;
 }
 
-// The view's reader of the DOM, which ProseMirror runs before it handles an event.
-interface FlushedView {
-  readonly domObserver?: { flush(): void };
-}
-
 const isDrawAll = (meta: unknown): meta is DrawAllPages => isObject(meta) && 'drawAll' in meta;
 
 /**
@@ -332,7 +328,7 @@ export function forcedLines(source: ForcedLinesSource): Plugin<ForcedLinesState>
       // redraw writes back that selection and not the one before it.
       pages = watchDrawnPages(view, () => {
         if (all) return;
-        (view as unknown as FlushedView).domObserver?.flush();
+        runDomObserver(view, 'flush');
         source.redraw?.();
       });
       const caret = keepForcedCaret(view);

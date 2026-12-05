@@ -16,11 +16,14 @@ interface CellDrag {
   select(tr: Transaction): void;
 }
 
+// What stops following a drag when none is followed.
+const followNone = (): void => undefined;
+
 /** A cell selection held on the canonical state while, and after, the writer drags across cells. */
 export function holdCellSelection() {
   let held = false;
   // Stops following the drag in progress.
-  let stop = () => undefined as void;
+  let stop = followNone;
   return {
     /** Whether a dragged cell selection stands, so the projection's selection does not replace it. */
     held: () => held,

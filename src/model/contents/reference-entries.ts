@@ -41,8 +41,7 @@ const formattedOf = (mark: Mark | undefined) =>
 // in a full stop and left out when the citation did not record it. Its revision is its year.
 function paperText({ authors, revision, title, pages, number }: CitedParts): string {
   return [authors, revision ? `(${revision})` : '', title, pages, number]
-    .filter(Boolean)
-    .map((part) => (part.endsWith('.') ? part : `${part}.`))
+    .flatMap((part) => (part ? [part.endsWith('.') ? part : `${part}.`] : []))
     .join(' ');
 }
 
@@ -120,7 +119,7 @@ const documentOf = (entry: CatalogEntry) =>
  */
 export function dropUnnamedCitations(entries: readonly CatalogEntry[]): CatalogEntry[] {
   const named = new Set(
-    entries.filter((entry) => attrText(entry.cites?.docNumber)).map(documentOf),
+    entries.flatMap((entry) => (attrText(entry.cites?.docNumber) ? [documentOf(entry)] : [])),
   );
   return entries.filter(
     (entry) =>

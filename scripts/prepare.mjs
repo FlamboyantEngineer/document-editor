@@ -15,6 +15,9 @@ if (!isPreparingPackage || ignoresScripts) {
   try {
     runNpm(['run', 'build:package'], { stdio: 'inherit' });
   } catch (error) {
-    process.exitCode = /** @type {{ status?: number }} */ (error).status ?? 1;
+    process.exitCode =
+      error instanceof Object && 'status' in error && typeof error.status === 'number'
+        ? error.status
+        : 1;
   }
 }

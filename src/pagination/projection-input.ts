@@ -20,7 +20,7 @@ import { ReplaceAroundStep, type Step } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { bodyReplacement, isBodySelection } from '../engine/body-selection.js';
 import { isSectionTextSelection } from '../engine/section-text-selection.js';
-import { isNumber } from '../utils/value-guards.js';
+import { isFields, isNumber } from '../utils/value-guards.js';
 import { characterWidth } from './graphemes.js';
 import type { ProjectionMap } from './projection-map.js';
 import {
@@ -212,7 +212,10 @@ export function routeDomChange(tr: Transaction, source: InputSource): RoutedEdit
   return target;
 }
 
-const columnWidths = (node: ProseMirrorNode) => (node.attrs.colwidth as number[] | null) ?? [];
+function columnWidths(node: ProseMirrorNode): readonly unknown[] {
+  const widths: unknown = node.attrs.colwidth;
+  return Array.isArray(widths) ? widths : [];
+}
 
 // The column a resize on the projection changed, and its new width.
 function resizedColumn(tr: Transaction) {
@@ -264,7 +267,7 @@ export function routeColumnWidth(tr: Transaction, source: InputSource): Transact
     const node = pos === undefined ? null : table.nodeAt(pos);
     if (!node || pos === undefined) continue;
     const widths = columnWidths(node);
-    const colwidth = widths.length
+    const colwidth: unknown[] = widths.length
       ? [...widths]
       : Array<number>(Number(node.attrs.colspan)).fill(0);
     colwidth[resized.column - tableMap.colCount(pos)] = resized.width;
@@ -336,6 +339,8 @@ export function projectionKeys(routing: KeyRouting) {
 
 /** Carries a projection transaction's meta, such as a composition's, over to its routed mirror. */
 export function copyMeta(from: Transaction, to: Transaction): void {
-  const meta = (from as unknown as { readonly meta: Readonly<Record<string, unknown>> }).meta;
+  // ProseMirror keeps a transaction's meta in a field of its own that it does not type.
+  const meta: unknown = Object.getOwnPropertyDescriptor(from, 'meta')?.value;
+  if (!isFields(meta)) return;
   for (const [key, value] of Object.entries(meta)) to.setMeta(key, value);
 }

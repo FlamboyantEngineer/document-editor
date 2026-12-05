@@ -33,7 +33,7 @@ interface RunLine {
 /** Prepared runs and their lines, kept between layouts. */
 export interface LineCache {
   /** Lays a run of a block out at its first line's width and the other lines' width. */
-  readonly lines: (run: TextRun, widths: LineWidths, block: object) => readonly RunLine[];
+  readonly lines: (run: TextRun, widths: LineWidths, block: WeakKey) => readonly RunLine[];
   /** How many runs were found prepared, and how many had to be prepared. */
   readonly stats: () => CacheStats;
 }
@@ -66,7 +66,7 @@ interface LineLayoutInput {
   /** Where its other lines start. */
   readonly restStart: number;
   /** The block the runs are of, which keeps them prepared while it lives. */
-  readonly block: object;
+  readonly block: WeakKey;
   /** A caption's label: its item in the first run, and its text. */
   readonly label?: { readonly item: number; readonly text: string } | undefined;
 }
@@ -112,7 +112,7 @@ interface Prepared {
 
 /** A cache of prepared runs for one language, laid out in Pretext's pre-wrap white space. */
 export function createLineCache(language: string | undefined): LineCache {
-  const byBlock = new WeakMap<object, Map<string, Prepared>>();
+  const byBlock = new WeakMap<WeakKey, Map<string, Prepared>>();
   const recent = new Map<string, Prepared>();
   let hits = 0;
   let misses = 0;

@@ -51,7 +51,7 @@ export const styledRun = (value: string, style: string): string =>
 // style, or a link's, and in the code's font, which a reader knows code by.
 function markProperties(marks: readonly StoredMark[], writing: Writing, style = ''): string {
   const types = new Set(marks.map((mark) => mark.type));
-  const own = MARK_PROPERTIES.filter(([type]) => types.has(type)).map(([, xml]) => xml);
+  const own = MARK_PROPERTIES.flatMap(([type, xml]) => (types.has(type) ? [xml] : []));
   // A subscript and a superscript cannot both apply; the first in the order wins.
   const shift = own.findIndex((xml) => xml.startsWith('<w:vertAlign'));
   const kept = own.filter((xml, index) => !xml.startsWith('<w:vertAlign') || index === shift);

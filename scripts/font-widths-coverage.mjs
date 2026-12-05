@@ -33,16 +33,27 @@ function fontsourceFaces(name, family, scripts) {
   const rules = [
     ...css.matchAll(/src: url\(\.\/files\/([^)]+)\.woff2\)[^}]*?unicode-range: ([^;]+);/gu),
   ];
-  return rules
-    .filter(([, file = '']) => scripts.some((script) => file.includes(`-${script}-400-normal`)))
-    .map(([, file, unicodeRange]) => ({
-      family,
-      weight: 400,
-      italic: false,
-      unicodeRange,
-      bytes: readFileSync(join(dir, 'files', `${file}.woff`)),
-    }));
+  return rules.flatMap(([, file = '', unicodeRange]) =>
+    scripts.some((script) => file.includes(`-${script}-400-normal`))
+      ? [
+          {
+            family,
+            weight: 400,
+            italic: false,
+            unicodeRange,
+            bytes: readFileSync(join(dir, 'files', `${file}.woff`)),
+          },
+        ]
+      : [],
+  );
 }
+// Whether a code point is in a CSS unicode-range.
+const inRange = (code, range) =>
+  range.split(',').some((part) => {
+    const [low, high = low] = part.trim().slice(2).split('-');
+    return code >= Number.parseInt(low, 16) && code <= Number.parseInt(high, 16);
+  });
+
 function cjkChunks() {
   const dir = packageDir('@fontsource/noto-sans-jp');
   const css = readFileSync(join(dir, '400.css'), 'utf8');
@@ -51,21 +62,20 @@ function cjkChunks() {
       /src: url\(\.\/files\/(noto-sans-jp-\d+-400-normal)\.woff2\)[^}]*?unicode-range: ([^;]+);/gu,
     ),
   ];
-  const inRange = (code, range) =>
-    range.split(',').some((part) => {
-      const [low, high = low] = part.trim().slice(2).split('-');
-      return code >= Number.parseInt(low, 16) && code <= Number.parseInt(high, 16);
-    });
   const text = `${CJK_TEXT}改ページ`;
-  return rules
-    .filter(([, , range]) => Array.from(text).some((c) => inRange(c.codePointAt(0), range)))
-    .map(([, file, unicodeRange]) => ({
-      family: 'Lab Noto JP',
-      weight: 400,
-      italic: false,
-      unicodeRange,
-      bytes: readFileSync(join(dir, 'files', `${file}.woff`)),
-    }));
+  return rules.flatMap(([, file, unicodeRange]) =>
+    Array.from(text).some((c) => inRange(c.codePointAt(0), unicodeRange))
+      ? [
+          {
+            family: 'Lab Noto JP',
+            weight: 400,
+            italic: false,
+            unicodeRange,
+            bytes: readFileSync(join(dir, 'files', `${file}.woff`)),
+          },
+        ]
+      : [],
+  );
 }
 const geist = (file, weight) => ({
   family: 'Lab Geist',
@@ -202,7 +212,7 @@ async function browserWidths(launch) {
         const canvas = cases.map(({ font, text, letterSpacing = '0px', kerning = 'auto' }) => {
           context.font = font;
           context.letterSpacing = letterSpacing;
-          context.fontKerning = /** @type {CanvasFontKerning} */ (kerning);
+          context.fontKerning = kerning === 'normal' || kerning === 'none' ? kerning : 'auto';
           return context.measureText(text).width;
         });
         return { canvas, domPrecise: dom('geometricPrecision'), domAuto: dom('auto') };

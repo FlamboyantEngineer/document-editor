@@ -100,8 +100,8 @@ export function appendPageRegionEditableAttrs(attrs: DomAttributes, node: Node):
 }
 
 /** A positive pixel size rounded to thousandths, or the fallback. */
-export function parseTemplateAssetImageNumber(
-  value: unknown,
+export function parseTemplateAssetImageNumber<V>(
+  value: V,
   fallback: string | number = '',
 ): string | number {
   const numeric = Number.parseFloat(String(value || '').replace(/px$/i, ''));
@@ -114,7 +114,7 @@ export function parseTemplateAssetImageNumber(
  * positive number holds (DOCE-SCHEMA-3.14).
  */
 export const REQUIRED_SIZE = {
-  validate(value: unknown): void {
+  validate<V>(value: V): void {
     if (!isNumber(value) || !Number.isFinite(value) || value <= 0) {
       throw new RangeError('it must be a positive number of pixels');
     }

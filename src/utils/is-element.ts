@@ -22,3 +22,6 @@ export const elementOf = (target: EventTarget | null): Element | null =>
 /** Whether a value, such as an event's target or a view's node, is an HTML element. */
 export const isHTMLElement = <V>(value: V): value is V & HTMLElement =>
   isElement(value) && value.namespaceURI === 'http://www.w3.org/1999/xhtml';
+
+/** Whether a value, such as what a widget's renderer drew, is a DOM node. */
+export const isDomNode = <V>(value: V): value is V & Node => isNode(value);

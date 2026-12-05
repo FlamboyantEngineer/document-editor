@@ -71,14 +71,19 @@ export function canonicalScroll(source: CanonicalPluginsSource) {
     });
 }
 
+/** The attributes the canonical plugins give the editor, by name. */
+interface EditorAttributes {
+  [name: string]: string;
+}
+
 /**
  * The attributes the canonical plugins give the editor, read from the canonical state, merged as
  * ProseMirror merges them: classes joined, and the first plugin's value of any other attribute.
  */
 export function canonicalAttributes(source: CanonicalPluginsSource) {
-  return (): Record<string, string> => {
+  return (): EditorAttributes => {
     const canonical = source.canonical();
-    const merged: Record<string, string> = {};
+    const merged: EditorAttributes = {};
     for (const plugin of canonical.plugins) {
       const prop = plugin.props.attributes;
       const attrs = isFunction(prop) ? prop.call(plugin, canonical) : prop;

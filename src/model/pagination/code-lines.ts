@@ -30,7 +30,7 @@ function lineCount(text: string): number {
 
 /** The digits a gutter fits, at least three. Each split part keeps the whole block's width. */
 export function gutterDigits(node: ProseMirrorNode, rows?: number): number {
-  const projected = node.attrs.codeGutterDigits;
+  const projected: unknown = node.attrs.codeGutterDigits;
   if (isNumber(projected) && Number.isInteger(projected) && projected >= 3) return projected;
   const known = digitsOf.get(node);
   if (known !== undefined) return known;

@@ -4,13 +4,14 @@
 // kind and count its height. A copy is told by its element id (`isDeletedCopy`): numbering passes
 // over it, its footnote markers are left out, and joining the pages drops it.
 
-import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
+import { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, PluginKey } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { isObjectBlock } from '../engine/version-objects.js';
 import { DELETED_COPY_ID, isDeletedCopy } from '../model/index.js';
 import { isNumber } from '../utils/value-guards.js';
+import { decorationSpec } from './decoration-parts.js';
 
 interface DeletedBlockSpec {
   readonly deletedBlock?: unknown;
@@ -76,7 +77,7 @@ const kept = new WeakMap<
   { widgets: readonly Decoration[]; shown: ProseMirrorNode }
 >();
 const sides = (widget: Decoration) => {
-  const side = (widget.spec as DeletedBlockSpec).side;
+  const { side } = decorationSpec(widget);
   return isNumber(side) ? side : 0;
 };
 
@@ -105,8 +106,9 @@ export function withDeletedCopies(
     const pos = ordered[index]?.from ?? 0;
     const blocks: ProseMirrorNode[] = [];
     for (; ordered[index]?.from === pos; index += 1) {
-      const block = (ordered[index]?.spec as DeletedBlockSpec).deletedBlock;
-      if (block instanceof Object) blocks.push(copyOf(block as ProseMirrorNode));
+      const widget = ordered[index];
+      const block = widget ? decorationSpec(widget).deletedBlock : undefined;
+      if (block instanceof ProseMirrorNode) blocks.push(copyOf(block));
     }
     const $pos = tr.doc.resolve(pos);
     const content = Fragment.from(blocks);

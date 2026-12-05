@@ -144,7 +144,7 @@ function pageSet(
     const { set } = containerSet(builder, region, { lines, scope });
     if (set !== DecorationSet.empty) children.push(offset, offset + region.nodeSize, set);
   });
-  return children.length ? new makeSet([], children) : DecorationSet.empty;
+  return children.length ? makeSet([], children) : DecorationSet.empty;
 }
 
 // The document's set: the regions of the pages drawn on forced lines, in their sections.

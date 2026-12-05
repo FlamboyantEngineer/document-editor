@@ -5,6 +5,7 @@
 // its JavaScript glue (which fetches the wasm from its own URL) is not loaded.
 
 import type { FontShaper } from '../../host/font-files.js';
+import { type Exports, nativeExports, type Pointer } from './harfbuzz-exports.js';
 
 /** A shaped run: per glyph, its id, its cluster (offset into the text) and its advance in font units. */
 export interface ShapedRun {
@@ -53,51 +54,6 @@ export interface HarfBuzz {
   createFace(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): HarfBuzzFace;
   /** Bytes of the WebAssembly heap, which faces' font data live in. */
   heapBytes(): number;
-}
-
-type Pointer = number;
-interface Exports {
-  readonly memory: WebAssembly.Memory;
-  malloc(size: number): Pointer;
-  free(pointer: Pointer): void;
-  __wasm_call_ctors?: () => void;
-  hb_blob_create(
-    data: Pointer,
-    length: number,
-    mode: number,
-    user: Pointer,
-    destroy: Pointer,
-  ): Pointer;
-  hb_face_create(blob: Pointer, index: number): Pointer;
-  hb_face_get_upem(face: Pointer): number;
-  hb_ot_color_has_layers(face: Pointer): number;
-  hb_ot_color_has_paint(face: Pointer): number;
-  hb_ot_color_has_png(face: Pointer): number;
-  hb_font_create(face: Pointer): Pointer;
-  hb_font_get_nominal_glyph(font: Pointer, codePoint: number, glyph: Pointer): number;
-  hb_font_get_glyph_h_advance(font: Pointer, glyph: number): number;
-  hb_font_get_glyph_extents(font: Pointer, glyph: number, extents: Pointer): number;
-  hb_font_get_h_extents(font: Pointer, extents: Pointer): number;
-  hb_buffer_create(): Pointer;
-  hb_buffer_clear_contents(buffer: Pointer): void;
-  hb_buffer_add_utf16(
-    buffer: Pointer,
-    text: Pointer,
-    length: number,
-    offset: number,
-    count: number,
-  ): void;
-  hb_buffer_set_language(buffer: Pointer, language: Pointer): void;
-  hb_language_from_string(text: Pointer, length: number): Pointer;
-  hb_buffer_guess_segment_properties(buffer: Pointer): void;
-  hb_buffer_set_script(buffer: Pointer, script: number): void;
-  hb_buffer_set_direction(buffer: Pointer, direction: number): void;
-  hb_script_from_string(text: Pointer, length: number): number;
-  hb_buffer_get_length(buffer: Pointer): number;
-  hb_buffer_get_glyph_infos(buffer: Pointer, length: Pointer): Pointer;
-  hb_buffer_get_glyph_positions(buffer: Pointer, length: Pointer): Pointer;
-  hb_feature_from_string(text: Pointer, length: number, feature: Pointer): number;
-  hb_shape(font: Pointer, buffer: Pointer, features: Pointer, count: number): void;
 }
 
 const READ_ONLY = 1;
@@ -158,7 +114,7 @@ export async function createHarfBuzz(wasm: FontShaper): Promise<HarfBuzz> {
             imports,
           )
         ).instance;
-  const native = instance.exports as unknown as Exports;
+  const native = nativeExports(instance.exports);
   heap.memory = native.memory;
   native.__wasm_call_ctors?.();
   return bindHarfBuzz(native);

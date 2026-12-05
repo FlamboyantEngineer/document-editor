@@ -49,10 +49,12 @@ const size = (width: number, height: number) => `${debugLength(width)} × ${debu
 
 // The decorations drawn for a document, by what they show and the layout they show: a layout
 // again that keeps the same pages, as after an atom's final size, records new metrics for them.
-const drawn = new WeakMap<
-  ProseMirrorNode,
-  Map<string, { readonly metrics: readonly PageMetric[]; readonly set: DecorationSet }>
->();
+interface DrawnDebug {
+  readonly metrics: readonly PageMetric[];
+  readonly set: DecorationSet;
+}
+
+const drawn = new WeakMap<ProseMirrorNode, Map<string, DrawnDebug>>();
 
 interface PagePlace {
   readonly node: ProseMirrorNode;
@@ -155,7 +157,7 @@ function decorate(
     return false;
   });
   const set = DecorationSet.create(state.doc, decorations);
-  const sets = drawn.get(state.doc) ?? new Map();
+  const sets = drawn.get(state.doc) ?? new Map<string, DrawnDebug>();
   sets.set(key, { metrics, set });
   drawn.set(state.doc, sets);
   return set;

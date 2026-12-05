@@ -252,22 +252,23 @@ const SECTION_SHAPE: SettingShape = {
   },
 };
 
+/** Each setting of a stored template, by name. */
+export const TEMPLATE_FIELDS = {
+  id: 'text',
+  name: 'text',
+  parent: 'text',
+  language: 'text',
+  direction: { oneOf: ['ltr', 'rtl'] },
+  page: PAGE_SHAPE,
+  styles: STYLES_SHAPE,
+  header: REGION,
+  footer: REGION,
+  footnotes: { object: { numbering: { oneOf: ['document', 'page'] }, ...FOOTNOTES } },
+  references: { object: { formats: { record: 'text' }, links: { record: 'boolean' } } },
+  changeBars: CHANGE_BARS,
+  sections: { list: SECTION_SHAPE },
+  extensions: { record: 'any' },
+} satisfies Readonly<Record<string, SettingShape>>;
+
 /** Every setting of a stored template, beside its format version. */
-export const TEMPLATE_SHAPE: SettingShape = {
-  object: {
-    id: 'text',
-    name: 'text',
-    parent: 'text',
-    language: 'text',
-    direction: { oneOf: ['ltr', 'rtl'] },
-    page: PAGE_SHAPE,
-    styles: STYLES_SHAPE,
-    header: REGION,
-    footer: REGION,
-    footnotes: { object: { numbering: { oneOf: ['document', 'page'] }, ...FOOTNOTES } },
-    references: { object: { formats: { record: 'text' }, links: { record: 'boolean' } } },
-    changeBars: CHANGE_BARS,
-    sections: { list: SECTION_SHAPE },
-    extensions: { record: 'any' },
-  },
-};
+export const TEMPLATE_SHAPE: SettingShape = { object: TEMPLATE_FIELDS };

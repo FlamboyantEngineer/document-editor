@@ -79,6 +79,9 @@ function copiedText(source: CanonicalPluginsSource, view: EditorView, slice: Sli
 
 /** Copies the highlighted canonical cells. On the pages a click leaves a caret, and a drag can
  * leave a native text range across other cells and the page break. */
+/** Whether a DOM event is a copy, cut or paste event, which carries the clipboard's data. */
+export const isClipboardEvent = (event: Event): event is ClipboardEvent => 'clipboardData' in event;
+
 export function copySelectedCells(
   source: CanonicalPluginsSource,
   view: EditorView,

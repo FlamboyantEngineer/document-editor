@@ -13,16 +13,16 @@ export interface DocumentLayoutPreset {
   widths: readonly number[];
 }
 
+const PRESETS: readonly DocumentLayoutPreset[] = [
+  { id: 'single', label: 'One column', widths: [1] },
+  { id: 'halves', label: 'Two columns (1/2 + 1/2)', widths: [1, 1] },
+  { id: 'third-two-thirds', label: 'Two columns (1/3 + 2/3)', widths: [1, 2] },
+  { id: 'two-thirds-third', label: 'Two columns (2/3 + 1/3)', widths: [2, 1] },
+  { id: 'thirds', label: 'Three columns', widths: [1, 1, 1] },
+];
+
 export const DOCUMENT_LAYOUT_PRESETS: readonly DocumentLayoutPreset[] = Object.freeze(
-  [
-    { id: 'single', label: 'One column', widths: [1] },
-    { id: 'halves', label: 'Two columns (1/2 + 1/2)', widths: [1, 1] },
-    { id: 'third-two-thirds', label: 'Two columns (1/3 + 2/3)', widths: [1, 2] },
-    { id: 'two-thirds-third', label: 'Two columns (2/3 + 1/3)', widths: [2, 1] },
-    { id: 'thirds', label: 'Three columns', widths: [1, 1, 1] },
-  ].map((preset) =>
-    Object.freeze({ ...preset, widths: Object.freeze(preset.widths) }),
-  ) as DocumentLayoutPreset[],
+  PRESETS.map((preset) => Object.freeze({ ...preset, widths: Object.freeze(preset.widths) })),
 );
 
 export const DEFAULT_DOCUMENT_LAYOUT_PRESET: DocumentLayoutPresetId = 'halves';
