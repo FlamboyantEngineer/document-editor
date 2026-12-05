@@ -50,7 +50,7 @@ function editorAt(blocks: number): EditorState {
 
 // The writer's bold over the whole body, as Ctrl+A, Ctrl+B there, and the undo the history then
 // offers: the two changes whose lock checks are timed.
-function boldAndUndo(blocks: number): { bold: Transaction; undo: Transaction } {
+function boldAndUndo(blocks: number) {
   const state = editorAt(blocks);
   const body = state.doc.lastChild;
   if (!body) throw new Error('Missing body.');

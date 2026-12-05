@@ -7,6 +7,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
 import { createTextLayout, lineTableMeasurement } from '../layout-engine/text-layout.js';
+import type { NumberingSettings } from '../model/format/template-format.js';
 import {
   BASE_TEMPLATE,
   parseNumberingStyle,
@@ -29,7 +30,7 @@ const heading = (value: string, level = 1, title = false): StoredNode => ({
   content: [text(value)],
 });
 
-const numbering = (format: string, extra: object = {}) => ({
+const numbering = (format: string, extra: Omit<NumberingSettings, 'format'> = {}) => ({
   paragraph: { numbering: { format, ...extra } },
 });
 

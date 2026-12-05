@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { stringOrNull } from './attr-values.js';
 import { pinFigureSnapshot, setFigureSize } from './figure-commands.js';
 
 // A document of one figure with the attributes given, the figure selected.
@@ -63,9 +64,9 @@ describe('pinFigureSnapshot', () => {
     pinFigureSnapshot({ assetId: 'drawing', snapshotId: 'two' })(state, (tr) => {
       state = state.apply(tr);
     });
-    let snapshot: unknown = null;
+    let snapshot: string | null = null;
     state.doc.descendants((node) => {
-      if (node.type.name === 'figure') snapshot = node.attrs.snapshotId;
+      if (node.type.name === 'figure') snapshot = stringOrNull(node.attrs.snapshotId);
     });
     expect(snapshot).toBe('two');
     expect(pinFigureSnapshot({ assetId: 'drawing', snapshotId: 'two' })(state)).toBe(false);

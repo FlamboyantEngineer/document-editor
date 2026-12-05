@@ -15,7 +15,7 @@ import { compareWithOlder, readOlderVersion } from './version-compare.js';
 
 vi.mock('./version-compare.js', { spy: true });
 
-const node = (type: string, id: string, value: string, attrs: object = {}): StoredNode => ({
+const node = (type: string, id: string, value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type,
   attrs: { id, ...attrs },
   content: [{ type: 'text', text: value }],

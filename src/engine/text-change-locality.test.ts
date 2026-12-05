@@ -1,6 +1,6 @@
-import type { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_TEMPLATE, createDocumentSchema, readDocumentFile } from '../model/index.js';
 import {
   assignElementIds,
@@ -31,31 +31,26 @@ function editorState() {
 }
 
 // Walks of a section's content: its children, descendants or a range of them, recorded by name.
-const walks: string[] = [];
-const trapped: Fragment[] = [];
+const spies: { method: string; called: () => boolean }[] = [];
 
 function trap(section: ProseMirrorNode): void {
   const { content } = section;
-  trapped.push(content);
-  for (const method of ['forEach', 'nodesBetween', 'descendants'] as const) {
-    const own = content[method] as (...args: never[]) => unknown;
-    Object.defineProperty(content, method, {
-      configurable: true,
-      value: (...args: never[]) => {
-        walks.push(method);
-        return own.apply(content, args);
-      },
-    });
-  }
+  const forEach = vi.spyOn(content, 'forEach');
+  const nodesBetween = vi.spyOn(content, 'nodesBetween');
+  const descendants = vi.spyOn(content, 'descendants');
+  spies.push(
+    { method: 'forEach', called: () => forEach.mock.calls.length > 0 },
+    { method: 'nodesBetween', called: () => nodesBetween.mock.calls.length > 0 },
+    { method: 'descendants', called: () => descendants.mock.calls.length > 0 },
+  );
 }
 
+// The walks made of the trapped sections, by name.
+const walks = () => spies.flatMap(({ method, called }) => (called() ? [method] : []));
+
 afterEach(() => {
-  for (const content of trapped.splice(0)) {
-    for (const method of ['forEach', 'nodesBetween', 'descendants']) {
-      Reflect.deleteProperty(content, method);
-    }
-  }
-  walks.length = 0;
+  vi.restoreAllMocks();
+  spies.length = 0;
 });
 
 describe('a text-only change', () => {
@@ -72,9 +67,9 @@ describe('a text-only change', () => {
     trap(third);
     const next = state.apply(state.tr.insertText('typed ', at));
     expect(next.doc.child(1)).toBe(second);
-    expect(walks).toEqual([]);
+    expect(walks()).toEqual([]);
     // The trap catches a walk of the whole document.
     next.doc.descendants(() => true);
-    expect(walks).toContain('nodesBetween');
+    expect(walks()).toContain('nodesBetween');
   });
 });
