@@ -58,7 +58,7 @@ describe('template preview', () => {
       else levels.add(node.attrs.level as number);
     });
     expect(title).toBe('Specification');
-    expect([...levels].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect([...levels].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
     const all = doc.textBetween(0, doc.content.size, ' ');
     expect(all).toContain('Text in the note style.');
     expect(all).toContain('Appendix');

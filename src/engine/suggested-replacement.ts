@@ -3,6 +3,7 @@
 // put in their place, before them, as an insertion of the same suggestion (DOCE-SUGGESTIONS-1.11).
 
 import type { Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { isMissing } from '../utils/value-guards.js';
 import { insertedBlock, markBlocksInserted } from './suggested-blocks.js';
 import { cannotSuggestDeleting, hasKindAttrs, isWholeBlock } from './suggested-objects.js';
 import { suggestDeletion, type Suggesting } from './suggestions.js';
@@ -65,7 +66,7 @@ const deletesWhole = (node: ProseMirrorNode, id: string) =>
   node.isTextblock &&
   hasKindAttrs(node) &&
   !node.attrs.suggestionSplitKind &&
-  node.attrs.splitPartIndex == null &&
+  isMissing(node.attrs.splitPartIndex) &&
   Boolean(
     node.firstChild?.isText &&
     node.firstChild.marks.some((mark) => mark.type.name === 'deletion' && mark.attrs.dataId === id),

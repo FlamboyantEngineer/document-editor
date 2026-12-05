@@ -532,10 +532,7 @@ test.describe('objects', () => {
     const code = content(page).locator('pre', { hasText: 'const size = 4;' });
     // The text of the ranges painted with a kind's highlight.
     const painted = (kind: string) =>
-      page.evaluate(
-        (name) => [...(CSS.highlights.get(name) ?? [])].map((range) => String(range)),
-        `de-code-${kind}`,
-      );
+      page.evaluate((name) => [...(CSS.highlights.get(name) ?? [])].map(String), `de-code-${kind}`);
     await expect.poll(() => painted('keyword')).not.toContain('const');
     await code.click({ button: 'right' });
     await item(page, 'Language').click();

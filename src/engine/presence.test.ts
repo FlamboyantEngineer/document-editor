@@ -48,6 +48,10 @@ function viewOf(value: string): EditorView {
   return view;
 }
 
+// Peers' places in one order, by id.
+const byPeer = ([a]: readonly [string, number], [b]: readonly [string, number]) =>
+  a.localeCompare(b);
+
 describe('presence', () => {
   it('DOCE-COLLAB-1.1 draws each peer’s caret and selection', () => {
     const state = stateOf('Shared text');
@@ -142,8 +146,8 @@ describe('presence', () => {
     );
     // The same people give the same slots whatever order they are listed in.
     const reversed = placePeers([...peers].reverse());
-    expect(reversed.map((peer) => [peer.id, peer.slot]).sort()).toEqual(
-      peers.map((peer) => [peer.id, peer.slot]).sort(),
+    expect(reversed.map((peer) => [peer.id, peer.slot] as const).sort(byPeer)).toEqual(
+      peers.map((peer) => [peer.id, peer.slot] as const).sort(byPeer),
     );
   });
 
@@ -169,7 +173,11 @@ describe('presence', () => {
         .attrs;
       return attrs['data-presence-status'] ?? null;
     });
-    expect(statuses.sort()).toEqual(['away', 'away', null]);
+    expect(statuses.sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+      'away',
+      'away',
+      null,
+    ]);
   });
 
   it('DOCE-COLLAB-1.6 draws a caret again when its peer goes idle, or changes name or colour, where it stands', () => {

@@ -80,7 +80,7 @@ afterEach(() => {
 // The newer save changed nothing the draft did: only a base tells the two apart.
 async function restoreOverNewerSave(host: EditorHost, opened: EditorHost = host) {
   await crashAfterTyping(host, 'Oh ');
-  const added = JSON.parse(JSON.stringify(DOCUMENT)) as DocumentFile;
+  const added = structuredClone(DOCUMENT);
   added.sections[0]?.content.push({
     type: 'paragraph',
     attrs: { id: 'a0000002' },

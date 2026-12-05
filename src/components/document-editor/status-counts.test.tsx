@@ -17,7 +17,7 @@ const ALAN: Peer = { id: 'alan', name: 'Alan', activity: 'reviewing', head: 16 }
 const PEERS = [GRACE, ALAN];
 
 // The parts of the status bar and the banners, and the bar itself.
-const STATUS_PARTS = [
+const STATUS_PARTS = new Set([
   'DocumentStatusBar',
   'StatusBar',
   'DocumentPageStatus',
@@ -27,7 +27,7 @@ const STATUS_PARTS = [
   'DocumentModeStatus',
   'DocumentPresence',
   'DocumentBanners',
-];
+]);
 
 const initial = () => {
   const state = EditorState.create({
@@ -97,7 +97,7 @@ async function partsDrawnBy(edit: (state: EditorState) => EditorState) {
     });
   });
   return Object.fromEntries(
-    Object.entries(counts.drawn).filter(([name]) => STATUS_PARTS.includes(name)),
+    Object.entries(counts.drawn).filter(([name]) => STATUS_PARTS.has(name)),
   );
 }
 

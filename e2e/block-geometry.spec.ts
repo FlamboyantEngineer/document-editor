@@ -51,7 +51,7 @@ const KNOWN: Readonly<Partial<Record<`${RegressionDocumentName} ${Mode}`, Known>
 const NO_IMAGE =
   'Q2 atoms: a figure whose image never loads planned by whether its error came before the layout';
 const TIMING = 'Q2 atoms (P1): display math planned by whether KaTeX drew it before the layout';
-const CUT_IMAGES: readonly RegressionDocumentName[] = [
+const CUT_IMAGES: ReadonlySet<RegressionDocumentName> = new Set([
   'caption-numbering',
   'columns',
   'contents-lists',
@@ -60,7 +60,7 @@ const CUT_IMAGES: readonly RegressionDocumentName[] = [
   'inline-images',
   'long-mixed',
   'roman-numbering-coverage',
-];
+]);
 // The equations of the caption-numbering document, each its own place.
 const CAPTION_EQUATIONS = Object.fromEntries(
   Array.from({ length: 8 }, (_, at) => [`math_display ${String(at + 1)}#0 height`, TIMING]),
@@ -73,7 +73,7 @@ const SOMETIMES: Readonly<Partial<Record<`${RegressionDocumentName} ${Mode}`, Kn
 // in a document with cut images, or a listed place; none for any other difference.
 function timingFault(name: RegressionDocumentName, mode: Mode, found: GeometryMismatch) {
   const figure = found.block.startsWith('figure ') && found.brokenImage === true;
-  if (figure && CUT_IMAGES.includes(name) && found.kind === 'height') return NO_IMAGE;
+  if (figure && CUT_IMAGES.has(name) && found.kind === 'height') return NO_IMAGE;
   return SOMETIMES[`${name} ${mode}`]?.[placeOf(found)];
 }
 

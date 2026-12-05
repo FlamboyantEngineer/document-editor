@@ -9,6 +9,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step } from 'prosemirror-transform';
 import type { ResolvedFootnoteSettings } from '../model/index.js';
 import { type ChangedRange, changedRanges, isTextStep } from '../utils/changed-ranges.js';
+import { isMissing } from '../utils/value-guards.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { type InsertedTexts, insertedTexts } from './inserted-texts.js';
 import { frameIn } from './layout-triggers.js';
@@ -205,7 +206,7 @@ export function createTypingProbe(
       return read.blocks.every(
         (block) =>
           block !== null &&
-          block.node.attrs.splitPartIndex == null &&
+          isMissing(block.node.attrs.splitPartIndex) &&
           !heightMoved(read.typed, inserted, block),
       );
     },

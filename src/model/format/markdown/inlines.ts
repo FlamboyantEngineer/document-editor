@@ -2,6 +2,7 @@
 // footnote references, abbreviations, mentions, variables and images.
 
 import { joinText } from '../../../import/stored-inline.js';
+import { isMissing } from '../../../utils/value-guards.js';
 import { storedCaptionOf } from '../../schema/caption-content.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
@@ -83,7 +84,7 @@ function variableOf(node: StoredNode, writing: Writing): string {
   const key = text(node.attrs?.key);
   const value = writing.values.variable?.(key);
   const token = `{{${key}}}`;
-  return value == null && /^[\w.-]+$/.test(key) ? token : escapeText(value ?? token);
+  return isMissing(value) && /^[\w.-]+$/.test(key) ? token : escapeText(value ?? token);
 }
 
 // An abbreviation as it shows: short, or its expansion with the short form after it.

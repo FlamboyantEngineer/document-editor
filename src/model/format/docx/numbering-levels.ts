@@ -145,7 +145,7 @@ export function bulletLevels(list: ListSettings | null | undefined): WordLevel[]
   const text = bullet === 'none' ? '' : (BULLETS[bullet] ?? bullet);
   return Array.from({ length: NESTED_LEVELS }, (_, depth) => ({
     format: text ? 'bullet' : 'none',
-    text: text,
+    text,
     indent: listIndent(list, depth),
   }));
 }

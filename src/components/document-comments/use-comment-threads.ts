@@ -169,9 +169,9 @@ export function useCommentThreads({
         const thread = await track(threadId, tracked, asked);
         settle(threadId, thread);
         return thread;
-      } catch (cause) {
+      } catch (error) {
         settle(threadId, undefined);
-        throw cause;
+        throw error;
       }
     },
     [write, settle, track, failed],

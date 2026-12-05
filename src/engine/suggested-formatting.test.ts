@@ -463,7 +463,7 @@ describe("two writers' formatting", () => {
     expect(
       listSuggestions(bolded.doc)
         .map(({ author }) => author)
-        .sort(),
+        .sort((a, b) => String(a).localeCompare(String(b))),
     ).toEqual(['grace', 'lin']);
     const from = positionOf(bolded.doc, 'new');
     const word = bolded.apply(

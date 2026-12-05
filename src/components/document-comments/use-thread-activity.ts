@@ -143,16 +143,16 @@ export function useThreadActivity(
         const value = await made;
         setLocal((rows) => withRow(rows, threadId, { row: null, drop: key }));
         return value;
-      } catch (cause) {
+      } catch (error) {
         if (change.isQuiet) {
           setLocal((rows) => withRow(rows, threadId, { row: null, drop: key }));
-          throw cause;
+          throw error;
         }
         const dismiss = () => setLocal((rows) => withRow(rows, threadId, { row: null, drop: key }));
         const row: ThreadActivity = {
           key,
           kind: 'error',
-          message: cause instanceof Error ? cause.message : failed,
+          message: error instanceof Error ? error.message : failed,
           onCancel: dismiss,
           onRetry:
             change.retry &&
@@ -162,7 +162,7 @@ export function useThreadActivity(
             }),
         };
         setLocal((rows) => withRow(rows, threadId, { row, drop: key }));
-        throw cause;
+        throw error;
       }
     },
     [failed, setLocal],

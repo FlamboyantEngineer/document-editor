@@ -17,9 +17,15 @@ class FakeWorker extends EventTarget {
 
 function openWorker() {
   const worker = new FakeWorker();
-  vi.stubGlobal('Worker', function () {
-    return worker;
-  });
+  // Constructed with `new`, as the client builds its worker: the one fake every time.
+  vi.stubGlobal(
+    'Worker',
+    class {
+      constructor() {
+        return worker;
+      }
+    },
+  );
   return { worker, client: new PredictionWorker() };
 }
 

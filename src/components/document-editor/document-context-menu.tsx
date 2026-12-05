@@ -107,7 +107,7 @@ function commentOnLeft(
 function onProofingMark(target: EventTarget | null): boolean {
   const node = target as Node | null;
   const element = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null);
-  return element?.closest(`[${PROOFING_ISSUE_ATTR}]`) != null;
+  return Boolean(element?.closest(`[${PROOFING_ISSUE_ATTR}]`));
 }
 
 const isMenuKey = (event: KeyboardEvent) =>

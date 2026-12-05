@@ -212,7 +212,7 @@ const STRUCTURES: Readonly<Record<string, (element: XmlElement) => string>> = {
   'm:eqArr': (element) =>
     environment(
       'aligned',
-      childElements(element, 'm:e').map((line) => content(line).replaceAll('\\&', '&')),
+      childElements(element, 'm:e').map((line) => content(line).replaceAll(String.raw`\&`, '&')),
     ),
   'm:func': func,
   'm:box': (element) => argument(element, 'm:e'),

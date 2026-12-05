@@ -21,6 +21,8 @@ import { averageDurations, listedTests, planShards, recordDurations } from './li
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const DURATIONS = fileURLToPath(new URL('lab-durations.json', import.meta.url));
+/** Test names in one order, so two lists of them compare as sets. @type {(a: string, b: string) => number} */
+const byText = (a, b) => a.localeCompare(b);
 
 function listTests(args) {
   const output = execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...args], {
@@ -48,8 +50,8 @@ function plan(values, projectArgs) {
   // so the list must select exactly the tests planned for it.
   const selected = listTests([...projectArgs, '--test-list', values.out]);
   assert.deepEqual(
-    selected.sort(),
-    [...shard.names].sort(),
+    selected.toSorted(byText),
+    [...shard.names].toSorted(byText),
     `${values.out} selects a different set of tests`,
   );
   const planned = shards.map(({ seconds }) => Math.round(seconds)).join(', ');

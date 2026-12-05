@@ -113,7 +113,7 @@ export function officeMath(latex: string): string {
   let content: string;
   try {
     const rows = rowsOf(parserOf({ tokens: latexTokens(latex), at: 0 }, {}), false);
-    content = rows.length > 1 ? equationArray(rows) : mathPiecesXml(rows.flat(2));
+    content = rows.length > 1 ? equationArray(rows) : mathPiecesXml(rows.flat().flat());
   } catch {
     content = mathRun(latex, { nor: true });
   }

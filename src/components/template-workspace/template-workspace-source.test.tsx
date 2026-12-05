@@ -61,8 +61,12 @@ describe('Template workspace source changes', () => {
         onTemplateIdChange: (id) => changes.push(id),
       }),
     );
-    await act(() => result.current.createTemplate());
-    await act(() => result.current.change(report));
+    await act(async () => {
+      result.current.createTemplate();
+    });
+    await act(async () => {
+      result.current.change(report);
+    });
     const saving = result.current.save();
     unmount();
     release?.();
@@ -113,7 +117,9 @@ describe('Template workspace source changes', () => {
     rerender(<TemplateWorkspace {...props} templateId="letter" />);
     await screen.findByText('Letter preview');
     expect(screen.queryByText('Report history offline')).not.toBeInTheDocument();
-    await act(() => release?.());
+    await act(async () => {
+      release?.();
+    });
     expect(await screen.findByText('No versions')).toBeVisible();
   });
 });

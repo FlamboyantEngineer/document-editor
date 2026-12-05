@@ -67,7 +67,6 @@ export type { SettingShape } from './template-format-shape.js';
 export { TEMPLATE_SHAPE } from './template-format-shape.js';
 export type { TemplateValidationOptions } from './template-format-validate.js';
 export { validateTemplateFile } from './template-format-validate.js';
-export * from './template-format-validate.js';
 export {
   CUSTOM_STYLE_NAME,
   isBulletKeyword,

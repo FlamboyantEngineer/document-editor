@@ -14,6 +14,7 @@ import {
   ReplaceStep,
   type Step,
 } from 'prosemirror-transform';
+import { isMissing } from '../utils/value-guards.js';
 import { cannotRecordFormatting } from './format-change-marks.js';
 import { isSplit } from './suggested-blocks.js';
 import { blockFormatOf, changesBlockFormat } from './suggested-formatting.js';
@@ -98,7 +99,7 @@ function joins(doc: ProseMirrorNode, from: number, to: number): boolean {
 // split otherwise, not a list item or a part of a block laid out across pages.
 function reasonOfSplit(doc: ProseMirrorNode, at: number): SuggestionRefusalReason {
   const block = doc.resolve(at).parent;
-  const splittable = hasKindAttrs(block) && block.attrs.splitPartIndex == null;
+  const splittable = hasKindAttrs(block) && isMissing(block.attrs.splitPartIndex);
   return splittable && block.attrs.suggestionSplitKind ? 'pending' : 'split';
 }
 

@@ -12,6 +12,7 @@ import {
   type RichInlineCursor,
 } from '@chenglou/pretext/rich-inline';
 import { countPrefix } from '../utils/count-prefix.js';
+import { isMissing } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { lineHeight } from './line-height.js';
 import type { LineTable, TextLine } from './line-table.js';
@@ -219,7 +220,7 @@ function lineStart(run: TextRun, line: RunLine, index: number): LineStart {
   // A run's first line starts at the run, before any hidden content its first item follows.
   // Pretext can start inside a text atom's label, after its collapsed space. Its single
   // document node still starts at its own offset.
-  const atom = run.nodes[line.item] != null;
+  const atom = !isMissing(run.nodes[line.item]);
   const at = inWord || atom ? 0 : line.sourceStart;
   return {
     from: offset < 0 || index === 0 ? run.start : offset + at,

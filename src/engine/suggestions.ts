@@ -9,7 +9,7 @@ import type { Fragment, Mark, MarkType, Node as ProseMirrorNode, Slice } from 'p
 import { type EditorState, PluginKey, TextSelection, type Transaction } from 'prosemirror-state';
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
-import { isNumber } from '../utils/value-guards.js';
+import { isMissing, isNumber } from '../utils/value-guards.js';
 import { createElementId } from './element-ids.js';
 import {
   isOwnInserted,
@@ -205,7 +205,7 @@ function caretAfterDeleting(
     caret,
   }: { from: number; to: number; backward: boolean; caret?: number | null },
 ): number {
-  if (caret != null) return map.map(caret, backward ? -1 : 1);
+  if (!isMissing(caret)) return map.map(caret, backward ? -1 : 1);
   return backward || from === to ? map.map(from, -1) : map.map(to, 1);
 }
 

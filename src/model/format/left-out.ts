@@ -101,9 +101,9 @@ export function writtenFormats(
   const types = new Set(changes.flatMap((change) => typesOf(change) ?? []));
   for (const type of types) {
     const chain = changes.filter((change) => typesOf(change)?.includes(type));
-    const ids = chain.map((change) => change.attrs?.id);
+    const ids = new Set(chain.map((change) => change.attrs?.id));
     const oldest = chain.find(
-      (change) => !(listOf(change.attrs?.over) ?? []).some((id) => ids.includes(id)),
+      (change) => !(listOf(change.attrs?.over) ?? []).some((id) => ids.has(id)),
     );
     if (!oldest) continue;
     formats = [

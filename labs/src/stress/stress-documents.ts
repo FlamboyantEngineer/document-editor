@@ -53,12 +53,14 @@ function paragraph(rng: Random, count = rng.int(1, 7), notes = true): StoredNode
   if (rng.next() < 0.2) content.push(text(` ${sentence(rng, 5)}`, [{ type: 'italic' }]));
   if (notes && rng.next() < 0.12) {
     footnotes += 1;
-    content.push({
-      type: 'footnote',
-      attrs: { id: `n${String(footnotes)}` },
-      content: [text(sentence(rng, rng.int(6, 30)))],
-    });
-    content.push(text(` ${sentence(rng)}`));
+    content.push(
+      {
+        type: 'footnote',
+        attrs: { id: `n${String(footnotes)}` },
+        content: [text(sentence(rng, rng.int(6, 30)))],
+      },
+      text(` ${sentence(rng)}`),
+    );
   }
   return { type: 'paragraph', content };
 }

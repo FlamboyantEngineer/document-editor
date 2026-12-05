@@ -295,8 +295,7 @@ function Lab({ versions }: { versions: readonly DocumentVersion[] }) {
 
 const container = document.querySelector('#lab-editor');
 if (container) {
-  void saveVersions().then((versions) => {
-    createRoot(container).render(<Lab versions={versions} />);
-    markReadyWhenSettled();
-  });
+  const versions = await saveVersions();
+  createRoot(container).render(<Lab versions={versions} />);
+  markReadyWhenSettled();
 }

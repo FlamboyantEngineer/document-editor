@@ -5,6 +5,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { heldEngine } from '../../test/pages-fixtures.js';
 import { edit, mount, positionOf } from '../../test/projection-fixtures.js';
 import { BASE_TEMPLATE, readDocumentFile, type StoredNode } from '../model/index.js';
+import { isMissing } from '../utils/value-guards.js';
 import { createPagesTextEngine } from './text-engine.js';
 
 const line = (value: string): StoredNode => ({
@@ -63,7 +64,7 @@ describe('typing in a block split across pages', () => {
     drain();
     let split = false;
     projection.view.state.doc.descendants((node) => {
-      split ||= node.type.name === 'blockquote' && node.attrs.splitPartIndex != null;
+      split ||= node.type.name === 'blockquote' && !isMissing(node.attrs.splitPartIndex);
       return !split;
     });
     expect(split).toBe(true);

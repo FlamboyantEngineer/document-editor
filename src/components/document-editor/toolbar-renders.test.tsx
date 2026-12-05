@@ -50,7 +50,7 @@ function startOf(state: EditorState, text: string): number {
 }
 
 // The chrome above and over the document this brief's parts make, by component name.
-const CHROME_PARTS = [
+const CHROME_PARTS = new Set([
   'DocumentToolbar',
   'ToolbarGroups',
   'ButtonItem',
@@ -70,7 +70,7 @@ const CHROME_PARTS = [
   'FindBar',
   'DocumentSelectionToolbar',
   'FloatingToolbar',
-];
+]);
 
 const withoutEdit: DocumentMenubarOptions = {
   arrange: (menus) => menus.filter((menu) => menu.id !== 'edit'),
@@ -139,7 +139,7 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
 }
 
 const drawnOf = (drawn: Readonly<Record<string, number>>) =>
-  Object.fromEntries(Object.entries(drawn).filter(([name]) => CHROME_PARTS.includes(name)));
+  Object.fromEntries(Object.entries(drawn).filter(([name]) => CHROME_PARTS.has(name)));
 
 const count = (text: string) => screen.findByText(new RegExp(`of ${text}`));
 

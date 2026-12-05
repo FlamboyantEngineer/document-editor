@@ -127,7 +127,7 @@ describe('mergeDocuments', () => {
     const mine = { ...BASE, values: { ['__proto__']: 'Mine' } };
     const theirs = { ...BASE, values: { constructor: 'Initial', toString: 'Theirs' } };
     const values = mergeDocuments({ base, mine, theirs }).content.values ?? {};
-    expect(Object.entries(values).sort()).toEqual([
+    expect(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : Number(a > b)))).toEqual([
       ['__proto__', 'Mine'],
       ['toString', 'Theirs'],
     ]);

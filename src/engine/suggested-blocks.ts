@@ -2,6 +2,7 @@
 // records, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
 
 import { type Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { isMissing } from '../utils/value-guards.js';
 import { noteCopiedStep } from './provenance.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
 import { blockBeforeFormatChange, blockFormatOf } from './suggested-formatting.js';
@@ -76,7 +77,7 @@ export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice):
   const { tr } = suggesting;
   const source = tr.doc.resolve(pos).parent;
   const after = slice.content.lastChild;
-  if (!source.isTextblock || !after || source.attrs.splitPartIndex != null) return null;
+  if (!source.isTextblock || !after || !isMissing(source.attrs.splitPartIndex)) return null;
   if (source.attrs.suggestionSplitKind)
     return isOwnInserted(source, suggesting.author) ? splitOwnBlock(suggesting, pos, after) : null;
   if (!('suggestionBreak' in source.attrs) || !('suggestionBreak' in after.attrs)) return null;

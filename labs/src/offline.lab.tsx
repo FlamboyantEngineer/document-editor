@@ -178,7 +178,7 @@ function Leftovers({ session }: { session: DocumentSession }) {
             Keep mine
           </button>{' '}
           <button type="button" onClick={() => void session.resolveConflict(leftover.id, 'theirs')}>
-            Keep the room's
+            Keep the room’s
           </button>
         </li>
       ))}

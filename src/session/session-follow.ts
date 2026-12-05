@@ -67,20 +67,17 @@ export function followSession(followers: SessionFollowers) {
   const { host, documentId, document, onLeave, gate } = followers;
   let latest: EditorCapabilities | null = null;
   let active = true;
-  const stops: (() => void)[] = [];
-  stops.push(
+  const stops: (() => void)[] = [
     host.permissions.subscribe?.(documentId, (capabilities) => {
       if (!active) return;
       latest = capabilities;
       const current = document.get();
       if (current) document.set(withCapabilities(current, capabilities, gate?.()));
     }) ?? (() => undefined),
-  );
-  stops.push(
     host.lifecycle?.subscribe((event) => {
       if (active && (event === 'hidden' || event === 'leaving')) onLeave();
     }) ?? (() => undefined),
-  );
+  ];
   let stopTemplate: () => void = () => undefined;
   return {
     granted: (loaded: EditorCapabilities) => latest ?? loaded,

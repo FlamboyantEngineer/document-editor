@@ -16,7 +16,7 @@ import {
   type TemplateFile,
   templateScopeStyles,
 } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isMissing, isString } from '../utils/value-guards.js';
 import { isBodyParent, topLevelBlockEnd } from './block-place.js';
 import { wrapBodyLists } from './body-list.js';
 import { createBodySelection, isBodySelection } from './body-selection.js';
@@ -77,7 +77,7 @@ export function changeParagraphLevel(direction: 1 | -1, template: () => Template
       const next = Math.max(1, Math.min(MAX_PARAGRAPH_LEVEL, level + direction));
       if (next !== level) {
         levels.set(pos, next);
-        if (node.attrs.splitPartIndex != null && isString(node.attrs.dataId))
+        if (!isMissing(node.attrs.splitPartIndex) && isString(node.attrs.dataId))
           parts.set(node.attrs.dataId, next);
       }
       return false;
@@ -89,7 +89,7 @@ export function changeParagraphLevel(direction: 1 | -1, template: () => Template
         state.doc.descendants((node, pos, parent) => {
           if (node.type.name !== 'paragraph' || !isBodyParent(parent)) return true;
           const next = parts.get(node.attrs.dataId as string);
-          if (node.attrs.splitPartIndex != null && next !== undefined) levels.set(pos, next);
+          if (!isMissing(node.attrs.splitPartIndex) && next !== undefined) levels.set(pos, next);
           return false;
         });
       for (const [pos, next] of levels) tr.setNodeAttribute(pos, 'paragraphLevel', next);

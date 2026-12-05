@@ -69,6 +69,8 @@ export function baseline(root: HTMLElement) {
   let laidOut = 0;
   let laidOutIn = template;
   let nextPaint: Promise<number> | undefined;
+  // The paint the layout asked for, read again after awaits: `onLayout` sets it meanwhile.
+  const pendingPaint = () => nextPaint;
 
   return {
     async run(file: ReturnType<typeof fixture> | undefined, width: number, start: number) {
@@ -92,9 +94,10 @@ export function baseline(root: HTMLElement) {
       } else projection?.refresh({ remeasure: true });
       if (!projection) throw new Error('The baseline needs a document first');
       await projection.whenSettled();
-      if (!nextPaint) throw new Error('The production projection settled without a layout');
+      const painting = pendingPaint();
+      if (!painting) throw new Error('The production projection settled without a layout');
       const settled = performance.now();
-      const firstPaint = await nextPaint;
+      const firstPaint = await painting;
       const pages = [...mount.querySelectorAll<HTMLElement>('.pm-page')];
       return {
         totalPages: pages.length,

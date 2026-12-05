@@ -17,6 +17,7 @@ import {
   validateTemplateFile,
   writeDocumentFile,
 } from '../../../src/model/index.js';
+import { isMissing } from '../../../src/utils/value-guards.js';
 import { documentSchema } from '../../document-markup.js';
 
 const here = import.meta.dirname;
@@ -95,7 +96,7 @@ describe('regression set', () => {
       const resolved = resolveTemplateFile(template, { loadTemplate: (id) => templates.get(id) });
       const sections = new Map((resolved.sections ?? []).map((section) => [section.name, section]));
       for (const section of file.sections) {
-        if (section.name == null) continue;
+        if (isMissing(section.name)) continue;
         const own = sections.get(section.name);
         expect(own, section.name).toBeDefined();
         // A section the author cannot edit keeps the template's content.
