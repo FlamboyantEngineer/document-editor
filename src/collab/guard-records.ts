@@ -1,4 +1,4 @@
-import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
+import { type Fields, isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { parseKey, type RecordKey } from './comment-records.js';
 
 export const fieldsOf = (value: unknown): Record<string, unknown> => (isFields(value) ? value : {});
@@ -37,10 +37,10 @@ const recordFields: Readonly<Record<string, readonly string[]>> = {
   target: ['value', 'at'],
   change: ['value', 'at'],
 };
-const hasOnly = (value: unknown, names: readonly string[]) =>
+const hasOnly = (value: unknown, names: readonly string[]): value is Fields =>
   isFields(value) && Object.keys(value).every((key) => names.includes(key));
 
-function isTarget(value: unknown): boolean {
+function isTarget(value: unknown): value is Fields | null {
   if (value === null) return true;
   if (!hasOnly(value, ['ranges', 'quote'])) return false;
   const { ranges, quote } = fieldsOf(value);
@@ -61,7 +61,7 @@ function isTarget(value: unknown): boolean {
   });
 }
 
-function isChange(value: unknown): boolean {
+function isChange(value: unknown): value is Fields | null {
   if (value === null) return true;
   if (!hasOnly(value, ['kind', 'inserted', 'deleted'])) return false;
   const { kind, inserted, deleted } = fieldsOf(value);
@@ -73,7 +73,7 @@ function isChange(value: unknown): boolean {
 }
 
 // A state record: open or resolved, by whom and when.
-function isStateRecord(record: unknown): boolean {
+function isStateRecord(record: unknown): record is Fields {
   const value = fieldsOf(record);
   return (
     hasOnly(record, recordFields.state ?? []) &&
@@ -84,7 +84,7 @@ function isStateRecord(record: unknown): boolean {
 }
 
 /** A field record must be readable rather than silently discarded by the discussion reader. */
-export function isDiscussionField(kind: string, record: unknown): boolean {
+export function isDiscussionField(kind: string, record: unknown): record is Fields {
   const value = fieldsOf(record);
   if (!isString(value.at)) return false;
   if (kind === 'state') return isStateRecord(record);
@@ -100,21 +100,20 @@ export function isDiscussionField(kind: string, record: unknown): boolean {
 }
 
 // The assistant a thread or a comment names is text, and the host's meta a record of its own.
-function hasValidLabels(value: unknown): boolean {
-  const { agent, meta } = fieldsOf(value);
+function hasValidLabels({ agent, meta }: Fields): boolean {
   const isRecord = isFields(meta);
   return (agent === undefined || isString(agent)) && (meta === undefined || isRecord);
 }
 
 // A thread's or a comment's record names the id its key does, and its labels are well formed.
-function hasRecordIdentity(key: RecordKey, value: unknown): boolean {
-  if (key[0] === 'thread') return fieldsOf(value).id === key[1] && hasValidLabels(value);
-  if (key[0] === 'entry') return fieldsOf(value).id === key[2] && hasValidLabels(value);
+function hasRecordIdentity(key: RecordKey, value: Fields): boolean {
+  if (key[0] === 'thread') return value.id === key[1] && hasValidLabels(value);
+  if (key[0] === 'entry') return value.id === key[2] && hasValidLabels(value);
   return true;
 }
 
 /** Who deleted a thread and when, as its removal record says. */
-function isRemoval(value: unknown): boolean {
+function isRemoval(value: unknown): value is Fields {
   const { by, at } = fieldsOf(value);
   return hasOnly(value, ['by', 'at']) && isString(by) && isString(at);
 }
@@ -125,7 +124,10 @@ export function hasConsistentRecords(records: ReadonlyMap<string, unknown>): boo
     const key = parseKey(name);
     if (!key) return false;
     const [kind, thread] = key;
-    if (!hasRecordIdentity(key, value)) return false;
+    const identified = isFields(value)
+      ? hasRecordIdentity(key, value)
+      : key[0] !== 'thread' && key[0] !== 'entry';
+    if (!identified) return false;
     const allowed = recordFields[kind];
     if (allowed && !hasOnly(value, allowed)) return false;
     if (kind === 'removed' && !isRemoval(value)) return false;
@@ -149,7 +151,7 @@ function hasInitialThreadFields(record: Record<string, unknown>): boolean {
 }
 
 /** Initial thread records cannot smuggle a decision or resolved authorship into immutable data. */
-export function isInitialThread(value: unknown): boolean {
+export function isInitialThread(value: unknown): value is Fields {
   const record = fieldsOf(value);
   return (
     hasInitialThreadFields(record) &&
