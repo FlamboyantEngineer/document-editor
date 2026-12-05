@@ -696,10 +696,10 @@ it('DOCE-COLLAB-7.2 accepts an authorized first document in an empty room', asyn
     await room.close();
   }
 });
+const below = (type: Type, index: number) => type.get(index) as Type;
 
 // Inserts a figure, as raw shared content, after the room's first block.
 function insertRawFigure(doc: Doc, attrs: Record<string, unknown>) {
-  const below = (type: Type, index: number) => type.get(index) as Type;
   const blocks = below(below(below(doc.get('content'), 0), 0), 1);
   const caption = createDelta('figure_caption').done();
   const figure = createDelta('figure').setAttrs(attrs).insert([caption]).done();
@@ -1351,23 +1351,24 @@ const typeText: (value: string) => Command = (value) => (state, dispatch) => {
   dispatch?.(state.tr.insertText(value));
   return true;
 };
+const start = () =>
+  caretAt(footnoteState([paragraph(text('Before after.'), note('n1', 'Old'))]), 'after', -1);
+
+// Runs a command as the writer suggesting it.
+const suggestAs = (state: EditorState, command: Command, author = 'writer') => {
+  let next = state;
+  command(state, (tr) => {
+    const id = author === 'writer' ? 's0000001' : 's0000002';
+    const rewritten = suggestTransaction(tr, state, { author, newId: () => id });
+    if (!rewritten) throw new Error('The change was not suggested.');
+    next = state.apply(rewritten);
+  });
+  return next;
+};
 
 describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footnote in a guarded room', () => {
   const suggestOnly = { edit: false, suggest: true, comment: true, decide: false };
   const decider = { edit: false, suggest: true, comment: true, decide: true };
-  const start = () =>
-    caretAt(footnoteState([paragraph(text('Before after.'), note('n1', 'Old'))]), 'after', -1);
-  // Runs a command as the writer suggesting it.
-  const suggestAs = (state: EditorState, command: Command, author = 'writer') => {
-    let next = state;
-    command(state, (tr) => {
-      const id = author === 'writer' ? 's0000001' : 's0000002';
-      const rewritten = suggestTransaction(tr, state, { author, newId: () => id });
-      if (!rewritten) throw new Error('The change was not suggested.');
-      next = state.apply(rewritten);
-    });
-    return next;
-  };
   const allowed = (
     before: EditorState,
     after: { doc: EditorState['doc'] },
@@ -1501,34 +1502,36 @@ const embed = (attrs: Record<string, unknown> = {}) => ({
     ...attrs,
   },
 });
+const stateOf = (content: DocumentFile['sections'][number]['content']) =>
+  EditorState.create({
+    doc: readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, schema).doc,
+  });
+
+const created = () => {
+  const type = schema.nodes.embed_inline;
+  if (!type) throw new Error('No inline embeds.');
+  return type.create(embed({ id: 'e0000002', source: 'book!C3' }).attrs);
+};
+
+const suggested = (state: EditorState, tr: Transaction, author = 'writer') => {
+  const rewritten = suggestTransaction(tr, state, { author, newId: () => 's0000001' });
+  if (!rewritten) throw new Error('The change was not suggested.');
+  return state.apply(rewritten).doc;
+};
 
 describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', () => {
   const suggestOnly = { edit: false, suggest: true, comment: true, decide: false };
   const editor = { edit: true, suggest: true, comment: true, decide: false };
-  const stateOf = (content: DocumentFile['sections'][number]['content']) =>
-    EditorState.create({
-      doc: readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, schema).doc,
-    });
   const holding = () =>
     stateOf([{ type: 'paragraph', attrs: { id: 'a0000001' }, content: [text('Total '), embed()] }]);
   const plain = () =>
     stateOf([{ type: 'paragraph', attrs: { id: 'a0000001' }, content: [text('Total ')] }]);
-  const created = () => {
-    const type = schema.nodes.embed_inline;
-    if (!type) throw new Error('No inline embeds.');
-    return type.create(embed({ id: 'e0000002', source: 'book!C3' }).attrs);
-  };
   const allowed = (
     before: EditorState,
     after: EditorState['doc'],
     actor: string,
     granted = suggestOnly,
   ) => checkDocumentChange({ before: before.doc, after, actor, permissions: granted });
-  const suggested = (state: EditorState, tr: Transaction, author = 'writer') => {
-    const rewritten = suggestTransaction(tr, state, { author, newId: () => 's0000001' });
-    if (!rewritten) throw new Error('The change was not suggested.');
-    return state.apply(rewritten).doc;
-  };
 
   it('refuses a suggesting writer an inline embed inserted without its own suggestion mark', () => {
     const before = plain();
@@ -1711,6 +1714,11 @@ const captioned = (caption: string): DocumentFile['sections'][number]['content']
     },
   ],
 });
+const decided = (state: EditorState, command: Command) => {
+  let next = state;
+  command(state, (tr) => (next = state.apply(tr)));
+  return next;
+};
 
 describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   const suggestOnly = { edit: false, suggest: true, comment: true, decide: false };
@@ -2029,11 +2037,6 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
         ? { empty, state: suggested(empty, empty.tr.insert(at, figure), author) }
         : null;
     };
-    const decided = (state: EditorState, command: Command) => {
-      let next = state;
-      command(state, (tr) => (next = state.apply(tr)));
-      return next;
-    };
     const check = (
       before: EditorState,
       after: EditorState,
@@ -2242,19 +2245,19 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
     }
   });
 });
+const deleted = (value: string, id: string, thread?: string) => ({
+  type: 'text',
+  text: value,
+  marks: [
+    {
+      type: 'deletion',
+      attrs: thread ? { id, author: 'other', thread } : { id, author: 'other' },
+    },
+  ],
+});
 
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 the blocks a pending suggestion holds', () => {
   const permissions = { edit: false, suggest: true, comment: true, decide: true };
-  const deleted = (value: string, id: string, thread?: string) => ({
-    type: 'text',
-    text: value,
-    marks: [
-      {
-        type: 'deletion',
-        attrs: thread ? { id, author: 'other', thread } : { id, author: 'other' },
-      },
-    ],
-  });
 
   // Marks the figure for deletion under a suggestion id, as a suggest and decide writer.
   function markFigure(runs: readonly object[], id: string) {
@@ -2594,6 +2597,22 @@ const tableWith = (
     { type: 'tableRow', content: [{ type: 'tableCell', content: [paragraph(text(cell))] }] },
   ],
 });
+// The suggestion kind of each table in the room.
+const kindsIn = (doc: Doc) => {
+  const content = readContent(schema, doc.get('content'));
+  if (!content) return [];
+  return holders(EditorState.create({ doc: content })).map(
+    ({ node }) => node.attrs.suggestionSplitKind,
+  );
+};
+
+const decide =
+  (policy: SuggestionPolicy, decision: 'accept' | 'reject') => (state: EditorState) => {
+    let next = state;
+    if (!decideWithPolicy(policy, decision)(state, (tr) => (next = state.apply(tr))))
+      throw new Error('Nothing was decided.');
+    return next;
+  };
 
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room', () => {
   const decider = { edit: false, suggest: true, comment: true, decide: true };
@@ -2631,14 +2650,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
     });
     return next;
   };
-  // The suggestion kind of each table in the room.
-  const kindsIn = (doc: Doc) => {
-    const content = readContent(schema, doc.get('content'));
-    if (!content) return [];
-    return holders(EditorState.create({ doc: content })).map(
-      ({ node }) => node.attrs.suggestionSplitKind,
-    );
-  };
   // Makes a change in a room as the guarded writer, and says whether the room refused it.
   async function inRoom(
     options: Parameters<typeof setup>[0],
@@ -2656,13 +2667,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
       await room.close();
     }
   }
-  const decide =
-    (policy: SuggestionPolicy, decision: 'accept' | 'reject') => (state: EditorState) => {
-      let next = state;
-      if (!decideWithPolicy(policy, decision)(state, (tr) => (next = state.apply(tr))))
-        throw new Error('Nothing was decided.');
-      return next;
-    };
   const pending = { file: tables, change: insertAs('owner') };
 
   it('admits a writer’s honest table insertion and whole-table deletion', async () => {
@@ -2878,33 +2882,33 @@ const afterFirstParagraph = (doc: ProseMirrorNode) => {
   });
   return at;
 };
+// A suggested paragraph sent with `id` as its element id, which the engine never sends.
+const suggestWithId = (doc: Doc, id: string | null) =>
+  change(
+    doc,
+    (state) => {
+      const tr = state.tr.insert(
+        afterFirstParagraph(state.doc),
+        schema.node('paragraph', null, schema.text('Mine')),
+      );
+      const proposal = suggestTransaction(tr, state, {
+        author: 'writer',
+        newId: () => 's0000009',
+      });
+      if (!proposal) throw new Error('No proposal.');
+      const suggested = state.apply(proposal);
+      let block = -1;
+      suggested.doc.descendants((node, pos) => {
+        if (block < 0 && node.attrs.suggestionSplitKind === 'insertion') block = pos;
+        return block < 0;
+      });
+      return suggested.apply(suggested.tr.setNodeAttribute(block, 'dataId', id));
+    },
+    true,
+  );
 
 describe('DOCE-COLLAB-7.5 blocks without an id of their own', () => {
   const editor = { edit: true, suggest: true, comment: true, decide: true };
-  // A suggested paragraph sent with `id` as its element id, which the engine never sends.
-  const suggestWithId = (doc: Doc, id: string | null) =>
-    change(
-      doc,
-      (state) => {
-        const tr = state.tr.insert(
-          afterFirstParagraph(state.doc),
-          schema.node('paragraph', null, schema.text('Mine')),
-        );
-        const proposal = suggestTransaction(tr, state, {
-          author: 'writer',
-          newId: () => 's0000009',
-        });
-        if (!proposal) throw new Error('No proposal.');
-        const suggested = state.apply(proposal);
-        let block = -1;
-        suggested.doc.descendants((node, pos) => {
-          if (block < 0 && node.attrs.suggestionSplitKind === 'insertion') block = pos;
-          return block < 0;
-        });
-        return suggested.apply(suggested.tr.setNodeAttribute(block, 'dataId', id));
-      },
-      true,
-    );
 
   // Another suggester's editor would give such a block an id of its own at its next structural
   // change, changing the first suggestion's blocks, and be cut off for it: the room refuses the
@@ -3230,6 +3234,16 @@ const word = (doc: ProseMirrorNode) => {
   });
   return { from, to: from + 'Original'.length };
 };
+// The writer's suggestion of a mark over the word, as their editor records it.
+const suggestMark = (mark: Mark, author: string, id: string) => (state: EditorState) => {
+  const { from, to } = word(state.doc);
+  const step = mark.isInSet(state.doc.nodeAt(from)?.marks ?? [])
+    ? state.tr.removeMark(from, to, mark.type)
+    : state.tr.addMark(from, to, mark);
+  const tr = suggestTransaction(step, state, { author, newId: () => id });
+  if (!tr) throw new Error('Unsupported proposal.');
+  return state.apply(tr);
+};
 
 describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a guarded room', () => {
   const { strong } = schema.marks;
@@ -3256,17 +3270,6 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
     return found;
   };
   const seeded = { file: file('Original'), change: graceBold };
-
-  // The writer's suggestion of a mark over the word, as their editor records it.
-  const suggestMark = (mark: Mark, author: string, id: string) => (state: EditorState) => {
-    const { from, to } = word(state.doc);
-    const step = mark.isInSet(state.doc.nodeAt(from)?.marks ?? [])
-      ? state.tr.removeMark(from, to, mark.type)
-      : state.tr.addMark(from, to, mark);
-    const tr = suggestTransaction(step, state, { author, newId: () => id });
-    if (!tr) throw new Error('Unsupported proposal.');
-    return state.apply(tr);
-  };
 
   for (const [name, mark, expected] of [
     ['italic beside', italic, ['grace["strong"]', 'writer["em"]']],
@@ -3436,25 +3439,25 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
     ).toBe(true);
   });
 });
+const seeded = () => {
+  const stored: DocumentFile = {
+    formatVersion: 1,
+    template: null,
+    sections: [
+      {
+        name: null,
+        content: ['Alpha one.', 'Beta two.', 'Gamma three.'].map((words, index) => ({
+          type: 'paragraph',
+          attrs: { id: `b000000${String(index)}` },
+          content: [{ type: 'text', text: words }],
+        })),
+      },
+    ],
+  };
+  return readDocumentFile(stored, schema).doc;
+};
 
 describe('DOCE-SUGGESTIONS-1.11 DOCE-COLLAB-7.2 Select All while suggesting in a guarded room', () => {
-  const seeded = () => {
-    const stored: DocumentFile = {
-      formatVersion: 1,
-      template: null,
-      sections: [
-        {
-          name: null,
-          content: ['Alpha one.', 'Beta two.', 'Gamma three.'].map((words, index) => ({
-            type: 'paragraph',
-            attrs: { id: `b000000${String(index)}` },
-            content: [{ type: 'text', text: words }],
-          })),
-        },
-      ],
-    };
-    return readDocumentFile(stored, schema).doc;
-  };
   const writer = { edit: false, suggest: true, comment: false, decide: false };
   const decider = { edit: false, suggest: false, comment: false, decide: true };
 
@@ -3510,12 +3513,22 @@ const typedAt =
   (place: (doc: ProseMirrorNode) => number, marks: (doc: ProseMirrorNode) => readonly Mark[]) =>
   (state: EditorState) =>
     state.apply(state.tr.insert(place(state.doc), schema.text('N', marks(state.doc))));
+const at = (doc: ProseMirrorNode, value: string) => positionOf(doc, value);
+
+const strong = () => schema.mark('strong');
+
+const brokenBlock = (doc: ProseMirrorNode) =>
+  blocksAt(doc).find(({ node }) => node.attrs.suggestionBreak)?.pos ?? -1;
+
+const split: Command = (each, dispatch) => {
+  dispatch?.(each.tr.split(each.selection.from));
+  return true;
+};
 
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around another writer’s suggestion', () => {
   const editOnly = { edit: true, suggest: true, comment: true, decide: false };
   const decides = { ...editOnly, decide: true };
   const seededText = 'alpha beta gamma';
-  const at = (doc: ProseMirrorNode, value: string) => positionOf(doc, value);
   // Grace's suggested "GRACE " before "beta", seeded before the writer joins.
   const graceInsertion = (state: EditorState) => {
     const typed = state.tr.insertText('GRACE ', at(state.doc, 'beta'));
@@ -3651,7 +3664,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     state = suggestBy(selectAt(state, at(state.doc, 'gamma')), typing('LIN '), 'lin');
     return state;
   };
-  const strong = () => schema.mark('strong');
   const suggester = { edit: false, suggest: true, comment: true, decide: false };
 
   it('admits a suggester’s formatting on their own suggested text only', () => {
@@ -3740,8 +3752,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     );
     return state;
   };
-  const brokenBlock = (doc: ProseMirrorNode) =>
-    blocksAt(doc).find(({ node }) => node.attrs.suggestionBreak)?.pos ?? -1;
 
   it('refuses giving another writer’s suggested break to someone else, or a new one in their name', () => {
     const before = linSplit().doc;
@@ -3773,10 +3783,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
   });
 
   it('DOCE-SUGGESTIONS-1.4 admits a suggester’s Enter inside another writer’s pending insertion or deletion', () => {
-    const split: Command = (each, dispatch) => {
-      dispatch?.(each.tr.split(each.selection.from));
-      return true;
-    };
     const seed = suggestingState([
       { type: 'paragraph', content: [{ type: 'text', text: seededText }] },
     ]);

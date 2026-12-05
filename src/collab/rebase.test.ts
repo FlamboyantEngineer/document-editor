@@ -151,6 +151,9 @@ function positionOf(doc: Node, value: string): number {
   if (at < 0) throw new Error(`No text ${value}.`);
   return at;
 }
+const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
+  applyUpdate(to.doc, encodeStateAsUpdate(from.doc, encodeStateVector(to.doc)), 'network');
+};
 
 /**
  * Ada and Grace with the editing plugins, each on a Yjs document of their own. `grace` edits and
@@ -168,9 +171,6 @@ function heldWhileAdaEdits(
   const graceDoc = new Doc();
   applyUpdate(graceDoc, encodeStateAsUpdate(adaEditor.doc));
   const graceEditor = headlessEditor(begin(), { manual: true, doc: graceDoc, plugins });
-  const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
-    applyUpdate(to.doc, encodeStateAsUpdate(from.doc, encodeStateVector(to.doc)), 'network');
-  };
   grace(graceEditor);
   pass(graceEditor, adaEditor);
   ada(adaEditor);

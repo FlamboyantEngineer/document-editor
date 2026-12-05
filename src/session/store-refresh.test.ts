@@ -105,19 +105,20 @@ const file = (...content: StoredNode[]): DocumentFile => ({
   formatVersion: 1,
   sections: [{ id: 's0000001', content }],
 });
+const first = (text: string, ...children: StoredNode[]): StoredNode => ({
+  type: 'blockquote',
+  attrs: { id: 'b0000001' },
+  content: [paragraph('a0000001', text), ...children],
+});
+
+const second = (text: string, ...children: StoredNode[]): StoredNode => ({
+  type: 'blockquote',
+  attrs: { id: 'b0000002' },
+  content: [paragraph('a0000002', text), ...children],
+});
 
 describe('store-mode merges', () => {
   it('DOCE-SESSION-4.1 saves both quotes after concurrent moves would nest each inside the other', async () => {
-    const first = (text: string, ...children: StoredNode[]): StoredNode => ({
-      type: 'blockquote',
-      attrs: { id: 'b0000001' },
-      content: [paragraph('a0000001', text), ...children],
-    });
-    const second = (text: string, ...children: StoredNode[]): StoredNode => ({
-      type: 'blockquote',
-      attrs: { id: 'b0000002' },
-      content: [paragraph('a0000002', text), ...children],
-    });
     const host = hostWithoutFeed(file(first('First'), second('Second')));
     const session = open(host);
     try {

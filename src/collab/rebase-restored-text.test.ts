@@ -34,11 +34,11 @@ function positionOf(doc: Node, value: string): number {
   if (at < 0) throw new Error(`No text ${value}.`);
   return at;
 }
+const inserted = (value: string) => new Slice(Fragment.from(documentSchema.text(value)), 0, 0);
 
 // Another writer replaces "three " with "THREE ", then undoes it: the room writes "three " again.
 function replacedAndUndone(): ReplaceStep[] {
   const at = positionOf(START, 'three');
-  const inserted = (value: string) => new Slice(Fragment.from(documentSchema.text(value)), 0, 0);
   return [
     new ReplaceStep(at, at + 6, Slice.empty),
     new ReplaceStep(at, at, inserted('THREE ')),

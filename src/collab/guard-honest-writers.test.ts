@@ -435,10 +435,9 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     expect(lin.state.doc.eq(grace.state.doc)).toBe(true);
   });
 });
+const long = (word: string) => `${word} ${'and so on '.repeat(40)}end.`;
 
 describe('DOCE-COLLAB-7.2 a suggested join that takes in long paragraphs', () => {
-  const long = (word: string) => `${word} ${'and so on '.repeat(40)}end.`;
-
   it('admits joining the next paragraph into the writer’s own pending join', () => {
     const opened = guardedWriters(
       [

@@ -72,6 +72,11 @@ const pages = (...content: object[]) =>
   readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
 
 const words = (text: string) => ({ type: 'text', text });
+const paragraph = (id: string, ...content: object[]) => ({
+  type: 'paragraph',
+  attrs: { id },
+  content,
+});
 
 describe('changes sent on the flowing layout', () => {
   it.each([
@@ -149,11 +154,6 @@ describe('changes sent on the flowing layout', () => {
     expect(expectSent(START, tr.doc)).toBe(3);
   });
 
-  const paragraph = (id: string, ...content: object[]) => ({
-    type: 'paragraph',
-    attrs: { id },
-    content,
-  });
   const note = {
     type: 'footnote',
     attrs: { id: 'fn-0001', elementId: 'e0000001' },
@@ -344,27 +344,26 @@ const table = (id: string, text: string) => ({
     },
   ],
 });
+const file = (tables: object[], before: object[] = []) =>
+  readFixture({
+    formatVersion: 1,
+    sections: [
+      {
+        name: null,
+        content: [
+          ...before,
+          {
+            type: 'paragraph',
+            attrs: { id: 'p0000001' },
+            content: [{ type: 'text', text: 'Intro' }],
+          },
+          ...tables,
+        ],
+      },
+    ],
+  } as DocumentFile);
 
 describe('an embedded block with no id of its own', () => {
-  const file = (tables: object[], before: object[] = []) =>
-    readFixture({
-      formatVersion: 1,
-      sections: [
-        {
-          name: null,
-          content: [
-            ...before,
-            {
-              type: 'paragraph',
-              attrs: { id: 'p0000001' },
-              content: [{ type: 'text', text: 'Intro' }],
-            },
-            ...tables,
-          ],
-        },
-      ],
-    } as DocumentFile);
-
   it('DOCE-COLLAB-6.10 keeps each table in its own shared type when one is inserted before it', () => {
     const a = file([table('b000000', 'cell text')]);
     const b = file([table('c000000', 'new'), table('b000000', 'cell text more')]);

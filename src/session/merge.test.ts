@@ -48,6 +48,12 @@ const sections = (first: StoredNode[], second: StoredNode[]): DocumentFile => ({
     { id: 's0000002', content: second },
   ],
 });
+const first = (text: StoredNode, ...children: StoredNode[]) => quote('q0000001', text, ...children);
+
+const second = (text: StoredNode, ...children: StoredNode[]) =>
+  quote('q0000002', text, ...children);
+
+const third = (...children: StoredNode[]) => quote('q0000003', THREE, ...children);
 
 describe('mergeDocuments', () => {
   it('DOCE-SESSION-4.1 takes each side’s changes to different blocks without a conflict', () => {
@@ -217,11 +223,6 @@ describe('mergeDocuments', () => {
   });
 
   it('DOCE-SESSION-4.1 breaks cyclic placements and keeps unrelated moves and edits', () => {
-    const first = (text: StoredNode, ...children: StoredNode[]) =>
-      quote('q0000001', text, ...children);
-    const second = (text: StoredNode, ...children: StoredNode[]) =>
-      quote('q0000002', text, ...children);
-    const third = (...children: StoredNode[]) => quote('q0000003', THREE, ...children);
     const other = paragraph('a0000004', 'Unrelated move');
     const changedOne = paragraph('a0000001', 'One, mine');
     const changedTwo = paragraph('a0000002', 'Two, theirs');

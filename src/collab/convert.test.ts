@@ -279,6 +279,8 @@ function seeded(file: DocumentFile): Doc {
   writeRoomDocument(doc, file, { schema });
   return doc;
 }
+const file = (sections: unknown[], revision = '3'): DocumentFile =>
+  ({ formatVersion: 1, template: { id: 'report', revision }, sections }) as DocumentFile;
 
 describe('room updates', () => {
   const three = small([
@@ -378,8 +380,6 @@ describe('room updates', () => {
       sections: [{ name: 'annex', header: { content: [plain('Annex')] } }],
     };
     const other: TemplateFile = { ...named, header: { content: [plain('Other')] } };
-    const file = (sections: unknown[], revision = '3'): DocumentFile =>
-      ({ formatVersion: 1, template: { id: 'report', revision }, sections }) as DocumentFile;
     const two = file([section(null, 'b0000001'), section('annex', 'b0000002')]);
 
     it('DOCE-COLLAB-6.5 keeps derived headers when a server transmits the same pin in another key order', () => {
