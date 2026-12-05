@@ -29,12 +29,14 @@ import { createGuardPositions } from './guard-positions.js';
 import { changedRanges } from './step-ranges.js';
 
 const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
-const documents = readdirSync(fixtures)
+const files = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
-  .sort()
-  .map((file) =>
-    readFixture(JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile),
-  );
+  .sort();
+const documents = files.map((file) =>
+  readFixture(JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile),
+);
+// Each fixture sent over the one before it, one case each, so a case stays short on a loaded runner.
+const consecutive = files.slice(1).map((file, index) => ({ from: files[index], to: file, index }));
 
 // Sends `b` to a room holding `a`, as the binding sends a change, and expects the room to read as `b`.
 // Answers how many characters of text the change deleted.
@@ -255,9 +257,8 @@ describe('changes sent on the flowing layout', () => {
     expect(createGuardPositions(type, b).idAt(two - 1)).toEqual(kept);
   });
 
-  it('DOCE-COLLAB-6.10 sends any document over any other', () => {
-    for (let index = 1; index < documents.length; index += 1)
-      expectSent(expectPresent(documents[index - 1]), expectPresent(documents[index]));
+  it.each(consecutive)('DOCE-COLLAB-6.10 sends $to over $from', ({ index }) => {
+    expectSent(expectPresent(documents[index]), expectPresent(documents[index + 1]));
   });
 });
 

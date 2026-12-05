@@ -208,7 +208,7 @@ function sameEdges(
   before: Node,
   after: Node,
   gap: { oldAt: number; oldEnd: number; newAt: number; newEnd: number },
-): { start: number; end: number } {
+) {
   const { oldAt, oldEnd, newAt, newEnd } = gap;
   const most = Math.min(oldEnd - oldAt, newEnd - newAt);
   let start = 0;

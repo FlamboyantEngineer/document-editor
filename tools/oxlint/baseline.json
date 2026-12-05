@@ -545,11 +545,9 @@
   "src/collab/delta.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 3,
-    "quality(no-chained-type-assertions)": 1,
     "quality(no-known-value-widening)": 2,
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-member-access)": 1,
-    "typescript(no-unsafe-type-assertion)": 4
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/diff.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -584,9 +582,7 @@
     "typescript(no-unsafe-type-assertion)": 3
   },
   "src/collab/flow-replay.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 6
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "src/collab/flow-settle.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -600,8 +596,7 @@
   "src/collab/flow.ts": {
     "quality(no-known-value-widening)": 4,
     "quality(no-unsafe-dictionary-type)": 2,
-    "typescript(no-unsafe-member-access)": 1,
-    "typescript(no-unsafe-type-assertion)": 5
+    "typescript(no-unsafe-type-assertion)": 4
   },
   "src/collab/guard-check.test.ts": {
     "quality(no-chained-type-assertions)": 2,
@@ -636,23 +631,16 @@
   "src/collab/guard-marks.ts": {
     "quality(no-unknown-returns)": 1
   },
-  "src/collab/guard-others.ts": {
-    "quality(no-known-value-widening)": 1
-  },
   "src/collab/guard-positions.test.ts": {
     "anti-slop(no-unknown-parameters)": 1
   },
   "src/collab/guard-positions.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 3,
     "import(no-namespace)": 2,
-    "quality(no-chained-type-assertions)": 2,
-    "quality(no-known-value-widening)": 2,
-    "quality(no-object-parameters)": 2,
+    "quality(no-known-value-widening)": 1,
     "quality(no-unknown-returns)": 1,
     "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-member-access)": 1,
-    "typescript(no-unsafe-type-assertion)": 12
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/guard-records.ts": {
     "quality(no-known-value-widening)": 1
@@ -663,20 +651,15 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/guard-shape.ts": {
-    "quality(no-chained-type-assertions)": 1,
     "quality(no-known-value-widening)": 2,
     "quality(no-unsafe-dictionary-type)": 3,
     "typescript(no-unsafe-argument)": 1,
     "typescript(no-unsafe-assignment)": 3,
-    "typescript(no-unsafe-member-access)": 3,
-    "typescript(no-unsafe-type-assertion)": 5
+    "typescript(no-unsafe-member-access)": 3
   },
   "src/collab/guard-snapshots.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/collab/guard-suggested-tables.test.ts": {
-    "quality(no-known-value-widening)": 1
   },
   "src/collab/guard-suggestion-runs.ts": {
     "quality(no-array-filter-map)": 1
@@ -698,9 +681,6 @@
     "quality(no-known-value-widening)": 1,
     "quality(no-unsafe-dictionary-type)": 2
   },
-  "src/collab/kept-text.ts": {
-    "quality(no-known-value-widening)": 1
-  },
   "src/collab/offline.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-chained-type-assertions)": 1,
@@ -708,12 +688,10 @@
   },
   "src/collab/rebase-after-gap.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/rebase-deleted-again.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "quality(no-known-value-widening)": 2,
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/rebase-flow.ts": {
@@ -751,16 +729,13 @@
   "src/collab/replay-steps.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-unknown-returns)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/replay.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "import(no-namespace)": 2,
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-type-assertion)": 5
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/room-change-footnotes.ts": {
     "quality(no-unsafe-dictionary-type)": 1
@@ -826,14 +801,11 @@
     "typescript(no-unsafe-type-assertion)": 5
   },
   "src/collab/stale-restores.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-known-value-widening)": 2,
+    "quality(no-known-value-widening)": 1,
     "quality(no-unknown-returns)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-argument)": 1,
-    "typescript(no-unsafe-assignment)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
+    "typescript(no-unsafe-assignment)": 2
   },
   "src/collab/suggested-match.ts": {
     "quality(no-array-filter-map)": 1
@@ -851,7 +823,6 @@
   },
   "src/collab/sync-bring.ts": {
     "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-known-value-widening)": 2,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/sync-convergence.test.ts": {
@@ -880,10 +851,8 @@
     "typescript(no-unsafe-type-assertion)": 4
   },
   "src/collab/table-diff.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-known-value-widening)": 2,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
+    "quality(no-known-value-widening)": 1,
+    "quality(no-unsafe-dictionary-type)": 1
   },
   "src/collab/table-read.ts": {
     "quality(no-known-value-widening)": 1,
@@ -891,9 +860,7 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/table-replay.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-return)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
+    "typescript(no-unsafe-return)": 1
   },
   "src/collab/template-blocks-room.test.ts": {
     "quality(no-chained-type-assertions)": 1,

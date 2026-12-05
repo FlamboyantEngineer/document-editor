@@ -90,12 +90,9 @@ function touchOp(op: ChildOp, unit: number, at: TouchAt): number | null {
   return 1;
 }
 
-type AttrOp = { key: string };
-
 // Whether a change of a block's own attributes names other wrappers or another type for it.
 function changesShape(value: AnyDelta): boolean {
-  for (const op of value.attrs as Iterable<AttrOp>)
-    if (op.key === IN_KEY || op.key === TYPE_KEY) return true;
+  for (const op of value.attrs) if (op.key === IN_KEY || op.key === TYPE_KEY) return true;
   return false;
 }
 
@@ -145,7 +142,7 @@ function splitRetain(
   },
 ): void {
   const { op } = at;
-  const format = (op as { format?: Record<string, unknown> | null }).format ?? undefined;
+  const format = 'format' in op ? (op.format ?? undefined) : undefined;
   let unit = at.unit;
   const end = at.unit + at.count;
   while (unit < end) {
@@ -198,7 +195,7 @@ function changedContent(replay: FlowReplay, change: AnyDelta): Fragment {
   const { node, schema, shared } = replay;
   const id = isString(node.attrs['dataId']) ? node.attrs['dataId'] : null;
   if (shared) {
-    const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
+    const value = shared.toDelta({ deep: true });
     return flowContentOf(schema, value, { type: node.type, id, shared: () => shared });
   }
   const next = cloneDelta(nodeToDelta(node)) as DeltaBuilderAny;
