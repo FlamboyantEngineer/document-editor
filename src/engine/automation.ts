@@ -9,7 +9,7 @@ import { kindProblem } from '../model/format/document-format-attrs.js';
 import { isEmbed, readStoredContent, type StoredNode } from '../model/index.js';
 import { EMPTY_AI_SESSION } from '../model/schema/dom-attributes.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
-import { isFields, isString } from '../utils/value-guards.js';
+import { isFields, isString, type JsonValue } from '../utils/value-guards.js';
 import {
   type EditAddress,
   type FoundElement,
@@ -58,7 +58,7 @@ export type AutomationEdit =
   | {
       readonly op: 'setAttrs';
       readonly elementId: string;
-      readonly attrs: Readonly<Record<string, unknown>>;
+      readonly attrs: { readonly [attr: string]: JsonValue };
     };
 
 /** How a batch is made. */

@@ -2,8 +2,13 @@
 // kind of value it takes, and the card or section of the editor it belongs to. And reading and
 // writing a setting by its path, where an absent value inherits from the parent template.
 
-import { PAGE_SIZE_DIMENSIONS, type TemplateFile } from '../../model/index.js';
-import { isFields, type JsonValue } from '../../utils/value-guards.js';
+import {
+  PAGE_SIZE_DIMENSIONS,
+  TEMPLATE_FORMAT_VERSION,
+  type TemplateFile,
+  type TemplateSection,
+} from '../../model/index.js';
+import { isFields, isJsonValue, isString, type JsonValue } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
 
 /** The kinds of value a setting takes. */
@@ -259,46 +264,80 @@ export const DEFAULT_CODE_FONTS: readonly string[] = [
   'Source Code Pro',
 ];
 
-type Settings = Record<string, unknown>;
+/** Whether a template's JSON value is a list. */
+export const isJsonList = (value: JsonValue | undefined): value is readonly JsonValue[] =>
+  Array.isArray(value);
 
-const isRecord = (value: unknown): value is Settings => isFields(value);
+/** A template's JSON object, such as a style's settings. */
+export type JsonFields = { readonly [field: string]: JsonValue };
 
-/** The value at a path of a template, or undefined. */
-export function settingAt(template: TemplateFile, path: readonly string[]): unknown {
-  let value: unknown = template;
-  for (const key of path) {
-    if (!isRecord(value) && !Array.isArray(value)) return undefined;
-    value = (value as Settings)[key];
-  }
+/** Whether a template's JSON value is an object, not a list. */
+export const isJsonFields = (value: JsonValue | undefined): value is JsonFields => isFields(value);
+
+// The value at one key of a JSON value: a field of an object, or a numbered entry of a list.
+function childAt(value: JsonValue | undefined, key: string): JsonValue | undefined {
+  if (isJsonList(value)) return /^\d+$/.test(key) ? value[Number(key)] : undefined;
+  return isFields(value) ? value[key] : undefined;
+}
+
+/** A template's value, such as a template, a section or stored content, as the JSON it is stored as. */
+export function jsonOf<V>(value: V): V & JsonValue {
+  if (!isJsonValue(value)) throw new TypeError('A template holds a value JSON cannot store.');
   return value;
 }
 
-const isGone = (value: unknown) =>
-  value === null || value === undefined || (isRecord(value) && Object.keys(value).length === 0);
+/** The value at a path of a template, or of one of its sections, or undefined. */
+export function settingAt(
+  template: TemplateFile | TemplateSection,
+  path: readonly string[],
+): JsonValue | undefined {
+  let value: JsonValue | undefined = jsonOf(template);
+  for (const key of path) value = childAt(value, key);
+  return value;
+}
+
+// Whether a value leaves its setting to the parent: nothing, or an object that sets nothing.
+const isGone = (value: JsonValue | undefined) =>
+  value === null || value === undefined || (isFields(value) && Object.keys(value).length === 0);
 
 // A list with an entry set at an index, or set to null, so it inherits the parent's entry at that
 // index (lists merge by index); nulls at the end go, and a list of nulls goes too.
-function withEntry(target: unknown, index: number, child: unknown): unknown[] | undefined {
-  const list: unknown[] = Array.isArray(target) ? [...(target as unknown[])] : [];
+function withEntry(
+  target: JsonValue | undefined,
+  index: number,
+  child: JsonValue | undefined,
+): JsonValue[] | undefined {
+  const list: JsonValue[] = isJsonList(target) ? [...target] : [];
   while (list.length <= index) list.push(null);
-  list[index] = isGone(child) ? null : child;
+  list[index] = isGone(child) || child === undefined ? null : child;
   while (list.length && list.at(-1) === null) list.pop();
   return list.length ? list : undefined;
 }
 
 // An object with a value set at a path, or taken out when it is null; objects left empty go too.
 // A number key sets an entry of a list.
-function withValue(target: unknown, path: readonly string[], value: unknown): unknown {
+function withValue(
+  target: JsonValue | undefined,
+  path: readonly string[],
+  value: JsonValue | undefined,
+): JsonValue | undefined {
   const [key, ...rest] = path;
   if (key === undefined) return target;
-  const current = isRecord(target) || Array.isArray(target) ? (target as Settings)[key] : undefined;
-  const child = rest.length === 0 ? value : withValue(current, rest, value);
+  const child = rest.length === 0 ? value : withValue(childAt(target, key), rest, value);
   if (/^\d+$/.test(key)) return withEntry(target, Number(key), child);
-  const next: Settings = isRecord(target) ? { ...target } : {};
-  if (isGone(child)) delete next[key];
+  const next: Writable<JsonFields> = isFields(target) ? { ...target } : {};
+  if (isGone(child) || child === undefined) delete next[key];
   else next[key] = child;
   return next;
 }
+
+// Whether an edited value is still a template: its format version and id.
+const isTemplateFile = <V>(value: V): value is V & TemplateFile =>
+  isFields(value) && value.formatVersion === TEMPLATE_FORMAT_VERSION && isString(value.id);
+
+// Whether an edited value is still a template's section: its name.
+const isTemplateSection = <V>(value: V): value is V & TemplateSection =>
+  isFields(value) && isString(value.name);
 
 /**
  * A template with a setting changed: null or undefined inherits it from the parent again, and an
@@ -308,7 +347,24 @@ function withValue(target: unknown, path: readonly string[], value: unknown): un
 export function withSetting(
   template: TemplateFile,
   path: readonly string[],
-  value: unknown,
+  value: JsonValue | undefined,
 ): TemplateFile {
-  return (withValue(template, path, value) ?? {}) as TemplateFile;
+  return editedTemplate(withValue(jsonOf(template), path, value));
+}
+
+/** An edited template's JSON as a template again; throws when the edit took its identity. */
+export function editedTemplate(edited: JsonValue | undefined): TemplateFile {
+  if (!isTemplateFile(edited)) throw new RangeError('An edited template needs its version and id.');
+  return edited;
+}
+
+/** A template's section with a setting changed, as `withSetting` changes a template's. */
+export function withSectionSetting(
+  section: TemplateSection,
+  path: readonly string[],
+  value: JsonValue | undefined,
+): TemplateSection {
+  const edited = withValue(jsonOf(section), path, value);
+  if (!isTemplateSection(edited)) throw new RangeError(`A section needs its ${path.join('.')}.`);
+  return edited;
 }

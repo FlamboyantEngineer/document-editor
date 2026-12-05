@@ -35,7 +35,7 @@ export async function valueOf<T>(request: Promise<HostResult<T>>): Promise<T> {
 }
 
 /** Whether an error is a store's failure of this kind. */
-export const isFailure = (error: unknown, kind: HostError['kind']) =>
+export const isFailure = <E>(error: E, kind: HostError['kind']) =>
   error instanceof Error && isFields(error.cause) && error.cause['kind'] === kind;
 
 /** Whether the draft differs from the template as stored. */

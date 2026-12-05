@@ -9,6 +9,7 @@ import {
   referenceFormatError,
   referenceFormatKeys,
 } from '../../model/index.js';
+import { isString, type JsonValue } from '../../utils/value-guards.js';
 import { contentsSettings } from './contents-catalog.js';
 import { OBJECT_SECTIONS } from './object-settings.js';
 import {
@@ -135,8 +136,7 @@ export function referenceSection(
         settings: keys.map((key, index) => {
           const format = {
             ...setting(key, referenceTitle(key, all), text),
-            check: (value: unknown) =>
-              typeof value === 'string' ? referenceFormatError(value) : null,
+            check: (value: JsonValue) => (isString(value) ? referenceFormatError(value) : null),
           };
           return index === 0 ? { ...format, hint: REFERENCE_TOKENS } : format;
         }),
@@ -203,7 +203,7 @@ export const TEMPLATE_SECTIONS: readonly TemplateSettingSection[] = [
       {
         ...setting('language', 'Language', text),
         hint: 'A language tag, such as en, en-GB or fr; documents in another language name their own',
-        check: (value: unknown) =>
+        check: (value: JsonValue) =>
           value === '' || value === null || canonicalLanguage(value)
             ? null
             : 'Type a language tag, such as en-GB.',

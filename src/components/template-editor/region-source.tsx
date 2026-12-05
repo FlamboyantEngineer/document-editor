@@ -8,10 +8,12 @@ import { Button } from '@flamboyantengineer/ui-components/button';
 import { CodeGlyph } from '@flamboyantengineer/ui-components/core';
 import { PropertyRow } from '@flamboyantengineer/ui-components/property-panel';
 import { useState } from 'react';
+import { isStoredTyped } from '../../model/format/format-records.js';
 import type { StoredContent } from '../../model/index.js';
+import type { JsonValue } from '../../utils/value-guards.js';
 import type { RegionSourceDialog } from './region-source-dialog.js';
 import type { Rows } from './template-rows.js';
-import { settingAt } from './template-settings.js';
+import { isJsonList, jsonOf, settingAt } from './template-settings.js';
 
 /** The text of the header's and footer's HTML source. */
 export interface RegionSourceLabels {
@@ -39,11 +41,16 @@ let loadedDialog: Dialog | undefined;
 const loadDialog = async (): Promise<Dialog> =>
   (loadedDialog ??= (await import('./region-source-dialog.js')).RegionSourceDialog);
 
+// Whether a region's stored content is a list of stored nodes, each naming its type.
+const isStoredContent = (value: JsonValue | undefined): value is JsonValue & StoredContent =>
+  isJsonList(value) && value.every(isStoredTyped);
+
 // The content a region shows: the scope's own, else the one it inherits.
 function shownContent({ target }: Rows, key: RegionKey): StoredContent {
   const own = settingAt(target.own, [key, 'content']);
   const inherited = target.inherited ? settingAt(target.inherited, [key, 'content']) : undefined;
-  return ((own ?? inherited) as StoredContent | undefined) ?? [];
+  const shown = own ?? inherited;
+  return isStoredContent(shown) ? shown : [];
 }
 
 function RegionSourceRow({ context, region }: { context: Rows; region: RegionKey }) {
@@ -74,7 +81,7 @@ function RegionSourceRow({ context, region }: { context: Rows; region: RegionKey
           applyLabel={labels.applyRegionSource}
           content={shownContent(context, region)}
           owner={owner}
-          onApply={(content) => target.set([region, 'content'], content)}
+          onApply={(content) => target.set([region, 'content'], jsonOf(content))}
           onClose={() => setOwner(null)}
         />
       ) : null}

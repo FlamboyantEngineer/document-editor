@@ -4,7 +4,8 @@
 
 import { PropertySection } from '@flamboyantengineer/ui-components/property-panel';
 import { Fragment, type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
-import type { TemplateFile } from '../../model/index.js';
+import type { TemplateFile, TemplateSection } from '../../model/index.js';
+import type { JsonValue } from '../../utils/value-guards.js';
 import { ContentsSection } from './contents-section.js';
 import { CustomStyleSection } from './custom-style-section.js';
 import { RegionSourceRows } from './region-source.js';
@@ -17,11 +18,12 @@ import { settingAt, type TemplateSettingSection } from './template-settings.js';
 
 // What the rows read and change: the document's settings, or a section's over them.
 export interface Target {
-  readonly own: TemplateFile;
+  /** The template, or the section of it, whose own settings the rows show and set. */
+  readonly own: TemplateFile | TemplateSection;
   readonly inherited: TemplateFile | undefined;
   /** Where the inherited values come from: the parent template, or the document's settings. */
   readonly source: string;
-  readonly set: (path: readonly string[], value: unknown) => void;
+  readonly set: (path: readonly string[], value: JsonValue | undefined) => void;
 }
 
 export interface Rows {

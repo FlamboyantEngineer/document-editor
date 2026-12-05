@@ -76,7 +76,9 @@ const measured = (plugin: Plugin) =>
 
 function withOwn(plugins: readonly Plugin[], own: readonly Plugin[]): Plugin[] {
   const hosts = plugins.filter((plugin) => !own.includes(plugin));
-  const held = new Set(hosts.map((plugin) => plugin.spec.key).filter(Boolean));
+  const held = new Set<PluginKey | undefined>(
+    hosts.flatMap(({ spec }) => (spec.key ? [spec.key] : [])),
+  );
   return [
     ...hosts.filter(measured),
     ...own.filter((plugin) => measured(plugin) && !held.has(plugin.spec.key)),

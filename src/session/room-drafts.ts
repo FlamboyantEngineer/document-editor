@@ -4,14 +4,13 @@
 // generation's document, with the blocks that could not be placed left for the reader to settle.
 // The realtime library loads only with the offline module, on demand (DOCE-SESSION-3.1).
 
-import type { Doc } from '@y/y';
 import type { Schema } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { RoomDrafts } from '../collab/offline.js';
 import { createElementId } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
 import type { EditorHost } from '../host/adapters.js';
-import type { RoomConnection, RoomState } from '../host/session-adapters.js';
+import type { RoomState } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import { accessDrafts } from './draft-access.js';
@@ -55,7 +54,7 @@ async function keepDraft(context: RoomDraftsContext, keeping: Keeping, room: Ope
   const kept = keepRoomDrafts({
     documentId,
     drafts,
-    connection: room.connection as RoomConnection<Doc>,
+    connection: room.connection,
     lifecycle: host.lifecycle,
     restored: room.draft,
   });
@@ -74,7 +73,7 @@ async function refusedDraft(
   { room, opened }: { room: OpenedRoom; opened: RoomDraft },
 ) {
   const { captureRoomDraft } = await loadOffline();
-  const connection = room.connection as RoomConnection<Doc>;
+  const connection = room.connection;
   const draft =
     keeping.keeper?.capture() ?? captureRoomDraft(connection, { confirmed: opened.confirmed });
   // A storage worker may take ownership of its buffers. The generation merge still needs them.
@@ -120,7 +119,7 @@ export function createRoomDrafts(context: RoomDraftsContext) {
   const show = (room: OpenedRoom, state: EditorState, send: SendRoomDocument) => {
     const shown = document.get();
     if (!shown) return;
-    send((room.connection as RoomConnection<Doc>).doc, { from: shown.state, to: state });
+    send(room.connection.doc, { from: shown.state, to: state });
     document.set({ ...shown, state });
   };
 

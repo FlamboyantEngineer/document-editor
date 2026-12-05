@@ -29,7 +29,7 @@ import {
 } from '../model/index.js';
 import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph-numbering.js';
 import { documentPages } from '../model/pagination/document-pages.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import { isJsonObject, isNumber, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { decorationSpec } from './decoration-parts.js';
 import { engineNumbersKey } from './engine-numbers.js';
@@ -68,6 +68,13 @@ type ContentsOf = (
 
 // Each forced block of the pages, with the marks that draw its lines, whether the view draws them
 // now or not: every page of the layout is drawn on its lines.
+// The document as ProseMirror's JSON of it, which is always an object.
+function jsonDoc(doc: ProseMirrorNode): PagesLayout['doc'] {
+  const json: unknown = doc.toJSON();
+  if (!isJsonObject(json)) throw new TypeError('A document is JSON.');
+  return json;
+}
+
 function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutBlock[] {
   const rtl = documentDirection(state.doc, engine.template) === 'rtl';
   return pagesForcedBlocks(state, engine, NO_INSERTED).flatMap((page) =>
@@ -239,7 +246,7 @@ export function pagesLayout(
     footnoteNumbering === templateNumbering ? inputs : { ...inputs, footnoteNumbering };
   const layout: Writable<PagesLayout> = {
     formatVersion: 1,
-    doc: state.doc.toJSON() as Record<string, unknown>,
+    doc: jsonDoc(state.doc),
     footnoteNumbering,
     markup: options.markup ?? 'all',
     blocks,

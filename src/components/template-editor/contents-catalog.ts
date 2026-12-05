@@ -3,9 +3,12 @@
 // the leader; and for a table of contents, one heading level's type, indentation, spacing and
 // leader.
 
-import { isNumber } from '../../utils/value-guards.js';
+import { isFields, isNumber, type JsonValue } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { FONT_PARTS } from './object-settings.js';
 import {
+  isJsonList,
+  type JsonFields,
   setting,
   type TemplateSetting,
   type TemplateSettingCard,
@@ -106,18 +109,17 @@ export function contentsSettings(kind: string | null, level = 0): TemplateSettin
  * value left null keeps what each level has.
  */
 export function withAllLevels(
-  levels: unknown,
+  levels: JsonValue | undefined,
   {
     indent,
     before,
     after,
   }: { indent?: number | null; before?: number | null; after?: number | null },
-): Record<string, unknown>[] {
-  const current: unknown[] = Array.isArray(levels) ? levels : [];
+): JsonFields[] {
+  const current = isJsonList(levels) ? levels : [];
   return Array.from({ length: 6 }, (_, index) => {
     const own = current[index];
-    const next: Record<string, unknown> =
-      own && typeof own === 'object' ? { ...(own as Record<string, unknown>) } : {};
+    const next: Writable<JsonFields> = isFields(own) && !isJsonList(own) ? { ...own } : {};
     if (isNumber(indent)) next.indentation = `${String(index * indent)}pt`;
     if (isNumber(before)) next.spaceBefore = `${String(before)}pt`;
     if (isNumber(after)) next.spaceAfter = `${String(after)}pt`;

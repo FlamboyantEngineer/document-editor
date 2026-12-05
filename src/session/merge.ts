@@ -45,10 +45,14 @@ export interface MergeInput {
   readonly newId?: (() => string) | undefined;
 }
 
+// What a merge compares of an element apart from the children it merges one by one: a node or
+// section without its content, or a whole node whose children are not merged apart.
+type ElementOwn = StoredNode | Omit<StoredNode, 'content'> | Omit<StoredSection, 'content'>;
+
 // An element and its children as a merge reads them; a section is one too.
 interface Element {
   readonly key: string;
-  readonly own: unknown;
+  readonly own: ElementOwn;
   readonly children: readonly StoredNode[] | null;
   readonly value: StoredNode | StoredSection;
   /** A section's settings never conflict: the reader's win when both changed them. */
@@ -56,6 +60,10 @@ interface Element {
 }
 
 type Merged = StoredNode | StoredSection;
+
+// A merged node, as against a merged section, which has no type.
+const isMergedNode = (merged: Merged): merged is StoredNode => 'type' in merged;
+const isMergedSection = (merged: Merged): merged is StoredSection => !('type' in merged);
 
 // Children merge one by one when each is an element with an id; otherwise the node is one block.
 function mergeableChildren(node: StoredNode): readonly StoredNode[] | null {
@@ -111,7 +119,7 @@ function withoutMoved(element: Element, context: MergeContext): Merged | null {
     const side = context.destinations.get(key);
     if (side && context.places[side].get(key)?.parent !== element.key) continue;
     const kept = withoutMoved(nodeElement(child), context);
-    if (kept) children.push(kept as StoredNode);
+    if (kept && isMergedNode(kept)) children.push(kept);
   }
   return withMergedChildren(element.value, children);
 }
@@ -151,7 +159,7 @@ function mergeBothChanged(
       { base: base?.children ?? [], mine: mine.children, theirs: theirs.children },
       context,
     );
-    return withMergedChildren(own as Merged, children);
+    return withMergedChildren(own, children);
   }
   const kept = withoutMoved(mine, context);
   const other = withoutMoved(theirs, context);
@@ -202,7 +210,11 @@ function mergeElement(versions: Versions, context: MergeContext): Merged | null 
 }
 
 // An element's own settings, three ways; undefined when both sides changed them differently.
-function mergeOwn(base: unknown, mine: unknown, theirs: unknown): unknown {
+function mergeOwn(
+  base: ElementOwn | undefined,
+  mine: ElementOwn,
+  theirs: ElementOwn,
+): ElementOwn | undefined {
   if (same(mine, theirs) || same(base, theirs)) return mine;
   return same(base, mine) ? theirs : undefined;
 }
@@ -220,7 +232,7 @@ function mergeChildren(
     { base: read(lists.base), mine: read(lists.mine), theirs: read(lists.theirs) },
     context,
   );
-  return merged as StoredNode[];
+  return merged.filter(isMergedNode);
 }
 
 function mergeElements(
@@ -276,6 +288,8 @@ function mergedSettings({ base, mine, theirs }: MergeInput): Partial<DocumentFil
   return partial;
 }
 
+const sectionsOf = (file: DocumentFile) => file.sections.map(sectionElement);
+
 /**
  * Merges the reader's changes and the stored ones, both made from `base`, by element id (DOCE-
  * SESSION-4.1). A block both changed differently, or one changed and the other deleted, is a
@@ -292,11 +306,10 @@ export function mergeDocuments(input: MergeInput): DocumentMerge {
     places,
     destinations: mergedPlacements(places),
   };
-  const read = (file: DocumentFile) => file.sections.map(sectionElement);
   const sections = mergeElements(
-    { base: read(base), mine: read(mine), theirs: read(theirs) },
+    { base: sectionsOf(base), mine: sectionsOf(mine), theirs: sectionsOf(theirs) },
     context,
-  ) as StoredSection[];
+  ).filter(isMergedSection);
   const template = same(base.template ?? null, mine.template ?? null)
     ? (theirs.template ?? null)
     : (mine.template ?? null);

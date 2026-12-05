@@ -116,7 +116,7 @@ function leaveRoom({ drafts, current }: RoomRun) {
 // Publishes the room's initial state and follows that connection until it is left.
 function followRoom(run: RoomRun, room: OpenedRoom, shown: SessionDocument) {
   const { current, signal, stores } = run;
-  const { document, status } = stores;
+  const { document } = stores;
   const { connection, unreadable, reloading } = room;
   current.room = room;
   const granted = () => run.follow.granted(room.capabilities);
@@ -134,10 +134,7 @@ function followRoom(run: RoomRun, room: OpenedRoom, shown: SessionDocument) {
     try {
       leaveRoom(run);
     } finally {
-      loadRoom(run, { merged: draft, skipDraft: true }).catch((error: unknown) => {
-        status.set({ ...status.get(), load: 'failed', error: roomFailure(error) });
-        leaveRoom(run);
-      });
+      void joinAgain(run, { merged: draft, skipDraft: true });
     }
   };
   current.stops.push(run.drafts.follow(room, reopen));
@@ -190,6 +187,21 @@ async function loadRoom(run: RoomRun, how: RoomOpening = FIRST_OPENING): Promise
   return true;
 }
 
+// Opens the room again; false when it could not, which fails the session unless it closed and
+// leaves the room.
+async function joinAgain(run: RoomRun, how: RoomOpening): Promise<boolean> {
+  try {
+    return await loadRoom(run, how);
+  } catch (error) {
+    if (!run.signal.aborted) {
+      const { status } = run.stores;
+      status.set({ ...status.get(), load: 'failed', error: roomFailure(error) });
+      leaveRoom(run);
+    }
+    return false;
+  }
+}
+
 // After the room cut the reader off for a change outside their rights, which closes the connection,
 // opens the room again on a new one without the refused draft and shows what the room holds; the
 // reader's document as it was goes to the reloads notice, so nothing they typed is lost silently
@@ -202,23 +214,14 @@ function rejoinRefusedRoom(run: RoomRun): Promise<boolean> | null {
   leaveRoom(run);
   stores.connection.set(CONNECTING);
   const reason = state.refusal ?? 'denied';
-  return loadRoom(run, { merged: null, skipDraft: true }).then(
-    (joined) => {
-      if (joined && previous && !signal.aborted) {
-        const notice = { reason, previous };
-        stores.reloads.set(notice);
-        run.options.onRoomReload?.(notice);
-      }
-      return joined;
-    },
-    (error: unknown) => {
-      if (!signal.aborted) {
-        stores.status.set({ ...stores.status.get(), load: 'failed', error: roomFailure(error) });
-        leaveRoom(run);
-      }
-      return false;
-    },
-  );
+  return joinAgain(run, { merged: null, skipDraft: true }).then((joined) => {
+    if (joined && previous && !signal.aborted) {
+      const notice = { reason, previous };
+      stores.reloads.set(notice);
+      run.options.onRoomReload?.(notice);
+    }
+    return joined;
+  });
 }
 
 // With no editor bound nothing keeps the state and the room the same: the change is made on what

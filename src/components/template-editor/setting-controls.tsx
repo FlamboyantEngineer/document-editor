@@ -13,7 +13,7 @@ import { NumberField } from '@flamboyantengineer/ui-components/number-field';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import type { ReactNode } from 'react';
-import { isBoolean, isNumber, isString } from '../../utils/value-guards.js';
+import { isBoolean, isNumber, isString, type JsonValue } from '../../utils/value-guards.js';
 import { FontControl, LengthControl, NumberingControl, TextControl } from './draft-controls.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
 import { useSettingProblem } from './template-problems.js';
@@ -29,11 +29,11 @@ export interface SettingRowProps {
   /** The setting's path in the scope shown, by which the field shows a rule it breaks. */
   readonly path?: readonly string[] | undefined;
   /** The template's own value, or undefined while it inherits one. */
-  readonly value: unknown;
+  readonly value: JsonValue | undefined;
   /** The value the template inherits, shown while it has none of its own. */
-  readonly inherited: unknown;
+  readonly inherited: JsonValue | undefined;
   /** Sets the template's own value; null inherits again, and an empty string is its own empty value. */
-  readonly onChange: (value: unknown) => void;
+  readonly onChange: (value: JsonValue) => void;
   /** Names the inherited value, such as `Inherited: 12pt`, and where it comes from. */
   readonly inheritedLabel: (value: string, source?: string) => string;
   /** Where the inherited value comes from, such as the parent template's name. */

@@ -13,13 +13,7 @@ export interface WritableStore<T> extends ValueStore<T> {
 }
 
 /** A store that starts at `initial`; a listener that throws does not stop the others. */
-export function createValueStore<T>(
-  initial: T,
-  onListenerError: (error: unknown) => void = (error) =>
-    queueMicrotask(() => {
-      throw error;
-    }),
-): WritableStore<T> {
+export function createValueStore<T>(initial: T): WritableStore<T> {
   let value = initial;
   const listeners = new Set<(value: T) => void>();
   return {
@@ -31,7 +25,9 @@ export function createValueStore<T>(
         try {
           listener(value);
         } catch (error) {
-          onListenerError(error);
+          queueMicrotask(() => {
+            throw error;
+          });
         }
       }
     },

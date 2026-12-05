@@ -3,5 +3,4 @@
 import { stableKey } from '../utils/stable-key.js';
 
 /** Whether two stored values hold the same content, whatever order their keys are in. */
-export const sameStored = (one: unknown, other: unknown): boolean =>
-  stableKey(one) === stableKey(other);
+export const sameStored = <V>(one: V, other: V): boolean => stableKey(one) === stableKey(other);
