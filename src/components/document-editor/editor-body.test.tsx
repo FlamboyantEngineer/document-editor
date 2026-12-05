@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { EditorState } from 'prosemirror-state';
 import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { dataTransfer } from '../../../test/clipboard-events.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { pngFile } from '../../../test/image-files.js';
@@ -71,11 +72,7 @@ function Harness({
 
 // A paste of image files, as the clipboard hands them to the document.
 const imagePaste = (...names: string[]) =>
-  ({
-    files: names.map((name) => pngFile(name)),
-    types: ['Files'],
-    getData: () => '',
-  }) as unknown as DataTransfer;
+  dataTransfer({ files: names.map((name) => pngFile(name)) });
 
 installEditorDom();
 
