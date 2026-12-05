@@ -57,30 +57,41 @@ function run(editor: HeadlessEditor, command: Command, text: string): void {
 
 const enter = (text: string) => (editor: HeadlessEditor) => run(editor, splitBlock, text);
 
-const EDITS: Record<string, (editor: HeadlessEditor) => void> = {
-  'Enter before two': enter('two'),
-  'Enter before four': enter('four'),
-  'Enter before six': enter('six'),
-  'Enter twice before three': (editor) => {
-    run(editor, splitBlock, 'three');
-    run(editor, splitBlock, 'three');
-  },
-  'join into the paragraph above': (editor) => run(editor, joinBackward, 'one'),
-  'join the next paragraph in': (editor) => run(editor, joinBackward, 'alpha'),
-  'a heading': (editor) => run(editor, setBlockType(expectPresent(schema.nodes['heading'])), 'one'),
-  'a list': (editor) => run(editor, wrapInList(expectPresent(schema.nodes['bullet_list'])), 'one'),
-  'Enter before four and typing': (editor) => {
-    run(editor, splitBlock, 'four');
-    editor.dispatch(editor.state.tr.insertText('NEW '));
-  },
-};
+const EDITS = new Map<string, (editor: HeadlessEditor) => void>([
+  ['Enter before two', enter('two')],
+  ['Enter before four', enter('four')],
+  ['Enter before six', enter('six')],
+  [
+    'Enter twice before three',
+    (editor) => {
+      run(editor, splitBlock, 'three');
+      run(editor, splitBlock, 'three');
+    },
+  ],
+  ['join into the paragraph above', (editor) => run(editor, joinBackward, 'one')],
+  ['join the next paragraph in', (editor) => run(editor, joinBackward, 'alpha')],
+  [
+    'a heading',
+    (editor) => run(editor, setBlockType(expectPresent(schema.nodes['heading'])), 'one'),
+  ],
+  [
+    'a list',
+    (editor) => run(editor, wrapInList(expectPresent(schema.nodes['bullet_list'])), 'one'),
+  ],
+  [
+    'Enter before four and typing',
+    (editor) => {
+      run(editor, splitBlock, 'four');
+      editor.dispatch(editor.state.tr.insertText('NEW '));
+    },
+  ],
+]);
 
-const NAMES = Object.keys(EDITS);
+const NAMES = [...EDITS.keys()];
 const PAIRS = NAMES.flatMap((one) =>
-  NAMES.filter((other) => one !== other || one.startsWith('Enter before')).map((other) => [
-    one,
-    other,
-  ]),
+  NAMES.flatMap((other) =>
+    one !== other || one.startsWith('Enter before') ? [[one, other] as const] : [],
+  ),
 );
 
 // The text of every block, in order.
@@ -102,8 +113,8 @@ function together(edits: [string, string], order: { ids: [number, number]; adaFi
   const [ada, grace] = order.ids.map((id) =>
     headlessEditor(start, { doc: relay.join(id), manual: true }),
   ) as [HeadlessEditor, HeadlessEditor];
-  EDITS[edits[0]]?.(ada);
-  EDITS[edits[1]]?.(grace);
+  EDITS.get(edits[0])?.(ada);
+  EDITS.get(edits[1])?.(grace);
   ada.runScheduled();
   grace.runScheduled();
   for (const doc of order.adaFirst ? [ada.doc, grace.doc] : [grace.doc, ada.doc]) relay.send(doc);

@@ -26,13 +26,13 @@ import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
 
-const ADMISSIONS: Record<string, string[]> = {
-  editor: ['edit', 'comment'],
-  suggester: ['suggest'],
-  decider: ['decide'],
-  commenter: ['comment'],
-  owner: ['suggest'],
-};
+const ADMISSIONS = new Map<string, string[]>([
+  ['editor', ['edit', 'comment']],
+  ['suggester', ['suggest']],
+  ['decider', ['decide']],
+  ['commenter', ['comment']],
+  ['owner', ['suggest']],
+]);
 
 // The host's trusted resolver: each capability grants its own permission and nothing else.
 const permissions = (_actor: { id: string }, capabilities: ReadonlySet<string>) => ({
@@ -87,7 +87,7 @@ async function serveRoom(paragraphs: number, seed: DocumentFile = file(paragraph
             ok: true,
             actor: { id: token ?? 'reader' },
             access: 'read-write',
-            capabilities: ADMISSIONS[token ?? ''] ?? [],
+            capabilities: ADMISSIONS.get(token ?? '') ?? [],
           }),
       },
       persistence: createMemoryPersistence(),
