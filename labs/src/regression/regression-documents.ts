@@ -2,6 +2,7 @@
 // regression set (`test/fixtures/documents/`), each with its template resolved through the set's
 // templates on top of the base template.
 
+import { keysOf } from '../../../src/components/keys-of.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
@@ -158,6 +159,10 @@ export const REGRESSION_DOCUMENTS = {
 
 /** A regression document's name in the set. */
 export type RegressionDocumentName = keyof typeof REGRESSION_DOCUMENTS;
+
+/** Every regression document's name, in the order the documents are listed. */
+export const REGRESSION_DOCUMENT_NAMES: readonly RegressionDocumentName[] =
+  keysOf(REGRESSION_DOCUMENTS);
 
 const TEMPLATES = new Map<string, unknown>([
   [BASE_TEMPLATE_ID, BASE_TEMPLATE],

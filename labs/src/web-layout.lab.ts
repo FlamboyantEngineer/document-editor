@@ -2,7 +2,7 @@
 // template's pixel margins, a title and byline above it, and the content kept in layout sections
 // that the controls arrange. Reading shows the columns without their boxes; Authoring edits them.
 
-import { EditorState } from 'prosemirror-state';
+import { type Command, EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import {
   activeLayoutPreset,
@@ -82,6 +82,7 @@ const CONTROLS = {
   down: moveLayoutSection(1),
   remove: removeLayoutSection,
 } as const;
+const CONTROL_COMMANDS = new Map<string, Command>(Object.entries(CONTROLS));
 
 function render(): void {
   const surface = document.querySelector<HTMLElement>('.de-document-editor');
@@ -98,8 +99,8 @@ function render(): void {
     byline.textContent = `Created by Sam Lee, last updated on 7 November 2026 • ${String(minutes)} minute read`;
     const active = activeLayoutPreset(view.state);
     buttons.forEach((button) => {
-      const command = CONTROLS[button.dataset.command as keyof typeof CONTROLS];
-      button.disabled = !authoring() || !command(view.state);
+      const command = CONTROL_COMMANDS.get(button.dataset.command ?? '');
+      button.disabled = !authoring() || !command?.(view.state);
       button.setAttribute('aria-pressed', String(button.dataset.command === active));
     });
     document.documentElement.dataset.labPreset = active ?? '';
@@ -123,8 +124,7 @@ function render(): void {
     button.addEventListener('mousedown', (event) => {
       // The editor keeps its selection while a control runs a command on it.
       event.preventDefault();
-      const command = CONTROLS[button.dataset.command as keyof typeof CONTROLS];
-      command(editor.state, editor.dispatch);
+      CONTROL_COMMANDS.get(button.dataset.command ?? '')?.(editor.state, editor.dispatch);
       editor.focus();
     }),
   );

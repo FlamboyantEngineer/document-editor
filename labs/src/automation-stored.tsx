@@ -29,6 +29,7 @@ import {
   readDocumentFile,
   type TemplateFile,
 } from '../../src/model/index.js';
+import { ChoiceSelect } from './choice-select.js';
 
 /** What the stored-file tools work on and how they report. */
 export interface StoredToolsProps {
@@ -142,14 +143,11 @@ export function StoredTools(props: StoredToolsProps) {
         <div>
           <label>
             Thread change{' '}
-            <select
+            <ChoiceSelect
               value={change}
-              onChange={(event) => setChange(event.currentTarget.value as StoredThreadChange)}
-            >
-              {THREAD_CHANGES.map((each) => (
-                <option key={each}>{each}</option>
-              ))}
-            </select>
+              choices={THREAD_CHANGES.map((each) => [each, each] as const)}
+              onChange={setChange}
+            />
           </label>{' '}
           <button type="button" onClick={() => void changeFirstThread()}>
             Change the first thread

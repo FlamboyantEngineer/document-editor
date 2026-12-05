@@ -40,6 +40,7 @@ import {
   type TemplateFile,
 } from '../../src/model/index.js';
 import { AgentPanel } from './agent-panel.js';
+import { ChoiceSelect } from './choice-select.js';
 import { startCollaborators } from './collaborators.js';
 import {
   citingPlaces,
@@ -479,16 +480,17 @@ function Lab() {
           </label>
           <label>
             Markup{' '}
-            <select
+            <ChoiceSelect
               name="markup"
               value={markup}
-              onChange={(event) => setMarkup(event.currentTarget.value as DocumentMarkup)}
-            >
-              <option value="all">All markup</option>
-              <option value="simple">Simple markup</option>
-              <option value="final">No markup</option>
-              <option value="original">Original</option>
-            </select>
+              choices={[
+                ['all', 'All markup'],
+                ['simple', 'Simple markup'],
+                ['final', 'No markup'],
+                ['original', 'Original'],
+              ]}
+              onChange={(choice) => setMarkup(choice)}
+            />
           </label>
           <label>
             <input

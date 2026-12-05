@@ -21,6 +21,7 @@ import {
   tableCaptionLineStyle,
   type TemplateFile,
 } from '../../src/model/index.js';
+import { ChoiceSelect } from './choice-select.js';
 
 /** What the render and the helpers work on and how they report. */
 export interface RenderToolsProps {
@@ -91,14 +92,15 @@ export function RenderTools({ stored, schema, template, printImage, show }: Rend
         <legend>Static render</legend>
         <label>
           Suggestions shown{' '}
-          <select
+          <ChoiceSelect
             value={markup}
-            onChange={(event) => setMarkup(event.currentTarget.value as Markup)}
-          >
-            <option value="all">With their markup</option>
-            <option value="final">As if accepted</option>
-            <option value="original">As if rejected</option>
-          </select>
+            choices={[
+              ['all', 'With their markup'],
+              ['final', 'As if accepted'],
+              ['original', 'As if rejected'],
+            ]}
+            onChange={(choice) => setMarkup(choice)}
+          />
         </label>{' '}
         <label>
           <input

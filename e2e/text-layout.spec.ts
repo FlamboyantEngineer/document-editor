@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
-  REGRESSION_DOCUMENTS,
+  REGRESSION_DOCUMENT_NAMES,
   type RegressionDocumentName,
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const NAMES = Object.keys(REGRESSION_DOCUMENTS) as RegressionDocumentName[];
+const NAMES = REGRESSION_DOCUMENT_NAMES;
 
 // With the layout debugging, whose page room the overflow check reads (DOCE-LABS-8.10), unless
 // `plain`: its height labels take the place of generated numbers.

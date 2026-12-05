@@ -18,6 +18,7 @@ import {
 import type { ExportsAdapter, ScriptRunnerAdapter } from '../../src/host/index.js';
 import type { DocumentFile, StoredNode, TemplatePin } from '../../src/model/index.js';
 import type { Writable } from '../../src/utils/writable.js';
+import { ChoiceSelect } from './choice-select.js';
 import { text } from './lab-document.js';
 
 /** The options a host sets on the full editor lab. */
@@ -315,15 +316,14 @@ export function HostOptionsPanel({
       {check('proofing', 'Proofing')}
       <label>
         First check{' '}
-        <select
+        <ChoiceSelect
           value={options.firstCheck}
-          onChange={(event) =>
-            onChange({ ...options, firstCheck: event.currentTarget.value as 'delay' | 'host' })
-          }
-        >
-          <option value="delay">After the delay</option>
-          <option value="host">When the host runs it (on opening)</option>
-        </select>
+          choices={[
+            ['delay', 'After the delay'],
+            ['host', 'When the host runs it (on opening)'],
+          ]}
+          onChange={(choice) => onChange({ ...options, firstCheck: choice })}
+        />
       </label>
       <button type="button" disabled={!FIRST_CHECK.run} onClick={() => FIRST_CHECK.run?.()}>
         Run the first check
@@ -331,15 +331,14 @@ export function HostOptionsPanel({
       <output aria-label="Kept decisions">{KEPT.decisions.map(describe).join(', ')}</output>
       <label>
         Completion answers{' '}
-        <select
+        <ChoiceSelect
           value={options.normalize}
-          onChange={(event) =>
-            onChange({ ...options, normalize: event.currentTarget.value as 'library' | 'host' })
-          }
-        >
-          <option value="library">The first line</option>
-          <option value="host">Every line, joined by the host</option>
-        </select>
+          choices={[
+            ['library', 'The first line'],
+            ['host', 'Every line, joined by the host'],
+          ]}
+          onChange={(choice) => onChange({ ...options, normalize: choice })}
+        />
       </label>
       {check('templatePin', 'Pin template revision')}
       <output aria-label="Template given">{templateGiven}</output>

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
-  REGRESSION_DOCUMENTS,
+  REGRESSION_DOCUMENT_NAMES,
   type RegressionDocumentName,
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
@@ -22,7 +22,7 @@ declare global {
   }
 }
 
-const NAMES = Object.keys(REGRESSION_DOCUMENTS) as RegressionDocumentName[];
+const NAMES = REGRESSION_DOCUMENT_NAMES;
 // Under the text layout engine only: it becomes the only mode.
 const MODES = ['pretext'] as const;
 type Mode = (typeof MODES)[number];

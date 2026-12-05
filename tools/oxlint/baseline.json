@@ -3,9 +3,6 @@
     "typescript(no-unsafe-return)": 1,
     "typescript(no-unsafe-type-assertion)": 2
   },
-  "e2e/block-geometry.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "e2e/block-geometry.ts": {
     "unicorn(consistent-function-scoping)": 3
   },
@@ -89,7 +86,7 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "e2e/layout-invariant.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 2
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/layout-rules.spec.ts": {
     "unicorn(consistent-function-scoping)": 1
@@ -170,7 +167,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/region-geometry.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 3
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "e2e/region-geometry.ts": {
     "unicorn(consistent-function-scoping)": 2
@@ -265,7 +262,7 @@
   },
   "e2e/text-layout.spec.ts": {
     "quality(no-array-filter-map)": 1,
-    "typescript(no-unsafe-type-assertion)": 2,
+    "typescript(no-unsafe-type-assertion)": 1,
     "unicorn(consistent-function-scoping)": 4
   },
   "e2e/version-cases.spec.ts": {
@@ -282,19 +279,17 @@
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-known-value-widening)": 1,
     "quality(no-unknown-returns)": 3,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
+    "quality(no-unsafe-dictionary-type)": 1
   },
   "labs/src/automation-stored.tsx": {
     "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
+    "quality(no-unknown-returns)": 1
   },
   "labs/src/automation.lab.tsx": {
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-known-value-widening)": 2,
     "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-type-assertion)": 4
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "labs/src/collab-room.lab.tsx": {
     "@nkzw(require-use-effect-arguments)": 1,
@@ -306,39 +301,20 @@
   "labs/src/contributor-colors.lab.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "labs/src/document-editor.lab.tsx": {
-    "typescript(no-unsafe-type-assertion)": 2
-  },
   "labs/src/editor-options-document.ts": {
     "quality(no-known-value-widening)": 1
   },
   "labs/src/editor-options.lab.tsx": {
-    "@nkzw(require-use-effect-arguments)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
+    "@nkzw(require-use-effect-arguments)": 1
   },
   "labs/src/font-widths.lab.ts": {
     "quality(no-chained-type-assertions)": 2,
     "typescript(no-unsafe-type-assertion)": 2,
     "unicorn(prefer-top-level-await)": 1
   },
-  "labs/src/full-editor-options.tsx": {
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "labs/src/full-editor.lab.tsx": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "labs/src/history.lab.tsx": {
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "labs/src/host-services.lab.tsx": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "labs/src/import-export-options.tsx": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "labs/src/import-export.lab.tsx": {
     "quality(no-known-value-widening)": 1,
-    "typescript(no-unsafe-type-assertion)": 3
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "labs/src/lab-pages.ts": {
     "anti-slop(no-runtime-typeof)": 1
@@ -361,9 +337,6 @@
   },
   "labs/src/presence.lab.tsx": {
     "quality(no-known-value-widening)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "labs/src/print.lab.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
   },
   "labs/src/regression/regression-documents.ts": {
@@ -373,8 +346,7 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "labs/src/regression/regression-lab.tsx": {
-    "quality(no-known-value-widening)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
+    "quality(no-known-value-widening)": 1
   },
   "labs/src/review-scope.tsx": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -445,9 +417,6 @@
   },
   "labs/src/version-cases.ts": {
     "quality(no-known-value-widening)": 1
-  },
-  "labs/src/web-layout.lab.ts": {
-    "typescript(no-unsafe-type-assertion)": 2
   },
   "scripts/font-widths-coverage.mjs": {
     "quality(no-array-filter-map)": 2,
