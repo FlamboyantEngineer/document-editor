@@ -17,8 +17,8 @@ export interface HeadlessPdfOptions {
 /** A page of a headless browser, such as a Playwright or Puppeteer page. */
 export interface HeadlessPage {
   setContent(html: string, options: { waitUntil: 'load' }): Promise<void>;
-  /** Runs a function in the page and resolves with what it resolves with. */
-  evaluate<T>(run: () => Promise<T>): Promise<T>;
+  /** Runs the print's readiness check in the page and resolves with what it resolves with. */
+  evaluate(run: () => Promise<PrintReadiness>): Promise<PrintReadiness>;
   pdf(options: HeadlessPdfOptions): Promise<Uint8Array>;
 }
 
@@ -36,14 +36,14 @@ export interface HeadlessPrintOptions {
 }
 
 /** A page ready to print: its fonts loaded and every image loaded or failed, naming those. */
-interface Readiness {
+export interface PrintReadiness {
   readonly failed: readonly string[];
 }
 
 // Runs in the browser's page: waits for its fonts and for every image to load or fail. Each face
 // the page's text is drawn in is asked for first, such as a face a snapshot holds inline, which
 // nothing has loaded yet, so the fonts are never ready before the faces print needs have loaded.
-async function waitForPrintReadiness(): Promise<Readiness> {
+async function waitForPrintReadiness(): Promise<PrintReadiness> {
   const fonts = new Map<string, Set<string>>();
   for (const element of [document.body, ...document.body.querySelectorAll('*')]) {
     const text = [...element.childNodes]
@@ -101,7 +101,7 @@ export async function printSnapshot(
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), timeout);
   });
-  let ready: Readiness | null = null;
+  let ready: PrintReadiness | null = null;
   try {
     const loaded = page.setContent(html, { waitUntil: 'load' }).then(() => true);
     if (await Promise.race([loaded, late]))

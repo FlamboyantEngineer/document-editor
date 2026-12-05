@@ -78,7 +78,9 @@ describe('selection reveal', () => {
     if (!text) throw new Error('The editor draws its text');
     document.getSelection()?.collapse(text, 2);
     const drawn = new DOMRect(10, 640, 1, 16);
-    Range.prototype.getClientRects = () => [drawn] as unknown as DOMRectList;
+    const rects = [drawn];
+    Range.prototype.getClientRects = () =>
+      Object.assign(rects, { item: (index: number) => rects[index] ?? null });
     expect(caretBox(view)).toBe(drawn);
     view.destroy();
   });
