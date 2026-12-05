@@ -5,7 +5,7 @@
 // Each node is `{ type, attrs?, content?, text?, marks? }`, as in ProseMirror's JSON, with the
 // stored names below. An attribute at its default is left out.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { AttributeSpec, Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../../utils/value-guards.js';
 import type { IdentityAttribute } from '../schema/element-attributes.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
@@ -306,7 +306,7 @@ export const STORED_MARK_TYPES: Readonly<Record<string, StoredTypeMapping>> = Ob
 
 /** What a type's spec says about its stored attributes: its attributes and identity attributes. */
 export interface StoredTypeSpec {
-  readonly attrs?: Readonly<Record<string, unknown>> | undefined;
+  readonly attrs?: Readonly<Record<string, AttributeSpec>> | undefined;
   readonly identityAttributes?: readonly IdentityAttribute[] | undefined;
 }
 

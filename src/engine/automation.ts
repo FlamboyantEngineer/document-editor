@@ -3,7 +3,7 @@
 // whole before it is handed back: an element that is gone, a range whose text is no longer what the
 // caller read, or a locked position refuses it.
 
-import type { Mark, Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import type { AttributeSpec, Mark, Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
 import { kindProblem } from '../model/format/document-format-attrs.js';
 import { isEmbed, readStoredContent, type StoredNode } from '../model/index.js';
@@ -284,7 +284,7 @@ function refusedAttrs(node: ProseMirrorNode, attrs: Readonly<Record<string, unkn
 // Why a value may not be set: its attribute is required, as a figure's width is, and it is left
 // out, or the value is not of the kind the attribute takes (DOCE-SCHEMA-3.14).
 function refusedValue(
-  defined: Readonly<Record<string, unknown>>,
+  defined: Readonly<Record<string, AttributeSpec>>,
   attrs: Readonly<Record<string, unknown>>,
 ) {
   for (const [name, value] of Object.entries(attrs)) {

@@ -2,15 +2,15 @@
 // its type requires it, with no default, as an image's width and height (DOCE-SCHEMA-3.14). A
 // stored node without them cannot be read, and the reader says why (DOCE-FORMAT-1.5).
 
-import type { NodeType } from 'prosemirror-model';
-import { isFunction, isString } from '../../utils/value-guards.js';
+import type { AttributeSpec, NodeType } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { STORED_NODE_TYPES, storedAttrName } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
 
 /** A JSON attribute detached from its source, so serialized files and editor nodes own their data. */
-export const copyAttribute = (value: unknown): unknown =>
+export const copyAttribute = <V>(value: V): V =>
   value !== null && typeof value === 'object' ? cloneJson(value) : value;
 
 const isRecord = (value: unknown): value is Attrs =>
@@ -21,17 +21,17 @@ const isRecord = (value: unknown): value is Attrs =>
  * ProseMirror checks it), or null. ProseMirror checks them only once the whole document is built,
  * where a refusal names no place and no policy can read past it.
  */
-export function kindProblem(attribute: unknown, value: unknown): string | null {
-  const validate: unknown = isRecord(attribute) ? attribute.validate : undefined;
+export function kindProblem<V>(attribute: AttributeSpec | undefined, value: V): string | null {
+  const validate = attribute?.validate;
   if (isString(validate)) {
     const kinds = validate.split('|');
     return kinds.includes(value === null ? 'null' : typeof value)
       ? null
       : `it must be ${kinds.join(' or ')}`;
   }
-  if (!isFunction(validate)) return null;
+  if (!validate) return null;
   try {
-    (validate as (value: unknown) => void)(value);
+    validate(value);
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : 'it is not of its kind';
