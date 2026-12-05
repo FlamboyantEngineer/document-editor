@@ -29,7 +29,7 @@ import {
 } from '../model/index.js';
 import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph-numbering.js';
 import { documentPages } from '../model/pagination/document-pages.js';
-import { isFields, isJsonObject, isNumber, isString } from '../utils/value-guards.js';
+import { isJsonObject, isNumber, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { decorationSpec } from './decoration-parts.js';
 import { engineNumbersKey } from './engine-numbers.js';
