@@ -2,8 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { openSections } from '../../../test/property-sections.js';
 import { expectInstance, expectPresent } from '../../../test/narrowing.js';
+import { openSections } from '../../../test/property-sections.js';
 import {
   LOADED,
   nameField,
