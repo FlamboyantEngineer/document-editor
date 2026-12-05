@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { deferred } from '../../../test/deferred.js';
 import {
   type CommentStoreAdapter,
   type CommentThread,
@@ -24,15 +25,6 @@ function host(threads: CommentThread[] = [thread('t1')]) {
   });
   if (!made.comments) throw new Error('The host should keep comments.');
   return { store: made.comments, identity: made.identity };
-}
-
-// A promise and the way to settle it, for a store answer the test holds back.
-function held<T>() {
-  let resolve: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
 }
 
 function useThreads(store: CommentStoreAdapter, identity: ReturnType<typeof host>['identity']) {
@@ -75,8 +67,8 @@ describe('useCommentThreads', () => {
     'DOCE-COMMENTS-2.15 keeps a previous document’s reply %s out of the new document',
     async (outcome) => {
       const { store, identity } = host();
-      const listing = held<HostResult<CommentThread[]>>();
-      const reply = held<HostResult<CommentThread>>();
+      const listing = deferred<HostResult<CommentThread[]>>();
+      const reply = deferred<HostResult<CommentThread>>();
       const slow: CommentStoreAdapter = {
         ...store,
         list: (id) => (id === 'doc' ? store.list(id) : listing.promise),
@@ -115,7 +107,7 @@ describe('useCommentThreads', () => {
     'DOCE-COMMENTS-2.16 keeps a subscription update when the earlier listing settles with %s',
     async (outcome) => {
       const { store, identity } = host([]);
-      const listing = held<void>();
+      const listing = deferred<void>();
       const slow: CommentStoreAdapter = {
         ...store,
         list: async () => {
@@ -138,7 +130,7 @@ describe('useCommentThreads', () => {
 
   it('DOCE-COMMENTS-2.16 keeps a thread the reader started after a listing was asked for', async () => {
     const { store, identity } = host([]);
-    const listing = held<HostResult<CommentThread[]>>();
+    const listing = deferred<HostResult<CommentThread[]>>();
     const slow: CommentStoreAdapter = {
       ...store,
       list: () => listing.promise,
@@ -153,7 +145,7 @@ describe('useCommentThreads', () => {
 
   it('DOCE-COMMENTS-2.15 DOCE-COMMENTS-2.17 shows a reply being posted, and a failed one with Retry', async () => {
     const { store, identity } = host();
-    let answer = held<HostResult<CommentThread>>();
+    let answer = deferred<HostResult<CommentThread>>();
     const flaky: CommentStoreAdapter = { ...store, reply: () => answer.promise };
     const { result } = renderHook(() => useThreads(flaky, identity));
     await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
@@ -170,7 +162,7 @@ describe('useCommentThreads', () => {
     });
     const [row] = result.current.activity.get('t1') ?? [];
     expect(row).toMatchObject({ kind: 'error', message: 'Offline.' });
-    answer = held();
+    answer = deferred();
     act(() => row?.onRetry?.());
     await act(async () => {
       answer.resolve(await store.reply('doc', { threadId: 't1', text: 'Because' }));

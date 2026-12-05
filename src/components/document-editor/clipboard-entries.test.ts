@@ -36,7 +36,15 @@ function stubClipboard(items: readonly ReturnType<typeof clipboardItem>[] | 'ref
   );
 }
 
-function setClipboard(value: object) {
+// What a test's clipboard does: what the browser's would, for the items the test made.
+interface TestClipboard {
+  read?: () => Promise<readonly ReturnType<typeof clipboardItem>[]>;
+  readText?: () => Promise<string>;
+  write?: (items: ReturnType<typeof clipboardItem>[]) => Promise<void>;
+  writeText?: (text: string) => Promise<void>;
+}
+
+function setClipboard(value: TestClipboard) {
   Object.defineProperty(window.navigator, 'clipboard', {
     configurable: true,
     value,
