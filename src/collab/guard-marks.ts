@@ -1,5 +1,4 @@
 import type { Mark } from 'prosemirror-model';
-import { isString } from '../utils/value-guards.js';
 import {
   canChangeFormatChanges,
   type FormatChangeOptions,
@@ -46,10 +45,11 @@ function hasAuthenticAdditions(
 
 const named = (marks: readonly Mark[], name: string) =>
   marks.find((mark) => mark.type.name === name);
-const sessionOf = (mark: Mark): string | null => {
-  const session: unknown = mark.attrs.dataAiSession;
-  return isString(session) && session !== '' ? session : null;
-};
+// A contributor's session as written: any value a writer stored counts, as the schema does not
+// check it, so a session is compared as stored.
+const hasSession = (mark: Mark): boolean => Boolean(mark.attrs.dataAiSession);
+const sameSession = (a: Mark, b: Mark): boolean =>
+  (a.attrs.dataAiSession || null) === (b.attrs.dataAiSession || null);
 
 // What accepting an insertion may do to its text's contributor: leave it, name the suggester where
 // none is named, or credit generated text (a contributor naming a session) to the writer who
@@ -63,12 +63,9 @@ function mayCredit(before: readonly Mark[], after: readonly Mark[], actor: strin
   if (was?.eq(is)) return true;
   if (!was) {
     const suggester: unknown = inserted.attrs.dataAuthor;
-    return !sessionOf(is) && (!suggester || is.attrs.dataAuthor === suggester);
+    return !hasSession(is) && (!suggester || is.attrs.dataAuthor === suggester);
   }
-  const session = sessionOf(was);
-  return (
-    Boolean(session) && actor !== null && is.attrs.dataAuthor === actor && sessionOf(is) === session
-  );
+  return hasSession(was) && actor !== null && is.attrs.dataAuthor === actor && sameSession(is, was);
 }
 
 /**

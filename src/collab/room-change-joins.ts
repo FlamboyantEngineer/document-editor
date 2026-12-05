@@ -13,18 +13,18 @@ const idOf = (node: Node): string | null => {
 export const isSameElement = (a: Node, b: Node): boolean =>
   a.type === b.type && idOf(a) !== null && idOf(a) === idOf(b);
 
-// The split id of a block suggested as `kind`: null where it names none; undefined for another block.
-function splitOf(node: Node, kind: string): string | null | undefined {
-  if (node.attrs.suggestionSplitKind !== kind) return undefined;
-  const id: unknown = node.attrs.suggestionSplitId;
-  return isString(id) ? id : null;
-}
+// Whether a block is suggested as `kind` of a split. Split ids are compared as stored: the schema
+// does not check them, so any value a writer stored names its split.
+const isSplit = (node: Node, kind: string): boolean => node.attrs.suggestionSplitKind === kind;
+const sameSplit = (a: Node, b: Node): boolean =>
+  a.attrs.suggestionSplitId === b.attrs.suggestionSplitId;
 
 // How many blocks right before a join's copy are, struck by that join, the blocks that stood right
 // after its copy before the change, in their order.
 function takenBefore(order: readonly Node[], at: number, after: readonly Node[]): number {
-  const split = splitOf(requireDefined(order[at], 'order[at]'), 'insertion');
-  const struck = (node: Node | undefined) => node && splitOf(node, 'deletion') === split;
+  const copy = requireDefined(order[at], 'order[at]');
+  const struck = (node: Node | undefined) =>
+    node !== undefined && isSplit(node, 'deletion') && sameSplit(node, copy);
   for (let taken = Math.min(at, after.length); taken > 0; taken -= 1) {
     const run = order.slice(at - taken, at);
     if (
@@ -48,7 +48,7 @@ export function inJoinOrder(gone: readonly Node[], come: readonly Node[]): reado
   const order = [...come];
   for (let at = 0; at < order.length; at += 1) {
     const copy = requireDefined(order[at], 'order[at]');
-    if (splitOf(copy, 'insertion') === undefined) continue;
+    if (!isSplit(copy, 'insertion')) continue;
     const was = gone.findIndex((node) => isSameElement(node, copy));
     const taken = was < 0 ? 0 : takenBefore(order, at, gone.slice(was + 1));
     if (taken > 0) order.splice(at - taken, taken + 1, copy, ...order.slice(at - taken, at));
