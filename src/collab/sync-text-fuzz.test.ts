@@ -105,7 +105,7 @@ function edit(world: World, editor: HeadlessEditor, writer: number): void {
     world.count += 1;
     const token = tokenOf(writer, world.count);
     world.typed.add(token);
-    [...`${token} `].forEach((key, index) => {
+    Array.from(`${token} `).forEach((key, index) => {
       editor.dispatch(editor.state.tr.insertText(key, at + index));
     });
   } else if (roll < 0.7 && word) {

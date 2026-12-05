@@ -29,7 +29,7 @@ describe('text replaced whole while another writer types inside it', () => {
           .insertText('New'),
       );
       const at = textAt(grace.state.doc, 'two');
-      for (const [offset, key] of [...'big '].entries()) {
+      for (const [offset, key] of Array.from('big ').entries()) {
         grace.dispatch(grace.state.tr.insertText(key, at + offset));
         grace.runScheduled();
       }

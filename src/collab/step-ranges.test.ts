@@ -89,7 +89,7 @@ describe('the ranges steps changed', () => {
 
   it('DOCE-COLLAB-4.12 give a run of typing as one range from where it started', () => {
     const tr = new Transform(start());
-    for (const [index, letter] of [...'that '].entries()) {
+    for (const [index, letter] of Array.from('that ').entries()) {
       tr.insert(5 + index, documentSchema.text(letter));
     }
     expect(changedRanges(tr.steps)).toEqual([{ fromA: 5, toA: 5, fromB: 5, toB: 10 }]);

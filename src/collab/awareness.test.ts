@@ -56,7 +56,7 @@ function awarenessRoom() {
   const states = new Map<number, Record<string, unknown>>();
   const listeners = new Set<Listener>();
   const notify = (clientID: number) => {
-    for (const listener of [...listeners]) {
+    for (const listener of Array.from(listeners)) {
       listener({ added: [], updated: [clientID], removed: [] }, 'local');
     }
   };
@@ -80,7 +80,7 @@ function awarenessRoom() {
         },
         leave() {
           states.delete(clientID);
-          for (const listener of [...listeners]) {
+          for (const listener of Array.from(listeners)) {
             listener({ added: [], updated: [], removed: [clientID] }, 'local');
           }
         },
