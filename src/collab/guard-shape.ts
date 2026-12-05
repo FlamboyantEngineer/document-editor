@@ -11,15 +11,14 @@ import { $insertOp, $textOp } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
-import { isFields, isObject, isString } from '../utils/value-guards.js';
+import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
 import { type AnyDelta, isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
 import type { RoomScope } from './room-scope.js';
 
-function hasKnownFormats(format: unknown, schema: Schema): boolean {
+function hasKnownFormats(format: Fields | null | undefined, schema: Schema): boolean {
   if (format === null || format === undefined) return true;
-  if (typeof format !== 'object' || Array.isArray(format)) return false;
   return Object.entries(format).every(([key, attrs]: [string, unknown]) => {
     const name = key.split('--')[0] ?? '';
     const type = schema.marks[name];
@@ -34,9 +33,9 @@ function hasKnownFormats(format: unknown, schema: Schema): boolean {
 }
 
 // Whether a value is a suggested break's record, as `breakOf` reads one.
-function isBreakRecord(value: unknown): boolean {
+function isBreakRecord(value: unknown): value is Fields {
   if (!isFields(value)) return false;
-  const { change, id, author, ...rest } = value as Record<string, unknown>;
+  const { change, id, author, ...rest } = value;
   return (
     (change === 'insert' || change === 'delete') &&
     isString(id) &&
@@ -87,7 +86,7 @@ export function wholeValuesOf(name: string): Readonly<Record<string, unknown>> {
 }
 
 // Whether a stored value is the whole value: unset, the value itself, or null for false.
-const isWhole = (value: unknown, whole: unknown) =>
+const isWhole = <V>(value: V, whole: V) =>
   value === undefined || value === whole || (value === null && whole === false);
 
 function hasPageOnlyAttr(type: Type, name: string): boolean {
@@ -97,7 +96,7 @@ function hasPageOnlyAttr(type: Type, name: string): boolean {
 }
 
 // One key of a record attribute (`values.document.name`, `columns.<id>`), which holds a text.
-const isStoredKey = (name: string | number, value: unknown) =>
+const isStoredKey = (name: string | number, value: unknown): value is string =>
   isString(name) && keyedAttrOf(name) !== null && isString(value);
 
 // The node type a shared type holds: the top node at the root, a marker's by its `#type` (a
@@ -111,12 +110,12 @@ function nodeTypeOf(type: Type, { schema, root }: { schema: Schema; root: Type }
 
 // Whether a list of wrappers (`#in`) names wrapper types with attributes of theirs only, none of
 // them one only the pages set (a list item continued from a page).
-function isKnownWrapperList(value: unknown, schema: Schema): boolean {
+function isKnownWrapperList(value: unknown, schema: Schema): value is readonly Fields[] {
   return (
     Array.isArray(value) &&
-    value.every((wrapper: unknown) => {
-      if (!isObject(wrapper)) return false;
-      const { type, attrs } = wrapper as { type?: unknown; attrs?: unknown };
+    value.every((wrapper) => {
+      if (!isFields(wrapper)) return false;
+      const { type, attrs } = wrapper;
       const node = schema.nodes[String(type)];
       if (!node || !isWrapper(node) || !isObject(attrs)) return false;
       const whole = wholeValuesOf(node.name);
@@ -168,7 +167,7 @@ function hasKnownAttrs(type: Type, node: NodeType, options: ShapeOptions): boole
   let known = true;
   // The root and a table keep a record by key (DOCE-COLLAB-6.9, DOCE-TABLES-1.8).
   const keyed = type === options.root || node.spec.tableRole === 'table';
-  type.forEachAttr((value: unknown, key: string | number) => {
+  type.forEachAttr((value, key: string | number) => {
     // A record held whole is refused where it is kept by key.
     if (keyed && isWholeRecordAttr(key)) known = false;
     else if (
@@ -189,9 +188,7 @@ function hasKnownChildren(type: Type, options: ShapeOptions): boolean {
     if (!hasKnownFormats(op.format, options.schema)) return false;
     if (
       $insertOp.check(op) &&
-      op.insert.some(
-        (child: unknown) => !(child instanceof Type) || !hasKnownContent(child, options),
-      )
+      op.insert.some((child) => !(child instanceof Type) || !hasKnownContent(child, options))
     )
       return false;
   }
@@ -210,14 +207,14 @@ function hasKnownContent(type: Type, options: ShapeOptions): boolean {
 function hasKnownMetadata(scope: RoomScope): boolean {
   if (scope.meta.length !== 0 || scope.comments.length !== 0) return false;
   let known = true;
-  scope.meta.forEachAttr((_value: unknown, key: string | number) => {
+  scope.meta.forEachAttr((_value, key: string | number) => {
     if (key !== 'formatVersion' && key !== 'template') known = false;
   });
   if (!known) return false;
   const template: unknown = scope.meta.getAttr('template');
   if (template === null || template === undefined) return true;
-  if (typeof template !== 'object' || Array.isArray(template)) return false;
-  const pin = template as Record<string, unknown>;
+  if (!isFields(template)) return false;
+  const pin = template;
   return (
     isString(pin.id) &&
     isString(pin.revision) &&
