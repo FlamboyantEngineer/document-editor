@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type { DocumentFile, StoredNode } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
+import { isString } from '../utils/value-guards.js';
 import { mergeDocuments } from './merge.js';
 import { canKeepBoth, resolveMergeConflict } from './merge-conflicts.js';
 
@@ -54,6 +55,12 @@ const second = (text: StoredNode, ...children: StoredNode[]) =>
   quote('q0000002', text, ...children);
 
 const third = (...children: StoredNode[]) => quote('q0000003', THREE, ...children);
+
+// The quotes of a cycle that a merge breaks in two steps: the third holds the text it is given.
+const firstQuote = (...children: StoredNode[]) => quote('q0000001', ONE, ...children);
+const secondQuote = (...children: StoredNode[]) => quote('q0000002', TWO, ...children);
+const thirdQuote = (text: StoredNode, ...children: StoredNode[]) =>
+  quote('q0000003', text, ...children);
 
 describe('mergeDocuments', () => {
   it('DOCE-SESSION-4.1 takes each side’s changes to different blocks without a conflict', () => {
@@ -239,17 +246,13 @@ describe('mergeDocuments', () => {
   });
 
   it('DOCE-SESSION-4.1 checks the new placement when breaking one cycle reveals another', () => {
-    const first = (...children: StoredNode[]) => quote('q0000001', ONE, ...children);
-    const second = (...children: StoredNode[]) => quote('q0000002', TWO, ...children);
-    const third = (text: StoredNode, ...children: StoredNode[]) =>
-      quote('q0000003', text, ...children);
     const changedThree = paragraph('a0000003', 'Three, theirs');
-    const base = file(first(), third(THREE, second()));
-    const mine = file(third(THREE, second(first())));
-    const theirs = file(first(second(), third(changedThree)));
+    const base = file(firstQuote(), thirdQuote(THREE, secondQuote()));
+    const mine = file(thirdQuote(THREE, secondQuote(firstQuote())));
+    const theirs = file(firstQuote(secondQuote(), thirdQuote(changedThree)));
 
     expect(mergeDocuments({ base, mine, theirs })).toEqual({
-      content: file(third(changedThree, second(first()))),
+      content: file(thirdQuote(changedThree, secondQuote(firstQuote()))),
       conflicts: [],
     });
   });
@@ -310,7 +313,7 @@ describe('mergeDocuments', () => {
         key,
         from,
       ) {
-        if (typeof key === 'string' && key.startsWith('merge-')) scans += this.length;
+        if (isString(key) && key.startsWith('merge-')) scans += this.length;
         return indexOf.call(this, key, from);
       });
       const merged = (() => {

@@ -1,5 +1,5 @@
 import { getEventListeners } from 'node:events';
-import type { Type } from '@y/y';
+import { Type } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -18,6 +18,7 @@ import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.
 import { createMemoryHost, type MemoryHostOptions } from '../host/memory-host.js';
 import type { CollaborationAdapter } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
+import { isFields } from '../utils/value-guards.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
 import { createDocumentVersions } from './versions.js';
 const DOCUMENT: DocumentFile = {
@@ -88,7 +89,11 @@ function mount(session: DocumentSession) {
   views.push(view);
   return view;
 }
-const below = (type: Type, index: number) => type.get(index) as Type;
+function below(type: Type, index: number): Type {
+  const child: unknown = type.get(index);
+  if (child instanceof Type) return child;
+  throw new Error(`No shared type at ${String(index)}.`);
+}
 
 // Writes a block of a type no schema here has into the room through a person's connection, as a
 // reader on a newer schema would.
@@ -524,10 +529,8 @@ describe('createDocumentSession in room mode', () => {
     const seen: [unknown, boolean][] = [];
     graceDoc.on('afterTransaction', () => {
       const text = readContent(documentSchema, scope.content)?.textContent ?? '';
-      seen.push([
-        (scope.meta.getAttr('template') as { id?: string } | undefined)?.id,
-        text.includes('New cover'),
-      ]);
+      const pin: unknown = scope.meta.getAttr('template');
+      seen.push([isFields(pin) ? pin.id : undefined, text.includes('New cover')]);
     });
     expect(await ada.setTemplate({ id: 'memo', revision: null })).toBe(true);
     await vi.waitFor(() => expect(seen.at(-1)).toEqual(['memo', true]));
