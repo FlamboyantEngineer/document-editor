@@ -126,7 +126,7 @@ function sharedOutChange(
   change: CellChange,
 ): AnyDelta[] {
   const nodes = cells.map((shared) =>
-    deltaToNode(schema, shared.toDelta({ deep: true }) as unknown as AnyDelta, {
+    deltaToNode(schema, shared.toDelta({ deep: true }), {
       shared: () => shared,
     }),
   );

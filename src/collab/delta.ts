@@ -29,7 +29,6 @@ export const CONTENT_TYPE = 'content';
 
 type Builder = DeltaBuilderAny;
 type Format = Record<string, unknown>;
-type AttrOp = { key: string; value?: unknown };
 
 // A mark type that excludes itself appears once on a run, so its name is its key. One that does not
 // (comment highlights, suggestions) may appear several times with other attributes, so its key adds
@@ -195,7 +194,7 @@ export function contentToDelta(content: Fragment): AnyDelta {
 /** The attributes a delta sets. */
 export function deltaAttrs(value: AnyDelta): Format {
   const attrs: Format = {};
-  for (const op of value.attrs as Iterable<AttrOp>) {
+  for (const op of value.attrs) {
     if ($setAttrOp.check(op)) attrs[op.key] = op.value;
   }
   return attrs;
@@ -335,7 +334,7 @@ export function writeContent(type: Type, node: Node): void {
 /** The document a shared type holds, built by `schema`; `null` while it is empty. */
 export function readContent(schema: Schema, type: Type): Node | null {
   if (type.length === 0) return null;
-  const value = type.toDelta({ deep: true }) as unknown as AnyDelta;
+  const value: AnyDelta = type.toDelta({ deep: true });
   const top = schema.topNodeType;
   const content = contentOf(schema, value, {
     reading: { shared: () => type },

@@ -20,7 +20,6 @@ import { IN_KEY, isWrapper, MARKER, TYPE_KEY, type Wrapper } from './room-layout
 
 type Builder = DeltaBuilderAny;
 type Format = Record<string, unknown>;
-type AttrOp = { key: string; value?: unknown };
 
 /** One unit of a shared type: an item and the unit's offset in it. */
 interface SharedUnit {
@@ -111,7 +110,7 @@ type TextPiece = Extract<Piece, { inline: Node[] }>;
 
 function attrsOf(value: AnyDelta): Format {
   const attrs: Format = {};
-  for (const op of value.attrs as Iterable<AttrOp>) {
+  for (const op of value.attrs) {
     if ($setAttrOp.check(op)) attrs[op.key] = op.value;
   }
   return attrs;

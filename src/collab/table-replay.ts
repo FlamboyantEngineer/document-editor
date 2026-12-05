@@ -137,7 +137,7 @@ export function tablePosition(doc: Node, id: string): number | null {
 
 /** A table as the room reads it from its shared type. */
 export function readTable(schema: Schema, shared: Type): Node {
-  const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
+  const value = shared.toDelta({ deep: true });
   return deltaToNode(schema, value, { shared: () => shared });
 }
 
