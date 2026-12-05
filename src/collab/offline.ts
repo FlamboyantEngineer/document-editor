@@ -53,7 +53,7 @@ function hasPending(doc: Doc): boolean {
  * hand them to the connection (`unconfirmedUpdates`) so it sends them again, one by one. Returns false when the
  * state could not be integrated whole.
  */
-export function restoreRoomDraft(doc: Doc, draft: RoomDraft, origin?: unknown): boolean {
+export function restoreRoomDraft(doc: Doc, draft: RoomDraft, origin?: undefined): boolean {
   const updates = [draft.state, ...draft.unconfirmed].filter(
     (update) => update.length > 0,
   ) as Uint8Array<ArrayBuffer>[];

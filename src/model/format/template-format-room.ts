@@ -27,7 +27,8 @@ import {
 // The lines of paragraph text a page's room down must hold.
 const LEAST_LINES = 3;
 
-const pixels = (length: unknown) => Number.parseFloat(lengthToCssPx(length) ?? '0') || 0;
+const pixels = (length: string | null | undefined) =>
+  Number.parseFloat(lengthToCssPx(length) ?? '0') || 0;
 
 // The least room a header or footer takes: none when it holds nothing.
 function regionRoom(

@@ -8,7 +8,7 @@ export function normalizeCaptionText(value: unknown): string {
     .trim();
 }
 
-export function normalizeCaptionContinuedSuffix(value: unknown): string {
+export function normalizeCaptionContinuedSuffix(value: string): string {
   const text = normalizeCaptionText(value).replace(/^-\s*/, '').trim();
   return text ? ` ${text}` : '';
 }

@@ -49,7 +49,7 @@ const DEFAULT_PARAGRAPH_SIZE = 12;
  * The paragraph's size in pixels: a relative size against the default paragraph size, once. The
  * page content takes this size, so every other style's relative size resolves against it.
  */
-function paragraphSize(size: unknown): string | null {
+function paragraphSize(size: string | number | null | undefined): string | null {
   const length = cssSize(size);
   // A `rem` size is already in pixels.
   const match = length ? /^(\d+(?:\.\d+)?)(em|%)$/.exec(length) : null;

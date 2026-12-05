@@ -26,28 +26,30 @@ function rootResolved(value: string): string {
 }
 
 /** A length with its unit as a CSS value, `rem` in pixels, or null. */
-export const cssLength = (value: unknown): string | null =>
+export const cssLength = (value: string | number | null | undefined): string | null =>
   isTemplateLength(value) ? rootResolved(String(value)) : null;
 
 /** A font size as a CSS value, a percentage of the size around it included, or null. */
-export const cssSize = (value: unknown): string | null =>
+export const cssSize = (value: string | number | null | undefined): string | null =>
   isTemplateSize(value) ? rootResolved(String(value)) : null;
 
 /** A template color as a CSS value, or null. */
-export const cssColor = (value: unknown): string | null =>
+export const cssColor = (value: string | number | null | undefined): string | null =>
   isTemplateColor(value) ? String(value) : null;
 
 /** A font weight as a CSS value, or null. */
-export const cssWeight = (value: unknown): string | null =>
+export const cssWeight = (value: string | number | null | undefined): string | null =>
   isTemplateWeight(value) ? String(value) : null;
 
 /** A line height as a CSS value, or null. */
-export const cssLineHeight = (value: unknown): string | null =>
+export const cssLineHeight = (value: string | number | null | undefined): string | null =>
   isTemplateLineHeight(value) ? String(value) : null;
 
 /** One of the keywords a setting takes as a CSS value, or null. */
-export const cssKeyword = (value: unknown, keywords: readonly string[]): string | null =>
-  keywords.find((keyword) => keyword === value) ?? null;
+export const cssKeyword = (
+  value: string | number | null | undefined,
+  keywords: readonly string[],
+): string | null => keywords.find((keyword) => keyword === value) ?? null;
 
 /** How a text style may align its text. */
 export const TEXT_ALIGNMENTS: readonly string[] = ['left', 'center', 'right', 'justify'];
