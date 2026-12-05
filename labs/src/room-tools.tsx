@@ -4,7 +4,7 @@
 // id (DOCE-COLLAB-7.5), the guard's self-check made to fail once (DOCE-COLLAB-7.3), and a block the
 // editors' schema cannot read, written by a service on the server (DOCE-COLLAB-4.7).
 
-import { ContentType, type Doc, type Type } from '@y/y';
+import { ContentType, type Doc, Type } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
@@ -87,7 +87,12 @@ const emptyCell: Change = (state, writer) => {
   const tr = state.tr.delete(...range);
   return tr.insert(tr.mapping.map(writer === 'ada' ? block[0] : block[1]), moved);
 };
-const below = (type: Type, index: number) => type.get(index) as Type;
+const below = (type: Type, index: number) => {
+  const child: unknown = type.get(index);
+  if (!(child instanceof Type))
+    throw new TypeError(`The room holds no element at ${String(index)}`);
+  return child;
+};
 
 // The room's body: the document, its first section, then the section's body.
 function bodyOf(doc: Doc): Type {

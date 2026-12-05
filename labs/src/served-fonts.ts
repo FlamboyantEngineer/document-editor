@@ -26,29 +26,29 @@ const faces = (prefix: string) =>
     })),
   );
 
-type Families = Readonly<Record<string, ReturnType<typeof faces>>>;
+type Families = ReadonlyMap<string, ReturnType<typeof faces>>;
 
-const FAMILIES: Families = {
-  arial: faces('arimo'),
-  'courier new': faces('cousine'),
-  'times new roman': faces('tinos'),
-  georgia: faces('tinos'),
-  'lab geist': faces('geist'),
-  'lab geist mono': faces('geist-mono'),
-};
+const FAMILIES: Families = new Map([
+  ['arial', faces('arimo')],
+  ['courier new', faces('cousine')],
+  ['times new roman', faces('tinos')],
+  ['georgia', faces('tinos')],
+  ['lab geist', faces('geist')],
+  ['lab geist mono', faces('geist-mono')],
+]);
 
 // Other files under the same families: Cousine for every family, so a host that swaps its fonts,
 // or a second surface that draws other files under a family, is told apart (DOCE-PAGINATION-12.7,
 // DOCE-PAGINATION-12.8).
-const COUSINE_FAMILIES: Families = Object.fromEntries(
-  Object.keys(FAMILIES).map((family) => [family, faces('cousine')]),
+const COUSINE_FAMILIES: Families = new Map(
+  [...FAMILIES.keys()].map((family) => [family, faces('cousine')]),
 );
 
-const GENERICS: Readonly<Record<string, string>> = {
-  monospace: 'Courier New',
-  'sans-serif': 'Arial',
-  serif: 'Times New Roman',
-};
+const GENERICS = new Map([
+  ['monospace', 'Courier New'],
+  ['sans-serif', 'Arial'],
+  ['serif', 'Times New Roman'],
+]);
 
 const kept = new Map<string, Promise<ArrayBuffer>>();
 
@@ -73,9 +73,9 @@ const key = (family: string) =>
     .toLowerCase();
 
 async function filesOf(families: readonly string[], served: Families): Promise<FontFaceFile[]> {
-  const named = families.map((family) => GENERICS[key(family)] ?? family);
+  const named = families.map((family) => GENERICS.get(key(family)) ?? family);
   const listed = [...new Set(named)].flatMap((family) =>
-    (served[key(family)] ?? []).map((face) => ({ ...face, family })),
+    (served.get(key(family)) ?? []).map((face) => ({ ...face, family })),
   );
   return Promise.all(
     listed.map(async ({ file, ...face }) => ({ ...face, bytes: await bytesOf(file) })),
@@ -113,7 +113,7 @@ function labFonts(served: Families, { delay = 0, failing = 0 } = {}): FontsAdapt
         }
         const files = await filesOf(families, served);
         if (delay) await later();
-        return { ok: true, value: { faces: files, generics: GENERICS } };
+        return { ok: true, value: { faces: files, generics: Object.fromEntries(GENERICS) } };
       } finally {
         LAB_FONT_REQUESTS.answered += 1;
       }

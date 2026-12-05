@@ -17,7 +17,11 @@ function random(seed: number) {
   return {
     next,
     int: (min: number, max: number) => min + Math.floor(next() * (max - min + 1)),
-    pick: <T>(values: readonly T[]): T => values[Math.floor(next() * values.length)] as T,
+    pick: <T>(values: readonly T[]): T => {
+      const value = values[Math.floor(next() * values.length)];
+      if (value === undefined) throw new RangeError('Nothing to pick from an empty list');
+      return value;
+    },
   };
 }
 
@@ -84,11 +88,10 @@ function list(rng: Random, depth = 0, items = rng.int(2, 6)): StoredNode {
   };
 }
 
-const cell = (
-  type: 'tableCell' | 'tableHeader',
-  value: string,
-  attrs?: Record<string, unknown>,
-): StoredNode => {
+// A type, not an interface, so that it fits the stored node's open attributes.
+type CellAttrs = { rowspan?: number; colspan?: number; colwidth?: number[] };
+
+const cell = (type: 'tableCell' | 'tableHeader', value: string, attrs?: CellAttrs): StoredNode => {
   const node: StoredNode = { type };
   if (attrs) node.attrs = attrs;
   node.content = [{ type: 'paragraph', content: value ? [text(value)] : [] }];

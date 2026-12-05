@@ -44,7 +44,8 @@ export interface ReservedLine {
 
 declare global {
   interface Window {
-    fontWidths: Promise<FontWidthsResult>;
+    /** What the lab measured, once it has. */
+    fontWidths?: FontWidthsResult;
     /** The fingerprint of the equations MathJax lays out (DOCE-LABS-7.5). */
     mathLayouts: Promise<string>;
   }
@@ -212,9 +213,10 @@ function show(result: FontWidthsResult) {
 
 // The equations of test/math-layouts.ts laid out by MathJax, as Node lays them out (DOCE-LABS-7.5).
 window.mathLayouts = fingerprintLayouts(createMathJaxLayouter());
-window.fontWidths = measure();
 try {
-  show(await window.fontWidths);
-} catch (error: unknown) {
+  const widths = await measure();
+  window.fontWidths = widths;
+  show(widths);
+} catch (error) {
   mount('#fw-status').textContent = error instanceof Error ? error.message : String(error);
 }

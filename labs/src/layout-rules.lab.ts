@@ -22,6 +22,7 @@ import {
   type SizeInput,
   type StoredNode,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { applyTemplate } from './lab-document.js';
 import { showOnPages, templateOfWidth } from './lab-pages.js';
 import { sampleId } from './sample-ids.js';
@@ -146,13 +147,15 @@ const logSpec: NodeSpec = {
   toDOM: (node) => [
     'div',
     { class: 'lab-log' },
-    [
-      'ol',
-      { start: String(node.attrs.first) },
-      ...(node.attrs.entries as string[]).map((entry) => ['li', entry]),
-    ],
+    ['ol', { start: String(node.attrs.first) }, ...entriesOf(node).map((entry) => ['li', entry])],
   ],
 };
+
+// The log's entries, as its attribute holds them.
+function entriesOf(node: Node): string[] {
+  const entries: unknown = node.attrs.entries;
+  return Array.isArray(entries) && entries.every(isString) ? entries : [];
+}
 
 const logExtension: RichTextExtension = {
   name: 'lab-log',
@@ -167,7 +170,7 @@ const LOG_FOOT = 12;
 // The log's box, worked out from its entries before it is drawn: each entry wrapped in the served
 // fonts at the width beside the numbers, and the space below the list. A sized block moves whole.
 function sizeLog({ node, width, text }: SizeInput): RuleSize {
-  const entries = node.attrs.entries as string[];
+  const entries = entriesOf(node);
   const height = entries.reduce(
     (sum, entry) => sum + text.lines(entry, { width: width - LOG_INDENT }).height,
     0,
