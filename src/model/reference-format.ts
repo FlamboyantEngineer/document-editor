@@ -6,7 +6,7 @@
 // inside that document, which refines its format key to `<type>-<kind>`. A host adds its own external
 // types through the schema options.
 
-import { isBoolean, isMissing, isString } from '../utils/value-guards.js';
+import { type Fields, isBoolean, isFields, isMissing, isString } from '../utils/value-guards.js';
 import { textOf as toText } from './stored-text.js';
 
 /** The kinds of target a reference can point at. */
@@ -65,8 +65,8 @@ export interface ReferenceBaseline {
 
 /** A revision tuple, or null when it has no major part. */
 export function normalizeStructuredRevision(raw: unknown): StructuredRevision | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const source = raw as Record<string, unknown>;
+  if (!isFields(raw)) return null;
+  const source = raw;
   const major = toText(source.majorRevision).trim();
   if (!major) return null;
   const minor = source.minorRevision;
@@ -84,15 +84,15 @@ export function referenceFormatKeys(externalTypes: readonly string[] = []): stri
   return [...internal, ...external];
 }
 
-function hasStringKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasStringKeys(value: Fields, keys: readonly string[]): boolean {
   return keys.every((key) => isString(value[key]));
 }
 
-function isTargetBaseline(value: unknown): boolean {
-  if (!value || typeof value !== 'object') return false;
-  const target = value as Record<string, unknown>;
+function isTargetBaseline(value: unknown): value is ReferenceTargetBaseline {
   return (
-    hasStringKeys(target, ['id', 'kind', 'numbering', 'title', 'label']) && isBoolean(target.stable)
+    isFields(value) &&
+    hasStringKeys(value, ['id', 'kind', 'numbering', 'title', 'label']) &&
+    isBoolean(value.stable)
   );
 }
 
@@ -104,17 +104,18 @@ export function readReferenceBaseline(value: unknown): ReferenceBaseline | null 
   } catch {
     return null;
   }
-  if (!data || typeof data !== 'object') return null;
-  const record = data as Record<string, unknown>;
+  if (!isFields(data)) return null;
+  const record = data;
   if (record.version !== 1 || !isString(record.documentId)) return null;
   if (!hasStringKeys(record, ['numbering', 'title', 'revisionLabel', 'defaultLabel'])) return null;
   const optionalText = ['revisionId', 'revisionRootId', 'bibliographyLabel'];
   if (optionalText.some((key) => record[key] !== undefined && !isString(record[key]))) return null;
-  if (!isMissing(record.target) && !isTargetBaseline(record.target)) return null;
+  const { target } = record;
+  if (!isMissing(target) && !isTargetBaseline(target)) return null;
   return {
     ...(record as unknown as ReferenceBaseline),
     revision: normalizeStructuredRevision(record.revision),
-    target: (record.target as ReferenceTargetBaseline | undefined) ?? null,
+    target: isTargetBaseline(target) ? target : null,
   };
 }
 

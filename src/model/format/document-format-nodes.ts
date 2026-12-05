@@ -26,7 +26,7 @@ import {
   unreadableMessage,
 } from './document-format-attrs.js';
 import { formatError, type Located, report } from './document-format-read-context.js';
-import { readFormatRecords } from './format-records.js';
+import { isStoredTyped, readFormatRecords, type StoredTyped } from './format-records.js';
 import { holderAttrsOf } from './stored-holder-suggestion.js';
 
 type Attrs = Record<string, unknown>;
@@ -57,12 +57,15 @@ interface ReadTarget {
   mappings: Readonly<Record<string, StoredTypeMapping>>;
 }
 
-function readAttrs(stored: unknown, target: ReadTarget, at: Located): Attrs {
+// A stored node's or mark's attributes; none, reported, where they are not a record.
+function attrsIn({ attrs }: Attrs, at: Located): Attrs | undefined {
+  if (attrs === undefined || isRecord(attrs)) return attrs;
+  report(at, 'attrs must be an object');
+  return undefined;
+}
+
+function readAttrs(stored: Attrs | undefined, target: ReadTarget, at: Located): Attrs {
   if (stored === undefined) return {};
-  if (!isRecord(stored)) {
-    report(at, 'attrs must be an object');
-    return {};
-  }
   const { type } = target;
   const mapping = target.mappings[type.name];
   const attrs: Attrs = {};
@@ -87,9 +90,10 @@ export const isRead = (node: Read): node is ProseMirrorNode => node !== null;
 
 type ContentLocation = Located & { firstIndex?: number };
 
-function readMark(stored: unknown, at: Located): Mark | null {
+// A stored mark; null, reported, for a value that is not a record naming its type.
+function readMark(stored: StoredTyped | null, at: Located): Mark | null {
   const { schema } = at.context;
-  if (!isRecord(stored) || !isString(stored.type)) {
+  if (!stored) {
     report(at, 'a mark must have a type');
     return null;
   }
@@ -98,7 +102,7 @@ function readMark(stored: unknown, at: Located): Mark | null {
     report(at, `unknown mark ${stored.type}`);
     return null;
   }
-  const attrs = readAttrs(stored.attrs, { type, mappings: STORED_MARK_TYPES }, at);
+  const attrs = readAttrs(attrsIn(stored, at), { type, mappings: STORED_MARK_TYPES }, at);
   try {
     return type.create(attrs);
   } catch {
@@ -123,7 +127,7 @@ function readMarks(stored: Attrs, at: Located): Mark[] {
   const paths = new Map<Mark, string>();
   (Array.isArray(stored.marks) ? stored.marks : []).forEach((each, index) => {
     const path = `${at.path}.marks[${String(index)}]`;
-    const mark = readMark(each, { ...at, path });
+    const mark = readMark(isStoredTyped(each) ? each : null, { ...at, path });
     if (mark) paths.set(mark, path);
   });
   const kept: Mark[] = [];
@@ -146,25 +150,34 @@ function readText(stored: Attrs, at: Located): ProseMirrorNode | null {
   return at.context.schema.text(stored.text, readMarks(stored, at));
 }
 
-function childArray(stored: unknown, at: Located): unknown[] {
-  if (stored === undefined) return [];
-  if (!Array.isArray(stored)) {
+/** A stored child: a record naming its type, or null for any other value. */
+type StoredChild = StoredTyped | null;
+
+/** A record's stored children; none, reported at `at`, where its content is not a list. */
+export function childrenIn({ content }: Attrs, at: Located): StoredChild[] {
+  if (content === undefined) return [];
+  if (!Array.isArray(content)) {
     report(at, 'content must be an array');
     return [];
   }
-  return stored;
+  const children: readonly unknown[] = content;
+  return children.map((child) => (isStoredTyped(child) ? child : null));
 }
 
 // Each stored child read in place, null where it could not be, so a later problem names its index.
-export function readContent(stored: unknown, at: ContentLocation, inline: boolean): Read[] {
+export function readContent(
+  children: readonly StoredChild[],
+  at: ContentLocation,
+  inline: boolean,
+): Read[] {
   const { context, path, firstIndex = 0 } = at;
-  return childArray(stored, at).map((node, index) =>
+  return children.map((node, index) =>
     readNode(node, { context, path: `${path}[${String(index + firstIndex)}]` }, inline),
   );
 }
 
-function nodeType(stored: Attrs, schema: Schema) {
-  const name = SCHEMA_NODE_NAMES.get(stored.type as string) ?? (stored.type as string);
+function nodeType(stored: StoredTyped, schema: Schema) {
+  const name = SCHEMA_NODE_NAMES.get(stored.type) ?? stored.type;
   const type = schema.nodes[name];
   const internal = PAGE_TYPES.has(name) || KEPT_TYPES.has(name);
   return !type || internal ? null : type;
@@ -231,8 +244,9 @@ interface Unreadable {
 }
 
 /** Math is stored by its plain-text source, without editor children. */
-function mathSourceProblem(stored: Attrs, source: unknown): string | null {
+function mathSourceProblem(stored: Attrs): string | null {
   if (stored.attrs !== undefined && !isRecord(stored.attrs)) return 'attrs must be an object';
+  const source = stored.attrs?.source;
   if (source !== undefined && !isString(source)) return 'math source must be text';
   if (stored.content !== undefined && (!Array.isArray(stored.content) || stored.content.length)) {
     return 'stored math cannot hold child content';
@@ -242,7 +256,7 @@ function mathSourceProblem(stored: Attrs, source: unknown): string | null {
 
 function readMath(stored: Attrs, type: NodeType, at: Located): ProseMirrorNode | null {
   const { source, ...rest } = isRecord(stored.attrs) ? stored.attrs : {};
-  const problem = mathSourceProblem(stored, source);
+  const problem = mathSourceProblem(stored);
   if (problem) {
     if (at.context.policy === 'keep') return null;
     report(at, problem);
@@ -254,10 +268,11 @@ function readMath(stored: Attrs, type: NodeType, at: Located): ProseMirrorNode |
 }
 
 function readFootnote(stored: Attrs, type: NodeType, at: Located): ProseMirrorNode | null {
-  const read = readAttrs(stored.attrs, { type, mappings: STORED_NODE_TYPES }, at);
+  const read = readAttrs(attrsIn(stored, at), { type, mappings: STORED_NODE_TYPES }, at);
   const attrs = { ...read, footnoteId: at.context.footnoteIds.take(read.footnoteId) };
   // A footnote's text is inline content, so a node it does not know is kept inline, in the text.
-  const content = readContent(stored.content, { ...at, path: `${at.path}.content` }, true);
+  const contentAt = { ...at, path: `${at.path}.content` };
+  const content = readContent(childrenIn(stored, contentAt), contentAt, true);
   const entry = at.context.schema.nodes.footnote_entry;
   const note = entry ? createNode(entry, { footnoteId: attrs.footnoteId }, { content, at }) : null;
   const marker = createNode(type, attrs, { content: [], at });
@@ -268,8 +283,8 @@ function readFootnote(stored: Attrs, type: NodeType, at: Located): ProseMirrorNo
   return marker;
 }
 
-function readNode(stored: unknown, at: Located, inline: boolean): ProseMirrorNode | null {
-  if (!isRecord(stored) || !isString(stored.type)) {
+function readNode(stored: StoredChild, at: Located, inline: boolean): ProseMirrorNode | null {
+  if (!stored) {
     report(at, 'a node must have a type');
     return null;
   }
@@ -288,15 +303,15 @@ function readNode(stored: unknown, at: Located, inline: boolean): ProseMirrorNod
 function readCaption(
   stored: Attrs,
   { type, at }: { type: NodeType; at: Located },
-): { caption: ProseMirrorNode | null; rest: unknown[]; firstIndex: number } {
-  const children = childArray(stored.content, { ...at, path: `${at.path}.content` });
+): { caption: ProseMirrorNode | null; rest: StoredChild[]; firstIndex: number } {
+  const children = childrenIn(stored, { ...at, path: `${at.path}.content` });
   const first = children[0];
-  const has = isRecord(first) && first.type === 'caption';
+  const has = first?.type === 'caption';
   const location = { ...at, path: `${at.path}.content[0]` };
-  const attrs = has ? readAttrs(first.attrs, { type, mappings: STORED_NODE_TYPES }, location) : {};
-  const content = has
-    ? readContent(first.content, { ...at, path: `${location.path}.content` }, true)
-    : [];
+  const mappings = STORED_NODE_TYPES;
+  const attrs = has ? readAttrs(attrsIn(first, location), { type, mappings }, location) : {};
+  const contentAt = { ...at, path: `${location.path}.content` };
+  const content = has ? readContent(childrenIn(first, contentAt), contentAt, true) : [];
   const caption = createNode(type, attrs, { content, at: location });
   const marks = has ? readMarks(first, location) : [];
   return {
@@ -323,9 +338,9 @@ function readCaptioned(stored: Attrs, type: NodeType, at: Located): ProseMirrorN
   if (!captionType || holder === undefined) return null;
   const { caption, rest, firstIndex } = readCaption(stored, { type: captionType, at });
   // A table or a code block suggested whole keeps the suggestion on its holder.
-  const { holder: whole, object: own } = holder
-    ? holderAttrsOf(stored.attrs)
-    : { holder: {}, object: stored.attrs };
+  const storedAttrs = attrsIn(stored, at);
+  const { holder: whole, object: own } =
+    holder && storedAttrs ? holderAttrsOf(storedAttrs) : { holder: {}, object: storedAttrs };
   const attrs = readAttrs(own, { type, mappings: STORED_NODE_TYPES }, at);
   if (!caption) return null;
   const bodyAt = { ...at, firstIndex };
@@ -347,8 +362,8 @@ function readKnownNode(stored: Attrs, type: NodeType, at: Located): ProseMirrorN
   }
   if (type.name === 'footnote_reference') return readFootnote(stored, type, at);
   if (Object.hasOwn(CAPTIONED, type.name)) return readCaptioned(stored, type, at);
-  const attrs = readAttrs(stored.attrs, { type, mappings: STORED_NODE_TYPES }, at);
+  const attrs = readAttrs(attrsIn(stored, at), { type, mappings: STORED_NODE_TYPES }, at);
   const contentAt = { ...at, path: `${at.path}.content` };
-  const content = readContent(stored.content, contentAt, type.inlineContent);
+  const content = readContent(childrenIn(stored, contentAt), contentAt, type.inlineContent);
   return createNode(type, attrs, { content, at });
 }

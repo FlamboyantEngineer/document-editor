@@ -2,7 +2,7 @@
 // alignment, height and colours, on top of the table nodes of `prosemirror-tables`.
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
-import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+import type { AttributeSpec, Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
 import { isNumber } from '../../utils/value-guards.js';
 import { proportionColumns } from '../layout/column-widths.js';
@@ -134,7 +134,7 @@ const table: NodeSpec = {
 };
 
 /** A colour from a stored attribute, without the characters that would end a style. */
-function safeColor(value: unknown): string {
+function safeColor<V>(value: V): string {
   return String(value).replaceAll(/[;"<>]/g, '');
 }
 
@@ -143,8 +143,8 @@ function safeColor(value: unknown): string {
 const TEXT_ALIGNMENTS = ['left', 'center', 'right', 'justify'];
 const VERTICAL_ALIGNMENTS = ['top', 'middle', 'bottom'];
 
-const textAlignOf = (value: unknown) => TEXT_ALIGNMENTS.find((each) => each === value) ?? 'left';
-const verticalAlignOf = (value: unknown) =>
+const textAlignOf = <V>(value: V) => TEXT_ALIGNMENTS.find((each) => each === value) ?? 'left';
+const verticalAlignOf = <V>(value: V) =>
   VERTICAL_ALIGNMENTS.find((each) => each === value) ?? 'middle';
 
 /** The most rows or columns a cell spans: the most columns HTML lets a cell span. */
@@ -159,11 +159,11 @@ function readSpan(dom: HTMLElement, name: 'colspan' | 'rowspan'): number {
 // Refuses a span a table cannot hold. A table's column group and its cell map take an entry for
 // each row and column a cell spans, so a stored or synced span without a limit would hang the
 // editor of everyone who opens the document.
-function checkSpan(value: unknown): void {
+const checkSpan: Exclude<AttributeSpec['validate'], string | undefined> = (value) => {
   if (!isNumber(value) || !Number.isInteger(value) || value < 1 || value > MAX_SPAN) {
     throw new RangeError(`a cell spans 1 to ${String(MAX_SPAN)} rows or columns`);
   }
-}
+};
 
 function readColumnWidths(dom: HTMLElement): number[] | null {
   const value = dom.getAttribute('data-colwidth');

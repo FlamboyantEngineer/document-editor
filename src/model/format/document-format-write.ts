@@ -3,7 +3,7 @@
 // cited, with its text, and the editor keeps its text in the page's footnote area.
 
 import type { Fragment, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { isFields, isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { ownDirection, ownLanguage, storedValues } from '../document-values.js';
 import { FRAGMENT_RULES, type FragmentRules, joinFragments } from '../pagination/fragments.js';
@@ -22,7 +22,7 @@ import {
   type StoredTypeSpec,
 } from './document-format.js';
 import { copyAttribute } from './document-format-attrs.js';
-import { convertBlockRecord, writeChangedTypes, writeRecordedMarks } from './format-records.js';
+import { convertBlockRecord, writeMarkRecords } from './format-records.js';
 import { withHolderSuggestion } from './stored-holder-suggestion.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
 
@@ -72,8 +72,7 @@ function writeAttrs(
 function writeMark(mark: Mark): StoredMark {
   const mapping = STORED_MARK_TYPES[mark.type.name];
   const attrs = writeAttrs(mark.attrs, mark.type.spec, mapping);
-  if (attrs?.before) attrs.before = writeRecordedMarks(attrs.before, mark.type.schema, writeMark);
-  if (attrs?.changed) attrs.changed = writeChangedTypes(attrs.changed);
+  if (attrs) writeMarkRecords(attrs, mark.type.schema, writeMark);
   const built: StoredMark = { type: mapping?.type ?? mark.type.name };
   if (attrs) built.attrs = attrs;
   return built;
@@ -117,7 +116,7 @@ function writeElement(node: ProseMirrorNode, context: WriteContext): StoredNode 
   const name = node.type.name;
   const mapping = STORED_NODE_TYPES[name];
   const attrs = writeAttrs(node.attrs, node.type.spec, mapping);
-  if (attrs?.suggestionFormat) {
+  if (attrs && isFields(attrs.suggestionFormat)) {
     attrs.suggestionFormat = convertBlockRecord(attrs.suggestionFormat, (shape) => {
       const type = node.type.schema.nodes[shape.type];
       const stored = STORED_NODE_TYPES[shape.type];
