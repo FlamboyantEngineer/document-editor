@@ -990,7 +990,7 @@ describe('DOCE-COLLAB-6.6 a deletion over two writers’ like insertions side by
       shared &&
         listSuggestions(shared)
           .map(({ author }) => author)
-          .sort(),
+          .sort((a, b) => String(a).localeCompare(String(b))),
     ).toEqual(['grace', 'lin']);
   });
 });

@@ -60,7 +60,7 @@ describe('paragraphs pasted while suggesting, in a guarded room', () => {
       shared &&
         listSuggestions(shared)
           .map(({ author }) => author)
-          .sort(),
+          .sort((a, b) => String(a).localeCompare(String(b))),
     ).toEqual(['grace', 'lin']);
     ada.run(rejectAllSuggestions);
     sync();
