@@ -10,6 +10,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { variablePieces } from '../layout-engine/variable-pieces.js';
 import { LAYOUT_VARIABLES, storedValue } from '../model/index.js';
 import { isNumber, isString } from '../utils/value-guards.js';
+import { decorationSpec } from './decoration-parts.js';
 import { createPageMap } from './page-map.js';
 import { withVariableBoxes } from './page-variable-boxes.js';
 
@@ -158,7 +159,7 @@ export function shownVariableWords(
   inside: number,
 ): readonly ShownWord[] {
   const words = (shown?.find(inside, inside) ?? []).flatMap((each) => {
-    const { text, side } = each.spec as { text?: unknown; side?: unknown };
+    const { text, side } = decorationSpec(each);
     if (each.from !== inside || !isString(text)) return [];
     return [{ text, side: isNumber(side) ? side : 0 }];
   });

@@ -3,7 +3,7 @@
 // such as a header, is checked against the schema when one is given.
 
 import type { ContentMatch, Schema } from 'prosemirror-model';
-import { isBoolean, isString } from '../../utils/value-guards.js';
+import { type Fields, isBoolean, isString } from '../../utils/value-guards.js';
 import { referenceFormatError, referenceFormatKeys } from '../reference-format.js';
 import { templateImageErrors } from '../templates/template-content.js';
 import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES } from './document-format.js';
@@ -24,7 +24,7 @@ import {
   NAME_DISALLOWED,
 } from './template-format-values.js';
 
-type LooseRecord = Record<string, unknown>;
+type LooseRecord = Fields;
 
 const TEMPLATE_ID = /^[A-Za-z0-9_-]+$/;
 const SECTION_NAME = /^[a-z0-9_]+$/;

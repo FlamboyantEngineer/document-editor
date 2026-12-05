@@ -6,6 +6,7 @@ import { EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import type { Fields } from '../utils/value-guards.js';
 import { makeSet } from './page-sets.js';
 
 const doc = documentSchema.node('doc', null, [
@@ -51,7 +52,7 @@ describe('the ProseMirror internals the pages use', () => {
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({ doc }),
     });
-    const observer = (view as unknown as { domObserver?: Record<string, unknown> }).domObserver;
+    const observer = (view as unknown as { domObserver?: Fields }).domObserver;
     expect(typeof observer?.flush, 'EditorView.domObserver.flush').toBe('function');
     expect(typeof observer?.setCurSelection, 'EditorView.domObserver.setCurSelection').toBe(
       'function',

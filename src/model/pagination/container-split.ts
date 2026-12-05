@@ -3,6 +3,7 @@
 // itself. The editor measures where each child sits; this module only decides, so it reads no DOM.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Fields } from '../../utils/value-guards.js';
 import { continuationPlaceholder, isContinuationPlaceholder } from './fragments.js';
 import type { BlockMeasurement, LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
@@ -149,7 +150,7 @@ function splitChildren(request: SplitRequest, splitChild: ChildSplit): ChildrenS
   };
 }
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 
 // The container's two fragments as layout blocks: the first ends with the last child it keeps, the
 // second takes the rest of the height and starts a page.

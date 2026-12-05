@@ -1,6 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import type { Decoration, DecorationSet } from 'prosemirror-view';
+import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { stubEngine } from '../../test/pages-fixtures.js';
@@ -27,8 +27,10 @@ function stateOf() {
   const doc = paragraph && documentSchema.topNodeType.createAndFill(null, [paragraph]);
   if (!doc) throw new Error('The document is valid');
   const state = EditorState.create({ doc, plugins: [plugin] });
-  const drawn = (at: EditorState): Decoration[] =>
-    (plugin.props.decorations?.call(plugin, at) as DecorationSet | undefined)?.find() ?? [];
+  const drawn = (at: EditorState): Decoration[] => {
+    const set = plugin.props.decorations?.call(plugin, at);
+    return set instanceof DecorationSet ? set.find() : [];
+  };
   return { state, drawn, objectOf, layOut: () => (version += 1) };
 }
 

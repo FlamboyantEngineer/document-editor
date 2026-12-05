@@ -4,10 +4,11 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { createLayoutRules, layoutPages, projectDocument } from '../model/index.js';
+import type { Fields } from '../utils/value-guards.js';
 import { canonicalDecorations } from './canonical-decorations.js';
 import { createProjectionMap } from './projection-map.js';
 
-const create = (name: string, attrs: Record<string, unknown> | null, content?: Node[]) => {
+const create = (name: string, attrs: Fields | null, content?: Node[]) => {
   const type = documentSchema.nodes[name];
   if (!type) throw new Error(name);
   return type.create(attrs, content);
@@ -103,8 +104,7 @@ function splitList() {
     create('page_footer', null),
   ]);
   const whole = create('doc', null, [create('page_section', { sectionName: 'Body' }, [page])]);
-  const part = (attrs: Record<string, unknown>) =>
-    create('toc_block', { tocType: 'toc', ...attrs });
+  const part = (attrs: Fields) => create('toc_block', { tocType: 'toc', ...attrs });
   const pages = [
     [before, part({ entryEnd: 2 })],
     [part({ entryStart: 2, entryEnd: 4, showTitle: false })],

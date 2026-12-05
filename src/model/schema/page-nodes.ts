@@ -10,6 +10,7 @@ import {
   type NodeType,
   type Schema,
 } from 'prosemirror-model';
+import { type Fields, isFields } from '../../utils/value-guards.js';
 import {
   appendPageRegionEditableAttrs,
   type DomAttributes,
@@ -29,11 +30,11 @@ function readSectionAttrs(dom: HTMLElement) {
 }
 
 // A section's own page header or footer, written as JSON (DOCE-FORMAT-1.6).
-function readRegion(value: string | null): unknown {
+function readRegion(value: string | null): Fields | null {
   if (!value) return null;
   try {
-    const region = JSON.parse(value) as unknown;
-    return region && typeof region === 'object' && !Array.isArray(region) ? region : null;
+    const region: unknown = JSON.parse(value);
+    return isFields(region) ? region : null;
   } catch {
     return null;
   }

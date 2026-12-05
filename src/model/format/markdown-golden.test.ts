@@ -3,10 +3,10 @@
 // `test/fixtures/markdown/`. A change to the writer shows as a change to these files; after a
 // deliberate change, write them again with `npx vitest run -u src/model/format/markdown-golden`.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { DocumentFile } from './document-format.js';
+import { readRegressionDocument } from '../../../test/stored-fixtures.js';
 import { type MarkdownOptions, type MarkdownThread, writeMarkdown } from './markdown.js';
 
 const here = import.meta.dirname;
@@ -18,11 +18,13 @@ const names = readdirSync(documents)
   .map((file) => file.slice(0, -'.json'.length))
   .sort();
 
-const read = (name: string) =>
-  JSON.parse(readFileSync(join(documents, `${name}.json`), 'utf8')) as DocumentFile;
+const read = readRegressionDocument;
 
-const PEOPLE: Readonly<Record<string, string>> = { 'p-01': 'Avery', 'p-02': 'Blake' };
-const person = (id: string) => PEOPLE[id];
+const PEOPLE = new Map([
+  ['p-01', 'Avery'],
+  ['p-02', 'Blake'],
+]);
+const person = (id: string) => PEOPLE.get(id);
 const entry = (author: string, text: string, day: number) => ({
   author,
   text,
@@ -59,25 +61,28 @@ const THREADS: MarkdownThread[] = [
   },
 ];
 
-const VALUES: Readonly<Record<string, string>> = {
-  'document.title': 'Reading room hours',
-  'document.owner': 'Avery',
-};
+const VALUES = new Map([
+  ['document.title', 'Reading room hours'],
+  ['document.owner', 'Avery'],
+]);
 
 // What each document is written with beyond its content: the host's threads, values and properties.
-const OPTIONS: Readonly<Record<string, MarkdownOptions>> = {
-  'comments-and-suggestions': { threads: THREADS, suggestionList: true, person },
-  'template-blocks-and-variables': {
-    title: 'Reading room hours',
-    frontMatter: { title: 'Reading room hours', owner: 'Avery', revision: 3 },
-    values: { variable: (key) => VALUES[key] },
-  },
-  figures: { values: { asset: ({ id }) => `https://assets.example.com/${id}.png` } },
-};
+const OPTIONS = new Map<string, MarkdownOptions>([
+  ['comments-and-suggestions', { threads: THREADS, suggestionList: true, person }],
+  [
+    'template-blocks-and-variables',
+    {
+      title: 'Reading room hours',
+      frontMatter: { title: 'Reading room hours', owner: 'Avery', revision: 3 },
+      values: { variable: (key) => VALUES.get(key) },
+    },
+  ],
+  ['figures', { values: { asset: ({ id }) => `https://assets.example.com/${id}.png` } }],
+]);
 
 describe('writeMarkdown on the regression set', () => {
   it.each(names)('DOCE-FORMAT-4.9 writes %s as its golden Markdown', async (name) => {
-    const markdown = writeMarkdown(read(name), OPTIONS[name]);
+    const markdown = writeMarkdown(read(name), OPTIONS.get(name));
     await expect(markdown).toMatchFileSnapshot(join(golden, `${name}.md`));
   });
 

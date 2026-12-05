@@ -3,6 +3,7 @@ import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { readZipParts } from '../../../../test/docx-parts.js';
 import { readDocx } from '../../../import/docx/read-docx.js';
+import type { Fields } from '../../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from '../document-format.js';
 import { type DocxOptions, writeDocx } from '../docx.js';
 import type { LeftOutNode } from '../left-out.js';
@@ -14,12 +15,12 @@ const PNG = Uint8Array.from(atob(PNG_BASE64), (char) => char.charCodeAt(0));
 const DATA = `data:image/png;base64,${PNG_BASE64}`;
 
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
-const figure = (attrs: Record<string, unknown>): StoredNode => ({
+const figure = (attrs: Fields): StoredNode => ({
   type: 'figure',
   attrs: { alt: 'Pond', width: 200, height: 100, ...attrs },
   content: [{ type: 'caption', content: [{ type: 'text', text: 'A pond' }] }],
 });
-const image = (attrs: Record<string, unknown>): StoredNode => ({
+const image = (attrs: Fields): StoredNode => ({
   type: 'image',
   attrs: { alt: 'Leaf', width: 16, height: 8, ...attrs },
 });

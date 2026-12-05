@@ -27,13 +27,19 @@ interface RecordedPlace {
 /** The lines of each text block laid out while a layout is recorded. */
 type RecordedLines = Map<ProseMirrorNode, DrawnLines>;
 
+/** What a layout laid out, and the lines written down while it ran. */
+interface RecordedLayout<Laid> {
+  laid: Laid;
+  lines: RecordedLines;
+}
+
 /** Writes down the line table of each text block laid out while a layout runs. */
 export function createLineRecording() {
   let into: RecordedLines | null = null;
   let place: RecordedPlace = {};
   return {
     /** What `lay` laid out, and the lines of the text blocks laid out while it ran. */
-    record<Laid>(lay: () => Laid, at: RecordedPlace = {}): { laid: Laid; lines: RecordedLines } {
+    record<Laid>(lay: () => Laid, at: RecordedPlace = {}): RecordedLayout<Laid> {
       const outer = { into, place };
       const lines: RecordedLines = new Map();
       [into, place] = [lines, at];

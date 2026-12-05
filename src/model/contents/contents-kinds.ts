@@ -2,7 +2,7 @@
 // marks it lists and how it shows them; an entry has its number, text, level, position and page.
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
 import { abbreviationTargetId, compareAbbreviations } from '../glossary.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../reference-format.js';
@@ -77,8 +77,7 @@ export interface ContentsKind {
    * The attributes of the citation an entry stands for: its row opens where the host links the
    * citation, in a new tab, or is plain text when the host links it nowhere.
    */
-  readonly cites?:
-    ((node: ProseMirrorNode, mark?: Mark) => Readonly<Record<string, unknown>>) | undefined;
+  readonly cites?: ((node: ProseMirrorNode, mark?: Mark) => Fields) | undefined;
   /** The text between an entry's number and its text, when it has both; none by default. */
   readonly separator?: string | undefined;
   /** Whether an entry shows its page number. Defaults to true. */
@@ -92,7 +91,7 @@ export interface ContentsKind {
   readonly anchor?: ((node: ProseMirrorNode, mark?: Mark) => string) | undefined;
 }
 
-const attrText = (value: unknown) => (isString(value) ? value : '');
+const attrText = <V>(value: V): string => (isString(value) ? value : '');
 
 // Whether a citation names another document, not a place in this one.
 const isExternal = (_node: ProseMirrorNode, mark?: Mark) =>
@@ -216,7 +215,7 @@ export interface CatalogEntry {
   /** What it sorts by (`ContentsKind.order`), when given. */
   readonly order?: readonly string[] | undefined;
   /** The attributes of the citation it stands for (`ContentsKind.cites`), when given. */
-  readonly cites?: Readonly<Record<string, unknown>> | undefined;
+  readonly cites?: Fields | undefined;
   /** Whether it is a row naming its group, over the group's entries, which names no element. */
   readonly heading?: boolean | undefined;
 }

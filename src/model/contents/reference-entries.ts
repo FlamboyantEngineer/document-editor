@@ -5,11 +5,11 @@
 // number, the documents that recorded no number last.
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
 import { readReferenceBaseline } from '../reference-format.js';
 import type { CatalogEntry } from './contents-kinds.js';
 
-const attrText = (value: unknown) => (isString(value) ? value.trim() : '');
+const attrText = <V>(value: V): string => (isString(value) ? value.trim() : '');
 
 /** A citation's recorded parts, as its reference mark keeps them. */
 interface CitedParts {
@@ -106,10 +106,7 @@ export function citedOrder(
 }
 
 /** The citation's attributes, which say where its entry opens. */
-export const citedAttrs = (
-  _node: ProseMirrorNode,
-  mark?: Mark,
-): Readonly<Record<string, unknown>> => mark?.attrs ?? {};
+export const citedAttrs = (_node: ProseMirrorNode, mark?: Mark): Fields => mark?.attrs ?? {};
 
 // The document a citation's entry names: its reference type and target.
 const documentOf = (entry: CatalogEntry) =>

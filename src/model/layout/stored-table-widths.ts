@@ -8,7 +8,7 @@ import { storedBodyOf } from '../schema/caption-content.js';
 import { MAX_SPAN } from '../schema/table-nodes.js';
 import { fillColumns, scaleColumns } from './column-widths.js';
 
-const spanOf = (value: unknown) =>
+const spanOf = <V>(value: V): number =>
   isNumber(value) && Number.isInteger(value) && value > 1 ? Math.min(MAX_SPAN, value) : 1;
 
 // A table's column widths from its first row's cells; null while one is unset.
@@ -17,10 +17,14 @@ function widthsOf(table: StoredNode): number[] | null {
   for (const cell of storedBodyOf(table)[0]?.content ?? []) {
     const colwidth = cell.attrs?.colwidth;
     if (!Array.isArray(colwidth) || colwidth.length !== spanOf(cell.attrs?.colspan)) return null;
-    if (!colwidth.every((width) => isNumber(width) && Number.isFinite(width) && width > 0)) {
+    if (
+      !colwidth.every(
+        (width): width is number => isNumber(width) && Number.isFinite(width) && width > 0,
+      )
+    ) {
       return null;
     }
-    widths.push(...(colwidth as number[]));
+    widths.push(...colwidth);
   }
   return widths.length ? widths : null;
 }

@@ -1,6 +1,7 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import {
   BASE_TEMPLATE,
   catalogDocument,
@@ -88,7 +89,7 @@ const figure = (caption: string, shown = true): StoredNode => ({
   attrs: { src: 'a.png', captionEnabled: shown, width: 40, height: 30 },
   content: [storedCaption(caption)],
 });
-const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
+const cite = (value: string, attrs: Fields): StoredNode => ({
   type: 'text',
   text: value,
   marks: [{ type: 'reference', attrs }],
@@ -107,6 +108,23 @@ const entry = (order: string): CatalogEntry => ({
   pos: 0,
   page: 1,
   order: [order],
+});
+
+const externalCite = (value: string, attrs: Fields): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: 'reference', attrs: { referenceType: 'external-document', ...attrs } }],
+});
+
+const numberedCite = (number: string): StoredNode => ({
+  type: 'text',
+  text: number,
+  marks: [{ type: 'reference', attrs: { referenceType: 'external-document', number } }],
+});
+
+const entryAbbreviation = (abbr: string, entry: string): StoredNode => ({
+  type: 'abbreviation',
+  attrs: { entry, abbreviation: abbr, expansion: `${abbr} expanded` },
 });
 
 describe('document catalog', () => {
@@ -348,11 +366,6 @@ describe('document catalog', () => {
   });
 
   it('DOCE-CONTENTS-1.5 drops a citation that names no document number beside one of the same document that does', () => {
-    const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
-      type: 'text',
-      text: value,
-      marks: [{ type: 'reference', attrs: { referenceType: 'external-document', ...attrs } }],
-    });
     const cited = readDocumentFile(
       {
         formatVersion: 1,
@@ -363,11 +376,15 @@ describe('document catalog', () => {
               {
                 type: 'paragraph',
                 content: [
-                  cite('STD-9 § 8.4', { target: 'doc-9' }),
+                  externalCite('STD-9 § 8.4', { target: 'doc-9' }),
                   text(' and '),
-                  cite('the standard', { target: 'doc-9', number: 'STD-9', title: 'Quality' }),
+                  externalCite('the standard', {
+                    target: 'doc-9',
+                    number: 'STD-9',
+                    title: 'Quality',
+                  }),
                   text(' and '),
-                  cite('the notes § 2', { target: 'doc-4' }),
+                  externalCite('the notes § 2', { target: 'doc-4' }),
                 ],
               },
             ],
@@ -491,15 +508,6 @@ describe('document catalog', () => {
   });
 
   it('DOCE-CONTENTS-1.8 leaves out the front matter before the first table of contents', () => {
-    const cite = (number: string): StoredNode => ({
-      type: 'text',
-      text: number,
-      marks: [{ type: 'reference', attrs: { referenceType: 'external-document', number } }],
-    });
-    const abbreviation = (abbr: string, entry: string): StoredNode => ({
-      type: 'abbreviation',
-      attrs: { entry, abbreviation: abbr, expansion: `${abbr} expanded` },
-    });
     const fronted = readDocumentFile(
       {
         formatVersion: 1,
@@ -512,11 +520,11 @@ describe('document catalog', () => {
               {
                 type: 'paragraph',
                 content: [
-                  cite('STD-1'),
+                  numberedCite('STD-1'),
                   text(' '),
-                  cite('STD-2'),
+                  numberedCite('STD-2'),
                   text(' '),
-                  abbreviation('AC', 'ac'),
+                  entryAbbreviation('AC', 'ac'),
                 ],
               },
               { type: 'contents', attrs: { kind: 'toc' } },
@@ -525,14 +533,14 @@ describe('document catalog', () => {
               {
                 type: 'paragraph',
                 content: [
-                  cite('STD-3'),
+                  numberedCite('STD-3'),
                   text(' '),
-                  cite('STD-1'),
+                  numberedCite('STD-1'),
                   text(' '),
-                  abbreviation('AC', 'ac'),
+                  entryAbbreviation('AC', 'ac'),
                 ],
               },
-              { type: 'paragraph', content: [abbreviation('AC', 'ac-2')] },
+              { type: 'paragraph', content: [entryAbbreviation('AC', 'ac-2')] },
               { type: 'mathBlock', attrs: { source: 'x^2' } },
               { type: 'linkedCode', attrs: { url: 'https://example.com/src/main.c' } },
               { type: 'contents', attrs: { kind: 'toc' } },

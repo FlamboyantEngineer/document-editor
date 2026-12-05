@@ -54,7 +54,7 @@ function figureOf(node: StoredNode, writing: Writing): string | null {
   return image ? captioned(image, caption) : caption || null;
 }
 
-const fenced = (code: string, language: unknown) =>
+const fenced = <V>(code: string, language: V) =>
   codeFence(code, text(language) === 'plaintext' ? '' : text(language));
 
 // A paragraph's lines; the spaces it starts with are left out, since Markdown reads a paragraph

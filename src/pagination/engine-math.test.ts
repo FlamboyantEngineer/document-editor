@@ -1,6 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import type { DecorationSet } from 'prosemirror-view';
+import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { mathOf, standInMathLayouter } from '../../test/math-layout-fixtures.js';
@@ -61,8 +61,10 @@ describe('engine math', () => {
     const doc = paragraph && documentSchema.topNodeType.createAndFill(null, [paragraph]);
     if (!doc) throw new Error('The document is valid');
     const state = EditorState.create({ doc, plugins: [plugin] });
-    const drawn = () =>
-      (plugin.props.decorations?.call(plugin, state) as DecorationSet | undefined)?.find() ?? [];
+    const drawn = () => {
+      const set = plugin.props.decorations?.call(plugin, state);
+      return set instanceof DecorationSet ? set.find() : [];
+    };
     expect(drawn()).toEqual([]);
     // The pages laid out after the transaction placed it.
     version = 1;

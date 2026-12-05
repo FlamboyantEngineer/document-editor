@@ -122,7 +122,7 @@ export const REQUIRED_SIZE = {
 } as const;
 
 /** A template image's alignment: `center`, `right` or `left`. */
-export function parseTemplateAssetImageAlignment(value: unknown): 'left' | 'center' | 'right' {
+export function parseTemplateAssetImageAlignment<V>(value: V): 'left' | 'center' | 'right' {
   const normalized = String(value || '')
     .trim()
     .toLowerCase();

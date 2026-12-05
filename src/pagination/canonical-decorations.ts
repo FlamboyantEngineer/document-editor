@@ -5,10 +5,16 @@
 
 import type { Node } from 'prosemirror-model';
 import { type EditorState, Plugin } from 'prosemirror-state';
-import { Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
+import { Decoration, DecorationSet } from 'prosemirror-view';
 import { bodySelectionViewKey } from '../engine/body-selection-view.js';
 import { contentsDecorations, contentsKey } from '../engine/contents.js';
 import { footnoteNumbersKey } from '../engine/footnote-numbers.js';
+import {
+  decorationAttrs,
+  decorationKind,
+  hasDecorationAttrs,
+  isInlineDecoration,
+} from './decoration-parts.js';
 import { withReservedWords } from './inserted-reserved.js';
 import type { PageMap } from './page-map.js';
 import type { ProjectionMap } from './projection-map.js';
@@ -36,15 +42,12 @@ const drawnOnPages: ReadonlySet<Plugin['spec']['key']> = new Set([
 // Each canonical set as mapped onto one projection map, so an unchanged set maps once.
 const mapped = new WeakMap<DecorationSet, ProjectedSet>();
 
-// What ProseMirror keeps of a decoration and does not type: whether it is inline, and its attributes.
-interface DecorationParts {
-  readonly inline: boolean;
-  readonly type: { readonly attrs?: DecorationAttrs };
-}
-
 function isNodeDecoration(decoration: Decoration): boolean {
-  const { inline, type } = decoration as unknown as DecorationParts;
-  return !inline && type.attrs !== undefined && decoration.from < decoration.to;
+  return (
+    !isInlineDecoration(decoration) &&
+    hasDecorationAttrs(decoration) &&
+    decoration.from < decoration.to
+  );
 }
 
 const drawsDeletedBlock = (spec: { deletedBlock?: unknown }) => spec.deletedBlock !== undefined;
@@ -55,7 +58,7 @@ const nodeDecorations = (set: DecorationSet) => set.find().filter(isNodeDecorati
 // both parts and the page chrome between them, which is no single node, and so be drawn on none.
 function splitParts(decoration: Decoration, map: ProjectionMap): Decoration[] {
   if (!isNodeDecoration(decoration)) return [];
-  const { type } = decoration as unknown as DecorationParts;
+  const attrs = decorationAttrs(decoration) ?? {};
   const from = map.toProjection(decoration.from, 1);
   const to = map.toProjection(decoration.to, -1);
   const doc = map.projection;
@@ -70,7 +73,7 @@ function splitParts(decoration: Decoration, map: ProjectionMap): Decoration[] {
     const inside = map.toCanonical(pos + 1);
     const continues = inside !== null && inside > decoration.from && inside < decoration.to;
     if (continues && pos + node.nodeSize <= to) {
-      parts.push(Decoration.node(pos, pos + node.nodeSize, type.attrs ?? {}, decoration.spec));
+      parts.push(Decoration.node(pos, pos + node.nodeSize, attrs, decoration.spec));
     }
     return false;
   });
@@ -82,14 +85,14 @@ function splitParts(decoration: Decoration, map: ProjectionMap): Decoration[] {
 // canonical content, only to the block's end. Page chrome between the parts is passed over, and
 // looking stops at the first block of that kind of region that holds canonical content after it.
 function leafParts(decoration: Decoration, map: ProjectionMap): Decoration[] {
-  const { type } = decoration as unknown as DecorationParts;
+  const attrs = decorationAttrs(decoration) ?? {};
   const doc = map.projection;
   const pos = map.toProjection(decoration.from, 1);
   const node = pos === null ? null : doc.nodeAt(pos);
   if (pos === null || !node?.isLeaf) return [];
   const first = { pos, node, at: doc.resolve(pos) };
   const part = (pos: number) =>
-    Decoration.node(pos, pos + first.node.nodeSize, type.attrs ?? {}, decoration.spec);
+    Decoration.node(pos, pos + first.node.nodeSize, attrs, decoration.spec);
   const parts = [part(first.pos)];
   let done = false;
   doc.nodesBetween(first.pos + first.node.nodeSize, doc.content.size, (node, pos, parent) => {
@@ -149,7 +152,7 @@ function regionCopies(decoration: Decoration, map: ProjectionMap): Decoration[] 
   if (!isNodeDecoration(decoration)) return [];
   const place = regionPlace(map.canonical, decoration.from);
   if (!place || place.section >= map.projection.childCount) return [];
-  const { type } = decoration as unknown as DecorationParts;
+  const attrs = decorationAttrs(decoration) ?? {};
   const size = decoration.to - decoration.from;
   let start = 0;
   for (let index = 0; index < place.section; index += 1) {
@@ -161,7 +164,7 @@ function regionCopies(decoration: Decoration, map: ProjectionMap): Decoration[] 
       if (region.type.name !== place.region) return;
       const from = start + pageOffset + regionOffset + 3 + place.offset;
       if (map.projection.nodeAt(from)?.nodeSize !== size) return;
-      copies.push(Decoration.node(from, from + size, type.attrs ?? {}, decoration.spec));
+      copies.push(Decoration.node(from, from + size, attrs, decoration.spec));
     });
   });
   return copies;
@@ -195,8 +198,8 @@ function onProjection(set: DecorationSet, { doc, map, pages }: Drawing): Decorat
   for (const decoration of set.find()) {
     const copies = regionCopies(decoration, map);
     if (copies.length) {
-      const { type } = decoration as unknown as DecorationParts;
-      const same = (each: Decoration) => (each as unknown as DecorationParts).type === type;
+      const kind = decorationKind(decoration);
+      const same = (each: Decoration) => decorationKind(each) === kind;
       moved = moved.remove(moved.find().filter(same));
       split.push(...copies);
       continue;

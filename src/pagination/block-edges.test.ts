@@ -4,10 +4,11 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
+import type { Fields } from '../utils/value-guards.js';
 import { createBlockEdges, edgeBlocks } from './block-edges.js';
 
 const text = (value: string) => documentSchema.text(value);
-const paragraph = (value: string, attrs: Record<string, unknown> | null = null) =>
+const paragraph = (value: string, attrs: Fields | null = null) =>
   node('paragraph', attrs, [text(value)]);
 const item = (...blocks: Node[]) => node('list_item', null, blocks);
 const list = (...items: Node[]) => node('bullet_list', null, items);

@@ -31,10 +31,10 @@ export function paragraph(
 export const styled = (style: string, extra = ''): string =>
   `<w:pStyle w:val="${escapeXml(style)}"/>${extra}`;
 
-const text = (value: unknown) => (isString(value) ? value : '');
+const text = <V>(value: V): string => (isString(value) ? value : '');
 
 // A level from 1 to 6, 1 for anything else.
-function levelOf(value: unknown): number {
+function levelOf<V>(value: V): number {
   const level = Number(value);
   return Number.isInteger(level) ? Math.max(1, Math.min(6, level)) : 1;
 }

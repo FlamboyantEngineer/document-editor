@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import {
   CUSTOM_STYLE_NAME,
   isNumberingFormat,
@@ -50,7 +51,7 @@ const page = (left: string, right: string) => ({
 const colored = (color: string) =>
   validateTemplateFile({ formatVersion: 1, id: 'colors', styles: { paragraph: { color } } });
 
-const sectioned = (section: Record<string, unknown>) =>
+const sectioned = (section: Fields) =>
   validateTemplateFile({
     formatVersion: 1,
     id: 'sectioned',
@@ -360,7 +361,7 @@ describe('stored template format', () => {
   });
 });
 
-const image = (attrs: Record<string, unknown>) => ({
+const image = (attrs: Fields) => ({
   type: 'paragraph',
   content: [{ type: 'image', attrs }],
 });

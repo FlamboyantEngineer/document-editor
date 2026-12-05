@@ -1,11 +1,11 @@
 import { DOMParser, DOMSerializer, type Node, type Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
 import { contentSlice } from '../index.js';
 import { copiedSectionSlice } from './page-slice.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 const { nodes } = documentSchema;
 
 function create(name: string, attrs: Attrs | null, content?: Node[] | string): Node {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
   readDocumentFile,
@@ -302,7 +302,7 @@ describe('attributes not of their kind', () => {
     type: 'tableCell',
     content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Volt' }] }],
   };
-  const cell = (attrs: Record<string, unknown>): StoredNode => ({ ...plain, attrs });
+  const cell = (attrs: Fields): StoredNode => ({ ...plain, attrs });
   const table: StoredNode = {
     type: 'table',
     content: [{ type: 'tableRow', content: [cell({ colspan: 100_000 }), cell({ rowspan: '2' })] }],

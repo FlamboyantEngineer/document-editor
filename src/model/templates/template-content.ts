@@ -152,7 +152,7 @@ export interface TemplateImageRef {
 /** The node types that show a stored asset, as a stored template names them. */
 const IMAGE_TYPES: ReadonlySet<string> = new Set(['image', 'figure']);
 
-const text = (value: unknown) => (isString(value) ? value.trim() : '');
+const text = <V>(value: V): string => (isString(value) ? value.trim() : '');
 const regions = function* (
   path: string,
   owner: { header?: RegionSettings | null; footer?: RegionSettings | null },

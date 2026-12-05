@@ -9,6 +9,7 @@ import { documentNumbers } from '../layout-engine/numbers.js';
 import { BASE_TEMPLATE, catalogDocument, readDocumentFile } from '../model/index.js';
 import { splitTableFigureWith } from '../model/pagination/table-split.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
+import { decorationSpec } from './decoration-parts.js';
 import {
   engineNumbers,
   engineNumbersKey,
@@ -142,7 +143,7 @@ describe('engine numbers', () => {
         ?.find()
         .filter(({ from }) => projected.nodeAt(from)?.type.name === 'math_display')
         .sort((left, right) => left.from - right.from)
-        .map(({ spec }) => (spec as { number: string }).number);
+        .map((each) => decorationSpec(each).number);
       expect(numbers).toEqual([equations[0], equations[0], equations[1]]);
     },
   );
@@ -202,10 +203,7 @@ describe('engine numbers', () => {
     const labels = drawn
       ?.find()
       .sort((a, b) => a.from - b.from)
-      .map(({ from, spec }) => [
-        projected.nodeAt(from)?.textContent,
-        (spec as { number: string }).number,
-      ]);
+      .map((each) => [projected.nodeAt(each.from)?.textContent, decorationSpec(each).number]);
     const numbered = [...objectNumbers(map.canonical, BASE_TEMPLATE).equations.values()];
     expect(numbered).toHaveLength(4);
     expect(labels).toEqual([

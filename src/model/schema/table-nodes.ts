@@ -4,7 +4,8 @@
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { AttributeSpec, Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
-import { isNumber } from '../../utils/value-guards.js';
+import { type Fields, isNumber } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { proportionColumns } from '../layout/column-widths.js';
 import { type DomAttributes, TABLE_BORDER_CLASSES } from './dom-attributes.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
@@ -97,7 +98,7 @@ function columnSizing(layout: ObjectLayout | null, widths: readonly number[]): C
   return widths.some((width) => width > 0) ? 'mixed' : null;
 }
 
-function renderTable(node: ProseMirrorNode) {
+function renderTable(node: ProseMirrorNode): OutputSpec {
   const attrs: DomAttributes = {};
   const layout = parseObjectLayout(node.attrs.objectLayout);
   const widths = layout ? tableObjectColumnWidths(node) : firstRowColumnWidths(node);
@@ -130,7 +131,7 @@ const table: NodeSpec = {
     columns: { default: null },
   },
   parseDOM: [{ tag: 'table', contentElement: tableContentElement, getAttrs: readTableAttrs }],
-  toDOM: (node) => renderTable(node) as unknown as OutputSpec,
+  toDOM: (node) => renderTable(node),
 };
 
 /** A colour from a stored attribute, without the characters that would end a style. */
@@ -206,17 +207,17 @@ function cellStyle(node: ProseMirrorNode, hasHeight: boolean): string {
   return parts.join('; ');
 }
 
-function renderCell(node: ProseMirrorNode, tag: 'td' | 'th') {
+function renderCell(node: ProseMirrorNode, tag: 'td' | 'th'): OutputSpec {
   const { colspan, rowspan, colwidth, rowHeight, textColor, backgroundColor } = node.attrs;
   const hasHeight = Number.isFinite(rowHeight) && Number(rowHeight) > 0;
-  const attrs: Record<string, unknown> = {
+  const attrs: Writable<Fields> = {
     colspan,
     rowspan,
     'data-text-align': textAlignOf(node.attrs.textAlign),
     'data-vertical-align': verticalAlignOf(node.attrs.verticalAlign),
     style: cellStyle(node, hasHeight),
   };
-  if (colwidth) attrs['data-colwidth'] = (colwidth as number[]).join(',');
+  if (Array.isArray(colwidth)) attrs['data-colwidth'] = colwidth.join(',');
   if (hasHeight) attrs['data-row-height'] = String(rowHeight);
   if (textColor) attrs['data-text-color'] = textColor;
   if (backgroundColor) attrs['data-background-color'] = backgroundColor;
@@ -240,7 +241,7 @@ function tableCell(name: CellName): NodeSpec {
       column: { default: null },
     },
     parseDOM: [{ tag, getAttrs: readCellAttrs }],
-    toDOM: (node) => renderCell(node, tag) as unknown as OutputSpec,
+    toDOM: (node) => renderCell(node, tag),
   };
 }
 

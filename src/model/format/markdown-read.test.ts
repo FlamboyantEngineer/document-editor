@@ -1,13 +1,14 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { TableMap } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { findNode } from '../../../test/document-markup.js';
+import { readRegressionDocument } from '../../../test/stored-fixtures.js';
 import { importWarningGroup } from '../../import/import-warnings.js';
 import { storedCaption } from '../schema/caption-content.js';
 import { createDocumentSchema } from '../schema/document-schema.js';
-import type { DocumentFile, StoredNode } from './document-format.js';
+import type { StoredNode } from './document-format.js';
 import { readDocumentFile } from './document-format-convert.js';
 import { writeMarkdown } from './markdown.js';
 import { type MarkdownReadOptions, readMarkdown } from './markdown-read.js';
@@ -387,7 +388,7 @@ describe('reading Markdown', () => {
     const files = readdirSync(documents).filter((name) => name.endsWith('.json'));
     expect(files.length).toBeGreaterThan(40);
     for (const name of files) {
-      const file = JSON.parse(readFileSync(join(documents, name), 'utf8')) as DocumentFile;
+      const file = readRegressionDocument(name.slice(0, -'.json'.length));
       const written = writeMarkdown(file);
       const read = readMarkdown(written);
       const again = writeMarkdown(read.file);

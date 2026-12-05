@@ -4,6 +4,7 @@
 
 import { Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
+import { isObject } from '../../utils/value-guards.js';
 import { copyDocumentAttrs } from '../document-attrs.js';
 import { FRAGMENT_RULES, type FragmentRules } from './fragments.js';
 import { invertPageJoin } from './page-moves.js';
@@ -11,7 +12,7 @@ import { joinSectionPages } from './page-transform.js';
 
 function sameValue<V>(left: V, right: V): boolean {
   if (left === right) return true;
-  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (!isObject(left) || !isObject(right)) return false;
   return JSON.stringify(left) === JSON.stringify(right);
 }
 

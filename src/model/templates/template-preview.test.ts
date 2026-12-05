@@ -55,7 +55,7 @@ describe('template preview', () => {
     doc.descendants((node) => {
       if (node.type.name !== 'heading') return;
       if (node.attrs.docTitle) title = node.textContent;
-      else levels.add(node.attrs.level as number);
+      else levels.add(Number(node.attrs.level));
     });
     expect(title).toBe('Specification');
     expect([...levels].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);

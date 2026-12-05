@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { readZipParts } from '../../../../test/docx-parts.js';
+import type { Fields } from '../../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from '../document-format.js';
 import { writeDocx } from '../docx.js';
 import { alignParagraphs, colorRuns } from './direct-properties.js';
@@ -9,11 +10,7 @@ const paragraph = (text: string): StoredNode => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],
 });
-const cell = (
-  text: string,
-  attrs: Record<string, unknown> = {},
-  type = 'tableCell',
-): StoredNode => ({
+const cell = (text: string, attrs: Fields = {}, type = 'tableCell'): StoredNode => ({
   type,
   attrs,
   content: [paragraph(text)],

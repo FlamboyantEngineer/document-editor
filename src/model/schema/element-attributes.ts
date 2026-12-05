@@ -13,6 +13,7 @@ import type {
   NodeType,
   TagParseRule,
 } from 'prosemirror-model';
+import { isFields } from '../../utils/value-guards.js';
 import {
   appendContributorAttrs,
   CONTINUATION_PLACEHOLDER_ATTR,
@@ -30,6 +31,13 @@ import {
   SUGGESTION_SPLIT_ID_ATTR,
   SUGGESTION_SPLIT_KIND_ATTR,
 } from './dom-attributes.js';
+
+declare module 'prosemirror-model' {
+  interface NodeSpec {
+    /** The attributes that say which element a node of the type is (`identityAttributesOf`). */
+    identityAttributes?: readonly IdentityAttribute[] | undefined;
+  }
+}
 
 /** What a pasted copy of an element does with an identity attribute: keeps it, or clears it. */
 export type IdentityAttributeCopy = 'keep' | 'clear';
@@ -103,7 +111,7 @@ const inScope = (attribute: IdentityAttribute, name: string) =>
 
 /** The identity attributes a node type carries, built-in and the host's. */
 export function identityAttributesOf(type: NodeType): readonly IdentityAttribute[] {
-  return (type.spec.identityAttributes as readonly IdentityAttribute[] | undefined) ?? [];
+  return type.spec.identityAttributes ?? [];
 }
 
 /** The identity attributes of a node's attributes, as a type change or a split carries them over. */
@@ -172,7 +180,7 @@ function readSplitPartIndex(dom: HTMLElement): number | null {
 }
 
 /** The element attributes an element holds. */
-function readElementAttrs(dom: HTMLElement): Record<string, unknown> {
+function readElementAttrs(dom: HTMLElement): Attrs {
   return {
     dataId: dom.getAttribute(DATA_ID_ATTR) || null,
     paragraphLevel: normalizeParagraphLevel(dom.getAttribute(PARAGRAPH_LEVEL_ATTR)),
@@ -189,10 +197,7 @@ function readElementAttrs(dom: HTMLElement): Record<string, unknown> {
 }
 
 /** A parse rule that also reads the element attributes. */
-function withElementParseRule(
-  rule: TagParseRule,
-  read: (dom: HTMLElement) => Record<string, unknown>,
-): TagParseRule {
+function withElementParseRule(rule: TagParseRule, read: (dom: HTMLElement) => Attrs): TagParseRule {
   const { getAttrs } = rule;
   return {
     ...rule,
@@ -220,9 +225,9 @@ function writeElementAttrs(node: ProseMirrorNode, attrs: DomAttributes): DomAttr
   if (suggestionSplitId) attrs[SUGGESTION_SPLIT_ID_ATTR] = String(suggestionSplitId);
   const { suggestionFormat } = node.attrs;
   if (suggestionFormat) attrs[SUGGESTION_FORMAT_ATTR] = JSON.stringify(suggestionFormat);
-  const { suggestionBreak } = node.attrs;
+  const suggestionBreak: unknown = node.attrs.suggestionBreak;
   if (suggestionBreak) attrs[SUGGESTION_BREAK_ATTR] = JSON.stringify(suggestionBreak);
-  const change: unknown = (suggestionBreak as { change?: unknown } | null)?.change;
+  const change = isFields(suggestionBreak) ? suggestionBreak.change : undefined;
   if (change === 'insert' || change === 'delete') attrs[SUGGESTION_BREAK_CHANGE_ATTR] = change;
   return attrs;
 }
@@ -236,7 +241,7 @@ export function withElementOutput(
   const output = render(node);
   if (!Array.isArray(output)) return output;
   const [tag, second, ...rest] = output as readonly unknown[];
-  const hasAttrs = Boolean(second) && typeof second === 'object' && !Array.isArray(second);
+  const hasAttrs = isFields(second);
   const attrs = write(node, hasAttrs ? { ...(second as DomAttributes) } : {});
   const children = hasAttrs ? rest : output.slice(1);
   return [String(tag), attrs, ...children] as DOMOutputSpec;
@@ -276,7 +281,7 @@ function withElementAttributes(
       ...BUILT_IN_IDENTITY.filter((attribute) => inScope(attribute, name)),
       ...own,
       // A type's own, such as what only the pages draw, which a copy clears.
-      ...((spec.identityAttributes as readonly IdentityAttribute[] | undefined) ?? []),
+      ...(spec.identityAttributes ?? []),
     ],
     parseDOM: parseDOM?.map((rule) => ('tag' in rule ? withElementParseRule(rule, read) : rule)),
     toDOM: toDOM ? (node) => withElementOutput(node, toDOM, write) : toDOM,

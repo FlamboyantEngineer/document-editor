@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step } from 'prosemirror-transform';
 import type { ResolvedFootnoteSettings } from '../model/index.js';
+import { sectionScope } from '../model/pagination/document-pages.js';
 import { type ChangedRange, changedRanges, isTextStep } from '../utils/changed-ranges.js';
 import { isMissing } from '../utils/value-guards.js';
 import { forcedLinesKey } from './forced-lines.js';
@@ -88,7 +89,7 @@ function contentBlockAt(doc: ProseMirrorNode, pos: number) {
     if ($pos.node(depth).type.name !== 'page_content') continue;
     const index = $pos.index(depth);
     const node = $pos.node(depth).maybeChild(index);
-    const scope = ($pos.node(1).attrs.sectionName as string | null | undefined) ?? null;
+    const scope = sectionScope($pos.node(1));
     let section = 0;
     for (let child = 0; child < $pos.index(0); child += 1) {
       if (doc.child(child).type.name === 'page_section') section += 1;
