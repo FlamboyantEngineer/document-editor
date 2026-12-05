@@ -31,17 +31,17 @@ export type RecordKey =
 
 type Fields = Record<string, unknown>;
 
-const keyLengths: Record<string, number> = {
-  thread: 2,
-  state: 2,
-  decision: 2,
-  quote: 2,
-  target: 2,
-  change: 2,
-  removed: 2,
-  entry: 3,
-  reaction: 5,
-};
+const keyLengths = new Map<string, number>([
+  ['thread', 2],
+  ['state', 2],
+  ['decision', 2],
+  ['quote', 2],
+  ['target', 2],
+  ['change', 2],
+  ['removed', 2],
+  ['entry', 3],
+  ['reaction', 5],
+]);
 
 const changeKinds: ReadonlySet<unknown> = new Set(['insert', 'delete', 'replace', 'format']);
 
@@ -53,7 +53,7 @@ export function parseKey(name: string): RecordKey | null {
   try {
     const key: unknown = JSON.parse(name);
     if (!Array.isArray(key) || !key.every((part) => isString(part))) return null;
-    return keyLengths[String(key[0])] === key.length ? (key as unknown as RecordKey) : null;
+    return keyLengths.get(String(key[0])) === key.length ? (key as unknown as RecordKey) : null;
   } catch {
     return null;
   }
