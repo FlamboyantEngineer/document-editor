@@ -3,7 +3,7 @@ import * as delta from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell } from '../model/table-columns.js';
 import { isNumber, isObject } from '../utils/value-guards.js';
-import { type AnyDelta, deltaToNode } from './delta.js';
+import { deltaToNode } from './delta.js';
 import { flowBlocksOf, unitAt } from './flow.js';
 import { indexItems, type ItemIndex } from './guard-items.js';
 import { isFlowContainer, isWrapper } from './room-layout.js';
@@ -52,7 +52,7 @@ function lastBefore<T>(
 
 function childrenOf(type: Y.Type): Y.Type[] {
   const children: Y.Type[] = [];
-  const value = type.toDelta() as unknown as AnyDelta;
+  const value = type.toDelta();
   for (let op = value.children.start; op !== null; op = op.next) {
     if (!delta.$insertOp.check(op)) continue;
     for (const child of op.insert as unknown[]) {
@@ -105,7 +105,7 @@ function rowNested({ node, type, start }: Visit): Nested[] | null {
     if (shared.length === 1) nested.push({ node: cell, type: shared[0] as Y.Type, start: at });
     if (shared.length < 2) return;
     const read = shared.map((each) =>
-      deltaToNode(cell.type.schema, each.toDelta({ deep: true }) as unknown as AnyDelta, {
+      deltaToNode(cell.type.schema, each.toDelta({ deep: true }), {
         shared: () => each,
       }),
     );

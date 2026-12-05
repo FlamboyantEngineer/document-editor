@@ -12,7 +12,7 @@ import type { NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
-import { type AnyDelta, isWholeRecordAttr, keyedAttrOf } from './delta.js';
+import { isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
 import type { RoomScope } from './room-scope.js';
@@ -182,7 +182,7 @@ function hasKnownAttrs(type: Type, node: NodeType, options: ShapeOptions): boole
 
 // Whether a type the change inserted, or the root, holds known content, read whole.
 function hasKnownChildren(type: Type, options: ShapeOptions): boolean {
-  const value = type.toDelta() as unknown as AnyDelta;
+  const value = type.toDelta();
   for (let op = value.children.start; op !== null; op = op.next) {
     if (!$insertOp.check(op) && !$textOp.check(op)) return false;
     if (!hasKnownFormats(op.format, options.schema)) return false;
