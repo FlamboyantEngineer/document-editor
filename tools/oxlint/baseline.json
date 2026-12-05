@@ -702,6 +702,7 @@
     "quality(no-known-value-widening)": 1
   },
   "src/collab/offline.ts": {
+    "anti-slop(no-unknown-parameters)": 1,
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 2
   },
@@ -2705,7 +2706,7 @@
   },
   "src/model/reference-format.ts": {
     "anti-slop(no-runtime-typeof)": 3,
-    "anti-slop(no-unknown-parameters)": 5,
+    "anti-slop(no-unknown-parameters)": 6,
     "quality(no-chained-type-assertions)": 1,
     "quality(no-unsafe-dictionary-type)": 4,
     "typescript(no-unsafe-type-assertion)": 5

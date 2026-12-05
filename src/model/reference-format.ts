@@ -119,7 +119,7 @@ export function readReferenceBaseline(value: unknown): ReferenceBaseline | null 
 }
 
 /** Why a reference format is not valid, or null when it is. */
-export function referenceFormatError(value: string | number): string | null {
+export function referenceFormatError(value: unknown): string | null {
   if (!isString(value)) return 'Reference formats must be plain text.';
   if (value.length > MAX_FORMAT_LENGTH)
     return 'Reference formats must be at most 2,000 characters.';
