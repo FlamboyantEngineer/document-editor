@@ -206,7 +206,7 @@ describe('TemplateWorkspace layout', () => {
         });
         useEffect(() => {
           route = (id, revision = null) => setAt({ id, revision });
-        });
+        }, []);
         return (
           <TemplateWorkspace
             store={store}
