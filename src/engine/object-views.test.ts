@@ -97,6 +97,9 @@ const gutterLines = (element: Element | null | undefined) =>
 
 // A code block in the node holding it after its empty caption.
 const held = (code: ProseMirrorNode) => createCodeFigure(documentSchema, code) ?? code;
+// `abcde` wraps, `fgh\n` ends at the line feed, `ij` ends the code.
+const line = (from: number, to: number, end: 'wrap' | 'end') =>
+  ({ from, to, width: 10, left: 0, top: 0, height: 14, end }) as const;
 
 describe('line numbers', () => {
   it('DOCE-OBJECTS-3.1 numbers authored code from its first line once the view is built, and a new line at once', () => {
@@ -141,9 +144,6 @@ describe('line numbers', () => {
       if (node.type.name === 'code_block') at = pos;
       return at < 0;
     });
-    // `abcde` wraps, `fgh\n` ends at the line feed, `ij` ends the code.
-    const line = (from: number, to: number, end: 'wrap' | 'end') =>
-      ({ from, to, width: 10, left: 0, top: 0, height: 14, end }) as const;
     const lines = [line(0, 5, 'wrap'), line(5, 9, 'wrap'), line(9, 11, 'end')];
     const forcedLines = { width: 100, lines, height: 42, overhead: 16 };
     const forced = new Plugin({

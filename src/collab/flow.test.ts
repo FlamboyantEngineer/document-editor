@@ -69,10 +69,10 @@ function sync(...docs: Doc[]) {
   for (const from of docs)
     for (const to of docs) if (from !== to) applyUpdate(to, encodeStateAsUpdate(from));
 }
+const below = (type: Type, index: number) => type.get(index) as Type;
 
 // The section body's flow: the content's section, its page, then the page's content.
 function bodyOf(doc: Doc): Type {
-  const below = (type: Type, index: number) => type.get(index) as Type;
   return below(below(below(doc.get('content'), 0), 0), 1);
 }
 

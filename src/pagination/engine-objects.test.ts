@@ -9,10 +9,10 @@ import { engineObjects } from './engine-objects.js';
 
 const { nodes } = documentSchema;
 const BOX = { inline: true, width: 120, height: 67, baseline: 67 };
+const sized = (node: Node) => node.type.name === 'signature';
 
 function stateOf() {
   let version = 0;
-  const sized = (node: Node) => node.type.name === 'signature';
   const objectOf = vi.fn((node: Node) => (sized(node) && version ? BOX : null));
   const engine = {
     ...stubEngine(),

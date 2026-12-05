@@ -81,6 +81,10 @@ describe('typing inside an insertion as it is decided', () => {
 function plainAt(lin: HeadlessEditor, at: number, value: string): void {
   lin.dispatch(lin.state.tr.insert(at, lin.state.schema.text(value)));
 }
+const deleteSelection: Command = (each, dispatch) => {
+  dispatch?.(each.tr.deleteSelection());
+  return true;
+};
 
 // Grace's pending insertion of "promptly " and Lin's pending deletion of "one ".
 function twoSuggestions(): Node {
@@ -91,10 +95,6 @@ function twoSuggestions(): Node {
     'grace',
   );
   const from = positionOf(inserted.doc, 'one ');
-  const deleteSelection: Command = (each, dispatch) => {
-    dispatch?.(each.tr.deleteSelection());
-    return true;
-  };
   return suggest(select(inserted, from, from + 'one '.length), deleteSelection, 'lin').doc;
 }
 

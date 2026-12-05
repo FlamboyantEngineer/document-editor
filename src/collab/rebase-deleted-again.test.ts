@@ -94,19 +94,19 @@ function positionOf(doc: Node, value: string): number {
   if (at < 0) throw new Error(`No text ${value}.`);
   return at;
 }
+const contentOf = (doc: Node) => {
+  let found: { pos: number; node: Node } | null = null;
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'page_content') found = { pos, node };
+    return !found;
+  });
+  if (!found) throw new Error('No page content.');
+  return found as { pos: number; node: Node };
+};
 
 // The other writer's change, as the replay of the flow gives it: the page's content replaced, each
 // unit of text the two hold kept in place.
 function sharedChange(before: Node, after: Node): Step {
-  const contentOf = (doc: Node) => {
-    let found: { pos: number; node: Node } | null = null;
-    doc.descendants((node, pos) => {
-      if (node.type.name === 'page_content') found = { pos, node };
-      return !found;
-    });
-    if (!found) throw new Error('No page content.');
-    return found as { pos: number; node: Node };
-  };
   const { pos, node } = contentOf(before);
   const range = { from: pos + 1, to: pos + 1 + node.content.size, removed: node.content };
   const step = keptTextStep(node, range, new Slice(contentOf(after).node.content, 0, 0), true);

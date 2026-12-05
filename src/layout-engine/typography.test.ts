@@ -32,6 +32,10 @@ const margins = (spaceBefore: string, spaceAfter: string) =>
   blockTypography(first('<p>a</p>', 'paragraph'), {
     template: { ...BASE_TEMPLATE, styles: { paragraph: { spaceBefore, spaceAfter } } },
   });
+const at = (size: string, lineHeight: number) =>
+  blockTypography(first('<p>a</p>', 'paragraph'), {
+    template: { ...BASE_TEMPLATE, styles: { paragraph: { size, lineHeight } } },
+  }).leading;
 
 describe('typography', () => {
   it('DOCE-PAGINATION-9.2 keeps a block typography that equals the one worked out afresh', () => {
@@ -93,10 +97,6 @@ describe('typography', () => {
   });
 
   it('DOCE-PAGINATION-9.2 truncates a leading to the layout unit, as Chromium does', () => {
-    const at = (size: string, lineHeight: number) =>
-      blockTypography(first('<p>a</p>', 'paragraph'), {
-        template: { ...BASE_TEMPLATE, styles: { paragraph: { size, lineHeight } } },
-      }).leading;
     // 11pt snaps to 14.671875px; times 1.4 is 20.540625, which Chromium draws as 20.53125.
     expect(at('11pt', 1.4)).toBe(20.53125);
     expect(at('13.7px', 1.5)).toBe(20.546875);

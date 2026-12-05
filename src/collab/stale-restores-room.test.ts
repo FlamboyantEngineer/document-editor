@@ -51,11 +51,10 @@ const plainInsert = (doc: Node, after: string, text: string) => {
   const at = textAt(doc, after) + after.length;
   return { at, node: documentSchema.text(text) };
 };
+const start = (content: Node[]) =>
+  documentSchema.node('doc', null, [documentSchema.node('paragraph', null, content)]);
 
 describe('a plain insertion inside a run another writer takes off, in a room without a guard', () => {
-  const start = (content: Node[]) =>
-    documentSchema.node('doc', null, [documentSchema.node('paragraph', null, content)]);
-
   for (const first of ORDERS) {
     it(`DOCE-COLLAB-4.14 DOCE-COLLAB-6.10 takes bold off the whole run when the ${first} reaches the room first`, () => {
       const room = editingRoom(

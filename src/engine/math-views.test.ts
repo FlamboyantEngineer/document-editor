@@ -69,13 +69,13 @@ describe('invalid math', () => {
     await expect.poll(() => block?.textContent).toBe('Invalid LaTeX code');
   });
 });
+const render = (source: string) => ({
+  ok: true as const,
+  mathml: `<math><mi onclick="alert(1)">${source}</mi><script>alert(2)</script></math>`,
+});
 
 describe('typeset math kept for static drawings', () => {
   it('DOCE-PAGINATION-13.2 keeps what each math node was typeset as, its MathML held to the allow-list', async () => {
-    const render = (source: string) => ({
-      ok: true as const,
-      mathml: `<math><mi onclick="alert(1)">${source}</mi><script>alert(2)</script></math>`,
-    });
     const plugins = [createMathViews({ render })];
     const inline = nodes.math_inline?.create(null, documentSchema.text('x'));
     const paragraph = nodes.paragraph?.create(null, inline ? [inline] : []);

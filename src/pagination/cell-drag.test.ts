@@ -33,6 +33,8 @@ function tableState() {
   });
   return { state: EditorState.create({ doc }), cells };
 }
+const at = (index: number, buttons: number) =>
+  new MouseEvent('mousemove', { detail: index, buttons, bubbles: true });
 
 // A drag on a fake view: the cell under the pointer is the one an event names in `detail`.
 function dragOn() {
@@ -40,8 +42,6 @@ function dragOn() {
   const selected: Transaction[] = [];
   const hold = holdCellSelection();
   const view = { dom: document.body } as unknown as EditorView;
-  const at = (index: number, buttons: number) =>
-    new MouseEvent('mousemove', { detail: index, buttons, bubbles: true });
   hold.drag(view, new MouseEvent('mousedown', { detail: 0, button: 0 }), {
     cellAt: (event) => cells[event.detail] ?? null,
     canonical: () => state,

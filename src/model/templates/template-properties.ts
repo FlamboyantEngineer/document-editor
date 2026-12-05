@@ -127,10 +127,10 @@ const REGION_SHARE = 1 / 3;
 export function regionMaxHeight(body: number): number {
   return body > 0 ? body * REGION_SHARE : Number.POSITIVE_INFINITY;
 }
+const px = (value: number) => `${String(value)}px`;
 
 function pageProperties(page: PageSettings): CustomProperties {
   const metrics = pageMetrics(page);
-  const px = (value: number) => `${String(value)}px`;
   const properties: CustomProperties = {};
   if (metrics.width && metrics.height) {
     properties['--doc-page-width'] = px(metrics.width);

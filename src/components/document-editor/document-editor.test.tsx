@@ -153,6 +153,46 @@ const valued = () => {
 };
 
 const line = (...content: StoredNode[]) => ({ content: [{ type: 'paragraph', content }] });
+function Shown() {
+  const editor = useDocumentEditor();
+  return <output aria-label="Shown text">{editor?.state.doc.textContent}</output>;
+}
+
+function HostParagraph({ nodeProps, children, ...props }: RichTextNodeViewProps) {
+  void nodeProps;
+  const editor = useDocumentEditor();
+  return (
+    <p {...props} data-host-view="" data-in-editor={editor ? 'true' : 'false'}>
+      {children}
+    </p>
+  );
+}
+
+const drawn = () =>
+  screen.getByRole('textbox', { name: 'Report' }).querySelector('.de-host-view [data-host-view]');
+
+const editor = () => screen.getByRole('textbox', { name: 'Report' });
+
+// The field on the pages, once the plain view draws them with the host views in it.
+const pages = () => screen.getByRole('textbox', { name: 'Report' });
+
+const typed = (state: EditorState, text: string) => state.apply(state.tr.insertText(text, 1));
+
+const shown = (state: EditorState, active: boolean) => (
+  <DocumentEditor
+    state={state}
+    onStateChange={() => undefined}
+    template={TEMPLATE}
+    layout="web"
+    active={active}
+    aria-label="Report"
+  />
+);
+
+const section = (...ids: string[]) => ({
+  name: null,
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }, ...ids.map(note)] }],
+});
 
 describe('DocumentEditor', () => {
   it('DOCE-EDITOR-1.1 shows the document with its layout, mode and template values', () => {
@@ -195,10 +235,6 @@ describe('DocumentEditor', () => {
 
   it('DOCE-EDITOR-1.7 has the chrome follow each state the pages show', async () => {
     const user = userEvent.setup();
-    function Shown() {
-      const editor = useDocumentEditor();
-      return <output aria-label="Shown text">{editor?.state.doc.textContent}</output>;
-    }
     const STATUS_BAR = {
       arrange: (items: readonly StatusBarItem[]) => [
         ...items,
@@ -395,15 +431,6 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-EDITOR-1.8 draws the pages in a plain view, the host views in the editor', async () => {
-    function HostParagraph({ nodeProps, children, ...props }: RichTextNodeViewProps) {
-      void nodeProps;
-      const editor = useDocumentEditor();
-      return (
-        <p {...props} data-host-view="" data-in-editor={editor ? 'true' : 'false'}>
-          {children}
-        </p>
-      );
-    }
     const views = { paragraph: HostParagraph };
     function Shown() {
       const [state, setState] = useState(initial);
@@ -428,10 +455,6 @@ describe('DocumentEditor', () => {
     }
     const user = userEvent.setup();
     render(<Shown />);
-    const drawn = () =>
-      screen
-        .getByRole('textbox', { name: 'Report' })
-        .querySelector('.de-host-view [data-host-view]');
     await waitFor(() => expect(drawn()).toHaveTextContent('Hello'));
     const pages = screen.getByRole('textbox', { name: 'Report' });
     expect(pages).toHaveClass('ProseMirror', 'de-document-editor__content');
@@ -475,7 +498,6 @@ describe('DocumentEditor', () => {
       );
     }
     const { rerender } = render(<Shown />);
-    const editor = () => screen.getByRole('textbox', { name: 'Report' });
     const pages = () => editor().querySelectorAll('.pm-page');
     await waitFor(() => expect(pages().length).toBeGreaterThan(1));
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
@@ -517,8 +539,6 @@ describe('DocumentEditor', () => {
       />,
     );
     await handle.current?.whenSettled();
-    // The field on the pages, once the plain view draws them with the host views in it.
-    const pages = () => screen.getByRole('textbox', { name: 'Report' });
     await waitFor(() => expect(pages().querySelector('.de-host-view input')).not.toBeNull());
     const field = within(pages()).getByRole('textbox', { name: 'Note' });
     const typed = new InputEvent('beforeinput', {
@@ -834,18 +854,7 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-EDITOR-1.5 keeps the state it last showed while inactive', () => {
-    const typed = (state: EditorState, text: string) => state.apply(state.tr.insertText(text, 1));
     const first = initial();
-    const shown = (state: EditorState, active: boolean) => (
-      <DocumentEditor
-        state={state}
-        onStateChange={() => undefined}
-        template={TEMPLATE}
-        layout="web"
-        active={active}
-        aria-label="Report"
-      />
-    );
     const { rerender } = render(shown(first, false));
     const document = screen.getByRole('textbox', { name: 'Report' });
     expect(document).toHaveTextContent('Hello');
@@ -1045,10 +1054,6 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-FOOTNOTES-2.1 numbers footnotes in each section in the web layout', async () => {
-    const section = (...ids: string[]) => ({
-      name: null,
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }, ...ids.map(note)] }],
-    });
     const file = { formatVersion: 1 as const, sections: [section('a', 'b'), section('c')] };
     const template: TemplateFile = { ...TEMPLATE, footnotes: { numbering: 'page' } };
     function Web() {

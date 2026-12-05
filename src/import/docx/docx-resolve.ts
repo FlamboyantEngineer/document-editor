@@ -120,10 +120,10 @@ export function resolveBookmarkLinks(
 
 /** The text width a page leaves a picture, in CSS pixels, when a section sets no page: 6.5 in. */
 const DEFAULT_TEXT_WIDTH = 624;
+const points = (length: string | null | undefined) => Number.parseFloat(length ?? '') || 0;
 
 // The width between a page's margins in CSS pixels, from its lengths in points.
 function textWidth(page: ImportedPage | null): number {
-  const points = (length: string | null | undefined) => Number.parseFloat(length ?? '') || 0;
   const width = page
     ? (points(page.width) - points(page.margins?.left) - points(page.margins?.right)) * (96 / 72)
     : 0;

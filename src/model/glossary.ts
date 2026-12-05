@@ -52,13 +52,13 @@ export function abbreviationTooltip(attrs: { abbr?: unknown; expansion?: unknown
 export function abbreviationTargetId(entryId: string): string {
   return `abbr-${entryId}`;
 }
+const compare = (left: string, right: string) =>
+  left.localeCompare(right, 'en', { sensitivity: 'variant' });
 
 export function compareAbbreviations(
   a: { abbr: string; expansion: string; entryId: string },
   b: { abbr: string; expansion: string; entryId: string },
 ): number {
-  const compare = (left: string, right: string) =>
-    left.localeCompare(right, 'en', { sensitivity: 'variant' });
   return (
     compare(a.abbr, b.abbr) || compare(a.expansion, b.expansion) || compare(a.entryId, b.entryId)
   );

@@ -98,18 +98,17 @@ const captioned = (table: string, figure: string, code: string) =>
       content: [caption(code), { type: 'text', text: 'run();' }],
     },
   );
+const table = (id: string, ...rows: [string, string][]): StoredNode => ({
+  type: 'table',
+  attrs: { id },
+  content: rows.map(([a, b], index) => ({
+    type: 'tableRow',
+    attrs: { id: `r${id}${String(index)}` },
+    content: [cell(`${id}${String(index)}a`, a), cell(`${id}${String(index)}b`, b)],
+  })),
+});
 
 describe('blocks without ids', () => {
-  const table = (id: string, ...rows: [string, string][]): StoredNode => ({
-    type: 'table',
-    attrs: { id },
-    content: rows.map(([a, b], index) => ({
-      type: 'tableRow',
-      attrs: { id: `r${id}${String(index)}` },
-      content: [cell(`${id}${String(index)}a`, a), cell(`${id}${String(index)}b`, b)],
-    })),
-  });
-
   it('DOCE-VERSIONS-1.8 pairs blocks without ids only inside the same container', () => {
     const before = paragraph('a0000001', 'Before');
     const after = paragraph('a0000002', 'After');

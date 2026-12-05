@@ -236,6 +236,15 @@ describe('createRoomCommentStore', () => {
     });
   });
 });
+const storeOf = (doc: Doc, name: string) => {
+  let ids = 0;
+  return createRoomCommentStore({
+    doc,
+    identity: createMemoryHost({ person: { id: name, name } }).identity,
+    now: () => new Date('2026-01-02T03:04:05Z'),
+    createId: () => `${name}-${String((ids += 1))}`,
+  });
+};
 
 // Two writers' documents, which take each other's changes when asked, as a room relays them.
 function writers() {
@@ -243,15 +252,6 @@ function writers() {
   const exchange = () => {
     applyUpdate(second, encodeStateAsUpdate(first, encodeStateVector(second)));
     applyUpdate(first, encodeStateAsUpdate(second, encodeStateVector(first)));
-  };
-  const storeOf = (doc: Doc, name: string) => {
-    let ids = 0;
-    return createRoomCommentStore({
-      doc,
-      identity: createMemoryHost({ person: { id: name, name } }).identity,
-      now: () => new Date('2026-01-02T03:04:05Z'),
-      createId: () => `${name}-${String((ids += 1))}`,
-    });
   };
   return { first, second, exchange, ada: storeOf(first, 'ada'), bea: storeOf(second, 'bea') };
 }

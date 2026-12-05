@@ -141,10 +141,10 @@ function contentPositions(doc: Node): number[] {
   });
   return positions;
 }
+const contents = (doc: Node) => contentPositions(doc).map((pos) => doc.nodeAt(pos));
 
 // Whether two whole documents hold the same content, whatever their page and footnote numbers.
 function sameContent(left: Node, right: Node): boolean {
-  const contents = (doc: Node) => contentPositions(doc).map((pos) => doc.nodeAt(pos));
   const rightContents = contents(right);
   return contents(left).every((content, index) => {
     const other = rightContents[index];

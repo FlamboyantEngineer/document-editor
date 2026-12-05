@@ -52,6 +52,26 @@ const aligned = () => ({ width: 30, height: 60, align: 'top' as const });
 const raised = () => ({ width: 30, height: 44, baseline: 44 });
 
 const box = () => ({ width: 30, height: 10 });
+// Reserves each ☃ and the joined family, in any font, at the font's size.
+const reserve = (cluster: string, font: string) =>
+  cluster === '☃' || cluster.includes('\u200d') ? Number(/(\d+)px/u.exec(font)?.[1]) : null;
+
+const small = () => ({ width: 30, height: 10 });
+
+const embed = (text: string) =>
+  documentSchema.nodes.embed_inline?.create({ kind: 'cell', source: 'book!B2', text });
+
+const variable = (key: string) =>
+  documentSchema.nodes.template_variable?.create({ variableKey: key });
+
+const paragraph = (...children: ProseMirrorNode[]) => {
+  const node = documentSchema.nodes.paragraph?.create(null, children);
+  if (!node) throw new Error('schema has no paragraph');
+  return node;
+};
+
+const caption = (text: string) =>
+  documentSchema.nodes.table_caption?.create(null, text ? [documentSchema.text(text)] : []);
 
 describe('createTextLayout', () => {
   it('DOCE-PAGINATION-11.12 lays a paragraph out without the suggestions its markup hides', () => {
@@ -151,9 +171,6 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-12.4 lists the clusters its reserve option reserves a width for', () => {
-    // Reserves each ☃ and the joined family, in any font, at the font's size.
-    const reserve = (cluster: string, font: string) =>
-      cluster === '☃' || cluster.includes('\u200d') ? Number(/(\d+)px/u.exec(font)?.[1]) : null;
     const node = block('<p>aa ☃ <strong>b👩\u200d👧</strong></p>');
     expect(table(node, 200, { reserve }).reserved).toEqual([
       { from: 3, to: 4, width: 12 },
@@ -335,7 +352,6 @@ describe('createTextLayout', () => {
         codeBlock: { ...BASE_TEMPLATE.styles?.codeBlock, size: '32px' },
       },
     };
-    const small = () => ({ width: 30, height: 10 });
     // The 32px code would take a 48px box; it takes none, so a small object keeps the 18px line.
     expect(table(paragraph, 400, { template, sizeAtom: small }).lines[0]?.height).toBe(18);
     expect(table(paragraph, 400, { template, measureAtom: small }).lines[0]?.height).toBe(18);
@@ -371,8 +387,6 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-9.5 lays a text atom out with its white space collapsed and a space at either end kept', () => {
-    const embed = (text: string) =>
-      documentSchema.nodes.embed_inline?.create({ kind: 'cell', source: 'book!B2', text });
     const width = (text: string) => {
       const atom = embed(text);
       if (!atom) throw new Error('schema lacks an inline embed');
@@ -497,13 +511,6 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-9.5 lays a template variable out as the text it shows, unbroken, where its values are known', () => {
-    const variable = (key: string) =>
-      documentSchema.nodes.template_variable?.create({ variableKey: key });
-    const paragraph = (...children: ProseMirrorNode[]) => {
-      const node = documentSchema.nodes.paragraph?.create(null, children);
-      if (!node) throw new Error('schema has no paragraph');
-      return node;
-    };
     const title = variable('document.title');
     const empty = variable('page.total');
     if (!title || !empty) throw new Error('schema has no template variable');
@@ -912,8 +919,6 @@ describe('createTextLayout', () => {
   });
 
   it('DOCE-PAGINATION-9.11 records the parts of a caption label its lines break inside or after', () => {
-    const caption = (text: string) =>
-      documentSchema.nodes.table_caption?.create(null, text ? [documentSchema.text(text)] : []);
     const lay = (text: string, width: number) => {
       const node = caption(text);
       if (!node) throw new Error('no table caption');

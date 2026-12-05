@@ -11,6 +11,7 @@ const paragraph = (text: string, attrs: Record<string, unknown> = {}) => ({
   attrs,
   content: [{ type: 'text', text }],
 });
+const text = (value: string) => ({ type: 'text', text: value });
 
 describe('storedDocumentText', () => {
   it('DOCE-FORMAT-9.2 reads a line per text block, with suggestions as if accepted', () => {
@@ -120,7 +121,6 @@ describe('storedDocumentText', () => {
   });
 
   it('DOCE-FORMAT-9.2 leaves out a deleted table and keeps a note only where it is still cited', () => {
-    const text = (value: string) => ({ type: 'text', text: value });
     const deletion = [{ type: 'deletion', attrs: { id: 'd0000002' } }];
     const file: DocumentFile = {
       formatVersion: 1,

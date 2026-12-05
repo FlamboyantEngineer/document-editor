@@ -82,10 +82,11 @@ const decided = (state: EditorState, decision: 'accept' | 'reject') => {
   decideSuggestions(tr, decision);
   return tr.doc;
 };
+const start = () => EditorState.create({ doc: read(paragraph('Alpha blue gamma')) });
+
+const block = (doc: Node) => doc.nodeAt(positionOf(doc, 'Alpha') - 1);
 
 describe('tracked formatting', () => {
-  const start = () => EditorState.create({ doc: read(paragraph('Alpha blue gamma')) });
-
   it('DOCE-SUGGESTIONS-4.1 suggests bolding text, accepted or rejected like text', () => {
     const bold = suggest(selectText(start(), 'blue'), toggleMark(strong as never));
     expect(runs(bold.doc)).toEqual(['Alpha ', 'blue<strong,format>', ' gamma']);
@@ -122,7 +123,6 @@ describe('tracked formatting', () => {
       selectText(start(), 'blue'),
       setBlockType(heading as never, { level: 2 }),
     );
-    const block = (doc: Node) => doc.nodeAt(positionOf(doc, 'Alpha') - 1);
     expect(block(changed.doc)?.type.name).toBe('heading');
     expect(block(changed.doc)?.attrs.suggestionFormat).toEqual(
       expect.objectContaining({ author: 'writer', type: 'paragraph' }),

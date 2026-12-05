@@ -219,6 +219,7 @@ function applyState(tr: Transaction, value: FootnotesPluginState): FootnotesPlug
     revealed,
   };
 }
+const own = (t: Transaction) => (t.getMeta(footnotesKey) as FootnotesMeta | undefined)?.reconciled;
 
 // The footnotes put back in order after the writer's changes, except changes to text alone.
 function reconcileAfter(
@@ -227,8 +228,6 @@ function reconcileAfter(
   options: FootnotesOptions,
 ): boolean {
   const { isRemote = isRemoteTransaction } = options;
-  const own = (t: Transaction) =>
-    (t.getMeta(footnotesKey) as FootnotesMeta | undefined)?.reconciled;
   const local = transactions.filter(
     (t) => t.docChanged && t.getMeta('addToHistory') !== false && !isRemote(t) && !own(t),
   );

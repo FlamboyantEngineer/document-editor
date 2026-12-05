@@ -28,16 +28,16 @@ const prefixed = (
 
 // A caption below the block it captions, in italics.
 const captioned = (block: string, caption: string) => (caption ? `${block}\n\n${caption}` : block);
+// An item whose blocks are all left out, as by a suggestion, is left out with its marker.
+// A checklist item leads with its box, as task lists write it: `- [ ] ` or `- [x] `.
+const box = (item: StoredNode) =>
+  isBoolean(item.attrs?.checked) ? (item.attrs.checked ? '[x] ' : '[ ] ') : '';
 
 function listOf(node: StoredNode, writing: Writing, alternate: boolean): string {
   const ordered = node.type === 'orderedList';
   const bullet = alternate ? '+ ' : '- ';
   const suffix = alternate ? ') ' : '. ';
   const start = isNumber(node.attrs?.start) ? node.attrs.start : 1;
-  // An item whose blocks are all left out, as by a suggestion, is left out with its marker.
-  // A checklist item leads with its box, as task lists write it: `- [ ] ` or `- [x] `.
-  const box = (item: StoredNode) =>
-    isBoolean(item.attrs?.checked) ? (item.attrs.checked ? '[x] ' : '[ ] ') : '';
   return (node.content ?? [])
     .map((item) => ({ item, text: blocks(item.content, writing).join('\n\n') }))
     .filter(({ text: written }) => written !== '')

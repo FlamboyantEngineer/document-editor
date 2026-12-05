@@ -76,10 +76,10 @@ export function columnOfCell(cell: Node): string | null {
   const value: unknown = cell.attrs[COLUMN_ATTR];
   return isString(value) && value !== '' ? value : null;
 }
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The ids of a table's columns in order: by key, then by id, the same for every reader. */
 export function columnOrder(columns: TableColumns): string[] {
-  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   return Object.entries(columns)
     .sort(([idA, keyA], [idB, keyB]) => compare(keyA, keyB) || compare(idA, idB))
     .map(([id]) => id);

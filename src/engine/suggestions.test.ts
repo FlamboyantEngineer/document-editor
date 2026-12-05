@@ -445,11 +445,15 @@ const captioned = (type: 'figure' | 'table', text: string): StoredNode => {
   ];
   return node;
 };
+const selectNode = (state: EditorState, name: string) =>
+  state.apply(state.tr.setSelection(NodeSelection.create(state.doc, posOf(state.doc, name))));
+
+const mark = (type: string, author: string) => ({
+  type,
+  attrs: { id: 's0000077', author },
+});
 
 describe('whole objects while suggesting', () => {
-  const selectNode = (state: EditorState, name: string) =>
-    state.apply(state.tr.setSelection(NodeSelection.create(state.doc, posOf(state.doc, name))));
-
   it('DOCE-SUGGESTIONS-1.4 suggests deleting a whole figure as one block, its caption with it', () => {
     const doc = read(paragraph('Before'), captioned('figure', 'Chart'), paragraph('After'));
     const state = selectNode(EditorState.create({ doc }), 'figure');
@@ -533,10 +537,6 @@ describe('whole objects while suggesting', () => {
   });
 
   it('DOCE-SUGGESTIONS-1.5 refuses to delete a whole figure none of whose text would take the writer’s mark', () => {
-    const mark = (type: string, author: string) => ({
-      type,
-      attrs: { id: 's0000077', author },
-    });
     for (const [name, caption] of [
       ['no text', undefined],
       [
@@ -642,6 +642,12 @@ const deciding = (state: EditorState, decision: 'accept' | 'reject', id?: string
   const report = decideSuggestions(tr, decision, { ids: id ? new Set([id]) : null });
   return { blocks: markup(tr.doc), report, doc: tr.doc };
 };
+const runs = (...content: (StoredNode | string)[]): StoredNode => ({
+  type: 'paragraph',
+  content: content.map((each) => (typeof each === 'string' ? { type: 'text', text: each } : each)),
+});
+
+const start = (...content: StoredNode[]) => EditorState.create({ doc: read(...content) });
 
 describe('text two writers suggested alike', () => {
   type Kind = 'insertion' | 'deletion';
@@ -654,13 +660,6 @@ describe('text two writers suggested alike', () => {
       { type: kind, attrs: { id: 'bbbb0002', author: 'bob' } },
     ],
   });
-  const runs = (...content: (StoredNode | string)[]): StoredNode => ({
-    type: 'paragraph',
-    content: content.map((each) =>
-      typeof each === 'string' ? { type: 'text', text: each } : each,
-    ),
-  });
-  const start = (...content: StoredNode[]) => EditorState.create({ doc: read(...content) });
   const inText = (kind: Kind) => start(runs('alpha ', twice(kind, 'beta '), 'gamma delta'));
   const acrossBlocks = (kind: Kind) =>
     start(runs('alpha ', twice(kind, 'beta')), runs(twice(kind, 'gamma'), ' delta'));

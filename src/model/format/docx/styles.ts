@@ -145,17 +145,17 @@ function blockStyles(template: TemplateFile, styles: TemplateStyles): ParagraphS
     { id: 'CommentText', name: 'annotation text' },
   ];
 }
+const entry = (level: ResolvedContentsLevel | undefined) => ({
+  text: { ...level?.font, spaceBefore: level?.spaceBefore, spaceAfter: level?.spaceAfter },
+  extras: { indent: level?.indentation },
+  next: 'Normal',
+});
 
 // The styles of a list of contents: its title's, each level's of a table of contents, and the
 // entries' of the other lists, which Word builds lists of figures with, from the template's lists.
 function contentsStyles(styles: TemplateStyles): ParagraphStyle[] {
   const toc = resolveContentsList(styles.contents, 'toc');
   const figures = resolveContentsList(styles.contents, 'figures');
-  const entry = (level: ResolvedContentsLevel | undefined) => ({
-    text: { ...level?.font, spaceBefore: level?.spaceBefore, spaceAfter: level?.spaceAfter },
-    extras: { indent: level?.indentation },
-    next: 'Normal',
-  });
   return [
     { id: 'TOCHeading', name: 'TOC Heading', text: toc.titleFont, next: 'Normal' },
     ...HEADING_LEVELS.map((level) => ({

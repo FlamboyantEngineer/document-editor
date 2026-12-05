@@ -88,6 +88,26 @@ const figure = (caption: string, shown = true): StoredNode => ({
   attrs: { src: 'a.png', captionEnabled: shown, width: 40, height: 30 },
   content: [storedCaption(caption)],
 });
+const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: 'reference', attrs }],
+});
+
+const abbreviation = (abbr: string, expansion: string): StoredNode => ({
+  type: 'abbreviation',
+  attrs: { entry: abbr.toLowerCase(), abbreviation: abbr, expansion },
+});
+
+const entry = (order: string): CatalogEntry => ({
+  kind: 'glossary',
+  level: 0,
+  number: '',
+  text: order,
+  pos: 0,
+  page: 1,
+  order: [order],
+});
 
 describe('document catalog', () => {
   it('DOCE-CONTENTS-1.1 numbers headings as the stylesheet does, by section scope', () => {
@@ -268,11 +288,6 @@ describe('document catalog', () => {
   });
 
   it('DOCE-CONTENTS-1.5 lists each cited document once, by its number', () => {
-    const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
-      type: 'text',
-      text: value,
-      marks: [{ type: 'reference', attrs }],
-    });
     const cited = readDocumentFile(
       {
         formatVersion: 1,
@@ -370,10 +385,6 @@ describe('document catalog', () => {
   });
 
   it('DOCE-CONTENTS-1.6 lists each abbreviation once, alphabetically, with its expansion', () => {
-    const abbreviation = (abbr: string, expansion: string): StoredNode => ({
-      type: 'abbreviation',
-      attrs: { entry: abbr.toLowerCase(), abbreviation: abbr, expansion },
-    });
     const used = readDocumentFile(
       {
         formatVersion: 1,
@@ -587,15 +598,6 @@ describe('document catalog', () => {
   });
 
   it('DOCE-CONTENTS-1.4 orders entries in one fixed collation, by number parts and without case', () => {
-    const entry = (order: string): CatalogEntry => ({
-      kind: 'glossary',
-      level: 0,
-      number: '',
-      text: order,
-      pos: 0,
-      page: 1,
-      order: [order],
-    });
     const sorted = ['item 10', 'Item 2', 'éclair', 'eclair', 'zebra', 'ångström']
       .map(entry)
       .sort(compareOrder)

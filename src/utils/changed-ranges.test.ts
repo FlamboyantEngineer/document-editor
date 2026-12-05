@@ -141,22 +141,22 @@ function joinPositions(transactions: readonly Transaction[]): number[] {
   });
   return positions;
 }
+const spanOf = (step: Step, after: Mapping) => {
+  const span = (from: number, to: number) => ({
+    from: after.map(from, -1),
+    to: Math.max(after.map(from, -1), after.map(to, 1)),
+  });
+  if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+    return [span(step.from, step.to)];
+  }
+  if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) return [];
+  const map = step.getMap();
+  return [span(map.map(step.from, -1), map.map(step.to, 1))];
+};
 
 // The comment anchors' ranges: each replacing or marking step's span, mapped through every later
 // step.
 function anchorRanges(tr: Transaction) {
-  const spanOf = (step: Step, after: Mapping) => {
-    const span = (from: number, to: number) => ({
-      from: after.map(from, -1),
-      to: Math.max(after.map(from, -1), after.map(to, 1)),
-    });
-    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
-      return [span(step.from, step.to)];
-    }
-    if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) return [];
-    const map = step.getMap();
-    return [span(map.map(step.from, -1), map.map(step.to, 1))];
-  };
   return tr.steps.flatMap((step, index) => spanOf(step, tr.mapping.slice(index + 1)));
 }
 

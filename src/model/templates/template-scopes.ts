@@ -159,6 +159,7 @@ export function buildCaptionCssVarEntries(
     ];
   });
 }
+const style = (italic: boolean | null | undefined) => (italic ? 'italic' : 'normal');
 
 /**
  * The custom properties a scope's footnote settings set. A value that is not of its setting's kind
@@ -170,7 +171,6 @@ export function buildFootnoteCssVarEntries(
 ): [string, string][] {
   const { separator, marker, text } = settings;
   const font = (value: string | null | undefined) => resolveFontStack(value, 'inherit', fontStacks);
-  const style = (italic: boolean | null | undefined) => (italic ? 'italic' : 'normal');
   return [
     ['--doc-footnote-numbering-suffix', `"${escapeCssContent(settings.suffix)}"`],
     [

@@ -113,12 +113,12 @@ export function createMemoryHistory(
 }
 
 const stateOf = ({ revision, sequence }: SavedState): SavedState => ({ revision, sequence });
+const stored = (documentId: string, version: StoredVersion) =>
+  structuredClone({ id: documentId, ...stateOf(version), content: version.content });
 
 /** The document store over a history: saves check the base revision. */
 export function createMemoryDocuments(history: MemoryHistory): DocumentStoreAdapter {
   const latest = (documentId: string) => history.versions(documentId)?.at(-1);
-  const stored = (documentId: string, version: StoredVersion) =>
-    structuredClone({ id: documentId, ...stateOf(version), content: version.content });
   return {
     load: (documentId) => {
       const version = latest(documentId);

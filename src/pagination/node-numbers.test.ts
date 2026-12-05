@@ -30,6 +30,8 @@ const valued = (title: string | null) =>
     },
     schema,
   ).doc;
+const cited = (...ids: string[]) =>
+  documentOf([{ type: 'paragraph', content: [text('One'), ...ids.map(note)] }]);
 
 describe('holdNodeNumbers', () => {
   it('DOCE-PAGINATION-10.7 numbers footnotes in the order they are first cited', () => {
@@ -50,8 +52,6 @@ describe('holdNodeNumbers', () => {
   it('DOCE-PAGINATION-10.7 moves its version only when a document numbers its footnotes otherwise', () => {
     const numbers = holdNodeNumbers(BASE_TEMPLATE);
     const before = numbers.version();
-    const cited = (...ids: string[]) =>
-      documentOf([{ type: 'paragraph', content: [text('One'), ...ids.map(note)] }]);
     numbers.number(cited('n1', 'n2'));
     const first = numbers.version();
     expect(first).toBeGreaterThan(before);

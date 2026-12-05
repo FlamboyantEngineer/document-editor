@@ -67,6 +67,8 @@ function regionAttrs(state: EditorState) {
 
 const lineCounts = (on: EditorState) =>
   regionAttrs(on).flatMap((attrs) => (attrs['data-lines'] ? [attrs['data-lines']] : []));
+// A variable's value is on the line, as the page draws it.
+const line = (text: string) => ({ region: 'footer', lines: [{ from: 0, to: 7, text }] });
 
 describe('forcedRegions', () => {
   it("DOCE-PAGINATION-11.2 draws each page's footer on the lines laid out with its page's number", () => {
@@ -89,8 +91,6 @@ describe('forcedRegions', () => {
     const footers = pages.map(({ blocks }) =>
       blocks.filter((block) => block.region).map(({ region, lines }) => ({ region, lines })),
     );
-    // A variable's value is on the line, as the page draws it.
-    const line = (text: string) => ({ region: 'footer', lines: [{ from: 0, to: 7, text }] });
     expect(footers).toEqual([[line('Page 1')], [line('Page 2')]]);
   });
 

@@ -159,6 +159,9 @@ interface RelayPeer {
   readonly fromRoom: Uint8Array[];
   readonly unconfirmed: ReturnType<typeof trackUnconfirmed>;
 }
+const take = (queue: Uint8Array[], count: number, apply: (update: Uint8Array) => void) => {
+  for (let n = 0; n < count && queue.length > 0; n += 1) apply(queue.shift() as Uint8Array);
+};
 
 /**
  * A shared room in one process: each peer's updates reach the room in the order they were made,
@@ -173,9 +176,6 @@ export function createRelayRoom(seed: Doc, { echo = false }: { echo?: boolean } 
   room.on('update', (update: Uint8Array, origin: unknown) => {
     for (const peer of peers) if (echo || peer !== origin) peer.fromRoom.push(update);
   });
-  const take = (queue: Uint8Array[], count: number, apply: (update: Uint8Array) => void) => {
-    for (let n = 0; n < count && queue.length > 0; n += 1) apply(queue.shift() as Uint8Array);
-  };
   const peerOf = (doc: Doc) => peers.find((peer) => peer.doc === doc) as RelayPeer;
   const send = (peer: RelayPeer, count = Infinity) =>
     take(peer.toRoom, count, (update) => applyUpdate(room, update, peer));

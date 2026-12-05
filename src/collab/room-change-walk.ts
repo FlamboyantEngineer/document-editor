@@ -162,6 +162,7 @@ function readBreak(tally: Tally, was: SuggestedBreak | null, is: SuggestedBreak 
   if (was.change === 'delete') tally.withdrawn(was.author);
   else tally.need('decide');
 }
+const isSuggestion = (mark: Mark) => SUGGESTION_MARKS.has(mark.type.name);
 
 // A change of marks. A suggestion mark added proposes it; an insertion mark taken off accepts it
 // and a format suggestion taken off decides it, both decisions; a deletion mark taken off
@@ -173,7 +174,6 @@ function readMarks(tally: Tally, a: readonly Mark[], b: readonly Mark[]): void {
   const removed = a.filter((mark) => !mark.isInSet(b));
   const changed = [...added, ...removed];
   if (changed.length === 0) return;
-  const isSuggestion = (mark: Mark) => SUGGESTION_MARKS.has(mark.type.name);
   for (const mark of added.filter(isSuggestion)) tally.proposed(authorOf(mark.attrs));
   // Text the change suggests as another insertion moved from one suggestion to another: it
   // withdraws the first, as rewriting it does. An insertion taken off text that keeps another it
@@ -323,6 +323,8 @@ function readInserted(tally: Tally, node: Node): void {
   });
   readUnits(tally, { pairs: [], gone: [], come: units });
 }
+const units = (nodes: readonly Node[]) =>
+  nodes.filter(alignsAsText).flatMap((node) => unitsOf(node, true));
 
 // A run of text blocks, read as one text when it is short enough to align: whether it was. Suggested
 // objects, lists and quotes among the blocks that go, as a join across them suggests deleting
@@ -330,8 +332,6 @@ function readInserted(tally: Tally, node: Node): void {
 function readTextRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): boolean {
   const others = gone.filter((node) => !alignsAsText(node));
   if (!come.every(alignsAsText) || !others.every(isSuggestedBlock)) return false;
-  const units = (nodes: readonly Node[]) =>
-    nodes.filter(alignsAsText).flatMap((node) => unitsOf(node, true));
   if (!readAligned(tally, units(gone), units(come))) return false;
   for (const node of others) readGoneBlock(tally, node);
   return true;

@@ -55,6 +55,15 @@ const set = (value: string, attrs: Record<string, unknown> = {}): StoredNode => 
   attrs: { level: 1, ...attrs },
   content: [{ type: 'text', text: value }],
 });
+const entry = (elementId: string, level: number, text: string, active: boolean) => ({
+  elementId,
+  level,
+  text,
+  number: '',
+  pos: expect.any(Number),
+  active,
+  highlight: null,
+});
 
 describe('outline', () => {
   it('DOCE-OUTLINE-1.1 DOCE-OUTLINE-1.2 lists the headings with the one the selection is under', () => {
@@ -81,15 +90,6 @@ describe('outline', () => {
       if (node.isText && node.text === 'Second') second = pos;
     });
     state = state.apply(state.tr.setSelection(TextSelection.create(doc, second)));
-    const entry = (elementId: string, level: number, text: string, active: boolean) => ({
-      elementId,
-      level,
-      text,
-      number: '',
-      pos: expect.any(Number),
-      active,
-      highlight: null,
-    });
     expect(documentOutline(state)).toEqual([
       entry('a1a1a1a1', 1, 'Scope', false),
       entry('b2b2b2b2', 2, 'Detail', true),

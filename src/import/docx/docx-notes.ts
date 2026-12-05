@@ -13,15 +13,15 @@ export function notesById(root: XmlElement | null | undefined): Map<string, XmlE
       .map((note) => [note.attrs['w:id'] ?? '', note]),
   );
 }
+const isReference = (child: XmlElement | string) =>
+  !isString(child) &&
+  child.name === 'w:r' &&
+  childElement(childElement(child, 'w:rPr'), 'w:rStyle')?.attrs['w:val'] === 'FootnoteReference';
 
 /**
  * A note's paragraph without the runs in the footnote reference style, which hold the note's mark
  * and the text after it, as a template's suffix (DOCE-FORMAT-5.7), never the note's own text.
  */
 export function withoutReferenceRuns(paragraph: XmlElement): XmlElement {
-  const isReference = (child: XmlElement | string) =>
-    !isString(child) &&
-    child.name === 'w:r' &&
-    childElement(childElement(child, 'w:rPr'), 'w:rStyle')?.attrs['w:val'] === 'FootnoteReference';
   return { ...paragraph, children: paragraph.children.filter((child) => !isReference(child)) };
 }

@@ -34,6 +34,9 @@ function positionOf(doc: Node, value: string): number {
   if (at < 0) throw new Error(`No text ${value}.`);
   return at;
 }
+const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
+  applyUpdate(to.doc, encodeStateAsUpdate(from.doc, encodeStateVector(to.doc)), 'network');
+};
 
 /**
  * Ada and Grace on one paragraph, each on a Yjs document of their own: both edit before either
@@ -45,9 +48,6 @@ function writers(text: string, { graceFirst = false }: { graceFirst?: boolean } 
   const graceDoc = new Doc();
   applyUpdate(graceDoc, encodeStateAsUpdate(ada.doc));
   const grace = headlessEditor(start, { manual: true, doc: graceDoc });
-  const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
-    applyUpdate(to.doc, encodeStateAsUpdate(from.doc, encodeStateVector(to.doc)), 'network');
-  };
   const exchange = () => {
     for (let round = 0; round < 3; round += 1) {
       if (graceFirst) pass(grace, ada);

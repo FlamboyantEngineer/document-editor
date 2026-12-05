@@ -463,13 +463,13 @@ describe('copying a link to the content', () => {
     );
   });
 });
+const cell = (text: string) => ({
+  type: 'tableCell',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
 
 // A paragraph, then a table.
 function leadAndTableState() {
-  const cell = (text: string) => ({
-    type: 'tableCell',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  });
   const { doc } = readDocumentFile(
     {
       formatVersion: 1,

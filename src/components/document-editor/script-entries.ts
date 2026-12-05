@@ -83,6 +83,8 @@ export function scriptsWaitReason(
   if (suggesting) return labels.reasonSuggesting;
   return scriptsState(view.state).running.size > 0 ? labels.reasonScriptsRunning : null;
 }
+const disabled = (reason: string | null) =>
+  reason ? { isDisabled: true, focusableWhenDisabled: true, description: reason } : {};
 
 /**
  * The entries for the script block at the view's selection, or none. While the scripts cannot run
@@ -94,8 +96,6 @@ export function scriptEntries(view: EditorView, options: ScriptEntriesOptions): 
   const found = scriptBlockAt(view.state);
   if (!found || !runner) return [];
   const id = found.node.attrs.dataId as string | undefined;
-  const disabled = (reason: string | null) =>
-    reason ? { isDisabled: true, focusableWhenDisabled: true, description: reason } : {};
   const editing = disabled(options.suggesting ? labels.reasonSuggesting : null);
   const waiting = disabled(scriptsWaitReason(view, options));
   return [

@@ -70,6 +70,8 @@ const record = (state: EditorState, answer: ReferenceBaseline | null | 'broken' 
 afterEach(() => {
   vi.useRealTimers();
 });
+const resolve: NonNullable<ReferenceSourceAdapter['resolve']> = (wanted) =>
+  Promise.resolve({ ok: true, value: wanted.map(() => 'broken') });
 
 describe('reference status', () => {
   it('DOCE-REFERENCES-1.5 reports distinct citation addresses, including delimiters in target ids', async () => {
@@ -93,8 +95,6 @@ describe('reference status', () => {
       }),
     );
     const onBroken = vi.fn();
-    const resolve: NonNullable<ReferenceSourceAdapter['resolve']> = (wanted) =>
-      Promise.resolve({ ok: true, value: wanted.map(() => 'broken') });
     const state = stateOf(
       [
         {

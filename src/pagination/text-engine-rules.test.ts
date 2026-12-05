@@ -12,11 +12,11 @@ import type { PagesTextEngine } from './text-engine-types.js';
 const schema = createDocumentSchema();
 
 beforeEach(installFakeCanvas);
+const size = (input: SizeInput) => ({ height: input.markup === 'all' ? 20 : 200 });
 
 describe('the pages’ layout rules', () => {
   it('DOCE-PAGINATION-14.1 measures a sized block again in another markup without a suggestion', () => {
     let markup: SuggestionMarkup = 'all';
-    const size = (input: SizeInput) => ({ height: input.markup === 'all' ? 20 : 200 });
     const engine = createPagesTextEngine({
       template: BASE_TEMPLATE,
       markup: () => markup,

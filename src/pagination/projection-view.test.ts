@@ -652,13 +652,15 @@ describe('projection view', () => {
 });
 
 let answer: (value: { ok: true; mathml: string }) => void = () => undefined;
+const render = (source: string) => ({
+  ok: true as const,
+  mathml: `<math><mn>${source}</mn></math>`,
+});
+
+const paragraph = (node: ProseMirrorNode) => (node.textContent.includes('Longer') ? 40 : 20);
 
 describe('projection layouts', () => {
   it('DOCE-PAGINATION-10.8 lays out a document holding more math than the typesets keep', async () => {
-    const render = (source: string) => ({
-      ok: true as const,
-      mathml: `<math><mn>${source}</mn></math>`,
-    });
     const { projection, drain } = mount({ state: canonicalState([createMathViews({ render })]) });
     const { layouts } = projection.stats();
     const math = Array.from({ length: 2100 }, (_, index) =>
@@ -814,7 +816,6 @@ describe('projection layouts', () => {
   });
 
   it('DOCE-PAGINATION-5.17 lays typing out on the next frame once the engine lays its block out taller', () => {
-    const paragraph = (node: ProseMirrorNode) => (node.textContent.includes('Longer') ? 40 : 20);
     const { projection, drain } = mount({ settle: 150 }, { height: 20, paragraph });
     const typeInAlpha = (text: string) =>
       edit(projection, (state) => {

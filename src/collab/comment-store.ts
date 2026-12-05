@@ -82,6 +82,10 @@ interface Room {
   /** Whether the reader moderates the comments. */
   moderates: boolean;
 }
+const field = (threadId: string, kind: ThreadFieldKind, record: object): RecordChange => [
+  keyOf([kind, threadId]),
+  roomRecord(record),
+];
 
 // The changes to a thread's own fields: resolving, deciding and updating it. Each field is
 // written apart from the thread's record, with when it was set, so that two writers changing
@@ -90,10 +94,6 @@ function fieldChanges(
   room: Room,
 ): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'undecide' | 'update'> {
   const { type, write, me, stamp, has, found } = room;
-  const field = (threadId: string, kind: ThreadFieldKind, record: object): RecordChange => [
-    keyOf([kind, threadId]),
-    roomRecord(record),
-  ];
   const change = (threadId: string, changes: readonly RecordChange[]) => {
     if (!has(threadId)) return Promise.resolve(missing<CommentThread>(threadId));
     return Promise.resolve(write(changes) ? found(threadId) : denied);

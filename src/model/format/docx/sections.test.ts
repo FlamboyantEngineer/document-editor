@@ -71,15 +71,14 @@ const annexDocument: DocumentFile = {
     },
   ],
 };
+const file = (direction: 'ltr' | 'rtl' | null, language: string | null): DocumentFile => ({
+  formatVersion: 1,
+  direction,
+  language,
+  sections: [{ name: null, content: [paragraph('مرحبا')] }],
+});
 
 describe('direction and language', () => {
-  const file = (direction: 'ltr' | 'rtl' | null, language: string | null): DocumentFile => ({
-    formatVersion: 1,
-    direction,
-    language,
-    sections: [{ name: null, content: [paragraph('مرحبا')] }],
-  });
-
   it('DOCE-FORMAT-5.4 writes a right-to-left document’s paragraphs and sections right to left', () => {
     const written = parts(file('rtl', 'ar'));
     const styles = written.get('word/styles.xml') ?? '';

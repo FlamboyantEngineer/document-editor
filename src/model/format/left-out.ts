@@ -79,6 +79,10 @@ const isStoredMark = (value: unknown): value is StoredMark =>
 
 const listOf = (value: unknown): string[] | null =>
   Array.isArray(value) ? value.filter((each): each is string => typeof each === 'string') : null;
+const recorded = (change: StoredMark) =>
+  Array.isArray(change.attrs?.before) ? change.attrs.before.filter(isStoredMark) : [];
+
+const typesOf = (change: StoredMark) => listOf(change.attrs?.changed);
 
 /** The formats a writer shows after accepting or rejecting a suggested format change. */
 export function writtenFormats(
@@ -89,9 +93,6 @@ export function writtenFormats(
   if (suggestions === 'accepted') return marks;
   const changes = marks.filter((mark) => mark.type === 'formatChange');
   if (!changes.length) return marks;
-  const recorded = (change: StoredMark) =>
-    Array.isArray(change.attrs?.before) ? change.attrs.before.filter(isStoredMark) : [];
-  const typesOf = (change: StoredMark) => listOf(change.attrs?.changed);
   // A change that names no types, as stored before changes could stand together, records all.
   const whole = changes.find((change) => !typesOf(change));
   // Review and reference marks live on the node itself. Only run formats use the original marks.

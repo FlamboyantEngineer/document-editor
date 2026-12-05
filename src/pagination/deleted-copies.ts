@@ -75,6 +75,10 @@ const kept = new WeakMap<
   ProseMirrorNode,
   { widgets: readonly Decoration[]; shown: ProseMirrorNode }
 >();
+const sides = (widget: Decoration) => {
+  const side = (widget.spec as DeletedBlockSpec).side;
+  return isNumber(side) ? side : 0;
+};
 
 /**
  * The document the pages are laid out from: the state's document with a copy of each deleted
@@ -93,10 +97,6 @@ export function withDeletedCopies(
     widgets.every((widget, index) => sameWidget(widget, before.widgets[index]))
   )
     return before.shown;
-  const sides = (widget: Decoration) => {
-    const side = (widget.spec as DeletedBlockSpec).side;
-    return isNumber(side) ? side : 0;
-  };
   // Later positions first, so the earlier ones stay put; at one position, in drawing order.
   const ordered = [...widgets].sort((a, b) => b.from - a.from || sides(a) - sides(b));
   const tr = new Transform(state.doc);

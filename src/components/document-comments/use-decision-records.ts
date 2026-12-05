@@ -67,6 +67,7 @@ function recordedFor(suggestion: Suggestion, threads: CommentThreads['threads'])
   if (!thread || decision?.suggestion !== suggestion.id) return null;
   return { threadId: thread.id, ...decision };
 }
+const ids = (list: readonly Suggestion[]) => new Set(list.map((each) => each.id));
 
 /**
  * Follows an undo or a redo of the reader's on the threads (DOCE-COMMENTS-2.42): a suggestion it
@@ -80,7 +81,6 @@ function followUndo(
   taken: TakenBack,
 ): void {
   const [was, now] = [listSuggestions(before), listSuggestions(after)];
-  const ids = (list: readonly Suggestion[]) => new Set(list.map((each) => each.id));
   const [wasIds, nowIds] = [ids(was), ids(now)];
   for (const suggestion of now) {
     const recorded = wasIds.has(suggestion.id) ? null : recordedFor(suggestion, comments.threads);

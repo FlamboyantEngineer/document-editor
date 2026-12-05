@@ -86,6 +86,7 @@ const groupNames = () =>
   });
 
 const icons = () => document.querySelectorAll('[role="option"] svg').length;
+const options = () => screen.getAllByRole('option');
 
 describe('the slash menu', () => {
   it('DOCE-EDITOR-4.22 opens on a typed slash, narrows by the query and inserts the option chosen', async () => {
@@ -106,7 +107,6 @@ describe('the slash menu', () => {
     const { user, type, view } = await setup();
     type('/');
     await screen.findByRole('listbox', { name: 'Insert' });
-    const options = () => screen.getAllByRole('option');
     expect(options()[0]).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowDown}');
     expect(options()[1]).toHaveAttribute('aria-selected', 'true');

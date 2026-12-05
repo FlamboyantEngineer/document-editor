@@ -72,6 +72,20 @@ const summary = (result: Read) =>
   );
 const codes = (result: Read) =>
   result.warnings.map(({ code, count, group }) => `${group} ${code} ${String(count)}`);
+const heading = (text: string, id = 'Heading1') => paragraph(run(text), style(id));
+
+const head = (content: string) =>
+  `<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${content}</w:tc></w:tr>`;
+
+const body = (heading: string) => [
+  paragraph(run('Scope'), style('Heading1')),
+  paragraph(run('Text')),
+  paragraph('<w:r><w:br w:type="page"/></w:r>'),
+  blank,
+  heading,
+  paragraph(run('Details')),
+  paragraph(run('Annex B Extra'), style('Heading1')),
+];
 
 describe('reading the structure of word processing documents', () => {
   it('DOCE-IMPORT-2.2 DOCE-IMPORT-2.4 honors disabled page breaks and table headers', async () => {
@@ -230,7 +244,6 @@ describe('reading the structure of word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.12 takes typed numbers off headings, across runs, keeping meaningful numbers', async () => {
-    const heading = (text: string, id = 'Heading1') => paragraph(run(text), style(id));
     const result = await read([
       paragraph(`${run('1.', '<w:b/>')}${run('2.3 ')}${run('Split', '<w:i/>')}`, style('Heading2')),
       heading('A.1 Appendix part'),
@@ -378,8 +391,6 @@ describe('reading the structure of word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.4 applies header weight within the table that owns the cell', async () => {
-    const head = (content: string) =>
-      `<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${content}</w:tc></w:tr>`;
     const nested = `<w:tbl>${head(paragraph(run('Inner head', '<w:b/><w:i/>')))}<w:tr><w:tc>${paragraph(run('Inner body', '<w:b/>'))}</w:tc></w:tr></w:tbl>`;
     const result = await read([
       `<w:tbl>${head(paragraph(run('Outer head', '<w:b/>')) + nested + blank)}</w:tbl>`,
@@ -428,15 +439,6 @@ describe('reading the structure of word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.15 moves the appendices into their own section, from the first appendix heading', async () => {
-    const body = (heading: string) => [
-      paragraph(run('Scope'), style('Heading1')),
-      paragraph(run('Text')),
-      paragraph('<w:r><w:br w:type="page"/></w:r>'),
-      blank,
-      heading,
-      paragraph(run('Details')),
-      paragraph(run('Annex B Extra'), style('Heading1')),
-    ];
     const styled = await read(body(paragraph(run('Tools'), style('AppendixHeading'))), {
       appendixSection: 'annexes',
     });

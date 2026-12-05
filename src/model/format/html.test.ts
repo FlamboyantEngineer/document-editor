@@ -21,6 +21,8 @@ const WORD = [
 
 const lists = (...items: string[]) =>
   cleanWordHtml(`<body>${items.join('')}</body>`, document).replaceAll(/\s+/g, '');
+const item = (list: string, marker: string, text: string) =>
+  `<p class="MsoListParagraph" style="mso-list:${list}"><span style="mso-list:Ignore">${marker}</span>${text}</p>`;
 
 describe('HTML interchange', () => {
   it('DOCE-FORMAT-6.1 writes a document as HTML and reads it back, inertly', () => {
@@ -58,8 +60,6 @@ describe('HTML interchange', () => {
   });
 
   it('DOCE-FORMAT-6.2 starts a list of its own for another list or another kind of list', () => {
-    const item = (list: string, marker: string, text: string) =>
-      `<p class="MsoListParagraph" style="mso-list:${list}"><span style="mso-list:Ignore">${marker}</span>${text}</p>`;
     // A bulleted list, then a numbered one, then another numbered one that starts again.
     expect(
       lists(

@@ -76,10 +76,10 @@ const PLUGINS = (): Plugin[] => [
   createDynamicTemplates(),
   createParagraphNumbering({ template: () => NUMBERED }),
 ];
+const walked = (node: Node) => node.type.name === 'doc' || node.type.name === 'page_section';
 
 // Counts the walks over the document and its sections while a change applies.
 function walksDuring(state: EditorState, change: (state: EditorState) => EditorState) {
-  const walked = (node: Node) => node.type.name === 'doc' || node.type.name === 'page_section';
   const descendants = vi.spyOn(Node.prototype, 'descendants');
   const forEach = vi.spyOn(Node.prototype, 'forEach');
   const next = change(state);

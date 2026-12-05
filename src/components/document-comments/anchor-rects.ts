@@ -29,6 +29,8 @@ function group(
   }
   return found;
 }
+const list = (ids: readonly string[], selector: (id: string) => string) =>
+  ids.map(selector).join(', ');
 
 // The selectors of the elements that mark comments and suggestions: all of them, or those of the
 // given targets alone, so a few anchors are found without a pass over every mark of the layer.
@@ -44,8 +46,6 @@ function markSelectors(only: readonly AnchorTarget[] | undefined) {
     only.flatMap((target) =>
       target.kind === kind && target.kind !== 'selection' ? [CSS.escape(target.id)] : [],
     );
-  const list = (ids: readonly string[], selector: (id: string) => string) =>
-    ids.map(selector).join(', ');
   const suggestions = ids('suggestion');
   return {
     comment: list(ids('comment'), (id) => `mark[data-comment-id="${id}"]`),

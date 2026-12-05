@@ -40,12 +40,18 @@ const headerRow = (nested: boolean) => {
 };
 const bodyRow = () =>
   node('table_row', null, [node('table_cell', null, [node('paragraph', null)])]);
+const part = (splitPartIndex: number) =>
+  node('paragraph', { dataId: 'p', splitPartIndex }, [node('hard_break', null)]);
+
+const continuation = (current: EditorState) =>
+  engineNumbersKey
+    .getState(current)
+    ?.find()
+    .map(({ from }) => current.doc.nodeAt(from)?.attrs.splitPartIndex);
 
 describe('engine numbers', () => {
   it('DOCE-PAGINATION-11.9 updates continuation marks when typing earns a split paragraph a number', () => {
     const template = { ...BASE_TEMPLATE, styles: { paragraph: { numbering: { format: '1.' } } } };
-    const part = (splitPartIndex: number) =>
-      node('paragraph', { dataId: 'p', splitPartIndex }, [node('hard_break', null)]);
     const doc = pagesDocument([page([part(0)]), page([part(1)])]);
     const engine = {
       ...stubEngine(),
@@ -55,11 +61,6 @@ describe('engine numbers', () => {
     const map = createProjectionMap(doc);
     const plugin = engineNumbers({ engine: () => engine, map: () => map });
     const state = EditorState.create({ doc, plugins: [plugin] });
-    const continuation = (current: EditorState) =>
-      engineNumbersKey
-        .getState(current)
-        ?.find()
-        .map(({ from }) => current.doc.nodeAt(from)?.attrs.splitPartIndex);
     expect(continuation(state)).toEqual([]);
     const at = doc.child(0).child(0).nodeSize + 6;
     const edited = state.apply(state.tr.insertText('Text', at));

@@ -34,6 +34,27 @@ function table(size: number, perLine: number, options: Partial<JustifiedLines> =
 
 const inline = (name: string, attrs: Record<string, unknown> | null = null, text = '') =>
   documentSchema.node(name, attrs, text ? [documentSchema.text(text)] : []);
+// Each line is ten characters of 10px; the room of 90px goes to the spaces after the tab.
+const justified = (text: string, perLine: number) =>
+  lineMarks(paragraph(text), table(text.length, perLine, { justify: true })).filter(
+    (mark) => mark.class === 'de-forced-lines__justified',
+  );
+
+const line = (wordOffset: number, left = 0): TextLine => ({
+  from: 1,
+  to: 1,
+  width: 10,
+  left,
+  top: 0,
+  height: 20,
+  end: 'wrap',
+  side: 2,
+  inWord: true,
+  wordOffset,
+});
+
+const math = (latex: string) =>
+  documentSchema.node('math_inline', null, [documentSchema.text(latex)]);
 
 describe('lineMarks', () => {
   it('DOCE-PAGINATION-13.1 ends each wrapped line at its last character, in content order', () => {
@@ -61,11 +82,6 @@ describe('lineMarks', () => {
   });
 
   it("DOCE-PAGINATION-11.2 stretches only the spaces after a justified line's last tab", () => {
-    // Each line is ten characters of 10px; the room of 90px goes to the spaces after the tab.
-    const justified = (text: string, perLine: number) =>
-      lineMarks(paragraph(text), table(text.length, perLine, { justify: true })).filter(
-        (mark) => mark.class === 'de-forced-lines__justified',
-      );
     // A tab in the middle: `a b` before it keeps its spaces, `c d e ` after it shares the room.
     expect(justified('a b\tc d e ZZ', 10)).toEqual([
       { from: 4, to: 9, class: 'de-forced-lines__justified', style: '--de-word-spacing: 45.000px' },
@@ -88,18 +104,6 @@ describe('lineMarks', () => {
     // lines start 12 and 24 characters into it, the third indented by 5px.
     const variable = documentSchema.node('template_variable', { variableKey: 'title' });
     const node = documentSchema.node('paragraph', null, [variable]);
-    const line = (wordOffset: number, left = 0): TextLine => ({
-      from: 1,
-      to: 1,
-      width: 10,
-      left,
-      top: 0,
-      height: 20,
-      end: 'wrap',
-      side: 2,
-      inWord: true,
-      wordOffset,
-    });
     const first: TextLine = {
       ...line(0),
       side: undefined,
@@ -170,8 +174,6 @@ describe('lineMarks', () => {
   });
 
   it('DOCE-PAGINATION-13.1 ends and starts a line at the edges of math, never inside it', () => {
-    const math = (latex: string) =>
-      documentSchema.node('math_inline', null, [documentSchema.text(latex)]);
     // Inline math `a+b=c` takes offsets 0 to 7, then `xxx`; at 60px the math is a line of its own.
     const node = documentSchema.node('paragraph', null, [
       math('a+b=c'),

@@ -31,6 +31,9 @@ async function act(user: ReturnType<typeof userEvent.setup>, text: string, actio
   const dialog = screen.queryByRole('alertdialog') ?? screen.queryByRole('dialog');
   if (dialog) await user.click(within(dialog).getByRole('button', { name: action }));
 }
+// Settling is not what these tests follow; a store that offers it shows Cancel and Retry.
+const settleEntry: CommentStoreAdapter['settleEntry'] = () =>
+  Promise.resolve({ ok: false, error: { kind: 'denied' } });
 
 // A host whose open thread has these comments after its opening one, and which settles replies.
 function hostWith(entries: CommentEntry[], fields: Partial<CommentThread> = {}) {
@@ -42,9 +45,6 @@ function hostWith(entries: CommentEntry[], fields: Partial<CommentThread> = {}) 
     },
   });
   const store = host.comments as CommentStoreAdapter;
-  // Settling is not what these tests follow; a store that offers it shows Cancel and Retry.
-  const settleEntry: CommentStoreAdapter['settleEntry'] = () =>
-    Promise.resolve({ ok: false, error: { kind: 'denied' } });
   return { host: { ...host, comments: { ...store, settleEntry } } };
 }
 

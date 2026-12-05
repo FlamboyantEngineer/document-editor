@@ -101,6 +101,7 @@ function scopeProblems(template: TemplateFile, section: TemplateSection | null):
   };
   return [...problems, ...textBoundProblems({ styles, footnotes }, bounded)];
 }
+const keyOf = ({ path, message, basis }: BoundProblem) => `${path} ${message} ${basis}`;
 
 /**
  * The template's scopes whose pages leave no room for text between their margins, header and
@@ -111,7 +112,6 @@ function scopeProblems(template: TemplateFile, section: TemplateSection | null):
 export function pageRoomErrors(template: TemplateFile, parent?: TemplateFile): string[] {
   const resolved = mergeTemplateFiles(parent ?? BASE_TEMPLATE, template);
   const own = scopeProblems(resolved, null);
-  const keyOf = ({ path, message, basis }: BoundProblem) => `${path} ${message} ${basis}`;
   const reported = new Set(own.map(keyOf));
   // A section that is not one is the section checks' to report.
   const sections = (resolved.sections ?? ([] as unknown[])).flatMap((section, index) =>

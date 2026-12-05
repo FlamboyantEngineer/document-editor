@@ -39,19 +39,19 @@ function diffAttrs(change: Builder, { a, b }: { a: Node; b: Node }) {
   }
   for (const key of Object.keys(was)) if (!(key in is)) change.deleteAttr(key);
 }
+const starts = (content: Fragment, from: number) => {
+  const found: number[] = [];
+  let pos = from;
+  content.forEach((child) => {
+    found.push(pos);
+    pos += child.nodeSize;
+  });
+  return found;
+};
 
 // Where the children at two indexes stand, for the step places of a changed child.
 function placesOfChildren(a: Fragment, b: Fragment, places: StepPlaces | undefined) {
   if (!places) return () => undefined;
-  const starts = (content: Fragment, from: number) => {
-    const found: number[] = [];
-    let pos = from;
-    content.forEach((child) => {
-      found.push(pos);
-      pos += child.nodeSize;
-    });
-    return found;
-  };
   const [inA, inB] = [starts(a, places.a), starts(b, places.b)];
   return (atA: number, atB: number): StepPlaces => ({
     ranges: places.ranges,

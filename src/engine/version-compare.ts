@@ -209,6 +209,7 @@ function addFootnotes(
   if (older.objectNumbers) change.previousNoteNumbers = older.objectNumbers;
   if (older.objectNodes.length) change.previousObjects = older.objectNodes;
 }
+const values = (block: VersionBlock) => block.objectValues.join('\u0000');
 
 /**
  * The positions of the objects a block's text keeps whose value changed: each object character
@@ -219,7 +220,6 @@ function changedObjectsOf(
   older: VersionBlock,
   segments: readonly TextSegment[],
 ): number[] {
-  const values = (block: VersionBlock) => block.objectValues.join('\u0000');
   if (values(newer) === values(older)) return [];
   const changed: number[] = [];
   const at = { older: 0, newer: 0, index: 0 };

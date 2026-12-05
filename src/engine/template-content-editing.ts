@@ -80,15 +80,15 @@ function decorate(doc: ProseMirrorNode): DecorationSet {
   );
   return DecorationSet.create(doc, decorations);
 }
+const wholeParts = (doc: ProseMirrorNode) => {
+  const paged = doc.children.some(
+    (section) => section.type.name === 'page_section' && section.childCount > 1,
+  );
+  return templatePartSections(paged ? joinDocumentPages(doc).doc : doc);
+};
 
 // The parts whose content a change made differ, each with its new content.
 function changedParts(before: ProseMirrorNode, after: ProseMirrorNode): TemplatePartChange[] {
-  const wholeParts = (doc: ProseMirrorNode) => {
-    const paged = doc.children.some(
-      (section) => section.type.name === 'page_section' && section.childCount > 1,
-    );
-    return templatePartSections(paged ? joinDocumentPages(doc).doc : doc);
-  };
   const old = wholeParts(before);
   const now = wholeParts(after);
   if (old.length !== now.length) return [];

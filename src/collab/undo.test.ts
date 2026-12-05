@@ -67,13 +67,13 @@ const settle = () =>
   new Promise<void>((resolve) => {
     queueMicrotask(resolve);
   });
+const undo = () => createCollabUndo({ captureTimeout: 0 });
 
 /** Two editors, each with its own undo, on two Yjs documents that exchange updates on `sync`. */
 function pair(
   plugins: { a?: readonly Plugin[]; b?: readonly Plugin[] } = {},
   content = readFixture(FILE),
 ) {
-  const undo = () => createCollabUndo({ captureTimeout: 0 });
   const a = headlessEditor(content, { plugins: [...(plugins.a ?? []), undo()] });
   const docB = new Doc();
   applyUpdate(docB, encodeStateAsUpdate(a.doc));
@@ -96,6 +96,10 @@ const template = () => ({
   formatVersion: 1 as const,
   sections: [{ name: 'middle', insertable: true }],
 });
+const plugins = () => [
+  ...createDocumentEditing(documentSchema, { template, history: false }),
+  createEmptySectionRemoval({ template }),
+];
 
 describe('shared document undo', () => {
   it('DOCE-COLLAB-6.3 undoes only the writer’s own change, keeping another’s', async () => {
@@ -166,10 +170,6 @@ describe('shared document undo', () => {
         'sectionName',
         'middle',
       ).doc;
-      const plugins = () => [
-        ...createDocumentEditing(documentSchema, { template, history: false }),
-        createEmptySectionRemoval({ template }),
-      ];
       const { a, b, sync } = pair({ a: plugins(), b: plugins() }, content);
       await sync();
       const before = a.state.doc;

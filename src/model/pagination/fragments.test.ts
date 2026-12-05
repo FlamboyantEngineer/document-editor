@@ -38,6 +38,9 @@ const fragment = (index: number, text: string) =>
       row('table_cell', text),
     ]),
   ]);
+const part = (attrs: Attrs) => node('toc_block', { tocType: 'toc', minLevel: 3, ...attrs });
+
+const empty = () => node('paragraph', { continuationPlaceholder: true });
 
 describe('split block fragments', () => {
   it('DOCE-PAGINATION-1.1 tells a fragment from a whole block by its part attributes', () => {
@@ -191,7 +194,6 @@ describe('split block fragments', () => {
   });
 
   it('DOCE-PAGINATION-1.6 joins the parts of a table of contents with the same settings', () => {
-    const part = (attrs: Attrs) => node('toc_block', { tocType: 'toc', minLevel: 3, ...attrs });
     const joined = joinFragments([
       part({ entryEnd: 5 }),
       part({ entryStart: 5, showTitle: false }),
@@ -264,7 +266,6 @@ describe('split block fragments', () => {
     const [output] = joinFragments([script(0, 'Head'), script(1, 'Tail')]);
     expect(output?.childCount).toBe(2);
     expect(output?.attrs).toMatchObject({ script: 'run()', splitPartIndex: null });
-    const empty = () => node('paragraph', { continuationPlaceholder: true });
     const head = section(0, [
       column('c1', [
         paragraph({ dataId: 'a' }, 'A'),

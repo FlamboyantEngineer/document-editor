@@ -96,6 +96,8 @@ test.describe('links', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const link = await linkedWord(page);
     await link.click({ button: 'right' });
+    // The menu fills in after it opens: read its items once the link's own are there.
+    await expect(item(page, 'Open link')).toBeVisible();
     const names = await page
       .getByRole('menu')
       .last()

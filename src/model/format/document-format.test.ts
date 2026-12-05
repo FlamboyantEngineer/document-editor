@@ -62,6 +62,7 @@ const cell = (width: number[]) => ({
   attrs: { colwidth: width },
   content: [{ type: 'paragraph' }],
 });
+const read = (file: unknown) => () => readDocumentFile(file, documentSchema).doc;
 
 describe('stored document format', () => {
   it('DOCE-FORMAT-1.1 reads a stored document and writes it back unchanged', () => {
@@ -227,7 +228,6 @@ describe('stored document format', () => {
   });
 
   it('DOCE-FORMAT-1.4 names where a stored document cannot be read', () => {
-    const read = (file: unknown) => () => readDocumentFile(file, documentSchema).doc;
     expect(read({ ...FILE, formatVersion: 2 })).toThrow('formatVersion: must be 1');
     let failure: unknown;
     try {

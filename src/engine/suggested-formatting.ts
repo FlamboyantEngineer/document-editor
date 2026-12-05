@@ -258,6 +258,7 @@ export function suggestFormatting(
   }
   return false;
 }
+const text = (value: unknown) => (isString(value) && value ? value : null);
 
 /** A node's format change parts: its run's format change marks, and its block record. */
 export function formatPartsOf(node: ProseMirrorNode) {
@@ -272,7 +273,6 @@ export function formatPartsOf(node: ProseMirrorNode) {
     const formats = [{ change: 'set' as const, type: node.type.name }];
     parts.push({ dataId: block.id, thread: null, author: block.author, formats });
   }
-  const text = (value: unknown) => (isString(value) && value ? value : null);
   for (const mark of formatChangesOf(node.marks)) {
     parts.push({
       dataId: text(mark.attrs.dataId),

@@ -63,10 +63,10 @@ function bodyHeight(template: TemplateFile, section: ProseMirrorNode): number {
 // their work again. So is a plugin whose spec says `measured: false`, such as the shared
 // document's sync, which belongs to the editor's own state alone.
 const UNMEASURED = new Set<PluginKey>([proofingKey, searchKey, searchPaneKey]);
+const measured = (plugin: Plugin) =>
+  plugin.spec.measured !== false && !UNMEASURED.has(plugin.spec.key as PluginKey);
 
 function withOwn(plugins: readonly Plugin[], own: readonly Plugin[]): Plugin[] {
-  const measured = (plugin: Plugin) =>
-    plugin.spec.measured !== false && !UNMEASURED.has(plugin.spec.key as PluginKey);
   const hosts = plugins.filter((plugin) => !own.includes(plugin));
   const held = new Set(hosts.map((plugin) => plugin.spec.key).filter(Boolean));
   return [

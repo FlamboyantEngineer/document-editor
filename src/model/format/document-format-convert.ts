@@ -104,6 +104,8 @@ const FILE_KEYS = new Set([
   'sections',
 ]);
 const SECTION_KEYS = new Set(['id', 'name', 'editable', 'header', 'footer', 'content']);
+const region = (value: unknown) =>
+  isRecord(value) && (isMissing(value.content) || Array.isArray(value.content));
 
 // A section's settings as its node's attributes; under a lenient policy, a setting of the wrong
 // kind, or one the format does not know, is left out and listed.
@@ -115,8 +117,6 @@ function readSectionAttrs(stored: Attrs, at: Located): Attrs {
     report({ ...at, path: `${at.path}.${key}` }, `${key} has the wrong kind of value`);
     return null;
   };
-  const region = (value: unknown) =>
-    isRecord(value) && (isMissing(value.content) || Array.isArray(value.content));
   for (const key of Object.keys(stored))
     if (!SECTION_KEYS.has(key))
       report({ ...at, path: `${at.path}.${key}` }, `unknown setting ${key}`);

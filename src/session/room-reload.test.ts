@@ -230,6 +230,10 @@ const pause = () =>
   new Promise((resolve) => {
     setTimeout(resolve, 600);
   });
+const content = (text: string): DocumentFile => ({
+  ...DOCUMENT,
+  sections: [{ content: [paragraph('a0000001', text)] }],
+});
 
 describe('a room that refuses a change for its merge', () => {
   it('DOCE-SESSION-3.2 opens the replacement room when its first template load was still pending', async () => {
@@ -493,10 +497,6 @@ describe('a room that refuses a change for its merge', () => {
   ])(
     'DOCE-SESSION-3.11 keeps a $kind in text between separate edits on reload',
     async ({ kind, before, after }) => {
-      const content = (text: string): DocumentFile => ({
-        ...DOCUMENT,
-        sections: [{ content: [paragraph('a0000001', text)] }],
-      });
       rooms = createSessionRooms({ documents: [{ id: 'doc', content: content(before) }] });
       const { adapter, reload } = replaceable(rooms);
       const session = createDocumentSession({

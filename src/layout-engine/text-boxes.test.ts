@@ -153,10 +153,12 @@ const atEnd = (
     broken: [before?.from, before?.width, before?.left, 'end'],
   };
 };
+const plain = (text: string) => documentSchema.text(text);
+
+const width = (label: string) => laid(create('table_caption', []), {}, label).lines[0]?.width ?? 0;
 
 describe('line widths', () => {
   it('DOCE-PAGINATION-9.4 counts the spaces that end a block, as before a hard break', () => {
-    const plain = (text: string) => documentSchema.text(text);
     for (const align of ['left', 'center', 'right'] as const) {
       const { ending, broken } = atEnd([plain('aaa bbb   ')], { align });
       expect(ending).toEqual(broken);
@@ -201,8 +203,6 @@ describe('line widths', () => {
   });
 
   it('DOCE-PAGINATION-9.1 counts the spaces a label ends an empty caption with', () => {
-    const width = (label: string) =>
-      laid(create('table_caption', []), {}, label).lines[0]?.width ?? 0;
     // The editor draws a trailing break after the label, before which its spaces count.
     expect(width('Table 1 - ')).toBeGreaterThan(width('Table 1 -'));
   });

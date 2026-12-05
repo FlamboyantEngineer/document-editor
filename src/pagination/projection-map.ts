@@ -67,13 +67,13 @@ export interface Mirrored {
 // pages leave out, maps to no place of the other.
 const inside = (doc: ProseMirrorNode, pos: number | null) =>
   pos === null || pos < 0 || pos > doc.content.size ? null : pos;
+const sizes = (map: StepMap) => {
+  const all: number[] = [];
+  map.forEach((...ends) => all.push(ends[3] - ends[2]));
+  return all.join(',');
+};
 
 function sameInsertions(left: StepMap, right: StepMap): boolean {
-  const sizes = (map: StepMap) => {
-    const all: number[] = [];
-    map.forEach((...ends) => all.push(ends[3] - ends[2]));
-    return all.join(',');
-  };
   return sizes(left) === sizes(right);
 }
 

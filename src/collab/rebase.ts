@@ -275,6 +275,10 @@ function deletedAgain(tr: Transform, step: Step, at: Remaking): Step[] | null {
 const carriesText = ({ slice }: ReplaceStep): boolean =>
   slice.openStart + slice.openEnd > 0 &&
   slice.content.textBetween(0, slice.content.size).length > 0;
+// Nor where the fitted range holds more text than the step deleted, as a join whose two ends
+// other text now stands between: the step never deleted that text.
+const text = (doc: Node, range: { from: number; to: number }) =>
+  doc.textBetween(range.from, range.to, '', '').length;
 
 // A replacement whose mapped range no longer fits the shared document's structure, such as a
 // deletion from one paragraph into one a list now wraps, is made again with the range fitted. When
@@ -293,10 +297,6 @@ function refit(
   const from = after.mapResult(step.from, 1);
   const to = after.mapResult(step.to, -1);
   if (from.deleted && to.deleted && step.slice.size === 0) return null;
-  // Nor where the fitted range holds more text than the step deleted, as a join whose two ends
-  // other text now stands between: the step never deleted that text.
-  const text = (doc: Node, range: { from: number; to: number }) =>
-    doc.textBetween(range.from, range.to, '', '').length;
   if (text(tr.doc, { from: from.pos, to: Math.max(from.pos, to.pos) }) > text(origin, step))
     return null;
   const range = refitRange(tr.doc, step, { from: from.pos, to: Math.max(from.pos, to.pos) });

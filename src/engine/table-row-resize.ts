@@ -68,15 +68,15 @@ function rowOf(state: EditorState, cellPos: number) {
   ];
   return { table, row, cells: cells.map((offset) => table + 1 + offset), node };
 }
+const marker = (view: EditorView) => {
+  const element = view.dom.ownerDocument.createElement('div');
+  element.className = 'de-row-resize-handle';
+  return element;
+};
 
 // The highlight drawn along the bottom border of each cell of the row the pointer is on.
 function borderDecorations(state: EditorState, handle: number): DecorationSet {
   const { cells } = rowOf(state, handle);
-  const marker = (view: EditorView) => {
-    const element = view.dom.ownerDocument.createElement('div');
-    element.className = 'de-row-resize-handle';
-    return element;
-  };
   const decorations = cells.flatMap((pos) => {
     const cell = state.doc.nodeAt(pos);
     return cell ? [Decoration.widget(pos + cell.nodeSize - 1, marker)] : [];

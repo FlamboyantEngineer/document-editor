@@ -19,6 +19,16 @@ const linked = (value: string, href: string): StoredNode => ({
 
 const wideTable = (columns: number) =>
   ['| a '.repeat(columns), '|---'.repeat(columns), '| 1 '.repeat(columns)].join('|\n') + '|';
+const block = (source: string): StoredNode => ({ type: 'mathBlock', attrs: { source } });
+
+// The fastest of five reads of each text, the small and the large read in turn so a runner
+// busy for a while slows both alike, and a pause elsewhere does not count. About 1.3 s with
+// every core busy; the time limit leaves room for a slow runner.
+const read = (markdown: string) => {
+  const start = performance.now();
+  readMarkdown(markdown);
+  return performance.now() - start;
+};
 
 describe('reading Markdown edge cases', () => {
   it('DOCE-IMPORT-4.4 reads a single paragraph with more inline runs than a call can take', () => {
@@ -109,7 +119,6 @@ describe('reading Markdown edge cases', () => {
   });
 
   it('DOCE-IMPORT-4.4 reads $$ display math fenced, on one line, in a quote and inline', () => {
-    const block = (source: string): StoredNode => ({ type: 'mathBlock', attrs: { source } });
     expect(blocksOf('$$\nx^2\n$$\n\n$$y$$')).toEqual([block('x^2'), block('y')]);
     expect(blocksOf('> $$\n> a\n> $$')).toEqual([{ type: 'blockquote', content: [block('a')] }]);
     expect(blocksOf('a $$x$$ b')).toEqual([
@@ -134,14 +143,6 @@ describe('reading Markdown edge cases', () => {
   });
 
   it('DOCE-IMPORT-4.4 reads unclosed emphasis, links, math, tags and variables, emphasis runs and wide tables in time that grows with the text', () => {
-    // The fastest of five reads of each text, the small and the large read in turn so a runner
-    // busy for a while slows both alike, and a pause elsewhere does not count. About 1.3 s with
-    // every core busy; the time limit leaves room for a slow runner.
-    const read = (markdown: string) => {
-      const start = performance.now();
-      readMarkdown(markdown);
-      return performance.now() - start;
-    };
     const times = (small: string, large: string) => {
       const best = { small: Infinity, large: Infinity };
       for (let run = 0; run < 5; run += 1) {

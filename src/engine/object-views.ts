@@ -283,6 +283,11 @@ export function codeLineNumbers(state: EditorState): LineNumbers {
  * text selected.
  */
 export const editCaption: Command = editCaptionText;
+// A code view, given the decorations its element is drawn with, which carry its forced lines.
+const codeViews =
+  (lined: boolean): NodeViewConstructor =>
+  (...[node, view, , decorations]) =>
+    codeView(node, view, { numbered: lined, decorations });
 
 /**
  * Draws code with its line numbers and highlighted tokens (`highlightCode`), and signatures from
@@ -292,11 +297,6 @@ export const editCaption: Command = editCaptionText;
 export function createObjectViews({
   lineNumbers: numbered = 'all',
 }: ObjectViewsOptions = {}): Plugin {
-  // A code view, given the decorations its element is drawn with, which carry its forced lines.
-  const codeViews =
-    (lined: boolean): NodeViewConstructor =>
-    (...[node, view, , decorations]) =>
-      codeView(node, view, { numbered: lined, decorations });
   const code = codeViews(numbered === 'all');
   const linked = codeViews(numbered !== 'none');
   const nodeViews: NonNullable<EditorProps['nodeViews']> = {

@@ -42,6 +42,8 @@ function jpeg(width: number, height: number, orientation?: number) {
     : [];
   return file([0xff, 0xd8], exif, [0xff, 0xc0], u16(11), 8, u16(height), u16(width), 1, 1, 0x11, 0);
 }
+const svg = (attrs: string) =>
+  file(`<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" ${attrs}></svg>`);
 
 describe('imageSizeOf', () => {
   it('DOCE-SCHEMA-3.14 reads the natural size of PNG, GIF, BMP and WebP files from their headers', () => {
@@ -84,8 +86,6 @@ describe('imageSizeOf', () => {
   });
 
   it('DOCE-SCHEMA-3.14 reads the size an SVG file states, and none for an SVG that states none', () => {
-    const svg = (attrs: string) =>
-      file(`<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" ${attrs}></svg>`);
     expect(imageSizeOf(svg('width="120" height="80"'))).toEqual({ width: 120, height: 80 });
     expect(imageSizeOf(svg('viewBox="0 0 64 48"'))).toEqual({ width: 64, height: 48 });
     expect(imageSizeOf(svg(''))).toBeNull();

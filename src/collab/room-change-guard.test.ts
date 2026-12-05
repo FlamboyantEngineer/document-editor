@@ -224,6 +224,27 @@ const insertAt =
     if (!made) throw new Error('The footnote was not inserted.');
     return made;
   };
+// A room whose one footnote is inserted by an editor or suggested by another writer; then an
+// editor puts a footnote before it. Neither change holds a number.
+const footnoteRoom = async (suggestedBy?: string) => {
+  const room = await serveRoom(1);
+  const writer = joinAs(room, suggestedBy ?? 'editor', [createFootnotes()]);
+  await settle();
+  writer.edit(insertAt(' of the sample', 'n0000001'), suggestedBy);
+  await settle();
+  const editor = joinAs(room, 'editor');
+  await settle();
+  editor.edit(insertAt('Paragraph', 'n0000009'));
+  await settle();
+  if (writer.closed || editor.closed) throw new Error('A footnote was refused.');
+  return room;
+};
+
+const markerMarks = (handle: RoomHandle) => {
+  const doc = readContent(schema, roomDoc(handle).get(CONTENT_TYPE));
+  const at = doc ? markerAt(doc) : -1;
+  return doc?.nodeAt(at)?.marks.map((mark) => `${mark.type.name}:${String(mark.attrs.dataAuthor)}`);
+};
 
 describe('room change guard', () => {
   it('DOCE-COLLAB-6.7 keeps each writer to the permissions the host resolves, on a real room server', async () => {
@@ -412,29 +433,6 @@ describe('room change guard', () => {
   });
 
   describe('DOCE-COLLAB-4.1 DOCE-COLLAB-6.7 a footnote marker’s mark', () => {
-    // A room whose one footnote is inserted by an editor or suggested by another writer; then an
-    // editor puts a footnote before it. Neither change holds a number.
-    const footnoteRoom = async (suggestedBy?: string) => {
-      const room = await serveRoom(1);
-      const writer = joinAs(room, suggestedBy ?? 'editor', [createFootnotes()]);
-      await settle();
-      writer.edit(insertAt(' of the sample', 'n0000001'), suggestedBy);
-      await settle();
-      const editor = joinAs(room, 'editor');
-      await settle();
-      editor.edit(insertAt('Paragraph', 'n0000009'));
-      await settle();
-      if (writer.closed || editor.closed) throw new Error('A footnote was refused.');
-      return room;
-    };
-    const markerMarks = (handle: RoomHandle) => {
-      const doc = readContent(schema, roomDoc(handle).get(CONTENT_TYPE));
-      const at = doc ? markerAt(doc) : -1;
-      return doc
-        ?.nodeAt(at)
-        ?.marks.map((mark) => `${mark.type.name}:${String(mark.attrs.dataAuthor)}`);
-    };
-
     it('refuses a suggester taking another writer’s insertion mark off a marker', async () => {
       const room = await footnoteRoom('owner');
       expect(markerMarks(room.handle)).toEqual(['insertion:owner']);

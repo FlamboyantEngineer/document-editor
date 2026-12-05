@@ -83,6 +83,39 @@ function useMovingEditor() {
   }, []);
   return { state, setState };
 }
+const move = (text: string) => moving.current(text);
+
+const contextAt = (text: string) => {
+  const state = initial();
+  const at = startOf(state, text) + 1;
+  return createEditorContext(
+    null,
+    state.apply(state.tr.setSelection(TextSelection.create(state.doc, at))),
+    {
+      editable: true,
+      labels: DEFAULT_EDITOR_LABELS,
+    },
+  );
+};
+
+function HostControl() {
+  const [property, show] = useState<'layout' | 'mode'>('layout');
+  const value = useDocumentEditorState((editor) => editor[property]);
+  return (
+    <button type="button" onClick={() => show('mode')}>
+      {value}
+    </button>
+  );
+}
+
+const bold = (editor: EditorContext) => (editor.isActive('strong') ? 'on' : 'off');
+
+const closed = () => 'closed';
+
+function Outside() {
+  const value = useDocumentEditorState(() => 'inside');
+  return <output aria-label="Value">{String(value)}</output>;
+}
 
 describe('the editor state for a host component', () => {
   it('DOCE-EDITOR-4.20 never draws a part reading what keeps its identity from state to state', async () => {
@@ -95,7 +128,6 @@ describe('the editor state for a host component', () => {
       return null;
     }
     const Shown = memo(Stable);
-    const move = (text: string) => moving.current(text);
     function Editor() {
       const editor = useMovingEditor();
       return (
@@ -137,18 +169,6 @@ describe('the editor state for a host component', () => {
         </DocumentEditorStoreContext>
       );
     }
-    const contextAt = (text: string) => {
-      const state = initial();
-      const at = startOf(state, text) + 1;
-      return createEditorContext(
-        null,
-        state.apply(state.tr.setSelection(TextSelection.create(state.doc, at))),
-        {
-          editable: true,
-          labels: DEFAULT_EDITOR_LABELS,
-        },
-      );
-    };
     const { rerender } = render(<Scope context={contextAt('Bold')} />);
     for (const text of ['text', 'lain', 'Bold']) {
       const before = draws.length;
@@ -285,15 +305,6 @@ describe('the editor state for a host component', () => {
 
   it('DOCE-EDITOR-4.20 reads the current selector when the editor stays still', async () => {
     const user = userEvent.setup();
-    function HostControl() {
-      const [property, show] = useState<'layout' | 'mode'>('layout');
-      const value = useDocumentEditorState((editor) => editor[property]);
-      return (
-        <button type="button" onClick={() => show('mode')}>
-          {value}
-        </button>
-      );
-    }
     render(
       <DocumentEditor state={initial()} onStateChange={() => {}} template={TEMPLATE} layout="web">
         <HostControl />
@@ -305,8 +316,6 @@ describe('the editor state for a host component', () => {
 
   it('DOCE-EDITOR-4.20 reads the editor shown last when a part returns to a selector it read before', async () => {
     const user = userEvent.setup();
-    const bold = (editor: EditorContext) => (editor.isActive('strong') ? 'on' : 'off');
-    const closed = () => 'closed';
     function Toggle() {
       const [open, setOpen] = useState(true);
       const value = useDocumentEditorState(open ? bold : closed);
@@ -347,10 +356,6 @@ describe('the editor state for a host component', () => {
   });
 
   it('DOCE-EDITOR-4.20 reads null outside an editor', () => {
-    function Outside() {
-      const value = useDocumentEditorState(() => 'inside');
-      return <output aria-label="Value">{String(value)}</output>;
-    }
     render(<Outside />);
     expect(screen.getByRole('status', { name: 'Value' })).toHaveTextContent('null');
   });

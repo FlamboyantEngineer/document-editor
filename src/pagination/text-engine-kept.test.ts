@@ -191,17 +191,17 @@ const noted = (id: string): StoredNode => ({
   attrs: { id },
   content: [text(`Note ${id}`)],
 });
+const body = (name: string): StoredNode[] =>
+  Array.from({ length: 12 }, (_, index): StoredNode => {
+    if (index % 5 === 0) return heading(`${name} heading ${String(index)}`);
+    const words = text(`${name} paragraph ${String(index)} with a few words in it `);
+    if (index % 4 === 1) return { type: 'paragraph', content: [words, noted(`${name}${index}`)] };
+    if (index % 4 === 3) return { type: 'paragraph', content: [words, deleted('gone ')] };
+    return { type: 'paragraph', content: [words] };
+  });
 
 // Two named sections of headings and paragraphs, some holding a footnote or a suggestion.
 function mixedState(): EditorState {
-  const body = (name: string): StoredNode[] =>
-    Array.from({ length: 12 }, (_, index): StoredNode => {
-      if (index % 5 === 0) return heading(`${name} heading ${String(index)}`);
-      const words = text(`${name} paragraph ${String(index)} with a few words in it `);
-      if (index % 4 === 1) return { type: 'paragraph', content: [words, noted(`${name}${index}`)] };
-      if (index % 4 === 3) return { type: 'paragraph', content: [words, deleted('gone ')] };
-      return { type: 'paragraph', content: [words] };
-    });
   const { doc } = readDocumentFile(
     {
       formatVersion: 1,

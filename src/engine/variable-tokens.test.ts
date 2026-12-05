@@ -73,6 +73,15 @@ const paragraph = (value: string, mark: string): StoredNode => ({
 
 // A suggester, whose suggestion cannot hold a variable, keeps the text they typed.
 const asTyped = (tr: Transaction, state: EditorState) => typedAsWritten(tr, state) ?? tr;
+const keep = (tr: Transaction, state: EditorState) => {
+  const suggest = (change: Transaction) => suggestTransaction(change, state, { author: 'Grace' });
+  const suggested = suggest(tr);
+  if (suggested) return suggested;
+  const typed = typedAsWritten(tr, state);
+  return (typed && suggest(typed)) ?? state.tr;
+};
+
+const text = (value: string): StoredNode => ({ type: 'text', text: value });
 
 describe('variable tokens', () => {
   it('DOCE-TEMPLATES-8.3 turns a typed {{key}} into a variable once its braces close', () => {
@@ -100,14 +109,6 @@ describe('variable tokens', () => {
   });
 
   it('DOCE-TEMPLATES-8.3 keeps a token typed through the live suggestion dispatch as inserted text', () => {
-    const keep = (tr: Transaction, state: EditorState) => {
-      const suggest = (change: Transaction) =>
-        suggestTransaction(change, state, { author: 'Grace' });
-      const suggested = suggest(tr);
-      if (suggested) return suggested;
-      const typed = typedAsWritten(tr, state);
-      return (typed && suggest(typed)) ?? state.tr;
-    };
     const doc = typeInto(
       { type: 'paragraph', content: [{ type: 'text', text: 'By' }] },
       'By',
@@ -169,7 +170,6 @@ describe('variable tokens', () => {
   });
 
   it('DOCE-TEMPLATES-8.7 turns the {{key}} text a document opens with into variables, outside code', () => {
-    const text = (value: string): StoredNode => ({ type: 'text', text: value });
     const doc = read(
       { type: 'paragraph', content: [text('By {{author}} on {{ date }}')] },
       { type: 'code_block', content: [text('{{name}}')] },

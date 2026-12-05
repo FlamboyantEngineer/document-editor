@@ -140,6 +140,7 @@ function* splits(engine: PagesTextEngine, node: ProseMirrorNode) {
     yield { whole, index, at, cut, afterBreak, headLines, tailLines };
   }
 }
+const height = (lines: readonly TextLine[]) => lines.reduce((sum, { height }) => sum + height, 0);
 
 describe('split parts on the whole block’s lines', () => {
   beforeEach(() => {
@@ -184,8 +185,6 @@ describe('split parts on the whole block’s lines', () => {
     const node = randomBlock(288);
     const split = [...splits(engine, node)].find(({ at }) => at === 233);
     expect(split?.whole[3]).toMatchObject({ from: 128, to: 233, end: 'wrap' });
-    const height = (lines: readonly TextLine[]) =>
-      lines.reduce((sum, { height }) => sum + height, 0);
     expect(split?.headLines.length).toBe(4);
     expect(height(split?.headLines ?? [])).toBe(height(split?.whole.slice(0, 4) ?? []));
     engine.destroy();

@@ -390,6 +390,7 @@ describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-2.21 DOCE-COMMENTS-2.36 DOCE-COMMENTS-2.
     expect((await threadOf(grace.store, 'lost0001'))?.author).toBe('grace');
   });
 });
+const name = (kind: string) => JSON.stringify([kind, THREAD]);
 
 describe('DOCE-COMMENTS-2.42 a decision taken back in a guarded room', () => {
   it('opens the thread again and drops the writer’s own decision, which the guard lets through', async () => {
@@ -406,7 +407,6 @@ describe('DOCE-COMMENTS-2.42 a decision taken back in a guarded room', () => {
   });
 
   it('lets a reader who may decide but not comment take back only their own decision', () => {
-    const name = (kind: string) => JSON.stringify([kind, THREAD]);
     const decided = (by: string) =>
       new Map<string, unknown>([
         [

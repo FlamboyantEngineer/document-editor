@@ -45,6 +45,11 @@ const group = (initial: boolean, requests: (string | undefined)[], chunks: unkno
 });
 
 const module = (name: string) => ({ readableIdentifier: () => name });
+const chunk = (initial: boolean, files: string[], modules: unknown[]) => ({
+  canBeInitial: () => initial,
+  files: new Set(files),
+  modules,
+});
 
 describe('consumer bundle budgets', () => {
   it('DOCE-ENTRY-2.1 allows the larger of the relative and the absolute growth', () => {
@@ -112,11 +117,6 @@ describe('consumer bundle budgets', () => {
   });
 
   it('DOCE-ENTRY-2.2 tells the chunks that load with the entry from those an import() loads', () => {
-    const chunk = (initial: boolean, files: string[], modules: unknown[]) => ({
-      canBeInitial: () => initial,
-      files: new Set(files),
-      modules,
-    });
     const compilation = {
       requestShortener: {},
       chunks: new Set([

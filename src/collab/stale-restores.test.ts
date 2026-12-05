@@ -55,6 +55,8 @@ function links(doc: Doc): string[] {
   }
   return runs;
 }
+const send = (a: Doc, b: Doc) =>
+  applyUpdate(b, encodeStateAsUpdate(a, encodeStateVector(b)), REMOTE);
 
 // Sends `from`'s changes to `to`, then `to`'s back, each peer repairing what a change it receives
 // left stale, as an editor does, twice over so that a repair reaches the other peer.
@@ -67,8 +69,6 @@ function deliver(from: Doc, to: Doc): void {
     doc.on('afterTransaction', repair);
     return () => doc.off('afterTransaction', repair);
   });
-  const send = (a: Doc, b: Doc) =>
-    applyUpdate(b, encodeStateAsUpdate(a, encodeStateVector(b)), REMOTE);
   // A repair one peer makes on receiving reaches the other on the next round.
   for (let round = 0; round < 2; round += 1) {
     send(from, to);

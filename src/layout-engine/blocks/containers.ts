@@ -139,16 +139,16 @@ function columnTracks(node: ProseMirrorNode): number[] {
     (_, index) => own[index] ?? 1,
   );
 }
+const flush = (blocks: LayoutBlock[]) =>
+  blocks.map((block, index) => {
+    if (blocks.length === 1) return withoutMargins(block, 'both');
+    if (index === 0) return withoutMargins(block, 'top');
+    return index === blocks.length - 1 ? withoutMargins(block, 'bottom') : block;
+  });
 
 function layColumn(context: BlockContext, column: ProseMirrorNode, width: number): Laid {
   const { columnPadding, columnBorder } = context.metrics.layout;
   const edge = columnPadding + columnBorder;
-  const flush = (blocks: LayoutBlock[]) =>
-    blocks.map((block, index) => {
-      if (blocks.length === 1) return withoutMargins(block, 'both');
-      if (index === 0) return withoutMargins(block, 'top');
-      return index === blocks.length - 1 ? withoutMargins(block, 'bottom') : block;
-    });
   const box = { marginTop: 0, marginBottom: 0, top: edge, bottom: edge };
   return stacked(context, column, {
     width: width - 2 * edge,

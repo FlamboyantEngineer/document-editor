@@ -499,6 +499,7 @@ describe('collab sync derived writes', () => {
     expect(b.state.doc.toJSON()).toEqual(a.state.doc.toJSON());
   });
 });
+const below = (type: Type, index: number) => type.get(index) as Type;
 
 // Another reader's copy of an editor's shared document, with a block after the first paragraph the
 // editor's schema cannot read: by default of a type it lacks, as an editor on a newer schema writes.
@@ -508,7 +509,6 @@ function newerCopy(
 ): Doc {
   const newer = new Doc();
   applyUpdate(newer, encodeStateAsUpdate(editor.doc));
-  const below = (type: Type, index: number) => type.get(index) as Type;
   const blocks = below(below(below(newer.get('content'), 0), 0), 1);
   blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);
   return newer;

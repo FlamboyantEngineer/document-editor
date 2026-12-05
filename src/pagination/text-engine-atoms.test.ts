@@ -5,6 +5,8 @@ import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { mathPlaces } from './text-engine-atoms.js';
 
 const schema = createDocumentSchema();
+const equation = (id: string, latex: string) =>
+  schema.node('math_display', { dataId: id }, [schema.text(latex)]);
 
 describe('math places', () => {
   it('DOCE-PAGINATION-12.10 counts only the equations of the document laid out last as too small', () => {
@@ -34,8 +36,6 @@ describe('math places', () => {
     const laid = standInMathLayouter().layouter.layout(mathOf(['a']), true, 20);
     if (!laid) throw new Error('the stand-in refused');
     const at = placeMath({ math: laid }, 500);
-    const equation = (id: string, latex: string) =>
-      schema.node('math_display', { dataId: id }, [schema.text(latex)]);
     const places = mathPlaces();
     places.record(equation('m1', 'a+b'), at);
     const reading = places.reading(() => ({ laid: 0, refused: 0, reasons: new Map() }));

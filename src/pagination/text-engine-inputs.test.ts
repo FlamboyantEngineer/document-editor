@@ -80,6 +80,10 @@ const shape = (each: readonly { from: number; to: number; left: number }[], from
   each.map((line) => [line.from - from, line.to - from, line.left]);
 
 const copy = (node: ProseMirrorNode) => node.type.create(node.attrs, node.content, node.marks);
+const equation = (id: string, source: string): StoredNode => ({
+  type: 'mathBlock',
+  attrs: { id, source },
+});
 
 describe('the pages engine and its inputs', () => {
   it('DOCE-PAGINATION-11.1 lays a block with footnote markers out with their numbers, again when they change', () => {
@@ -288,10 +292,6 @@ describe('the pages engine and its inputs', () => {
   });
 
   it('DOCE-PAGINATION-12.10 keeps placements for projected copies of the current equations through replacement and undo', () => {
-    const equation = (id: string, source: string): StoredNode => ({
-      type: 'mathBlock',
-      attrs: { id, source },
-    });
     const doc = read([equation('kept', 'x'), equation('removed', 'x+y'), equation('edited', 'z')]);
     const [kept, removed, edited] = blocksOf(doc);
     if (!kept || !removed || !edited) throw new Error('No equations');

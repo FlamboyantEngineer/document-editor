@@ -100,13 +100,13 @@ function mount(session: DocumentSession) {
   views.push(view);
   return view;
 }
+const below = (type: Type, index: number) => type.get(index) as Type;
 
 // Writes a block of a type no schema here has into the room through a person's connection, as a
 // reader on a newer schema would.
 function writeUnknownBlock(room: SessionRooms, person: string) {
   const doc = room.providerOf(person)?.doc;
   if (!doc) throw new Error(`${person} has no connection.`);
-  const below = (type: Type, index: number) => type.get(index) as Type;
   const blocks = below(below(below(doc.get('content'), 0), 0), 1);
   const added = createDelta('hologram').insert('Seen from every side.').done();
   blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);

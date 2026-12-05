@@ -89,6 +89,16 @@ const suggested = (kind: string, node: StoredNode): StoredNode => ({
 
 const written = (...content: StoredNode[]) =>
   writeMarkdown({ formatVersion: 1, sections: [{ name: null, content }] });
+const linked = (href: string): StoredNode => ({
+  type: 'text',
+  text: 'site',
+  marks: [{ type: 'link', attrs: { href } }],
+});
+
+const abbreviation = (entry: string) => ({
+  type: 'abbreviation',
+  attrs: { entry, abbreviation: entry, expansion: entry, display: 'short' },
+});
 
 describe('writeMarkdown', () => {
   it('DOCE-FORMAT-4.1 writes headings, formats, lists, code, tables, figures and footnotes', () => {
@@ -190,11 +200,6 @@ describe('writeMarkdown', () => {
   });
 
   it('DOCE-FORMAT-4.1 writes a link by its address, and as its text when the address could run script', () => {
-    const linked = (href: string): StoredNode => ({
-      type: 'text',
-      text: 'site',
-      marks: [{ type: 'link', attrs: { href } }],
-    });
     const markdown = writeMarkdown({
       formatVersion: 1,
       sections: [
@@ -306,10 +311,6 @@ describe('writeMarkdown', () => {
   });
 
   it('DOCE-FORMAT-4.10 lists only the abbreviations the chosen suggestions mode keeps', () => {
-    const abbreviation = (entry: string) => ({
-      type: 'abbreviation',
-      attrs: { entry, abbreviation: entry, expansion: entry, display: 'short' },
-    });
     const file: DocumentFile = {
       formatVersion: 1,
       sections: [
