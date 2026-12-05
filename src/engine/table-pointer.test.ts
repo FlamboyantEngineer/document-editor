@@ -3,6 +3,7 @@ import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
 import { createTablePointer } from './table-pointer.js';
@@ -25,7 +26,7 @@ function tableView(locked = false) {
     { formatVersion: 1, sections: [{ name: null, content }] },
     documentSchema,
   );
-  const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+  const view = new EditorView(appendElement(document.body, 'div'), {
     state: EditorState.create({
       doc,
       plugins: [pointer, ...(locked ? [createEditLock({ isLocked: () => true })] : [])],

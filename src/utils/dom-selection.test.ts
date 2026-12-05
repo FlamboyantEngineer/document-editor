@@ -84,7 +84,8 @@ describe('keepInputAfterFocus', () => {
 
   it('DOCE-PAGINATION-7.22 leaves a selection the browser shows in the view as it takes focus to the check', () => {
     const { view, focus } = watchedView();
-    const text = view.dom.appendChild(document.createTextNode('placed'));
+    const text = document.createTextNode('placed');
+    view.dom.append(text);
     document.body.append(view.dom);
     getSelection()?.setBaseAndExtent(text, 1, text, 4);
     keepInputAfterFocus(undefined).focus?.(view, new FocusEvent('focus'));
@@ -98,7 +99,8 @@ describe('keepInputAfterFocus', () => {
     const base = EditorState.create({ doc: parseMarkup('<p>Text</p><p>More</p>') });
     const state = base.apply(base.tr.setSelection(NodeSelection.create(base.doc, 0)));
     const { view, focus } = watchedView({ state });
-    const text = view.dom.appendChild(document.createTextNode('placed'));
+    const text = document.createTextNode('placed');
+    view.dom.append(text);
     document.body.append(view.dom);
     getSelection()?.setBaseAndExtent(text, 1, text, 4);
     keepInputAfterFocus(undefined).focus?.(view, new FocusEvent('focus'));

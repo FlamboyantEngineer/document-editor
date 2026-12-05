@@ -3,6 +3,7 @@ import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import {
   createWordListProofer,
   type ProoferAdapter,
@@ -79,7 +80,7 @@ function viewOf(
   options: ProofingOptions,
   editable: () => boolean = () => true,
 ) {
-  const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+  const view = new EditorView(appendElement(document.body, 'div'), {
     state: EditorState.create({ doc, plugins: [createProofing({ delay: 0, ...options })] }),
     editable,
   });
@@ -620,7 +621,7 @@ describe('the next issue', () => {
       ),
     );
     const glossary = { resolve: () => Promise.resolve({ ok: true as const, value: [] }) };
-    const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+    const view = new EditorView(appendElement(document.body, 'div'), {
       state: EditorState.create({
         doc,
         plugins: [

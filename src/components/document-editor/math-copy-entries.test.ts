@@ -2,6 +2,7 @@ import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema, findNode, parseMarkup } from '../../../test/document-markup.js';
+import { appendElement } from '../../../test/elements.js';
 import { readDocumentFile } from '../../model/index.js';
 import { CONTEXT_MENU_GROUPS, contextGroups } from './context-entries.js';
 import { resolveContextTarget } from './context-target.js';
@@ -66,7 +67,7 @@ function setUp({ drawn }: { drawn: boolean }) {
     if (node.type.name === 'math_display') mathPos = pos;
   });
   const state = EditorState.create({ doc });
-  const shown = new EditorView(document.body.appendChild(document.createElement('div')), {
+  const shown = new EditorView(appendElement(document.body, 'div'), {
     state: state.apply(state.tr.setSelection(NodeSelection.create(doc, mathPos))),
   });
   view = shown;

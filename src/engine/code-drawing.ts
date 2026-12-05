@@ -200,7 +200,7 @@ export function codeElements(owner: Document, trees: readonly CodeTree[]): Node[
     if (isString(tree)) return owner.createTextNode(tree);
     const made = owner.createElement(tree.tag);
     for (const [name, value] of Object.entries(tree.attrs)) made.setAttribute(name, value);
-    for (const child of codeElements(owner, tree.children)) made.appendChild(child);
+    for (const child of codeElements(owner, tree.children)) made.append(child);
     return made;
   });
 }

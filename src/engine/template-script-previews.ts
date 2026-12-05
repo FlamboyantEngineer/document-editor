@@ -52,7 +52,7 @@ function previewDom(view: EditorView, content: Fragment): HTMLElement {
   const dom = owner.createElement('div');
   dom.className = 'de-script-preview';
   dom.setAttribute('contenteditable', 'false');
-  dom.appendChild(
+  dom.append(
     DOMSerializer.fromSchema(view.state.schema).serializeFragment(content, { document: owner }),
   );
   return dom;

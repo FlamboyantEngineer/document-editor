@@ -47,7 +47,8 @@ describe('figure nodes', () => {
       if (!figure) throw new Error('The schema has figures');
       const dom = DOMSerializer.fromSchema(documentSchema).serializeNode(figure) as HTMLElement;
       // Only an element in the document has a computed style, as in a browser.
-      return document.body.appendChild(dom);
+      document.body.append(dom);
+      return dom;
     };
     // A figure without a size, or with text that is not one, cannot be made.
     expect(() => written({})).toThrow(RangeError);

@@ -3,22 +3,23 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { createHistoryReveal, revealingChange } from './history-reveal.js';
 import { caretBox, createSelectionReveal } from './selection-reveal.js';
 
 // An editor in an area 300 pixels high at the window's top, with a find box outside it; its
 // positions are drawn `top` down the window.
 function editorIn(top: number) {
-  const scroller = document.body.appendChild(document.createElement('div'));
+  const scroller = appendElement(document.body, 'div');
   scroller.style.overflowY = 'auto';
   Object.defineProperty(scroller, 'clientHeight', { value: 300 });
   scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
-  const box = document.body.appendChild(document.createElement('input'));
+  const box = appendElement(document.body, 'input');
   const state = EditorState.create({
     doc: parseMarkup('<p>Alpha</p><p>Beta</p>'),
     plugins: [history(), createHistoryReveal(), createSelectionReveal()],
   });
-  const view = new EditorView(scroller.appendChild(document.createElement('div')), { state });
+  const view = new EditorView(appendElement(scroller, 'div'), { state });
   view.coordsAtPos = () => ({ top, bottom: top + 16, left: 0, right: 0 });
   return { view, scroller, box };
 }

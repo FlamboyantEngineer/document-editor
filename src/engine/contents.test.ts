@@ -2,6 +2,7 @@ import { EditorState, NodeSelection } from 'prosemirror-state';
 import { DecorationSet, EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -145,7 +146,7 @@ function viewOf(editable: boolean) {
     doc,
     plugins: [createContents({ template: () => BASE_TEMPLATE })],
   });
-  return new EditorView(document.body.appendChild(document.createElement('div')), {
+  return new EditorView(appendElement(document.body, 'div'), {
     state,
     editable: () => editable,
   });
@@ -288,7 +289,7 @@ describe('two lists of one kind', () => {
       doc,
       plugins: [createContents({ template: () => BASE_TEMPLATE })],
     });
-    const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+    const view = new EditorView(appendElement(document.body, 'div'), {
       state,
     });
     const entries = [...view.dom.querySelectorAll('.de-contents__entry')];
@@ -376,7 +377,7 @@ function referencesView(options: { href?: boolean; filter?: string } = {}) {
       ),
     ],
   });
-  return new EditorView(document.body.appendChild(document.createElement('div')), { state });
+  return new EditorView(appendElement(document.body, 'div'), { state });
 }
 
 describe('a list of references', () => {

@@ -3,6 +3,7 @@ import { EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { revealHistoryChange } from './history-reveal.js';
 import { undoCommand } from './undo-commands.js';
 
@@ -12,7 +13,7 @@ function viewIn(state: EditorState, caretTop: number) {
   scroller.style.overflowY = 'auto';
   Object.defineProperty(scroller, 'clientHeight', { value: 300 });
   scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
-  const dom = scroller.appendChild(document.createElement('div'));
+  const dom = appendElement(scroller, 'div');
   document.body.append(scroller);
   const coords = { top: caretTop, bottom: caretTop + 16, left: 0, right: 0 };
   const view = { state, dom, coordsAtPos: () => coords } as unknown as EditorView;

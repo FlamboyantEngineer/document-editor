@@ -3,6 +3,7 @@ import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { createWordListProofer, type ProofingIssue } from '../host/index.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
@@ -270,7 +271,7 @@ describe('proofing', () => {
   it('DOCE-PROOFING-1.4 commits results held for a press once a native drag ends it', async () => {
     const doc = stateOf(paragraph(text('teh cat'))).doc;
     const plugins = [createProofing({ proofer: newProofer(), delay: 0 })];
-    const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+    const view = new EditorView(appendElement(document.body, 'div'), {
       state: EditorState.create({ doc, plugins }),
       // The press only: no selection is made from it.
       handleDOMEvents: { mousedown: () => true },
@@ -294,7 +295,7 @@ describe('proofing', () => {
 
   it('DOCE-PROOFING-1.4 keeps a pending result through a second press before the first release settles', async () => {
     const doc = stateOf(paragraph(text('teh cat'))).doc;
-    const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+    const view = new EditorView(appendElement(document.body, 'div'), {
       state: EditorState.create({
         doc,
         plugins: [createProofing({ proofer: newProofer(), delay: 0 })],

@@ -2,6 +2,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { revealRange, scrollRangeIntoView, selectionAddress } from './reveal.js';
 
@@ -39,9 +40,9 @@ const originalScroll = Element.prototype.scrollIntoView;
 // A view in an area 300 pixels high and 400 wide at the window's top, inside another area that
 // scrolls, its text `top` down the window and 16 pixels high.
 function viewIn(state: EditorState, top: number) {
-  const outer = document.body.appendChild(document.createElement('div'));
+  const outer = appendElement(document.body, 'div');
   outer.style.overflowY = 'auto';
-  const scroller = outer.appendChild(document.createElement('div'));
+  const scroller = appendElement(outer, 'div');
   scroller.style.overflowY = 'auto';
   Object.defineProperties(scroller, {
     clientHeight: { value: 300 },
@@ -50,7 +51,7 @@ function viewIn(state: EditorState, top: number) {
   });
   scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
   scroller.scrollTo = vi.fn();
-  const view = new EditorView(scroller.appendChild(document.createElement('div')), { state });
+  const view = new EditorView(appendElement(scroller, 'div'), { state });
   view.coordsAtPos = () => ({ top, bottom: top + 16, left: 10, right: 10 });
   return { view, scroller };
 }

@@ -36,11 +36,11 @@ export function tableContentElement(dom: HTMLElement): HTMLElement {
   const body = dom.ownerDocument.createElement('tbody');
   const sections = [table.tHead, ...Array.from(table.tBodies), table.tFoot];
   for (const section of sections) {
-    for (const row of Array.from(section?.rows ?? [])) body.appendChild(row.cloneNode(true));
+    for (const row of Array.from(section?.rows ?? [])) body.append(row.cloneNode(true));
   }
   if (!body.children.length) {
     for (const row of Array.from(table.querySelectorAll(':scope > tr'))) {
-      body.appendChild(row.cloneNode(true));
+      body.append(row.cloneNode(true));
     }
   }
   return body.children.length ? body : dom;

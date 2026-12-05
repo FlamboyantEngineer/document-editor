@@ -4,6 +4,7 @@ import { NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { appendElement } from '../../../test/elements.js';
 import { scriptState } from '../../../test/script-blocks.js';
 import { listScriptBlocks, markRemote } from '../../engine/index.js';
 import type { ScriptRunnerAdapter } from '../../host/index.js';
@@ -20,7 +21,7 @@ afterEach(() => view?.destroy());
 function openDialog(runner: ScriptRunnerAdapter) {
   const state = scriptState([{ id: 'a0000001', source: 'old()' }]);
   const at = listScriptBlocks(state.doc)[0]?.pos ?? 0;
-  const shown = new EditorView(document.body.appendChild(document.createElement('div')), {
+  const shown = new EditorView(appendElement(document.body, 'div'), {
     state: state.apply(state.tr.setSelection(NodeSelection.create(state.doc, at))),
   });
   view = shown;

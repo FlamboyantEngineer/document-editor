@@ -2,6 +2,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { appendElement } from '../../../test/elements.js';
 import { holdUpdates, inputWaits } from './held-keys.js';
 
 // The browser's report of input waiting for the page, as a test sets it.
@@ -17,7 +18,7 @@ afterEach(() => {
 });
 
 const viewOf = () =>
-  new EditorView(document.body.appendChild(document.createElement('div')), {
+  new EditorView(appendElement(document.body, 'div'), {
     state: EditorState.create({ schema: documentSchema }),
   });
 

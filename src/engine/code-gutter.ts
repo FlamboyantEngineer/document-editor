@@ -58,7 +58,7 @@ export function drawGutter(gutter: HTMLElement, node: ProseMirrorNode, table: Li
     const [row] = codeElements(owner, [gutterLine({ number, pieces, forced })]) as [Element];
     drawnRows.set(row, key);
     if (existing) existing.replaceWith(row);
-    else gutter.appendChild(row);
+    else gutter.append(row);
   });
   for (const extra of kept.slice(lines.length)) extra.remove();
   const digits = gutterDigits(node, lines.length);

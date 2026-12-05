@@ -4,6 +4,7 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { pagesVisited } from '../../test/page-visits.js';
 import { ENGINE_DEFAULTS, STUB_INPUTS } from '../../test/pages-fixtures.js';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
@@ -1621,7 +1622,7 @@ describe('the caret at a forced line start', () => {
         return table && { ...table, reserved: [{ from: 9, to: 10, width: 8 }] };
       },
     };
-    const mount = document.body.appendChild(document.createElement('div'));
+    const mount = appendElement(document.body, 'div');
     expect(caretBetweenLines(mount, engine)).toEqual({ text: 'bbbbbbbbbb', offset: 0 });
     mount.remove();
   });
@@ -1634,8 +1635,7 @@ describe('the caret at a forced line start', () => {
         doc,
         plugins: [forcedLines({ engine: () => stubEngine().engine, version: () => 0 })],
       });
-      const frame =
-        surface === 'iframe' ? document.body.appendChild(document.createElement('iframe')) : null;
+      const frame = surface === 'iframe' ? appendElement(document.body, 'iframe') : null;
       const owner = frame?.contentDocument ?? document;
       const mount = owner.body.appendChild(owner.createElement('div'));
       const view = new EditorView(mount, { state });
@@ -1677,7 +1677,7 @@ describe('the caret at a forced line start', () => {
       const doc = pagesDoc([[block]]);
       const perLine = before.length + atom.nodeSize + space.length;
       const state = stateWith(doc, stubEngine({ perLine }).engine);
-      const mount = document.body.appendChild(document.createElement('div'));
+      const mount = appendElement(document.body, 'div');
       const view = new EditorView(mount, { state });
       view.focus();
       const at = positionOf(doc, before + (atom.isLeaf ? '' : 'x') + after) + 1 + perLine;
@@ -1716,7 +1716,7 @@ describe('the caret at a forced line start', () => {
       ]);
       const doc = pagesDoc([[block]]);
       const state = stateWith(doc, stubEngine().engine);
-      const mount = document.body.appendChild(document.createElement('div'));
+      const mount = appendElement(document.body, 'div');
       const view = new EditorView(mount, { state });
       view.focus();
       const at = positionOf(doc, before + after) + before.length + 1;

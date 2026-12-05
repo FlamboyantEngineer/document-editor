@@ -154,8 +154,9 @@ test.describe('the caret and matches come into view', () => {
     // Something taller than the root inside it, scrolled into view as a host's element may be.
     await page.evaluate(() => {
       const root = document.querySelector('.de-document-editor');
-      const tall = root?.appendChild(document.createElement('div'));
-      if (!tall) return;
+      if (!root) return;
+      const tall = document.createElement('div');
+      root.append(tall);
       tall.style.flex = '0 0 4000px';
       tall.scrollIntoView();
     });

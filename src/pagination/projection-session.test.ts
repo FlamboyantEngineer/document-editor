@@ -4,6 +4,7 @@ import { type EditorState, TextSelection, type Transaction } from 'prosemirror-s
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { appendElement } from '../../test/elements.js';
 import { heldEngine, stubEngine } from '../../test/pages-fixtures.js';
 import {
   canonicalState,
@@ -46,7 +47,7 @@ describe('changing the view of a projection', () => {
     async (change) => {
       vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
       stubLayout({});
-      const element = document.body.appendChild(document.createElement('div'));
+      const element = appendElement(document.body, 'div');
       const renderer: { view: EditorView | null } = { view: null };
       let height = 1000;
       const projection = createPagedProjection({
@@ -148,7 +149,7 @@ type ProjectionOptions = Parameters<typeof createPagedProjection>[0];
 
 function started(textLayout?: ProjectionOptions['textLayout']) {
   const options: Writable<ProjectionOptions> = {
-    element: document.body.appendChild(document.createElement('div')),
+    element: appendElement(document.body, 'div'),
     state: canonicalState(),
     pageHeight: 1000,
     settle: 0,
@@ -168,7 +169,7 @@ describe('starting the projection', () => {
     const onLayoutStateChange = vi.fn();
     const schedule = vi.fn(() => () => undefined);
     const projection = createPagedProjection({
-      element: document.body.appendChild(document.createElement('div')),
+      element: appendElement(document.body, 'div'),
       state: canonicalState(),
       pageHeight: 1000,
       schedule,
@@ -188,7 +189,7 @@ describe('starting the projection', () => {
   it('DOCE-PAGINATION-12.5 lays nothing out before the layout engine has loaded with the served fonts', () => {
     stubLayout({});
     const projection = createPagedProjection({
-      element: document.body.appendChild(document.createElement('div')),
+      element: appendElement(document.body, 'div'),
       state: canonicalState(),
       pageHeight: 1000,
       settle: 0,
@@ -219,7 +220,7 @@ describe('starting the projection', () => {
     };
     const open = () =>
       createPagedProjection({
-        element: document.body.appendChild(document.createElement('div')),
+        element: appendElement(document.body, 'div'),
         state: canonicalState(),
         pageHeight: 1000,
         settle: 0,
@@ -270,7 +271,7 @@ describe('starting the projection', () => {
           : Promise.resolve({ phase: 'browser', reason: 'no-shaper' });
       const onLayoutStateChange = vi.fn();
       const projection = createPagedProjection({
-        element: document.body.appendChild(document.createElement('div')),
+        element: appendElement(document.body, 'div'),
         state: canonicalState(),
         pageHeight: 1000,
         schedule: () => () => undefined,
@@ -324,7 +325,7 @@ describe('starting the projection', () => {
     const state = start.apply(start.tr.setSelection(TextSelection.create(start.doc, at)));
     const dispatched: Transaction[] = [];
     const projection = createPagedProjection({
-      element: document.body.appendChild(document.createElement('div')),
+      element: appendElement(document.body, 'div'),
       state,
       pageHeight: 1000,
       settle: 0,

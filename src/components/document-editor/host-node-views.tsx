@@ -51,7 +51,7 @@ const keepRef = () => undefined;
 function NodeContent({ content, inline }: { content: HTMLElement; inline: boolean }) {
   const place = useCallback(
     (element: HTMLElement | null) => {
-      if (element && content.parentNode !== element) element.appendChild(content);
+      if (element && content.parentNode !== element) element.append(content);
     },
     [content],
   );

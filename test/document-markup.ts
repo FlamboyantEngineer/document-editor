@@ -16,7 +16,7 @@ export function parseMarkup(html: string, schema: Schema = documentSchema): Node
 /** The markup a document writes. */
 export function writeMarkup(doc: Node, schema: Schema = documentSchema): string {
   const container = document.createElement('div');
-  container.appendChild(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
+  container.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
   return container.innerHTML;
 }
 
