@@ -8,7 +8,7 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../model/index.js';
-import { type Fields, isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
+import { type Fields, isBoolean, isFields, isJsonValue, isNumber, isString } from '../utils/value-guards.js';
 import { applyStoredEdits, describeDocument } from './automation.js';
 import { AUTOMATION_SCHEMAS } from './automation-schemas.js';
 
@@ -182,7 +182,8 @@ describe('automation schemas', () => {
       },
     );
     const description = describeDocument({ content, revision: 'r1' }, { schema, template });
-    expect(valid(JSON.parse(JSON.stringify(description)), documentDescription)).toBe(true);
+    expect(isJsonValue(description)).toBe(true);
+    expect(valid(description, documentDescription)).toBe(true);
   });
 
   it('DOCE-AUTOMATION-4.5 gives refusals as the error schema says', () => {
