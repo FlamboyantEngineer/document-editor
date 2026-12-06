@@ -53,7 +53,7 @@ test.describe('full editor lab', () => {
     const shown = () =>
       status
         .locator('.de-document-editor__status-item')
-        .evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.status));
+        .evaluateAll((items) => items.map((item) => item.getAttribute('data-status') ?? undefined));
     // The bar's items: everything at a wide window.
     await expect.poll(shown).toEqual(['page', 'words', 'proofing', 'mode', 'zoom']);
     const more = status.getByRole('button', { name: 'More status' });

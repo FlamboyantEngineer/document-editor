@@ -4,19 +4,17 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { jsonAt, jsonListAt, parseJson } from './json.js';
 
 describe('optional reference presentation', () => {
   it('DOCE-ENTRY-1.5 DOCE-ENTRY-1.6 ships explicit layered document styles without importing lab layout', () => {
-    const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
-      exports: Record<string, unknown>;
-      sideEffects: string[];
-    };
-    expect(manifest.exports['./reference.css']).toBe('./reference.css');
-    expect(manifest.sideEffects).toContain('**/*.css');
+    const manifest = parseJson(readFileSync('package.json', 'utf8'));
+    expect(jsonAt(manifest, 'exports', './reference.css')).toBe('./reference.css');
+    expect(jsonListAt(manifest, 'sideEffects')).toContain('**/*.css');
     const css = readFileSync('reference.css', 'utf8');
     expect(css).toContain('layer(document-reference)');
     expect(css).not.toContain('ui-components/reference.css');
-    expect(manifest.exports['./shadcn.css']).toBe('./shadcn.css');
+    expect(jsonAt(manifest, 'exports', './shadcn.css')).toBe('./shadcn.css');
     const shadcn = readFileSync('shadcn.css', 'utf8');
     expect(shadcn).toContain("@import './labs/reference/document.css' layer(document-reference);");
     expect(shadcn).toContain(

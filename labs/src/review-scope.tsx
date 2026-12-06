@@ -11,13 +11,21 @@ import type { TemplateFile } from '../../src/model/index.js';
 
 const scopeKey = new PluginKey<ReadonlyMap<string, string>>('lab-review-scope');
 
+// The highlights a transaction gives the review, as its meta carries them.
+class ScopeChange {
+  constructor(readonly highlights: ReadonlyMap<string, string>) {}
+}
+
 /** The review's highlights by heading element id, which a transaction's meta replaces. */
 export function createReviewScope(): Plugin<ReadonlyMap<string, string>> {
   return new Plugin<ReadonlyMap<string, string>>({
     key: scopeKey,
     state: {
       init: () => new Map<string, string>(),
-      apply: (tr, value) => (tr.getMeta(scopeKey) as ReadonlyMap<string, string>) ?? value,
+      apply: (tr, value) => {
+        const change: unknown = tr.getMeta(scopeKey);
+        return change instanceof ScopeChange ? change.highlights : value;
+      },
     },
     props: {
       decorations(state) {
@@ -56,7 +64,9 @@ export function ReviewScope({ state, view, template }: ReviewScopeProps) {
     const next = new Map(highlights);
     if (on) next.set(id, 'In review');
     else next.delete(id);
-    view.dispatch(view.state.tr.setMeta(scopeKey, next).setMeta('addToHistory', false));
+    view.dispatch(
+      view.state.tr.setMeta(scopeKey, new ScopeChange(next)).setMeta('addToHistory', false),
+    );
   };
   return (
     <fieldset>

@@ -57,7 +57,7 @@ test.describe('sections lab', () => {
       const start = document
         .querySelectorAll('.de-document-editor__content .pm-section')[1]
         ?.querySelector(':scope > .pm-page');
-      return start ? [...each].indexOf(start as (typeof each)[number]) + 1 : 0;
+      return start instanceof HTMLElement ? [...each].indexOf(start) + 1 : 0;
     });
     expect(first).toBeGreaterThan(1);
     expect(total).toBeGreaterThan(first);
@@ -145,11 +145,12 @@ test.describe('sections lab', () => {
   }) => {
     await lab.open('sections');
     await expect.poll(() => outline(page)).toEqual(['-|portrait', 'appendix|landscape']);
-    const boxes = await page
-      .locator('.de-document-editor__content .pm-page')
-      .evaluateAll((pages) =>
-        pages.map((each) => each.getBoundingClientRect().toJSON() as DOMRect),
-      );
+    const boxes = await page.locator('.de-document-editor__content .pm-page').evaluateAll((pages) =>
+      pages.map((each) => {
+        const { x, y, width, height, top, right, bottom, left } = each.getBoundingClientRect();
+        return { x, y, width, height, top, right, bottom, left };
+      }),
+    );
     const surface = await page.locator('.de-document-editor__content').boundingBox();
     const middle = (surface?.x ?? 0) + (surface?.width ?? 0) / 2;
     expect(new Set(boxes.map((box) => Math.round(box.width))).size).toBe(2);

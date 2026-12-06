@@ -1,10 +1,10 @@
 import type { CDPSession, Page } from '@playwright/test';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
 import type { PaginationStats } from '../src/pagination/index.js';
+import { isObject } from '../src/utils/value-guards.js';
 import { type CommitCounts, installCommitCounter } from '../test/render-counts.js';
 import { holdPausesWhileCounting } from './counted-pauses.js';
 import { expect, type LabFixture, waitForLab } from './fixtures.js';
-import { installSelectorVisits } from './selector-visits.js';
 
 declare global {
   interface Window {
@@ -296,8 +296,11 @@ export async function workloadLoads(lab: LabFixture, page: Page, size: number) {
   return { cold, reload };
 }
 
-const stats = (page: Page) =>
-  page.evaluate(() => window.stressLab.layoutStats()) as Promise<PaginationStats>;
+async function stats(page: Page): Promise<PaginationStats> {
+  const read = await page.evaluate(() => window.stressLab.layoutStats());
+  if (!read) throw new Error('The stress lab shows no pages.');
+  return read;
+}
 
 // Waits for the pages to settle after a change: a moment for the change to reach the editor, its
 // layout state, then an idle moment and a frame for the chrome, which follows the document a render
@@ -316,24 +319,43 @@ const settle = (page: Page) =>
     });
   });
 
-function difference(after: PaginationStats, before: PaginationStats): PaginationStats {
-  const keys = Object.keys(after) as (keyof PaginationStats)[];
-  return Object.fromEntries(
-    keys.map((key) => [key, after[key] - before[key]]),
-  ) as unknown as PaginationStats;
-}
+const difference = (after: PaginationStats, before: PaginationStats): PaginationStats => ({
+  layouts: after.layouts - before.layouts,
+  blocksMeasured: after.blocksMeasured - before.blocksMeasured,
+  sectionsRelaid: after.sectionsRelaid - before.sectionsRelaid,
+  sectionsReused: after.sectionsReused - before.sectionsReused,
+  pagesLaidOut: after.pagesLaidOut - before.pagesLaidOut,
+  overflowPages: after.overflowPages - before.overflowPages,
+  pagesReused: after.pagesReused - before.pagesReused,
+  pagesRebuilt: after.pagesRebuilt - before.pagesRebuilt,
+  unsettled: after.unsettled - before.unsettled,
+});
 
 async function browserMetrics(cdp: CDPSession): Promise<Record<string, number>> {
   const { metrics } = await cdp.send('Performance.getMetrics');
   return Object.fromEntries(metrics.map(({ name, value }) => [name, value]));
 }
 
+// A trace's event, with the elements a style recalculation went over.
+interface TraceEvent {
+  readonly name: string;
+  readonly args?: { readonly elementCount?: number };
+}
+
+function isTraceEvent<V>(event: V): event is V & TraceEvent {
+  if (!isObject(event) || !('name' in event) || typeof event.name !== 'string') return false;
+  if (!('args' in event) || event.args === undefined) return true;
+  const { args } = event;
+  if (typeof args !== 'object' || args === null) return false;
+  return !('elementCount' in args) || typeof args.elementCount === 'number';
+}
+
 // The elements the browser recalculated styles for while an action ran, from a trace.
 async function recalculatedElements(page: Page, action: () => Promise<void>): Promise<number> {
   const cdp = await page.context().newCDPSession(page);
-  const events: { name: string; args?: { elementCount?: number } }[] = [];
+  const events: TraceEvent[] = [];
   cdp.on('Tracing.dataCollected', ({ value }) => {
-    events.push(...(value as unknown as typeof events));
+    events.push(...value.filter(isTraceEvent));
   });
   await cdp.send('Tracing.start', {
     categories: 'devtools.timeline',
@@ -461,7 +483,10 @@ export async function measureSectionsEdit(lab: LabFixture, page: Page) {
     Object.assign(window, { renderedRegions: rendered });
     const observer = new MutationObserver((records) => {
       for (const record of records) {
-        const region = (record.target as Element).closest?.('.pm-page-header, .pm-page-footer');
+        const region =
+          record.target instanceof Element
+            ? record.target.closest('.pm-page-header, .pm-page-footer')
+            : null;
         if (region) rendered.add(region);
       }
     });
@@ -588,10 +613,10 @@ async function countPageReads(page: Page) {
   await page.evaluate(() => {
     const counted = window;
     counted.pageReads = 0;
-    const read = Element.prototype.getBoundingClientRect;
-    Element.prototype.getBoundingClientRect = function (this: Element) {
+    // Pages are HTML elements: their own reads go through this, the others' as they did.
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
       if (this.classList.contains('pm-page')) counted.pageReads = (counted.pageReads ?? 0) + 1;
-      return read.call(this);
+      return Element.prototype.getBoundingClientRect.call(this);
     };
   });
   return () => page.evaluate(() => window.pageReads ?? 0);
@@ -766,7 +791,7 @@ export async function openCounted(lab: LabFixture, page: Page, size: number, chr
   await page.addInitScript(installCommitCounter);
   await page.addInitScript(holdPausesWhileCounting);
   await openScale(lab, page, size, chrome ? { chrome } : {});
-  expect(await page.evaluate(installSelectorVisits)).toBe(true);
+  expect(await page.evaluate(() => window.stressLab.installSelectorVisits())).toBe(true);
 }
 
 /**

@@ -43,7 +43,9 @@ const PAGES = {
 } as const;
 
 const pagesSelector = (pagesIn: PagesIn) =>
-  typeof pagesIn === 'string' ? PAGES[pagesIn] : `${pagesIn.within} ${PAGES.editor}`;
+  pagesIn === 'editor' || pagesIn === 'viewer' || pagesIn === 'print'
+    ? PAGES[pagesIn]
+    : `${pagesIn.within} ${PAGES.editor}`;
 
 /** Draws on the page: the pages and the forced blocks they show, by `forcedSelector`. */
 export function readDrawnPages(
@@ -85,30 +87,6 @@ export function readDrawnLines(
       // caption line and a footnote entry's number.
       const BESIDE_ATOMS =
         '.ProseMirror-widget, .de-code-gutter, .doc-linked-code-caption-line, .pm-footnote-entry-number';
-      // Text the writer cannot edit is drawn beside the block's own: an atom's node view, a widget
-      // inside the block. A block that is locked as a whole, such as a template's, is still read.
-      // A footnote marker's number and a template variable's value are laid out on the line, as
-      // the computed lines read them.
-      const ownText = (node: Node, block: Element) => {
-        // A caption drawn on the engine's lines shows text it does not hold: a later part's caption
-        // the first part's text, read as its text, and a label in parts, whose breaks are read.
-        if (node.parentElement?.closest('.de-forced-lines__text')) return true;
-        if (node.nodeName === 'BR' && node.parentElement?.closest('.de-forced-lines__label'))
-          return true;
-        if (node.parentElement?.closest('.footnote-reference, [data-footnote-reference]'))
-          return true;
-        // So is a template variable's value, which the page variables draw inside it.
-        if (node.parentElement?.closest('[data-template-variable]')) return true;
-        // A footnote entry's number is drawn before its content, which a print copy no longer marks
-        // as not editable.
-        if (node.parentElement?.closest('.pm-footnote-entry-number')) return false;
-        // So is code's gutter and linked code's caption line, which a print copy no longer marks
-        // as not editable.
-        const beside = node.parentElement?.closest(
-          '[contenteditable="false"], .ProseMirror-widget, .de-code-gutter, .doc-linked-code-caption-line',
-        );
-        return !beside || !block.contains(beside) || beside === block;
-      };
       // Where a node is drawn: a character of a text node, or a hard break, whose box an empty line
       // between two breaks has though it holds no character.
       const boxOf = (node: Node, index: number) => {
@@ -178,6 +156,30 @@ export function readDrawnLines(
             : { top: rect.top, bottom: rect.bottom };
           last = rect;
         };
+        // Text the writer cannot edit is drawn beside the block's own: an atom's node view, a widget
+        // inside the block. A block that is locked as a whole, such as a template's, is still read.
+        // A footnote marker's number and a template variable's value are laid out on the line, as
+        // the computed lines read them.
+        const ownText = (node: Node) => {
+          // A caption drawn on the engine's lines shows text it does not hold: a later part's caption
+          // the first part's text, read as its text, and a label in parts, whose breaks are read.
+          if (node.parentElement?.closest('.de-forced-lines__text')) return true;
+          if (node.nodeName === 'BR' && node.parentElement?.closest('.de-forced-lines__label'))
+            return true;
+          if (node.parentElement?.closest('.footnote-reference, [data-footnote-reference]'))
+            return true;
+          // So is a template variable's value, which the page variables draw inside it.
+          if (node.parentElement?.closest('[data-template-variable]')) return true;
+          // A footnote entry's number is drawn before its content, which a print copy no longer marks
+          // as not editable.
+          if (node.parentElement?.closest('.pm-footnote-entry-number')) return false;
+          // So is code's gutter and linked code's caption line, which a print copy no longer marks
+          // as not editable.
+          const beside = node.parentElement?.closest(
+            '[contenteditable="false"], .ProseMirror-widget, .de-code-gutter, .doc-linked-code-caption-line',
+          );
+          return !beside || !block.contains(beside) || beside === block;
+        };
         // An inline atom, such as a mention, an abbreviation, an equation or an image, is drawn
         // on a line though none of its text is the block's: its box is read, to start a line
         // that holds the atom alone, and its content is not.
@@ -197,15 +199,17 @@ export function readDrawnLines(
               return NodeFilter.FILTER_REJECT;
             if (node.nodeType === Node.TEXT_NODE || node.nodeName === 'BR')
               return NodeFilter.FILTER_ACCEPT;
-            return atom(node as Element) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+            return node instanceof Element && atom(node)
+              ? NodeFilter.FILTER_ACCEPT
+              : NodeFilter.FILTER_SKIP;
           },
         );
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (node.nodeType === Node.ELEMENT_NODE && node.nodeName !== 'BR') {
-            place([...(node as Element).getClientRects()].find((each) => each.height > 0));
+          if (node instanceof Element && node.nodeName !== 'BR') {
+            place([...node.getClientRects()].find((each) => each.height > 0));
             continue;
           }
-          if (!ownText(node, block)) continue;
+          if (!ownText(node)) continue;
           if (node.nodeName === 'BR') {
             place(boxOf(node, 0), true);
             continue;
@@ -345,7 +349,7 @@ export function misplacedLineNumbers(page: Page, pagesIn: PagesIn = 'editor'): P
       let offset: number | null = null;
       numbers.forEach((number, index) => {
         const top = tops[index];
-        if (typeof top !== 'number') return;
+        if (top === undefined || top === null) return;
         const distance = number.getBoundingClientRect().top - top;
         offset ??= distance;
         if (Math.abs(distance - offset) > 1)

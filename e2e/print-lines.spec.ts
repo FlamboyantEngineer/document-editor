@@ -167,21 +167,23 @@ test.describe('print on the layout engine lines', () => {
     page,
   }) => {
     await open(page, 'heading-keep-with-next');
-    const numbers = await page.evaluate(() => {
-      const read = (html: string) =>
-        [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('h2[data-number]')]
-          .map((heading) => heading.getAttribute('data-number'))
-          .slice(0, 3);
+    const read = await page.evaluate(() => {
       const shown = [...document.querySelectorAll('.pm-page-content > h2.de-forced-lines')]
         .map((heading) => heading.getAttribute('data-number'))
         .slice(0, 3);
       const options = {};
-      return {
-        shown,
-        snapshot: read(window.regressionLab.snapshot(options) ?? ''),
-        layout: read(window.regressionLab.layoutPrint(options) ?? ''),
-      };
+      const printed = [
+        window.regressionLab.snapshot(options) ?? '',
+        window.regressionLab.layoutPrint(options) ?? '',
+      ].map((html) =>
+        [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('h2[data-number]')]
+          .map((heading) => heading.getAttribute('data-number'))
+          .slice(0, 3),
+      );
+      return { shown, printed };
     });
+    const [snapshot, layout] = read.printed;
+    const numbers = { shown: read.shown, snapshot, layout };
     expect(numbers.shown[0]).toMatch(/ $/u);
     expect(numbers.snapshot).toEqual(numbers.shown);
     expect(numbers.layout).toEqual(numbers.shown);

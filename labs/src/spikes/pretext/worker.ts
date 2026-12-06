@@ -22,9 +22,12 @@ let cache = createPreparationCache();
 
 // The served fonts, given once by the page: added to the worker's own font set for Canvas, or
 // read into HarfBuzz for font-file widths, which then replace Canvas as Pretext's measure.
-async function useFonts({ faces, wasm }: FontSetup) {
+async function applyFonts({ faces, wasm }: FontSetup) {
   if (labMeasurer === 'canvas') {
-    await addServedFaces((globalThis as unknown as { fonts: FontFaceSet }).fonts, faces);
+    const scope: object = globalThis;
+    const fonts = 'fonts' in scope ? scope.fonts : undefined;
+    if (!(fonts instanceof FontFaceSet)) throw new Error('The worker has no font set');
+    await addServedFaces(fonts, faces);
     return;
   }
   if (!wasm) throw new Error('Font-file widths require HarfBuzz');
@@ -82,11 +85,21 @@ function predict(request: LayoutRequest): LayoutResult {
   };
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = <E>(error: E) => (error instanceof Error ? error.message : String(error));
 
 // Keep setup's outcome for every request. Promise reactions run in posting order, and synchronous
 // predictions share the fixture and preparation cache from earlier requests on the worker.
 let fontProblem: Promise<string | null> = Promise.resolve(null);
+
+// Sets up the served fonts: null once they are, or what went wrong.
+async function fontsSetUp(setup: FontSetup): Promise<string | null> {
+  try {
+    await applyFonts(setup);
+    return null;
+  } catch (error) {
+    return errorText(error);
+  }
+}
 
 function reply(
   { id, request }: Extract<PredictionMessage, { id: number }>,
@@ -102,7 +115,7 @@ function reply(
 
 globalThis.addEventListener('message', ({ data }: MessageEvent<PredictionMessage>) => {
   if ('setup' in data) {
-    fontProblem = useFonts(data.setup).then(() => null, errorText);
+    fontProblem = fontsSetUp(data.setup);
     return;
   }
   void fontProblem.then((error) => globalThis.postMessage(reply(data, error)));

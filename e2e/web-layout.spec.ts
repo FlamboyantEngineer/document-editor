@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { DocumentFile, StoredSection, TemplateFile } from '../src/model/index.js';
 import { BASE_TEMPLATE_ID } from '../src/model/templates/base-template.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
@@ -12,30 +13,35 @@ const columnBoxes = (page: Page) =>
     }),
   );
 
+// A section of one paragraph.
+const paragraphSection = (name: string, text: string): StoredSection => ({
+  name,
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
 test.describe('web layout lab', () => {
   test('DOCE-LAYOUT-4.1 applies each configured web margin when other sides are unset', async ({
     page,
   }) => {
     await page.goto('regression.html?layout=web');
     await waitForLab(page);
-    await page.evaluate((id) => {
-      const section = (name: string, text: string) => ({
-        name,
-        content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-      });
-      window.regressionLab.load(
-        {
-          formatVersion: 1,
-          sections: [section('body', 'Left margin'), section('aside', 'Inherited left margin')],
-        },
-        {
-          formatVersion: 1,
-          id,
-          page: { margins: { left: '24px' } },
-          sections: [{ name: 'aside', page: { margins: { right: '12px' } } }],
-        },
-      );
-    }, BASE_TEMPLATE_ID);
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        paragraphSection('body', 'Left margin'),
+        paragraphSection('aside', 'Inherited left margin'),
+      ],
+    };
+    const template: TemplateFile = {
+      formatVersion: 1,
+      id: BASE_TEMPLATE_ID,
+      page: { margins: { left: '24px' } },
+      sections: [{ name: 'aside', page: { margins: { right: '12px' } } }],
+    };
+    await page.evaluate(([each, own]) => window.regressionLab.load(each, own), [
+      file,
+      template,
+    ] as const);
     const pages = page.locator('.lab-document-editor .de-document-editor__content .pm-page');
     const body = pages.filter({ has: page.getByText('Left margin', { exact: true }) });
     const aside = pages.filter({ has: page.getByText('Inherited left margin', { exact: true }) });

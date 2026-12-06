@@ -104,6 +104,8 @@ const DOCUMENTS = {
 } as const;
 type DocumentId = keyof typeof DOCUMENTS;
 
+const isDocumentId = (id: string): id is DocumentId => Object.hasOwn(DOCUMENTS, id);
+
 const HOST = createMemoryHost({
   person: { id: 'ada', name: 'Ada Lovelace' },
   templates: [NOTICE],
@@ -235,7 +237,10 @@ function DocumentControls({
         Document{' '}
         <select
           value={documentId}
-          onChange={(event) => onDocumentChange(event.target.value as DocumentId)}
+          onChange={(event) => {
+            const { value } = event.target;
+            if (isDocumentId(value)) onDocumentChange(value);
+          }}
         >
           {Object.entries(DOCUMENTS).map(([id, label]) => (
             <option key={id} value={id}>

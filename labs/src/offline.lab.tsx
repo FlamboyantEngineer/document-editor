@@ -26,7 +26,10 @@ import {
 } from '../../src/host/index.js';
 import type { DocumentFile } from '../../src/model/index.js';
 import type { DocumentSession } from '../../src/session/index.js';
+import { isNumber, isString, type JsonValue } from '../../src/utils/value-guards.js';
+import { isJsonArray, jsonAt, jsonListAt, parseJson } from '../../test/json.js';
 import { createSessionRooms } from '../../test/session-rooms.js';
+import { isDocumentFile } from '../../test/stored-files.js';
 import { heading, text } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -53,12 +56,50 @@ const DOCUMENT: DocumentFile = {
 const done = <T,>(value: T): Promise<HostResult<T>> => Promise.resolve({ ok: true, value });
 
 // Byte arrays as JSON keeps them: lists of numbers.
-const replacer = (_key: string, value: unknown) =>
+const replacer = <V,>(_key: string, value: V) =>
   value instanceof Uint8Array ? { bytes: [...value] } : value;
-const reviver = (_key: string, value: unknown) =>
-  value && typeof value === 'object' && 'bytes' in value && Array.isArray(value.bytes)
-    ? new Uint8Array(value.bytes)
-    : value;
+
+// The bytes kept as `{ bytes: [...] }`, or null.
+function bytesAt(value: JsonValue | undefined, ...path: readonly string[]): Uint8Array | null {
+  const bytes = jsonAt(value, ...path, 'bytes');
+  return isJsonArray(bytes) && bytes.every(isNumber) ? new Uint8Array(bytes) : null;
+}
+
+// A draft as the tab kept it, or null when it is not one.
+function readDraft(kept: string): DocumentDraft | null {
+  const draft = parseJson(kept);
+  const savedAt = jsonAt(draft, 'savedAt');
+  if (!isString(savedAt)) return null;
+  if (jsonAt(draft, 'mode') === 'store') {
+    const content = jsonAt(draft, 'content');
+    const baseRevision = jsonAt(draft, 'baseRevision');
+    return isDocumentFile(content) && isString(baseRevision)
+      ? { mode: 'store', content, baseRevision, savedAt }
+      : null;
+  }
+  const generation = jsonAt(draft, 'generation');
+  const state = bytesAt(draft, 'state');
+  const unconfirmed = jsonListAt(draft, 'unconfirmed').map((each) => bytesAt(each));
+  if (!state || (generation !== null && !isString(generation))) return null;
+  if (!unconfirmed.every((each) => each !== null)) return null;
+  return {
+    mode: 'room',
+    generation,
+    state,
+    unconfirmed,
+    confirmed: bytesAt(draft, 'confirmed'),
+    savedAt,
+  };
+}
+
+// The room's stored state as the tab kept it, or null when it is not one.
+function readRoomState(kept: string): StoredRoomState | null {
+  const room = parseJson(kept);
+  const update = bytesAt(room, 'update');
+  const revision = jsonAt(room, 'revision');
+  const sequence = jsonAt(room, 'sequence');
+  return update && isString(revision) && isNumber(sequence) ? { update, revision, sequence } : null;
+}
 
 // How many store drafts this page kept, shown beside the store's controls.
 const KEPT = (() => {
@@ -93,7 +134,7 @@ function createSessionStorageDrafts(): DraftsAdapter {
   return {
     get: (documentId, mode) => {
       const stored = sessionStorage.getItem(key(documentId, mode));
-      return done(stored ? (JSON.parse(stored, reviver) as DocumentDraft) : null);
+      return done(stored ? readDraft(stored) : null);
     },
     put: (documentId, draft) => {
       sessionStorage.setItem(key(documentId, draft.mode), JSON.stringify(draft, replacer));
@@ -112,8 +153,8 @@ const ROOM_KEY = 'offline-lab:room-state';
 // The room server's stored room, in the tab's session storage.
 function createSessionStoragePersistence() {
   const kept = sessionStorage.getItem(ROOM_KEY);
-  const initial: Record<string, StoredRoomState> = {};
-  if (kept) initial[DOCUMENT_ID] = JSON.parse(kept, reviver) as StoredRoomState;
+  const state = kept ? readRoomState(kept) : null;
+  const initial = state ? { [DOCUMENT_ID]: state } : undefined;
   const memory = createMemoryPersistence({ initial });
   return {
     load: (room: string) => memory.load(room),

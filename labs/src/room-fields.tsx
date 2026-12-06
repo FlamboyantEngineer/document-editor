@@ -69,18 +69,33 @@ function leasedAdapter(rooms: SessionRooms, person: string): CollaborationAdapte
       if (!opened.ok) return opened;
       const shared = opened.value;
       let closed = false;
-      const value: RoomConnection<Doc> = Object.create(shared, {
-        close: {
-          value: () => {
-            if (closed) return;
-            closed = true;
-            held.count -= 1;
-            if (held.count > 0) return;
-            shared.close();
-            if (lease === held) lease = null;
-          },
+      // The shared connection, but for closing, which ends it once no field holds it.
+      const value: RoomConnection<Doc> = {
+        get doc() {
+          return shared.doc;
         },
-      }) as RoomConnection<Doc>;
+        get awareness() {
+          return shared.awareness;
+        },
+        get whenSynced() {
+          return shared.whenSynced;
+        },
+        state: () => shared.state(),
+        subscribe: (onState) => shared.subscribe(onState),
+        whenStored: () => shared.whenStored(),
+        isRemoteOrigin: (origin) => shared.isRemoteOrigin(origin),
+        unconfirmedUpdates: () => shared.unconfirmedUpdates(),
+        close: () => {
+          if (closed) return;
+          closed = true;
+          held.count -= 1;
+          if (held.count > 0) return;
+          shared.close();
+          if (lease === held) lease = null;
+        },
+      };
+      const reloads = shared.onReload?.bind(shared);
+      if (reloads) value.onReload = reloads;
       return { ok: true, value };
     },
   };

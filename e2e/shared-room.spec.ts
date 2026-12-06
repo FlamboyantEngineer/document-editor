@@ -35,7 +35,8 @@ async function typeAfter(
 // A writer's document text, without the other writer's caret and its name label.
 const documentText = (page: Page, name: string) =>
   editor(page, name).evaluate((root) => {
-    const copy = root.cloneNode(true) as Element;
+    const copy = root.cloneNode(true);
+    if (!(copy instanceof Element)) throw new TypeError('A copy of an element is an element.');
     for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
     return copy.textContent;
   });

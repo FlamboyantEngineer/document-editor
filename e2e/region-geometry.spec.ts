@@ -5,6 +5,7 @@ import {
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
+import type { DocumentFile, TemplateFile } from '../src/model/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
 import { readRegionGeometry, type RegionMismatch } from './region-geometry.js';
 
@@ -120,7 +121,7 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
     await open(page, 'minimal-paragraph', 100);
-    const template = {
+    const template: TemplateFile = {
       formatVersion: 1,
       id: 'section-em-gap',
       parent: 'regression-base',
@@ -133,7 +134,7 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
         { name: 'part_2' },
       ],
     };
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       template: { id: 'section-em-gap' },
       sections: [
@@ -143,7 +144,7 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
     };
     await page.evaluate(
       async ([doc, tpl]) => {
-        window.regressionLab.load(doc as never, tpl as never);
+        window.regressionLab.load(doc, tpl);
         await new Promise((resolve) => {
           setTimeout(resolve, 100);
         });

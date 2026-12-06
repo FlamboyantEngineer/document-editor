@@ -832,11 +832,11 @@ async function plannedHeightsOf(page: Page): Promise<{ text: string; print: stri
 }
 
 test.describe('DOCE-LABS-8.8 the computed result is the same on every device', () => {
-  const pins = Object.entries(PINNED) as [
-    RegressionDocumentName,
-    { readonly lines: string; readonly heights: string },
-  ][];
-  for (const [name, pinned] of pins) {
+  const pins = REGRESSION_DOCUMENT_NAMES.flatMap((name) => {
+    const pinned = PINNED[name];
+    return pinned ? [{ name, pinned }] : [];
+  });
+  for (const { name, pinned } of pins) {
     for (const zoom of [50, 100, 150]) {
       test(`DOCE-LABS-8.8 ${name} at ${String(zoom)}%`, async ({ page }, testInfo) => {
         await open(page, name, zoom);

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import { printSnapshot } from '../src/document/index.js';
 import type { DocumentFile, TemplateFile } from '../src/model/index.js';
+import { deferred } from '../test/deferred.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
 // Equations on the engine's lines (specs/PAGINATION.md DOCE-PAGINATION-10.8, 13.1, 13.2, 13.3):
@@ -60,20 +61,19 @@ async function load(page: Page, file: DocumentFile, template?: TemplateFile) {
 // Holds the typesetter's module until `release` is called, so math stays pending; `asked` settles
 // once the module is asked for.
 async function holdTypesetter(page: Page) {
-  let release = () => {};
-  let asked = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const requested = new Promise<void>((resolve) => {
-    asked = resolve;
-  });
+  const held = deferred<undefined>();
+  const requested = deferred<undefined>();
   await page.route('**/katex-*.js', async (route) => {
-    asked();
-    await held;
+    requested.resolve(undefined);
+    await held.promise;
     await route.continue();
   });
-  return Object.assign(() => release(), { asked: requested });
+  return Object.assign(
+    () => {
+      held.resolve(undefined);
+    },
+    { asked: requested.promise },
+  );
 }
 
 // Types a new paragraph beside the editor's first one.
@@ -101,21 +101,16 @@ const offPlan = (page: Page) =>
         ...document.querySelectorAll<HTMLElement>(
           `${editor} .pm-page-content > [data-debug-height]`,
         ),
-      ]
-        .map((block) => {
-          const content = block.parentElement?.getBoundingClientRect().top ?? 0;
-          const box = block.getBoundingClientRect();
-          return {
-            type: block.dataset.debugType,
-            top: [Number(block.dataset.debugTop), box.top - content],
-            height: [Number(block.dataset.debugHeight), box.height],
-          };
-        })
-        .filter(
-          ({ top, height }) =>
-            Math.abs((top[0] ?? 0) - (top[1] ?? 0)) > 0.5 ||
-            Math.abs((height[0] ?? 0) - (height[1] ?? 0)) > 0.5,
-        ),
+      ].flatMap((block) => {
+        const content = block.parentElement?.getBoundingClientRect().top ?? 0;
+        const box = block.getBoundingClientRect();
+        const top = [Number(block.dataset.debugTop), box.top - content];
+        const height = [Number(block.dataset.debugHeight), box.height];
+        const off =
+          Math.abs((top[0] ?? 0) - (top[1] ?? 0)) > 0.5 ||
+          Math.abs((height[0] ?? 0) - (height[1] ?? 0)) > 0.5;
+        return off ? [{ type: block.dataset.debugType, top, height }] : [];
+      }),
     EDITOR,
   );
 
@@ -402,12 +397,15 @@ const drawnMath = (page: Page, root: string) =>
             `${node.localName}(${[...node.children].map(tree).join(',')})`;
           const typeset = element.querySelector('math');
           const box = typeset?.getBoundingClientRect();
-          const round = (value: number) => Math.round(value * 10) / 10;
+          // Each length to a tenth of a pixel.
+          const size = box
+            ? [box.width, box.height].map((value) => Math.round(value * 10) / 10)
+            : null;
           return {
             display: element.dataset.display,
             state: element.dataset.state,
             structure: typeset ? tree(typeset) : '',
-            size: box ? [round(box.width), round(box.height)] : null,
+            size,
           };
         },
       ),

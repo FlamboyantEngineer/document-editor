@@ -15,7 +15,7 @@ import {
 } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState, type Plugin, type PluginView, type Transaction } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { CONTENT_TYPE, readContent } from '../src/collab/delta.js';
 import { type CollabSyncOptions, createCollabSync } from '../src/collab/index.js';
 import { getCollabSync } from '../src/collab/sync.js';
@@ -99,16 +99,37 @@ export function headlessEditor(start: Node, options: HeadlessOptions = {}): Head
       views = [];
     },
   };
-  const view = {
-    // Plugin views that paint, such as code highlighting, read the view's document.
-    dom: typeof document === 'undefined' ? undefined : document.createElement('div'),
+  // The editor as its plugin views see it: its state, a dispatch into it and, where there is a
+  // document, an element; plugin views that paint, such as code highlighting, read the document.
+  // Every other member of a view is missing (`HEADLESS_VIEW`), as no input or DOM reaches it.
+  const view = headlessView({
+    dom: 'document' in globalThis ? document.createElement('div') : undefined,
     get state() {
       return state;
     },
     dispatch: (tr: Transaction) => editor.dispatch(tr),
-  } as unknown as EditorView;
+  });
   views = state.plugins.flatMap((plugin) => (plugin.spec.view ? [plugin.spec.view(view)] : []));
   return editor;
+}
+
+// An editor view's members, each missing: the prototype of the headless editor's view, an editor
+// view by its class that a plugin view finds no member of but those the headless editor gives it.
+const HEADLESS_VIEW = Object.fromEntries(
+  Object.getOwnPropertyNames(EditorView.prototype).flatMap((name) =>
+    name === 'constructor' ? [] : [[name, undefined] as const],
+  ),
+);
+Object.setPrototypeOf(HEADLESS_VIEW, EditorView.prototype);
+
+/**
+ * An editor view of `members` alone, as a headless editor gives its plugin views and commands one:
+ * every other member of a view is missing. `members` becomes the view.
+ */
+export function headlessView<Members extends object>(members: Members): EditorView {
+  Object.setPrototypeOf(members, HEADLESS_VIEW);
+  if (!(members instanceof EditorView)) throw new TypeError('The headless view is no editor view');
+  return members;
 }
 
 /** A stored document read with the default schema. */
@@ -156,7 +177,7 @@ function trackUnconfirmed(doc: Doc) {
 
 interface RelayPeer {
   readonly doc: Doc;
-  readonly toRoom: Uint8Array[];
+  readonly toRoom: Uint8Array<ArrayBuffer>[];
   readonly fromRoom: Uint8Array[];
   readonly unconfirmed: ReturnType<typeof trackUnconfirmed>;
 }
@@ -174,7 +195,7 @@ export function createRelayRoom(seed: Doc, { echo = false }: { echo?: boolean } 
   const room = new Doc();
   applyUpdate(room, encodeStateAsUpdate(seed));
   const peers: RelayPeer[] = [];
-  room.on('update', (update: Uint8Array, origin: unknown) => {
+  room.on('update', (update, origin) => {
     for (const peer of peers) if (echo || peer !== origin) peer.fromRoom.push(update);
   });
   const peerOf = (doc: Doc) => expectPresent(peers.find((peer) => peer.doc === doc));
@@ -193,7 +214,7 @@ export function createRelayRoom(seed: Doc, { echo = false }: { echo?: boolean } 
       doc.clientID = clientID;
       applyUpdate(doc, encodeStateAsUpdate(room), 'network');
       const peer: RelayPeer = { doc, toRoom: [], fromRoom: [], unconfirmed: trackUnconfirmed(doc) };
-      doc.on('update', (update: Uint8Array, origin: unknown) => {
+      doc.on('update', (update, origin) => {
         if (origin === 'network') return;
         peer.toRoom.push(update);
         if (echo) peer.unconfirmed.record(update);
@@ -209,7 +230,7 @@ export function createRelayRoom(seed: Doc, { echo = false }: { echo?: boolean } 
     sendMerged(doc: Doc): void {
       const peer = peerOf(doc);
       if (peer.toRoom.length === 0) return;
-      const merged = mergeUpdates(peer.toRoom.splice(0) as Uint8Array<ArrayBuffer>[]);
+      const merged = mergeUpdates(peer.toRoom.splice(0));
       applyUpdate(room, merged, peer);
     },
     /** Lets the room's updates reach a peer. */

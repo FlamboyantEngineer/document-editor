@@ -2,8 +2,9 @@ import { fileURLToPath } from 'node:url';
 import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { createContext, createElement, memo, useContext, useState } from 'react';
-import type * as Client from 'react-dom/client';
+import type { createRoot as CreateRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
+import { isFields } from '../src/utils/value-guards.js';
 import { countCommits, totalDrawn } from './render-counts.js';
 
 // A tree with memoized parts: a counter whose button draws it, a memoized part with fixed props, a
@@ -47,6 +48,22 @@ function treeOf(h: typeof createElement) {
 const Tree = treeOf(createElement);
 
 // A build of React the package does not export, by its file.
+// A React DOM client build, as its CommonJS module exports it.
+interface ReactDomClient {
+  readonly createRoot: typeof CreateRoot;
+}
+
+// A React build, as its CommonJS module exports it.
+interface ReactBuild {
+  readonly createElement: typeof createElement;
+}
+
+const isReactDomClient = (module: unknown): module is ReactDomClient =>
+  isFields(module) && module.createRoot instanceof Function;
+
+const isReact = (module: unknown): module is ReactBuild =>
+  isFields(module) && module.createElement instanceof Function;
+
 const builtFile = (file: string) =>
   fileURLToPath(new URL(['..', 'node_modules', file].join('/'), import.meta.url));
 
@@ -102,10 +119,11 @@ describe('render counts', () => {
     ['production', 'react-dom-client.production.js'],
     ['profile', 'react-dom-profiling.profiling.js'],
   ])('DOCE-LABS-2.7 counts the same on the %s build of React', async (_build, file) => {
-    const { createRoot } = (await import(builtFile(`react-dom/cjs/${file}`))) as typeof Client;
-    const production = (await import(builtFile('react/cjs/react.production.js'))) as {
-      createElement: typeof createElement;
-    };
+    const client: unknown = await import(builtFile(`react-dom/cjs/${file}`));
+    const production: unknown = await import(builtFile('react/cjs/react.production.js'));
+    if (!isReactDomClient(client)) throw new TypeError(`${file} is no React DOM client`);
+    if (!isReact(production)) throw new TypeError("React's production build is no React");
+    const { createRoot } = client;
     const BuildTree = treeOf(production.createElement);
     const container = document.createElement('div');
     document.body.append(container);

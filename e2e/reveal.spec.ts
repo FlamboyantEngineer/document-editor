@@ -182,7 +182,11 @@ test.describe('the caret and matches come into view', () => {
     page,
   }) => {
     await lab.open('document-editor');
-    await page.getByLabel('Banner').evaluate((input) => (input as HTMLInputElement).click());
+    await page.getByLabel('Banner').evaluate((input) => {
+      if (!(input instanceof HTMLInputElement))
+        throw new TypeError('The banner field is an input.');
+      input.click();
+    });
     await page.evaluate(() => window.scrollTo(0, 0));
     const banners = page.locator('.de-document-editor__banners');
     await expect(banners).toBeVisible();

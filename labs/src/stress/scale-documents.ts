@@ -119,14 +119,17 @@ function anchored(node: StoredNode, thread: string): StoredNode {
   };
 }
 
+/** A document with comment threads on its paragraphs, and the threads. */
+export interface ReviewDocument {
+  readonly file: DocumentFile;
+  readonly threads: CommentThread[];
+}
+
 /**
  * One section of `count` blocks with `threads` open comment threads spread evenly over its
  * paragraphs, and the threads themselves, each with one comment.
  */
-export function reviewDocument(
-  count: number,
-  threads: number,
-): { file: DocumentFile; threads: CommentThread[] } {
+export function reviewDocument(count: number, threads: number): ReviewDocument {
   const content = blocks(count);
   const paragraphs = content.flatMap((node, index) => (node.type === 'paragraph' ? [index] : []));
   const step = Math.max(1, Math.floor(paragraphs.length / threads));
