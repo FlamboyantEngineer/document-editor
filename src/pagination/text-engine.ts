@@ -2,13 +2,7 @@
 // (`src/layout-engine/`), with no DOM, and the lines of each text block the pages draw. Results are
 // kept by node, so a keystroke lays out only the block it changed (DOCE-PAGINATION-11).
 
-import {
-  type MeasureContext,
-  setEngine,
-  setLayoutScale,
-  setLocale,
-  setMeasureContext,
-} from '@chenglou/pretext';
+import { setEngine, setLayoutScale, setLocale, setMeasureContext } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { createAtomCache } from '../layout-engine/atoms.js';
 import { createBlockLayout } from '../layout-engine/blocks/block-layout.js';
@@ -36,7 +30,11 @@ import {
 } from './text-engine-atoms.js';
 import { createCounts, createRefusals, unsized } from './text-engine-counts.js';
 import { keptBlocks, keptLines, sharingTwins } from './text-engine-kept.js';
-import type { PagesTextEngine, TextEngineOptions } from './text-engine-types.js';
+import type {
+  PagesTextEngine,
+  TextEngineOptions,
+  TextMeasureContext,
+} from './text-engine-types.js';
 
 /** What the engine's layouts read and tell. */
 interface LayoutInputs {
@@ -52,7 +50,7 @@ interface LayoutInputs {
 
 // The width source by default: a Canvas measuring unhinted, as the pages draw their text under
 // `text-rendering: geometricPrecision`; hinted widths differ by script and no measurer predicts them.
-function unhintedContext(): MeasureContext {
+function unhintedContext(): TextMeasureContext {
   const context = new OffscreenCanvas(1, 1).getContext('2d');
   if (!context) throw new Error('The text layout engine needs a 2D canvas context');
   context.textRendering = 'geometricPrecision';
@@ -62,7 +60,7 @@ function unhintedContext(): MeasureContext {
 // Pretext shares its settings with other consumers of the module. Each engine selects Blink at
 // scale 1, its width source and its language before measuring (DOCE-PAGINATION-11.1, 12.6). The
 // fork keeps widths by factory and language, and naming the same engine keeps them (1.0.0-fe.9).
-function measuringWith(context: () => MeasureContext, language: string) {
+function measuringWith(context: () => TextMeasureContext, language: string) {
   return () => {
     setEngine('blink');
     setMeasureContext(context);

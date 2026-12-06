@@ -1,6 +1,5 @@
 import { Blob as NodeBlob } from 'node:buffer';
 import { DecompressionStream as NodeDecompressionStream } from 'node:stream/web';
-import type { MeasureContext } from '@chenglou/pretext';
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
@@ -11,7 +10,7 @@ import { splitTextNode } from '../model/pagination/text-split.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { createPagesTextEngine } from './text-engine.js';
-import type { PagesTextEngine } from './text-engine-types.js';
+import type { PagesTextEngine, TextMeasureContext } from './text-engine-types.js';
 
 const schema = createDocumentSchema();
 
@@ -194,7 +193,7 @@ describe('split parts on the whole block’s lines', () => {
 describe('split parts on the whole block’s lines, in a served font', () => {
   // Arimo's real widths, kerning and soft hyphens, which the fake Canvas does not have.
   const FAMILY = 'Body';
-  let context: () => MeasureContext;
+  let context: () => TextMeasureContext;
 
   beforeAll(async () => {
     // jsdom's Blob cannot stream nor inflate, which reading a WOFF file needs.
@@ -204,7 +203,7 @@ describe('split parts on the whole block’s lines, in a served font', () => {
       wasm: harfBuzzWasm(),
       faces: fontsourceFaces('arimo', FAMILY),
     });
-    context = () => measurer.createContext() as unknown as MeasureContext;
+    context = () => measurer.createContext();
     vi.unstubAllGlobals();
   });
 

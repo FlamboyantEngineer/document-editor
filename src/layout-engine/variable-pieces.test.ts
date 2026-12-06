@@ -92,7 +92,7 @@ describe('line ends in a value', () => {
     const template = JSON.parse(
       JSON.stringify(BASE_TEMPLATE).replaceAll('"Arial"', '"Lab Geist"'),
     ) as typeof BASE_TEMPLATE;
-    const context = () => createContext() as unknown as OffscreenCanvasRenderingContext2D;
+    const context = () => createContext();
     setEngine('blink');
     setMeasureContext(context);
     const variable = documentSchema.nodes.template_variable?.create({ variableKey: 'title' });

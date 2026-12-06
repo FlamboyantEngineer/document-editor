@@ -3,7 +3,6 @@
 // taken out again when the editor goes. Without a shaper or the files, the document is shown in the
 // web layout, and the reason says why; no other width source is used.
 
-import type { MeasureContext } from '@chenglou/pretext';
 import type { FontsAdapter } from '../host/adapters.js';
 import type { FontFiles } from '../host/font-files.js';
 import type { FontFileMeasurer } from '../layout-engine/font-files/measurer.js';
@@ -11,6 +10,7 @@ import type { ReserveCluster } from '../layout-engine/reserved-boxes.js';
 import { askBefore } from '../utils/ask-before.js';
 import { familyKey } from '../utils/font-keys.js';
 import { createServedFaces, type ServedFontDrawing } from './served-faces.js';
+import type { TextMeasureContext } from './text-engine-types.js';
 import { reportUnserved } from './unserved-characters.js';
 
 /** Why the document is shown in the web layout, with the browser's own lines. */
@@ -24,7 +24,7 @@ export interface ServedFonts {
    * Pretext's width source, from the served files only: a new function each time faces arrive, since
    * Pretext keeps widths by the function, and the same one until then (DOCE-PAGINATION-12.6).
    */
-  readonly measureContext: () => MeasureContext;
+  readonly measureContext: () => TextMeasureContext;
   /**
    * Tells `listener` each time faces arrive, by any request or a retry, once `measureContext` is the
    * new faces' width source; gives the function that stops telling it.
@@ -195,7 +195,7 @@ function requestFamilies({ initial, delivered, load, retried }: FamilyRequests) 
 
 // Forgets what Pretext measured through a width source no layout uses any more. Pretext loads with
 // the engine, so it is loaded by the time a width source has measured anything.
-function forgetWidths(source: () => MeasureContext): void {
+function forgetWidths(source: () => TextMeasureContext): void {
   void import('@chenglou/pretext').then(
     ({ forgetMeasureContext }) => forgetMeasureContext(source),
     () => undefined,
@@ -206,7 +206,7 @@ function forgetWidths(source: () => MeasureContext): void {
 // arrive give a new one and the widths of the faces before are forgotten (DOCE-PAGINATION-12.6):
 // text measured before a face arrived is measured again with it.
 function widthSource(measurer: FontFileMeasurer) {
-  const make = () => () => measurer.createContext() as unknown as MeasureContext;
+  const make = () => () => measurer.createContext();
   let current = make();
   const listeners = new Set<() => void>();
   return {

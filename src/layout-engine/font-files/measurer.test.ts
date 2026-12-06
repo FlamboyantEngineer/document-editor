@@ -21,9 +21,7 @@ describe('DOCE-PAGINATION-12.1 widths from the font files', () => {
 
   it('breaks the seeded paragraphs where every machine breaks them', async () => {
     const { createContext } = await measurer();
-    const lines = fingerprintLines(
-      () => createContext() as unknown as OffscreenCanvasRenderingContext2D,
-    );
+    const lines = fingerprintLines(createContext);
     expect(lines).toMatchObject({ fingerprint: LINES_FINGERPRINT, lines: 7403 });
   });
 });

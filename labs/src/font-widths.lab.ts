@@ -62,9 +62,7 @@ async function bytesOf(path: string) {
 // Draws each computed line on its own, its reserved clusters in reserved boxes, and reads its width.
 function reservedLines(measurer: FontFileMeasurer) {
   return (text: string, font: string, width: number): ReservedLine[] => {
-    setMeasureContext(
-      () => measurer.createContext() as unknown as OffscreenCanvasRenderingContext2D,
-    );
+    setMeasureContext(() => measurer.createContext());
     const { lines } = layoutWithLines(prepareWithSegments(text, font), width, 24);
     const host = document.createElement('div');
     host.className = 'de-document-editor';
@@ -153,9 +151,7 @@ async function measure(): Promise<FontWidthsResult> {
   return {
     fingerprints: { fontFiles: fingerprintWidths(fontFiles), canvas: fingerprintWidths(canvas) },
     lines: {
-      fontFiles: fingerprintLines(
-        () => measurer.createContext() as unknown as OffscreenCanvasRenderingContext2D,
-      ),
+      fontFiles: fingerprintLines(() => measurer.createContext()),
       canvas: fingerprintLines(geometricContext),
     },
     differences,

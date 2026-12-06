@@ -1,13 +1,12 @@
 import { Blob as NodeBlob } from 'node:buffer';
 import { DecompressionStream as NodeDecompressionStream } from 'node:stream/web';
-import type { MeasureContext } from '@chenglou/pretext';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fontsourceFaces, harfBuzzWasm } from '../../test/font-files-node.js';
 import { createFontFileMeasurer } from '../layout-engine/font-files/measurer.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { createPagesTextEngine } from './text-engine.js';
-import type { PagesTextEngine } from './text-engine-types.js';
+import type { PagesTextEngine, TextMeasureContext } from './text-engine-types.js';
 
 // Two hosts serving different bytes under one logical family: Arimo and Cousine, both as "Body".
 const FAMILY = 'Body';
@@ -24,14 +23,14 @@ const header = node('page_header', [node('paragraph', [schema.text(`Header ${wor
 const footer = node('page_footer', [node('paragraph', [schema.text(`Footer ${words(38)}`)])]);
 const body = node('paragraph', [schema.text(`Body ${words(120)}`)]);
 
-let contexts: Record<'arimo' | 'cousine', () => MeasureContext>;
+let contexts: Record<'arimo' | 'cousine', () => TextMeasureContext>;
 
 const contextOf = async (face: 'arimo' | 'cousine') => {
   const measurer = await createFontFileMeasurer({
     wasm: harfBuzzWasm(),
     faces: fontsourceFaces(face, FAMILY),
   });
-  return () => measurer.createContext() as unknown as MeasureContext;
+  return () => measurer.createContext();
 };
 
 beforeAll(async () => {
@@ -99,7 +98,7 @@ describe('engines with different fonts under one family', () => {
 // nothing measured: Pretext keeps widths by the factory function.
 const counting = (face: 'arimo' | 'cousine') => {
   const counter = { reads: 0 };
-  const create = (): MeasureContext => {
+  const create = (): TextMeasureContext => {
     const context = contexts[face]();
     const measure = context.measureText.bind(context);
     context.measureText = (text: string) => {
