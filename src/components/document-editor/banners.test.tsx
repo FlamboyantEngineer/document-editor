@@ -274,7 +274,13 @@ describe('DocumentBanners', () => {
 
   it('DOCE-EDITOR-7.6 offers a newer template version, moving to it and bringing locked sections and references in line', async () => {
     const user = userEvent.setup();
-    const status: SessionStatus = { load: 'ready', save: 'idle', error: null, dirty: false };
+    const status: SessionStatus = {
+      load: 'ready',
+      save: 'idle',
+      error: null,
+      dirty: false,
+      draft: null,
+    };
     const newer: TemplateFile = {
       ...TEMPLATE,
       sections: [{ name: 'cover', editable: false, content: [paragraph('New cover')] }],

@@ -85,6 +85,7 @@ export function createSessionStores(
     save: 'idle',
     error: null,
     dirty: false,
+    draft: null,
   });
   const document = createValueStore<SessionDocument | null>(null);
   const conflicts = createValueStore<readonly MergeConflict[]>([]);

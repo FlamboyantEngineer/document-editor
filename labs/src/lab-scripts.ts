@@ -4,7 +4,8 @@
 // (`buildScriptParagraph` and the others), where each text is a quoted string whose
 // `${document.blocks}` and `${document.title}` read the document, and a table's row is one string
 // with its cells between `|`, the first row its header. Anything else is a problem the check
-// reports, by its line.
+// reports, by its line, except `checker.offline()`, which makes the check throw, as a host's
+// checker that is down.
 
 import {
   buildScriptEquation,
@@ -122,6 +123,7 @@ function statement(line: string, document: DocumentFile | null): Statement {
 
 /** The problems in a script, by line. */
 export function checkLabScript(source: string): ScriptDiagnostic[] {
+  if (source.includes('checker.offline()')) throw new Error('The lab checker is offline.');
   return source.split('\n').flatMap((line, index) => {
     const result = statement(line, null);
     return result.ok

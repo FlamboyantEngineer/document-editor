@@ -29,22 +29,24 @@ async function whenLoaded(frame: HTMLIFrameElement) {
   await frame.contentDocument?.fonts.ready;
 }
 
-// How long a frame whose print never says it ended stays, as where the dialog does not block.
-const FRAME_KEPT_MS = 60_000;
+// How long a frame stays whose print never says it ended, a last resort: a reader may keep a
+// dialog that does not block open for minutes.
+const FRAME_KEPT_MS = 10 * 60_000;
 
-// Prints the frame's document, removing the frame once the dialog has closed: at once where the
-// dialog blocks, as in Chromium, otherwise when its window says the print ended, or at the latest
-// after a minute.
+// Prints the frame's document, removing the frame once its window says the print ended, at once
+// where the dialog blocks, as in Chromium, or, should it never say so, after ten minutes.
 function printOnce(frame: HTMLIFrameElement, shown: Window) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let ended = false;
   const end = () => {
     ended = true;
+    clearTimeout(timer);
     frame.remove();
   };
   shown.addEventListener('afterprint', end, { once: true });
   shown.focus();
   shown.print();
-  if (!ended) setTimeout(end, FRAME_KEPT_MS);
+  if (!ended) timer = setTimeout(end, FRAME_KEPT_MS);
 }
 
 /**

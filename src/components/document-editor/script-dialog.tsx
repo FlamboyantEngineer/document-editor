@@ -129,7 +129,7 @@ export function ScriptDialog({
     template,
     labels,
   });
-  const { diagnostics, pending } = useScriptCheck(runner, script, () => ({
+  const { diagnostics, pending, isUnavailable } = useScriptCheck(runner, script, () => ({
     blockId: found ? (editedBlock(view, found)?.id ?? null) : null,
     document: writeDocumentFile(view.state.doc),
   }));
@@ -167,6 +167,7 @@ export function ScriptDialog({
           reset();
         }}
         diagnostics={diagnostics}
+        isCheckUnavailable={isUnavailable}
         preview={preview}
         onRefreshPreview={refresh}
         previewViews={previewViews}

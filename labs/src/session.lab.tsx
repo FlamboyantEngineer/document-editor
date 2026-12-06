@@ -5,7 +5,8 @@
 // confirms. The load shows its measured progress until the pages are first laid out, and the
 // editor's status bar shows the save status, with Retry. The Document picker also opens one pinned
 // to a template, whose newer revision the host can save while it is open, and one out of step with
-// its template; the draft delay sets how long changes pause before the session keeps a draft.
+// its template; the draft delay sets how long changes pause before the session keeps a draft, and
+// the lab can fail the next one, which the draft line then shows.
 
 import {
   UnsavedChangesGuard,
@@ -23,7 +24,7 @@ import {
   useSessionTelemetry,
   useSessionValue,
 } from '../../src/components/index.js';
-import { createMemoryHost, type DraftsAdapter, type MemoryHost } from '../../src/host/index.js';
+import { createMemoryHost, type MemoryHost } from '../../src/host/index.js';
 import type { DocumentFile, StoredNode, TemplateFile } from '../../src/model/index.js';
 import { createLoadProgress, type DocumentSession } from '../../src/session/index.js';
 import { heading, text } from './lab-document.js';
@@ -126,33 +127,10 @@ async function saveNewerTemplate() {
   });
 }
 
-// What the drafts adapter last did, which the lab shows.
-const DRAFTS = { last: 'none', listeners: new Set<() => void>() };
-const observe = (drafts: DraftsAdapter): DraftsAdapter => ({
-  get: (id, mode) => drafts.get(id, mode),
-  put: (id, draft) => {
-    DRAFTS.last = 'kept';
-    for (const listener of DRAFTS.listeners) listener();
-    return drafts.put(id, draft);
-  },
-  clear: (id, mode) => {
-    DRAFTS.last = 'cleared';
-    for (const listener of DRAFTS.listeners) listener();
-    return drafts.clear(id, mode);
-  },
-});
-
-// The host the session opens on: the lab's, with its drafts observed.
-const SESSION_HOST = { ...HOST, drafts: observe(HOST.drafts) };
-
-function DraftLine() {
-  const [last, setLast] = useState(DRAFTS.last);
-  useEffect(() => {
-    const listener = () => setLast(DRAFTS.last);
-    DRAFTS.listeners.add(listener);
-    return () => void DRAFTS.listeners.delete(listener);
-  }, []);
-  return <output aria-label="Draft">{last}</output>;
+// Whether the host kept the last draft, as the session's status tells it (DOCE-SESSION-6.11).
+function DraftLine({ session }: { session: DocumentSession }) {
+  const { draft } = useSessionValue(session.status);
+  return <output aria-label="Draft">{draft ?? 'none'}</output>;
 }
 
 // Another writer's save of the stored document as it is now, with the block of an id changed.
@@ -262,8 +240,7 @@ function DocumentControls({
             <option key={value} value={value}>{`${String(value)} ms`}</option>
           ))}
         </select>
-      </label>{' '}
-      <DraftLine />
+      </label>
     </fieldset>
   );
 }
@@ -297,6 +274,12 @@ function Controls({ session, onReopen, autosave, onAutosaveChange, ...document }
         >
           Fail next save
         </button>{' '}
+        <button
+          type="button"
+          onClick={() => HOST.memory.failNext('drafts.put', { kind: 'unavailable' })}
+        >
+          Fail next draft
+        </button>{' '}
         <button type="button" onClick={() => void saveAsAnotherWriter(HOST)}>
           Save as another writer
         </button>{' '}
@@ -323,7 +306,8 @@ function Controls({ session, onReopen, autosave, onAutosaveChange, ...document }
         <button type="button" onClick={onReopen}>
           Reopen
         </button>{' '}
-        <LeaveButton /> <SessionStatusLine session={session} /> <LoadMeasures session={session} />
+        <LeaveButton /> <SessionStatusLine session={session} /> <DraftLine session={session} />{' '}
+        <LoadMeasures session={session} />
       </fieldset>
     </>
   );
@@ -334,7 +318,7 @@ const NEVER = 24 * 60 * 60 * 1000;
 
 function OpenDocument(props: Omit<ControlsProps, 'session'>) {
   const session = useDocumentSession({
-    host: SESSION_HOST,
+    host: HOST,
     documentId: props.documentId,
     mode: 'store',
     autosaveDelay: props.autosave ? 800 : NEVER,

@@ -324,6 +324,10 @@ test.describe('full editor lab', () => {
     await source.fill('render.table()');
     await expect(dialog.getByText(/Not a statement the lab knows/).first()).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Apply and run' })).toBeDisabled();
+    // A check that fails says so, and leaves the script free to apply (DOCE-HOST-1.29).
+    await source.fill('checker.offline()');
+    await expect(dialog.getByText('The script could not be checked.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Apply and run' })).toBeEnabled();
   });
 
   test('DOCE-EDITOR-4.9 previews, completes and documents a script in its editor', async ({

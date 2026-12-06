@@ -54,6 +54,26 @@ function blockingPrints() {
   return { printed, stop };
 }
 
+// Stops watching for frames, once watching has started.
+interface FrameWatch {
+  stop?: () => void;
+}
+
+// Prints through a dialog that neither blocks nor says it ended, under fake timers, and answers its
+// frame.
+async function printWithoutEnd() {
+  const watching: FrameWatch = {};
+  const framed = new Promise<HTMLIFrameElement>((resolve) => {
+    watching.stop = watchFrames(resolve, vi.fn());
+  });
+  const run = browserPrint().run(request());
+  const frame = await framed;
+  frame.dispatchEvent(new Event('load'));
+  await run;
+  watching.stop?.();
+  return frame;
+}
+
 afterEach(() => {
   document.body.replaceChildren();
 });
@@ -82,6 +102,33 @@ describe('the browser print', () => {
     expect(frame?.isConnected).toBe(true);
     frame?.contentWindow?.dispatchEvent(new Event('afterprint'));
     expect(frame?.isConnected).toBe(false);
+  });
+
+  it('DOCE-HOST-1.28 keeps the frame of a dialog left open past a minute, and stops waiting after the print ends', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const frame = await printWithoutEnd();
+      vi.advanceTimersByTime(5 * 60_000);
+      expect(frame.isConnected).toBe(true);
+      frame.contentWindow?.dispatchEvent(new Event('afterprint'));
+      expect(frame.isConnected).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('DOCE-HOST-1.28 removes the frame of a print that never ends after ten minutes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const frame = await printWithoutEnd();
+      vi.advanceTimersByTime(10 * 60_000 - 1);
+      expect(frame.isConnected).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(frame.isConnected).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('DOCE-HOST-1.28 prints nothing once the editor unmounts', async () => {

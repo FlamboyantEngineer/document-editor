@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
@@ -60,7 +60,13 @@ describe('DocumentSessionBoundary', () => {
     });
     const versions = await host.versions?.list('doc');
     expect(versions?.ok && versions.value).toHaveLength(1);
-    // The pages, drawn in a view of their own once laid out (DOCE-EDITOR-1.8), take the typing.
+    // The pages, drawn in a view of their own once laid out (DOCE-EDITOR-1.8), take the typing:
+    // a click before they settle lands on the view they replace (DOCE-EDITOR-6.12).
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Report' }).closest('.de-document-editor'),
+      ).toHaveAttribute('data-layout-state', 'settled'),
+    );
     await user.click(screen.getByRole('textbox', { name: 'Report' }));
     await user.keyboard('!');
     await vi.waitFor(async () => expect(await stored(host)).toContain('!'));
@@ -150,5 +156,30 @@ describe('DocumentSessionBoundary', () => {
       expect(typed?.text).toBe('!');
       expect(typed?.marks?.[0]).toMatchObject({ type: 'insertion', attrs: { author: 'grace' } });
     });
+  });
+});
+
+describe('useDocumentSession', () => {
+  it('DOCE-SESSION-1.6 never gives the previous document while the next one opens', () => {
+    const host = createMemoryHost({
+      documents: [
+        { id: 'doc', content: DOCUMENT },
+        { id: 'other', content: DOCUMENT },
+      ],
+    });
+    const seen: { asked: string; given: string | null }[] = [];
+    const { rerender, unmount } = renderHook(
+      ({ documentId }: { documentId: string }) => {
+        const session = useDocumentSession({ host, documentId, mode: 'store' });
+        seen.push({ asked: documentId, given: session?.documentId ?? null });
+        return session;
+      },
+      { initialProps: { documentId: 'doc' } },
+    );
+    rerender({ documentId: 'other' });
+    unmount();
+    expect(seen.some(({ given }) => given === 'doc')).toBe(true);
+    expect(seen.filter(({ asked, given }) => given !== null && given !== asked)).toEqual([]);
+    expect(seen.at(-1)).toEqual({ asked: 'other', given: 'other' });
   });
 });

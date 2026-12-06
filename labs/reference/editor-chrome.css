@@ -980,6 +980,13 @@
   min-width: 0;
 }
 
+/* The script's check failed: a quiet line under it. */
+.de-script-editor__check {
+  margin: 4px 0 0;
+  font-size: var(--ui-font-size-sm, 0.8125rem);
+  color: var(--ui-color-muted-foreground, currentcolor);
+}
+
 /* The script fills its column. */
 .de-script-editor__source > * {
   width: 100%;

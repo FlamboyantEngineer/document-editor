@@ -20,6 +20,11 @@ export interface SessionStatus {
   readonly error: HostError | null;
   /** Whether the document has changes that are not yet kept. */
   readonly dirty: boolean;
+  /**
+   * Whether the host kept the last draft of unsaved changes (`kept`) or could not (`failed`); null
+   * when no draft is kept, such as before the first change or after a save (DOCE-SESSION-6.11).
+   */
+  readonly draft: 'kept' | 'failed' | null;
 }
 
 /** A session's status now, and its changes. */

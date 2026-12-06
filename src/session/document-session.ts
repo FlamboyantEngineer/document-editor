@@ -8,6 +8,7 @@ import type { ConnectionGate, ConnectionPhase } from '../collab/connection.js';
 import type { EditorHost, SavedState } from '../host/adapters.js';
 import type { EditingMode, EditorCapabilities } from '../host/capabilities.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
+import type { SessionLabels } from './draft-report.js';
 import type { DraftOffer } from './drafts.js';
 import type { MergeConflict } from './merge.js';
 import type { MergeChoice } from './merge-conflicts.js';
@@ -60,6 +61,8 @@ export interface DocumentSessionOptions {
   draftDelay?: number | undefined;
   /** Closes the session, aborting what it is loading. */
   signal?: AbortSignal | undefined;
+  /** The texts the session tells the reader through the host's feedback. */
+  labels?: Partial<SessionLabels> | undefined;
   /**
    * Told each time the room refused one of the reader's changes for its merge with the others'
    * and the editor took the room's content again; room mode only (DOCE-SESSION-3.11).
