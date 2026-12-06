@@ -64,11 +64,16 @@ const doNothing = () => {};
 
 const ABORTED = failure('unavailable', 'The session was closed.');
 
-// The reader's room draft of the document, kept through a reload, if any.
-async function roomDraft(host: EditorHost, documentId: string): Promise<RoomDraft | undefined> {
-  if (!host.drafts) return undefined;
+// The reader's room draft of the document, kept through a reload, if any. A draft that cannot be
+// read may hold changes the room never had, so the open fails rather than go on without it.
+async function roomDraft(
+  host: EditorHost,
+  documentId: string,
+): Promise<HostResult<RoomDraft | undefined>> {
+  if (!host.drafts) return { ok: true, value: undefined };
   const kept = await accessDrafts(host.drafts, documentId).get('room');
-  return kept?.ok && kept.value?.mode === 'room' ? kept.value : undefined;
+  if (!kept.ok) return kept;
+  return { ok: true, value: kept.value?.mode === 'room' ? kept.value : undefined };
 }
 
 // Waits for the connection's first sync: null once it synced, or why it did not.
@@ -116,8 +121,12 @@ export async function openRoom(
   const collaboration = host.collaboration;
   if (!collaboration) return { ok: false, error: failure('unavailable', 'No shared rooms.') };
   // A draft of another generation is merged in once the room synced (DOCE-SESSION-6.10).
-  const draft = skipDraft ? undefined : await roomDraft(host, documentId);
+  const kept = skipDraft
+    ? { ok: true as const, value: undefined }
+    : await roomDraft(host, documentId);
   if (signal.aborted) return { ok: false, error: ABORTED };
+  if (!kept.ok) return kept;
+  const draft = kept.value;
   const [connected, capabilities, { bindRoom, isSharedConnection }] = await Promise.all([
     collaboration.connect(documentId, { signal, draft }),
     loadCapabilities(host, documentId),

@@ -3,6 +3,7 @@
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { EditorHost, StoredDocument } from '../host/adapters.js';
+import { hostResult } from '../host/host-result.js';
 import type { DocumentDraft } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
@@ -156,7 +157,9 @@ function readBase(content: DocumentFile, schema: Schema) {
  * as the base a later conflict merges the draft from; null when the host cannot give it.
  */
 async function draftBase(context: SessionDraftsContext, draft: StoreDraft) {
-  const loaded = await context.host.versions?.load(context.documentId, draft.baseRevision);
+  const store = context.host.versions;
+  const loaded =
+    store && (await hostResult(() => store.load(context.documentId, draft.baseRevision)));
   if (!loaded?.ok) return null;
   return readBase(loaded.value, context.schema);
 }
