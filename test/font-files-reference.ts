@@ -54,9 +54,14 @@ export interface Measurer {
 const fontOf = (face: ReferenceFace, size: number) =>
   `${face.italic ? 'italic ' : ''}${String(face.weight)} ${String(size)}px "${face.family}"`;
 
+/** Reference widths, keyed `<font>|<text>`. */
+export interface ReferenceWidths {
+  [key: string]: number;
+}
+
 /** Every reference width, keyed `<font>|<text>`. */
-export function measureReference(measurer: Measurer): Record<string, number> {
-  const widths: Record<string, number> = {};
+export function measureReference(measurer: Measurer): ReferenceWidths {
+  const widths: ReferenceWidths = {};
   for (const face of REFERENCE_FACES) {
     for (const size of REFERENCE_SIZES) {
       const font = fontOf(face, size);

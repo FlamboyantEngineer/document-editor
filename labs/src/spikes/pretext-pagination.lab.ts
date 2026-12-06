@@ -5,6 +5,7 @@ import type { createFixtureEditors } from './pretext/editor.js';
 import {
   contentBlocks,
   fixture,
+  isWorkload,
   readFixture,
   requireValue,
   type Workload,
@@ -40,14 +41,26 @@ let generation = 0;
 let current: PredictionWorker | undefined;
 let queued = Promise.resolve();
 
+function chosenWorkload(): Workload {
+  const { value } = workload;
+  if (!isWorkload(value)) throw new RangeError(`No workload is named ${value}`);
+  return value;
+}
+
 function queue(action: () => Promise<void>) {
-  queued = queued.then(action).catch((error: unknown) => {
-    status.textContent = error instanceof Error ? error.message : String(error);
-  });
+  const previous = queued;
+  queued = (async () => {
+    await previous;
+    try {
+      await action();
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : String(error);
+    }
+  })();
 }
 
 function choose() {
-  const selected = workload.value as Workload;
+  const selected = chosenWorkload();
   const number = ++generation;
   check.disabled = jump.disabled = true;
   queue(async () => {
@@ -204,7 +217,7 @@ function showView() {
   }
   const number = ++generation;
   pages.clear();
-  const selected = workload.value as Workload;
+  const selected = chosenWorkload();
   queue(async () => {
     const { createFixtureEditors } = await import('./pretext/editor.js');
     if (number !== generation) return;
@@ -224,7 +237,7 @@ if (!query.has('measure')) {
   overscan.addEventListener('change', () => pages.setOverscan(overscanCount()));
   jump.addEventListener('click', () => pages.jump((jumpTo.valueAsNumber || 1) - 1));
   check.addEventListener('click', () => {
-    const selected = workload.value as Workload;
+    const selected = chosenWorkload();
     const number = generation;
     check.disabled = true;
     details.open = true;

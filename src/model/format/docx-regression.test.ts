@@ -6,7 +6,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { countMatches, readZipParts } from '../../../test/docx-parts.js';
-import { readDocumentFixture, readTemplateFixture } from '../../../test/stored-files.js';
+import { readDocumentFixture, readTemplateFixture } from '../../../test/stored-file-fixtures.js';
 import { wordSchemaErrors } from '../../../test/word-schema.js';
 import { resolveParagraphNumberingConfig } from '../numbering/document-numbering.js';
 import { numbersParagraphs } from '../numbering/paragraph-numbering.js';

@@ -11,35 +11,43 @@ async function open(page: Page) {
   await waitForLab(page);
 }
 
-const readSizes = (page: Page) =>
-  page.evaluate(() => {
-    const paragraph = document.querySelector('.pm-page-content > p');
-    const heading = document.querySelector('.pm-page-content > h1');
-    const style = (element: Element | null | undefined, pseudo?: string) => {
-      if (!element) return null;
-      const computed = getComputedStyle(element, pseudo);
-      return {
-        family: computed.fontFamily,
-        size: computed.fontSize,
-        lineHeight: computed.lineHeight,
-        weight: computed.fontWeight,
-      };
-    };
-    const caption = (kind: string) => {
-      const line = document.querySelector(`.doc-${kind}-caption-line`);
-      return {
-        text: style(line?.querySelector('.doc-caption-text')),
-        label: style(line, '::before'),
-      };
-    };
-    return {
-      paragraph: style(paragraph),
-      heading: style(heading),
-      table: caption('table'),
-      figure: caption('figure'),
-      code: caption('code'),
-    };
-  });
+// The font of the first element of each selector, or of its generated content before it.
+const ASKED = [
+  ['.pm-page-content > p'],
+  ['.pm-page-content > h1'],
+  ['.doc-table-caption-line .doc-caption-text'],
+  ['.doc-table-caption-line', '::before'],
+  ['.doc-figure-caption-line .doc-caption-text'],
+  ['.doc-figure-caption-line', '::before'],
+  ['.doc-code-caption-line .doc-caption-text'],
+  ['.doc-code-caption-line', '::before'],
+] as const;
+
+async function readSizes(page: Page) {
+  const [paragraph, heading, tableText, tableLabel, figureText, figureLabel, codeText, codeLabel] =
+    await page.evaluate(
+      (asked) =>
+        asked.map(([selector, pseudo]) => {
+          const element = document.querySelector(selector);
+          if (!element) return null;
+          const computed = getComputedStyle(element, pseudo);
+          return {
+            family: computed.fontFamily,
+            size: computed.fontSize,
+            lineHeight: computed.lineHeight,
+            weight: computed.fontWeight,
+          };
+        }),
+      ASKED,
+    );
+  return {
+    paragraph,
+    heading,
+    table: { text: tableText, label: tableLabel },
+    figure: { text: figureText, label: figureLabel },
+    code: { text: codeText, label: codeLabel },
+  };
+}
 
 test("DOCE-TEMPLATES-5.2 DOCE-PAGINATION-9.2 draws relative sizes against the paragraph's", async ({
   page,

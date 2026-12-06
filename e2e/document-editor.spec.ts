@@ -25,7 +25,7 @@ const firstTable = (page: Page) =>
     .locator('table')
     .evaluateAll((tables) =>
       tables.slice(0, 2).flatMap((table, index) =>
-        Array.from((table as HTMLTableElement).rows)
+        (table instanceof HTMLTableElement ? Array.from(table.rows) : [])
           .slice(index === 0 ? 0 : 1)
           .map((row) =>
             Array.from(row.cells)
@@ -623,7 +623,7 @@ test.describe('document editor lab', () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const point = await pointAt(page, 'Normal operation');
     const status = page.locator('.de-document-editor__status-bar');
-    const leaves: Record<string, () => Promise<void>> = {
+    const leaves = {
       // A press on the middle of the status bar, between its items, which takes no focus.
       'status bar': () => status.click(),
       // A press on the host's page beside the editor.
@@ -848,7 +848,11 @@ test.describe('document editor lab', () => {
     await page.mouse.move(box.x + 4, box.y + box.height / 2);
     await page.mouse.down();
     // The host adds its banner while the reader still presses in the document.
-    await page.getByLabel('Banner').evaluate((input) => (input as HTMLInputElement).click());
+    await page.getByLabel('Banner').evaluate((input) => {
+      if (!(input instanceof HTMLInputElement))
+        throw new TypeError('The banner field is an input.');
+      input.click();
+    });
     await expect(page.getByLabel('Banner')).toBeChecked();
     await expect(notices).toHaveCount(0);
     await page.mouse.up();
@@ -905,7 +909,11 @@ test.describe('document editor lab', () => {
     const before = await target.boundingBox();
     // Clicked in place, so the page does not scroll to the control.
     const toggle = () =>
-      page.getByLabel('Banner').evaluate((input) => (input as HTMLInputElement).click());
+      page.getByLabel('Banner').evaluate((input) => {
+        if (!(input instanceof HTMLInputElement))
+          throw new TypeError('The banner field is an input.');
+        input.click();
+      });
     await toggle();
     const notices = page.getByRole('region', { name: 'Document notices' });
     await expect(notices.locator('[data-banner="review"]')).toContainText('In review');
@@ -927,9 +935,11 @@ test.describe('document editor lab', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await lab.open('document-editor');
     for (const name of ['Banner', 'Notice stack']) {
-      await page
-        .getByLabel(name, { exact: true })
-        .evaluate((input) => (input as HTMLInputElement).click());
+      await page.getByLabel(name, { exact: true }).evaluate((input) => {
+        if (!(input instanceof HTMLInputElement))
+          throw new TypeError('The banner field is an input.');
+        input.click();
+      });
     }
     const notices = page.getByRole('region', { name: 'Document notices' });
     await expect(notices.locator('[data-banner]')).toHaveCount(3);

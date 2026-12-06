@@ -3,9 +3,9 @@
 // no hidden content; a writer who may only suggest cannot change the columns themselves; and spans
 // two writers' changes left crossing are read cut, as an editor reads them, so honest writers pass.
 
-import { applyUpdate, ContentType, Doc, encodeStateAsUpdate, type Type } from '@y/y';
+import { applyUpdate, ContentType, Doc, encodeStateAsUpdate, type Transaction, Type } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import {
   addRowAfter,
   CellSelection,
@@ -14,12 +14,13 @@ import {
   mergeCells,
 } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
-import { documentSchema } from '../../test/document-markup.js';
+import { documentSchema, findNode } from '../../test/document-markup.js';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
-import { expectPresent } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { withElementIds } from '../engine/element-ids.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
+import { type Fields, isFields } from '../utils/value-guards.js';
 import { CONTENT_TYPE, nodeToDelta, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
@@ -64,16 +65,14 @@ function sharedTable(doc: Doc): Type {
   return found;
 }
 
-const rowOf = (table: Type, index: number) => table.get(index) as Type;
+const rowOf = (table: Type, index: number): Type => {
+  const child: unknown = table.get(index);
+  return expectInstance(child, Type);
+};
 
 // The table node of the seed, to make cells from.
 function tableNode(doc: Node): Node {
-  let table: Node | null = null;
-  doc.descendants((node) => {
-    if (node.type.name === 'table') table = node;
-    return table === null;
-  });
-  return table as unknown as Node;
+  return expectPresent(findNode(doc, 'table'));
 }
 
 // A room seeded with the table, and the guard's answer to one writer's change made on a copy.
@@ -93,21 +92,25 @@ function guardedTable() {
       schema: documentSchema,
       permissions: () => rights,
     });
-    const transaction = shadow.transact((tr) => {
+    const transaction = shadow.transact((tr: Transaction) => {
       for (const update of updates) applyUpdate(shadow, update);
       return tr;
     });
     return guard.check({ actor: { id: 'mo' }, capabilities: new Set(), transaction });
   };
   // A copy of a cell of the seed's second row, with other attributes and text.
-  const cellLike = (attrs: Record<string, unknown>, text: string) => {
+  const cellLike = (attrs: Attrs, text: string) => {
     const model = tableNode(doc).child(1).child(1);
     const paragraph = model.child(0);
     return model.type.create({ ...model.attrs, dataId: 'c0ffee01', ...attrs }, [
       paragraph.type.create({ ...paragraph.attrs, dataId: 'c0ffee02' }, documentSchema.text(text)),
     ]);
   };
-  const columns = () => tableNode(doc).attrs[COLUMNS_ATTR] as Record<string, string>;
+  const columns = (): Fields => {
+    const value: unknown = tableNode(doc).attrs[COLUMNS_ATTR];
+    if (!isFields(value)) throw new Error('The table names no columns.');
+    return value;
+  };
   return { answer, cellLike, columns };
 }
 
@@ -120,7 +123,7 @@ function appendCell(writer: Doc, at: number, cellNode: Node): void {
   target.applyDelta(change.done());
 }
 
-const column = (writer: Doc) => rowOf(sharedTable(writer), 1).get(1) as Type;
+const column = (writer: Doc) => rowOf(rowOf(sharedTable(writer), 1), 1);
 
 const key = (writer: Doc, name: string, value: string | null) => {
   const table = sharedTable(writer);
@@ -149,7 +152,9 @@ describe('a table read by its columns, in a guarded room', () => {
 
   it('DOCE-TABLES-1.8 DOCE-COLLAB-7.2 refuses a suggester adding, removing or reordering a column', () => {
     const { answer, columns } = guardedTable();
-    const [first, second] = Object.keys(columns()) as [string, string];
+    const names = Object.keys(columns());
+    const first = expectPresent(names[0]);
+    const second = expectPresent(names[1]);
     expect(answer(SUGGESTER, (writer) => key(writer, 'abcdef12', 'zz'))).toBe(false);
     expect(answer(SUGGESTER, (writer) => key(writer, first, null))).toBe(false);
     expect(answer(SUGGESTER, (writer) => key(writer, second, '0'))).toBe(false);

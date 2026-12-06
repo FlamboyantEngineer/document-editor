@@ -30,9 +30,9 @@ const TEMPLATE = resolveTemplateFile(BASE_TEMPLATE, {
 const SCHEMA = createDocumentSchema();
 
 const params = new URLSearchParams(window.location.search);
-const NAMES = Object.keys(VERSION_CASES);
+const NAMES = [...VERSION_CASES.keys()];
 const NAME = NAMES.find((name) => name === params.get('case')) ?? NAMES[0] ?? '';
-const CASE = VERSION_CASES[NAME];
+const CASE = VERSION_CASES.get(NAME);
 const DISPLAY: VersionChangeDisplay = params.get('display') === 'bars' ? 'bars' : 'markup';
 
 // The lab's own address with one parameter set.

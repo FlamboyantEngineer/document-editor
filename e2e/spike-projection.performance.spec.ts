@@ -6,13 +6,11 @@ import type { Page } from '@playwright/test';
 import { sampleId } from '../labs/src/sample-ids.js';
 import { expect, test } from './fixtures.js';
 
-interface SpikeStats {
-  layouts: number;
-  layoutMs: number[];
-}
-
-const stats = (page: Page) =>
-  page.evaluate(() => window.projectionSpike?.stats()) as Promise<SpikeStats>;
+const stats = async (page: Page) => {
+  const read = await page.evaluate(() => window.projectionSpike?.stats());
+  if (!read) throw new Error('The projection spike has no probe');
+  return read;
+};
 
 const percentile = (values: readonly number[], at: number) => {
   const sorted = [...values].sort((left, right) => left - right);

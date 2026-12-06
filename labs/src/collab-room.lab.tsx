@@ -140,8 +140,17 @@ export interface CollabRoomProbe {
 const STATES = new Map<string, EditorState>();
 const HANDLES = new Map<string, RefObject<DocumentEditorHandle | null>>();
 const TEMPLATES = new Map<string, TemplateFile>();
-const FRESH: { open: ((file: DocumentFile) => void) | null; handle: DocumentEditorHandle | null } =
-  { open: null, handle: null };
+// How the room's probe reaches the fresh pane: its opener, and its editor once drawn.
+interface FreshPaneAccess {
+  open: ((file: DocumentFile) => void) | null;
+  handle: DocumentEditorHandle | null;
+}
+
+const FRESH: FreshPaneAccess = { open: null, handle: null };
+
+const keepFreshHandle = (handle: DocumentEditorHandle | null) => {
+  FRESH.handle = handle;
+};
 
 const viewOf = (name: string) => HANDLES.get(name)?.current?.view() ?? null;
 
@@ -233,7 +242,6 @@ function Canonical({
 // A stored document opened afresh, laid out as the writers' pages are, for comparing with them.
 function FreshPane() {
   const [opened, setOpened] = useState<{ state: EditorState; key: number } | null>(null);
-  const handle = useRef<DocumentEditorHandle>(null);
   useEffect(() => {
     FRESH.open = (file) => {
       // With the writers' editing plugins (their object views number code), so it is laid out
@@ -246,9 +254,6 @@ function FreshPane() {
       setOpened((last) => ({ state, key: (last?.key ?? 0) + 1 }));
     };
   }, []);
-  useEffect(() => {
-    FRESH.handle = handle.current;
-  });
   const template = TEMPLATES.values().next().value;
   if (!opened || !template) return null;
   return (
@@ -268,7 +273,7 @@ function FreshPane() {
         template={template}
         fonts={FONTS}
         aria-label="Fresh document"
-        handleRef={handle}
+        handleRef={keepFreshHandle}
       />
     </section>
   );

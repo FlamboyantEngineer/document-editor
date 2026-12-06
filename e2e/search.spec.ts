@@ -17,7 +17,7 @@ async function selectWord(page: Page, block: Locator, word: string) {
     const at = await block.evaluate((element, wanted) => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const offset = (node as Text).data.indexOf(wanted);
+        const offset = node.textContent?.indexOf(wanted) ?? -1;
         if (offset < 0) continue;
         const range = document.createRange();
         range.setStart(node, offset);

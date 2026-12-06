@@ -12,6 +12,12 @@ import {
   referencePages,
 } from './reference-pages.js';
 
+// The rendered element, which the block's HTML draws as an HTML element.
+function htmlElement(element: Element | undefined, description: string): HTMLElement {
+  if (!(element instanceof HTMLElement)) throw new TypeError(`Missing ${description}`);
+  return element;
+}
+
 interface Difference {
   readonly path: string;
   readonly id: string;
@@ -38,7 +44,7 @@ function children(node: Node, element: HTMLElement, reports: readonly BlockRepor
   }
   return reports.map((report, index) => ({
     node: node.child(index),
-    element: element.children[index] as HTMLElement,
+    element: htmlElement(element.children[index], 'rendered block child'),
     report,
   }));
 }
@@ -192,9 +198,11 @@ export function verifyPages(
       if (fragment.from > 0 || fragment.to < source.content.size) {
         const lines = requireValue(predictions[fragment.block]?.lines, 'split paragraph lines');
         const cut = source.copy(source.content.cut(fragment.from, fragment.to));
-        const rendered = browserLines(cut, element as HTMLElement, rect).lines.map(
-          (line) => fragment.from + line.from,
-        );
+        const rendered = browserLines(
+          cut,
+          htmlElement(element, 'rendered fragment'),
+          rect,
+        ).lines.map((line) => fragment.from + line.from);
         const original = lines
           .map((line) => line.from)
           .filter((offset) => offset >= fragment.from && offset < fragment.to);

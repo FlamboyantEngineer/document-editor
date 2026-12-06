@@ -21,6 +21,7 @@ import { assignElementIds } from '../engine/element-ids.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import { type CommentThread, createMemoryHost } from '../host/index.js';
 import type { DocumentFile } from '../model/index.js';
+import type { JsonValue } from '../utils/value-guards.js';
 import { writeRoomComments } from './comment-seed.js';
 import { createRoomCommentStore } from './comment-store.js';
 import { documentToYjs } from './convert.js';
@@ -398,6 +399,32 @@ describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-2.21 DOCE-COMMENTS-2.36 DOCE-COMMENTS-2.
 });
 const name = (kind: string) => JSON.stringify([kind, THREAD]);
 
+const decidedBy = (by: string) =>
+  new Map<string, unknown>([
+    [
+      name('thread'),
+      {
+        id: THREAD,
+        quote: 'x',
+        suggestion: 's1',
+        state: 'open',
+        author: 'grace',
+        createdAt: 'a',
+      },
+    ],
+    [name('state'), { state: 'resolved', by, at: 'b' }],
+    [name('decision'), { decision: 'accept', suggestion: 's1', by, at: 'b' }],
+  ]);
+
+const takeBackAs = (by: string, actor: string) => {
+  const before = decidedBy(by);
+  const after = new Map(before);
+  after.delete(name('decision'));
+  after.set(name('state'), { state: 'open', by: actor, at: 'c' });
+  const permissions = { edit: false, suggest: false, comment: false, decide: true };
+  return checkCommentChanges({ before, after, actor, permissions });
+};
+
 describe('DOCE-COMMENTS-2.42 a decision taken back in a guarded room', () => {
   it('opens the thread again and drops the writer’s own decision, which the guard lets through', async () => {
     const join = openGuardedRoom();
@@ -413,32 +440,8 @@ describe('DOCE-COMMENTS-2.42 a decision taken back in a guarded room', () => {
   });
 
   it('lets a reader who may decide but not comment take back only their own decision', () => {
-    const decided = (by: string) =>
-      new Map<string, unknown>([
-        [
-          name('thread'),
-          {
-            id: THREAD,
-            quote: 'x',
-            suggestion: 's1',
-            state: 'open',
-            author: 'grace',
-            createdAt: 'a',
-          },
-        ],
-        [name('state'), { state: 'resolved', by, at: 'b' }],
-        [name('decision'), { decision: 'accept', suggestion: 's1', by, at: 'b' }],
-      ]);
-    const takeBack = (by: string, actor: string) => {
-      const before = decided(by);
-      const after = new Map(before);
-      after.delete(name('decision'));
-      after.set(name('state'), { state: 'open', by: actor, at: 'c' });
-      const permissions = { edit: false, suggest: false, comment: false, decide: true };
-      return checkCommentChanges({ before, after, actor, permissions });
-    };
-    expect(takeBack('ada', 'ada')).toBe(true);
-    expect(takeBack('grace', 'ada')).toBe(false);
+    expect(takeBackAs('ada', 'ada')).toBe(true);
+    expect(takeBackAs('grace', 'ada')).toBe(false);
   });
 });
 
@@ -512,7 +515,7 @@ describe('DOCE-COMMENTS-2.46 a decision taken back restores the state it found',
       [name('state'), { state: 'resolved', by: 'ada', at: 'b' }],
       [name('decision'), { ...decision, before: graceResolved }],
     ]);
-    const takeBack = (state: unknown) => {
+    const takeBack = (state: JsonValue | undefined) => {
       const after = new Map(decided);
       after.delete(name('decision'));
       if (state === undefined) after.delete(name('state'));
@@ -534,7 +537,7 @@ describe('DOCE-COMMENTS-2.46 a decision taken back restores the state it found',
       [name('thread'), thread],
       [name('state'), graceResolved],
     ]);
-    const decide = (before: unknown) =>
+    const decide = (before: JsonValue) =>
       checkCommentChanges({
         before: open,
         after: new Map([

@@ -8,7 +8,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readDocumentFixture, readTemplateFixture } from '../../../test/stored-files.js';
+import { readDocumentFixture, readTemplateFixture } from '../../../test/stored-file-fixtures.js';
 import { readDocx } from '../../import/index.js';
 import type { Fields } from '../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from './document-format.js';

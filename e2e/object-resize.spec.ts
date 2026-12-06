@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
-import type { DocumentFile } from '../src/model/index.js';
+import type { DocumentFile, StoredNode } from '../src/model/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
 // Resizing from the layout engine's boxes (specs/PAGINATION.md DOCE-PAGINATION-10.12): the sizes a
@@ -17,14 +17,16 @@ declare global {
 const ZOOMS = [100, 150, 75];
 const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 
-const text = (value: string) => [{ type: 'paragraph', content: [{ type: 'text', text: value }] }];
-const cell = (value: string, width: number) => ({
+const text = (value: string): StoredNode[] => [
+  { type: 'paragraph', content: [{ type: 'text', text: value }] },
+];
+const cell = (value: string, width: number): StoredNode => ({
   type: 'tableCell',
   attrs: { colwidth: [width] },
   content: text(value),
 });
 
-const FILE = {
+const FILE: DocumentFile = {
   formatVersion: 1,
   template: { id: 'regression-base' },
   sections: [
@@ -48,7 +50,7 @@ const FILE = {
       ],
     },
   ],
-} as unknown as DocumentFile;
+};
 
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const cellOf = (page: Page, value: string) => content(page).locator('td', { hasText: value });
@@ -80,8 +82,8 @@ const stored = (page: Page) =>
 // Drags from a point by an offset in the document's pixels, on screen at a zoom.
 async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
   const scale = await content(page).evaluate((element) => {
-    const view = (element.closest('.ProseMirror') ??
-      element.querySelector('.ProseMirror')) as HTMLElement;
+    const view = element.closest('.ProseMirror') ?? element.querySelector('.ProseMirror');
+    if (!(view instanceof HTMLElement)) throw new Error('The editor shows no view.');
     return view.getBoundingClientRect().width / view.offsetWidth;
   });
   await page.mouse.move(from.x - 10 * Math.sign(by.x || 1), from.y);
@@ -117,7 +119,9 @@ test('DOCE-PAGINATION-10.12 DOCE-TABLES-3.6 stores the same row height at every 
     const pump = cellOf(page, 'Pump');
     const box = await pump.boundingBox();
     if (!box) throw new Error('The cell is not drawn');
-    const unscaled = await pump.evaluate((element) => (element as HTMLElement).offsetHeight);
+    const unscaled = await pump.evaluate((element) =>
+      element instanceof HTMLElement ? element.offsetHeight : 0,
+    );
     await drag(page, { x: box.x + box.width / 2, y: box.y + box.height - 2 }, { x: 0, y: 40 });
     await expect(pump).toHaveAttribute('data-row-height', /^\d+$/);
     heights.add((await stored(page)).cells[0]?.rowHeight);
@@ -125,7 +129,9 @@ test('DOCE-PAGINATION-10.12 DOCE-TABLES-3.6 stores the same row height at every 
     await expect
       .poll(async () =>
         Math.abs(
-          (await pump.evaluate((element) => (element as HTMLElement).offsetHeight)) -
+          (await pump.evaluate((element) =>
+            element instanceof HTMLElement ? element.offsetHeight : 0,
+          )) -
             (unscaled + 40),
         ),
       )

@@ -12,6 +12,7 @@ import {
   suggestTransaction,
 } from '../../../src/engine/index.js';
 import type { LayoutState, PaginationStats } from '../../../src/pagination/index.js';
+import { installSelectorVisits } from './selector-visits.js';
 
 /** The stress lab's probe on `window.stressLab`. */
 export interface StressProbe {
@@ -32,6 +33,8 @@ export interface StressProbe {
   linkSuggestions(): void;
   /** Accepts every suggestion, which leaves the text as it is drawn. */
   acceptSuggestions(): void;
+  /** Counts the nodes the chrome's selectors visit on `window.selectorVisits` (DOCE-LABS-2.8). */
+  installSelectorVisits(): boolean;
 }
 
 // Where the middle text block of a document ends.
@@ -127,6 +130,7 @@ export function useStressProbe(
         const view = handle.current?.view();
         if (view) SUGGESTION_STEPS.accept(view);
       },
+      installSelectorVisits,
     };
     Object.assign(window, { stressLab: probe });
   }, [handle, firstSettledAt]);

@@ -1,11 +1,12 @@
 // Laid-out pages for the tests of what draws them: a pages' document of sections and pages, a text
 // layout engine that breaks lines every few characters, and a pages' state drawn on its lines.
 
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import { PAGE_VARIABLES } from '../src/layout-engine/body-variables.js';
 import type { TextLine } from '../src/layout-engine/line-table.js';
 import { type ReservedBox, reservedBoxes } from '../src/layout-engine/reserved-boxes.js';
+import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
 import { forcedLines } from '../src/pagination/forced-lines.js';
 import type { LayoutInputs } from '../src/pagination/layout-inputs.js';
 import { createPageVariables } from '../src/pagination/page-variables.js';
@@ -16,7 +17,7 @@ import type { Writable } from '../src/utils/writable.js';
 import { documentSchema } from './document-markup.js';
 
 /** A node of the document schema. */
-export function node(name: string, attrs: Record<string, unknown> | null, content?: Node[]) {
+export function node(name: string, attrs: Attrs | null, content?: Node[]) {
   const type = documentSchema.nodes[name];
   if (!type) throw new Error(name);
   return type.create(attrs, content);
@@ -130,7 +131,7 @@ export function stubEngine(options: StubEngineOptions = {}): PagesTextEngine {
   let laid = 0;
   const seen = new WeakSet<Node>();
   return {
-    template: {} as PagesTextEngine['template'],
+    template: BASE_TEMPLATE,
     ...ENGINE_DEFAULTS,
     inputs: () => STUB_INPUTS,
     number: () => undefined,

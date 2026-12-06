@@ -72,7 +72,7 @@ export function showOnPages(
     // The pages are laid out from a state with the canonical plugins, as DocumentEditor's are.
     layoutPlugins: options.state.plugins,
     textLayout: labTextLayout(template ?? (() => BASE_TEMPLATE), {
-      layoutRules: () => (typeof options.rules === 'object' ? options.rules : undefined),
+      layoutRules: () => (options.rules instanceof Function ? undefined : options.rules),
     }),
     ...options,
     onLayout(tr) {

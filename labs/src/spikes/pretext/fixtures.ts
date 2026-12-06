@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { readDocumentFile } from '../../../../src/model/format/document-format-convert.js';
 import type { DocumentFile, StoredNode } from '../../../../src/model/index.js';
 import { createDocumentSchema } from '../../../../src/model/schema/document-schema.js';
+import { isString } from '../../../../src/utils/value-guards.js';
 import marks from '../../../../test/fixtures/documents/inline-marks.json' with { type: 'json' };
 import writing from '../../../../test/fixtures/documents/line-breaks-and-writing-systems.json' with { type: 'json' };
 import mixed from '../../../../test/fixtures/documents/long-mixed.json' with { type: 'json' };
@@ -135,13 +136,14 @@ function mixedStressDocument(): DocumentFile {
 // Give repeated fixtures distinct identities and vary their explicit object sizes.
 function stressCopy(node: StoredNode, copy: number): StoredNode {
   const attrs = { ...node.attrs };
-  if (typeof attrs.id === 'string') attrs.id = sampleId(`mixed-${String(copy)}-${attrs.id}`);
+  const { id } = attrs;
+  if (isString(id)) attrs.id = sampleId(`mixed-${String(copy)}-${id}`);
   if (node.type === 'figure') {
     attrs.width = 120 + 12 * (copy % 8);
     attrs.height = 50 + 17 * (copy % 6);
   }
   if (Array.isArray(attrs.colwidth)) {
-    attrs.colwidth = attrs.colwidth.map((width: unknown) => Number(width) + 5 * ((copy % 7) - 3));
+    attrs.colwidth = attrs.colwidth.map((width) => Number(width) + 5 * ((copy % 7) - 3));
   }
   const content = node.content?.map((child) => stressCopy(child, copy));
   if (node.type === 'codeBlock' && content?.[0]?.text) {
@@ -217,6 +219,18 @@ const stressFixtures = {
 
 export type Workload =
   'examples' | 'short' | 'medium' | 'long' | 'unsupported' | keyof typeof stressFixtures;
+
+const WORKLOADS: ReadonlySet<string> = new Set([
+  'examples',
+  'short',
+  'medium',
+  'long',
+  'unsupported',
+  ...Object.keys(stressFixtures),
+]);
+
+/** Whether a name, such as the lab's chosen option, is one of the workloads. */
+export const isWorkload = (name: string): name is Workload => WORKLOADS.has(name);
 export function fixture(name: Workload): DocumentFile {
   switch (name) {
     case 'stress-fragments':

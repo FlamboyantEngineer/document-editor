@@ -5,6 +5,7 @@
 import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { insertTable } from '../engine/tables.js';
 import { undoKeptCount } from './undo-kept.js';
 
@@ -70,7 +71,7 @@ describe('undo of a table another writer typed in, in a guarded room', () => {
       const table = tableOf(lin.state.doc);
       expect(lin.undo()).toBe(true);
       // The table stays as the other writer left it, its columns too, and the undo says why.
-      expect(tableOf(lin.state.doc)?.eq(table as unknown as Node)).toBe(true);
+      expect(tableOf(lin.state.doc)?.eq(expectPresent(table))).toBe(true);
       expect(undoKeptCount(lin.state)).toBe(1);
       sync();
       expect(refused).toEqual([]);
@@ -105,7 +106,7 @@ describe('undo of a table another writer typed in, in a guarded room', () => {
     sync();
     const table = tableOf(lin.state.doc);
     expect(lin.undo()).toBe(true);
-    expect(tableOf(lin.state.doc)?.eq(table as unknown as Node)).toBe(true);
+    expect(tableOf(lin.state.doc)?.eq(expectPresent(table))).toBe(true);
     expect(undoKeptCount(lin.state)).toBe(1);
     sync();
     expect(refused).toEqual([]);

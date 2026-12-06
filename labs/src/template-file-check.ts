@@ -20,6 +20,8 @@ import {
   upgradeTemplateFile,
   validateTemplateFile,
 } from '../../src/model/index.js';
+import type { JsonValue } from '../../src/utils/value-guards.js';
+import { parseJson } from '../../test/json.js';
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
@@ -80,18 +82,18 @@ const resolved = (template: TemplateFile) =>
     baseTemplateId: BASE_TEMPLATE_ID,
   });
 
-/** What the checks report on a template file. */
-interface TemplateFileReport {
-  errors: readonly string[];
-  required?: readonly string[];
-  missing?: number;
+// What the checks report on a template file.
+interface TemplateCheck {
+  readonly errors: readonly string[];
+  readonly required?: readonly (string | null)[];
+  readonly missing?: number;
 }
 
 // What the checks report on the template file given as JSON.
-function check(source: string): TemplateFileReport {
-  let file: unknown;
+function check(source: string): TemplateCheck {
+  let file: JsonValue;
   try {
-    file = JSON.parse(source);
+    file = parseJson(source);
   } catch {
     return { errors: ['The template file is not JSON'] };
   }
@@ -112,10 +114,10 @@ export function mountTemplateFileCheck(): void {
   const output = document.querySelector<HTMLElement>('#template-file-output');
   if (!source || !output) return;
   source.value = JSON.stringify(BROKEN, null, 2);
-  const show = (value: unknown) => {
+  const show = <V>(value: V) => {
     output.textContent = JSON.stringify(value, null, 2);
   };
-  const on = (id: string, run: () => unknown) =>
+  const on = <V>(id: string, run: () => V) =>
     document.querySelector(`#${id}`)?.addEventListener('click', () => show(run()));
   on('check-template-file', () => check(source.value));
   on('use-root-template', () => {

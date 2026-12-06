@@ -51,12 +51,10 @@ async function settledAfter(page: Page, act: () => Promise<void>): Promise<numbe
   await act();
   return page.evaluate(async () => {
     const start = window.editStart;
-    const frame = () =>
-      new Promise((resolve) => {
+    for (;;) {
+      await new Promise((resolve) => {
         requestAnimationFrame(resolve);
       });
-    for (;;) {
-      await frame();
       const layouts = window.stressLab.layoutStats()?.layouts ?? 0;
       if (layouts > start.layouts && (await window.stressLab.whenSettled()) === 'settled') break;
     }

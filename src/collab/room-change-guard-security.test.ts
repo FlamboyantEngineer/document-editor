@@ -6,8 +6,9 @@ import {
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, Type, UndoManager } from '@y/y';
-import { create as createDelta, diff as diffDelta } from 'lib0/delta';
+import { $insertOp, create as createDelta, diff as diffDelta } from 'lib0/delta';
 import {
+  type Attrs,
   Fragment,
   type Mark,
   type MarkType,
@@ -26,6 +27,7 @@ import {
   runCommand,
   text,
 } from '../../test/footnote-fixtures.js';
+import { expectInstance } from '../../test/narrowing.js';
 import {
   blocksOf,
   positionOf,
@@ -52,6 +54,7 @@ import { createMemoryHost } from '../host/index.js';
 import { type DocumentFile, readDocumentFile, type StoredNode } from '../model/index.js';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { createFigure } from '../model/schema/caption-content.js';
+import { type Fields, isFields, isString, type JsonValue } from '../utils/value-guards.js';
 import { createRoomCommentStore } from './comment-store.js';
 import {
   documentToYjs,
@@ -62,6 +65,7 @@ import {
 } from './convert.js';
 import { nodeToDelta, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import type { GuardPermissions } from './guard-comments.js';
 import { checkDocumentChange } from './guard-content.js';
 import { readGuardProposals } from './guard-proposals.js';
 import { wholeValuesOf } from './guard-shape.js';
@@ -460,7 +464,7 @@ const attackCases: readonly [string, (doc: Doc) => void][] = [
     'foreign comment deletion',
     (doc) =>
       doc.get('comments').setAttr(JSON.stringify(['entry', 'foreign', 'entry']), {
-        ...(doc.get('comments').getAttr(JSON.stringify(['entry', 'foreign', 'entry'])) as object),
+        ...commentAt(doc, JSON.stringify(['entry', 'foreign', 'entry'])),
         deletedBy: 'writer',
         deletedAt: '2026-01-01',
       }),
@@ -696,10 +700,20 @@ it('DOCE-COLLAB-7.2 accepts an authorized first document in an empty room', asyn
     await room.close();
   }
 });
-const below = (type: Type, index: number) => type.get(index) as Type;
+// A discussion record the room holds, as stored.
+function commentAt(doc: Doc, name: string): Fields {
+  const value: unknown = doc.get('comments').getAttr(name);
+  if (!isFields(value)) throw new Error(`No record ${name}.`);
+  return value;
+}
+
+const below = (type: Type, index: number): Type => {
+  const child: unknown = type.get(index);
+  return expectInstance(child, Type);
+};
 
 // Inserts a figure, as raw shared content, after the room's first block.
-function insertRawFigure(doc: Doc, attrs: Record<string, unknown>) {
+function insertRawFigure(doc: Doc, attrs: Attrs) {
   const blocks = below(below(below(doc.get('content'), 0), 0), 1);
   const caption = createDelta('figure_caption').done();
   const figure = createDelta('figure').setAttrs(attrs).insert([caption]).done();
@@ -1053,7 +1067,7 @@ it('DOCE-COLLAB-7.2 uses trusted suggestion author mapping without changing disc
     await store.create('guard', { id: 'mapped-thread', quote: 'Original', text: 'Owned' });
     await room.provider.whenStored();
     const key = JSON.stringify(['entry', 'mapped-thread', 'mapped-entry']);
-    const entry = room.doc.get('comments').getAttr(key) as Record<string, unknown>;
+    const entry = commentAt(room.doc, key);
     expect(entry.author).toBe('writer');
     room.doc.get('comments').setAttr(key, { ...entry, author: 'person:writer' });
     await room.provider.whenStored();
@@ -1242,7 +1256,7 @@ it('DOCE-COMMENTS-2.30 refuses deleting a reply that is not the last left, and k
     await comments.reply('guard', { threadId: 'mine', text: 'Second' });
     await room.provider.whenStored();
     const name = JSON.stringify(['entry', 'mine', 'c2']);
-    const first = room.doc.get('comments').getAttr(name) as object;
+    const first = commentAt(room.doc, name);
     room.doc
       .get('comments')
       .setAttr(name, { ...first, deletedBy: 'writer', deletedAt: '2026-01-02' });
@@ -1333,7 +1347,7 @@ it('DOCE-COMMENTS-2.32 refuses taking another person’s reaction from a comment
     const name = JSON.stringify(['entry', 'mine', 'c2']);
     // Deleted without its reactions, as another editor might, then the reaction taken later.
     room.doc.get('comments').setAttr(name, {
-      ...(room.doc.get('comments').getAttr(name) as object),
+      ...commentAt(room.doc, name),
       deletedBy: 'writer',
       deletedAt: '2026-01-02',
     });
@@ -1366,7 +1380,9 @@ const suggestAs = (state: EditorState, command: Command, author = 'writer') => {
   return next;
 };
 
-describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footnote in a guarded room', () => {
+const suggestedFootnote = () => suggestAs(start(), insertFootnote({ newId: () => 'n0' }));
+
+describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggestedFootnote footnote in a guarded room', () => {
   const suggestOnly = { edit: false, suggest: true, comment: true, decide: false };
   const decider = { edit: false, suggest: true, comment: true, decide: true };
   const allowed = (
@@ -1375,9 +1391,8 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footn
     actor: string,
     granted = suggestOnly,
   ) => checkDocumentChange({ before: before.doc, after: after.doc, actor, permissions: granted });
-  const suggested = () => suggestAs(start(), insertFootnote({ newId: () => 'n0' }));
 
-  it('admits a footnote suggested in a caption before another, numbered in reading order', () => {
+  it('admits a footnote suggestedFootnote in a caption before another, numbered in reading order', () => {
     const before = caretAt(
       footnoteState([
         {
@@ -1399,9 +1414,9 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footn
     expect(allowed(before, after, 'other')).toBe(false);
   });
 
-  it('admits a writer’s own suggested footnote, its entry and the text suggested in it, and its withdrawal', () => {
+  it('admits a writer’s own suggestedFootnote footnote, its entry and the text suggestedFootnote in it, and its withdrawal', () => {
     const before = start();
-    const inserted = suggested();
+    const inserted = suggestedFootnote();
     expect(allowed(before, inserted, 'writer')).toBe(true);
     const typed = suggestAs(inserted, typeText('New'));
     expect(allowed(inserted, typed, 'writer')).toBe(true);
@@ -1418,8 +1433,8 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footn
     expect(allowed(before, forged, 'writer')).toBe(false);
   });
 
-  it('refuses text written in a suggested footnote’s entry without suggesting it, by its writer or another', () => {
-    const inserted = suggested();
+  it('refuses text written in a suggestedFootnote footnote’s entry without suggesting it, by its writer or another', () => {
+    const inserted = suggestedFootnote();
     const written = inserted.apply(inserted.tr.insertText('Unmarked'));
     expect(allowed(inserted, written, 'writer')).toBe(false);
     const other = suggestAs(inserted, typeText('Mine'), 'mallory');
@@ -1427,7 +1442,7 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footn
     expect(allowed(inserted, inserted.apply(inserted.tr.insertText('X')), 'mallory')).toBe(false);
   });
 
-  it('refuses an entry with no suggested marker, a second entry for a footnote, and an entry taken without its marker', () => {
+  it('refuses an entry with no suggestedFootnote marker, a second entry for a footnote, and an entry taken without its marker', () => {
     const before = start();
     const area = footnoteAreaPos(before);
     const entryType = schema.nodes.footnote_entry;
@@ -1436,7 +1451,7 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footn
     // Built as transactions and not applied, so the footnote plugin does not repair them.
     expect(allowed(before, before.tr.insert(area, entry('orphan')), 'writer')).toBe(false);
     expect(allowed(before, before.tr.insert(area, entry('n1')), 'writer')).toBe(false);
-    const inserted = suggested();
+    const inserted = suggestedFootnote();
     const twice = inserted.tr.insert(footnoteAreaPos(inserted), entry('n0'));
     expect(allowed(inserted, twice, 'writer')).toBe(false);
     const entryAt = listFootnotes(inserted.doc).get('n0')?.entry ?? 0;
@@ -1445,12 +1460,12 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footn
     expect(allowed(inserted, taken, 'writer')).toBe(false);
   });
 
-  it('refuses a change to any footnote attribute without edit rights, the writer’s own suggested footnote too', () => {
+  it('refuses a change to any footnote attribute without edit rights, the writer’s own suggestedFootnote footnote too', () => {
     const before = start();
     const markerAt = listFootnotes(before.doc).get('n1')?.marker ?? 0;
     const renamed = before.tr.setNodeAttribute(markerAt, 'footnoteId', 'n7');
     expect(allowed(before, renamed, 'writer')).toBe(false);
-    const inserted = suggested();
+    const inserted = suggestedFootnote();
     expect(allowed(before, inserted, 'writer')).toBe(true);
     const entryAt = listFootnotes(inserted.doc).get('n1')?.entry ?? 0;
     const entry = inserted.tr.setNodeAttribute(entryAt, 'footnoteId', 'n7');
@@ -1462,8 +1477,8 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.5 a suggested footn
     expect(before.tr.setNodeAttribute(markerAt, 'footnoteNumber', 7).doc.eq(before.doc)).toBe(true);
   });
 
-  it('lets only a writer who decides reject another writer’s suggested footnote', () => {
-    const inserted = suggested();
+  it('lets only a writer who decides reject another writer’s suggestedFootnote footnote', () => {
+    const inserted = suggestedFootnote();
     const rejected = runCommand(inserted, rejectAllSuggestions);
     expect(allowed(inserted, rejected, 'mallory')).toBe(false);
     expect(allowed(inserted, rejected, 'mallory', decider)).toBe(true);
@@ -1491,7 +1506,7 @@ const embedAt = (state: EditorState) => {
   return at;
 };
 
-const embed = (attrs: Record<string, unknown> = {}) => ({
+const embed = (attrs: Attrs = {}) => ({
   type: 'embed_inline',
   attrs: {
     id: 'e0000001',
@@ -1519,13 +1534,15 @@ const suggested = (state: EditorState, tr: Transaction, author = 'writer') => {
   return state.apply(rewritten).doc;
 };
 
+const embedPlain = () =>
+  stateOf([{ type: 'paragraph', attrs: { id: 'a0000001' }, content: [text('Total ')] }]);
+
+const embedHolding = () =>
+  stateOf([{ type: 'paragraph', attrs: { id: 'a0000001' }, content: [text('Total '), embed()] }]);
+
 describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', () => {
   const suggestOnly = { edit: false, suggest: true, comment: true, decide: false };
   const editor = { edit: true, suggest: true, comment: true, decide: false };
-  const holding = () =>
-    stateOf([{ type: 'paragraph', attrs: { id: 'a0000001' }, content: [text('Total '), embed()] }]);
-  const plain = () =>
-    stateOf([{ type: 'paragraph', attrs: { id: 'a0000001' }, content: [text('Total ')] }]);
   const allowed = (
     before: EditorState,
     after: EditorState['doc'],
@@ -1534,7 +1551,7 @@ describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', ()
   ) => checkDocumentChange({ before: before.doc, after, actor, permissions: granted });
 
   it('refuses a suggesting writer an inline embed inserted without its own suggestion mark', () => {
-    const before = plain();
+    const before = embedPlain();
     const insert = () => before.tr.insert(endOf(before), created());
     expect(allowed(before, insert().doc, 'writer')).toBe(false);
     expect(allowed(before, suggested(before, insert(), 'owner'), 'writer')).toBe(false);
@@ -1542,7 +1559,7 @@ describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', ()
   });
 
   it('refuses a suggesting writer a change to an inline embed’s source, pin, state or text', () => {
-    const before = holding();
+    const before = embedHolding();
     const at = embedAt(before);
     for (const [name, value] of [
       ['source', 'book!Z9'],
@@ -1557,7 +1574,7 @@ describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', ()
   });
 
   it('refuses a suggesting writer an inline embed removed outside a suggestion', () => {
-    const before = holding();
+    const before = embedHolding();
     const at = embedAt(before);
     const remove = () => before.tr.delete(at, at + 1);
     expect(allowed(before, remove().doc, 'writer')).toBe(false);
@@ -1567,11 +1584,11 @@ describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', ()
   });
 
   it('admits a writer who may edit inserting, changing and removing an inline embed', () => {
-    const empty = plain();
+    const empty = embedPlain();
     expect(allowed(empty, empty.tr.insert(endOf(empty), created()).doc, 'writer', editor)).toBe(
       true,
     );
-    const before = holding();
+    const before = embedHolding();
     const at = embedAt(before);
     const repinned = before.tr.setNodeAttribute(at, 'pinned', true).doc;
     expect(allowed(before, repinned, 'writer', editor)).toBe(true);
@@ -1720,21 +1737,29 @@ const decided = (state: EditorState, command: Command) => {
   return next;
 };
 
+const allowedFigure = (
+  before: EditorState,
+  after: EditorState,
+  granted: GuardPermissions,
+  actor = 'writer',
+) => checkDocumentChange({ before: before.doc, after: after.doc, actor, permissions: granted });
+
+const captionState = (caption: string) =>
+  EditorState.create({
+    doc: readDocumentFile(
+      { formatVersion: 1, sections: [{ name: null, content: [captioned(caption)] }] },
+      schema,
+    ).doc,
+  });
+
 describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   const suggestOnly = { edit: false, suggest: true, comment: true, decide: false };
   const editor = { edit: true, suggest: true, comment: true, decide: false };
-  const stateOf = (caption: string) =>
-    EditorState.create({
-      doc: readDocumentFile(
-        { formatVersion: 1, sections: [{ name: null, content: [captioned(caption)] }] },
-        schema,
-      ).doc,
-    });
   const allowed = (before: EditorState, after: EditorState['doc'], granted = suggestOnly) =>
     checkDocumentChange({ before: before.doc, after, actor: 'writer', permissions: granted });
 
   it('lets a caption’s text change as any text does: edited by an editor, suggested by a suggester', () => {
-    const before = stateOf('Limits');
+    const before = captionState('Limits');
     const { from, to } = captionText(before);
     const edited = before.tr.insertText('Power limits', from, to);
     expect(allowed(before, edited.doc)).toBe(false);
@@ -1750,7 +1775,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   it('refuses even an editor a caption showing text only the pages draw, or a table marked as a part of one split', async () => {
     const room = await setup({ granted: editor });
     try {
-      const figure = stateOf('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
+      const figure = captionState('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
       if (figure?.type.name !== 'table_figure') throw new Error('No table with its caption.');
       // Inserts a table after the room's paragraph.
       const insert = (node: typeof figure) =>
@@ -1792,19 +1817,15 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
 
   it('refuses even an editor any block marked as what only the pages draw', async () => {
     const { nodes } = schema;
-    const paragraphOf = (attrs: Record<string, unknown>) =>
+    const paragraphOf = (attrs: Attrs) =>
       nodes.paragraph?.create({ dataId: 'p0000009', ...attrs }, schema.text('Part'));
-    const listOf = (attrs: Record<string, unknown>) => {
+    const listOf = (attrs: Attrs) => {
       const paragraph = paragraphOf({});
       const item = paragraph && nodes.list_item?.create(attrs, paragraph);
       return item ? nodes.bullet_list?.create(null, item) : undefined;
     };
     // A code block in its holder after its caption, the holder or caption marked as given.
-    const heldCode = (
-      code: Record<string, unknown>,
-      holder: Record<string, unknown> = {},
-      continuedText: string | null = null,
-    ) => {
+    const heldCode = (code: Attrs, holder: Attrs = {}, continuedText: string | null = null) => {
       const block = nodes.code_block?.create(code, schema.text('x'));
       const caption = nodes.code_caption?.create({ continuedText });
       return block && caption ? nodes.code_figure?.create(holder, [caption, block]) : undefined;
@@ -1877,12 +1898,10 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
     // The shared type of the room's first footnote marker.
     const markerOf = (type: Type): Type | null => {
       if (type.name === 'footnote_reference') return type;
-      const value = type.toDelta() as unknown as {
-        children: { start: { insert?: unknown; next: unknown } | null };
-      };
-      for (let op = value.children.start; op; op = op.next as typeof op) {
-        if (!Array.isArray(op.insert)) continue;
-        for (const child of op.insert as unknown[]) {
+      const value = type.toDelta();
+      for (let op = value.children.start; op !== null; op = op.next) {
+        if (!$insertOp.check(op)) continue;
+        for (const child of op.insert) {
           const found = child instanceof Type ? markerOf(child) : null;
           if (found) return found;
         }
@@ -1915,7 +1934,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   });
 
   it('counts a change of the part a block is as an edit, refused to a writer who may only decide', () => {
-    const before = stateOf('Limits');
+    const before = captionState('Limits');
     let at = -1;
     before.doc.descendants((node, pos) => {
       if (at < 0 && node.type.name === 'paragraph') at = pos;
@@ -1930,7 +1949,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   // An editor's own broken shape is never taken: refused as a conflict, which a writer who keeps
   // sending them is cut off for, or for the writer's rights (DOCE-COLLAB-7.4).
   it('refuses even an editor a table, table holder or figure that is not whole', async () => {
-    const figure = stateOf('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
+    const figure = captionState('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
     const caption = figure?.firstChild;
     const table = figure?.lastChild;
     const image = createFigure(
@@ -1975,7 +1994,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   it('refuses a suggester a whole table with its caption, even marked as the suggester’s', async () => {
     const room = await setup();
     try {
-      const figure = stateOf('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
+      const figure = captionState('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
       if (figure?.type.name !== 'table_figure') throw new Error('No table with its caption.');
       change(room.doc, (state) => {
         let end = -1;
@@ -2037,29 +2056,23 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
         ? { empty, state: suggested(empty, empty.tr.insert(at, figure), author) }
         : null;
     };
-    const check = (
-      before: EditorState,
-      after: EditorState,
-      granted: typeof suggestOnly,
-      actor = 'writer',
-    ) => checkDocumentChange({ before: before.doc, after: after.doc, actor, permissions: granted });
 
     it('lets a suggester suggest deleting a whole figure, and a decider accept or reject it', () => {
       const before = figured('Board', true);
       const deleted = deleting(before);
       if (!deleted) throw new Error('The deletion was not suggested.');
       expect(deleted.doc.nodeAt(figureAt(deleted))?.attrs.suggestionSplitKind).toBe('deletion');
-      expect(check(before, deleted, suggestOnly)).toBe(true);
-      expect(check(before, deleted, suggestOnly, 'other')).toBe(false);
+      expect(allowedFigure(before, deleted, suggestOnly)).toBe(true);
+      expect(allowedFigure(before, deleted, suggestOnly, 'other')).toBe(false);
       const accepted = decided(deleted, acceptAllSuggestions);
       expect(figureAt(accepted)).toBe(-1);
-      expect(check(deleted, accepted, decider, 'decider')).toBe(true);
-      expect(check(deleted, accepted, suggestOnly, 'other')).toBe(false);
+      expect(allowedFigure(deleted, accepted, decider, 'decider')).toBe(true);
+      expect(allowedFigure(deleted, accepted, suggestOnly, 'other')).toBe(false);
       const rejected = decided(deleted, rejectAllSuggestions);
       expect(rejected.doc.eq(before.doc)).toBe(true);
-      expect(check(deleted, rejected, decider, 'decider')).toBe(true);
+      expect(allowedFigure(deleted, rejected, decider, 'decider')).toBe(true);
       // Its writer may withdraw it.
-      expect(check(deleted, rejected, suggestOnly)).toBe(true);
+      expect(allowedFigure(deleted, rejected, suggestOnly)).toBe(true);
     });
 
     it('lets a suggester suggest inserting a whole figure, as theirs only', () => {
@@ -2070,13 +2083,17 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
         suggestionSplitKind: 'insertion',
         dataAuthor: 'writer',
       });
-      expect(check(empty, state, suggestOnly)).toBe(true);
-      expect(check(empty, state, suggestOnly, 'other')).toBe(false);
-      expect(check(state, decided(state, acceptAllSuggestions), decider, 'decider')).toBe(true);
-      expect(check(state, decided(state, rejectAllSuggestions), decider, 'decider')).toBe(true);
+      expect(allowedFigure(empty, state, suggestOnly)).toBe(true);
+      expect(allowedFigure(empty, state, suggestOnly, 'other')).toBe(false);
+      expect(allowedFigure(state, decided(state, acceptAllSuggestions), decider, 'decider')).toBe(
+        true,
+      );
+      expect(allowedFigure(state, decided(state, rejectAllSuggestions), decider, 'decider')).toBe(
+        true,
+      );
       // Another suggester may suggest deleting it, as another writer's suggested text.
       const deleted = deleting(state, 'other');
-      expect(deleted && check(state, deleted, suggestOnly, 'other')).toBe(true);
+      expect(deleted && allowedFigure(state, deleted, suggestOnly, 'other')).toBe(true);
     });
 
     it('refuses a figure marked for deletion whose text takes no mark of its writer, which the engine never suggests', () => {
@@ -2103,19 +2120,19 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       // The caption is all the writer's own suggested text, which a deletion takes out outright.
       const own = marked(insertion, 'writer');
       const emptied = own.apply(asDeleted(own).delete(caption.from, caption.to));
-      expect(check(own, emptied, suggestOnly)).toBe(false);
+      expect(allowedFigure(own, emptied, suggestOnly)).toBe(false);
       expect(deleting(own)).toBeNull();
       // The caption is all suggested for deletion by another writer, whose marks stay.
       const theirs = marked(deletion, 'other');
-      expect(check(theirs, theirs.apply(asDeleted(theirs)), suggestOnly)).toBe(false);
+      expect(allowedFigure(theirs, theirs.apply(asDeleted(theirs)), suggestOnly)).toBe(false);
       expect(deleting(theirs)).toBeNull();
       // Deleting other text with it names the writer: the figure joins that text's suggestion.
       const start = at - 'Original'.length - 2;
       const both = suggested(own, own.tr.delete(start, at + figure.nodeSize));
       if (!both) throw new Error('The deletion was not suggested.');
       expect(both.doc.nodeAt(figureAt(both))?.attrs.suggestionSplitKind).toBe('deletion');
-      expect(check(own, both, suggestOnly)).toBe(true);
-      expect(check(own, both, suggestOnly, 'other')).toBe(false);
+      expect(allowedFigure(own, both, suggestOnly)).toBe(true);
+      expect(allowedFigure(own, both, suggestOnly, 'other')).toBe(false);
     });
 
     it('refuses a figure marked for deletion without its writer’s marks, or with another’s', () => {
@@ -2131,7 +2148,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
           suggestionSplitId: 's0000099',
         }),
       );
-      expect(check(before, marked, suggestOnly)).toBe(false);
+      expect(allowedFigure(before, marked, suggestOnly)).toBe(false);
       const caption = { from: at + 2, to: at + 2 + 'Board'.length };
       const by = (author: string) =>
         marked.apply(
@@ -2141,8 +2158,8 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
             deletion.create({ dataId: 's0000099', dataAuthor: author }),
           ),
         );
-      expect(check(before, by('other'), suggestOnly)).toBe(false);
-      expect(check(before, by('writer'), suggestOnly)).toBe(true);
+      expect(allowedFigure(before, by('other'), suggestOnly)).toBe(false);
+      expect(allowedFigure(before, by('writer'), suggestOnly)).toBe(true);
       // A figure with no caption text has nothing to name its writer: deleting it is not suggested.
       expect(deleting(figured('', true))).toBeNull();
     });
@@ -2202,7 +2219,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   // A writer who keeps sending a shape the schema refuses is cut off once the room's limit is
   // reached (DOCE-COLLAB-7.4).
   it('DOCE-COLLAB-7.4 cuts off a writer who sends broken shapes again and again', async () => {
-    const figure = stateOf('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
+    const figure = captionState('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
     const table = figure?.lastChild;
     if (!table) throw new Error('No table.');
     const room = await setup({ granted: editor, conflicts: 2 });
@@ -2223,7 +2240,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   it('accepts a whole table with its caption from an editor', async () => {
     const room = await setup({ granted: editor });
     try {
-      const figure = stateOf('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
+      const figure = captionState('Limits').doc.firstChild?.firstChild?.child(1)?.firstChild;
       if (figure?.type.name !== 'table_figure') throw new Error('No table with its caption.');
       change(room.doc, (state) => {
         let end = -1;
@@ -2601,9 +2618,10 @@ const tableWith = (
 const kindsIn = (doc: Doc) => {
   const content = readContent(schema, doc.get('content'));
   if (!content) return [];
-  return holders(EditorState.create({ doc: content })).map(
-    ({ node }) => node.attrs.suggestionSplitKind,
-  );
+  return holders(EditorState.create({ doc: content })).map(({ node }) => {
+    const kind: unknown = node.attrs.suggestionSplitKind;
+    return isString(kind) ? kind : null;
+  });
 };
 
 const decide =
@@ -2613,6 +2631,27 @@ const decide =
       throw new Error('Nothing was decided.');
     return next;
   };
+
+const suggestTableAs = (state: EditorState, tr: Transaction, author: string, id = 's0000001') => {
+  const rewritten = suggestTransaction(tr, state, { author, newId: () => id });
+  if (!rewritten) throw new Error('The change was not suggested.');
+  return state.apply(rewritten);
+};
+
+// Suggests a table after the opening paragraph, as `author`.
+const insertTableAs = (author: string) => (state: EditorState) => {
+  let at = -1;
+  state.doc.descendants((node, pos) => {
+    if (at < 0 && node.isText) at = pos + 1;
+    return at < 0;
+  });
+  const placed = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
+  let next = placed;
+  insertTable({ rows: 1, columns: 1 })(placed, (tr) => {
+    next = suggestTableAs(placed, tr, author);
+  });
+  return next;
+};
 
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room', () => {
   const decider = { edit: false, suggest: true, comment: true, decide: true };
@@ -2631,25 +2670,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
       },
     ],
   };
-  const suggestAs = (state: EditorState, tr: Transaction, author: string, id = 's0000001') => {
-    const rewritten = suggestTransaction(tr, state, { author, newId: () => id });
-    if (!rewritten) throw new Error('The change was not suggested.');
-    return state.apply(rewritten);
-  };
-  // Suggests a table after the opening paragraph, as `author`.
-  const insertAs = (author: string) => (state: EditorState) => {
-    let at = -1;
-    state.doc.descendants((node, pos) => {
-      if (at < 0 && node.isText) at = pos + 1;
-      return at < 0;
-    });
-    const placed = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
-    let next = placed;
-    insertTable({ rows: 1, columns: 1 })(placed, (tr) => {
-      next = suggestAs(placed, tr, author);
-    });
-    return next;
-  };
   // Makes a change in a room as the guarded writer, and says whether the room refused it.
   async function inRoom(
     options: Parameters<typeof setup>[0],
@@ -2667,17 +2687,17 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
       await room.close();
     }
   }
-  const pending = { file: tables, change: insertAs('owner') };
+  const pending = { file: tables, change: insertTableAs('owner') };
 
   it('admits a writer’s honest table insertion and whole-table deletion', async () => {
-    expect(await inRoom({}, insertAs('writer'))).toEqual({
+    expect(await inRoom({}, insertTableAs('writer'))).toEqual({
       refused: false,
       kinds: ['insertion', null, null],
     });
     const deleted = await inRoom({}, (state) => {
       const [first] = holders(state);
       if (!first) throw new Error('No table.');
-      return suggestAs(
+      return suggestTableAs(
         state,
         state.tr.delete(first.pos, first.pos + first.node.nodeSize),
         'writer',
@@ -2687,7 +2707,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
   });
 
   it('admits the owner’s withdrawal of their pending table', async () => {
-    const own = { file: tables, change: insertAs('writer') };
+    const own = { file: tables, change: insertTableAs('writer') };
     const withdrawn = await inRoom(
       { seeded: own },
       decide({ me: 'writer', canWithdraw: true, canDecide: false }, 'reject'),
@@ -2733,7 +2753,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
           .delete(at('Two'), at('Two') + 2)
           .delete(first.pos, first.pos + first.node.nodeSize)
           .delete(at('Intro'), at('Intro') + 2);
-        return suggestAs(state, all, 'owner', 's0000005');
+        return suggestTableAs(state, all, 'owner', 's0000005');
       },
     };
     const moved = await inRoom({ seeded: owned, granted: decider }, (state) => {
@@ -2763,42 +2783,44 @@ const paragraphAfterFirst = (state: EditorState, id: string, text: string) => {
 const idsOf = (room: Awaited<ReturnType<typeof setup>>) => {
   const ids: string[] = [];
   const stored = yjsToDocument(room.handle.snapshot(), { schema });
-  JSON.stringify(stored, (key, value: unknown) => {
-    if (key === 'id' && typeof value === 'string') ids.push(value);
+  JSON.stringify(stored, (key: string, value: JsonValue) => {
+    if (key === 'id' && isString(value)) ids.push(value);
     return value;
   });
   return ids;
 };
 
+const positionWhere = (doc: ProseMirrorNode, matches: (node: ProseMirrorNode) => boolean) => {
+  let at = -1;
+  doc.descendants((node, pos) => {
+    if (at < 0 && matches(node)) at = pos;
+    return at < 0;
+  });
+  return at;
+};
+
+const suggestingIn = (doc: Doc, id: string, text: string) =>
+  change(
+    doc,
+    (state) => {
+      const proposal = suggestTransaction(paragraphAfterFirst(state, id, text), state, {
+        author: 'writer',
+        newId: () => `s${id.slice(1)}`,
+      });
+      if (!proposal) throw new Error('Unsupported proposal.');
+      // The engine gives a suggested block an id of its own; a writer may send any.
+      const suggested = state.apply(proposal);
+      const at = positionWhere(
+        suggested.doc,
+        (node) => node.attrs.suggestionSplitKind === 'insertion',
+      );
+      return suggested.apply(suggested.tr.setNodeAttribute(at, 'dataId', id));
+    },
+    true,
+  );
+
 describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
-  const positionOf = (doc: ProseMirrorNode, matches: (node: ProseMirrorNode) => boolean) => {
-    let at = -1;
-    doc.descendants((node, pos) => {
-      if (at < 0 && matches(node)) at = pos;
-      return at < 0;
-    });
-    return at;
-  };
   const editor = { edit: true, suggest: true, comment: true, decide: true };
-  const suggesting = (doc: Doc, id: string, text: string) =>
-    change(
-      doc,
-      (state) => {
-        const proposal = suggestTransaction(paragraphAfterFirst(state, id, text), state, {
-          author: 'writer',
-          newId: () => `s${id.slice(1)}`,
-        });
-        if (!proposal) throw new Error('Unsupported proposal.');
-        // The engine gives a suggested block an id of its own; a writer may send any.
-        const suggested = state.apply(proposal);
-        const at = positionOf(
-          suggested.doc,
-          (node) => node.attrs.suggestionSplitKind === 'insertion',
-        );
-        return suggested.apply(suggested.tr.setNodeAttribute(at, 'dataId', id));
-      },
-      true,
-    );
 
   // A suggester's block whose id copies another element's would let one suggestion's signature
   // name two blocks; the room refuses it whole and keeps the writer (DOCE-COLLAB-7.5).
@@ -2806,12 +2828,12 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
     const room = await setup();
     try {
       const before = yjsToDocument(room.handle.snapshot(), { schema });
-      suggesting(room.provider.doc, 'a0000001', 'Copy');
+      suggestingIn(room.provider.doc, 'a0000001', 'Copy');
       await vi.waitFor(() => expect(room.provider.getState().refusedChanges).toBe(1));
       expect(room.provider.getState()).toMatchObject({ status: 'connected', refusal: null });
       expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(before);
       // The same block with an id of its own is taken on the same connection.
-      suggesting(room.provider.doc, 'a0000002', 'Own');
+      suggestingIn(room.provider.doc, 'a0000002', 'Own');
       await room.provider.whenStored();
       expect(idsOf(room).filter((id) => id === 'a0000001')).toHaveLength(1);
       expect(idsOf(room)).toContain('a0000002');
@@ -2838,11 +2860,11 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
         applyUpdate(copy, encodeStateAsUpdate(doc));
         const vector = encodeStateVector(copy);
         change(copy, (state) => {
-          const at = positionOf(state.doc, (node) => node.type.name === 'paragraph');
+          const at = positionWhere(state.doc, (node) => node.type.name === 'paragraph');
           const first = state.doc.nodeAt(at);
           if (!first) throw new Error('No first paragraph.');
           const moved = state.tr.delete(at, at + first.nodeSize);
-          const content = positionOf(moved.doc, (node) => node.type.name === 'page_content');
+          const content = positionWhere(moved.doc, (node) => node.type.name === 'page_content');
           const end = content + (moved.doc.nodeAt(content)?.nodeSize ?? 0) - 1;
           return state.apply(moved.insert(end, first));
         });
@@ -3426,7 +3448,8 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
     expect(
       checkDocumentChange({ before: plain, after: state.doc, actor: 'grace', permissions }),
     ).toBe(true);
-    const record = state.doc.nodeAt(pos)?.attrs.suggestionFormat as Record<string, unknown>;
+    const record: unknown = state.doc.nodeAt(pos)?.attrs.suggestionFormat;
+    if (!isFields(record)) throw new Error('No format record.');
     const taken = state.tr.setNodeAttribute(pos, 'suggestionFormat', {
       ...record,
       author: 'writer',
@@ -3539,25 +3562,29 @@ const split: Command = (each, dispatch) => {
   return true;
 };
 
+const afterGrace = (doc: ProseMirrorNode) => at(doc, 'beta');
+
+const insideGrace = (doc: ProseMirrorNode) => at(doc, 'GRACE') + 2;
+
+const graceInsertionOf = (doc: ProseMirrorNode) => {
+  const mark = doc.nodeAt(at(doc, 'GRACE'))?.marks.find((each) => each.type.name === 'insertion');
+  if (!mark) throw new Error('No insertion.');
+  return mark;
+};
+
+// Grace's suggested "GRACE " before "beta", seeded before the writer joins.
+const graceInsertion = (state: EditorState) => {
+  const typed = state.tr.insertText('GRACE ', at(state.doc, 'beta'));
+  const tr = suggestTransaction(typed, state, { author: 'grace', newId: () => 'c0000001' });
+  if (!tr) throw new Error('Unsupported proposal.');
+  return state.apply(tr);
+};
+
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around another writer’s suggestion', () => {
   const editOnly = { edit: true, suggest: true, comment: true, decide: false };
   const decides = { ...editOnly, decide: true };
   const seededText = 'alpha beta gamma';
-  // Grace's suggested "GRACE " before "beta", seeded before the writer joins.
-  const graceInsertion = (state: EditorState) => {
-    const typed = state.tr.insertText('GRACE ', at(state.doc, 'beta'));
-    const tr = suggestTransaction(typed, state, { author: 'grace', newId: () => 'c0000001' });
-    if (!tr) throw new Error('Unsupported proposal.');
-    return state.apply(tr);
-  };
   const seeded = { file: file(seededText), change: graceInsertion };
-  const insertionOf = (doc: ProseMirrorNode) => {
-    const mark = doc.nodeAt(at(doc, 'GRACE'))?.marks.find((each) => each.type.name === 'insertion');
-    if (!mark) throw new Error('No insertion.');
-    return mark;
-  };
-  const insideGrace = (doc: ProseMirrorNode) => at(doc, 'GRACE') + 2;
-  const afterGrace = (doc: ProseMirrorNode) => at(doc, 'beta');
 
   it('admits plain text typed right after it from a writer who may edit, not that text added to it', async () => {
     const plain = await setup({ seeded, granted: editOnly });
@@ -3578,7 +3605,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
       try {
         change(
           stretched.doc,
-          typedAt(place, (doc) => [insertionOf(doc)]),
+          typedAt(place, (doc) => [graceInsertionOf(doc)]),
           true,
         );
         await stretched.provider.whenStored();
@@ -3595,7 +3622,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     try {
       change(
         inside.doc,
-        typedAt(insideGrace, (doc) => [insertionOf(doc)]),
+        typedAt(insideGrace, (doc) => [graceInsertionOf(doc)]),
         true,
       );
       await inside.provider.whenStored();
@@ -3610,11 +3637,11 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     const forged = {
       // A new suggestion in grace's name.
       'suggests in another writer’s name': (doc: ProseMirrorNode) => [
-        insertionOf(doc).type.create({ ...insertionOf(doc).attrs, dataId: 'c0000009' }),
+        graceInsertionOf(doc).type.create({ ...graceInsertionOf(doc).attrs, dataId: 'c0000009' }),
       ],
       // Grace's suggestion given to the writer.
       'takes another writer’s suggestion as their own': (doc: ProseMirrorNode) => [
-        insertionOf(doc).type.create({ ...insertionOf(doc).attrs, dataAuthor: 'writer' }),
+        graceInsertionOf(doc).type.create({ ...graceInsertionOf(doc).attrs, dataAuthor: 'writer' }),
       ],
     };
     for (const [name, marks] of Object.entries(forged)) {
@@ -3635,7 +3662,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     const moved = await setup({ seeded, granted: decides });
     try {
       forgeChange(moved.doc, (state) => {
-        const mark = insertionOf(state.doc);
+        const mark = graceInsertionOf(state.doc);
         const grace = at(state.doc, 'GRACE');
         const beta = at(state.doc, 'beta');
         return state.apply(
@@ -3658,7 +3685,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
         taken.doc,
         (state) => {
           const grace = at(state.doc, 'GRACE');
-          return state.apply(state.tr.removeMark(grace, grace + 2, insertionOf(state.doc)));
+          return state.apply(state.tr.removeMark(grace, grace + 2, graceInsertionOf(state.doc)));
         },
         true,
       );
@@ -3773,7 +3800,8 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     expect(pos).toBeGreaterThanOrEqual(0);
     const block = before.nodeAt(pos);
     if (!block) throw new Error('No block after the break.');
-    const record = block.attrs.suggestionBreak as Record<string, unknown>;
+    const record: unknown = block.attrs.suggestionBreak;
+    if (!isFields(record)) throw new Error('No break record.');
     const state = EditorState.create({ doc: before });
     const taken = state.tr.setNodeAttribute(pos, 'suggestionBreak', {
       ...record,

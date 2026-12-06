@@ -7,13 +7,12 @@ test('DOCE-LABS-5.4 opens every stress fixture for editing, including unsupporte
   test.setTimeout(120_000);
   await lab.open('pretext-pagination');
   const picker = page.getByLabel('Document', { exact: true });
-  const workloads = await picker
-    .locator('option')
-    .evaluateAll((options) =>
-      options
-        .map((option) => (option as HTMLOptionElement).value)
-        .filter((value) => value.startsWith('stress-') || value === 'unsupported'),
-    );
+  const workloads = await picker.locator('option').evaluateAll((options) =>
+    options.flatMap((option) => {
+      const value = option.getAttribute('value') ?? option.textContent ?? '';
+      return value.startsWith('stress-') || value === 'unsupported' ? [value] : [];
+    }),
+  );
   expect(workloads).toContain('stress-pagination');
   for (const name of workloads) {
     await picker.selectOption(name);

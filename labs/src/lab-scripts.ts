@@ -70,7 +70,10 @@ function values(document: DocumentFile) {
     .flatMap((section) => section.content)
     .find((node) => node.type === 'heading');
   const title = (heading?.content ?? []).map((node) => node.text ?? '').join('');
-  return { 'document.blocks': String(blocks), 'document.title': title };
+  return new Map([
+    ['document.blocks', String(blocks)],
+    ['document.title', title],
+  ]);
 }
 
 // A quoted string with the document's values in it, or null when it is not one.
@@ -78,8 +81,9 @@ function quoted(argument: string, document: DocumentFile | null): string | null 
   const match = /^(['"`])(.*)\1$/.exec(argument.trim());
   if (!match) return null;
   const read = document ? values(document) : null;
-  return (match[2] ?? '').replaceAll(/\$\{\s*(document\.\w+)\s*\}/g, (all, name: string) =>
-    read ? (read[name as keyof typeof read] ?? all) : all,
+  return (match[2] ?? '').replaceAll(
+    /\$\{\s*(document\.\w+)\s*\}/g,
+    (all, name: string) => read?.get(name) ?? all,
   );
 }
 

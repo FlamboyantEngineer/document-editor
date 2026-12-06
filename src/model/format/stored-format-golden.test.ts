@@ -2,7 +2,8 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
-import { expectDocumentFile, readDocumentFixture } from '../../../test/stored-files.js';
+import { readDocumentFixture } from '../../../test/stored-file-fixtures.js';
+import { expectDocumentFile } from '../../../test/stored-files.js';
 import type { Fields } from '../../utils/value-guards.js';
 import {
   type DocumentFile,

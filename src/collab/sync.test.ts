@@ -1,7 +1,8 @@
-import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type Type } from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, Type } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
-import { Plugin, TextSelection } from 'prosemirror-state';
+import { Plugin, TextSelection, type Transaction } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type HeadlessEditor,
@@ -11,6 +12,7 @@ import {
   undoManagerOf,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { positionOf } from '../../test/projection-fixtures.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
@@ -20,7 +22,8 @@ import { insertFootnote } from '../engine/footnotes.js';
 import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/transaction-kind.js';
 import { BASE_TEMPLATE, type DocumentFile } from '../model/index.js';
-import { isString, type JsonValue } from '../utils/value-guards.js';
+import { isString } from '../utils/value-guards.js';
+import type { AnyDelta } from './delta.js';
 import { readCollabChange } from './sync.js';
 
 const FILE: DocumentFile = {
@@ -188,16 +191,19 @@ describe('collab sync', () => {
 
   it('DOCE-COLLAB-4.1 binds one view at a time, so a second view replays nothing twice', async () => {
     const { a, b, sync } = pair();
-    const plugin = b.state.plugins.find((each) => each.spec.measured === false);
-    const dispatched: unknown[] = [];
-    const hidden = { state: b.state, dispatch: (tr: JsonValue) => dispatched.push(tr) };
-    plugin?.spec.view?.(hidden as never);
+    const dispatched: Transaction[] = [];
+    // A second view of the same state, as a hidden measuring view is: binding its plugin views.
+    const hidden = new EditorView(null, {
+      state: b.state,
+      dispatchTransaction: (tr) => dispatched.push(tr),
+    });
     typeAtEnd(a, 1, ' once');
     sync();
     await settle();
     expect(dispatched).toEqual([]);
     expect(textOf(block(b.state.doc, 1).node)).toBe('First paragraph. once');
     expectConverged(a, b);
+    hidden.destroy();
   });
 
   it('DOCE-COLLAB-4.2 takes the shared document’s content over the editor’s when it joins', async () => {
@@ -218,7 +224,7 @@ describe('collab sync', () => {
     const docB = new Doc();
     applyUpdate(docB, encodeStateAsUpdate(a.doc));
     const sent: Uint8Array[] = [];
-    docB.on('update', (update: Uint8Array, origin: unknown) => {
+    docB.on('update', (update: Uint8Array, origin) => {
       if (origin !== 'network') sent.push(update);
     });
     const b = headlessEditor(start(), { doc: docB, plugins });
@@ -238,7 +244,7 @@ describe('collab sync', () => {
     b.dispatch(renumberFootnotes(b.state.tr, 'section'));
     await settle();
     const sent: Uint8Array[] = [];
-    docB.on('update', (update: Uint8Array, origin: unknown) => {
+    docB.on('update', (update: Uint8Array, origin) => {
       if (origin !== 'network') sent.push(update);
     });
     const at = block(a.state.doc, 1).to;
@@ -318,10 +324,13 @@ describe('collab sync coalescing', () => {
   it('DOCE-COLLAB-4.4 schedules with the platform’s queueMicrotask called on its own', async () => {
     const platform = globalThis.queueMicrotask.bind(globalThis);
     // As browsers do, refuse a call with another receiver than the global object.
-    vi.stubGlobal('queueMicrotask', function (this: unknown, run: () => void) {
-      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
-      platform(run);
-    });
+    vi.stubGlobal(
+      'queueMicrotask',
+      function (this: typeof globalThis | undefined, run: () => void) {
+        if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+        platform(run);
+      },
+    );
     const { a, b, sync } = pair();
     typeAtEnd(a, 1, ' Scheduled.');
     sync();
@@ -488,7 +497,7 @@ describe('collab sync derived writes', () => {
     const b = headlessEditor(start(), { doc: docB, plugins });
     await settle();
     const sent: Uint8Array[] = [];
-    b.doc.on('update', (update: Uint8Array, origin: unknown) => {
+    b.doc.on('update', (update: Uint8Array, origin) => {
       if (origin !== 'network') sent.push(update);
     });
     a.dispatch(a.state.tr.split(block(a.state.doc, 1).to - 4));
@@ -499,13 +508,16 @@ describe('collab sync derived writes', () => {
     expect(b.state.doc.toJSON()).toEqual(a.state.doc.toJSON());
   });
 });
-const below = (type: Type, index: number) => type.get(index) as Type;
+const below = (type: Type, index: number): Type => {
+  const child: unknown = type.get(index);
+  return expectInstance(child, Type);
+};
 
 // Another reader's copy of an editor's shared document, with a block after the first paragraph the
 // editor's schema cannot read: by default of a type it lacks, as an editor on a newer schema writes.
 function newerCopy(
   editor: HeadlessEditor,
-  added: unknown = createDelta('hologram').insert('Seen from every side.').done(),
+  added: AnyDelta = createDelta('hologram').insert('Seen from every side.').done(),
 ): Doc {
   const newer = new Doc();
   applyUpdate(newer, encodeStateAsUpdate(editor.doc));

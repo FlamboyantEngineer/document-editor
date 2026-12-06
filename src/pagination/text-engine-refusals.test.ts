@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
-import { readDocumentFixture, readTemplateFixture } from '../../test/stored-files.js';
+import { readDocumentFixture, readTemplateFixture } from '../../test/stored-file-fixtures.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,

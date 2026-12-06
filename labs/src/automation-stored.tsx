@@ -44,7 +44,7 @@ export interface StoredToolsProps {
   /** Saves a change of the stored document, as the host's server would. */
   save: (change: (file: DocumentFile) => DocumentFile | null, what: string) => Promise<void>;
   /** Shows what a tool read. */
-  show: (output: unknown) => void;
+  show: <V>(output: V) => void;
 }
 
 const THREAD_CHANGES: readonly StoredThreadChange[] = ['resolved', 'open', 'deleted', 'removed'];
@@ -71,7 +71,7 @@ export function StoredTools(props: StoredToolsProps) {
   const [headingId, setHeadingId] = useState('');
   const [leaveScripts, setLeaveScripts] = useState(false);
   const [credit, setCredit] = useState(true);
-  const read = (reader: (file: DocumentFile) => unknown) => {
+  const read = <V,>(reader: (file: DocumentFile) => V) => {
     if (stored) show(reader(stored.content));
   };
   const findStale = async () => {

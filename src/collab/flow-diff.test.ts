@@ -22,7 +22,7 @@ import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { afterCommand, FLOW_START as START, positionOf } from '../../test/flow-edits.js';
 import { expectPresent } from '../../test/narrowing.js';
-import type { DocumentFile } from '../model/index.js';
+import type { DocumentFile, StoredNode } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { createGuardPositions } from './guard-positions.js';
@@ -71,11 +71,11 @@ const withoutNotes = (tr: Transaction) => {
 const suggest = (kind: 'insertion' | 'deletion', author: string, id: string) =>
   expectPresent(schema.marks[kind]).create({ dataId: id, dataAuthor: author });
 
-const pages = (...content: object[]) =>
-  readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+const pages = (...content: StoredNode[]) =>
+  readFixture({ formatVersion: 1, sections: [{ name: null, content }] });
 
 const words = (text: string) => ({ type: 'text', text });
-const paragraph = (id: string, ...content: object[]) => ({
+const paragraph = (id: string, ...content: StoredNode[]) => ({
   type: 'paragraph',
   attrs: { id },
   content,
@@ -280,7 +280,7 @@ describe('a long deletion that joins blocks', () => {
           ],
         },
       ],
-    } as unknown as DocumentFile);
+    });
     const [from, to] = [positionOf(a, 'Quotes') + 'Quotes'.length, positionOf(a, 'barrel')];
     const b = new Transform(a).delete(from, to).doc;
     expect(b.textBetween(0, b.content.size)).toContain('Quotesbarrel at each corner');
@@ -350,7 +350,7 @@ const table = (id: string, text: string) => ({
     },
   ],
 });
-const file = (tables: object[], before: object[] = []) =>
+const file = (tables: StoredNode[], before: StoredNode[] = []) =>
   readFixture({
     formatVersion: 1,
     sections: [
@@ -367,7 +367,14 @@ const file = (tables: object[], before: object[] = []) =>
         ],
       },
     ],
-  } as DocumentFile);
+  });
+
+// A paragraph of the given inline content, under one id.
+const loneParagraph = (...content: StoredNode[]) => ({
+  type: 'paragraph',
+  attrs: { id: 'a1' },
+  content,
+});
 
 describe('an embedded block with no id of its own', () => {
   it('DOCE-COLLAB-6.10 keeps each table in its own shared type when one is inserted before it', () => {
@@ -399,19 +406,14 @@ describe('an embedded block with no id of its own', () => {
   });
 
   it('DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it', () => {
-    const paragraph = (...content: object[]) => ({
-      type: 'paragraph',
-      attrs: { id: 'a1' },
-      content,
-    });
     const footnote = (index: number, text: string) => ({
       type: 'footnote',
       attrs: { id: `fn-000${String(index)}`, elementId: `e000000${String(index)}` },
       content: [words(text)],
     });
-    const a = pages(paragraph(words('one '), footnote(1, 'Old note.'), words(' two')));
+    const a = pages(loneParagraph(words('one '), footnote(1, 'Old note.'), words(' two')));
     const b = pages(
-      paragraph(
+      loneParagraph(
         words('one '),
         footnote(2, 'New.'),
         words(' '),

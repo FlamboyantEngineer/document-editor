@@ -42,6 +42,7 @@ import {
   writeMarkdown,
 } from '../../src/model/index.js';
 import { isFunction } from '../../src/utils/value-guards.js';
+import { parseJson } from '../../test/json.js';
 import { ChoiceSelect } from './choice-select.js';
 import {
   DEFAULT_READ_OPTIONS,
@@ -207,7 +208,12 @@ const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 type Part = 'whole' | 'body' | 'appendix';
 
 // The mimicked print service's frame, and whether the lab has made it fail.
-const PRINT_SERVICE: { frame: HTMLIFrameElement | null; failing: boolean } = {
+interface PrintServiceState {
+  frame: HTMLIFrameElement | null;
+  failing: boolean;
+}
+
+const PRINT_SERVICE: PrintServiceState = {
   frame: null,
   failing: false,
 };
@@ -332,9 +338,9 @@ function Lab() {
       );
     } else if (name.endsWith('.json')) {
       try {
-        const parsed: unknown = JSON.parse(await file.text());
+        const parsed = parseJson(await file.text());
         const stored = isStoredFile(parsed) ? upgradeDocumentFile(parsed) : null;
-        if (!isDocumentFile(stored)) throw new TypeError('not a stored document');
+        if (!isDocumentFile(stored)) throw new TypeError(`${file.name} is not a stored document`);
         open(stored, file.name);
       } catch {
         fail(`${file.name} is not a stored document`);

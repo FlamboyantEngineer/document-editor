@@ -22,7 +22,7 @@ function parts(page: Page) {
     .locator('table')
     .evaluateAll((tables) =>
       tables.slice(0, 2).map((table) =>
-        Array.from((table as HTMLTableElement).rows).map((row) =>
+        Array.from(table instanceof HTMLTableElement ? table.rows : []).map((row) =>
           Array.from(row.cells)
             .map((each) => each.textContent)
             .join('|'),
@@ -210,7 +210,8 @@ test.describe('table handles', () => {
       .locator('table')
       .first()
       .evaluate((table) => {
-        const parent = table.parentElement as HTMLElement;
+        const parent = table.parentElement;
+        if (!(parent instanceof HTMLElement)) throw new Error('The table has no parent element');
         const style = getComputedStyle(parent);
         return (
           parent.clientWidth -

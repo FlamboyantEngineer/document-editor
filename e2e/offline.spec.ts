@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { jsonAt, jsonListAt, parseJson } from '../test/json.js';
 import { expect, test } from './fixtures.js';
 
 const status = (page: Page) => page.getByLabel('Session status');
@@ -33,11 +34,10 @@ const draftHolds = (page: Page, value: string) =>
   );
 
 // Whether the tab's session storage holds a room-mode draft with changes the room has not confirmed.
-const roomDraftUnconfirmed = (page: Page) =>
-  page.evaluate(() => {
-    const kept = sessionStorage.getItem('offline-lab:room:lab');
-    return kept ? (JSON.parse(kept) as { unconfirmed: unknown[] }).unconfirmed.length > 0 : false;
-  });
+const roomDraftUnconfirmed = async (page: Page) => {
+  const kept = await page.evaluate(() => sessionStorage.getItem('offline-lab:room:lab'));
+  return kept ? jsonListAt(parseJson(kept), 'unconfirmed').length > 0 : false;
+};
 
 const reopen = async (page: Page) => {
   await page.reload();
@@ -45,11 +45,10 @@ const reopen = async (page: Page) => {
 };
 
 // Whether the tab's session storage holds a room-mode draft with a state the room confirmed.
-const roomDraftConfirmed = (page: Page) =>
-  page.evaluate(() => {
-    const kept = sessionStorage.getItem('offline-lab:room:lab');
-    return kept ? (JSON.parse(kept) as { confirmed: unknown }).confirmed !== null : false;
-  });
+const roomDraftConfirmed = async (page: Page) => {
+  const kept = await page.evaluate(() => sessionStorage.getItem('offline-lab:room:lab'));
+  return kept ? jsonAt(parseJson(kept), 'confirmed') !== null : false;
+};
 
 // Types online, if asked, until the room stores it, then offline until the draft keeps it.
 async function editOffline(

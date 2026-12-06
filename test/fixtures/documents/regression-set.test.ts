@@ -13,12 +13,13 @@ import {
   readDocumentFile,
   resolveTemplateFile,
   type StoredNode,
-  type TemplateFile,
   validateTemplateFile,
   writeDocumentFile,
 } from '../../../src/model/index.js';
 import { isMissing } from '../../../src/utils/value-guards.js';
 import { documentSchema } from '../../document-markup.js';
+import { parseDocumentFile, parseTemplateFile } from '../../stored-files.js';
+import { readDocumentFileAt } from '../../stored-fixtures.js';
 
 const here = import.meta.dirname;
 
@@ -35,17 +36,17 @@ function readJsonFiles(dir: string): { name: string; text: string }[] {
 const documents = readJsonFiles(here).map(({ name, text }) => ({
   name,
   text,
-  file: JSON.parse(text) as DocumentFile,
+  file: parseDocumentFile(text, name),
 }));
 const templates = new Map(
   readJsonFiles(join(here, 'templates')).map(({ name, text }) => [
     name,
-    JSON.parse(text) as TemplateFile,
+    parseTemplateFile(text, name),
   ]),
 );
 
 /** The JSON a stored value is committed as. */
-async function committedJson(value: unknown): Promise<string> {
+async function committedJson<V>(value: V): Promise<string> {
   const config = (await resolveConfig(join(here, 'document.json'))) ?? {};
   return format(JSON.stringify(value, null, 2), { ...config, parser: 'json' });
 }
@@ -180,9 +181,7 @@ const times = <T>(count: number, value: T) => Array.from({ length: count }, () =
 
 describe('list split stress', () => {
   it('DOCE-LABS-4.3 holds the four ordered lists before its runways', () => {
-    const file = JSON.parse(
-      readFileSync(join(here, 'list-split-stress.json'), 'utf8'),
-    ) as DocumentFile;
+    const file = readDocumentFileAt(join(here, 'list-split-stress.json'));
     const lists = (file.sections[0]?.content ?? []).filter((node) => node.type.endsWith('List'));
     const [single, pairs, long, deep, ...runways] = lists;
     expect(single && shapeOf(single)).toEqual(times(30, 0));
@@ -198,8 +197,7 @@ describe('list split stress', () => {
 const typesOf = (file: DocumentFile, name: string) =>
   new Set(file.sections.find((section) => section.name === name)?.content.map(({ type }) => type));
 
-const read = (name: string) =>
-  JSON.parse(readFileSync(join(here, `${name}.json`), 'utf8')) as DocumentFile;
+const read = (name: string) => readDocumentFileAt(join(here, `${name}.json`));
 
 describe('numbering stress', () => {
   const objects = ['figure', 'table', 'codeBlock', 'mathBlock'];

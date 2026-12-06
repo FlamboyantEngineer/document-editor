@@ -34,7 +34,7 @@ describe('DOCE-LABS-1.8 sample documents with valid element ids', () => {
   });
 
   it('DOCE-LABS-1.8 gives both versions of every version case valid ids', () => {
-    for (const [name, { older, newer }] of Object.entries(VERSION_CASES)) {
+    for (const [name, { older, newer }] of VERSION_CASES) {
       expect({ name, older: wrongIds(older), newer: wrongIds(newer) }).toEqual({
         name,
         older: [],
