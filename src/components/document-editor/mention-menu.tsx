@@ -43,7 +43,7 @@ function usePeople(find: MentionOptions['find'], query: string | null) {
     if (query === null) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void hostResult(() => find(query, controller.signal)).then((targets) => {
+      void hostResult(() => find(query, { signal: controller.signal })).then((targets) => {
         if (!targets.ok || controller.signal.aborted) return;
         const people = targets.value.filter((target) => target.kind === 'person');
         setFound({ find, people });

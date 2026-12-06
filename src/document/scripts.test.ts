@@ -16,8 +16,8 @@ const now = () => new Date('2026-11-13T12:00:00.000Z');
 function runnerOf(outputs: Readonly<Record<string, StoredContent>>) {
   const requests: { blockId: string; source: string; signal: AbortSignal | undefined }[] = [];
   const runner: ScriptRunnerAdapter = {
-    run: ({ blockId, source }, signal) => {
-      requests.push({ blockId, source, signal });
+    run: ({ blockId, source }, options) => {
+      requests.push({ blockId, source, signal: options?.signal });
       if (source === 'fail')
         return Promise.resolve({ ok: false, error: { kind: 'unavailable', message: 'Broken' } });
       if (source === 'throw') return Promise.reject(new Error('Thrown'));
@@ -167,8 +167,8 @@ describe('runStoredScripts', () => {
     const reason = new Error('Stopped');
     const requests: (AbortSignal | undefined)[] = [];
     const runner: ScriptRunnerAdapter = {
-      run: (_request, signal) => {
-        requests.push(signal);
+      run: (_request, options) => {
+        requests.push(options?.signal);
         controller.abort(reason);
         return Promise.resolve({ ok: true, value: { content: [buildScriptParagraph('Late')] } });
       },

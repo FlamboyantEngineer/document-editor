@@ -1,5 +1,11 @@
 import { isString } from '../utils/value-guards.js';
-import type { EmbedContent, EmbedSource, EmbedSourceAdapter, HostResult } from './adapters.js';
+import type {
+  EmbedContent,
+  EmbedSource,
+  EmbedSourceAdapter,
+  HostCallOptions,
+  HostResult,
+} from './adapters.js';
 import { buildLinkedSpreadsheetTable } from './linked-spreadsheet-table.js';
 
 /** Source selection, independent of any spreadsheet package, transport or storage. */
@@ -112,17 +118,17 @@ export function readLinkedSpreadsheetSource(embed: EmbedSource): LinkedSpreadshe
 export function createLinkedSpreadsheetAdapter(
   load: (
     source: LinkedSpreadsheetSource,
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ) => Promise<HostResult<LinkedSpreadsheetCapture>>,
 ): EmbedSourceAdapter {
   const loadEmbed = async (
     embed: EmbedSource,
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ): Promise<HostResult<EmbedContent>> => {
     const selection = readLinkedSpreadsheetSource(embed);
     if (!selection) return { ok: false, error: { kind: 'not-found' } };
     const expected = JSON.stringify([selection.id, selection.sheetId, selection.range]);
-    const result = await load(selection, signal);
+    const result = await load(selection, options);
     if (!result.ok) return result;
     try {
       const captured = createLinkedSpreadsheetEmbed(result.value);
@@ -138,8 +144,8 @@ export function createLinkedSpreadsheetAdapter(
   return {
     kinds: ['spreadsheet'],
     load: loadEmbed,
-    resolve: async (embeds, signal) => {
-      const results = await Promise.all(embeds.map((embed) => loadEmbed(embed, signal)));
+    resolve: async (embeds, options) => {
+      const results = await Promise.all(embeds.map((embed) => loadEmbed(embed, options)));
       const failure = results.find(
         (result) => !result.ok && !['not-found', 'denied'].includes(result.error.kind),
       );

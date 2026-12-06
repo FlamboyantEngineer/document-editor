@@ -16,7 +16,10 @@ describe('createMemoryHost', () => {
   it('DOCE-HOST-1.1 DOCE-HOST-3.1 is a complete host with a default reader', async () => {
     const host = createMemoryHost();
     expect(host.identity.currentPerson()).toEqual({ id: 'reader', name: 'Reader' });
-    await expect(host.permissions.capabilities('any')).resolves.toEqual(FULL_CAPABILITIES);
+    await expect(host.permissions.capabilities('any')).resolves.toEqual({
+      ok: true,
+      value: FULL_CAPABILITIES,
+    });
     expect(host.templates).toBeDefined();
     expect(host.assets).toBeDefined();
     expect(host.comments).toBeDefined();
@@ -617,7 +620,10 @@ describe('createMemoryHost session parts', () => {
     expect(versionChanges).toHaveLength(2);
     host.memory.setCapabilities(READ_ONLY_CAPABILITIES);
     expect(capabilities).toEqual([false]);
-    await expect(host.permissions.capabilities('a')).resolves.toEqual(READ_ONLY_CAPABILITIES);
+    await expect(host.permissions.capabilities('a')).resolves.toEqual({
+      ok: true,
+      value: READ_ONLY_CAPABILITIES,
+    });
   });
 
   it('DOCE-HOST-1.17 refuses a stale save with the stored document', async () => {

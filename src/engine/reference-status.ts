@@ -235,7 +235,7 @@ export function createReferenceStatus({
     },
     resolve: (citations, signal) =>
       source.resolve
-        ? hostResult(async () => (await source.resolve?.(citations, signal)) ?? UNAVAILABLE)
+        ? hostResult(async () => (await source.resolve?.(citations, { signal })) ?? UNAVAILABLE)
         : null,
     decorate: (doc, resolved) => decorate(doc, { resolved, hints: shown }),
     addsMarked: insertsReference,

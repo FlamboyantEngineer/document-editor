@@ -51,11 +51,13 @@ function useDuplicate(
     const abbreviation = draft.abbreviation.trim();
     if (!abbreviation || !draft.expansion.trim()) return;
     const controller = new AbortController();
-    void hostResult(() => glossary.search(abbreviation, controller.signal)).then((result) => {
-      if (controller.signal.aborted || !result.ok) return;
-      const entry = result.value.find((each) => reads(each, draft));
-      setFound(entry ? { version, entry } : null);
-    });
+    void hostResult(() => glossary.search(abbreviation, { signal: controller.signal })).then(
+      (result) => {
+        if (controller.signal.aborted || !result.ok) return;
+        const entry = result.value.find((each) => reads(each, draft));
+        setFound(entry ? { version, entry } : null);
+      },
+    );
     return () => controller.abort();
   }, [glossary, version, draft]);
   return found?.version === version && reads(found.entry, draft) ? found.entry : null;
@@ -70,7 +72,7 @@ async function addEntry(
 ): Promise<HostResult<GlossaryEntry>> {
   const created = await hostResult(() => glossary.create(draft));
   if (signal.aborted || created.ok || created.error.kind !== 'conflict') return created;
-  const found = await hostResult(() => glossary.search(draft.abbreviation.trim(), signal));
+  const found = await hostResult(() => glossary.search(draft.abbreviation.trim(), { signal }));
   const existing = found.ok ? found.value.find((entry) => reads(entry, draft)) : undefined;
   return existing ? { ok: true, value: existing } : created;
 }
@@ -169,7 +171,7 @@ function useEntryPicker(glossary: GlossaryAdapter, labels: DialogProps['labels']
         setEntry(isString(id) ? (lookup.entries.get(id) ?? null) : null)
       }
       loadItems={async (query, signal) => {
-        const result = await hostResult(() => glossary.search(query, signal));
+        const result = await hostResult(() => glossary.search(query, { signal }));
         if (signal?.aborted) return [];
         setSearchError(result.ok ? null : (result.error.message ?? labels.glossarySearchFailed));
         if (!result.ok) return [];

@@ -17,12 +17,12 @@ export async function openVersion(
   const { host, session, schema, store } = options;
   const { loadSnapshot } = store;
   const snapshot = loadSnapshot
-    ? await hostResult(() => loadSnapshot(session.documentId, version.revision, signal))
+    ? await hostResult(() => loadSnapshot(session.documentId, version.revision, { signal }))
     : null;
   if (snapshot && !snapshot.ok) return snapshot;
   const loaded = snapshot
     ? { ok: true as const, value: snapshot.value.content }
-    : await hostResult(() => store.load(session.documentId, version.revision, signal));
+    : await hostResult(() => store.load(session.documentId, version.revision, { signal }));
   if (!loaded.ok) return loaded;
   const threads = snapshot ? structuredClone(snapshot.value.threads) : null;
   const comments = createHistoricalComments(session.documentId, threads ?? []);

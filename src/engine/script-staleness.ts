@@ -43,7 +43,7 @@ export async function findStaleScripts(
     const source = String(block.node.attrs.script ?? '');
     const request = { blockId: block.id, source, document };
     // A failed lookup leaves this block alone. Later blocks can still return a key.
-    const key = await hostResult(() => inputsKey.call(runner, request, signal));
+    const key = await hostResult(() => inputsKey.call(runner, request, { signal }));
     if (key.ok && key.value !== recordedInputs(block.node)) stale.push(block.id);
     signal?.throwIfAborted();
   }
@@ -72,7 +72,7 @@ export async function currentScriptOutputs(
     const output = outputs.get(id);
     if (!output || output.script !== node.attrs.script) continue;
     const request = { blockId: id, source: output.script, document };
-    const key = await hostResult(() => inputsKey.call(runner, request, signal));
+    const key = await hostResult(() => inputsKey.call(runner, request, { signal }));
     signal?.throwIfAborted();
     if (output.inputs === undefined || (key.ok && key.value === output.inputs))
       kept.set(id, output);

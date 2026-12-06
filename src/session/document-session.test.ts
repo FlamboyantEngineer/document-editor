@@ -90,6 +90,16 @@ describe('createDocumentSession in store mode', () => {
     });
   });
 
+  it('DOCE-HOST-1.2 opens read-only when the host cannot say what the reader may do', async () => {
+    const host = hostWith();
+    const refused = { ok: false, error: { kind: 'unavailable', message: 'Offline' } } as const;
+    host.permissions.capabilities = () => Promise.resolve(refused);
+    const session = open(host);
+    expect(await session.ready).toBe(true);
+    expect(shown(session).capabilities).toEqual(READ_ONLY_CAPABILITIES);
+    expect(shown(session).editingMode).toBe('read');
+  });
+
   it('DOCE-SESSION-1.2 reports a document it cannot load', async () => {
     const session = createDocumentSession({
       host: createMemoryHost(),
@@ -108,7 +118,7 @@ describe('createDocumentSession in store mode', () => {
     session.close();
     expect(await session.ready).toBe(false);
     expect(session.document.get()).toBeNull();
-    expect(read.mock.calls.every(([, options]) => options?.aborted === true)).toBe(true);
+    expect(read.mock.calls.every(([, options]) => options?.signal?.aborted === true)).toBe(true);
   });
 
   it('DOCE-SESSION-1.4 follows the capabilities the host changes', async () => {
@@ -153,7 +163,7 @@ describe('createDocumentSession in store mode', () => {
       await host.documents.save('doc', { content: newer, baseRevision: 'rev-1' }),
     ).toMatchObject({ ok: true });
     // Keep the capability lookup stale to verify the subscription event wins.
-    host.permissions.capabilities = () => Promise.resolve(FULL_CAPABILITIES);
+    host.permissions.capabilities = () => Promise.resolve({ ok: true, value: FULL_CAPABILITIES });
     host.memory.setCapabilities(READ_ONLY_CAPABILITIES);
     held.shift()?.();
 

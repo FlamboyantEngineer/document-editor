@@ -47,13 +47,14 @@ const initial = (layout: 'page' | 'web', shortcuts?: ShortcutOverrides) =>
 
 // An export whose runs wait until the test ends them, recording what each was given.
 function pendingExport(id: string, label: string) {
-  const requests: ExportRequest[] = [];
+  // Each request with the signal its run was given.
+  const requests: (ExportRequest & { readonly signal: AbortSignal | undefined })[] = [];
   const endings: ((result: HostResult<void>) => void)[] = [];
   const entry: DocumentExport = {
     id,
     label,
-    run: (request) => {
-      requests.push(request);
+    run: (request, options) => {
+      requests.push({ ...request, signal: options?.signal });
       return new Promise((resolve) => {
         endings.push(resolve);
       });
@@ -265,7 +266,7 @@ describe('File > Export', () => {
     await user.click(await openExport(user, 'PDF'));
     await waitFor(() => expect(pdf.requests).toHaveLength(1));
     unmount();
-    expect(pdf.requests[0]?.signal.aborted).toBe(true);
+    expect(pdf.requests[0]?.signal?.aborted).toBe(true);
     // With nothing else in it, File is left out of the menubar.
     render(<Harness entries={[]} />);
     expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
@@ -282,7 +283,7 @@ describe('File > Export', () => {
     );
     await user.click(await openExport(user, 'PDF'));
     const first = pdf.requests[0];
-    expect(first?.signal.aborted).toBe(false);
+    expect(first?.signal?.aborted).toBe(false);
     const running = await openExport(user, 'PDF');
     expect(running).toHaveAttribute('aria-disabled', 'true');
     await user.click(running);
@@ -293,10 +294,10 @@ describe('File > Export', () => {
     expect(await screen.findByText('success: PDF export is ready')).toBeVisible();
     await user.click(await openExport(user, 'PDF'));
     const second = pdf.requests[1];
-    expect(second?.signal.aborted).toBe(false);
+    expect(second?.signal?.aborted).toBe(false);
     expect(second?.signal).not.toBe(first?.signal);
     unmount();
-    expect(second?.signal.aborted).toBe(true);
+    expect(second?.signal?.aborted).toBe(true);
   });
 
   it('DOCE-EDITOR-6.28 allows a new export after a React Activity resumes', async () => {
@@ -311,12 +312,12 @@ describe('File > Export', () => {
     await user.click(await openExport(user, 'PDF'));
     expect(pdf.requests).toHaveLength(1);
     rerender(shown('hidden'));
-    expect(pdf.requests[0]?.signal.aborted).toBe(true);
+    expect(pdf.requests[0]?.signal?.aborted).toBe(true);
     rerender(shown('visible'));
 
     await user.click(await openExport(user, 'PDF'));
     expect(pdf.requests).toHaveLength(2);
-    expect(pdf.requests[1]?.signal.aborted).toBe(false);
+    expect(pdf.requests[1]?.signal?.aborted).toBe(false);
     const running = await openExport(user, 'PDF');
     expect(running).toHaveAttribute('aria-disabled', 'true');
 

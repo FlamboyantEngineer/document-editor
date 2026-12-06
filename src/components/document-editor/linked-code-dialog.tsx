@@ -32,13 +32,15 @@ function useResolvedCode(view: EditorView, url: string, source: CodeSourceAdapte
       if (!controller.signal.aborted) setAnswer({ request, state });
     };
     const timer = owner.setTimeout(() => {
-      void hostResult(() => source.resolve(address, controller.signal)).then((result) => {
-        settle(
-          result.ok
-            ? { status: 'ready', code: result.value }
-            : { status: result.error.kind === 'not-found' ? 'missing' : 'failed' },
-        );
-      });
+      void hostResult(() => source.resolve(address, { signal: controller.signal })).then(
+        (result) => {
+          settle(
+            result.ok
+              ? { status: 'ready', code: result.value }
+              : { status: result.error.kind === 'not-found' ? 'missing' : 'failed' },
+          );
+        },
+      );
     }, 300);
     return () => {
       owner.clearTimeout(timer);

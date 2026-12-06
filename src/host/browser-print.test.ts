@@ -7,7 +7,7 @@ import type { ExportRequest } from './export-adapters.js';
 const CONTENT: DocumentFile = { formatVersion: 1, sections: [] };
 
 // An export request whose snapshot names the options it was asked with.
-function request(signal = new AbortController().signal): ExportRequest {
+function request(): ExportRequest {
   return {
     content: CONTENT,
     snapshot: (options) =>
@@ -15,7 +15,6 @@ function request(signal = new AbortController().signal): ExportRequest {
         ok: true,
         value: `<title>${options?.title ?? ''}</title>${String(options?.stylesheets)}`,
       }),
-    signal,
   };
 }
 
@@ -135,7 +134,7 @@ describe('the browser print', () => {
     const frames = blockingPrints();
     const controller = new AbortController();
     controller.abort();
-    const result = await browserPrint().run(request(controller.signal));
+    const result = await browserPrint().run(request(), { signal: controller.signal });
     frames.stop();
     expect(result.ok).toBe(false);
     expect(frames.printed).toEqual([]);

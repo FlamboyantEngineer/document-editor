@@ -13,7 +13,7 @@ export function createMemoryCompletion(
   let sessions = 0;
   return {
     agent: MEMORY_COMPLETION_AGENT,
-    complete: ({ signal: _signal, ...context }) => {
+    complete: (context) => {
       try {
         sessions += 1;
         const value = { text: complete(context), session: `completion-${String(sessions)}` };

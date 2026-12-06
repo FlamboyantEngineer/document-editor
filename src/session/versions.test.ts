@@ -149,7 +149,7 @@ describe('createDocumentVersions', () => {
     const started = deferred<void>();
     let signal: AbortSignal | undefined;
     vi.spyOn(host.versions, 'loadSnapshot').mockImplementationOnce((_doc, _revision, supplied) => {
-      signal = supplied;
+      signal = supplied?.signal;
       started.resolve();
       return held.promise;
     });

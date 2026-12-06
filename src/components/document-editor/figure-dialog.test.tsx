@@ -130,7 +130,7 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
         source = { fileAssetId: '', src: url };
       }
       await act(async () => older.resolve(uploadResult('older')));
-      expect(upload.mock.calls[0]?.[1]?.aborted).toBe(true);
+      expect(upload.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
       const preview = screen.getByRole('figure', { name: 'Preview' });
       expect(within(preview).getByRole('presentation')).toHaveAttribute(
         'src',
@@ -320,7 +320,8 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
     const { unmount } = render(<FigureDialog {...props} figureType="diagram" />);
     expect(screen.getByRole('button', { name: 'Insert' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Draw diagram…' }));
-    expect(edit).toHaveBeenCalledWith(null, expect.any(AbortSignal), {
+    expect(edit).toHaveBeenCalledWith(null, {
+      signal: expect.any(AbortSignal),
       onSave: expect.any(Function),
     });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Insert' })).toBeEnabled());
@@ -337,8 +338,7 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Edit diagram…' }));
     expect(edit).toHaveBeenLastCalledWith(
       { assetId: 'drawing-1', snapshotId: 'drawing-1' },
-      expect.any(AbortSignal),
-      { onSave: expect.any(Function) },
+      { signal: expect.any(AbortSignal), onSave: expect.any(Function) },
     );
     await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Apply' }));

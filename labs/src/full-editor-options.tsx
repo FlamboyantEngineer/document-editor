@@ -188,9 +188,9 @@ export function labRunner(
   const { inputsKey, ...rest } = runner;
   const counted: Writable<ScriptRunnerAdapter> = {
     ...rest,
-    run: (request, signal) => {
+    run: (request, options) => {
       onRun(pinName(request.document));
-      return runner.run(request, signal);
+      return runner.run(request, options);
     },
   };
   if (keyed && inputsKey) counted.inputsKey = inputsKey;

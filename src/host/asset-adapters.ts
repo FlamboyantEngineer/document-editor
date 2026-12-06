@@ -1,7 +1,7 @@
 // The adapters for the files a document shows: uploaded assets, found by search or placed by
 // address, and the diagrams figures draw through the host's diagram editor.
 
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 
 /** An uploaded file the document references. */
 export interface StoredAsset {
@@ -35,18 +35,20 @@ export interface AssetSearchPage {
 }
 
 /** What an upload is for: the asset of the figure it replaces, which the host may add it to. */
-export interface AssetUploadOptions {
+export interface AssetUploadOptions extends HostCallOptions {
   /** The figure's current asset, so a new image for the same figure can be a new snapshot of it. */
   readonly current?:
     { readonly assetId: string; readonly snapshotId?: string | undefined } | undefined;
 }
 
+/** Which page of a search to answer. */
+export interface AssetSearchOptions extends HostCallOptions {
+  /** The cursor of the page before, which answered it. */
+  readonly cursor?: string | undefined;
+}
+
 export interface AssetAdapter {
-  upload(
-    file: File,
-    signal?: AbortSignal,
-    options?: AssetUploadOptions,
-  ): Promise<HostResult<StoredAsset>>;
+  upload(file: File, options?: AssetUploadOptions): Promise<HostResult<StoredAsset>>;
   /**
    * The largest file an upload takes, in bytes. The editor names it before a file is chosen and
    * refuses a larger file without calling `upload`.
@@ -57,10 +59,7 @@ export interface AssetAdapter {
    * `cursor` the page after the one that returned it. Without it the editor offers no asset
    * browser, only uploads and addresses.
    */
-  search?(
-    query: string,
-    options: { readonly signal: AbortSignal; readonly cursor?: string | undefined },
-  ): Promise<HostResult<AssetSearchPage>>;
+  search?(query: string, options?: AssetSearchOptions): Promise<HostResult<AssetSearchPage>>;
   /**
    * URL for an asset id stored in a document, at the snapshot it names when given, as of the time
    * the document shows its assets as of (`asOf`, null or absent for now), such as an earlier
@@ -85,7 +84,7 @@ export interface StoredDiagram extends DiagramRef {
 }
 
 /** What the editor hands the host's diagram editor besides the diagram. */
-export interface DiagramEditOptions {
+export interface DiagramEditOptions extends HostCallOptions {
   /** Called with the diagram as each save stores it, before the editor resolves. */
   readonly onSave?: ((diagram: StoredDiagram) => void) | undefined;
 }
@@ -100,7 +99,6 @@ export interface DiagramAdapter {
    */
   edit(
     diagram: DiagramRef | null,
-    signal: AbortSignal,
     options?: DiagramEditOptions,
   ): Promise<HostResult<StoredDiagram | null>>;
 }

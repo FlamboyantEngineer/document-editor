@@ -193,9 +193,9 @@ describe('stale script output', () => {
     const ran: string[] = [];
     const watched: ScriptRunnerAdapter = {
       ...runner,
-      run: (request, signal) => {
+      run: (request, options) => {
         ran.push(request.source);
-        return runner.run(request, signal);
+        return runner.run(request, options);
       },
     };
     const view = new EditorView(document.createElement('div'), {

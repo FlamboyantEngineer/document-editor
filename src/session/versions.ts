@@ -155,7 +155,7 @@ function followVersionList(
       list.set({ ...list.get(), status: 'failed', error: unsupported('list') });
       return;
     }
-    const response = await hostResult(() => store.list(documentId, controller.signal));
+    const response = await hostResult(() => store.list(documentId, { signal: controller.signal }));
     if (controller.signal.aborted || request !== requested) return;
     const listed = isDenied() ? denied('list') : response;
     const { value } = listed.ok ? listed : { value: null };

@@ -1,7 +1,7 @@
 // What comments may mention: people, groups, assistants or kinds of the host's own, and how a
 // mention is written into a comment's text and read back.
 
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 
 /** Someone or something a comment can mention. */
 export interface MentionTarget {
@@ -25,7 +25,7 @@ export type MentionTextRun =
 /** What comments may mention, and how mentions are written into a comment's text. */
 export interface MentionsAdapter {
   /** The people, groups and assistants matching what the reader typed after `@`. */
-  find(query: string, signal?: AbortSignal): Promise<HostResult<readonly MentionTarget[]>>;
+  find(query: string, options?: HostCallOptions): Promise<HostResult<readonly MentionTarget[]>>;
   /**
    * Writes a target into the text. Defaults to `@[Name](id)` for a person and `@kind[Name](id)`
    * for another kind.

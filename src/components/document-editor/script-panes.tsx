@@ -98,7 +98,7 @@ async function runForPreview(
   input: Parameters<ScriptRunnerAdapter['run']>[0],
   signal: AbortSignal | undefined,
 ): Promise<Awaited<ReturnType<ScriptRunnerAdapter['run']>>> {
-  return hostResult(() => runner.run(input, signal));
+  return hostResult(() => runner.run(input, { signal }));
 }
 
 /**

@@ -405,9 +405,9 @@ describe('loadPagesFonts', () => {
   it('DOCE-PAGINATION-12.5 counts a request the host never answers as failed, and stops asking once destroyed', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const signals: AbortSignal[] = [];
-    const fonts = fontAdapter((families, { signal }) => {
+    const fonts = fontAdapter((families, options) => {
       if (!families.includes('Lab Geist Mono')) return Promise.resolve(ok(filesOf(families)));
-      if (signal) signals.push(signal);
+      if (options?.signal) signals.push(options.signal);
       return new Promise(() => {
         // Never settles.
       });
@@ -675,8 +675,8 @@ describe('loadPagesFonts', () => {
     const fonts: FontsAdapter = {
       load: () => Promise.resolve(ok([])),
       shaper: () => Promise.resolve(ok(harfBuzzWasm())),
-      files: (families, { signal }) => {
-        signals.push(signal);
+      files: (families, options) => {
+        signals.push(options?.signal);
         if (families.includes('Lab Geist Mono')) return pending.promise;
         if (families.includes('Unserved')) throw new Error('Font service unavailable');
         return Promise.resolve(ok(filesOf(families)));

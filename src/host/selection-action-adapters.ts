@@ -3,7 +3,7 @@
 // or review them, and answers the replacements and the comments it makes, which the editor
 // records as the agent's suggestions and comment threads.
 
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 
 /** A selected passage: a range of one element's text, by element id and offsets in its text. */
 export interface SelectionPassage {
@@ -26,7 +26,6 @@ export interface SelectionActionRequest {
   readonly instruction?: string | undefined;
   /** The selected passages, in document order. */
   readonly passages: readonly SelectionPassage[];
-  readonly signal?: AbortSignal | undefined;
 }
 
 /** A replacement or a comment the provider makes, on a range of a passage's element text. */
@@ -51,5 +50,8 @@ export interface SelectionActionAnswer {
 export interface SelectionActionsAdapter {
   /** The agent its suggestions and comments are attributed to (its contributor id). */
   readonly agent: string;
-  run(request: SelectionActionRequest): Promise<HostResult<SelectionActionAnswer>>;
+  run(
+    request: SelectionActionRequest,
+    options?: HostCallOptions,
+  ): Promise<HostResult<SelectionActionAnswer>>;
 }

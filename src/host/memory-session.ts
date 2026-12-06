@@ -77,7 +77,7 @@ export function createMemorySessionParts(initial: EditorCapabilities) {
   const capabilitySubscribers = createSubscribers<EditorCapabilities>();
   const lifecycleSubscribers = createSubscribers<LifecycleEvent>();
   const permissions: PermissionsAdapter = {
-    capabilities: () => Promise.resolve(capabilities),
+    capabilities: () => Promise.resolve({ ok: true, value: capabilities }),
     subscribe: (_documentId, onCapabilities) => capabilitySubscribers.add(onCapabilities),
   };
   const lifecycle: LifecycleAdapter = { subscribe: lifecycleSubscribers.add };

@@ -71,12 +71,12 @@ function useCitationTargets(
     if (!documentId || !source.targets) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
-    void hostResult(async () => (await source.targets?.(documentId, signal)) ?? UNAVAILABLE).then(
-      (result) => {
-        if (!controller.signal.aborted)
-          setLoaded({ documentId, targets: result.ok ? result.value : [] });
-      },
-    );
+    void hostResult(
+      async () => (await source.targets?.(documentId, { signal })) ?? UNAVAILABLE,
+    ).then((result) => {
+      if (!controller.signal.aborted)
+        setLoaded({ documentId, targets: result.ok ? result.value : [] });
+    });
     return () => controller.abort();
   }, [source, documentId]);
   const targets = loaded?.documentId === documentId ? loaded.targets : [];
@@ -140,7 +140,7 @@ function DocumentPicker({
         draft.pickCitation(picked && isString(id) ? { id, reference: picked } : null);
       }}
       loadItems={async (query, signal) => {
-        const result = await hostResult(() => source.search(query, signal));
+        const result = await hostResult(() => source.search(query, { signal }));
         if (!result.ok) return [];
         return result.value.map((each, index) => {
           const id = `${each.baseline.documentId}#${each.baseline.target?.id ?? ''}#${String(index)}`;

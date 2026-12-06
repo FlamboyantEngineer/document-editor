@@ -58,10 +58,10 @@ export function browserPrint(options: BrowserPrintOptions = {}): DocumentExport 
   return {
     id: options.id ?? 'print',
     label: options.label ?? 'Print',
-    run: async ({ snapshot, signal }) => {
+    run: async ({ snapshot }, { signal } = {}) => {
       const html = await snapshot(options.snapshot);
       if (!html.ok) return html;
-      if (signal.aborted) return ABORTED;
+      if (signal?.aborted) return ABORTED;
       const owner = options.document ?? document;
       const frame = owner.createElement('iframe');
       frame.setAttribute('aria-hidden', 'true');
@@ -80,7 +80,7 @@ export function browserPrint(options: BrowserPrintOptions = {}): DocumentExport 
       owner.body.append(frame);
       await loaded;
       const shown = frame.contentWindow;
-      if (signal.aborted || !shown) {
+      if (signal?.aborted || !shown) {
         frame.remove();
         return ABORTED;
       }
