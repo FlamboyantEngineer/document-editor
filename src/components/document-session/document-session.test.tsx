@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
@@ -150,5 +150,30 @@ describe('DocumentSessionBoundary', () => {
       expect(typed?.text).toBe('!');
       expect(typed?.marks?.[0]).toMatchObject({ type: 'insertion', attrs: { author: 'grace' } });
     });
+  });
+});
+
+describe('useDocumentSession', () => {
+  it('DOCE-SESSION-1.6 never gives the previous document while the next one opens', () => {
+    const host = createMemoryHost({
+      documents: [
+        { id: 'doc', content: DOCUMENT },
+        { id: 'other', content: DOCUMENT },
+      ],
+    });
+    const seen: { asked: string; given: string | null }[] = [];
+    const { rerender, unmount } = renderHook(
+      ({ documentId }: { documentId: string }) => {
+        const session = useDocumentSession({ host, documentId, mode: 'store' });
+        seen.push({ asked: documentId, given: session?.documentId ?? null });
+        return session;
+      },
+      { initialProps: { documentId: 'doc' } },
+    );
+    rerender({ documentId: 'other' });
+    unmount();
+    expect(seen.some(({ given }) => given === 'doc')).toBe(true);
+    expect(seen.filter(({ asked, given }) => given !== null && given !== asked)).toEqual([]);
+    expect(seen.at(-1)).toEqual({ asked: 'other', given: 'other' });
   });
 });
