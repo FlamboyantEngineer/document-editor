@@ -279,7 +279,9 @@ describe('store-mode saving', () => {
   });
 
   it('DOCE-SESSION-2.1 leaves a document clean after a change of ids or authorship alone', async () => {
-    const session = open(hostWith());
+    const host = hostWith();
+    const save = vi.spyOn(host.documents, 'save');
+    const session = open(host);
     await session.ready;
     session.update((state) => {
       const text = afterFirst(state) - 1;
@@ -295,9 +297,11 @@ describe('store-mode saving', () => {
     });
     const { doc } = shown(session).state;
     expect(doc.nodeAt(afterFirst(shown(session).state) - 2)?.attrs.dataId).toBe('b0000002');
-    expect(session.status.get().dirty).toBe(false);
+    // Measured when the save comes, not on the change: until then the status may read dirty.
+    expect(await session.flush()).toBe(true);
     expect(session.hasUnsavedChanges()).toBe(false);
-    expect(session.status.get().save).toBe('idle');
+    expect(session.status.get()).toMatchObject({ save: 'saved', dirty: false });
+    expect(save).not.toHaveBeenCalled();
     typeText(session, 'Oh ');
     expect(session.hasUnsavedChanges()).toBe(true);
     expect(session.status.get()).toMatchObject({ save: 'dirty', dirty: true });

@@ -2,8 +2,8 @@
 // at a time against the revision they were edited from, and automatic saves after a pause.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { withElementIds } from '../engine/element-ids.js';
-import type { EditorHost, HostError, StoredDocument } from '../host/adapters.js';
+import { hasUnidentifiedElements } from '../engine/unidentified-elements.js';
+import type { EditorHost, HostError, SavedState, StoredDocument } from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
@@ -13,6 +13,7 @@ import { isFunction } from '../utils/value-guards.js';
 import { contentKey, storedContentKey } from './dirty.js';
 import type { SessionDocument, SessionStateUpdate } from './document-session.js';
 import { samePin } from './open-document.js';
+import { sameStoredContent } from './same-content.js';
 import { createSaveRetry } from './save-retry.js';
 import type { SessionStatus } from './status.js';
 import type { WritableStore } from './value-store.js';
@@ -37,16 +38,18 @@ interface StoreBaseline {
 
 /** The baseline of a document the editor read from the store: `doc` is its content as read. */
 export function storeBaseline(doc: ProseMirrorNode, stored: StoredDocument): StoreBaseline {
+  const pin = stored.content.template ?? null;
+  // Written back from the document as read, so a merge compares it with the reader's version in
+  // the one form the editor writes.
+  const content = writeDocumentFile(doc, { template: pin });
   return {
-    key: contentKey(doc),
+    key: storedContentKey(content),
     empty: isEmptyDocument(doc),
-    repairDue: needsIdRepair(doc),
+    repairDue: hasUnidentifiedElements(doc),
     revision: stored.revision,
     sequence: stored.sequence,
-    pin: stored.content.template ?? null,
-    // Written back from the document as read, so a merge compares it with the reader's version in
-    // the one form the editor writes.
-    content: writeDocumentFile(doc, { template: stored.content.template ?? null }),
+    pin,
+    content,
   };
 }
 
@@ -63,11 +66,6 @@ interface StoreSavingContext {
    * host gives it; the session merges it in and `rebase`s.
    */
   onConflict: (current: StoredDocument | null) => Promise<void>;
-}
-
-/** Whether a document has an element without a valid id of its own, which a repair would give. */
-function needsIdRepair(doc: ProseMirrorNode): boolean {
-  return withElementIds(doc) !== doc;
 }
 
 /** Whether a document holds no content: no text and no object, only empty blocks. */
@@ -102,13 +100,15 @@ interface Saver {
 const patchStatus = ({ status }: StoreSavingContext, next: Partial<SessionStatus>) =>
   status.set({ ...status.get(), ...next });
 
+// Whether a document differs from the baseline; `key` is its content's key when already written.
 const changedSince = (
   baseline: StoreBaseline,
   { doc, pin }: { doc: ProseMirrorNode; pin: TemplatePin | null },
+  key?: string,
 ) =>
   !samePin(pin, baseline.pin) ||
-  contentKey(doc) !== baseline.key ||
-  (baseline.repairDue && !needsIdRepair(doc));
+  (key ?? contentKey(doc)) !== baseline.key ||
+  (baseline.repairDue && !hasUnidentifiedElements(doc));
 
 // An automatic save may preserve an empty document, but only the writer may clear a stored one.
 const wouldEmpty = (baseline: StoreBaseline, doc: ProseMirrorNode) =>
@@ -116,22 +116,22 @@ const wouldEmpty = (baseline: StoreBaseline, doc: ProseMirrorNode) =>
 
 // One save of what the document holds now; a change made meanwhile stays to save.
 // It answers why the store refused it, or null.
-async function saveOnce(
-  { context, state, schedule }: Saver,
-  automatic: boolean,
-): Promise<HostError | null> {
+async function saveOnce(saver: Saver, automatic: boolean): Promise<HostError | null> {
+  const { context, state } = saver;
   const current = context.current();
   if (!current || !state.dirty || state.closed || state.held) return null;
   if (automatic && wouldEmpty(state.baseline, current.doc)) return null;
+  const { doc, pin } = current;
+  // Written once: its key measures it, the store keeps it and the baseline takes both.
+  const content = writeDocumentFile(doc, { template: pin });
+  const key = storedContentKey(content);
   // A document changed back to what the store holds has nothing to save.
-  if (!changedSince(state.baseline, current)) {
+  if (!changedSince(state.baseline, current, key)) {
     state.dirty = false;
     patchStatus(context, { save: 'saved', error: null, dirty: false });
     return null;
   }
-  const { doc, pin } = current;
   patchStatus(context, { save: 'saving', error: null });
-  const content = writeDocumentFile(doc, { template: pin });
   const result = await hostResult(() =>
     context.host.documents.save(context.documentId, {
       content,
@@ -144,20 +144,32 @@ async function saveOnce(
     if (result.error.kind === 'conflict') await context.onConflict(result.error.current ?? null);
     return result.error;
   }
+  takeSaved(saver, { doc, pin, content, key }, result.value);
+  return null;
+}
+
+// Takes a saved document as the baseline. A document changed since is saved again after a pause,
+// measured then; the same document needs no measure.
+function takeSaved(
+  { context, state, schedule }: Saver,
+  saved: { doc: ProseMirrorNode; pin: TemplatePin | null; content: DocumentFile; key: string },
+  { revision, sequence }: SavedState,
+) {
+  const { doc, pin } = saved;
   state.baseline = {
-    key: storedContentKey(content),
+    key: saved.key,
     empty: isEmptyDocument(doc),
-    repairDue: needsIdRepair(doc),
-    revision: result.value.revision,
-    sequence: result.value.sequence,
+    // Once saved repaired, the ids are never measured again.
+    repairDue: state.baseline.repairDue && hasUnidentifiedElements(doc),
+    revision,
+    sequence,
     pin,
-    content,
+    content: saved.content,
   };
   const after = context.current();
-  state.dirty = after !== null && changedSince(state.baseline, after);
+  state.dirty = after !== null && (after.doc !== doc || !samePin(after.pin, pin));
   patchStatus(context, { save: state.dirty ? 'dirty' : 'saved', dirty: state.dirty });
   if (state.dirty) schedule();
-  return null;
 }
 
 // Measures the document now against the baseline, and saves it after a pause when it changed.
@@ -233,12 +245,14 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
       state.held = false;
       remeasure(saver);
     },
-    /** Measures a new document against the baseline and saves it after a pause when it changed. */
-    changed: (doc: ProseMirrorNode, pin: TemplatePin | null) => {
+    /**
+     * Takes a new document as maybe changed and saves it after a pause. It is not measured here,
+     * off the writer's keys: the save measures it first, and one changed back is then clean.
+     */
+    changed: () => {
       retry.reset();
       if (!state.dirty) {
-        state.dirty = changedSince(state.baseline, { doc, pin });
-        if (!state.dirty) return;
+        state.dirty = true;
         if (!state.held) patchStatus(context, { save: 'dirty', dirty: true });
       }
       if (!state.held) saver.schedule();
@@ -267,7 +281,7 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
   };
 }
 
-// Commits the editor's new state, measuring a changed document for saving.
+// Commits the editor's new state; one whose stored blocks changed is saved after a pause.
 export function commitState(
   {
     document,
@@ -283,5 +297,5 @@ export function commitState(
   const state = isFunction(update) ? update(shown.state) : update;
   if (state === shown.state) return;
   document.set({ ...shown, state });
-  if (state.doc !== shown.state.doc) saving?.changed(state.doc, shown.pin);
+  if (!sameStoredContent(shown.state.doc, state.doc)) saving?.changed();
 }
