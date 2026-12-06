@@ -90,8 +90,8 @@ export function labPdfExport(service: LabPrintService): DocumentExport {
       const result = await printSnapshot(framePage(frame), html, { timeout: 10_000 });
       if (!result.ok) return { ok: false, error: { kind: 'unavailable' } };
       const pages = frame.contentDocument?.querySelectorAll('.pm-page').length ?? 0;
-      printed = { pages, failedImages: result.failedImages };
-      return { ok: true, value: result.pdf };
+      printed = { pages, failedImages: result.value.failedImages };
+      return { ok: true, value: result.value.pdf };
     },
     save: (file) => {
       service.saved(file, printed.pages, printed.failedImages);

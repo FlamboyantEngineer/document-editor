@@ -176,8 +176,8 @@ describe('pictures', () => {
 
   it('DOCE-FORMAT-5.8 reads an embedded figure back as a figure at its size', async () => {
     const read = await readDocx(writeDocx(fileOf(figure({ src: DATA }))));
-    if (!read.ok) throw new Error(read.message);
-    const [read0] = read.file.sections[0]?.content ?? [];
+    if (!read.ok) throw new Error(read.error.message);
+    const [read0] = read.value.file.sections[0]?.content ?? [];
     expect(read0?.type).toBe('figure');
     expect(read0?.attrs).toMatchObject({ alt: 'Pond', width: 200, height: 100 });
   });

@@ -15,7 +15,7 @@ import {
 } from '../../model/format/document-format.js';
 import type { TemplateFile } from '../../model/format/template-format.js';
 import { isString } from '../../utils/value-guards.js';
-import { importError, type ImportFailure, isImportError } from '../import-error.js';
+import { type ImportError, importError, isImportError } from '../import-error.js';
 import {
   createImportWarnings,
   type ImportWarning,
@@ -89,23 +89,26 @@ export interface DocxReadOptions {
 }
 
 /** A document read, or why it could not be. */
+/** A Word document read as a stored document, with what it brought besides. */
+export interface DocxImport {
+  readonly file: DocumentFile;
+  readonly warnings: ImportWarning[];
+  /** The comment threads the document's comment marks name. */
+  readonly comments: CommentThread[];
+  /** The embedded images the document's figures and images show. */
+  readonly images: ImportedImage[];
+  /** Each section's page, in section order; null where the document sets none. */
+  readonly pages: (ImportedPage | null)[];
+  /** The text of the document's title paragraph, such as for the new document's name; null for none. */
+  readonly title: string | null;
+  /** How many headings, tables, images and footnotes the document holds. */
+  readonly counts: DocxCounts;
+}
+
+/** A Word document read, or why it could not be (TS12). */
 export type DocxRead =
-  | {
-      readonly ok: true;
-      readonly file: DocumentFile;
-      readonly warnings: ImportWarning[];
-      /** The comment threads the document's comment marks name. */
-      readonly comments: CommentThread[];
-      /** The embedded images the document's figures and images show. */
-      readonly images: ImportedImage[];
-      /** Each section's page, in section order; null where the document sets none. */
-      readonly pages: (ImportedPage | null)[];
-      /** The text of the document's title paragraph, such as for the new document's name; null for none. */
-      readonly title: string | null;
-      /** How many headings, tables, images and footnotes the document holds. */
-      readonly counts: DocxCounts;
-    }
-  | { readonly ok: false; readonly failure: ImportFailure; readonly message: string };
+  | { readonly ok: true; readonly value: DocxImport }
+  | { readonly ok: false; readonly error: ImportError };
 
 interface Parts {
   readonly package: DocxPackage;
@@ -325,19 +328,21 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
   refuseLargeOutput(file, limits);
   return {
     ok: true,
-    file,
-    warnings: warnings.list(),
-    comments: shared.comments.threads(file),
-    images: parts.package.images,
-    pages,
-    ...readSummary(file.sections),
+    value: {
+      file,
+      warnings: warnings.list(),
+      comments: shared.comments.threads(file),
+      images: parts.package.images,
+      pages,
+      ...readSummary(file.sections),
+    },
   };
 }
 
 /**
  * A word processing document read into a stored document (DOCE-IMPORT-2.1), with its warnings,
  * comment threads, images and section pages; or, for bytes that are not such a document, a
- * damaged one or one over the limits, `{ ok: false, failure, message }`.
+ * damaged one or one over the limits, `{ ok: false, error: { kind, message } }`.
  */
 export async function readDocx(
   bytes: Uint8Array,
@@ -347,6 +352,6 @@ export async function readDocx(
     return await readDocument(bytes, options);
   } catch (error) {
     if (!isImportError(error)) throw error;
-    return { ok: false, failure: error.failure, message: error.message };
+    return { ok: false, error: { kind: error.kind, message: error.message } };
   }
 }

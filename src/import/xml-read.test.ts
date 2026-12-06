@@ -40,7 +40,7 @@ describe('reading XML parts', () => {
       '<a/><?xml version="1.0"?>',
     ]) {
       expect(() => readXml(source), source).toThrow(
-        expect.objectContaining({ name: 'ImportError', failure: 'damaged' }),
+        expect.objectContaining({ name: 'ImportError', kind: 'damaged' }),
       );
     }
   });
@@ -51,16 +51,14 @@ describe('reading XML parts', () => {
       '<!DOCTYPE a SYSTEM "file:///etc/passwd"><a/>',
     ]) {
       expect(() => readXml(source), source).toThrow(
-        expect.objectContaining({ name: 'ImportError', failure: 'refused' }),
+        expect.objectContaining({ name: 'ImportError', kind: 'refused' }),
       );
     }
     expect(() => readXml(nested(256))).not.toThrow();
     expect(() => readXml(nested(257))).toThrow(
-      expect.objectContaining({ name: 'ImportError', failure: 'too-large' }),
+      expect.objectContaining({ name: 'ImportError', kind: 'too-large' }),
     );
-    expect(() => readXml('<a><b/></a>', 1)).toThrow(
-      expect.objectContaining({ failure: 'too-large' }),
-    );
-    expect(() => readXml(nested(5), 4)).toThrow(expect.objectContaining({ failure: 'too-large' }));
+    expect(() => readXml('<a><b/></a>', 1)).toThrow(expect.objectContaining({ kind: 'too-large' }));
+    expect(() => readXml(nested(5), 4)).toThrow(expect.objectContaining({ kind: 'too-large' }));
   });
 });

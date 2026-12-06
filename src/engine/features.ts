@@ -141,7 +141,7 @@ export { getMatchAt } from './search-matches.js';
 export type { SearchResult, SearchResultsOptions } from './search-results.js';
 export { listSearchResults } from './search-results.js';
 export type {
-  SelectionActionFailure,
+  SelectionActionError,
   SelectionActionOptions,
   SelectionActionResult,
 } from './selection-actions.js';

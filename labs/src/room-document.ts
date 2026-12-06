@@ -97,7 +97,7 @@ function withAssistantSuggestion(file: DocumentFile): DocumentFile {
     },
   );
   if (!result.ok) throw new Error(result.error.message);
-  return writeDocumentFile(state.apply(result.tr).doc);
+  return writeDocumentFile(state.apply(result.value.tr).doc);
 }
 
 export const ROOM_DOCUMENT = withAssistantSuggestion(WRITTEN);

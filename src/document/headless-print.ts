@@ -83,7 +83,8 @@ async function waitForPrintReadiness(): Promise<PrintReadiness> {
  * editor shows a broken image, or a timeout.
  */
 export type HeadlessPrintResult =
-  { ok: true; pdf: Uint8Array; failedImages: readonly string[] } | { ok: false; reason: 'timeout' };
+  | { ok: true; value: { pdf: Uint8Array; failedImages: readonly string[] } }
+  | { ok: false; error: { kind: 'timeout' } };
 
 /**
  * Prints a snapshot (`exportSnapshot`) to PDF in a headless browser's page:
@@ -109,7 +110,7 @@ export async function printSnapshot(
   } finally {
     clearTimeout(timer);
   }
-  if (!ready) return { ok: false, reason: 'timeout' };
+  if (!ready) return { ok: false, error: { kind: 'timeout' } };
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, outline, tagged });
-  return { ok: true, pdf, failedImages: ready.failed };
+  return { ok: true, value: { pdf, failedImages: ready.failed } };
 }

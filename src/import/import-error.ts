@@ -4,20 +4,26 @@
  * Why a file could not be read at all: not of its format, damaged, over a limit, or of a kind the
  * reader refuses, such as a document with macros or XML entity declarations.
  */
-export type ImportFailure = 'unreadable' | 'damaged' | 'too-large' | 'refused';
+export type ImportErrorKind = 'unreadable' | 'damaged' | 'too-large' | 'refused';
+
+/** Why a reader read nothing: its kind, and a message for the writer. */
+export interface ImportError {
+  readonly kind: ImportErrorKind;
+  readonly message: string;
+}
 
 /** The error a reader throws inside, which the reader's caller gets as a failed result. */
-interface ImportError extends Error {
+interface ThrownImportError extends Error {
   name: 'ImportError';
-  failure: ImportFailure;
+  kind: ImportErrorKind;
 }
 
 /** An import error of a kind, with its message. */
-export function importError(failure: ImportFailure, message: string): ImportError {
-  return Object.assign(new Error(message), { name: 'ImportError' as const, failure });
+export function importError(kind: ImportErrorKind, message: string): ThrownImportError {
+  return Object.assign(new Error(message), { name: 'ImportError' as const, kind });
 }
 
 /** Whether an error is an import error. */
-export function isImportError(error: unknown): error is ImportError {
+export function isImportError(error: unknown): error is ThrownImportError {
   return error instanceof Error && error.name === 'ImportError';
 }

@@ -22,8 +22,8 @@ function styleOf(part: string, id: string): string {
 // A document written with a template and read back.
 async function readBack(file: DocumentFile, template: TemplateFile): Promise<DocumentFile> {
   const read = await readDocx(writeDocx(file, { template }), { template });
-  if (!read.ok) throw new Error(read.message);
-  return read.file;
+  if (!read.ok) throw new Error(read.error.message);
+  return read.value.file;
 }
 
 const parts = (file: DocumentFile, template?: TemplateFile) =>

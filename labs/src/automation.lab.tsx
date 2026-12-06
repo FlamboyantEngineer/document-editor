@@ -362,7 +362,7 @@ function Lab() {
       setResult(`Refused (${applied.error.kind}): ${applied.error.message}`);
       return;
     }
-    for (const thread of applied.threads) {
+    for (const thread of applied.value.threads) {
       await HOST.comments?.create(DOCUMENT_ID, {
         id: thread.id,
         quote: thread.quote,
@@ -371,7 +371,7 @@ function Lab() {
     }
     const listed = await HOST.comments?.list(DOCUMENT_ID);
     if (listed?.ok) setThreads(listed.value.length);
-    await save(current, applied.content, 'The batch');
+    await save(current, applied.value.content, 'The batch');
   };
   const anotherWriterSaves = async () => {
     const current = await reload();

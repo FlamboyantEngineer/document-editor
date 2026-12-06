@@ -111,17 +111,17 @@ describe('automation on stored documents', () => {
       AGENT,
     );
     if (!result.ok) throw new Error(result.error.message);
-    expect(result.baseRevision).toBe('r1');
-    expect(texts(result.content)).toEqual(['The log keeps a record.', 'Added', 'B']);
-    const added = result.content.sections[0]?.content[1];
+    expect(result.value.baseRevision).toBe('r1');
+    expect(texts(result.value.content)).toEqual(['The log keeps a record.', 'Added', 'B']);
+    const added = result.value.content.sections[0]?.content[1];
     expect(added?.attrs).toMatchObject({ id: expect.stringMatching(/^[0-9a-f]{8}$/) });
     expect(added?.attrs?.author).toBe('agent-1');
-    expect(result.content.sections[0]?.content[0]?.content?.[1]).toEqual({
+    expect(result.value.content.sections[0]?.content[0]?.content?.[1]).toEqual({
       type: 'text',
       text: 'record',
       marks: [{ type: 'contributor', attrs: { author: 'agent-1', aiSession: 's1' } }],
     });
-    expect(result.threads).toEqual([
+    expect(result.value.threads).toEqual([
       expect.objectContaining({ quote: 'B', text: 'Check this', actor: AGENT.actor }),
     ]);
     // The stored content it was given is left as it was.
@@ -135,7 +135,7 @@ describe('automation on stored documents', () => {
       { ...AGENT, mode: 'suggest' },
     );
     if (!result.ok) throw new Error(result.error.message);
-    const doc = readDocumentFile(result.content, schema).doc;
+    const doc = readDocumentFile(result.value.content, schema).doc;
     expect(listSuggestions(doc)).toEqual([
       expect.objectContaining({ author: 'agent-1', inserted: ' beta', deleted: '' }),
     ]);
@@ -152,7 +152,7 @@ describe('automation on stored documents', () => {
     });
     const read = describeDocument(file, { schema });
     const result = applyStoredEdits(file, edits, { ...AGENT, revision: read.revision });
-    expect(result.ok && texts(result.content)).toEqual(['Beta']);
+    expect(result.ok && texts(result.value.content)).toEqual(['Beta']);
   });
 
   it('DOCE-AUTOMATION-4.4 refuses edits in sections that may not be edited and at host locks', () => {

@@ -89,8 +89,15 @@ export interface CreatedThread {
   readonly actor: Actor;
 }
 
+/** What an applied batch made: its transaction, and the comment threads it anchored. */
+export interface AutomationApplied {
+  readonly tr: Transaction;
+  readonly threads: readonly CreatedThread[];
+}
+
+/** A batch applied, or why it was refused (TS12). */
 export type AutomationResult =
-  | { readonly ok: true; readonly tr: Transaction; readonly threads: readonly CreatedThread[] }
+  | { readonly ok: true; readonly value: AutomationApplied }
   | { readonly ok: false; readonly error: AutomationError };
 
 /** Marks the transactions the automation API makes, with their actor. */
@@ -358,7 +365,7 @@ export function applyEdits(
   }
   const tr = batch.tr.setMeta(automationKey, options.actor);
   if (options.mode === 'direct')
-    return { ok: true, tr: tr.scrollIntoView(), threads: batch.threads };
+    return { ok: true, value: { tr: tr.scrollIntoView(), threads: batch.threads } };
   const author = options.actor.id;
   const suggested = suggestTransaction(
     tr,
@@ -373,9 +380,6 @@ export function applyEdits(
     };
     return { ok: false, error };
   }
-  return {
-    ok: true,
-    tr: suggested.setMeta(automationKey, options.actor).scrollIntoView(),
-    threads: batch.threads,
-  };
+  const applied = suggested.setMeta(automationKey, options.actor).scrollIntoView();
+  return { ok: true, value: { tr: applied, threads: batch.threads } };
 }

@@ -49,8 +49,8 @@ export function AgentPanel({ view }: { view: EditorView | null }) {
       setReport(`Refused: ${result.error.message}`);
       return;
     }
-    view.dispatch(result.tr);
-    const threads = result.threads.map((thread) => `"${thread.quote}"`).join(', ');
+    view.dispatch(result.value.tr);
+    const threads = result.value.threads.map((thread) => `"${thread.quote}"`).join(', ');
     setReport(threads ? `Commented on ${threads}` : `Applied ${String(batch.length)} edit(s)`);
   };
   const rewrite = () =>
@@ -81,7 +81,7 @@ export function AgentPanel({ view }: { view: EditorView | null }) {
   const shorten = async () => {
     if (!view) return;
     const result = await runSelectionAction(view, SHORTEN, { action: 'shorten', mode });
-    setReport(result.ok ? 'Shortened the selection' : `Not shortened: ${result.reason}`);
+    setReport(result.ok ? 'Shortened the selection' : `Not shortened: ${result.error.kind}`);
   };
   const stream = () => {
     const block = view && paragraphAfter(view, 'Interfaces');

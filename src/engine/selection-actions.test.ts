@@ -146,7 +146,7 @@ describe('actions on the selected text', () => {
     expect(asked.map(({ action, instruction }) => [action, instruction])).toEqual([
       ['translate', 'Into Spanish'],
     ]);
-    expect(result.ok && result.threads.map(({ quote, text }) => [quote, text])).toEqual([
+    expect(result.ok && result.value.threads.map(({ quote, text }) => [quote, text])).toEqual([
       ['Three', 'Spell it out?'],
     ]);
     const authors = new Set(listSuggestions(view.state.doc).map((each) => each.author));
@@ -181,7 +181,10 @@ describe('actions on the selected text', () => {
       },
     };
     const result = await runSelectionAction(view, adapter, { action: 'translate' });
-    expect(result).toMatchObject({ ok: false, reason: 'refused', error: { kind: 'stale' } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { kind: 'refused', cause: { kind: 'stale' } },
+    });
     expect(textOf(view.state)).toBe('Zero One two|Three');
   });
 
@@ -193,8 +196,7 @@ describe('actions on the selected text', () => {
     };
     await expect(runSelectionAction(view, adapter, { action: 'review' })).resolves.toEqual({
       ok: false,
-      reason: 'host',
-      error: { kind: 'unavailable', message: 'Provider offline' },
+      error: { kind: 'host', cause: { kind: 'unavailable', message: 'Provider offline' } },
     });
     expect(textOf(view.state)).toBe('One two|Three');
   });
@@ -206,7 +208,7 @@ describe('actions on the selected text', () => {
       action: 'review',
       signal: AbortSignal.abort(),
     });
-    expect(result).toEqual({ ok: false, reason: 'aborted' });
+    expect(result).toEqual({ ok: false, error: { kind: 'aborted' } });
     expect(calls).toEqual([]);
   });
 
@@ -222,7 +224,7 @@ describe('actions on the selected text', () => {
       run: () => Promise.resolve({ ok: false, error: { kind: 'unavailable' } }),
     };
     expect(await runSelectionAction(view, failing, { action: 'review' })).toMatchObject({
-      reason: 'host',
+      error: { kind: 'host' },
     });
     const controller = new AbortController();
     controller.abort();
@@ -231,7 +233,7 @@ describe('actions on the selected text', () => {
       action: 'review',
       signal: controller.signal,
     });
-    expect(aborted).toMatchObject({ ok: false, reason: 'aborted' });
+    expect(aborted).toMatchObject({ ok: false, error: { kind: 'aborted' } });
     expect(textOf(view.state)).toBe('One two|Three');
   });
 

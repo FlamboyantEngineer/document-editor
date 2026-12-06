@@ -70,8 +70,8 @@ async function printed(page: Page, html: string) {
   const sheet = await page.context().newPage();
   const result = await printSnapshot(sheet, html);
   await sheet.close();
-  if (!result.ok) throw new Error(`The print did not finish: ${result.reason}`);
-  const pdf = Buffer.from(result.pdf);
+  if (!result.ok) throw new Error(`The print did not finish: ${result.error.kind}`);
+  const pdf = Buffer.from(result.value.pdf);
   const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu) ?? []).length;
   return { pages, texts: pdfPageTexts(pdf, pages) };
 }

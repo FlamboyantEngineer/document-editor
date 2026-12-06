@@ -349,7 +349,7 @@ async function printed_(page: Page) {
   const printed = await page.context().newPage();
   await printed.setViewportSize(ROOMY);
   const result = await printSnapshot(printed, html);
-  if (!result.ok) throw new Error(`The print did not finish: ${result.reason}`);
+  if (!result.ok) throw new Error(`The print did not finish: ${result.error.kind}`);
   await printed.emulateMedia({ media: 'print' });
   return printed;
 }

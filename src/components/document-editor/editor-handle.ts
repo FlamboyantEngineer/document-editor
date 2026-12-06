@@ -314,7 +314,7 @@ export function useEditorHandle(
       applyEdits(edits, options) {
         if (!view) return null;
         const result = applyEdits(view.state, edits, options);
-        if (result.ok) view.dispatch(result.tr);
+        if (result.ok) view.dispatch(result.value.tr);
         return result;
       },
       runSelectionAction: async (options) =>

@@ -22,14 +22,14 @@ const schema = createDocumentSchema();
 // The body read, checked to read in the editor with no problem (DOCE-IMPORT-2.9).
 async function read(body: string | DocxFixture, options: DocxReadOptions = {}): Promise<Read> {
   const result = await readDocx(buildDocx(isString(body) ? { body } : body), options);
-  if (!result.ok) throw new Error(result.message);
-  expect(readDocumentFile(result.file, schema).problems).toEqual([]);
+  if (!result.ok) throw new Error(result.error.message);
+  expect(readDocumentFile(result.value.file, schema).problems).toEqual([]);
   return result;
 }
 
-const blocks = (result: Read) => result.file.sections[0]?.content ?? [];
+const blocks = (result: Read) => result.value.file.sections[0]?.content ?? [];
 const warnings = (result: Read) =>
-  result.warnings.map(({ code, detail, count }) => ({ code, detail, count }));
+  result.value.warnings.map(({ code, detail, count }) => ({ code, detail, count }));
 const para = (text: string): StoredNode => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],

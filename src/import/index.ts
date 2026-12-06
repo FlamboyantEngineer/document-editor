@@ -18,9 +18,9 @@ export { DEFAULT_DOCX_LIMITS } from './docx/docx-checks.js';
 export type { ImportedImage } from './docx/docx-package.js';
 export type { DocxCounts } from './docx/docx-resolve.js';
 export type { ImportedPage } from './docx/docx-sections.js';
-export type { DocxRead, DocxReadOptions } from './docx/read-docx.js';
+export type { DocxImport, DocxRead, DocxReadOptions } from './docx/read-docx.js';
 export { readDocx } from './docx/read-docx.js';
-export type { ImportFailure } from './import-error.js';
+export type { ImportError, ImportErrorKind } from './import-error.js';
 export type {
   ImportWarning,
   ImportWarningCode,

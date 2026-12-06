@@ -5,6 +5,7 @@
 
 export type {
   Actor,
+  AutomationApplied,
   AutomationEdit,
   AutomationError,
   AutomationErrorKind,
@@ -41,6 +42,7 @@ export { getAuthoredContent } from './authored-content.js';
 export type {
   DescribedSection,
   DocumentDescription,
+  StoredEdit,
   StoredEditError,
   StoredEditOptions,
   StoredEditResult,
