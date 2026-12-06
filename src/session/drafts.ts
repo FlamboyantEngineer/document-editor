@@ -12,6 +12,7 @@ import { createTrailingTimer } from '../utils/trailing-timer.js';
 import { storedContentKey } from './dirty.js';
 import type { SessionDocument } from './document-session.js';
 import { accessDrafts } from './draft-access.js';
+import { createDraftReport, type DraftReport, type SessionLabels } from './draft-report.js';
 import { readStored, samePin } from './open-document.js';
 import type { PendingEdits } from './pending-edits.js';
 import type { SessionStatus } from './status.js';
@@ -40,6 +41,7 @@ interface StoreDraftsContext {
   /** How long after the last change the draft is kept, in milliseconds. */
   delay: number;
   now?: (() => Date) | undefined;
+  report: DraftReport;
 }
 
 const sameContent = (one: DocumentFile, other: DocumentFile) =>
@@ -69,14 +71,14 @@ function createStoreDrafts(context: StoreDraftsContext) {
       baseRevision: context.revision(),
       savedAt: now().toISOString(),
     };
-    void adapter.put(draft);
+    void adapter.put(draft).then(context.report.kept);
   };
   const { schedule, cancel } = createTrailingTimer(context.delay, keepNow);
   const clear = () => {
     cancel();
     if (!adapter || !kept || held || closed) return;
     kept = false;
-    void adapter.clear('store');
+    void adapter.clear('store').then(context.report.cleared);
   };
 
   return {
@@ -133,7 +135,8 @@ interface SessionDraftsContext {
   /** How long after the last change the draft is kept, in milliseconds. */
   delay: number;
   document: WritableStore<SessionDocument | null>;
-  status: ValueStore<SessionStatus>;
+  status: WritableStore<SessionStatus>;
+  labels?: Partial<SessionLabels> | undefined;
   pending: PendingEdits;
   /** Publishes the restored body and pin together while the offer is current. */
   applyDraft(
@@ -242,6 +245,7 @@ export function createSessionDrafts(context: SessionDraftsContext) {
   let offered: StoreDraft | null = null;
   const kept = createStoreDrafts({
     ...context,
+    report: createDraftReport(context, context.status),
     content: () => {
       const shown = document.get();
       if (!shown || !unsaved()) return null;

@@ -14,6 +14,7 @@ import type { RoomState } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import { accessDrafts } from './draft-access.js';
+import { createDraftReport, type DraftReport, type SessionLabels } from './draft-report.js';
 import { type MergeConflict, mergeDocuments } from './merge.js';
 import { findConflictVersion, type MergeChoice, resolveMergeConflict } from './merge-conflicts.js';
 import { readStored } from './open-document.js';
@@ -27,18 +28,20 @@ interface RoomDraftsContext {
   documentId: string;
   schema: Schema;
   stores: SessionStores;
+  labels?: Partial<SessionLabels> | undefined;
 }
-
-const loadOffline = () => import('../collab/offline.js');
-const SWAPPED: Record<MergeChoice, MergeChoice> = { mine: 'theirs', theirs: 'mine', both: 'both' };
-type SendRoomDocument = Awaited<ReturnType<typeof loadOffline>>['sendRoomDocument'];
 
 // What keeps the draft of the current connection: `keeper` once the offline module has loaded.
 interface Keeping {
   stop: () => void;
   keeper: RoomDrafts | null;
   closed: boolean;
+  report: DraftReport;
 }
+
+const loadOffline = () => import('../collab/offline.js');
+const SWAPPED: Record<MergeChoice, MergeChoice> = { mine: 'theirs', theirs: 'mine', both: 'both' };
+type SendRoomDocument = Awaited<ReturnType<typeof loadOffline>>['sendRoomDocument'];
 
 // Keeps the room's draft once no leftover waits for the reader, so a reload keeps them too.
 async function keepDraft(context: RoomDraftsContext, keeping: Keeping, room: OpenedRoom) {
@@ -57,6 +60,7 @@ async function keepDraft(context: RoomDraftsContext, keeping: Keeping, room: Ope
     connection: room.connection,
     lifecycle: host.lifecycle,
     restored: room.draft,
+    onKept: keeping.report.kept,
   });
   keeping.keeper = kept;
   keeping.stop = () => {
@@ -77,7 +81,10 @@ async function refusedDraft(
   const draft =
     keeping.keeper?.capture() ?? captureRoomDraft(connection, { confirmed: opened.confirmed });
   // A storage worker may take ownership of its buffers. The generation merge still needs them.
-  if (host.drafts) void accessDrafts(host.drafts, documentId).put(structuredClone(draft));
+  if (host.drafts)
+    void accessDrafts(host.drafts, documentId)
+      .put(structuredClone(draft))
+      .then(keeping.report.kept);
   return draft;
 }
 
@@ -111,7 +118,12 @@ export function createRoomDrafts(context: RoomDraftsContext) {
   const { schema, stores } = context;
   const { document, conflicts } = stores;
   let placements: DocumentFile | null = null;
-  const keeping: Keeping = { stop: () => undefined, keeper: null, closed: false };
+  const keeping: Keeping = {
+    stop: () => undefined,
+    keeper: null,
+    closed: false,
+    report: createDraftReport(context, stores.status),
+  };
   const keep = (room: OpenedRoom) => keepDraft(context, keeping, room);
 
   // Shows a state the session changed and sends its document to the room, so the change reaches

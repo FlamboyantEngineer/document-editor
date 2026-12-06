@@ -307,6 +307,13 @@ If the new room generation deleted an edited block, choosing the draft's version
 Implementation: `src/session/room-drafts.ts`, `src/session/room-session.ts`, `src/session/room-open.ts`
 Verification: `src/session/room-drafts.test.ts`, `e2e/offline.spec.ts`
 
+### DOCE-SESSION-6.11 - Drafts that cannot be kept
+
+The session's status shall tell whether the host kept the last draft of unsaved changes, in either mode: `draft` reads `kept` once the drafts adapter keeps one, `failed` when it refuses or rejects it, and null when no draft is kept, before the first change and after a saved store-mode document's draft is removed. The first draft the host cannot keep shall be told to the reader once per session through the host's `feedback`, as a warning with the session's `labels.draftNotKept` (by default `DEFAULT_SESSION_LABELS.draftNotKept`); later failures change only the status.
+
+Implementation: `src/session/draft-report.ts`, `src/session/drafts.ts`, `src/session/room-drafts.ts`, `src/collab/offline.ts`, `src/session/status.ts`
+Verification: `src/session/draft-report.test.ts`, `e2e/session.spec.ts`
+
 ## DOCE-SESSION-7 - Refreshing from the store
 
 ### DOCE-SESSION-7.1 - Following the store's saves

@@ -11,6 +11,8 @@ export type {
   SessionStateUpdate,
 } from './document-session.js';
 export { createDocumentSession } from './document-session.js';
+export type { SessionLabels } from './draft-report.js';
+export { DEFAULT_SESSION_LABELS } from './draft-report.js';
 export type { DraftOffer } from './drafts.js';
 export type {
   LoadPhase,
