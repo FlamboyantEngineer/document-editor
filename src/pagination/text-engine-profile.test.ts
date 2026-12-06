@@ -1,10 +1,4 @@
-import {
-  type MeasureContext,
-  setEngine,
-  setLayoutScale,
-  setLocale,
-  setMeasureContext,
-} from '@chenglou/pretext';
+import { setEngine, setLayoutScale, setLocale, setMeasureContext } from '@chenglou/pretext';
 import { describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { createTextLayout } from '../layout-engine/text-layout.js';
@@ -12,6 +6,7 @@ import type { SizeInput } from '../model/pagination/page-layout.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { createPagesTextEngine } from './text-engine.js';
+import type { TextMeasureContext } from './text-engine-types.js';
 
 const schema = createDocumentSchema();
 const paragraph = schema.node('paragraph', null, schema.text('one two'));
@@ -19,19 +14,23 @@ const quote = (text = 'one two') =>
   schema.node('blockquote', null, [schema.node('paragraph', null, schema.text(text))]);
 
 function measuringWith(advance: (character: string, language: string) => number) {
-  return () =>
-    ({
+  return (): TextMeasureContext => {
+    const context: TextMeasureContext = {
       font: '',
+      letterSpacing: '0px',
+      fontKerning: 'auto',
+      textRendering: 'auto',
       lang: '',
-      measureText(this: { lang: string }, text: string) {
-        return {
-          width: Array.from(text).reduce(
-            (width, character) => width + advance(character, this.lang),
-            0,
-          ),
-        };
+      measureText(text: string) {
+        const width = Array.from(text).reduce(
+          (sum, character) => sum + advance(character, context.lang ?? ''),
+          0,
+        );
+        return { width, actualBoundingBoxLeft: 0, actualBoundingBoxRight: width };
       },
-    }) as unknown as MeasureContext;
+    };
+    return context;
+  };
 }
 
 // Words and punctuation whose break opportunities differ between Pretext's engine profiles.

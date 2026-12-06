@@ -1,6 +1,7 @@
 import { setLayoutScale, setMeasureContext } from '@chenglou/pretext';
 import type { Node } from 'prosemirror-model';
 import { createFontFileMeasurer } from '../../../../src/layout-engine/font-files/measurer.js';
+import type { TextMeasureContext } from '../../../../src/pagination/text-engine-types.js';
 import { readFixture } from './fixtures.js';
 import { addServedFaces, type FontSetup, labMeasurer } from './fonts.js';
 import { type Block, createPreparationCache, indexPages, measureDocument } from './prediction.js';
@@ -17,7 +18,7 @@ if (typeof document !== 'undefined') throw new Error('Prediction must run withou
 
 // The engine rounds font metrics at the page's device pixel ratio, so a new ratio takes a new one.
 let scale: number | undefined;
-let measureContext: (() => OffscreenCanvasRenderingContext2D) | undefined;
+let measureContext: (() => TextMeasureContext) | undefined;
 let cache = createPreparationCache();
 
 // The served fonts, given once by the page: added to the worker's own font set for Canvas, or
@@ -32,7 +33,7 @@ async function applyFonts({ faces, wasm }: FontSetup) {
   }
   if (!wasm) throw new Error('Font-file widths require HarfBuzz');
   const measurer = await createFontFileMeasurer({ wasm, faces });
-  measureContext = () => measurer.createContext() as unknown as OffscreenCanvasRenderingContext2D;
+  measureContext = () => measurer.createContext();
   setMeasureContext(measureContext);
   cache = createPreparationCache({ scale, measureContext });
 }
