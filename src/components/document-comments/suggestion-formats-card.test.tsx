@@ -8,7 +8,7 @@ import type { StoredNode } from '../../model/index.js';
 installEditorDom();
 
 const host = () => createMemoryHost({ person: { id: 'ada', name: 'Ada Lovelace' } });
-const change = (id: string, author: string, fields: Record<string, unknown>) => ({
+const change = (id: string, author: string, fields: NonNullable<StoredNode['attrs']>) => ({
   type: 'formatChange',
   attrs: { id, author, ...fields },
 });

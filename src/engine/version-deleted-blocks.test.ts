@@ -1,8 +1,11 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { isProseMirrorNode } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { isNumber } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { compareVersions } from './version-compare.js';
 import { versionChangeDecorations } from './version-decorations.js';
 
@@ -177,8 +180,9 @@ describe('deleted blocks between blocks', () => {
     const widgets = versionChangeDecorations(newer, compareVersions(older, newer))
       .find()
       .flatMap((decoration) => {
-        const spec = decoration.spec as { deletedBlock?: ProseMirrorNode; side?: number };
-        return spec.deletedBlock ? [[spec.deletedBlock.type.name, spec.side, decoration.from]] : [];
+        const deletedBlock = specValue(decoration, 'deletedBlock', isProseMirrorNode);
+        const side = specValue(decoration, 'side', isNumber);
+        return deletedBlock ? [[deletedBlock.type.name, side, decoration.from]] : [];
       });
     const end = compareVersions(older, newer).find((change) => change.kind === 'insertion')
       ?.parts[0]?.to;

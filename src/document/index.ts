@@ -55,6 +55,7 @@ export type {
   HeadlessPdfOptions,
   HeadlessPrintOptions,
   HeadlessPrintResult,
+  PrintReadiness,
 } from './headless-print.js';
 export { printSnapshot } from './headless-print.js';
 export type {

@@ -2,13 +2,14 @@ import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
+import type { JsonValue } from '../../utils/value-guards.js';
 import { SettingRow } from './setting-row.js';
 import { setting } from './template-settings.js';
 
 const PREFIX = setting('numbering.prefix', 'Before the number', { type: 'text' });
 
 // A row holding its own value, which starts as given, over an inherited `Table `.
-function Row({ start, changes }: { start: unknown; changes: unknown[] }) {
+function Row({ start, changes }: { start: JsonValue | undefined; changes: JsonValue[] }) {
   const [value, setValue] = useState(start);
   return (
     <SettingRow
@@ -28,7 +29,7 @@ function Row({ start, changes }: { start: unknown; changes: unknown[] }) {
 describe('SettingRow', () => {
   it('DOCE-TEMPLATE-EDITOR-1.13 keeps typed text a draft until Enter, and Escape puts the value back', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<Row start="Fig. " changes={changes} />);
     const field = screen.getByRole('textbox', { name: 'Before the number' });
     await user.clear(field);
@@ -43,7 +44,7 @@ describe('SettingRow', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.13 commits a draft once focus leaves the field', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<Row start={undefined} changes={changes} />);
     await user.type(screen.getByRole('textbox', { name: 'Before the number' }), 'Item ');
     expect(changes).toEqual([]);
@@ -53,7 +54,7 @@ describe('SettingRow', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.1 inherits again once the field is emptied', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<Row start="Fig. " changes={changes} />);
     const field = screen.getByRole('textbox', { name: 'Before the number' });
     await user.clear(field);
@@ -66,7 +67,7 @@ describe('SettingRow', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.1 inherits again from the field’s menu, with no reset button on the row', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<Row start="Fig. " changes={changes} />);
     expect(
       screen.queryByRole('button', { name: 'Reset to inherited value' }),
@@ -79,7 +80,7 @@ describe('SettingRow', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.13 marks an inheriting setting and says on hover where it comes from', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     const { container } = render(<Row start={undefined} changes={changes} />);
     const row = container.querySelector('.ui-property-row');
     expect(row).toHaveAttribute('data-inherited', 'true');
@@ -98,7 +99,7 @@ describe('SettingRow', () => {
   it('DOCE-TEMPLATE-EDITOR-1.11 shows why a reference format is not valid', () => {
     const format = {
       ...setting('formats.internal-figure', 'Format', { type: 'text' }),
-      check: (value: unknown) => (value === '{{bad}}' ? 'Use only known tokens.' : null),
+      check: (value: JsonValue) => (value === '{{bad}}' ? 'Use only known tokens.' : null),
     };
     render(
       <SettingRow

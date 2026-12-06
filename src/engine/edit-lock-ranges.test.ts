@@ -19,7 +19,13 @@ function generator(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
   const below = (count: number) => Math.floor(next() * count);
-  return { below, pick: <T>(values: readonly T[]): T => values[below(values.length)] as T };
+  // One of `values` at random, which may itself be null.
+  const pick = <T>(values: readonly T[]): T => {
+    const index = below(values.length);
+    for (const [at, value] of values.entries()) if (at === index) return value;
+    throw new RangeError('Nothing to pick from.');
+  };
+  return { below, pick };
 }
 
 const TEMPLATE: TemplateFile = {
@@ -82,17 +88,17 @@ const lockedBlock: Lock = (doc, pos) => {
 
 describe('edit lock over a range', () => {
   const sections = lockedTemplateSections(() => TEMPLATE);
-  const locks: Record<string, Lock> = {
-    sections,
-    'sections and letters': anyLock(sections, lockedLetter),
-    'blocks and sections': anyLock(lockedBlock, sections),
-    letters: lockedLetter,
-  };
+  const locks = new Map<string, Lock>([
+    ['sections', sections],
+    ['sections and letters', anyLock(sections, lockedLetter)],
+    ['blocks and sections', anyLock(lockedBlock, sections)],
+    ['letters', lockedLetter],
+  ]);
 
-  it.each(Object.keys(locks))(
+  it.each([...locks.keys()])(
     'DOCE-EDITING-4.1 DOCE-EDITING-4.2 answers a range as asking each of its positions would, for %s',
     (name) => {
-      const isLocked = expectPresent(locks[name]);
+      const isLocked = expectPresent(locks.get(name));
       const random = generator(name.length * 7919);
       let locked = 0;
       let open = 0;

@@ -1,4 +1,4 @@
-import { Slice } from 'prosemirror-model';
+import { Node, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -153,7 +153,7 @@ describe('reference updates', () => {
     const state = citing([paragraph('See .'), paragraph('Other')]);
     const typing = state.tr.insertText('more ', posOf(state, 'Other'));
     expect(touchesReferences(typing)).toBe(false);
-    const walk = vi.spyOn(Object.getPrototypeOf(state.doc) as typeof state.doc, 'descendants');
+    const walk = vi.spyOn(Node.prototype, 'descendants');
     state.apply(typing);
     expect(walk).not.toHaveBeenCalled();
     expect(touchesReferences(state.tr.insertText('Supply ', posOf(state, 'Power')))).toBe(true);

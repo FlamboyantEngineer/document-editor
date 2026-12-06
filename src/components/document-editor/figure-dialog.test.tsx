@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { Attrs } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,11 +45,11 @@ function editorView(figure?: StoredNode) {
 }
 
 const figureAttrs = (view: EditorView) => {
-  let attrs: Record<string, unknown> | null = null;
+  const found: Attrs[] = [];
   view.state.doc.descendants((node) => {
-    if (node.type.name === 'figure') attrs = node.attrs;
+    if (node.type.name === 'figure') found.push(node.attrs);
   });
-  return attrs as Record<string, unknown> | null;
+  return found.at(-1) ?? null;
 };
 
 function figureMargins(view: EditorView) {

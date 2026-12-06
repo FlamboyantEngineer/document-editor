@@ -1,13 +1,17 @@
+import { userEvent } from '@testing-library/user-event';
 import { Fragment, type Node, Slice } from 'prosemirror-model';
-import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { installEditorDom } from '../../test/editor-dom.js';
 import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
-import { type DocumentFile, readDocumentFile, type StoredNode } from '../model/index.js';
+import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDeleteInPlace } from './delete-in-place.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
+
+installEditorDom();
 
 const keys = documentKeys(documentSchema);
 const words = (text: string): StoredNode => ({ type: 'text', text });
@@ -49,19 +53,11 @@ const blocks = (doc: Node): string[] => {
   return texts;
 };
 
-// A view of a state, enough for the plugin's props, which keeps what they dispatch.
+// A view of a state, in the document, which keeps what the plugin's props dispatch.
 function viewOf(state: EditorState) {
-  const view = {
-    state,
-    dispatch(tr: Transaction) {
-      view.state = view.state.apply(tr);
-    },
-    serializeForClipboard: (slice: Slice) => ({
-      dom: { innerHTML: `<p>${slice.content.textBetween(0, slice.content.size)}</p>` },
-      text: slice.content.textBetween(0, slice.content.size),
-    }),
-  };
-  return view;
+  const place = document.createElement('div');
+  document.body.append(place);
+  return new EditorView(place, { state });
 }
 
 const TABLE = readDocumentFile(
@@ -72,7 +68,7 @@ const TABLE = readDocumentFile(
         name: null,
         content: [
           paragraph(words('Before the table')),
-          ...((tableSimple as unknown as DocumentFile).sections[0]?.content.slice(1) ?? []),
+          ...(tableSimple.sections[0]?.content.slice(1) ?? []),
         ],
       },
     ],
@@ -162,7 +158,7 @@ describe('typing, pasting and cutting across a table edge (DOCE-EDITING-2.10)', 
     const { from, to } = view.state.selection;
     const handled = plugin.props.handleTextInput?.call(
       plugin,
-      view as unknown as EditorView,
+      view,
       from,
       to,
       'X',
@@ -177,27 +173,20 @@ describe('typing, pasting and cutting across a table edge (DOCE-EDITING-2.10)', 
     const slice = new Slice(Fragment.from(documentSchema.text('Y')), 0, 0);
     const handled = plugin.props.handlePaste?.call(
       plugin,
-      view as unknown as EditorView,
-      new Event('paste') as ClipboardEvent,
+      view,
+      Object.assign(new Event('paste'), { clipboardData: null }),
       slice,
     );
     expect(handled).toBe(true);
     expect(blocks(view.state.doc).slice(0, 2)).toEqual(['BeforeY', 'rainfall']);
   });
 
-  it('DOCE-EDITING-2.10 cuts the selection, copying it and keeping the caption apart', () => {
-    const view = viewOf(selecting(TABLE, 'Before', 'rainfall'));
-    const data = new Map<string, string>();
-    const event = {
-      clipboardData: {
-        clearData: () => data.clear(),
-        setData: (type: string, value: string) => data.set(type, value),
-      },
-      preventDefault: () => undefined,
-    } as unknown as ClipboardEvent;
-    const cut = plugin.props.handleDOMEvents?.cut;
-    expect(cut?.call(plugin, view as unknown as EditorView, event)).toBe(true);
-    expect(data.get('text/plain')).toContain('Weekly');
+  it('DOCE-EDITING-2.10 cuts the selection, copying it and keeping the caption apart', async () => {
+    const selected = selecting(TABLE, 'Before', 'rainfall');
+    const view = viewOf(selected.reconfigure({ plugins: [...selected.plugins, plugin] }));
+    view.focus();
+    const data = await userEvent.setup({ document }).cut();
+    expect(data?.getData('text/plain')).toContain('Weekly');
     expect(blocks(view.state.doc).slice(0, 2)).toEqual(['Before', 'rainfall']);
   });
 
@@ -215,14 +204,7 @@ describe('typing, pasting and cutting across a table edge (DOCE-EDITING-2.10)', 
     const view = viewOf(selecting(doc, 'O', 'wo'));
     const { from, to } = view.state.selection;
     expect(
-      plugin.props.handleTextInput?.call(
-        plugin,
-        view as unknown as EditorView,
-        from,
-        to,
-        'X',
-        () => view.state.tr,
-      ),
+      plugin.props.handleTextInput?.call(plugin, view, from, to, 'X', () => view.state.tr),
     ).toBe(false);
   });
 
@@ -231,14 +213,7 @@ describe('typing, pasting and cutting across a table edge (DOCE-EDITING-2.10)', 
     const view = viewOf(selecting(doc, 'O', 'wo'));
     const { from, to } = view.state.selection;
     expect(
-      plugin.props.handleTextInput?.call(
-        plugin,
-        view as unknown as EditorView,
-        from,
-        to,
-        'X',
-        () => view.state.tr,
-      ),
+      plugin.props.handleTextInput?.call(plugin, view, from, to, 'X', () => view.state.tr),
     ).toBe(false);
   });
 });

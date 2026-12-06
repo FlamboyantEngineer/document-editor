@@ -17,8 +17,8 @@ interface RevisionDialogProps {
   timeFormat: RevisionTimeFormat;
   action: 'rename' | 'restore';
   onClose: () => void;
-  onRename?: ((key: Key, label: string) => unknown) | undefined;
-  onRestore?: ((key: Key) => unknown) | undefined;
+  onRename?: ((key: Key, label: string) => void | Promise<void>) | undefined;
+  onRestore?: ((key: Key) => void | Promise<void>) | undefined;
 }
 
 /** Dialog owns pending, error feedback and returning focus after the revision operation settles. */

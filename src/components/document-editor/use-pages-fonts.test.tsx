@@ -1,25 +1,22 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import type { FontsAdapter } from '../../host/adapters.js';
 import type { FontFaceFile, FontFiles } from '../../host/font-files.js';
 import type { TemplateFile } from '../../model/index.js';
-import type * as ServedFontsModule from '../../pagination/served-fonts.js';
 import type { PagesFonts, ServedFonts } from '../../pagination/served-fonts.js';
-import { useShownFonts } from './use-pages-fonts.js';
+import { type LoadPagesFonts, useShownFonts } from './use-pages-fonts.js';
 
-const load = vi.hoisted(() => vi.fn());
-vi.mock('../../pagination/served-fonts.js', async (actual) => ({
-  ...(await actual<typeof ServedFontsModule>()),
-  loadPagesFonts: load,
-}));
+// The pages' fonts load as each test says.
+const load = vi.fn<LoadPagesFonts>();
 
-const template = {
+const template: TemplateFile = {
   formatVersion: 1,
   id: 'plain',
   name: 'Plain',
   styles: { paragraph: { font: 'Lab Serif' }, heading1: { font: 'Lab Display' } },
-} as unknown as TemplateFile;
+};
 
 const nextTemplate = {
   ...template,
@@ -39,7 +36,9 @@ function servedFonts(families: string[]): ServedFonts {
   const files = (): FontFiles => ({ faces: families.map(face) });
   return {
     phase: 'pretext',
-    measureContext: () => ({}) as ReturnType<ServedFonts['measureContext']>,
+    measureContext: () => {
+      throw new Error('The fonts hook measures nothing.');
+    },
     watch: () => () => undefined,
     isFontServed: (family) => families.includes(family),
     reserve: () => null,
@@ -68,7 +67,7 @@ function renderFonts(initialProps = template) {
   const measureIn = { current: element };
   return renderHook(
     (shown: TemplateFile) =>
-      useShownFonts({ template: shown, fonts: adapter, layout: PAGE }, measureIn),
+      useShownFonts({ template: shown, fonts: adapter, layout: PAGE }, measureIn, load),
     { initialProps },
   );
 }
@@ -189,9 +188,9 @@ describe('useShownFonts', () => {
     ]);
     expect(result.current.props.template.styles?.heading1?.font).toBe('Lab Serif');
     expect(result.current.props.template.styles?.paragraph?.font).toBe('Lab Serif');
-    const [, , options] = load.mock.calls[0] as [unknown, unknown, { retried: () => void }];
+    const [, , options] = expectPresent(load.mock.calls[0]);
     families.push('Lab Display');
-    act(() => options.retried());
+    act(() => expectPresent(options.retried)());
     expect(result.current.props.template.styles?.heading1?.font).toBe('Lab Display');
     expect(result.current.props.template.styles?.paragraph?.font).toBe('Lab Serif, Lab Display');
   });

@@ -1,18 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { type HeadlessPage, printSnapshot } from './headless-print.js';
+import { type HeadlessPage, type PrintReadiness, printSnapshot } from './headless-print.js';
 
 // A headless page that records what it is asked, whose readiness check answers as told.
-function fakePage(ready: () => Promise<unknown>, load = () => Promise.resolve()) {
+function fakePage(ready: () => Promise<PrintReadiness>, load = () => Promise.resolve()) {
   const calls: string[] = [];
   const page: HeadlessPage = {
     setContent: (html, options) => {
       calls.push(`setContent ${html} ${options.waitUntil}`);
       return load();
     },
-    evaluate: <T>() => {
+    evaluate: () => {
       calls.push('evaluate');
-      return ready() as Promise<T>;
+      return ready();
     },
     pdf: (options) => {
       const { preferCSSPageSize, printBackground, outline, tagged } = options;

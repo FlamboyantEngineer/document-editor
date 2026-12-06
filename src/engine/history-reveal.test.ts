@@ -1,7 +1,7 @@
 import { history } from 'prosemirror-history';
 import { EditorState, type Transaction } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
-import { afterEach, describe, expect, it } from 'vitest';
+import { EditorView } from 'prosemirror-view';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
 import { revealHistoryChange } from './history-reveal.js';
@@ -16,7 +16,8 @@ function viewIn(state: EditorState, caretTop: number) {
   const dom = appendElement(scroller, 'div');
   document.body.append(scroller);
   const coords = { top: caretTop, bottom: caretTop + 16, left: 0, right: 0 };
-  const view = { state, dom, coordsAtPos: () => coords } as unknown as EditorView;
+  const view = new EditorView(dom, { state });
+  vi.spyOn(view, 'coordsAtPos').mockReturnValue(coords);
   return { view, scroller };
 }
 

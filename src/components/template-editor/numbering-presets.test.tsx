@@ -2,13 +2,14 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
+import type { JsonValue } from '../../utils/value-guards.js';
 import { NUMBERING_PRESETS, numberingExample } from './numbering-presets.js';
 import { SettingControl } from './setting-controls.js';
 import { numberingSetting } from './template-settings.js';
 
 // A format field holding what it is given, as a template editor does.
-function FormatField({ changes }: { changes: unknown[] }) {
-  const [value, setValue] = useState<unknown>(undefined);
+function FormatField({ changes }: { changes: JsonValue[] }) {
+  const [value, setValue] = useState<JsonValue | undefined>(undefined);
   return (
     <SettingControl
       setting={numberingSetting('format', 'Format')}
@@ -34,7 +35,7 @@ describe('numbering formats', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.7 picks a format from those offered, or keeps a typed one', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<FormatField changes={changes} />);
     const field = screen.getByRole('combobox', { name: 'Format' });
     expect(field).toHaveAttribute('placeholder', '1.');
@@ -54,7 +55,7 @@ describe('numbering formats', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.7 keeps the separators . - ) _ and the space, and nothing else', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<FormatField changes={changes} />);
     const field = screen.getByRole('combobox', { name: 'Format' });
     await user.type(field, '1:a/A_i I)1-1.');

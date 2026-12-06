@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
-import { type DocumentFile, readDocumentFile, type StoredNode } from '../model/index.js';
+import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
 import { insertTable } from './tables.js';
 import { writerChange } from './writer-change.js';
@@ -17,7 +17,7 @@ const paragraph = (text: string): StoredNode => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],
 });
-const table = (tableSimple as unknown as DocumentFile).sections[0]?.content.slice(1) ?? [];
+const table = tableSimple.sections[0]?.content.slice(1) ?? [];
 const DOC = readDocumentFile(
   {
     formatVersion: 1,

@@ -9,7 +9,7 @@
 import { PropertyPanel, PropertySection } from '@flamboyantengineer/ui-components/property-panel';
 import type { Ref } from 'react';
 import type { RegionChange } from '../../engine/index.js';
-import type { TemplateFile, TemplateSection } from '../../model/index.js';
+import type { TemplateFile } from '../../model/index.js';
 import type { DocumentLayout } from '../document-editor/document-editor.js';
 import { ProblemList } from './problem-list.js';
 import { DEFAULT_REGION_SOURCE_LABELS, type RegionSourceLabels } from './region-source.js';
@@ -44,7 +44,9 @@ import {
 import { withNamedSection } from './template-section-list.js';
 import {
   DEFAULT_TEMPLATE_SETTINGS_LABELS,
+  jsonOf,
   type TemplateSettingsLabels,
+  withSectionSetting,
   withSetting,
 } from './template-settings.js';
 
@@ -217,19 +219,12 @@ function targetOf(
       set: (path, value) => onChange(withSetting(template, path, value)),
     };
   }
-  const own = section as unknown as TemplateFile;
   return {
-    own,
+    own: section,
     inherited: resolved ?? template,
     source: labels.documentSettings,
     set: (path, value) =>
-      onChange(
-        withNamedSection(
-          listed,
-          scope,
-          () => withSetting(own, path, value) as unknown as TemplateSection,
-        ),
-      ),
+      onChange(withNamedSection(listed, scope, () => withSectionSetting(section, path, value))),
   };
 }
 
@@ -248,18 +243,11 @@ export function withRegionChange(
   const section = listed.sections?.find((entry) => entry.name === change.section);
   const own = section?.[change.region];
   if (section && own && own.inherit !== true) {
-    return withNamedSection(
-      listed,
-      section.name,
-      (entry) =>
-        withSetting(
-          entry as unknown as TemplateFile,
-          [change.region, 'content'],
-          change.content,
-        ) as unknown as TemplateSection,
+    return withNamedSection(listed, section.name, (entry) =>
+      withSectionSetting(entry, [change.region, 'content'], jsonOf(change.content)),
     );
   }
-  return withSetting(template, [change.region, 'content'], change.content);
+  return withSetting(template, [change.region, 'content'], jsonOf(change.content));
 }
 
 // The sections of the panel that start open: the rules the template breaks show at once too.

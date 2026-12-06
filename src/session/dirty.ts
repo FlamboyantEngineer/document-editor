@@ -13,6 +13,23 @@ import type {
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import { elementIdKey } from './stored-elements.js';
 
+type StoredAttrs = NonNullable<StoredNode['attrs']>;
+
+// A run of text as content: its text and its marks as text.
+interface ContentText {
+  text: string;
+  marks: string;
+}
+
+// A stored node as content, which two nodes compare by.
+interface ContentNode {
+  type: string;
+  attrs: StoredAttrs | undefined;
+  marks: ReturnType<typeof contentMarks>;
+  text: string | undefined;
+  content: (ContentNode | ContentText)[];
+}
+
 // The stored attributes that record an element's authorship rather than its content.
 const AUTHORSHIP_ATTRS: ReadonlySet<string> = new Set(['author', 'aiSession']);
 
@@ -21,7 +38,7 @@ const AUTHORSHIP_MARKS: ReadonlySet<string> = new Set(['contributor']);
 
 // Attributes without the ones that record identity and authorship: `idKey` holds the element id,
 // which on a footnote is not `id`, its footnote id and so content.
-function withoutIdentity(attrs: Readonly<Record<string, unknown>> | undefined, idKey = 'id') {
+function withoutIdentity(attrs: StoredAttrs | undefined, idKey = 'id'): StoredAttrs | undefined {
   if (!attrs) return undefined;
   const kept = Object.entries(attrs).filter(([key]) => key !== idKey && !AUTHORSHIP_ATTRS.has(key));
   return kept.length ? Object.fromEntries(kept) : undefined;
@@ -33,9 +50,9 @@ const contentMarks = (marks: readonly StoredMark[] | undefined) =>
     .map((mark) => ({ type: mark.type, attrs: withoutIdentity(mark.attrs) }));
 
 // A stored node as content: without identity, and with texts that only authorship split joined.
-function normalize(node: StoredNode): unknown {
-  const content: unknown[] = [];
-  let last = null as { text: string; marks: string } | null;
+function normalize(node: StoredNode): ContentNode {
+  const content: ContentNode['content'] = [];
+  let last: ContentText | undefined;
   for (const child of node.content ?? []) {
     if (child.type === 'text') {
       const marks = JSON.stringify(contentMarks(child.marks));
@@ -47,7 +64,7 @@ function normalize(node: StoredNode): unknown {
       content.push(last);
       continue;
     }
-    last = null;
+    last = undefined;
     content.push(normalize(child));
   }
   return {

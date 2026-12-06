@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
+import { expectInstance } from '../../../test/narrowing.js';
 import { openSections } from '../../../test/property-sections.js';
 import type { StoredContent, TemplateFile } from '../../model/index.js';
-import * as components from '../index.js';
 import { SettingControl } from './setting-controls.js';
 import { TEMPLATE_SECTIONS } from './settings-catalog.js';
 import { TemplateEditor, withRegionChange } from './template-editor.js';
@@ -79,7 +79,8 @@ describe('withRegionChange', () => {
 });
 
 describe('the package', () => {
-  it('DOCE-TEMPLATE-EDITOR-1.5 DOCE-TEMPLATE-EDITOR-2.7 offers no JSON editor, these being withdrawn', () => {
+  it('DOCE-TEMPLATE-EDITOR-1.5 DOCE-TEMPLATE-EDITOR-2.7 offers no JSON editor, these being withdrawn', async () => {
+    const components = await import('../index.js');
     expect(Object.keys(components).filter((name) => /json/i.test(name))).toEqual([]);
   });
 });
@@ -221,9 +222,10 @@ describe('the references settings', () => {
         'Uses {{ref.numbering}}, {{ref.title}}, {{ref.revision}}, {{doc.numbering}} and {{doc.title}}; left empty, it inherits',
       ),
     ).toBeInTheDocument();
-    const section = screen
-      .getByRole('button', { name: /^References/ })
-      .closest('.ui-property-section') as HTMLElement;
+    const section = expectInstance(
+      screen.getByRole('button', { name: /^References/ }).closest('.ui-property-section'),
+      HTMLElement,
+    );
     const openCard = async (name: RegExp) => {
       await user.click(within(section).getByRole('button', { name }));
     };

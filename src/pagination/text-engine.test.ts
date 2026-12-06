@@ -1,4 +1,3 @@
-import type { MeasureContext } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
@@ -14,11 +13,13 @@ import {
 } from '../model/index.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { requireDefined } from '../utils/value-guards.js';
 import { footnoteAreaHeight, footnoteAreaOf } from './footnote-area.js';
 import type { ServedFonts } from './served-fonts.js';
 import { aliasTemplateFonts } from './served-template.js';
 import { createPagesTextEngine } from './text-engine.js';
 import { holdTextEngine } from './text-engine-holder.js';
+import type { TextMeasureContext } from './text-engine-types.js';
 
 const WORDS = Array.from({ length: 60 }, () => 'aaaa').join(' ');
 
@@ -462,7 +463,7 @@ function served(added: string[] = []): ServedFonts {
   const listeners = new Set<() => void>();
   return {
     phase: 'pretext',
-    measureContext: () => new OffscreenCanvas(1, 1).getContext('2d') as unknown as MeasureContext,
+    measureContext: () => requireDefined(new OffscreenCanvas(1, 1).getContext('2d'), 'Canvas 2D'),
     watch: (listener) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -745,7 +746,7 @@ describe('holdTextEngine', () => {
   });
 });
 
-function engineOf(measureContext?: () => MeasureContext) {
+function engineOf(measureContext?: () => TextMeasureContext) {
   return createPagesTextEngine({
     template: BASE_TEMPLATE,
     measureContext,
@@ -834,8 +835,8 @@ afterEach(() => {
 });
 
 // A width source on which an emoji is wider than its font size, as Canvas measures one in Chromium.
-function wideEmojiContext(): MeasureContext {
-  const context = {
+function wideEmojiContext(): TextMeasureContext {
+  const context: TextMeasureContext = {
     font: '10px sans-serif',
     letterSpacing: '0px',
     textRendering: 'geometricPrecision',
@@ -847,10 +848,10 @@ function wideEmojiContext(): MeasureContext {
         if (/\p{Extended_Pictographic}/u.test(character)) width += size * 2;
         else width += character === ' ' ? size / 4 : size / 2;
       }
-      return { width };
+      return { width, actualBoundingBoxLeft: 0, actualBoundingBoxRight: width };
     },
   };
-  return context as unknown as MeasureContext;
+  return context;
 }
 
 const TEXT_BLOCKS =

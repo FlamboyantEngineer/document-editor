@@ -1,5 +1,5 @@
 import { getEventListeners } from 'node:events';
-import type { Type } from '@y/y';
+import { Type } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -10,31 +10,17 @@ import { expectPresent } from '../../test/narrowing.js';
 import { positionOf } from '../../test/projection-fixtures.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
-import type * as Activity from '../collab/presence-activity.js';
 import { createRoomScope } from '../collab/room-scope.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { listPeers } from '../engine/presence.js';
 import { undoCommand } from '../engine/undo-commands.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost, type MemoryHostOptions } from '../host/memory-host.js';
+import type { CollaborationAdapter } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
+import { isFields } from '../utils/value-guards.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
 import { createDocumentVersions } from './versions.js';
-// Counts the test's own events as the reader's and, unless a test says otherwise, takes the reader
-// as placed in the content from the start.
-const reader = vi.hoisted(() => ({ placed: true }));
-
-vi.mock('../collab/presence-activity.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof Activity>();
-  return {
-    ...actual,
-    followReader: (...[view, gate, handlers]: Parameters<typeof actual.followReader>) => {
-      if (reader.placed) gate.placed = true;
-      return actual.followReader(view, gate, { ...handlers, isReader: () => true });
-    },
-  };
-});
-
 const DOCUMENT: DocumentFile = {
   formatVersion: 1,
   sections: [
@@ -75,6 +61,8 @@ function openAs(person: string, options: MemoryHostOptions = {}) {
     host: { ...host, collaboration: rooms?.adapter(person) },
     documentId: 'doc',
     mode: 'room',
+    // The test's own events count as the reader's, placed in the content from the start.
+    presence: { isReader: () => true, placed: true },
   });
   sessions.push(session);
   return session;
@@ -101,7 +89,11 @@ function mount(session: DocumentSession) {
   views.push(view);
   return view;
 }
-const below = (type: Type, index: number) => type.get(index) as Type;
+function below(type: Type, index: number): Type {
+  const child: unknown = type.get(index);
+  if (child instanceof Type) return child;
+  throw new Error(`No shared type at ${String(index)}.`);
+}
 
 // Writes a block of a type no schema here has into the room through a person's connection, as a
 // reader on a newer schema would.
@@ -196,6 +188,32 @@ describe('createDocumentSession in room mode', () => {
     expect(await refused.ready).toBe(false);
     expect(refused.status.get()).toMatchObject({ load: 'failed', error: { kind: 'denied' } });
     expect(refused.document.get()).toBeNull();
+  });
+
+  it('DOCE-SESSION-3.2 refuses a connection whose document is not a shared document', async () => {
+    const rooms = roomsFor().adapter('ada');
+    let closed = false;
+    const adapter: CollaborationAdapter = {
+      connect: async (documentId, options) => {
+        const connected = await rooms.connect(documentId, options);
+        if (!connected.ok) return connected;
+        const close = () => {
+          closed = true;
+          connected.value.close();
+        };
+        return { ok: true, value: { ...connected.value, doc: { content: [] }, close } };
+      },
+    };
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(false);
+    expect(session.status.get()).toMatchObject({ load: 'failed', error: { kind: 'unavailable' } });
+    expect(session.document.get()).toBeNull();
+    expect(closed).toBe(true);
   });
 
   it('DOCE-SESSION-3.2 fails to open a room whose document its schema cannot read', async () => {
@@ -511,10 +529,8 @@ describe('createDocumentSession in room mode', () => {
     const seen: [unknown, boolean][] = [];
     graceDoc.on('afterTransaction', () => {
       const text = readContent(documentSchema, scope.content)?.textContent ?? '';
-      seen.push([
-        (scope.meta.getAttr('template') as { id?: string } | undefined)?.id,
-        text.includes('New cover'),
-      ]);
+      const pin: unknown = scope.meta.getAttr('template');
+      seen.push([isFields(pin) ? pin.id : undefined, text.includes('New cover')]);
     });
     expect(await ada.setTemplate({ id: 'memo', revision: null })).toBe(true);
     await vi.waitFor(() => expect(seen.at(-1)).toEqual(['memo', true]));

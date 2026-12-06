@@ -1,16 +1,9 @@
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import type * as Model from '../model/index.js';
-import { documentRegions, readDocumentFile, type StoredNode } from '../model/index.js';
+import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createPageMap } from '../pagination/page-map.js';
-import { documentStatistics } from './document-statistics.js';
-
-// The walks over the document's regions, counted.
-vi.mock('../model/index.js', async (actual) => {
-  const model: typeof Model = await actual();
-  return { ...model, documentRegions: vi.fn(model.documentRegions) };
-});
+import { documentStatistics, documentWords } from './document-statistics.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
@@ -65,13 +58,16 @@ describe('document statistics', () => {
   it("DOCE-EDITOR-5.2 counts a document's words once, for every state and part that reports them", () => {
     const state = stateOf([paragraph(text('One two three'))], [paragraph(text('Four'))]);
     const moved = at(state, 'two');
-    vi.mocked(documentRegions).mockClear();
-    expect(documentStatistics(state).words).toBe(4);
-    expect(documentStatistics(state).words).toBe(4);
-    expect(documentStatistics(moved).words).toBe(4);
-    expect(documentRegions).toHaveBeenCalledTimes(1);
+    // Each walk over a document's regions starts from its sections, the document's children.
+    const walks = vi.spyOn(state.doc, 'forEach');
+    expect(documentWords(state).words).toBe(4);
+    expect(documentWords(state).words).toBe(4);
+    expect(documentWords(moved).words).toBe(4);
+    expect(walks).toHaveBeenCalledTimes(1);
     const typed = moved.apply(moved.tr.insertText('x'));
-    expect(documentStatistics(typed).words).toBe(4);
-    expect(documentRegions).toHaveBeenCalledTimes(2);
+    const typedWalks = vi.spyOn(typed.doc, 'forEach');
+    expect(documentWords(typed).words).toBe(4);
+    expect(typedWalks).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
   });
 });

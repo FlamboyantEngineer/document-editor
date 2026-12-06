@@ -3,6 +3,7 @@ import { EditorState, type Plugin, TextSelection } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
+import { clipboardEvent, dragEvent } from '../../test/clipboard-events.js';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { caretAt, footnoteParts, footnoteState, note } from '../../test/footnote-fixtures.js';
@@ -51,7 +52,7 @@ function viewOf(doc: ProseMirrorNode, plugins: Plugin[], caret: string) {
 }
 
 // jsdom has no clipboard events; a plain event stands in for the one a paste sends.
-const pasteEvent = () => new Event('paste') as unknown as ClipboardEvent;
+const pasteEvent = () => clipboardEvent('paste');
 const pasteHtml = (view: EditorView, html: string) => view.pasteHTML(html, pasteEvent());
 const pasteText = (view: EditorView, value: string) => view.pasteText(value, pasteEvent());
 
@@ -175,8 +176,8 @@ describe('the paste pipeline', () => {
     const slice = new Slice(Fragment.from(source.state.doc.firstChild ?? []), 0, 0);
     const transform = (moves: boolean) => {
       view.dragging = { slice, move: moves };
-      const event = Object.assign(new Event('drop'), { clientX: 0, clientY: 0, ctrlKey: !moves });
-      clipboard.props.handleDOMEvents?.drop?.call(clipboard, view, event as DragEvent);
+      const event = dragEvent('drop', null, { ctrlKey: !moves });
+      clipboard.props.handleDOMEvents?.drop?.call(clipboard, view, event);
       return clipboard.props.transformPasted?.call(clipboard, slice, view, false);
     };
     expect(transform(true)).toBe(slice);

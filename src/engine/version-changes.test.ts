@@ -1,21 +1,32 @@
 import { EditorState, type Plugin } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
-import { decorationAttrs } from '../../test/decorations.js';
+import { decorationAttrs, decorationAttrsIfAny } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { markDerived, markRemote, markSystemChange } from './transaction-kind.js';
 import {
-  createVersionChanges,
+  createVersionChangesWith,
   refreshVersionChanges,
   versionChangeCounts,
   versionChanges,
 } from './version-changes.js';
 import { compareWithOlder, readOlderVersion } from './version-compare.js';
 
-vi.mock('./version-compare.js', { spy: true });
+// The version comparison, its calls counted.
+const comparer = {
+  readOlderVersion: vi.fn(readOlderVersion),
+  compareWithOlder: vi.fn(compareWithOlder),
+};
 
-const node = (type: string, id: string, value: string, attrs: object = {}): StoredNode => ({
+const node = (
+  type: string,
+  id: string,
+  value: string,
+  attrs: NonNullable<StoredNode['attrs']> = {},
+): StoredNode => ({
   type,
   attrs: { id, ...attrs },
   content: [{ type: 'text', text: value }],
@@ -51,9 +62,9 @@ const stateWith = (plugin: Plugin, doc = newer) => EditorState.create({ doc, plu
 
 describe('following the document', () => {
   it('DOCE-VERSIONS-2.5 compares with the document as opened, and not while it is unchanged', () => {
-    const spy = vi.mocked(compareWithOlder);
+    const spy = comparer.compareWithOlder;
     spy.mockClear();
-    let state = stateWith(createVersionChanges({ previous: () => 'opened' }));
+    let state = stateWith(createVersionChangesWith({ previous: () => 'opened' }, comparer));
     expect(versionChanges(state)).toEqual([]);
     state = state.apply(refreshVersionChanges(state.tr));
     expect(spy).not.toHaveBeenCalled();
@@ -65,9 +76,9 @@ describe('following the document', () => {
   });
 
   it('DOCE-VERSIONS-2.5 does not compare again on a change that only follows the layout', () => {
-    const spy = vi.mocked(compareWithOlder);
+    const spy = comparer.compareWithOlder;
     let state = stateWith(
-      createVersionChanges({ previous: () => older, scope: () => ['h0000002'] }),
+      createVersionChangesWith({ previous: () => older, scope: () => ['h0000002'] }, comparer),
     );
     spy.mockClear();
     const before = versionChanges(state);
@@ -88,7 +99,9 @@ describe('following the document', () => {
   });
 
   it("DOCE-VERSIONS-2.5 keeps a block's change shown when a derived change sets its attributes", () => {
-    const state = stateWith(createVersionChanges({ previous: () => older, display: () => 'bars' }));
+    const state = stateWith(
+      createVersionChangesWith({ previous: () => older, display: () => 'bars' }, comparer),
+    );
     const before = shownBy(state);
     // As attributing the blocks to their writer does after a split: the blocks' markup is set.
     const tr = state.tr;
@@ -106,11 +119,8 @@ function shownBy(state: EditorState) {
   const set = plugin?.props.decorations?.call(plugin, state);
   const decorations = set instanceof DecorationSet ? set.find() : [];
   const marks = decorations.map((decoration) => {
-    const { type, spec } = decoration as unknown as {
-      type: { attrs?: Record<string, string> };
-      spec: { key?: string };
-    };
-    return `${String(decoration.from)}-${String(decoration.to)} ${JSON.stringify(type.attrs ?? spec.key)}`;
+    const shown = decorationAttrsIfAny(decoration) ?? specValue(decoration, 'key', isString);
+    return `${String(decoration.from)}-${String(decoration.to)} ${JSON.stringify(shown)}`;
   });
   return { changes: versionChanges(state), decorations: marks.sort() };
 }
@@ -153,17 +163,18 @@ const row = (id: string, a: string, b: string): StoredNode => ({
     content: [node('paragraph', `p${id}${String(index)}`, value)],
   })),
 });
-const plugin = () => createVersionChanges({ previous: () => longer, scope: () => ['h0000002'] });
+const plugin = () =>
+  createVersionChangesWith({ previous: () => longer, scope: () => ['h0000002'] }, comparer);
 
-const olderVersionChanges = () => createVersionChanges({ previous: () => older });
+const olderVersionChanges = () => createVersionChangesWith({ previous: () => older }, comparer);
 
 describe('typing while changes show', () => {
   it('DOCE-VERSIONS-2.5 compares only the blocks typed in, and reads the older version once', () => {
-    const whole = vi.mocked(compareWithOlder);
-    const reads = vi.mocked(readOlderVersion);
+    const whole = comparer.compareWithOlder;
+    const reads = comparer.readOlderVersion;
     whole.mockClear();
     reads.mockClear();
-    let state = stateWith(createVersionChanges({ previous: () => older }));
+    let state = stateWith(createVersionChangesWith({ previous: () => older }, comparer));
     // In a block whose text changed, one that did not change, and one the newer version added.
     state = typeIn(state, ['Beta two', 'Scope', 'Gamma']);
     expect(versionChanges(state).map((change) => [change.kind, change.text])).toEqual([
@@ -179,7 +190,7 @@ describe('typing while changes show', () => {
     expect(reads).toHaveBeenCalledTimes(1);
     // Another older version, or its suggestions counted otherwise, is read.
     const asked = { previous: longer };
-    state = stateWith(createVersionChanges({ previous: () => asked.previous }));
+    state = stateWith(createVersionChangesWith({ previous: () => asked.previous }, comparer));
     asked.previous = older;
     state.apply(refreshVersionChanges(state.tr));
     expect(reads).toHaveBeenCalledTimes(3);
@@ -188,7 +199,8 @@ describe('typing while changes show', () => {
   it.each(['markup', 'bars'] as const)(
     'DOCE-VERSIONS-2.5 shows after typing what comparing the versions shows, in %s',
     (display) => {
-      const plugin = () => createVersionChanges({ previous: () => longer, display: () => display });
+      const plugin = () =>
+        createVersionChangesWith({ previous: () => longer, display: () => display }, comparer);
       let state = stateWith(plugin(), reordered);
       // Beside a deleted block, in a moved block, an added one and an unchanged one, then back.
       state = typeIn(state, ['Beta two', 'Delta', 'Gamma', 'Detail']);
@@ -210,7 +222,7 @@ describe('typing while changes show', () => {
   it('DOCE-VERSIONS-1.13 still counts a row that moved whole once after typing in it', () => {
     const one = row('000001', 'One', 'Two');
     const three = row('000003', 'Three', 'Four');
-    const plugin = createVersionChanges({ previous: () => tableOf(one, three) });
+    const plugin = createVersionChangesWith({ previous: () => tableOf(one, three) }, comparer);
     let state = stateWith(plugin, tableOf(three, one));
     expect(versionChangeCounts(state)).toMatchObject({ move: 1, total: 1 });
     state = typeIn(state, ['One']);
@@ -222,7 +234,7 @@ describe('typing while changes show', () => {
   });
 
   it('DOCE-VERSIONS-2.6 shows after typing in the scope what comparing the versions shows', () => {
-    const whole = vi.mocked(compareWithOlder);
+    const whole = comparer.compareWithOlder;
     let state = stateWith(plugin(), reordered);
     whole.mockClear();
     state = typeIn(state, ['Beta two', 'Detail', 'Gamma']);
@@ -232,7 +244,7 @@ describe('typing while changes show', () => {
   });
 
   it('DOCE-VERSIONS-2.5 compares the versions for typing it cannot follow block by block', () => {
-    const whole = vi.mocked(compareWithOlder);
+    const whole = comparer.compareWithOlder;
     const loose: StoredNode = { type: 'paragraph', content: [{ type: 'text', text: 'Loose' }] };
     const many = Array.from({ length: 9 }, (_, index) =>
       node('paragraph', `b000000${String(index)}`, `Item ${String(index)}`),
@@ -263,7 +275,9 @@ const dimmed = (current: EditorState) =>
 describe('scoped comparisons', () => {
   it('DOCE-VERSIONS-2.6 shows only the changes in the scope, marks the blocks outside and counts', () => {
     let scope: string[] = ['h0000002'];
-    let state = stateWith(createVersionChanges({ previous: () => older, scope: () => scope }));
+    let state = stateWith(
+      createVersionChangesWith({ previous: () => older, scope: () => scope }, comparer),
+    );
     expect(versionChanges(state).map((change) => change.text)).toEqual(['Beta two', 'Gamma']);
     expect(versionChangeCounts(state)).toEqual({
       insertion: 1,
@@ -310,10 +324,13 @@ describe('generated values in the editor comparison', () => {
     const kinds = (generated?: boolean) =>
       versionChanges(
         stateWith(
-          createVersionChanges({
-            previous: () => before,
-            generated: generated === undefined ? undefined : () => generated,
-          }),
+          createVersionChangesWith(
+            {
+              previous: () => before,
+              generated: generated === undefined ? undefined : () => generated,
+            },
+            comparer,
+          ),
           after,
         ),
       ).map((change) => change.kind);

@@ -1,12 +1,13 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import type { DocumentFile } from '../model/format/document-format.js';
+import { readDocumentFixture } from '../../test/stored-file-fixtures.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { stringOrNull } from './attr-values.js';
 import { createContents } from './contents.js';
 import { createDocumentEditing } from './document-editing.js';
 import { assignElementIds, forEachStoredElement, withElementIds } from './element-ids.js';
@@ -17,7 +18,7 @@ const documents = readdirSync(fixtures)
   .sort()
   .map((file) => ({
     name: file.slice(0, -'.json'.length),
-    file: JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile,
+    file: readDocumentFixture(join(fixtures, file)),
   }));
 
 // Ids made in order, with the calls counted.
@@ -35,9 +36,9 @@ function counter() {
 function damaged(doc: ProseMirrorNode): ProseMirrorNode {
   const tr = EditorState.create({ doc }).tr;
   let index = 0;
-  let first: unknown = null;
+  let first: string | null = null;
   forEachStoredElement(doc, (node, pos) => {
-    first ??= node.attrs.dataId;
+    first ??= stringOrNull(node.attrs.dataId);
     const dataId = index % 3 === 2 ? first : index % 3 === 1 ? node.attrs.dataId : null;
     const dataAuthor = index % 2 === 0 ? null : node.attrs.dataAuthor;
     tr.setNodeMarkup(pos, null, { ...node.attrs, dataId, dataAuthor });

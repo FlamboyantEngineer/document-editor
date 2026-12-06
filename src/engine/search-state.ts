@@ -54,8 +54,11 @@ type SearchFields = Omit<SearchState, 'matches'>;
 
 /** A search's state of its fields, its `matches` listed when read. */
 function stateOf(fields: SearchFields): SearchState {
+  // The listed matches replace the placeholder as a getter that is not enumerable, so a spread of
+  // the state copies the fields and never lists the matches.
+  const state: SearchState = { ...fields, matches: [] };
   const listed = { get: () => allMatches(fields.list), enumerable: false };
-  return Object.defineProperty({ ...fields }, 'matches', listed) as SearchState;
+  return Object.defineProperty(state, 'matches', listed);
 }
 
 export type SearchMeta =

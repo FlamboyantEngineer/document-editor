@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { expectInstance, expectPresent } from '../../test/narrowing.js';
+import { parseDocumentFile } from '../../test/stored-files.js';
 import type { DocumentFile, StoredNode } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
@@ -35,7 +36,7 @@ const documents = readdirSync(fixtures)
   .sort()
   .map((file) => ({
     name: file.slice(0, -'.json'.length),
-    file: JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile,
+    file: parseDocumentFile(readFileSync(join(fixtures, file), 'utf8'), file),
   }));
 
 const text = (words: string) => [{ type: 'text', text: words }];

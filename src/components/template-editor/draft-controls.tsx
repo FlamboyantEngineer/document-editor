@@ -8,14 +8,14 @@ import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { useEffect, useRef } from 'react';
-import { isString } from '../../utils/value-guards.js';
+import { isString, type JsonValue } from '../../utils/value-guards.js';
 import type { MeasuredStyle } from '../measured-style.js';
 import { NUMBERING_OPTIONS } from './numbering-presets.js';
 import type { ControlProps } from './setting-controls.js';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
 
-const shown = (value: unknown) =>
+const shown = (value: JsonValue | undefined) =>
   value === undefined || value === null ? '' : isString(value) ? value : String(value);
 
 // A length: a non-negative number and a unit, such as `12pt` or `20mm`.
@@ -49,7 +49,7 @@ interface DraftField {
 // which writes a valid text, an emptied one inheriting again; an invalid draft is reported.
 function useDraftField(
   props: ControlProps,
-  read: (text: string) => { value: unknown; problem?: string | null | undefined },
+  read: (text: string) => { value: JsonValue; problem?: string | null | undefined },
 ) {
   const committed = shown(props.value);
   const [text, setText] = useTextDraft(committed);

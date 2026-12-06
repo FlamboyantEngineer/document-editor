@@ -8,6 +8,23 @@ export const CONNECTING: SessionConnection = {
   gate: { editable: false, locked: false },
 };
 
+// Joins the room again: false when joining failed, which leaves the room and says why.
+async function rejoin(
+  run: RoomRun,
+  { join, leave }: { join: (run: RoomRun) => Promise<boolean>; leave: (run: RoomRun) => void },
+): Promise<boolean> {
+  try {
+    return await join(run);
+  } catch (error) {
+    if (!run.signal.aborted) {
+      leave(run);
+      const { status } = run.stores;
+      status.set({ ...status.get(), load: 'failed', error: roomFailure(error) });
+    }
+    return false;
+  }
+}
+
 // Leaving the room while a historical version shows, and joining it again after (DOCE-SESSION-3.10).
 export function createRoomPause(
   run: RoomRun,
@@ -46,18 +63,7 @@ export function createRoomPause(
       ++request;
       if (joining) return joining;
       if (run.current.room) return Promise.resolve(true);
-      joining = join(run)
-        .catch((error: unknown) => {
-          if (!signal.aborted) {
-            leave(run);
-            stores.status.set({
-              ...stores.status.get(),
-              load: 'failed',
-              error: roomFailure(error),
-            });
-          }
-          return false;
-        })
+      joining = rejoin(run, { join, leave })
         .then((ready) => {
           if (!ready) suspended = true;
           return ready;
@@ -69,3 +75,16 @@ export function createRoomPause(
     },
   };
 }
+
+// A stored document has no live connection to leave: stepping away keeps what is unsaved
+// (DOCE-SESSION-3.10).
+export const storePause = (
+  session: () => DocumentSession,
+  signal: AbortSignal,
+): Pick<DocumentSession, 'suspend' | 'resume'> => ({
+  suspend: () =>
+    session()
+      .flush()
+      .then(() => undefined),
+  resume: () => Promise.resolve(!signal.aborted),
+});

@@ -8,10 +8,20 @@ import type { CommentStoreAdapter, EditorHost } from '../../host/index.js';
 
 installEditorDom();
 
-type Call = readonly [string, ...unknown[]];
+type Comments = CommentStoreAdapter;
+type Call =
+  | readonly ['create', ...Parameters<Comments['create']>]
+  | readonly ['reply', ...Parameters<Comments['reply']>]
+  | readonly ['setState', ...Parameters<Comments['setState']>];
+
+/** The in-memory host with its comment store wrapped, and each change the editor asked of it. */
+interface TracedHost {
+  traced: EditorHost;
+  calls: Call[];
+}
 
 // The in-memory host with its comment store wrapped, recording each change the editor asks of it.
-function tracedHost(): { traced: EditorHost; calls: Call[] } {
+function tracedHost(): TracedHost {
   const store = host();
   const comments = expectPresent(store.comments);
   const calls: Call[] = [];
@@ -55,7 +65,7 @@ describe('Comment store seams', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Reopen' }));
     await waitFor(() => expect(calls.at(-1)?.[3]).toBe('open'));
     const [created] = calls;
-    const id = (created?.[2] as { id: string }).id;
+    const id = created?.[0] === 'create' ? created[2].id : undefined;
     expect(id).toMatch(/\S/);
     expect(calls.map(([kind, documentId]) => [kind, documentId])).toEqual([
       ['create', 'doc'],

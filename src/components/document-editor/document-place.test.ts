@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendElement } from '../../../test/elements.js';
 import { useDocumentPlace } from './document-place.js';
 
@@ -14,12 +14,11 @@ class TestResizeObserver {
 }
 const resized = () => observed.forEach((callback) => callback());
 
-const originalObserver = window.ResizeObserver;
 beforeEach(() => {
-  window.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
+  vi.stubGlobal('ResizeObserver', TestResizeObserver);
 });
 afterEach(() => {
-  window.ResizeObserver = originalObserver;
+  vi.unstubAllGlobals();
   observed = [];
   document.body.replaceChildren();
 });

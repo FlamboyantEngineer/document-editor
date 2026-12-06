@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import stored from '../../test/fixtures/documents/scripts.json' with { type: 'json' };
+import { expectDocumentFile } from '../../test/stored-files.js';
 import type { ScriptRunnerAdapter } from '../host/index.js';
 import { createDocumentSchema, type DocumentFile, type StoredContent } from '../model/index.js';
 import { buildScriptParagraph, buildScriptTable } from './script-output.js';
 import { findStaleStoredScripts, runStoredScripts } from './scripts.js';
 
 const schema = createDocumentSchema();
-const file = stored as DocumentFile;
+const file = expectDocumentFile(stored);
 const now = () => new Date('2026-11-13T12:00:00.000Z');
 
 // A runner that gives each script the content the map names, fails for `fail`, and throws for

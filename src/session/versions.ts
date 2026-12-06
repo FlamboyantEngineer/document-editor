@@ -123,7 +123,7 @@ export interface DocumentVersions<R> {
 
 const unsupported = (what: string) => failure('unavailable', `The host cannot ${what} versions.`);
 
-const denied = (what: string): { ok: false; error: HostError } => ({
+const denied = (what: string): Extract<HostResult<never>, { ok: false }> => ({
   ok: false,
   error: failure('denied', `The reader may not ${what} versions.`),
 });

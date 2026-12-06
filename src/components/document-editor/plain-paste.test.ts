@@ -1,6 +1,7 @@
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clipboardEvent, dataTransfer } from '../../../test/clipboard-events.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { readDocumentFile } from '../../model/index.js';
@@ -54,14 +55,8 @@ const PASTE_PLAIN = key({ key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true 
 
 // A paste of formatted content with its plain text beside it, as the browser hands it over.
 function pasteOf(text: string) {
-  const data = new Map<string, string>([
-    ['text/plain', text],
-    ['text/html', `<p><em>${text}</em></p>`],
-  ]);
-  return {
-    clipboardData: { files: [], getData: (type: string) => data.get(type) ?? '' },
-    preventDefault: vi.fn(),
-  } as unknown as ClipboardEvent;
+  const data = { 'text/plain': text, 'text/html': `<p><em>${text}</em></p>` };
+  return clipboardEvent('paste', dataTransfer({ data }));
 }
 
 // The text blocks, each run of text inside the tags of its marks.
@@ -89,7 +84,7 @@ describe('plainPaste', () => {
     plain.keydown(view, PASTE_PLAIN);
     const event = pasteOf('One\nTwo');
     expect(plain.paste(view, event)).toBe(true);
-    expect(event.preventDefault).toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
     expect(blocks(view)).toEqual(['<strong>Bo</strong>One', 'Two<strong>ld</strong>']);
   });
 

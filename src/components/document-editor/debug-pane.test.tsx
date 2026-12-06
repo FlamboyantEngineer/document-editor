@@ -154,12 +154,12 @@ describe('DebugPane', () => {
 
   it('DOCE-EDITOR-6.30 steps through the debugging modes with the shortcut', async () => {
     const user = userEvent.setup();
-    const onDebugChange = vi.fn();
+    const onDebugChange = vi.fn<(debug: DocumentEditorDebug) => void>();
     render(<Following onDebugChange={onDebugChange} />);
     await user.click(screen.getByRole('textbox', { name: 'Report' }));
     for (let press = 0; press < 3; press += 1)
       await user.keyboard('{Control>}{Alt>}b{/Alt}{/Control}');
-    expect(onDebugChange.mock.calls.map(([debug]) => debug as DocumentEditorDebug)).toEqual([
+    expect(onDebugChange.mock.calls.map(([debug]) => debug)).toEqual([
       { pages: true, blocks: true },
       { source: true },
       {},

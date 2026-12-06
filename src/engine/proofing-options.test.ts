@@ -47,6 +47,9 @@ const docOf = (...content: StoredNode[]) =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
 
 // A proofer that answers each check with the issues `find` gives each text, and records the texts.
+// Starts no first check: none is scheduled yet.
+const notScheduled = () => {};
+
 function recordingProofer(find: (text: string) => ProofingIssue[]) {
   const checks: (readonly ProofingText[])[] = [];
   const proofer: ProoferAdapter = {
@@ -227,7 +230,7 @@ describe('proofing options', () => {
 
   it('DOCE-PROOFING-1.9 honors the host’s first-check schedule through enable and language changes', async () => {
     const { proofer, checks } = recordingProofer(() => []);
-    let start = () => {};
+    let start: () => void = notScheduled;
     let enabled = false;
     const view = viewOf(docOf(paragraph(text('first check'))), {
       proofer,
@@ -315,8 +318,8 @@ describe('proofing options', () => {
       setTimeout(resolve, 20);
     });
     expect(checks).toHaveLength(0);
-    // A proofer answering something other than lists marks nothing and reports it unavailable.
-    const broken: ProoferAdapter = { check: () => Promise.resolve({} as never) };
+    // A proofer that fails to answer marks nothing and reports it unavailable.
+    const broken: ProoferAdapter = { check: () => Promise.reject(new Error('Broken.')) };
     const view = viewOf(docOf(paragraph(text('A teh report.'))), { proofer: broken });
     await vi.waitFor(() => expect(proofingKey.getState(view.state)?.status).toBe('unavailable'));
     // A proofer saying why it did not answer, such as a timeout, is heard.

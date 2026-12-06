@@ -5,7 +5,6 @@ import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { expectPresent } from '../../../test/narrowing.js';
-import type { PagedProjection } from '../../pagination/index.js';
 import { PagesView } from './pages-view.js';
 import { hideFromSelectionRead } from './selection-read.js';
 
@@ -40,12 +39,10 @@ const NO_STATES = () => () => undefined;
 // The pages' view of a fixed state, telling the test its view once mounted.
 function Pages({ onView }: { onView: (view: EditorView) => void }) {
   const [state] = useState(() => stateOf('alpha beta gamma'));
-  const [projection] = useState(
-    () => ({ projection: state, receive: () => undefined }) as unknown as PagedProjection,
-  );
+  const [projection] = useState(() => ({ projection: state, receive: () => undefined }));
   return (
     <PagesView
-      paged={{ projection, onState: NO_STATES, update: () => undefined }}
+      paged={{ projection, onState: NO_STATES }}
       events={{ onMounted: onView }}
       viewProps={{}}
       attributes={{}}
@@ -62,7 +59,8 @@ function countFirstChildReads(element: Element) {
     configurable: true,
     get(this: Node) {
       counted.reads += 1;
-      return read?.call(this) as ChildNode | null;
+      const child: unknown = read?.call(this);
+      return child instanceof Node ? child : null;
     },
   });
   return counted;
@@ -112,15 +110,15 @@ describe('the selection React reads before a commit', () => {
   });
 
   it('DOCE-EDITOR-1.10 reads none of the pages’ nodes in a commit while the document has focus', () => {
-    let view: EditorView | null = null;
+    const views: EditorView[] = [];
     const source = signal();
     render(
       <>
         <Beside source={source} />
-        <Pages onView={(shown) => (view = shown)} />
+        <Pages onView={(shown) => views.push(shown)} />
       </>,
     );
-    const shown = view as unknown as EditorView;
+    const shown = expectPresent(views[0]);
     shown.focus();
     expect(shown.dom).toHaveAttribute('contenteditable', 'true');
     const counted = countFirstChildReads(shown.dom);
@@ -130,15 +128,15 @@ describe('the selection React reads before a commit', () => {
   });
 
   it('DOCE-EDITOR-1.10 gives the document focus back after a commit that moved its element, with the caret ProseMirror holds', () => {
-    let view: EditorView | null = null;
+    const views: EditorView[] = [];
     const source = signal();
     function Moving({ pages }: { pages: ReactNode }) {
       const first = useSignal(source) % 2 === 0;
       const parts = [<p key="note">Note</p>, <div key="pages">{pages}</div>];
       return <>{first ? parts : [...parts].reverse()}</>;
     }
-    render(<Moving pages={<Pages onView={(shown) => (view = shown)} />} />);
-    const shown = view as unknown as EditorView;
+    render(<Moving pages={<Pages onView={(shown) => views.push(shown)} />} />);
+    const shown = expectPresent(views[0]);
     shown.focus();
     act(() => source.bump());
     expect(shown.dom).toHaveFocus();

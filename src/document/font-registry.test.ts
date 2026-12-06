@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FontFaceFile } from '../host/font-files.js';
 import type { JsonValue } from '../utils/value-guards.js';
-import { registerFaces } from './font-registry.js';
+import { type FontsDocument, registerFaces } from './font-registry.js';
 
 // A document whose face set the test reads, with faces the browser loads unless told to refuse.
 function browserDocument({
@@ -31,13 +31,13 @@ function browserDocument({
     }
   }
   vi.stubGlobal('FontFace', Face);
-  const added = new Set<unknown>();
-  const doc = {
+  const added = new Set<FontFace>();
+  const doc: FontsDocument = {
     fonts: {
-      add: (face: JsonValue) => added.add(face),
-      delete: (face: JsonValue) => added.delete(face),
+      add: (face) => added.add(face),
+      delete: (face) => added.delete(face),
     },
-  } as unknown as Document;
+  };
   return { doc, made, added };
 }
 
@@ -76,7 +76,7 @@ describe('registerFaces', () => {
         ],
       });
       expect(await registration.loaded).toEqual(new Set(['broken']));
-      expect([...added].map((each) => (each as { family: string }).family)).toEqual(['Arial']);
+      expect([...added].map((each) => each.family)).toEqual(['Arial']);
       registration.release();
     },
   );
@@ -117,7 +117,18 @@ class OrderedTestFace {
 function orderedFontDocument() {
   vi.stubGlobal('FontFace', OrderedTestFace);
   const faces = new Set<OrderedTestFace>();
-  return { doc: { fonts: faces } as unknown as Document, faces };
+  // FontFace is the test face here, so every face the registry adds is one.
+  const doc: FontsDocument = {
+    fonts: {
+      add: (face) => {
+        if (face instanceof OrderedTestFace) faces.add(face);
+      },
+      delete: (face) => {
+        if (face instanceof OrderedTestFace) faces.delete(face);
+      },
+    },
+  };
+  return { doc, faces };
 }
 
 const orderedFace = (family: string, id: number): FontFaceFile => ({
@@ -140,7 +151,7 @@ describe('DOCE-PAGINATION-12.8 document font registrations', () => {
     expect(shared.drawnFamily('Reading')).toBe('Reading');
     expect(alias).not.toBe('Reading');
     const files = (family: string) =>
-      [...faces].filter((face) => face.family === family).map((face) => face.bytes);
+      [...faces].flatMap((face) => (face.family === family ? [face.bytes] : []));
     expect(files('Reading')).toEqual([first.bytes, last.bytes]);
     expect(files(alias)).toEqual([last.bytes, first.bytes]);
     original.release();

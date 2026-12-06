@@ -46,3 +46,22 @@ export function requireDefined<T>(value: T, name: string): NonNullable<T> {
   if (value === null || value === undefined) throw new Error(`Expected ${name} to be defined.`);
   return value;
 }
+
+/** Whether a value is a symbol, which JSON leaves out as it leaves out `undefined`. */
+export const isSymbol = (value: unknown): value is symbol => typeof value === 'symbol';
+
+/**
+ * Whether a value is JSON, all the way down, as `JSON.parse` or a ProseMirror node's `toJSON` gives
+ * one: a field left undefined counts as one JSON leaves out.
+ */
+export function isJsonValue(value: unknown): value is JsonValue {
+  if (value === null || isString(value) || isBoolean(value) || isNumber(value)) return true;
+  if (Array.isArray(value)) return value.every(isJsonValue);
+  return (
+    isFields(value) && Object.values(value).every((each) => each === undefined || isJsonValue(each))
+  );
+}
+
+/** Whether a JSON value is an object, not a list. */
+export const isJsonObject = (value: unknown): value is { readonly [field: string]: JsonValue } =>
+  isFields(value) && isJsonValue(value);

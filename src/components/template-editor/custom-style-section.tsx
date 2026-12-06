@@ -17,7 +17,12 @@ import {
 } from '@flamboyantengineer/ui-components/property-panel';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { useState } from 'react';
-import { customStyleNameError, withCustomStyleRenamed } from './custom-style-names.js';
+import { isObject, type JsonValue } from '../../utils/value-guards.js';
+import {
+  customStyleNameError,
+  withCustomStyleRenamed,
+  withStylesRenamed,
+} from './custom-style-names.js';
 import { type StyleScope, styleSummary } from './style-fields.js';
 import { StyleRows } from './style-rows.js';
 import type { Rows } from './template-rows.js';
@@ -27,7 +32,7 @@ import { settingAt, type StylePart } from './template-settings.js';
 const CUSTOM_PARTS: readonly StylePart[] = ['font', 'face', 'justify', 'spacing', 'lineHeight'];
 
 /** What a new custom style sets. */
-const NEW_CUSTOM_STYLE: Readonly<Record<string, unknown>> = Object.freeze({
+const NEW_CUSTOM_STYLE: JsonValue = Object.freeze({
   font: 'Arial',
   size: '12pt',
   lineHeight: 1.5,
@@ -36,8 +41,7 @@ const NEW_CUSTOM_STYLE: Readonly<Record<string, unknown>> = Object.freeze({
   alignment: 'left',
 });
 
-const namesIn = (source: unknown) =>
-  source && typeof source === 'object' ? Object.keys(source) : [];
+const namesIn = (source: JsonValue | undefined) => (isObject(source) ? Object.keys(source) : []);
 
 // The names of the custom styles the target has, those it inherits, and all of them. The
 // document's resolved template holds its own styles too, so only a section tells the styles it
@@ -68,7 +72,7 @@ function renameStyle(context: Rows, from: string, to: string | null) {
   }
   // A section's own: its custom styles, and its overrides of them.
   const styles = settingAt(target.own, ['styles']);
-  target.set(['styles'], withCustomStyleRenamed(styles, from, to));
+  target.set(['styles'], withStylesRenamed(styles, from, to));
 }
 
 // Renames a custom style, keeping its settings, unless the name is taken or not a name.

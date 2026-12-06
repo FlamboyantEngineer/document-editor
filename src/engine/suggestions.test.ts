@@ -687,9 +687,9 @@ describe('text two writers suggested alike', () => {
     );
     const kept = decide(inText('insertion'), acceptAllSuggestions);
     expect(kept && markup(kept.doc)).toEqual(['alpha beta gamma delta']);
-    expect(
-      textNode(kept?.doc ?? read(), 'beta ')?.marks.map((mark) => mark.attrs.dataAuthor),
-    ).toEqual(['ann']);
+    expect(textNode(kept?.doc ?? read(), 'beta ')?.marks.map((mark) => mark.attrs)).toMatchObject([
+      { dataAuthor: 'ann' },
+    ]);
     const across = decide(acrossBlocks('insertion'), rejectAllSuggestions);
     expect(across && markup(across.doc)).toEqual(['alpha ', ' delta']);
     const back = decide(acrossBlocks('insertion'), acceptAllSuggestions);
@@ -829,8 +829,8 @@ describe('suggestion parts', () => {
     const accepted = typed && decide(typed, acceptAllSuggestions);
     const inserted = accepted && textNode(accepted.doc, '!');
     expect(accepted && markup(accepted.doc)).toEqual(['Alpha!']);
-    expect(inserted?.marks.map((mark) => [mark.type.name, mark.attrs.dataAuthor])).toEqual([
-      ['contributor', 'writer'],
+    expect(inserted?.marks.map((mark) => ({ ...mark.attrs, type: mark.type.name }))).toMatchObject([
+      { type: 'contributor', dataAuthor: 'writer' },
     ]);
   });
 

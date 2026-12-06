@@ -12,16 +12,16 @@ interface RevisionTarget {
 interface RevisionActionsOptions {
   versions: readonly RevisionItem[];
   currentKey?: Key | null | undefined;
-  onRestore?: ((key: Key) => unknown) | undefined;
-  onRename?: ((key: Key, label: string) => unknown) | undefined;
+  onRestore?: ((key: Key) => void | Promise<void>) | undefined;
+  onRename?: ((key: Key, label: string) => void | Promise<void>) | undefined;
 }
 
 interface RevisionActions {
   dialog: { version: RevisionItem; action: RevisionAction } | null;
   openDialog: (key: Key, action: RevisionAction) => void;
   closeDialog: () => void;
-  restore: (key: Key) => unknown;
-  rename: (key: Key, name: string) => unknown;
+  restore: (key: Key) => void | Promise<void>;
+  rename: (key: Key, name: string) => void | Promise<void>;
 }
 
 /** Resolves policy against the full latest collection, independent of its visible filters. */

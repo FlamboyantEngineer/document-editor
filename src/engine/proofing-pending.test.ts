@@ -1,31 +1,12 @@
+import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { createWordListProofer } from '../host/index.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createProofing, isProofingPending, proofingKey, type SourcedIssue } from './proofing.js';
-import * as proofingText from './proofing-text.js';
-
-// Counts the work the pending status does: whole-document walks and blocks keyed.
-const counts = vi.hoisted(() => ({ walks: 0, keys: 0 }));
-vi.mock('./proofing-text.js', async (original) => {
-  const actual = await original<typeof proofingText>();
-  return {
-    ...actual,
-    proofedBlocks: (...args: Parameters<typeof actual.proofedBlocks>) => {
-      counts.walks += 1;
-      return actual.proofedBlocks(...args);
-    },
-    countUnchecked: (...[node, context]: Parameters<typeof actual.countUnchecked>) =>
-      actual.countUnchecked(node, {
-        ...context,
-        checked: (key) => {
-          counts.keys += 1;
-          return context.checked(key);
-        },
-      }),
-  };
-});
+import { proofingTextKey } from './proofing-text.js';
 
 const paragraph = (value: string): StoredNode => ({
   type: 'paragraph',
@@ -54,7 +35,7 @@ function firstText(state: EditorState) {
 // The proofer's answer for the given texts, as the plugin's view dispatches it.
 function answered(state: EditorState, texts: readonly string[]) {
   const results = new Map<string, readonly SourcedIssue[]>(
-    texts.map((value) => [proofingText.proofingTextKey({ text: value, language: null }), []]),
+    texts.map((value) => [proofingTextKey({ text: value, language: null }), []]),
   );
   return state.apply(state.tr.setMeta(proofingKey, { results, status: 'ready' }));
 }
@@ -62,9 +43,8 @@ function answered(state: EditorState, texts: readonly string[]) {
 const lines = Array.from({ length: 200 }, (_, index) => `Line ${String(index)}`);
 
 describe('proofing pending', () => {
-  beforeEach(() => {
-    counts.walks = 0;
-    counts.keys = 0;
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('DOCE-PROOFING-1.2 turns pending false when the last batch answers', () => {
@@ -84,16 +64,19 @@ describe('proofing pending', () => {
   it('DOCE-PROOFING-1.2 reads pending without walking the document, keying only typed blocks', () => {
     const state = answered(stateOf(...lines.map(paragraph)), lines);
     expect(isProofingPending(state)).toBe(false);
-    counts.walks = 0;
-    counts.keys = 0;
     const at = firstText(state);
+    // Whole-document walks, and the blocks keyed: each key looks its block up among the results.
+    const walks = vi.spyOn(Node.prototype, 'descendants');
+    const keys = vi.spyOn(expectPresent(proofingKey.getState(state)).results, 'has');
     let typed = state;
     for (let index = 0; index < 5; index += 1) {
       typed = typed.apply(typed.tr.insertText('x', at));
       expect(isProofingPending(typed)).toBe(true);
     }
-    expect(counts.walks).toBe(0);
-    expect(counts.keys).toBe(5);
+    expect(
+      walks.mock.contexts.filter((node) => node instanceof Node && node.type.name === 'doc'),
+    ).toEqual([]);
+    expect(keys).toHaveBeenCalledTimes(5);
   });
 
   it('DOCE-PROOFING-1.2 compares a typed document with the one before rather than looking up each block', () => {

@@ -111,20 +111,20 @@ describe('the workspace’s own preview', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT);
-      const seen: { preview: TemplatePreview | null } = { preview: null };
+      const seen: TemplatePreview[] = [];
       render(
         <TemplateWorkspace
           store={store}
           defaultTemplateId="report"
           renderPreview={(preview) => {
-            seen.preview = preview;
+            seen.push(preview);
             return null;
           }}
         />,
       );
-      await waitFor(() => expect(seen.preview).not.toBeNull(), LOADED);
+      await waitFor(() => expect(seen).not.toHaveLength(0), LOADED);
       const content = [{ type: 'paragraph', content: [{ type: 'text', text: 'Prepared for' }] }];
-      seen.preview?.onTemplatePartChange?.({ section: 'body', part: 'placeholder', content });
+      seen.at(-1)?.onTemplatePartChange?.({ section: 'body', part: 'placeholder', content });
       await waitFor(() => expect(saveButton()).toBeEnabled(), LOADED);
       await user.click(saveButton());
       await waitFor(async () => {

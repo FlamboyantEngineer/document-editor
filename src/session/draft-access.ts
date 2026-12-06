@@ -11,7 +11,7 @@ export function accessDrafts(adapter: DraftsAdapter, documentId: string) {
     pendingWrites.set(adapter, found);
   }
   const pending = found;
-  const write = (operation: () => Promise<unknown>) => {
+  const write = <R>(operation: () => Promise<R>) => {
     const previous = pending.get(documentId);
     const result = previous ? previous.then(operation) : operation();
     const done = result.then(

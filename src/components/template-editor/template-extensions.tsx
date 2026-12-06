@@ -5,6 +5,7 @@
 
 import { PropertyRow, PropertySection } from '@flamboyantengineer/ui-components/property-panel';
 import type { ReactNode } from 'react';
+import type { JsonValue } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
 import { isUnset } from './setting-controls.js';
 import { rows } from './setting-row.js';
@@ -14,11 +15,11 @@ import { settingAt, type SettingKind, type TemplateSetting } from './template-se
 /** What an extension's own field reads and changes: one value under `extensions`. */
 export interface TemplateExtensionField {
   /** The template's own value; undefined while it has none. */
-  readonly value: unknown;
+  readonly value: JsonValue | undefined;
   /** The value the template inherits from its parents. */
-  readonly inherited: unknown;
+  readonly inherited: JsonValue | undefined;
   /** Sets the template's own value; null takes it away, so the template inherits again. */
-  readonly onChange: (value: unknown) => void;
+  readonly onChange: (value: JsonValue) => void;
   readonly isDisabled: boolean;
 }
 

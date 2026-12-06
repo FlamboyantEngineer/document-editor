@@ -23,7 +23,17 @@ import type { EngineViewEvents } from './use-editor-engine.js';
  * latest is the projection's own (`projection.projection`), and each is told as the pages take it,
  * so a layout or a projection state draws nothing in React that shows nothing new (DOCE-EDITOR-1.7).
  */
-export interface PagedEditor {
+/**
+ * What the editor's side of the pages reads and drives (`usePagedEditor`, `usePagedView`): the
+ * projection's state and canonical view, and the host states it is handed.
+ */
+export interface PagedPages {
+  readonly projection: Pick<PagedProjection, 'state' | 'canonicalView'>;
+  /** Hands the projection a host state (`PagedEditor.update`). */
+  readonly update: (state: EditorState) => void;
+}
+
+export interface PagedEditor extends PagedPages {
   readonly projection: PagedProjection;
   /** Hears each projection state as the pages take it; returns how to stop. */
   readonly onState: (listener: (state: EditorState) => void) => () => void;
@@ -156,14 +166,20 @@ function hostCommit(
 // the engine's view holds the state before its own transactions.
 function onHostState(view: EditorView, host: EditorState): EditorView {
   return new Proxy(view, {
-    get: (target, key) => (key === 'state' ? host : Reflect.get(target, key)),
+    get: (target, key) => {
+      if (key === 'state') return host;
+      return isViewKey(target, key) ? target[key] : undefined;
+    },
   });
 }
+
+// Whether a property name is one a view has, its own or its class's.
+const isViewKey = (view: EditorView, key: string | symbol): key is keyof EditorView => key in view;
 
 // Where canonical transactions go and what they are shown with: the projection, the host's
 // latest state, and the engine's view as a view of the canonical state.
 interface PagedTarget {
-  readonly paged: PagedEditor | null;
+  readonly paged: PagedPages | null;
   readonly host: EditorState;
   readonly view: EditorView | null;
 }
@@ -271,7 +287,7 @@ export function usePagedEditor(options: PagedEditorOptions) {
  * shows (DOCE-PAGINATION-7.12).
  */
 export function usePagedView(
-  paged: PagedEditor | null,
+  paged: PagedPages | null,
   view: EditorView | null,
   {
     state,
@@ -297,6 +313,20 @@ export function usePagedView(
 }
 
 type ViewProps = NonNullable<RichTextEngineEvents['props']>;
+type DomEventHandlers = NonNullable<ViewProps['handleDOMEvents']>;
+
+// The DOM event handlers, each seeing the canonical view.
+function canonicalEvents(
+  handlers: DomEventHandlers,
+  canonical: (view: EditorView) => EditorView,
+): DomEventHandlers {
+  const events: DomEventHandlers = {};
+  for (const name of Object.keys(handlers)) {
+    const handler = handlers[name];
+    if (handler) events[name] = (view: EditorView, event: Event) => handler(canonical(view), event);
+  }
+  return events;
+}
 
 /**
  * The editor's own view props over a projection: their handlers see the canonical view, so the
@@ -319,16 +349,7 @@ export function canonicalViewProps(
       handleDrop: (view, ...rest) => handleDrop(canonical(view), ...rest),
     }),
     ...(handleDOMEvents && {
-      handleDOMEvents: Object.fromEntries(
-        Object.entries(handleDOMEvents).map(([name, handler]) => [
-          name,
-          (view: EditorView, event: Event) =>
-            (handler as (view: EditorView, event: Event) => boolean | undefined)(
-              canonical(view),
-              event,
-            ),
-        ]),
-      ),
+      handleDOMEvents: canonicalEvents(handleDOMEvents, canonical),
     }),
   };
 }

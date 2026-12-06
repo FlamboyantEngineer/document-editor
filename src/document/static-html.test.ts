@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { type DocumentFile, readDocumentFile, writeHtml } from '../model/index.js';
+import { readDocumentFixture } from '../../test/stored-file-fixtures.js';
+import { readDocumentFile, writeHtml } from '../model/index.js';
 import { writeStaticHtml } from './static-html.js';
 
 // Every stored node and mark type, each with its attributes set (DOCE-FORMAT-7.2), and the
@@ -15,7 +16,7 @@ const files = folders.flatMap((folder) =>
     .sort()
     .map((name) => ({
       name,
-      file: JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as DocumentFile,
+      file: readDocumentFixture(new URL(name, folder)),
     })),
 );
 

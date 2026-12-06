@@ -7,6 +7,7 @@ import { deferred } from '../../../test/deferred.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../../test/pages-fixtures.js';
 import type { FontFaceFile } from '../../host/font-files.js';
+import type { LinkAdapter } from '../../host/index.js';
 import { BASE_TEMPLATE } from '../../model/index.js';
 import { engineNumbers } from '../../pagination/engine-numbers.js';
 import { pagesLayout } from '../../pagination/pages-layout.js';
@@ -59,15 +60,26 @@ function tenPages(count = 10, withImages = false, title = 'Part') {
 // An intersection observer the test drives: it reports the sheets it is told are in view.
 const observed: {
   callback: IntersectionObserverCallback;
+  observer: IntersectionObserver;
   targets: Element[];
   refreshed: Element[];
   init: IntersectionObserverInit | undefined;
 }[] = [];
-class FakeObserver {
+class FakeObserver implements IntersectionObserver {
+  readonly root = null;
+  readonly rootMargin = '0px';
+  readonly scrollMargin = '0px';
+  readonly thresholds = [];
   readonly targets: Element[] = [];
   readonly refreshed: Element[] = [];
   constructor(callback: IntersectionObserverCallback, init?: IntersectionObserverInit) {
-    observed.push({ callback, targets: this.targets, refreshed: this.refreshed, init });
+    observed.push({
+      callback,
+      observer: this,
+      targets: this.targets,
+      refreshed: this.refreshed,
+      init,
+    });
   }
   observe(target: Element) {
     if (!this.targets.includes(target)) this.targets.push(target);
@@ -78,18 +90,37 @@ class FakeObserver {
   disconnect() {
     this.targets.length = 0;
   }
+  takeRecords() {
+    return [];
+  }
+}
+
+// What an intersection observer reports of a sheet coming into or leaving view.
+function intersection(target: Element, isIntersecting: boolean): IntersectionObserverEntry {
+  const rect = new DOMRectReadOnly();
+  return {
+    target,
+    isIntersecting,
+    intersectionRatio: isIntersecting ? 1 : 0,
+    boundingClientRect: rect,
+    intersectionRect: rect,
+    rootBounds: null,
+    time: 0,
+  };
 }
 
 function showInView(indexes: readonly number[], changed?: readonly number[]) {
   const [last] = observed.slice(-1);
   if (!last) throw new Error('no observer');
   const entries = last.targets.flatMap((target, index) =>
-    !changed || changed.includes(index)
-      ? [{ target, isIntersecting: indexes.includes(index) } as IntersectionObserverEntry]
-      : [],
+    !changed || changed.includes(index) ? [intersection(target, indexes.includes(index))] : [],
   );
-  act(() => last.callback(entries, {} as IntersectionObserver));
+  act(() => last.callback(entries, last.observer));
 }
+
+// The text of the first sheet's heading.
+const firstHeading = (container: HTMLElement) =>
+  sheets(container)[0]?.querySelector('h1')?.textContent;
 
 const sheets = (container: HTMLElement) => [
   ...container.querySelectorAll<HTMLElement>('.de-document-viewer .pm-page'),
@@ -280,12 +311,12 @@ describe('DocumentViewer', () => {
 
   it('DOCE-PAGINATION-13.6 finds its scrolling frame again when moved into another', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const resized: ResizeObserverCallback[] = [];
+    const resized: { callback: ResizeObserverCallback; observer: ResizeObserver }[] = [];
     vi.stubGlobal(
       'ResizeObserver',
-      class {
+      class implements ResizeObserver {
         constructor(callback: ResizeObserverCallback) {
-          resized.push(callback);
+          resized.push({ callback, observer: this });
         }
         observe() {}
         unobserve() {}
@@ -306,7 +337,7 @@ describe('DocumentViewer', () => {
     // The host moves the viewer: its size changes as it leaves and joins the page.
     if (!viewer) throw new Error('no viewer');
     other.append(viewer);
-    act(() => resized.forEach((callback) => callback([], {} as ResizeObserver)));
+    act(() => resized.forEach(({ callback, observer }) => callback([], observer)));
     expect(observed.at(-1)?.init?.root).toBe(other);
     showInView([0]);
     expect(drawn(other)).toEqual([0, 1]);
@@ -470,13 +501,11 @@ describe('DocumentViewer', () => {
 
   it('DOCE-PAGINATION-13.6 draws a new layout’s pages, never those it drew for the layout before', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const heading = (container: HTMLElement) =>
-      sheets(container)[0]?.querySelector('h1')?.textContent;
     const { container, rerender } = render(
       <DocumentViewer layout={tenPages(3)} template={BASE_TEMPLATE} overscan={0} />,
     );
     showInView([0]);
-    expect(heading(container)).toBe('Part0');
+    expect(firstHeading(container)).toBe('Part0');
     // A new layout, as an edit gives: each page is drawn from it, not from the old drawing.
     rerender(
       <DocumentViewer
@@ -487,14 +516,14 @@ describe('DocumentViewer', () => {
     );
     expect(drawn(container)).toEqual([]);
     showInView([0]);
-    expect(heading(container)).toBe('Edited0');
+    expect(firstHeading(container)).toBe('Edited0');
   });
 
   it('DOCE-PAGINATION-13.8 adds the served faces to its document while it shows the pages', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     const made: { family: string; descriptors: FontFaceDescriptors }[] = [];
     class FakeFace {
-      constructor(family: string, _bytes: unknown, descriptors: FontFaceDescriptors) {
+      constructor(family: string, _bytes: BufferSource, descriptors: FontFaceDescriptors) {
         made.push({ family, descriptors });
       }
       load() {
@@ -502,10 +531,10 @@ describe('DocumentViewer', () => {
       }
     }
     vi.stubGlobal('FontFace', FakeFace);
-    const added = new Set<unknown>();
+    const added = new Set<FontFace>();
     const fonts = {
-      add: (face: unknown) => added.add(face),
-      delete: (face: unknown) => added.delete(face),
+      add: (face: FontFace) => added.add(face),
+      delete: (face: FontFace) => added.delete(face),
     };
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     const bytes = new Uint8Array([0x77, 0x4f, 0x46, 0x46]);
@@ -533,10 +562,10 @@ describe('DocumentViewer', () => {
       }
     }
     vi.stubGlobal('FontFace', FakeFace);
-    const added = new Set<unknown>();
+    const added = new Set<FontFace>();
     const fonts = {
-      add: (face: unknown) => added.add(face),
-      delete: (face: unknown) => added.delete(face),
+      add: (face: FontFace) => added.add(face),
+      delete: (face: FontFace) => added.delete(face),
     };
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     const arimo = served(new Uint8Array([1]));
@@ -793,7 +822,7 @@ describe('DocumentViewer', () => {
 
   it('DOCE-HOST-1.27 opens a link to an address through the host, never in place of its page', async () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const open = vi.fn();
+    const open = vi.fn<LinkAdapter['open']>();
     const { container } = render(
       <DocumentViewer layout={tenPages()} template={BASE_TEMPLATE} overscan={0} links={{ open }} />,
     );

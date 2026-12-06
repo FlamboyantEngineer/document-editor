@@ -3,6 +3,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
+import { clipboardEvent } from '../../test/clipboard-events.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
@@ -46,7 +47,7 @@ function viewOf(doc: ProseMirrorNode, caret: string) {
   });
 }
 
-const pasteEvent = () => new Event('paste') as unknown as ClipboardEvent;
+const pasteEvent = () => clipboardEvent('paste');
 
 // Each table's rows as cells `h:` (header) or `c:` (plain) with their text; the blocks around it
 // as `p:` with their text.

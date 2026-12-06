@@ -76,10 +76,13 @@ const withoutEdit: DocumentMenubarOptions = {
   arrange: (menus) => menus.filter((menu) => menu.id !== 'edit'),
 };
 
+// Shows or hides nothing before the editor mounts.
+const notMounted = () => undefined;
+
 async function setup(props: Partial<DocumentEditorProps> = {}) {
   const user = userEvent.setup();
   const handle = createRef<DocumentEditorHandle>();
-  let showEdit: (shown: boolean) => void = () => undefined;
+  let showEdit: (shown: boolean) => void = notMounted;
   function Editor() {
     const [state, setState] = useState(initial);
     const [editable, setEditable] = useState(true);

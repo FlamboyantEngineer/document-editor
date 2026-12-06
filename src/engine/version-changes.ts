@@ -119,8 +119,19 @@ function askedBy(
   };
 }
 
+/**
+ * What reads the older version and compares it whole: `version-compare`'s functions, or stand-ins
+ * a test counts the calls of (`createVersionChangesWith`).
+ */
+interface VersionComparer {
+  readonly readOlderVersion: typeof readOlderVersion;
+  readonly compareWithOlder: typeof compareWithOlder;
+}
+
+const COMPARER: VersionComparer = { readOlderVersion, compareWithOlder };
+
 function compute(
-  options: VersionChangesOptions,
+  { readOlderVersion, compareWithOlder, ...options }: VersionChangesOptions & VersionComparer,
   { doc, opened, older: read }: Pick<VersionChangesState, 'opened' | 'older'> & Shown,
 ): VersionChangesState {
   const { previous, suggestions, generated, display, scope } = askedBy(options, { doc, opened });
@@ -238,6 +249,15 @@ function afterTyping(value: VersionChangesState, tr: Transaction): VersionChange
  * Without an older version it shows nothing.
  */
 export function createVersionChanges(options: VersionChangesOptions): Plugin<VersionChangesState> {
+  return createVersionChangesWith(options, COMPARER);
+}
+
+/** `createVersionChanges` comparing the versions with `comparer`. */
+export function createVersionChangesWith(
+  shown: VersionChangesOptions,
+  comparer: VersionComparer,
+): Plugin<VersionChangesState> {
+  const options = { ...shown, ...comparer };
   return new Plugin<VersionChangesState>({
     key: versionChangesKey,
     state: {

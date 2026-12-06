@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decorationAttrs, widgetElement } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
+import { isFields } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import {
   createPresence,
   listPeers,
@@ -164,8 +166,7 @@ describe('presence', () => {
     const document = window.document;
     const view = { dom: { ownerDocument: document } };
     const statuses = (presenceKey.getState(next)?.decorations.find() ?? []).map((decoration) => {
-      const spec = decoration.spec as { peer?: unknown };
-      if (spec.peer) {
+      if (specValue(decoration, 'peer', isFields)) {
         return widgetElement(decoration, view).getAttribute('data-presence-status');
       }
       const attrs = decorationAttrs(decoration);

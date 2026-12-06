@@ -3,6 +3,7 @@ import { Doc } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { isJsonArray, jsonAt, parseJson } from '../../test/json.js';
 import { readRoomThreads } from '../collab/comment-records.js';
 import { createRoomCommentStore } from '../collab/comment-store.js';
 import { historicalEditorProps } from '../components/document-panels/document-history.js';
@@ -11,7 +12,13 @@ import { createMemoryHistory, createMemoryVersions } from '../host/memory-docume
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import type { TemplateFile } from '../model/format/template-format.js';
-import { readDocumentFile, writeDocumentFile } from '../model/index.js';
+import {
+  isDocumentFile,
+  isTemplateFile,
+  readDocumentFile,
+  writeDocumentFile,
+} from '../model/index.js';
+import { isNumber, isString, type JsonValue } from '../utils/value-guards.js';
 import { createDocumentSession } from './document-session.js';
 import { createDocumentVersions, type NewVersion } from './versions.js';
 
@@ -21,6 +28,49 @@ const content: DocumentFile = {
     { name: null, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'First' }] }] },
   ],
 };
+
+// A frozen revision bundle as a host stores it: the version, its resolved template and the snapshot.
+interface VersionBundle {
+  version: DocumentVersion;
+  template: TemplateFile;
+  snapshot: DocumentVersionSnapshot;
+}
+
+const isTextOrNull = (value: JsonValue | undefined) => value === null || isString(value);
+
+const isEntry = (entry: JsonValue) =>
+  ['id', 'author', 'text', 'createdAt'].every((field) => isString(jsonAt(entry, field)));
+
+function isThread(thread: JsonValue) {
+  const entries = jsonAt(thread, 'entries');
+  return (
+    isString(jsonAt(thread, 'id')) &&
+    ['open', 'resolved', 'deleted'].some((state) => jsonAt(thread, 'state') === state) &&
+    isString(jsonAt(thread, 'quote')) &&
+    isTextOrNull(jsonAt(thread, 'suggestion')) &&
+    isJsonArray(entries) &&
+    entries.every(isEntry)
+  );
+}
+
+const isVersion = (version: JsonValue | undefined) =>
+  isString(jsonAt(version, 'revision')) &&
+  isNumber(jsonAt(version, 'sequence')) &&
+  isString(jsonAt(version, 'savedAt')) &&
+  isTextOrNull(jsonAt(version, 'author')) &&
+  isTextOrNull(jsonAt(version, 'label'));
+
+function isVersionBundle(value: JsonValue): value is JsonValue & VersionBundle {
+  const threads = jsonAt(value, 'snapshot', 'threads');
+  return (
+    isVersion(jsonAt(value, 'version')) &&
+    isTemplateFile(jsonAt(value, 'template')) &&
+    isTemplateFile(jsonAt(value, 'snapshot', 'template')) &&
+    isDocumentFile(jsonAt(value, 'snapshot', 'content')) &&
+    isJsonArray(threads) &&
+    threads.every(isThread)
+  );
+}
 
 async function open() {
   const host = createMemoryHost({ documents: [{ id: 'doc', content }] });
@@ -253,13 +303,10 @@ describe('revision discussion snapshots', () => {
     session.close();
   });
   it('DOCE-VERSIONS-5.5 DOCE-FORMAT-1.1 DOCE-FORMAT-1.2 DOCE-FORMAT-9.9 freezes a pinned revision bundle with discussion and linked output', async () => {
-    const fixture = JSON.parse(
+    const fixture = parseJson(
       readFileSync('test/fixtures/documents/contracts/version-bundle-linked.json', 'utf8'),
-    ) as {
-      version: DocumentVersion;
-      template: TemplateFile;
-      snapshot: DocumentVersionSnapshot;
-    };
+    );
+    if (!isVersionBundle(fixture)) throw new TypeError('The fixture is not a version bundle.');
     const host = createMemoryHost({
       documents: [{ id: 'doc', content: fixture.snapshot.content }],
       templates: [fixture.template],

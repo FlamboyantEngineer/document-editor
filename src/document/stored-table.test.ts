@@ -26,10 +26,10 @@ const RANGE = [
   [{ text: 'South' }, { text: '' }],
 ];
 
-const cellTexts = (rows: readonly { content?: readonly unknown[] }[]) =>
+const cellTexts = (rows: readonly StoredNode[]) =>
   rows.map((row) =>
-    (row.content as { content: { content?: { text: string }[] }[] }[]).map((cell) =>
-      cell.content.map((paragraph) => paragraph.content?.[0]?.text ?? '').join('\n'),
+    (row.content ?? []).map((cell) =>
+      (cell.content ?? []).map((paragraph) => paragraph.content?.[0]?.text ?? '').join('\n'),
     ),
   );
 
@@ -38,7 +38,7 @@ const fixtureCells = (table: StoredNode) =>
   cellTexts(storedBodyOf(table)).map((row, y) =>
     row.map((text, x) => ({
       text,
-      ...((storedBodyOf(table)[y]?.content?.[x] as { attrs?: object } | undefined)?.attrs ?? {}),
+      ...storedBodyOf(table)[y]?.content?.[x]?.attrs,
     })),
   );
 

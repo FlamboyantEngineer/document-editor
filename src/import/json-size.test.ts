@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { jsonBytesWithin } from './json-size.js';
 
-const utf8 = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+const utf8 = <V>(value: V) => new TextEncoder().encode(JSON.stringify(value)).length;
 
 describe('measuring a value as JSON', () => {
   it('DOCE-IMPORT-2.1 counts the bytes JSON.stringify gives, escapes and wide characters included', () => {

@@ -71,15 +71,18 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
       if (left && !signal.aborted) then();
     });
   };
-  const save = () =>
-    void props.onSave().then(
-      () => setFeedback({ kind: 'saved' }),
-      (error: unknown) =>
-        setFeedback({
-          kind: 'failed',
-          message: error instanceof Error ? error.message : String(error),
-        }),
-    );
+  const saving = async () => {
+    try {
+      await props.onSave();
+      setFeedback({ kind: 'saved' });
+    } catch (error) {
+      setFeedback({
+        kind: 'failed',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+  const save = () => void saving();
   const look = saveLook(feedback, labels);
   return (
     <div {...workspaceHooks.slot('toolbar')} role="toolbar" aria-label={labels.toolbar}>

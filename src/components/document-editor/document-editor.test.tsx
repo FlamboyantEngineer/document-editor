@@ -169,6 +169,16 @@ function HostParagraph({ nodeProps, children, ...props }: RichTextNodeViewProps)
   );
 }
 
+// A host's paragraph view that reads nothing of the editor.
+function PlainHostParagraph({ nodeProps, children, ...props }: RichTextNodeViewProps) {
+  void nodeProps;
+  return (
+    <p {...props} data-host-view="">
+      {children}
+    </p>
+  );
+}
+
 const drawn = () =>
   screen.getByRole('textbox', { name: 'Report' }).querySelector('.de-host-view [data-host-view]');
 
@@ -466,14 +476,6 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-PAGINATION-7.17 repaginates an idle editor when host node views are added or removed', async () => {
-    function HostParagraph({ nodeProps, children, ...props }: RichTextNodeViewProps) {
-      void nodeProps;
-      return (
-        <p {...props} data-host-view="">
-          {children}
-        </p>
-      );
-    }
     const handle = createRef<DocumentEditorHandle>();
     const template: TemplateFile = { ...TEMPLATE, page: { ...TEMPLATE.page, size: 'A10' } };
     const content: StoredNode[] = Array.from({ length: 8 }, () => ({
@@ -505,7 +507,7 @@ describe('DocumentEditor', () => {
     const pageCount = pages().length;
     const input = handle.current?.pagesLayout()?.inputs.hostViews;
 
-    rerender(<Shown views={{ paragraph: HostParagraph, heading: HostParagraph }} />);
+    rerender(<Shown views={{ paragraph: PlainHostParagraph, heading: PlainHostParagraph }} />);
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
     expect(pages()).toHaveLength(1);
     expect(handle.current?.pagesLayout()?.inputs.hostViews).not.toBe(input);
@@ -513,7 +515,7 @@ describe('DocumentEditor', () => {
     expect(drawn).toHaveTextContent('One');
     const layouts = handle.current?.layoutStats()?.layouts;
 
-    rerender(<Shown views={{ heading: HostParagraph, paragraph: HostParagraph }} />);
+    rerender(<Shown views={{ heading: PlainHostParagraph, paragraph: PlainHostParagraph }} />);
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
     expect(handle.current?.layoutStats()?.layouts).toBe(layouts);
     expect(editor().querySelector('[data-host-view]')).toBe(drawn);
@@ -815,7 +817,9 @@ describe('DocumentEditor', () => {
     try {
       expect(handle.current?.pagesLayout()?.provisional).toBe(false);
       const printed = vi.fn();
-      void handle.current?.exportSnapshotAsync().then((html) => printed(html?.includes('Hello')));
+      void handle.current?.exportSnapshotAsync().then((html) => {
+        printed(html?.includes('Hello'));
+      });
       await waitFor(() => expect(printed).toHaveBeenCalledWith(true));
     } finally {
       unrelated.resolve();
@@ -1077,17 +1081,21 @@ describe('DocumentEditor', () => {
     }
     const { container } = render(<Web />);
     const markers = () =>
-      [...container.querySelectorAll('[data-footnote-number]')]
-        .filter((element) => element.closest('.pm-page-content'))
-        .map(
-          (element) =>
-            `${String(element.getAttribute('data-footnote-number'))}:${String(element.textContent)}`,
-        );
+      [...container.querySelectorAll('[data-footnote-number]')].flatMap((element) =>
+        element.closest('.pm-page-content')
+          ? [
+              `${String(element.getAttribute('data-footnote-number'))}:${String(element.textContent)}`,
+            ]
+          : [],
+      );
     await waitFor(() => expect(markers()).toEqual(['1:1', '2:2', '1:1']));
   });
 });
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+
+// The pages the editor's content shows.
+const contentPages = () => document.querySelectorAll('.de-document-editor__content .pm-page');
 
 describe('DocumentEditor host layout rules', () => {
   it('DOCE-PAGINATION-5.11 lays its pages out with the host layout rules over the library rules', async () => {
@@ -1145,9 +1153,8 @@ describe('DocumentEditor host layout rules', () => {
         />
       );
     }
-    const pages = () => document.querySelectorAll('.de-document-editor__content .pm-page');
     const { rerender } = render(<Ruled ends />);
-    await waitFor(() => expect(pages()).toHaveLength(2));
+    await waitFor(() => expect(contentPages()).toHaveLength(2));
     await handle.current?.whenSettled();
     // The same rules passed inline again, as on every render, lay nothing out again.
     const laid = handle.current?.layoutStats()?.layouts;
@@ -1156,6 +1163,6 @@ describe('DocumentEditor host layout rules', () => {
     expect(handle.current?.layoutStats()?.layouts).toBe(laid);
     // The document is unchanged: only the rules are, so the section is laid out again for them.
     rerender(<Ruled ends={false} />);
-    await waitFor(() => expect(pages()).toHaveLength(1));
+    await waitFor(() => expect(contentPages()).toHaveLength(1));
   });
 });

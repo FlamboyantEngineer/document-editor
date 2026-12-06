@@ -5,6 +5,7 @@ import { documentSchema, findNode, parseMarkup } from '../../../test/document-ma
 import { appendElement } from '../../../test/elements.js';
 import { expectInstance } from '../../../test/narrowing.js';
 import { readDocumentFile } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { CONTEXT_MENU_GROUPS, contextGroups } from './context-entries.js';
 import { resolveContextTarget } from './context-target.js';
 import { DEFAULT_EDITOR_LABELS as labels } from './editor-labels.js';
@@ -44,6 +45,12 @@ function recordClipboard() {
   });
   vi.stubGlobal('ClipboardItem', Item);
   return written;
+}
+
+// The formats of a rich clipboard write; a plain-text write fails the test.
+function formatsOf(entry: Record<string, Blob | Promise<Blob>> | string | undefined) {
+  if (entry === undefined || isString(entry)) throw new Error('Expected a rich clipboard write.');
+  return entry;
 }
 
 // A paragraph and display math, the math selected; `drawn` adds its typeset MathML and drawing.
@@ -134,12 +141,12 @@ describe('math copy entries', () => {
     const { entries } = setUp({ drawn: true });
     entryOf(entries(), 'copy-equation').onAction?.();
     await vi.waitFor(() => expect(written).toHaveLength(1));
-    const formats = written[0] as Record<string, Blob>;
-    const markup = await formats['text/html']?.text();
+    const formats = formatsOf(written[0]);
+    const markup = await (await formats['text/html'])?.text();
     expect(markup).toBe(
       `<math xmlns="${MATHML}" display="block"><semantics><mrow><mfrac/></mrow><annotation encoding="application/x-tex">${SOURCE}</annotation></semantics></math>`,
     );
-    await expect(formats['text/plain']?.text()).resolves.toBe(markup);
+    await expect((await formats['text/plain'])?.text()).resolves.toBe(markup);
     entryOf(entries(), 'copy-equation-latex').onAction?.();
     await vi.waitFor(() => expect(written[1]).toBe(SOURCE));
   });
@@ -163,7 +170,7 @@ describe('math copy entries', () => {
     });
     entryOf(entries(), 'copy-equation-image').onAction?.();
     await vi.waitFor(() => expect(written).toHaveLength(1));
-    const formats = written[0] as Record<string, Promise<Blob>>;
+    const formats = formatsOf(written[0]);
     await expect((await formats['image/png'])?.text()).resolves.toBe('png');
     await expect((await formats['text/html'])?.text()).resolves.toBe(
       `<img src="data:image/png;base64,cG5n" width="40" height="20" alt="${SOURCE}" data-latex="${SOURCE}" data-math-display="display">`,

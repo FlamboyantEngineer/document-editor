@@ -132,10 +132,10 @@ describe('DOCE-EDITING-2.6 manual cross-section selection', () => {
     expect(first?.lastChild?.attrs.footnoteId).toBe('note0002');
     const entries = documentRegions(state.doc, new Set(['footnotes']))[0]?.node;
     expect(
-      entries?.content.content.map((entry) => [entry.attrs.footnoteId, entry.textContent]),
-    ).toEqual([
-      ['note0001', 'Page note'],
-      ['note0002', ''],
+      entries?.content.content.map((entry) => ({ ...entry.attrs, text: entry.textContent })),
+    ).toMatchObject([
+      { footnoteId: 'note0001', text: 'Page note' },
+      { footnoteId: 'note0002', text: '' },
     ]);
     expect(state.selection.$from.parent.attrs.footnoteId).toBe('note0002');
   });

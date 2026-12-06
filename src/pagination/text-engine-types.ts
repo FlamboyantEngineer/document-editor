@@ -1,7 +1,7 @@
 // What the pages read from their text layout engine (`text-engine.ts`), which loads only when the
 // pages are first laid out, so the types live apart from it.
 
-import type { MeasureContext } from '@chenglou/pretext';
+import type { MeasureContext, MeasuredText } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { TypesetMath } from '../engine/math-typeset.js';
@@ -24,11 +24,21 @@ import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import type { LayoutInputs } from './layout-inputs.js';
 
+/**
+ * A width source: what Pretext measures through, and the font's bounding box that struts read
+ * where it has one. Canvas 2D contexts and the font-file measurer's contexts fit it.
+ */
+export interface TextMeasureContext extends MeasureContext {
+  measureText(
+    text: string,
+  ): MeasuredText & Partial<Pick<TextMetrics, 'fontBoundingBoxAscent' | 'fontBoundingBoxDescent'>>;
+}
+
 /** What the pages' text layout engine is made from. */
 export interface TextEngineOptions {
   readonly template: TemplateFile;
   /** Where text widths come from; by default a Canvas measuring unhinted (geometricPrecision). */
-  readonly measureContext?: (() => MeasureContext) | undefined;
+  readonly measureContext?: (() => TextMeasureContext) | undefined;
   /** Whether a family has served faces; a block in another family is refused. */
   readonly isFontServed?: ((family: string) => boolean) | undefined;
   /** The width a cluster the width source cannot measure takes, such as the font-file measurer's. */
