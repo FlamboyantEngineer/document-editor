@@ -7,7 +7,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
-import type { DomAttributes } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import type { VersionChange } from './version-compare.js';

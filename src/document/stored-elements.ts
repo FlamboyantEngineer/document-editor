@@ -3,13 +3,8 @@
 // anchored to.
 
 import { stringOrNull } from '../engine/attr-values.js';
-import {
-  type DocumentFile,
-  EMBED_NODE,
-  type StoredMark,
-  type StoredNode,
-  type StoredSection,
-} from '../model/index.js';
+import type { DocumentFile, StoredMark, StoredNode, StoredSection } from '../model/index.js';
+import { EMBED_NODE } from '../model/schema/embed-nodes.js';
 import { stableKey } from '../utils/stable-key.js';
 import { nextPath, storedElementId, storedMarkRuns, walkStoredFile } from './stored-walk.js';
 

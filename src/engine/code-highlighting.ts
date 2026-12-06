@@ -12,7 +12,7 @@ import {
 } from '@flamboyantengineer/ui-components/code-editor';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
-import type { DomAttributes } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { stringOrNull } from './attr-values.js';
 
 // The base library's preset for each language name a block may carry; the others are plain text.

@@ -10,27 +10,27 @@ import { ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
   advanceParagraphCounters,
-  type DomAttributes,
   findTemplateSection,
   formatCounterValue,
-  hasParagraphNumberingContent,
   headingNumberText,
   isDeletedCopy,
   type NumberingAffixes,
   type NumberingStyleConfig,
   numbersParagraphs,
-  paragraphLevelOf,
   type ParagraphLevelStyle,
   paragraphNumberingIndentationStyle,
   type ResolvedNumbering,
-  resolveHeadingNumbering,
   resolveParagraphLevelStyle,
   resolveParagraphNumberingConfig,
   sectionRestartsNumbering,
   type TemplateFile,
-  templateScopeStyles,
 } from '../model/index.js';
+import { hasParagraphNumberingContent } from '../model/numbering/paragraph-numbering.js';
 import { textFragmentChains } from '../model/pagination/text-fragment-chains.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
+import { paragraphLevelOf } from '../model/schema/element-attributes.js';
+import { resolveHeadingNumbering } from '../model/templates/template-numbering.js';
+import { templateScopeStyles } from '../model/templates/template-properties.js';
 import { stringOrNull } from './attr-values.js';
 import { documentSectionsKey } from './document-sections.js';
 import { isInlineTextOnly } from './transaction-kind.js';

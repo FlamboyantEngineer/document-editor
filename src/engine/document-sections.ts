@@ -18,7 +18,6 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
   type DocumentSection,
   documentSections,
-  type DomAttributes,
   findTemplateSection,
   isStructureNode,
   readStoredContent,
@@ -32,6 +31,7 @@ import {
   templateProperties,
   type TemplateSection,
 } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { viewOnlyWidget } from '../utils/view-only-decorations.js';
 import { citedEntries } from './footnote-model.js';
 import { editsRegions, regionEdits } from './region-editing.js';

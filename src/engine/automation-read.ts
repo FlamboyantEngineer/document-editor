@@ -3,12 +3,8 @@
 // number the template gives them.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import {
-  catalogDocument,
-  ELEMENT_KINDS,
-  isSectionNode,
-  type TemplateFile,
-} from '../model/index.js';
+import { catalogDocument, ELEMENT_KINDS, type TemplateFile } from '../model/index.js';
+import { isSectionNode } from '../model/schema/document-structure.js';
 import { isString } from '../utils/value-guards.js';
 import { textOf } from './automation-address.js';
 

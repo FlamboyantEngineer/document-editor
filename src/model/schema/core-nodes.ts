@@ -15,7 +15,7 @@ import { DOCUMENT_NODE_ORDER } from './node-order.js';
 import { type DocumentSchemaOptions, resolveSchemaOptions } from './schema-options.js';
 
 /** The groups block content and top-level layouts belong to. */
-export const BLOCK_GROUP = 'block';
+const BLOCK_GROUP = 'block';
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
 

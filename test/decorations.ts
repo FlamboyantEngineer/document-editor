@@ -2,7 +2,7 @@ import { Node as ProseMirrorNode } from 'prosemirror-model';
 // What a decoration draws, read for tests from ProseMirror's internal decoration type: the
 // attributes of an inline or node decoration and the element a widget's `toDOM` makes.
 import type { Decoration } from 'prosemirror-view';
-import type { DomAttributes } from '../src/model/index.js';
+import type { DomAttributes } from '../src/model/schema/dom-attributes.js';
 import { isFields, isFunction, isString } from '../src/utils/value-guards.js';
 import { expectInstance } from './narrowing.js';
 

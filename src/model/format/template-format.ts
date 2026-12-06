@@ -102,12 +102,9 @@ export interface ParagraphSettings extends TextSettings {
   indentation?: Length | null;
 }
 
-/** The markers a bulleted list may name; any other bullet is the text it shows. */
-export type BulletKeyword = 'disc' | 'circle' | 'square' | 'none';
-
 /** List settings. */
 export interface ListSettings {
-  /** A bulleted list's marker: a `BulletKeyword`, or up to 8 characters of text, such as `–`. */
+  /** A bulleted list's marker: `disc`, `circle`, `square`, `none`, or up to 8 characters of text, such as `–`. */
   bullet?: string | null;
   /** The numbering format of a numbered list. */
   format?: string | null;

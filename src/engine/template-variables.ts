@@ -4,7 +4,7 @@
 
 import { type Command, TextSelection } from 'prosemirror-state';
 import type { VariableEntry } from '../host/adapters.js';
-import { TYPED_VARIABLE_TOKEN } from '../model/index.js';
+import { TYPED_VARIABLE_TOKEN } from '../model/templates/template-content.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
 
 /** The keys of the variables the editor gives itself, in the order the catalog lists them. */

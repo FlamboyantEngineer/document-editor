@@ -3,13 +3,8 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import {
-  type DocumentValues,
-  LAYOUT_VARIABLES,
-  type RegionKind,
-  regionKind,
-  storedValues,
-} from '../model/index.js';
+import { LAYOUT_VARIABLES, storedValues } from '../model/document-values.js';
+import { type DocumentValues, type RegionKind, regionKind } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { isEditRangeLocked } from './edit-lock.js';
 import { isHostContentAt } from './host-content.js';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildCaptionPlacementVariables, resolveCaptionPlacement } from '../index.js';
+import { buildCaptionPlacementVariables } from '../index.js';
+import { resolveCaptionPlacement } from './caption-placement.js';
 
 describe('caption placement', () => {
   it('DOCE-NUMBERING-4.1 places captions where the template object styles say', () => {

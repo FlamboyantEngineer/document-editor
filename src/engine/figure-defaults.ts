@@ -9,8 +9,8 @@ import {
   lengthToCssPx,
   sectionAt,
   type TemplateFile,
-  templateScopeStyles,
 } from '../model/index.js';
+import { templateScopeStyles } from '../model/templates/template-properties.js';
 import { createEmptySectionRemoval } from './section-insertion.js';
 
 /** How `createFigureDefaults` finds the template. */

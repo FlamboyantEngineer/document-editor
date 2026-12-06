@@ -24,7 +24,7 @@ export const isStoredContent = (value: unknown): value is StoredContent =>
   isList(value) && value.every(isStoredNode);
 
 /** Whether a value is a page header's or footer's settings, with its stored content. */
-export const isRegionSettings = (value: unknown): value is RegionSettings =>
+const isRegionSettings = (value: unknown): value is RegionSettings =>
   isFields(value) &&
   optional(value.content, isStoredContent) &&
   optional(value.height, isString) &&
