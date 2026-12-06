@@ -25,7 +25,7 @@ import {
   ScriptReference,
 } from './script-panes.js';
 
-const hooks = createHooks('script-editor', ['source', 'aside']);
+const hooks = createHooks('script-editor', ['source', 'check', 'aside']);
 
 // How long the script stays unchanged before the host checks it, in milliseconds.
 const CHECK_DELAY = 400;
@@ -35,22 +35,27 @@ export interface ScriptCheck {
   readonly diagnostics: readonly CodeDiagnostic[];
   /** Whether the host checks scripts and has not yet answered for this one. */
   readonly pending: boolean;
+  /**
+   * Whether the host's check of this script failed, so its problems are unknown; the script may
+   * still be applied.
+   */
+  readonly isUnavailable: boolean;
 }
 
 /**
  * The problems the host's check finds in the script, a moment after it stops changing, told where
- * the script is by `context`, asked as each check starts. A check that fails finds none, so it
- * never keeps the script from being applied.
+ * the script is by `context`, asked as each check starts. A check that fails is unavailable and
+ * finds none, so it never keeps the script from being applied.
  */
 export function useScriptCheck(
   runner: ScriptRunnerAdapter,
   script: string,
   context?: () => ScriptCheckContext,
 ): ScriptCheck {
-  const [found, setFound] = useState<{ script: string; diagnostics: CodeDiagnostic[] }>({
-    script: '',
-    diagnostics: [],
-  });
+  const [found, setFound] = useState<{
+    script: string;
+    diagnostics: CodeDiagnostic[] | null;
+  }>({ script: '', diagnostics: [] });
   const contextRef = useRef(context);
   useEffect(() => {
     contextRef.current = context;
@@ -59,13 +64,13 @@ export function useScriptCheck(
     const { check } = runner;
     if (!check || !script.trim()) return undefined;
     const controller = new AbortController();
-    const answer = (diagnostics: CodeDiagnostic[]) => {
+    const answer = (diagnostics: CodeDiagnostic[] | null) => {
       if (!controller.signal.aborted) setFound({ script, diagnostics });
     };
     const timer = setTimeout(() => {
       void hostResult(() =>
         check.call(runner, script, controller.signal, contextRef.current?.()),
-      ).then((result) => answer(result.ok ? [...result.value] : []));
+      ).then((result) => answer(result.ok ? [...result.value] : null));
     }, CHECK_DELAY);
     return () => {
       clearTimeout(timer);
@@ -75,8 +80,9 @@ export function useScriptCheck(
   // Problems found in an older script no longer hold.
   const answered = found.script === script;
   return {
-    diagnostics: answered ? found.diagnostics : [],
+    diagnostics: (answered && found.diagnostics) || [],
     pending: Boolean(runner.check) && Boolean(script.trim()) && !answered,
+    isUnavailable: answered && found.diagnostics === null,
   };
 }
 
@@ -100,12 +106,14 @@ function ScriptSource({
   labels,
   script,
   diagnostics,
+  isCheckUnavailable,
   vocabulary,
   onChange,
 }: {
   labels: DocumentEditorLabels;
   script: string;
   diagnostics: readonly CodeDiagnostic[];
+  isCheckUnavailable: boolean;
   vocabulary: readonly ScriptVocabularyEntry[];
   onChange: (script: string) => void;
 }) {
@@ -138,6 +146,11 @@ function ScriptSource({
         }}
         onChange={onChange}
       />
+      {isCheckUnavailable && (
+        <p {...hooks.slot('check')} role="status">
+          {labels.scriptCheckUnavailable}
+        </p>
+      )}
     </div>
   );
 }
@@ -152,6 +165,8 @@ export interface ScriptEditorProps {
   readonly onScriptChange: (script: string) => void;
   /** The problems found in the script, as `useScriptCheck` gives them. */
   readonly diagnostics: readonly CodeDiagnostic[];
+  /** Whether the check failed, as `useScriptCheck` gives it: shown under the script. */
+  readonly isCheckUnavailable?: boolean | undefined;
   /** Where the preview is, which the owner runs on `onRefreshPreview`. */
   readonly preview: ScriptPreviewState;
   readonly onRefreshPreview: () => void;
@@ -170,6 +185,7 @@ export function ScriptEditor({
   script,
   onScriptChange,
   diagnostics,
+  isCheckUnavailable = false,
   preview,
   onRefreshPreview,
   previewViews,
@@ -181,6 +197,7 @@ export function ScriptEditor({
         labels={labels}
         script={script}
         diagnostics={diagnostics}
+        isCheckUnavailable={isCheckUnavailable}
         vocabulary={vocabulary}
         onChange={onScriptChange}
       />

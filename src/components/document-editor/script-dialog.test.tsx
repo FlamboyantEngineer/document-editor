@@ -118,7 +118,7 @@ describe('ScriptDialog', () => {
     await waitFor(() => expect(apply).toBeEnabled());
   });
 
-  it('DOCE-EDITOR-4.9 lets a script be applied when the check fails', async () => {
+  it('DOCE-EDITOR-4.9 says the check failed, and lets the script be applied', async () => {
     const user = userEvent.setup();
     const host = {
       ...runner(),
@@ -131,6 +131,10 @@ describe('ScriptDialog', () => {
     await waitFor(() => expect(host.check).toHaveBeenCalled());
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Apply and run' })).toBeEnabled(),
+    );
+    expect(await screen.findByText('The script could not be checked.')).toHaveAttribute(
+      'role',
+      'status',
     );
   });
 

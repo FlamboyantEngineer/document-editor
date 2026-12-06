@@ -9,7 +9,12 @@ import {
   type ScriptRunnerAdapter,
   type ScriptRunRequest,
 } from '../host/index.js';
-import { readDocumentFile, type StoredContent, writeDocumentFile } from '../model/index.js';
+import {
+  type DocumentFile,
+  readDocumentFile,
+  type StoredContent,
+  writeDocumentFile,
+} from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import { listScriptBlocks } from './script-output.js';
 import { scriptBlockStates, scriptsState } from './script-state.js';
@@ -103,6 +108,24 @@ describe('script blocks', () => {
     );
     expect(await runScripts(view, runner)).toEqual(['a0000001']);
     expect(scriptsState(view.state).failed.get('a0000001')).toBe('Broken');
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.2 writes the document once for a run of several scripts, and again once it changed', async () => {
+    const view = viewWith('one', 'two', 'three');
+    const asked: DocumentFile[] = [];
+    const counting: ScriptRunnerAdapter = {
+      run: (request) => {
+        asked.push(request.document);
+        // The writer types while the second script runs.
+        if (asked.length === 2) view.dispatch(view.state.tr.insertText('x', 1));
+        return runner.run(request);
+      },
+    };
+    await runScripts(view, counting);
+    expect(asked).toHaveLength(3);
+    expect(asked[1]).toBe(asked[0]);
+    expect(asked[2]).not.toBe(asked[1]);
     view.destroy();
   });
 

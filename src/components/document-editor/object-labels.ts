@@ -24,6 +24,8 @@ export interface ObjectLabels {
   readonly scriptSource: string;
   /** The script editor's switch that wraps long lines of the script. */
   readonly scriptWrap: string;
+  /** Under the script while the host's check failed: what it found is unknown, not nothing. */
+  readonly scriptCheckUnavailable: string;
   readonly applyAndRun: string;
   readonly runScript: string;
   readonly runAllScripts: string;
@@ -192,6 +194,7 @@ export const DEFAULT_OBJECT_LABELS: ObjectLabels = {
   editScript: 'Edit script…',
   scriptSource: 'Script',
   scriptWrap: 'Wrap lines',
+  scriptCheckUnavailable: 'The script could not be checked.',
   applyAndRun: 'Apply and run',
   runScript: 'Run script',
   runAllScripts: 'Run all scripts',
