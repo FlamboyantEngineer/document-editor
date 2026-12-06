@@ -3,7 +3,7 @@
 // these lines in the same place. The paragraphs mix the served faces as the closeness checks do
 // (plain, bold, italic and monospace words); the widths are those of the closeness checks.
 
-import { setEngine, setLocale, setMeasureContext } from '@chenglou/pretext';
+import { type MeasureContext, setEngine, setLocale, setMeasureContext } from '@chenglou/pretext';
 import { prepareRichInline, walkRichInlineLineRanges } from '@chenglou/pretext/rich-inline';
 
 const words =
@@ -46,7 +46,7 @@ export interface LineFingerprint {
 
 /** Lays the paragraphs out through `createContext` and fingerprints where every line ends. */
 export function fingerprintLines(
-  createContext: () => OffscreenCanvasRenderingContext2D,
+  createContext: () => MeasureContext,
   count = 120,
 ): LineFingerprint {
   setEngine('blink');

@@ -22,7 +22,8 @@ import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { afterCommand, FLOW_START as START, positionOf } from '../../test/flow-edits.js';
 import { expectPresent } from '../../test/narrowing.js';
-import type { DocumentFile, StoredNode } from '../model/index.js';
+import { parseDocumentFile } from '../../test/stored-files.js';
+import type { StoredNode } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { createGuardPositions } from './guard-positions.js';
@@ -33,7 +34,7 @@ const files = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
   .sort();
 const documents = files.map((file) =>
-  readFixture(JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile),
+  readFixture(parseDocumentFile(readFileSync(join(fixtures, file), 'utf8'), file)),
 );
 // Each fixture sent over the one before it, one case each, so a case stays short on a loaded runner.
 const consecutive = files.slice(1).map((file, index) => ({ from: files[index], to: file, index }));

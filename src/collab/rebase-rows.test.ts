@@ -6,11 +6,11 @@ import { ReplaceStep, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import table from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
-import type { DocumentFile } from '../model/index.js';
+import { expectDocumentFile } from '../../test/stored-files.js';
 import { keptTextStep } from './kept-text.js';
 import { rebaseSteps } from './rebase.js';
 
-const START = readFixture(table as unknown as DocumentFile);
+const START = readFixture(expectDocumentFile(table, 'table'));
 
 // The first table, where its content starts, and its rows.
 function firstTable(doc: Node): { start: number; node: Node; rows: Node[] } {

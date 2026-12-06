@@ -1,47 +1,4 @@
 {
-  "labs/src/font-widths.lab.ts": {
-    "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "labs/src/spikes/pretext/worker.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/convert.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow-diff.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow-replay.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/rebase-footnotes.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/rebase-remarkup.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/rebase-rows.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/room-scope.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/sync-convergence.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/sync-text-fuzz.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/layout-engine/blocks/block-layout.test.ts": {
     "quality(no-known-value-widening)": 1
   },
@@ -58,10 +15,6 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/layout-engine/font-files/host-faces.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/layout-engine/font-files/measurer.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/layout-engine/line-measurement.test.ts": {
@@ -83,10 +36,6 @@
   },
   "src/layout-engine/text-layout.test.ts": {
     "typescript(no-misused-spread)": 1
-  },
-  "src/layout-engine/variable-pieces.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/clone-json.ts": {
     "typescript(no-unsafe-type-assertion)": 1,
@@ -153,35 +102,10 @@
   "src/pagination/canonical-plugins.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/pagination/served-fonts.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/pagination/split-part-lines.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/pagination/text-engine-fonts.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/pagination/text-engine-profile.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/pagination/text-engine.test.ts": {
     "anti-slop(no-unknown-parameters)": 2,
-    "quality(no-chained-type-assertions)": 2,
     "quality(no-known-value-widening)": 2,
     "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-type-assertion)": 6
-  },
-  "test/collab-fixtures.ts": {
-    "typescript(no-unsafe-argument)": 1,
-    "typescript(no-unsafe-assignment)": 1
-  },
-  "test/guarded-writers.ts": {
-    "typescript(no-unsafe-assignment)": 2,
-    "typescript(no-unsafe-return)": 1
+    "typescript(no-unsafe-type-assertion)": 4
   }
 }

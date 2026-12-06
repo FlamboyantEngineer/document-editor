@@ -93,7 +93,7 @@ describe('line ends in a value', () => {
     const template = replaceFonts(BASE_TEMPLATE, (stack) =>
       stack === 'Arial' ? 'Lab Geist' : stack,
     );
-    const context = () => createContext() as unknown as OffscreenCanvasRenderingContext2D;
+    const context = () => createContext();
     setEngine('blink');
     setMeasureContext(context);
     const variable = documentSchema.nodes.template_variable?.create({ variableKey: 'title' });
