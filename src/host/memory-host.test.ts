@@ -89,13 +89,16 @@ describe('createMemoryHost', () => {
       person: { id: 'p1', name: 'Ada Lovelace' },
       people: [{ id: 'p2', name: 'Grace Hopper' }],
     });
-    await expect(identity.findPeople('  HOP ')).resolves.toEqual([
-      { id: 'p2', name: 'Grace Hopper' },
-    ]);
-    await expect(identity.findPeople('a')).resolves.toHaveLength(2);
-    await expect(identity.resolvePeople(['p1', 'unknown'])).resolves.toEqual([
-      { id: 'p1', name: 'Ada Lovelace' },
-    ]);
+    await expect(identity.findPeople('  HOP ')).resolves.toEqual({
+      ok: true,
+      value: [{ id: 'p2', name: 'Grace Hopper' }],
+    });
+    const found = await identity.findPeople('a');
+    expect(found.ok && found.value).toHaveLength(2);
+    await expect(identity.resolvePeople(['p1', 'unknown'])).resolves.toEqual({
+      ok: true,
+      value: [{ id: 'p1', name: 'Ada Lovelace' }],
+    });
   });
 
   it('DOCE-HOST-1.5 adds a reply once for the id the editor chose, however often it is retried', async () => {

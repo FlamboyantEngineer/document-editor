@@ -2,11 +2,11 @@
 // it returns the thread, while the store can make it.
 
 import { createElementId } from '../../engine/index.js';
+import type { HostCall } from '../../host/host-result.js';
 import type {
   CommentDecision,
   CommentStoreAdapter,
   CommentThread,
-  HostResult,
   NewCommentThread,
 } from '../../host/index.js';
 import type { CommentThreads } from './use-comment-threads.js';
@@ -15,7 +15,7 @@ import type { TrackedChange } from './use-thread-activity.js';
 /** Makes a change to a thread and returns it as the store left it, `null` once it is removed. */
 export type ThreadChange = (
   threadId: string,
-  ask: () => Promise<HostResult<CommentThread | null>>,
+  ask: HostCall<CommentThread | null>,
   tracked?: TrackedChange,
 ) => Promise<CommentThread | null>;
 

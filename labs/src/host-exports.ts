@@ -46,7 +46,8 @@ export function labExports(onSnapshot: (pages: number) => void): ExportsAdapter 
         label: 'Print snapshot',
         run: async ({ snapshot }) => {
           const html = await snapshot({ title: 'Sample document' });
-          onSnapshot((html.match(/class="pm-page[ "]/g) ?? []).length);
+          if (!html.ok) return html;
+          onSnapshot((html.value.match(/class="pm-page[ "]/g) ?? []).length);
           return DONE;
         },
       },

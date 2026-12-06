@@ -3,6 +3,7 @@
 // and other people writing in it. The cards show them as the thread's activity rows.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { hostResult } from '../../host/host-result.js';
 import type {
   CommentActivity,
   CommentStoreAdapter,
@@ -173,9 +174,9 @@ export function useThreadActivity(
   const settle = useCallback(
     (threadId: string, entryId: string, action: 'cancel' | 'retry') => {
       if (!settleEntry) return;
-      const asked = settleEntry
-        .call(store, documentId, { threadId, entryId, action })
-        .then((result) => valueOf(result, failed));
+      const asked = hostResult(() =>
+        settleEntry.call(store, documentId, { threadId, entryId, action }),
+      ).then((result) => valueOf(result, failed));
       void track(threadId, {}, asked).catch(() => undefined);
     },
     [settleEntry, store, documentId, track, failed],

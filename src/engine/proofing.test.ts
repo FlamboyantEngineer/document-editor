@@ -70,10 +70,12 @@ async function checked(state: EditorState): Promise<EditorState> {
   });
   const proofer = proofingKey.getState(state)?.proofers[0];
   if (!proofer) throw new Error('The document is proofed');
-  const found = await proofer.check(
+  const checked = await proofer.check(
     texts.map((value) => ({ text: value })),
     { signal: new AbortController().signal },
   );
+  if (!checked.ok) throw new Error('The word-list proofer answers');
+  const found = checked.value;
   const results = new Map<string, readonly SourcedIssue[]>(
     texts.map((value, index) => [
       proofingTextKey({ text: value, language: null }),
@@ -217,7 +219,7 @@ describe('proofing', () => {
     const again = await proofer?.check([{ text: 'teh' }], {
       signal: new AbortController().signal,
     });
-    expect(again?.[0]).toEqual([]);
+    expect(again).toEqual({ ok: true, value: [[]] });
   });
 
   it('DOCE-PROOFING-2.3 selects the next issue after the selection, wrapping around', async () => {
@@ -406,7 +408,7 @@ describe('proofing', () => {
     const again = await proofer?.check([{ text: 'a apple' }], {
       signal: new AbortController().signal,
     });
-    expect(again?.[0]).toEqual([]);
+    expect(again).toEqual({ ok: true, value: [[]] });
   });
 
   it('DOCE-PROOFING-2.7 checks the document again in another language', async () => {

@@ -13,6 +13,7 @@ import {
   refreshReferenceStatus,
   selectNextProofingIssue,
 } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type { GlossaryAdapter, ScriptRunnerAdapter, VariablesAdapter } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
@@ -35,8 +36,8 @@ export interface ToolsFeatures {
 async function updateAbbreviations(view: EditorView, glossary: GlossaryAdapter) {
   const ids = [...new Set(documentAbbreviations(view.state.doc).map((entry) => entry.id))];
   if (ids.length === 0) return;
-  const resolved = await glossary.resolve(ids).catch(() => null);
-  if (!resolved?.ok || view.isDestroyed || !view.editable) return;
+  const resolved = await hostResult(() => glossary.resolve(ids));
+  if (!resolved.ok || view.isDestroyed || !view.editable) return;
   refreshAbbreviations(resolved.value)(view.state, view.dispatch, view);
 }
 

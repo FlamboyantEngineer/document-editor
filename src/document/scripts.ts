@@ -12,6 +12,7 @@ import {
   type ScriptOutput,
 } from '../engine/script-output.js';
 import { findStaleScripts } from '../engine/script-staleness.js';
+import { hostResult } from '../host/host-result.js';
 import type { ScriptRunnerAdapter } from '../host/index.js';
 import { type DocumentFile, readDocumentFile, writeDocumentFile } from '../model/index.js';
 
@@ -48,10 +49,8 @@ async function produce(
 ): Promise<Produced> {
   const source = String(block.node.attrs.script ?? '');
   try {
-    const result = await runner.run(
-      { purpose: 'stored', blockId: block.id, source, document },
-      signal,
-    );
+    const request = { purpose: 'stored' as const, blockId: block.id, source, document };
+    const result = await hostResult(() => runner.run(request, signal));
     if (!result.ok) return { ok: false, message: result.error.message ?? '' };
     const { content, provenance, signatures } = result.value;
     const read = readScriptOutput(content, block.node);

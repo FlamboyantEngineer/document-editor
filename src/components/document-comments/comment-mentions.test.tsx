@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Harness, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { trackUnhandledRejections } from '../../../test/script-blocks.js';
 import { createMemoryHost, type MentionsAdapter, type MentionTarget } from '../../host/index.js';
 
 installEditorDom();
@@ -17,9 +18,10 @@ const TOKEN = /<(\w+):([\w-]+)\|([^>]+)>/g;
 
 const mentions: MentionsAdapter = {
   find: (query) =>
-    Promise.resolve(
-      TARGETS.filter((each) => each.name.toLowerCase().startsWith(query.toLowerCase())),
-    ),
+    Promise.resolve({
+      ok: true,
+      value: TARGETS.filter((each) => each.name.toLowerCase().startsWith(query.toLowerCase())),
+    }),
   serialize: (target) => `<${target.kind}:${target.id}|${target.name}>`,
   parse: (text) => {
     const runs: ReturnType<NonNullable<MentionsAdapter['parse']>>[number][] = [];
@@ -77,6 +79,28 @@ describe('Comment mentions', () => {
     expect(await within(card).findByText('Helper')).toBeInTheDocument();
     const listed = await host.comments?.list('doc');
     expect(listed?.ok && listed.value[0]?.entries[1]?.text).toBe('Ask <assistant:helper|Helper>');
+  });
+
+  it('DOCE-HOST-1.29 offers no one to mention while the host fails to find, and keeps the reply box', async () => {
+    const user = userEvent.setup();
+    const rejections = trackUnhandledRejections();
+    const failing: MentionsAdapter = { ...mentions, find: () => Promise.reject(new Error('down')) };
+    render(<Harness host={store()} options={{ mentions: failing }} />);
+    const margin = screen.getByRole('list', { name: 'Comments' });
+    const card = (await within(margin).findByText(/Over to/)).closest('[role="group"]');
+    if (!(card instanceof HTMLElement)) throw new Error('The thread should show.');
+    await user.click(within(card).getByText(/Over to/));
+    const reply = within(card).getByRole('textbox', { name: 'Reply' });
+    await user.click(reply);
+    await user.keyboard('Ask @Hel');
+    await rejections.settled();
+    rejections.stop();
+    expect(rejections.unhandled).not.toHaveBeenCalled();
+    expect(screen.queryByRole('option', { name: /Helper/ })).not.toBeInTheDocument();
+    expect(reply).toHaveTextContent('Ask @Hel');
+    // Unsent replies are kept per thread; this one goes, so the next test starts empty.
+    await user.keyboard('{Control>}a{/Control}{Backspace}');
+    expect(reply).toHaveTextContent('');
   });
 
   it('DOCE-COMMENTS-4.10 counts a thread mentioning a group that includes the reader as theirs', async () => {

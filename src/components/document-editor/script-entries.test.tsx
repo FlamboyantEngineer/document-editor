@@ -19,7 +19,7 @@ import type { TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 import { DEFAULT_EDITOR_LABELS as labels } from './editor-labels.js';
-import { scriptEntries } from './script-entries.js';
+import { scriptEntries, scriptsWaitReason } from './script-entries.js';
 
 let view: EditorView | null = null;
 afterEach(() => view?.destroy());
@@ -53,6 +53,8 @@ describe('scriptEntries', () => {
     press(entries, 'run-script');
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     expect(run.mock.calls[0]?.[0]).toMatchObject({ blockId: 'a0000001', source: 'first()' });
+    // One run at a time: Run all waits for the first run to end.
+    await vi.waitFor(() => expect(scriptsWaitReason(shown, { labels })).toBeNull());
     press(entries, 'run-all-scripts');
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(3));
     expect(run.mock.calls[2]?.[0]).toMatchObject({ blockId: 'a0000002', source: 'second()' });

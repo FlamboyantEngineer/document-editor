@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import type {
   EmbedContent,
   EmbedSnapshot,
@@ -210,8 +211,8 @@ export async function updateEmbed(
   const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
   const found: EmbedAt | null = pos === undefined ? embedAt(view.state) : node && { pos, node };
   if (!found || !isAnyEmbed(found.node) || !view.editable) return false;
-  const result = await source.load(sourceOf(found.node)).catch(() => null);
-  if (!result?.ok || view.isDestroyed || !view.editable) return false;
+  const result = await hostResult(() => source.load(sourceOf(found.node)));
+  if (!result.ok || view.isDestroyed || !view.editable) return false;
   const now = placeNow(view.state.doc, found);
   return now !== null && applyEmbedUpdate(now, result.value, { pinned })(view.state, view.dispatch);
 }
@@ -245,7 +246,7 @@ export function createEmbedStatus({
       }
       return wanted;
     },
-    resolve: (embeds, signal) => source.resolve(embeds, signal),
+    resolve: (embeds, signal) => hostResult(() => source.resolve(embeds, signal)),
     decorate,
     touches: touchesEmbedSources,
   });

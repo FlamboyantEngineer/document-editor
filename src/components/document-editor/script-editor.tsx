@@ -8,6 +8,7 @@ import { type CodeDiagnostic, CodeEditor } from '@flamboyantengineer/ui-componen
 import { Switch } from '@flamboyantengineer/ui-components/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@flamboyantengineer/ui-components/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { hostResult } from '../../host/host-result.js';
 import type {
   ScriptCheckContext,
   ScriptRunnerAdapter,
@@ -55,16 +56,16 @@ export function useScriptCheck(
     contextRef.current = context;
   }, [context]);
   useEffect(() => {
-    if (!runner.check || !script.trim()) return undefined;
+    const { check } = runner;
+    if (!check || !script.trim()) return undefined;
     const controller = new AbortController();
     const answer = (diagnostics: CodeDiagnostic[]) => {
       if (!controller.signal.aborted) setFound({ script, diagnostics });
     };
     const timer = setTimeout(() => {
-      runner.check?.(script, controller.signal, contextRef.current?.()).then(
-        (result) => answer(result.ok ? [...result.value] : []),
-        () => answer([]),
-      );
+      void hostResult(() =>
+        check.call(runner, script, controller.signal, contextRef.current?.()),
+      ).then((result) => answer(result.ok ? [...result.value] : []));
     }, CHECK_DELAY);
     return () => {
       clearTimeout(timer);

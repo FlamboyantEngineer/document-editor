@@ -58,6 +58,7 @@ export function browserPrint(options: BrowserPrintOptions = {}): DocumentExport 
     label: options.label ?? 'Print',
     run: async ({ snapshot, signal }) => {
       const html = await snapshot(options.snapshot);
+      if (!html.ok) return html;
       if (signal.aborted) return ABORTED;
       const owner = options.document ?? document;
       const frame = owner.createElement('iframe');
@@ -72,7 +73,7 @@ export function browserPrint(options: BrowserPrintOptions = {}): DocumentExport 
         width: '0',
         height: '0',
       });
-      frame.srcdoc = html;
+      frame.srcdoc = html.value;
       const loaded = whenLoaded(frame);
       owner.body.append(frame);
       await loaded;
