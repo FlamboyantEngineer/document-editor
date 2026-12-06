@@ -1,4 +1,4 @@
-// The session-in-a-room lab's room server rules: a write guard (`openRoomChangeGuard`) that reads
+// The session-in-a-room lab's room server rules: a write guard (`createRoomChangeGuard`) that reads
 // each writer's rights from the page's controls at every change, a self-check the page can make
 // fail once, and a log of what the server refused, repaired and reloaded.
 
@@ -11,8 +11,8 @@ import type {
 } from '@flamboyantengineer/collaboration-tools/server';
 import type { Schema } from 'prosemirror-model';
 import {
+  createRoomChangeGuard,
   createRoomScope,
-  openRoomChangeGuard,
   type RoomPermissions,
 } from '../../src/collab/index.js';
 import { type Fields, isString } from '../../src/utils/value-guards.js';
@@ -143,7 +143,7 @@ export function guardedRules(
     verifyIdleMs: 200,
     openGuard: (shadow): RoomWriteGuard => {
       const doc = shadow;
-      const guard = openRoomChangeGuard(doc, {
+      const guard = createRoomChangeGuard(doc, {
         schema,
         scopes: fields?.map((key) => createRoomScope(doc, key)),
         permissions: (actor) => permissionsOf(controls.rights.get(actor.id)),

@@ -10,7 +10,7 @@ import {
   mergeTemplateFiles,
   type TemplateFile,
 } from '../../model/index.js';
-import { freshSectionName } from '../template-editor/template-editor.js';
+import { createSectionName } from '../template-editor/template-editor.js';
 import { isChanged, loadInherited, valueOf } from './template-requests.js';
 import { useOpenTemplate } from './use-open-template.js';
 import { useTemplateCatalog } from './use-template-catalog.js';
@@ -185,7 +185,7 @@ function useRequestedTemplate(
 /** A new template's settings: no id or name yet, and one editable section of its own. */
 function blankTemplate(): TemplateFile {
   const empty: TemplateFile = { formatVersion: 1, id: '' };
-  return { ...empty, sections: [{ name: freshSectionName(empty), editable: true }] };
+  return { ...empty, sections: [{ name: createSectionName(empty), editable: true }] };
 }
 
 // What keeps the open template from being saved: no id, or a parent that inherits from it.

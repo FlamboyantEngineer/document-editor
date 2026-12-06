@@ -9,11 +9,11 @@ import type { Fields } from '../../utils/value-guards.js';
 import {
   BASE_TEMPLATE,
   createDocumentSchema,
+  listTemplateImageErrors,
+  listTemplateImageRefs,
   readDocumentFile,
   type StoredNode,
   type TemplateFile,
-  templateImageErrors,
-  templateImageRefs,
   writeDocumentFile,
 } from '../index.js';
 
@@ -93,14 +93,14 @@ describe('template images', () => {
         },
       ],
     };
-    expect(templateImageRefs(template)).toEqual([
+    expect(listTemplateImageRefs(template)).toEqual([
       { fileAssetId: 'logo', snapshotId: 's2' },
       { fileAssetId: 'banner', snapshotId: '' },
       { fileAssetId: 'chart', snapshotId: 's1' },
     ]);
-    expect(templateImageErrors(template)).toEqual([
+    expect(listTemplateImageErrors(template)).toEqual([
       'template.sections[0].footer.content[0].content[0]: a template image is stored by its asset, not by an address (src)',
     ]);
-    expect(templateImageErrors(BASE_TEMPLATE)).toEqual([]);
+    expect(listTemplateImageErrors(BASE_TEMPLATE)).toEqual([]);
   });
 });

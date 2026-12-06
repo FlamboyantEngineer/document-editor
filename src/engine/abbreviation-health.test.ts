@@ -5,9 +5,9 @@ import { documentSchema } from '../../test/document-markup.js';
 import type { GlossaryAdapter } from '../host/index.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import {
-  abbreviationIssueAt,
-  abbreviationIssues,
+  checkAbbreviations,
   createAbbreviationHealth,
+  findAbbreviationIssueAt,
   recordGlossaryEntries,
   type ResolvedGlossaryEntry,
 } from './abbreviation-health.js';
@@ -73,12 +73,12 @@ describe('abbreviation health', () => {
       ['g2', { ...OTHER_GSE, archivedAt: null }],
       ['g3', archived],
     ]);
-    expect(abbreviationIssues(state.doc, answer).map((each) => each.issue)).toEqual([
+    expect(checkAbbreviations(state.doc, answer).map((each) => each.issue)).toEqual([
       'duplicate',
       'duplicate',
       'archived',
     ]);
-    expect(abbreviationIssues(state.doc, new Map([['g1', null]]))).toEqual([
+    expect(checkAbbreviations(state.doc, new Map([['g1', null]]))).toEqual([
       { pos: atoms(state)[0], entryId: 'g1', issue: 'missing' },
     ]);
   });
@@ -90,8 +90,8 @@ describe('abbreviation health', () => {
     });
     const [first, second] = atoms(state);
     if (first === undefined || second === undefined) throw new Error('Two abbreviations');
-    expect(abbreviationIssueAt(select(state, first))).toBeNull();
-    expect(abbreviationIssueAt(select(state, second))).toBe('missing');
+    expect(findAbbreviationIssueAt(select(state, first))).toBeNull();
+    expect(findAbbreviationIssueAt(select(state, second))).toBe('missing');
     const view = new EditorView(document.createElement('div'), { state });
     const marked = view.dom.querySelectorAll('[data-abbreviation-issue]');
     expect([...marked].map((each) => each.getAttribute('data-abbreviation-issue'))).toEqual([

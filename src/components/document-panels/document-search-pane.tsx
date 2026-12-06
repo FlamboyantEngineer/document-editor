@@ -13,10 +13,10 @@ import type { Command } from 'prosemirror-state';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   leaveSearch,
+  listSearchResults,
   replaceAllMatches,
   replaceMatch,
   revealMatchAt,
-  searchResults,
   setSearch,
 } from '../../engine/index.js';
 import { searchState } from '../../engine/search.js';
@@ -76,7 +76,7 @@ function searchShown(
 ): ShownSearch {
   const { query, selected, current } = searchControlState(state, 'pane');
   const results = searchState(state, 'pane')?.query
-    ? searchResults(state, { scope: 'pane', template }).map((result) => ({
+    ? listSearchResults(state, { scope: 'pane', template }).map((result) => ({
         id: result.index,
         source: result.source,
         start: result.start,

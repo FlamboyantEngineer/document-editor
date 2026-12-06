@@ -4,10 +4,10 @@ import { CellSelection } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import {
-  activeCommentThread,
   addCommentAnchor,
   createCommentAnchors,
   createCommentDraft,
+  getActiveCommentThread,
   startCommentDraft,
 } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
@@ -70,7 +70,7 @@ describe('The margin’s items', () => {
       ['inner', thread('inner')],
     ]);
     const items = findCommentItems(state, threads).sort((a, b) => a.from - b.from);
-    expect(activeCommentThread(state)).toBe('inner');
+    expect(getActiveCommentThread(state)).toBe('inner');
     expect(caretKey(items, state)).toBe('comment:inner');
     // Outside the inner thread, the outer one holds the caret.
     const beside = positionOf(state.doc, 'delta') + 2;

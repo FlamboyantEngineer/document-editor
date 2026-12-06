@@ -1,11 +1,11 @@
 // The full editor lab's review scope, as a host would mark the sections a review covers: the
 // outline given highlights by heading (DOCE-OUTLINE-1.4), each heading under the highlight of its
 // own or of the nearest heading above it, and a host decoration over the text each chosen heading
-// heads (`headingSectionSpan`), through the editor's plugins.
+// heads (`findHeadingSectionSpan`), through the editor's plugins.
 
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { documentOutline, headingSectionSpan } from '../../src/document/index.js';
+import { documentOutline, findHeadingSectionSpan } from '../../src/document/index.js';
 import type { TemplateFile } from '../../src/model/index.js';
 
 const scopeKey = new PluginKey<ReadonlyMap<string, string>>('lab-review-scope');
@@ -32,7 +32,7 @@ export function createReviewScope(): Plugin<ReadonlyMap<string, string>> {
         if (!highlights?.size) return null;
         const decorations = documentOutline(state, undefined, { highlights }).flatMap((entry) => {
           if (!entry.elementId || !highlights.has(entry.elementId)) return [];
-          const span = headingSectionSpan(state.doc, entry.pos - 1);
+          const span = findHeadingSectionSpan(state.doc, entry.pos - 1);
           return span
             ? [
                 Decoration.inline(span.from, span.to, {

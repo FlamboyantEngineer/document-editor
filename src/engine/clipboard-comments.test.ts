@@ -7,7 +7,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createClipboard } from './clipboard.js';
-import { commentAnchors, createCommentAnchors, lostCommentThreads } from './comment-anchors.js';
+import { createCommentAnchors, getCommentAnchors, lostCommentThreads } from './comment-anchors.js';
 import { describeCommentTarget } from './comment-targets.js';
 import { listCommentAnchors } from './comments.js';
 import { acceptAllSuggestions, rejectAllSuggestions } from './suggestion-decisions.js';
@@ -117,7 +117,7 @@ describe('commented text cut and pasted', () => {
     const view = editor();
     select(view, at(view.state.doc, 'words'), at(view.state.doc, ' after'));
     const html = copy(view, true);
-    expect(commentAnchors(view.state)).toEqual([]);
+    expect(getCommentAnchors(view.state)).toEqual([]);
     expect([...lostCommentThreads(view.state)]).toEqual(['t1']);
     select(view, at(view.state.doc, into));
     paste(view, html);
@@ -141,7 +141,7 @@ describe('commented text cut and pasted', () => {
       'words to moveLanding',
     );
     expect(anchored(view)).toEqual(['t1:words to move']);
-    expect(commentAnchors(view.state)[0]?.from).toBe(at(view.state.doc, 'words'));
+    expect(getCommentAnchors(view.state)[0]?.from).toBe(at(view.state.doc, 'words'));
   });
 
   it('DOCE-COMMENTS-2.45 brings in no comment from text this editor did not copy', () => {
@@ -169,13 +169,13 @@ describe('commented text cut and pasted', () => {
       paste(view, html);
       // The anchor stands in the struck original and in the pasted text; the target reads the move
       // as rejected until it is decided.
-      expect(commentAnchors(view.state)[0]?.ranges).toHaveLength(2);
+      expect(getCommentAnchors(view.state)[0]?.ranges).toHaveLength(2);
       const original = describeCommentTarget(view.state, 't1');
       expect(original?.quote).toBe('words to move');
       expect(original?.ranges).toHaveLength(1);
       decide(view.state, view.dispatch);
       expect(anchored(view)).toEqual(['t1:words to move']);
-      const anchor = commentAnchors(view.state)[0];
+      const anchor = getCommentAnchors(view.state)[0];
       const block = view.state.doc.resolve(anchor?.from ?? 0).parent;
       expect(block.textBetween(0, block.content.size)).toContain(beside);
       expect(lostCommentThreads(view.state).size).toBe(0);
@@ -188,6 +188,6 @@ describe('commented text cut and pasted', () => {
     const html = copy(view, false);
     select(view, at(view.state.doc, 'Landing'));
     paste(view, html);
-    expect(commentAnchors(view.state)[0]?.ranges).toHaveLength(1);
+    expect(getCommentAnchors(view.state)[0]?.ranges).toHaveLength(1);
   });
 });

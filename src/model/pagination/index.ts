@@ -8,8 +8,8 @@ export { splitContents } from './contents-split.js';
 export { DELETED_COPY_ID, isDeletedCopy } from './deleted-copies.js';
 export type { BlockRun, FragmentRule, FragmentRules } from './fragments.js';
 export {
-  continuesFragment,
   FRAGMENT_RULES,
+  isContinuedFragment,
   isFragment,
   joinAt,
   joinBlocks,
@@ -36,19 +36,19 @@ export {
   LAYOUT_RULES,
   layoutNextPage,
   layoutPages,
-  stackedHeight,
+  measureStackedHeight,
 } from './page-layout.js';
 export type { ProjectionOptions, SectionPages } from './page-projection.js';
 export { projectDocument } from './page-projection.js';
-export { contentSlice } from './page-slice.js';
+export { joinSliceContent } from './page-slice.js';
 export type { PageJoinOptions } from './page-transform.js';
 export { joinDocumentPages, joinSectionPages } from './page-transform.js';
-export { repaginate, sameStructure } from './repaginate.js';
-export { SIGNATURE_DRAWING, signatureSize } from './signature-size.js';
+export { hasSameStructure, repaginate } from './repaginate.js';
+export { measureSignature, SIGNATURE_DRAWING } from './signature-size.js';
 export { splitTableWith } from './table-split.js';
 export type { TextMeasure, TextMeasurement, TextSplitInput, TextSplitPlan } from './text-split.js';
 export {
-  contentText,
+  getContentText,
   MINIMUM_SPLIT_LINES,
   planParagraphSplit,
   splitParagraph,

@@ -10,7 +10,7 @@ import { COLOR_SLOTS_META, colorSlotCount, PRESENCE_COLOR_SLOTS, presenceKey } f
  * How many colour slots the editor places people in: the count `setColorSlots` set last, or
  * `PRESENCE_COLOR_SLOTS` while none was set.
  */
-export function colorSlotsOf(state: EditorState): number {
+export function getColorSlots(state: EditorState): number {
   return (
     presenceKey.getState(state)?.slots ??
     authorshipKey.getState(state)?.slots ??

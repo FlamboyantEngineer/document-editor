@@ -19,7 +19,7 @@ import {
   listSuggestions,
   rejectAllSuggestions,
 } from './suggestion-decisions.js';
-import { suggestionRefusalOf } from './suggestion-refusal.js';
+import { getSuggestionRefusal } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
 
 // Pastes paragraphs, as the clipboard gives them: open at both ends by one level.
@@ -59,7 +59,7 @@ describe('pasting paragraphs while suggesting', () => {
   it('DOCE-SUGGESTIONS-1.12 suggests a paste inside a paragraph as a break with the pasted paragraphs between its halves, copying no text', () => {
     const state = original();
     const pasted = suggest(at(state, ' second'), pasting('one', 'two', 'three'), 'ada');
-    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(getSuggestionRefusal(pasted)).toBeNull();
     expect(blocksOf(pasted.doc)).toEqual([
       '-:first halfone',
       'insertion:two',
@@ -113,7 +113,7 @@ describe('pasting paragraphs while suggesting', () => {
     const from = positionOf(state.doc, ' second');
     const to = positionOf(state.doc, ' line');
     const pasted = suggest(select(state, from, to), pasting('one', 'two'), 'ada');
-    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(getSuggestionRefusal(pasted)).toBeNull();
     expect(blocksOf(pasted.doc)).toEqual(['-:first half second half', '¶-:nextone', '¶+:two line']);
     expect(decided(pasted)).toEqual({
       accepted: ['-:first halfone', '-:two line'],
@@ -128,7 +128,7 @@ describe('pasting paragraphs while suggesting', () => {
     const split = suggest(select(state, end), splitBlock, 'ada');
     const added = suggest(split, typing('added'), 'ada');
     const pasted = suggest(at(added, 'added', 2), pasting('one', 'two'), 'ada');
-    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(getSuggestionRefusal(pasted)).toBeNull();
     expect(listSuggestions(pasted.doc)).toHaveLength(1);
     expect(decided(pasted)).toEqual({
       accepted: ['-:first half second half', '-:next line', '-:adone', '-:twoded'],
@@ -141,7 +141,7 @@ describe('pasting paragraphs while suggesting', () => {
     const last = positionOf(state.doc, 'second half') + 7;
     const replaced = suggest(select(state, last, last + 4), typing('part'), 'grace');
     const pasted = suggest(at(replaced, ' second'), pasting('one', 'two'), 'ada');
-    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(getSuggestionRefusal(pasted)).toBeNull();
     expect(
       listSuggestions(pasted.doc)
         .map((each) => each.author)
@@ -161,7 +161,7 @@ describe('pasting paragraphs while suggesting', () => {
       pasting('one', 'two'),
       'ada',
     );
-    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(getSuggestionRefusal(pasted)).toBeNull();
     expect(decided(pasted)).toEqual({
       accepted: ['-:first one', '-:two half', '-:next line'],
       rejected: ['-:first half second half', '-:next line'],
@@ -183,7 +183,7 @@ describe('pasting paragraphs while suggesting', () => {
       },
     ]);
     const pasted = suggest(at(state, ' of it'), pasting('one', 'two'), 'ada');
-    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(getSuggestionRefusal(pasted)).toBeNull();
     expect(blocksOf(pasted.doc)).toEqual(['-:Struck restone', '¶+:two of it']);
     expect(decided(pasted)).toEqual({
       accepted: ['-: restone', '-:two of it'],
@@ -200,7 +200,7 @@ describe('why a paste of paragraphs is refused while suggesting', () => {
     const slice = new Slice(Fragment.from([line('one'), list, line('two')]), 1, 1);
     const state = at(original(), ' second');
     const pasted = suggest(state, (s, d) => (d?.(s.tr.replaceSelection(slice)), true), 'ada');
-    expect(suggestionRefusalOf(pasted)?.reason).toBe('block');
+    expect(getSuggestionRefusal(pasted)?.reason).toBe('block');
   });
 
   it('DOCE-SUGGESTIONS-1.12 names pasted paragraphs a caption cannot hold as blocks, not a change of structure', () => {
@@ -212,7 +212,7 @@ describe('why a paste of paragraphs is refused while suggesting', () => {
       },
     ]);
     const pasted = suggest(at(state, ' caption'), pasting('one', 'two'), 'ada');
-    expect(suggestionRefusalOf(pasted)?.reason).toBe('block');
+    expect(getSuggestionRefusal(pasted)?.reason).toBe('block');
   });
 });
 

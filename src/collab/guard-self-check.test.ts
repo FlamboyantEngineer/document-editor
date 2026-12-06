@@ -24,7 +24,7 @@ import { readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import type { GuardReplay } from './guard-snapshots.js';
 import { replayChange } from './replay.js';
-import { openGuardWith, openRoomChangeGuard } from './room-change-guard.js';
+import { createRoomChangeGuard, openGuardWith } from './room-change-guard.js';
 
 const skip = { next: false };
 
@@ -275,7 +275,7 @@ const below = (type: Type, index: number) => {
 describe('a guard whose kept reading the room no longer matches', () => {
   it('DOCE-COLLAB-7.3 takes later transactions without throwing while the room holds what its schema cannot read', async () => {
     const shadow = await suggestedRoom();
-    const guard = openRoomChangeGuard(shadow, {
+    const guard = createRoomChangeGuard(shadow, {
       schema,
       permissions: () => ({ edit: true, suggest: true, comment: true, decide: true }),
     });

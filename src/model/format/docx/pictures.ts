@@ -7,9 +7,9 @@
 import { isString } from '../../../utils/value-guards.js';
 import { SIGNATURE_DRAWING } from '../../pagination/signature-size.js';
 import { type ImageSize, imageSizeOf, wholeSize } from '../../schema/image-size.js';
-import { signatureSvgMarkup, type SignatureVector } from '../../signature-vector.js';
+import { formatSignatureSvg, type SignatureVector } from '../../signature-vector.js';
 import type { StoredNode } from '../document-format.js';
-import { assetAddress } from '../writer-values.js';
+import { getAssetAddress } from '../writer-values.js';
 import { escapeXml } from './word-xml.js';
 import type { Writing } from './writing.js';
 
@@ -160,7 +160,7 @@ export const mediaId = (index: number): string => `rIdImage${String(index)}`;
  */
 export function pictureRun(node: StoredNode, writing: Writing, place: Place = {}): string {
   const alt = isString(node.attrs?.alt) ? node.attrs.alt : '';
-  const file = mediaFile(writing.pictures, assetAddress(node, writing.values));
+  const file = mediaFile(writing.pictures, getAssetAddress(node, writing.values));
   const width =
     place.width ?? (writing.textWidth === undefined ? undefined : writing.textWidth / 15);
   const size = file && drawnSize(node.attrs, file, { ...place, width });
@@ -197,7 +197,7 @@ export function signaturePictureRun(
   alt: string,
   writing: Writing,
 ): string | null {
-  const svg = vector && signatureSvgMarkup(vector, alt);
+  const svg = vector && formatSignatureSvg(vector, alt);
   const file = svg && mediaFile(writing.pictures, `data:image/svg+xml,${encodeURIComponent(svg)}`);
   const natural = file ? file.natural : null;
   if (!file || !natural) return null;

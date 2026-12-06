@@ -10,9 +10,9 @@ import {
 } from '../model/index.js';
 import {
   findStoredElement,
-  storedCitations,
-  storedEmbeds,
-  threadAnchors,
+  listStoredCitations,
+  listStoredEmbeds,
+  listStoredThreadAnchors,
 } from './stored-elements.js';
 
 const text = (value: string, marks?: StoredMark[]) =>
@@ -62,7 +62,7 @@ describe('stored-file readers on the stored JSON', () => {
   });
 
   it('DOCE-FORMAT-9.3 lists citations with their targets, kinds and citing text', () => {
-    const citations = storedCitations(readRegressionDocument('cross-references'));
+    const citations = listStoredCitations(readRegressionDocument('cross-references'));
     expect(
       citations.map(({ target, referenceType, broken, text: cited }) => [
         target,
@@ -114,14 +114,16 @@ describe('stored-file readers on the stored JSON', () => {
         },
       ],
     };
-    expect(storedCitations(file).map(({ text: cited, parentId }) => [cited, parentId])).toEqual([
-      ['station log', 'a0000001'],
-      ['the log', 'a0000002'],
-    ]);
+    expect(listStoredCitations(file).map(({ text: cited, parentId }) => [cited, parentId])).toEqual(
+      [
+        ['station log', 'a0000001'],
+        ['the log', 'a0000002'],
+      ],
+    );
   });
 
   it('DOCE-FORMAT-9.6 gives each thread its state, marks, quoted text and elements', () => {
-    expect(threadAnchors(readRegressionDocument('comments-and-suggestions'))).toEqual([
+    expect(listStoredThreadAnchors(readRegressionDocument('comments-and-suggestions'))).toEqual([
       {
         thread: 'thread-01',
         state: 'open',
@@ -194,7 +196,7 @@ describe('stored-file readers on the stored JSON', () => {
         },
       ],
     };
-    expect(threadAnchors(file)).toEqual([
+    expect(listStoredThreadAnchors(file)).toEqual([
       {
         thread: 't1',
         state: 'open',
@@ -228,7 +230,9 @@ describe('stored-file readers on the stored JSON', () => {
         },
       ],
     };
-    expect(threadAnchors(file).map((anchor) => anchor.text)).toEqual(['seaside hilltops']);
+    expect(listStoredThreadAnchors(file).map((anchor) => anchor.text)).toEqual([
+      'seaside hilltops',
+    ]);
   });
 
   it('DOCE-FORMAT-9.9 lists the embeds of a stored document read through the schema', () => {
@@ -255,7 +259,7 @@ describe('stored-file readers on the stored JSON', () => {
       ],
     };
     const file = writeDocumentFile(readDocumentFile(stored, documentSchema).doc);
-    expect(storedEmbeds(file)).toEqual([
+    expect(listStoredEmbeds(file)).toEqual([
       {
         id: 'a0000002',
         kind: 'data-set',
@@ -275,6 +279,6 @@ describe('stored-file readers on the stored JSON', () => {
         parentId: null,
       },
     ]);
-    expect(storedEmbeds(readRegressionDocument('minimal-paragraph'))).toEqual([]);
+    expect(listStoredEmbeds(readRegressionDocument('minimal-paragraph'))).toEqual([]);
   });
 });

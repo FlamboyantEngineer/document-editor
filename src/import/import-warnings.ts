@@ -62,7 +62,7 @@ export interface ImportWarning {
   /** What it applied to, such as the element or style name; empty when the kind says it all. */
   readonly detail: string;
   readonly count: number;
-  /** The report group of its code (`importWarningGroup`). */
+  /** The report group of its code (`getImportWarningGroup`). */
   readonly group: ImportWarningGroup;
 }
 
@@ -84,7 +84,7 @@ const GROUPS: ReadonlyMap<string, ImportWarningGroup> = new Map<
  * The report group a warning code belongs to; a code no group names, such as a host's own, is
  * content not imported, so a loss is never shown as a deliberate skip.
  */
-export function importWarningGroup(code: string): ImportWarningGroup {
+export function getImportWarningGroup(code: string): ImportWarningGroup {
   return GROUPS.get(code) ?? 'not-imported';
 }
 
@@ -108,7 +108,7 @@ export function createImportWarnings(): ImportWarnings {
     list: () =>
       [...counts.values()].map((warning) => ({
         ...warning,
-        group: importWarningGroup(warning.code),
+        group: getImportWarningGroup(warning.code),
       })),
   };
 }

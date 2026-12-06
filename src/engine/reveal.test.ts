@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { revealRange, scrollRangeIntoView, selectionAddress } from './reveal.js';
+import { getSelectionAddress, revealRange, scrollRangeIntoView } from './reveal.js';
 
 const paragraph = (id: string, value: string): StoredNode => ({
   type: 'paragraph',
@@ -66,9 +66,9 @@ describe('content addresses', () => {
     let state = stateOf(paragraph('p0000001', 'Power budget'), paragraph('p0000002', 'Margins'));
     const at = posOf(state, 'budget');
     state = selecting(state, at, at + 6);
-    expect(selectionAddress(state)).toEqual({ elementId: 'p0000001', from: 6, to: 12 });
+    expect(getSelectionAddress(state)).toEqual({ elementId: 'p0000001', from: 6, to: 12 });
     state = selecting(state, at, posOf(state, 'Margins') + 2);
-    expect(selectionAddress(state)).toBeNull();
+    expect(getSelectionAddress(state)).toBeNull();
   });
 
   it('DOCE-OUTLINE-3.1 DOCE-OUTLINE-3.2 round trips offsets beside equations and a line break', () => {
@@ -94,7 +94,7 @@ describe('content addresses', () => {
     ] as const) {
       const address = { elementId: 'p0000001', from, to };
       expect(revealRange(view, address, { select: true })).toBe(true);
-      expect(selectionAddress(view.state)).toEqual(address);
+      expect(getSelectionAddress(view.state)).toEqual(address);
       if (from === 6)
         expect(view.state.doc.textBetween(view.state.selection.from, view.state.selection.to)).toBe(
           'end',

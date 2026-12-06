@@ -111,7 +111,7 @@ function tableObjectLayoutStyle(node: ProseMirrorNode): TableLayoutStyle {
  * the table. An unaligned table renders at its column total once every column
  * has a width (prosemirror-tables), and at the content width otherwise.
  */
-export function tableCaptionLineStyle(node: ProseMirrorNode): {
+export function getTableCaptionLineStyle(node: ProseMirrorNode): {
   width?: string;
   marginLeft?: string;
   marginRight?: string;

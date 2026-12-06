@@ -16,7 +16,7 @@ import { specValue } from './decoration-spec.js';
 import { createDocumentSections } from './document-sections.js';
 import { createDynamicTemplates } from './dynamic-templates.js';
 import { createParagraphNumbering } from './paragraph-numbering.js';
-import { createVersionChanges, versionChanges } from './version-changes.js';
+import { createVersionChanges, listVersionChanges } from './version-changes.js';
 
 // The keystroke hot path: plugins whose state follows the whole document skip walking it for a
 // change that only types text.
@@ -178,7 +178,7 @@ describe('keystroke hot path', () => {
     expect(
       descendants.mock.contexts.filter((node) => expectInstance(node, Node).type.name === 'doc'),
     ).toEqual([]);
-    expect(versionChanges(next).map((change) => change.text)).toEqual([
+    expect(listVersionChanges(next).map((change) => change.text)).toEqual([
       'Plxain text',
       'Noted twice',
     ]);

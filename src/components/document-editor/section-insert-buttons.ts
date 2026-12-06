@@ -5,10 +5,10 @@ import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import {
   insertTemplateSection,
-  templateSectionInsertPoints,
+  listTemplateSectionInsertPoints,
 } from '../../engine/section-insertion.js';
 import type { TemplateFile } from '../../model/index.js';
-import { viewOnlyWidget } from '../../utils/view-only-decorations.js';
+import { createViewOnlyWidget } from '../../utils/view-only-decorations.js';
 import { runCommand } from './table-actions.js';
 
 /** The hook class of a button that adds a template section; `data-section-name` names it. */
@@ -42,9 +42,9 @@ export function sectionInsertDecorations(
   state: EditorState,
   { template, label }: SectionInsertButtons,
 ): Decoration[] {
-  return templateSectionInsertPoints(state.doc, template).map(({ name, section, pos }) => {
+  return listTemplateSectionInsertPoints(state.doc, template).map(({ name, section, pos }) => {
     const text = label(section.label || name);
-    return viewOnlyWidget(pos, (view) => buttonFor(view, name, { template, text }), {
+    return createViewOnlyWidget(pos, (view) => buttonFor(view, name, { template, text }), {
       side: 1,
       key: `section-insert-${name}-${text}`,
       ignoreSelection: true,

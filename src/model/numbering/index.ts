@@ -26,12 +26,12 @@ export {
   ROMAN_COUNTER_STYLE_CSS,
 } from './numbering-format.js';
 export type { ObjectCounters } from './numbering-text.js';
-export { headingNumberText, objectNumberText } from './numbering-text.js';
+export { formatHeadingNumber, formatObjectNumber } from './numbering-text.js';
 export type { ParagraphLevelStyle, ParagraphNumberPlace } from './paragraph-numbering.js';
 export {
   advanceParagraphCounters,
-  numbersParagraphs,
-  paragraphNumberingIndentationStyle,
-  paragraphNumberWidth,
+  formatParagraphNumberingIndent,
+  formatParagraphNumberWidth,
+  hasParagraphNumbers,
   resolveParagraphLevelStyle,
 } from './paragraph-numbering.js';

@@ -27,7 +27,7 @@ export type {
   ImportWarningGroup,
   ImportWarnings,
 } from './import-warnings.js';
-export { createImportWarnings, importWarningGroup } from './import-warnings.js';
+export { createImportWarnings, getImportWarningGroup } from './import-warnings.js';
 export type { StoredContentTarget } from './select-content.js';
 export { selectStoredContent } from './select-content.js';
 export type { ZipLimits } from './zip-read.js';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocumentFile } from '../model/format/document-format.js';
 import type { HostResult } from './adapters.js';
 import type { ExportRequest } from './export-adapters.js';
-import { type ExportedFile, pdfExport } from './pdf-export.js';
+import { createPdfExport, type ExportedFile } from './pdf-export.js';
 
 const CONTENT: DocumentFile = { formatVersion: 1, sections: [] };
 const PDF = new Uint8Array([37, 80, 68, 70]);
@@ -21,7 +21,7 @@ describe('the PDF export', () => {
   it('DOCE-HOST-1.26 prints the snapshot through the host and saves the PDF it answers', async () => {
     const printed: string[] = [];
     const saved: ExportedFile[] = [];
-    const entry = pdfExport({
+    const entry = createPdfExport({
       print: (html) => {
         printed.push(html);
         return Promise.resolve({ ok: true, value: PDF });
@@ -46,10 +46,10 @@ describe('the PDF export', () => {
       return Promise.resolve(DONE);
     };
     const failed = { ok: false, error: { kind: 'unavailable', message: 'No printer' } } as const;
-    const failing = pdfExport({ print: () => Promise.resolve(failed), save });
+    const failing = createPdfExport({ print: () => Promise.resolve(failed), save });
     expect(await failing.run(request())).toEqual(failed);
     const controller = new AbortController();
-    const unmounting = pdfExport({
+    const unmounting = createPdfExport({
       print: () => {
         controller.abort();
         return Promise.resolve({ ok: true, value: PDF });

@@ -6,7 +6,7 @@ import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { listSuggestions } from './suggestion-decisions.js';
 import {
   decideWithPolicy,
-  suggestionPermissions,
+  getSuggestionPermissions,
   type SuggestionPolicy,
 } from './suggestion-policy.js';
 
@@ -60,8 +60,14 @@ describe('the decide policy', () => {
   const suggesting: SuggestionPolicy = { me: 'me', canDecide: false, canWithdraw: true };
 
   it('DOCE-SUGGESTIONS-2.8 lets a suggesting writer withdraw only their own suggestions', () => {
-    expect(suggestionPermissions(byId('m1'), suggesting)).toEqual({ accept: false, reject: true });
-    expect(suggestionPermissions(byId('t1'), suggesting)).toEqual({ accept: false, reject: false });
+    expect(getSuggestionPermissions(byId('m1'), suggesting)).toEqual({
+      accept: false,
+      reject: true,
+    });
+    expect(getSuggestionPermissions(byId('t1'), suggesting)).toEqual({
+      accept: false,
+      reject: false,
+    });
     expect(decided(suggesting, 'reject', 'm1')).toBe('Alpha  theirs opened | t1 o1');
     expect(decided(suggesting, 'reject', 't1')).toBeNull();
     expect(decided(suggesting, 'accept', 'm1')).toBeNull();
@@ -73,7 +79,7 @@ describe('the decide policy', () => {
       ...suggesting,
       threadAuthor: (thread: string) => (thread === 'th1' ? 'me' : null),
     };
-    expect(suggestionPermissions(byId('o1'), policy).reject).toBe(true);
+    expect(getSuggestionPermissions(byId('o1'), policy).reject).toBe(true);
   });
 
   it('DOCE-SUGGESTIONS-2.8 decides as the host narrows it, and every allowed one at once', () => {
@@ -82,7 +88,7 @@ describe('the decide policy', () => {
       canDecide: true,
       decide: (suggestion, me) => ({ accept: suggestion.author !== me, reject: true }),
     };
-    expect(suggestionPermissions(byId('m1'), policy)).toEqual({ accept: false, reject: true });
+    expect(getSuggestionPermissions(byId('m1'), policy)).toEqual({ accept: false, reject: true });
     expect(decided(policy, 'accept', null)).toBe('Alpha mine theirs opened | m1');
   });
 
@@ -92,7 +98,7 @@ describe('the decide policy', () => {
       canDecide: true,
       decide: (_suggestion, me) => ({ accept: me !== null, reject: me !== null }),
     };
-    expect(suggestionPermissions(byId('m1'), policy)).toEqual({ accept: false, reject: false });
+    expect(getSuggestionPermissions(byId('m1'), policy)).toEqual({ accept: false, reject: false });
     expect(decided(policy, 'accept', null)).toBeNull();
   });
 });

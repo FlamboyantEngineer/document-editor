@@ -35,7 +35,7 @@ import type { StatusBarItem } from './document-status-bar.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 import { useDocumentEditor } from './editor-store.js';
 import type { DocumentLayout } from './use-document-layout.js';
-import { contentChangeCause } from './use-host-events.js';
+import { getContentChangeCause } from './use-host-events.js';
 
 const TEMPLATE: TemplateFile = {
   formatVersion: 1,
@@ -920,16 +920,16 @@ describe('DocumentEditor', () => {
 
   it('DOCE-EDITOR-6.1 tells the host whether a change was remote or a repair', () => {
     const state = initial();
-    expect(contentChangeCause(state.tr.insertText('A', 1))).toEqual({
+    expect(getContentChangeCause(state.tr.insertText('A', 1))).toEqual({
       remote: false,
       repair: false,
     });
-    expect(contentChangeCause(markRemote(state.tr.insertText('A', 1)))).toEqual({
+    expect(getContentChangeCause(markRemote(state.tr.insertText('A', 1)))).toEqual({
       remote: true,
       repair: false,
     });
     const repair = repairElementIds(state);
-    expect(repair && contentChangeCause(repair)).toEqual({ remote: false, repair: true });
+    expect(repair && getContentChangeCause(repair)).toEqual({ remote: false, repair: true });
   });
 
   it('DOCE-EDITING-1.4 repairs ids only while editable, by the repair author', async () => {
@@ -977,7 +977,7 @@ describe('DocumentEditor', () => {
         <DocumentEditor
           state={state}
           onStateChange={setState}
-          onContentChange={(tr) => causes.push(contentChangeCause(tr))}
+          onContentChange={(tr) => causes.push(getContentChangeCause(tr))}
           template={TEMPLATE}
           layout="web"
           repairIds

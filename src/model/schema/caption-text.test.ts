@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findNode, parseMarkup } from '../../../test/document-markup.js';
 import { formatCaptionLineText } from './caption-text.js';
-import { tableCaptionLineStyle, tableColumnTotalCss } from './object-layout.js';
+import { getTableCaptionLineStyle, tableColumnTotalCss } from './object-layout.js';
 
 const tableOf = (widths: (number | null)[]) => {
   const cells = widths
@@ -35,8 +35,10 @@ describe('caption line helpers', () => {
   });
 
   it('DOCE-OBJECTS-2.4 spans a caption line across its table once every column has a width', () => {
-    expect(tableCaptionLineStyle(tableOf([120, null]))).toEqual({});
+    expect(getTableCaptionLineStyle(tableOf([120, null]))).toEqual({});
     const table = tableOf([120, 80]);
-    expect(tableCaptionLineStyle(table)).toEqual({ width: tableColumnTotalCss([120, 80], table) });
+    expect(getTableCaptionLineStyle(table)).toEqual({
+      width: tableColumnTotalCss([120, 80], table),
+    });
   });
 });

@@ -1,6 +1,6 @@
 // Presence by element address (DOCE-COLLAB-1.7): two people hold their own copies of one document,
 // with no shared Yjs document, as hosts in store mode do. Each editor shares its selection by
-// address (`presenceSelection`), and the other turns it into positions in its own copy when it sets
+// address (`getPresenceSelection`), and the other turns it into positions in its own copy when it sets
 // the peers (`setPeers` with `at`). Grace's copy has a paragraph more at its start, so the same
 // address is at another position there; a paragraph only Ada's copy holds gives Grace no caret.
 
@@ -10,8 +10,8 @@ import { DocumentEditor } from '../../src/components/index.js';
 import {
   createDocumentEditing,
   createPresence,
+  getPresenceSelection,
   type PresenceRange,
-  presenceSelection,
   setPeers,
 } from '../../src/engine/index.js';
 import {
@@ -86,7 +86,7 @@ export function PresenceByAddress() {
     (person: Person) => (update: EditorState | ((last: EditorState) => EditorState)) => {
       const last = latest.current;
       const next = isFunction(update) ? update(last[person]) : update;
-      const at = presenceSelection(next);
+      const at = getPresenceSelection(next);
       const peer = other(person);
       const placed = last[peer].apply(
         setPeers(last[peer], [{ id: person, name: PEOPLE[person], at }]),

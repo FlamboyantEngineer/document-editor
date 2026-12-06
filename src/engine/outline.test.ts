@@ -11,7 +11,7 @@ import {
   readDocumentFile,
   type StoredNode,
 } from '../model/index.js';
-import { documentOutline, headingSectionSpan, outlineHeadings } from './outline.js';
+import { documentOutline, findHeadingSectionSpan, outlineHeadings } from './outline.js';
 
 const heading = (id: string, level: number, value: string): StoredNode => ({
   type: 'heading',
@@ -146,7 +146,7 @@ describe('outline', () => {
     expect(outline.map((entry) => entry.text)).toEqual(['First heading', 'Next']);
     const [first, second] = outline;
     if (!first || !second) throw new Error('missing headings');
-    const span = headingSectionSpan(doc, first.pos - 1);
+    const span = findHeadingSectionSpan(doc, first.pos - 1);
     expect(span).toEqual({ from: first.pos - 1, to: second.pos - 1 });
   });
 
@@ -162,10 +162,12 @@ describe('outline', () => {
     };
     const textIn = (span: { from: number; to: number } | null) =>
       span ? doc.textBetween(span.from, span.to, '|') : null;
-    expect(textIn(headingSectionSpan(doc, at('Scope')))).toBe('Scope|First|Detail|Second|Carried');
-    expect(textIn(headingSectionSpan(doc, at('Detail')))).toBe('Detail|Second|Carried');
-    expect(textIn(headingSectionSpan(doc, at('Annex')))).toBe('Annex|Last');
-    expect(headingSectionSpan(doc, at('First'))).toBeNull();
+    expect(textIn(findHeadingSectionSpan(doc, at('Scope')))).toBe(
+      'Scope|First|Detail|Second|Carried',
+    );
+    expect(textIn(findHeadingSectionSpan(doc, at('Detail')))).toBe('Detail|Second|Carried');
+    expect(textIn(findHeadingSectionSpan(doc, at('Annex')))).toBe('Annex|Last');
+    expect(findHeadingSectionSpan(doc, at('First'))).toBeNull();
   });
 
   it('DOCE-OUTLINE-1.3 includes trailing paragraphs in the last heading’s span in an unsectioned document', () => {
@@ -173,8 +175,8 @@ describe('outline', () => {
       node('heading', { level: 1 }, [documentSchema.text('Title')]),
       node('paragraph', null, [documentSchema.text('Last paragraph')]),
     ]);
-    expect(headingSectionSpan(doc, 0)).toEqual({ from: 0, to: doc.content.size });
-    expect(headingSectionSpan(doc, doc.content.size + 1)).toBeNull();
+    expect(findHeadingSectionSpan(doc, 0)).toEqual({ from: 0, to: doc.content.size });
+    expect(findHeadingSectionSpan(doc, doc.content.size + 1)).toBeNull();
   });
 
   it('DOCE-OUTLINE-1.4 gives each heading the highlight it is under', () => {

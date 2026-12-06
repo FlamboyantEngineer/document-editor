@@ -122,7 +122,7 @@ const mathViewOf =
 const mathViewsKey = new PluginKey<MathInputState>('math-views');
 
 /** The math being edited in place, which the editor draws its field over, or null. */
-export function mathEditingAt(state: EditorState): MathEditing | null {
+export function findMathEditingAt(state: EditorState): MathEditing | null {
   return mathEditingOf(mathViewsKey, state);
 }
 
@@ -189,7 +189,7 @@ export const DEFAULT_MATH_TIMEOUT = 30_000;
 
 /**
  * Draws math as typeset MathML in every view the plugin runs in, turns `$x$` and `$$` with Enter
- * into math as it is typed, and keeps the math edited in place (`mathEditingAt`).
+ * into math as it is typed, and keeps the math edited in place (`findMathEditingAt`).
  */
 export function createMathViews({
   render = renderKatexMath,

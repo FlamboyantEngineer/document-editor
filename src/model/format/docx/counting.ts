@@ -3,8 +3,8 @@
 // restarting where a section restarts numbering. Captions and equations show these numbers.
 
 import { resolveParagraphNumberingConfig } from '../../numbering/document-numbering.js';
-import { headingNumberText, objectNumberText } from '../../numbering/numbering-text.js';
-import { numbersParagraphs } from '../../numbering/paragraph-numbering.js';
+import { formatHeadingNumber, formatObjectNumber } from '../../numbering/numbering-text.js';
+import { hasParagraphNumbers } from '../../numbering/paragraph-numbering.js';
 import {
   NUMBERED_OBJECT_KINDS,
   type NumberedObjectKind,
@@ -14,7 +14,7 @@ import {
   resolveObjectNumberings,
 } from '../../templates/template-numbering.js';
 import { templateScopeStyles } from '../../templates/template-properties.js';
-import { sectionRestartsNumbering } from '../../templates/template-scopes.js';
+import { hasNumberingRestart } from '../../templates/template-scopes.js';
 import type { TemplateFile, TemplateSection, TemplateStyles } from '../template-format.js';
 import {
   addNumberingScope,
@@ -53,12 +53,12 @@ export function startSectionCounting(
   scope: { template: TemplateFile; section: TemplateSection | null },
   numbering: WordNumbering,
 ): Counting {
-  const restart = !previous || sectionRestartsNumbering(scope.section);
+  const restart = !previous || hasNumberingRestart(scope.section);
   const styles = templateScopeStyles(scope.template, scope.section);
   const objectNumbering = resolveObjectNumberings(styles);
   return {
     styles,
-    paragraphsNumbered: numbersParagraphs(resolveParagraphNumberingConfig(styles.paragraph)),
+    paragraphsNumbered: hasParagraphNumbers(resolveParagraphNumberingConfig(styles.paragraph)),
     headingNumbering: resolveHeadingNumbering(styles),
     objectNumbering,
     numbers: restart ? addNumberingScope(numbering, styles) : previous.numbers,
@@ -81,7 +81,7 @@ export function countHeading(counting: Counting, level: number, numbered = true)
       if (counting.objectNumbering[kind].restartLevel === level) counting.objects[kind] = 0;
     }
     const heading = counting.headingNumbering[level - 1];
-    if (heading) text = headingNumberText(heading.config, counting.headings.slice(0, level));
+    if (heading) text = formatHeadingNumber(heading.config, counting.headings.slice(0, level));
   }
   const separated = Boolean(
     numbered && counting.headingNumbering[level - 1]?.config.hasTrailingSeparator,
@@ -100,7 +100,7 @@ export function countObject(counting: Counting, kind: NumberedObjectKind): strin
   counting.objects[kind] += 1;
   const numbering = counting.objectNumbering[kind];
   if (!numbering.config.levels.length) return '';
-  return objectNumberText(
+  return formatObjectNumber(
     numbering.config,
     { count: counting.objects[kind], headingCounters: counting.headings },
     {

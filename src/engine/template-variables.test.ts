@@ -3,7 +3,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { EDITOR_VARIABLES, insertVariable, variableCatalog } from './index.js';
+import { createVariableCatalog, EDITOR_VARIABLES, insertVariable } from './index.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 
@@ -50,7 +50,7 @@ function run(state: EditorState, key: string): EditorState | null {
 
 describe('variable catalog', () => {
   it("DOCE-TEMPLATES-8.4 lists the editor's own variables, then the host's not listed before", () => {
-    const catalog = variableCatalog(
+    const catalog = createVariableCatalog(
       (key) => `label of ${key}`,
       [
         { key: 'document.name', label: 'Document name' },
@@ -64,7 +64,7 @@ describe('variable catalog', () => {
       { key: 'document.name', label: 'Document name' },
       { key: 'document.revision', label: 'Revision' },
     ]);
-    expect(variableCatalog((key) => key).map((entry) => entry.key)).toEqual([
+    expect(createVariableCatalog((key) => key).map((entry) => entry.key)).toEqual([
       'page.current',
       'page.total',
       'date.current',

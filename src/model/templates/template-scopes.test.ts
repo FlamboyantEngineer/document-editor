@@ -4,11 +4,11 @@ import {
   BASE_TEMPLATE,
   buildCaptionCssVarEntries,
   buildFootnoteCssVarEntries,
+  getTemplateProperties,
+  hasNumberingRestart,
   resolveFootnoteSettings,
   resolveRegionSpacing,
-  sectionRestartsNumbering,
   type TemplateFile,
-  templateProperties,
   validateTemplateFile,
 } from '../index.js';
 
@@ -30,13 +30,13 @@ describe('template scopes', () => {
 
   it('DOCE-TEMPLATES-2.2 restarts numbering where a section says or sets its own styles', () => {
     expect(
-      sectionRestartsNumbering({ name: 'a', restartNumbering: false, styles: { heading1: {} } }),
+      hasNumberingRestart({ name: 'a', restartNumbering: false, styles: { heading1: {} } }),
     ).toBe(false);
-    expect(sectionRestartsNumbering({ name: 'a', restartNumbering: true })).toBe(true);
-    expect(sectionRestartsNumbering({ name: 'a', styles: { heading2: {} } })).toBe(true);
-    expect(sectionRestartsNumbering({ name: 'a', styles: { paragraph: {} } })).toBe(true);
-    expect(sectionRestartsNumbering({ name: 'a', styles: { table: {} } })).toBe(false);
-    expect(sectionRestartsNumbering(null)).toBe(false);
+    expect(hasNumberingRestart({ name: 'a', restartNumbering: true })).toBe(true);
+    expect(hasNumberingRestart({ name: 'a', styles: { heading2: {} } })).toBe(true);
+    expect(hasNumberingRestart({ name: 'a', styles: { paragraph: {} } })).toBe(true);
+    expect(hasNumberingRestart({ name: 'a', styles: { table: {} } })).toBe(false);
+    expect(hasNumberingRestart(null)).toBe(false);
   });
 
   it('DOCE-TEMPLATES-2.3 spaces a page region from the content of its scope', () => {
@@ -212,13 +212,13 @@ describe('template footnotes and captions', () => {
       header: { height: '36pt' },
       footer: { height: '0pt', spacingToContent: '0pt' },
     };
-    const properties = templateProperties(template);
+    const properties = getTemplateProperties(template);
     expect(properties['--doc-page-header-height']).toBe('48px');
     expect(properties['--doc-page-footer-height']).toBe('0px');
     expect(properties['--doc-page-footer-content-gap']).toBe('0px');
     const section = { name: 's', header: { height: '1in' } };
-    expect(templateProperties(template, { section })['--doc-page-header-height']).toBe('96px');
-    expect(templateProperties({ formatVersion: 1, id: 'u' })).not.toHaveProperty(
+    expect(getTemplateProperties(template, { section })['--doc-page-header-height']).toBe('96px');
+    expect(getTemplateProperties({ formatVersion: 1, id: 'u' })).not.toHaveProperty(
       '--doc-page-header-height',
     );
   });

@@ -18,9 +18,9 @@ export type { DescribedBlock, DescribeOptions } from '../engine/automation-read.
 export { describeBlocks } from '../engine/automation-read.js';
 export { assignElementIds, repairElementIds, withElementIds } from '../engine/element-ids.js';
 export type { OutlineEntry, OutlineOptions } from '../engine/outline.js';
-export { documentOutline, headingSectionSpan } from '../engine/outline.js';
+export { documentOutline, findHeadingSectionSpan } from '../engine/outline.js';
 export type { ReferenceTarget } from '../engine/references.js';
-export { referenceTargets, updateReferences } from '../engine/references.js';
+export { listReferenceTargets, updateReferences } from '../engine/references.js';
 export type { Suggestion, SuggestionDecision } from '../engine/suggestion-decisions.js';
 export { decideSuggestions, listSuggestions } from '../engine/suggestion-decisions.js';
 export { syncTemplateSections } from '../engine/template-sync.js';
@@ -37,7 +37,7 @@ export { compareVersions } from '../engine/version-compare.js';
 export type { DocumentMerge, MergeConflict, MergeInput } from '../session/merge.js';
 export { mergeDocuments } from '../session/merge.js';
 export type { AuthoredContent, AuthoredContentOptions } from './authored-content.js';
-export { authoredContent } from './authored-content.js';
+export { getAuthoredContent } from './authored-content.js';
 export type {
   DescribedSection,
   DocumentDescription,
@@ -97,7 +97,7 @@ export type { StoredScriptsOptions, StoredScriptsRun } from './scripts.js';
 export { findStaleStoredScripts, runStoredScripts } from './scripts.js';
 export { writeStaticHtml } from './static-html.js';
 export type { StoredContributorsOptions } from './stored-contributors.js';
-export { storedContributors } from './stored-contributors.js';
+export { listStoredContributors } from './stored-contributors.js';
 export type {
   StoredCitation,
   StoredElement,
@@ -107,24 +107,24 @@ export type {
 } from './stored-elements.js';
 export {
   findStoredElement,
-  storedCitations,
-  storedEmbeds,
-  threadAnchors,
+  listStoredCitations,
+  listStoredEmbeds,
+  listStoredThreadAnchors,
 } from './stored-elements.js';
 export type { StoredOutlineEntry, StoredOutlineOptions } from './stored-outline.js';
 export { storedOutline } from './stored-outline.js';
 export type { StoredDecision, StoredDecisionOptions } from './stored-suggestions.js';
 export { decideStoredSuggestions } from './stored-suggestions.js';
 export type { TableRowCell } from './stored-table.js';
-export { tableFromRows } from './stored-table.js';
+export { createStoredTable } from './stored-table.js';
 export type {
   ReplaceTemplateOptions,
   RequiredSectionProblem,
   StoredTarget,
   StoredTemplateOptions,
 } from './stored-template.js';
-export { documentTargets, replaceTemplate, validateRequiredSections } from './stored-template.js';
-export { storedDocumentText } from './stored-text.js';
+export { listStoredTargets, replaceTemplate, validateRequiredSections } from './stored-template.js';
+export { getStoredText } from './stored-text.js';
 export type {
   StoredThreadChange,
   StoredThreadsOptions,

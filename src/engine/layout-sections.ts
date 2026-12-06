@@ -14,7 +14,11 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { Mapping, StepMap } from 'prosemirror-transform';
-import { needsLayoutSections, unwrapLayoutSections, wrapInLayoutSections } from '../model/index.js';
+import {
+  hasContentOutsideLayoutSections,
+  unwrapLayoutSections,
+  wrapInLayoutSections,
+} from '../model/index.js';
 import { WRAPPING_LAYOUT_PRESET } from '../model/layout/layout-sections.js';
 import { LAYOUT_SECTION_NODE } from '../model/schema/block-layout-nodes.js';
 import { findDocumentLayoutPreset } from '../model/schema/layout-presets.js';
@@ -40,7 +44,7 @@ export function findLayoutSection(state: EditorState): LayoutSectionAt | null {
 }
 
 /** The preset of the layout section holding the selection, or null outside one. */
-export function activeLayoutPreset(state: EditorState): string | null {
+export function getActiveLayoutPreset(state: EditorState): string | null {
   const found = findLayoutSection(state);
   return found ? String(found.node.attrs.preset) : null;
 }
@@ -253,7 +257,11 @@ export function createLayoutSections({
     },
     appendTransaction(transactions, before, after) {
       if (!keepWrapped || !transactions.some((tr) => tr.docChanged && !isRemote(tr))) return null;
-      if (!needsLayoutSections(after.doc) || needsLayoutSections(before.doc)) return null;
+      if (
+        !hasContentOutsideLayoutSections(after.doc) ||
+        hasContentOutsideLayoutSections(before.doc)
+      )
+        return null;
       const tr = after.tr;
       return wrapInLayoutSections(tr) ? tr : null;
     },

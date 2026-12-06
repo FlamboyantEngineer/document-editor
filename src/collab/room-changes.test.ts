@@ -19,7 +19,7 @@ import type { DocumentFile } from '../model/format/document-format.js';
 import { COMMENTS_TYPE, META_TYPE, writeRoomDocument } from './convert.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
-import { type RoomChange, watchRoomChanges } from './room-changes.js';
+import { createRoomChangeWatch, type RoomChange } from './room-changes.js';
 
 const file = (...texts: string[]): DocumentFile => ({
   formatVersion: 1,
@@ -73,7 +73,7 @@ function createRoom(...texts: string[]) {
   const doc = new Doc();
   const newId = counter();
   writeRoomDocument(doc, file(...texts), { schema, newId });
-  const watch = watchRoomChanges(doc, { schema });
+  const watch = createRoomChangeWatch(doc, { schema });
   // The writer opens the room's document, with the ids its seed gave the elements.
   let state = EditorState.create({ doc: readContent(schema, doc.get(CONTENT_TYPE)) ?? undefined });
   const tiers: { tier: string | null; author: string | null }[] = [];

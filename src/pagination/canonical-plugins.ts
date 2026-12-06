@@ -1,5 +1,5 @@
 // The canonical state's plugins, run through the pages. No view holds the canonical state: the
-// view that renders the projection stands in for one (`canonicalView`). The canonical plugins'
+// view that renders the projection stands in for one (`createCanonicalView`). The canonical plugins'
 // views run on it, and are updated as the canonical state changes; their keys, text input, clicks
 // and DOM events run on it, with positions mapped, before the projection's own handling. A press
 // stays the projection's: it places the caret on the pages, or starts a cell drag across them.
@@ -19,7 +19,7 @@ import {
   clickOn,
   clickOnNode,
 } from './canonical-handlers.js';
-import { canonicalView } from './canonical-view.js';
+import { createCanonicalView } from './canonical-view.js';
 import type { ProjectionMap } from './projection-map.js';
 
 /** What the canonical plugins run on, and how their input reaches the canonical state. */
@@ -67,11 +67,11 @@ type Handler = (plugin: Plugin, view: EditorView) => boolean | void | undefined;
 // Each projection view as its canonical view.
 const canonicalViews = new WeakMap<EditorView, EditorView>();
 
-/** The canonical view of a projection view, the same one each time (`canonicalView`). */
+/** The canonical view of a projection view, the same one each time (`createCanonicalView`). */
 export function canonicalViewOf(view: EditorView, source: CanonicalPluginsSource): EditorView {
   let canonical = canonicalViews.get(view);
   if (!canonical) {
-    canonical = canonicalView(view, source);
+    canonical = createCanonicalView(view, source);
     canonicalViews.set(view, canonical);
   }
   return canonical;

@@ -1,9 +1,9 @@
 // The toolbar's variable menu: the variables a writer may insert at the caret, the editor's own and
-// then the host's (`variableCatalog`), grouped by namespace with their raw tokens, each inserted as
+// then the host's (`createVariableCatalog`), grouped by namespace with their raw tokens, each inserted as
 // a live variable (`insertVariable`).
 
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
-import { insertVariable, variableCatalog } from '../../engine/index.js';
+import { createVariableCatalog, insertVariable } from '../../engine/index.js';
 import type { VariablesAdapter } from '../../host/index.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -21,7 +21,10 @@ export interface VariableFeatures {
 // namespace before the first dot of its key, in the catalog's order.
 function variableEntries(context: EditorContext, variables?: VariablesAdapter): MenuEntry[] {
   const { labels } = context;
-  const catalog = variableCatalog((key) => labels.editorVariables[key], variables?.catalog?.());
+  const catalog = createVariableCatalog(
+    (key) => labels.editorVariables[key],
+    variables?.catalog?.(),
+  );
   const groups = new Map<string, MenuEntry[]>();
   for (const { key, label } of catalog) {
     const command = insertVariable(key);

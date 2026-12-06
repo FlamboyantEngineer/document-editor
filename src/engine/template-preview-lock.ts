@@ -1,12 +1,12 @@
 // The editing lock of a template workspace's preview of one of its tabs, over the preview's own
-// (`templatePreviewLock`): on the document's tab a header or footer a section sets itself is
+// (`isTemplatePreviewLocked`): on the document's tab a header or footer a section sets itself is
 // edited on that section's tab, a header or footer that takes its parent's takes no edits, and a
 // table in a section's content or placeholder keeps its cells and size, as in the sample.
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
-import { regionAt, type TemplateFile } from '../model/index.js';
+import { findRegionAt, type TemplateFile } from '../model/index.js';
 import { regionKey } from './region-editing.js';
-import { templatePreviewLock } from './template-content-editing.js';
+import { isTemplatePreviewLocked } from './template-content-editing.js';
 
 /** What the preview of a tab shows: the resolved template, and the section the tab names. */
 export interface TemplatePreviewScope {
@@ -32,12 +32,12 @@ function inTable($pos: ResolvedPos) {
 
 /**
  * The lock of a preview shown in parts for one tab of a template workspace, for an edit lock
- * (`isLocked` of `createDocumentEditing`): what `templatePreviewLock` locks; on the document's tab,
+ * (`isLocked` of `createDocumentEditing`): what `isTemplatePreviewLocked` locks; on the document's tab,
  * each header and footer a section sets itself rather than taking the document's; a header or
  * footer that takes its parent's, the document's for a section or, given `own`, the parent
  * template's; and a table in a section's content or placeholder.
  */
-export function templatePreviewLockOf({
+export function createTemplatePreviewLock({
   template,
   scope,
   own,
@@ -63,9 +63,9 @@ export function templatePreviewLockOf({
     inheriting.has(regionKey(section, kind)) ||
     (parents.has(kind) && !owned.has(regionKey(section, kind)));
   return (doc, pos) => {
-    if (templatePreviewLock(doc, pos)) return true;
+    if (isTemplatePreviewLocked(doc, pos)) return true;
     const $pos = doc.resolve(pos);
-    const region = regionAt($pos);
+    const region = findRegionAt($pos);
     if (!region) return true;
     if (region.kind === 'content') return inTable($pos);
     if (region.kind !== 'header' && region.kind !== 'footer') return false;

@@ -4,14 +4,14 @@
 // (`data-lab-pages`) and that the pages are laid out (`data-lab-ready`) after each layout.
 
 import type { Node } from 'prosemirror-model';
-import { BASE_TEMPLATE, type TemplateFile, templatePageMetrics } from '../../src/model/index.js';
+import { BASE_TEMPLATE, getTemplatePageMetrics, type TemplateFile } from '../../src/model/index.js';
 import {
   createProjectionView,
+  listTemplateFontFamilies,
   loadPagesFonts,
   PAGE_GENERICS,
   type ProjectionView,
   type ProjectionViewOptions,
-  templateFontFamilies,
   type TextLayoutSetting,
 } from '../../src/pagination/index.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -26,7 +26,7 @@ export interface LabPagesOptions extends Omit<ProjectionViewOptions, 'mount'> {
 
 /** A template with side margins that leave `width` pixels of content, which the engine lays out in. */
 export function templateOfWidth(template: TemplateFile, width: number): TemplateFile {
-  const margin = `${String((templatePageMetrics(template).width - width) / 2)}px`;
+  const margin = `${String((getTemplatePageMetrics(template).width - width) / 2)}px`;
   const page = template.page ?? {};
   return {
     ...template,
@@ -42,7 +42,7 @@ export function labTextLayout(
   template: () => TemplateFile,
   rest: Omit<TextLayoutSetting, 'template' | 'fonts'> = {},
 ): TextLayoutSetting {
-  const families = [...new Set([...templateFontFamilies(template()), ...PAGE_GENERICS])];
+  const families = [...new Set([...listTemplateFontFamilies(template()), ...PAGE_GENERICS])];
   return { ...rest, template, fonts: loadPagesFonts(LAB_FONTS, families, { doc: document }) };
 }
 

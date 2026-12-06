@@ -3,12 +3,12 @@ import { documentSchema } from '../../../test/document-markup.js';
 import type { Fields } from '../../utils/value-guards.js';
 import {
   CUSTOM_STYLE_NAME,
+  getTemplateProperties,
   isNumberingFormat,
   isStoredFile,
   isTemplateBullet,
   TEMPLATE_SHAPE,
   type TemplateFile,
-  templateProperties,
   validateTemplateFile,
 } from '../index.js';
 import { BASE_TEMPLATE } from '../templates/base-template.js';
@@ -146,7 +146,7 @@ describe('stored template format', () => {
     for (const color of ['red; position: fixed', 'url(x)', 'rgb(var(--x))'])
       expect(colored(color)).toEqual(['template.styles.paragraph.color must be a color']);
     expect(
-      templateProperties({
+      getTemplateProperties({
         formatVersion: 1,
         id: 'colors',
         styles: { paragraph: { color: 'navy' } },

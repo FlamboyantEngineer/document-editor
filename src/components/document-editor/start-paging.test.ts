@@ -5,7 +5,7 @@ import { documentSchema } from '../../../test/document-markup.js';
 import {
   BASE_TEMPLATE,
   type LayoutRules,
-  signatureSize,
+  measureSignature,
   type TemplateFile,
 } from '../../model/index.js';
 import { isFunction } from '../../utils/value-guards.js';
@@ -69,7 +69,7 @@ describe('the layout rules of each section', () => {
   it('DOCE-PAGINATION-14.3 sizes signatures by the library’s rule unless the host passes its own', () => {
     let host: LayoutRules | undefined;
     const rules = engineRules(() => host);
-    expect(rules().signature?.size).toBe(signatureSize);
+    expect(rules().signature?.size).toBe(measureSignature);
     expect(rules()).toBe(rules());
     host = { signature: { size } };
     expect(rules().signature?.size).toBe(size);

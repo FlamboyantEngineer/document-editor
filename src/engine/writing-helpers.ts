@@ -6,10 +6,10 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import {
   countTextWords,
-  documentRegions,
-  documentSections,
+  listDocumentRegions,
+  listDocumentSections,
+  listSectionRegions,
   type RegionKind,
-  sectionRegions,
 } from '../model/index.js';
 import { isPositionLocked } from './edit-lock.js';
 import {
@@ -77,10 +77,10 @@ function countsOf(block: ProseMirrorNode): DocumentCounts {
  * The words and characters of a document's body and footnotes, without page headers and footers;
  * a long document is counted again only where it changed.
  */
-export function documentCounts(doc: ProseMirrorNode): DocumentCounts {
+export function countDocument(doc: ProseMirrorNode): DocumentCounts {
   let words = 0;
   let characters = 0;
-  for (const region of documentRegions(doc, BODY_REGIONS)) {
+  for (const region of listDocumentRegions(doc, BODY_REGIONS)) {
     region.node.forEach((block) => {
       const counts = countsOf(block);
       words += counts.words;
@@ -97,7 +97,7 @@ const exceedsLimit = (after: number, limit: number | undefined) =>
 const contentLimitKey = new PluginKey<ContentLimit>('content-limit');
 
 /** The limit the state keeps, as a counter shows it. */
-export const contentLimitOf = (state: EditorState): ContentLimit | null =>
+export const getContentLimit = (state: EditorState): ContentLimit | null =>
   contentLimitKey.getState(state) ?? null;
 
 /**
@@ -113,11 +113,11 @@ export function createContentLimit(
     state: { init: () => limit, apply: (_tr, value) => value },
     filterTransaction(tr, state) {
       if (!tr.docChanged || isRemote(tr)) return true;
-      const after = documentCounts(tr.doc);
+      const after = countDocument(tr.doc);
       const wordsOver = exceedsLimit(after.words, limit.words);
       const charactersOver = exceedsLimit(after.characters, limit.characters);
       if (!wordsOver && !charactersOver) return true;
-      const before = documentCounts(state.doc);
+      const before = countDocument(state.doc);
       return (
         !(wordsOver && after.words > before.words) &&
         !(charactersOver && after.characters > before.characters)
@@ -128,7 +128,7 @@ export function createContentLimit(
 
 // The empty paragraphs to add, at the ends of the content regions whose last block is no paragraph.
 function missingParagraphs(doc: ProseMirrorNode): number[] {
-  return documentRegions(doc, new Set(['content']))
+  return listDocumentRegions(doc, new Set(['content']))
     .filter(({ node }) => node.lastChild && node.lastChild.type.name !== 'paragraph')
     .map(({ node, pos }) => pos + node.nodeSize - 1);
 }
@@ -164,9 +164,9 @@ const sectionFillKey = new PluginKey('section-fill');
 // Where an empty paragraph goes in each section the writer may edit whose content holds no block:
 // inside its first content region.
 function emptySections(doc: ProseMirrorNode): number[] {
-  return documentSections(doc).flatMap((section) => {
+  return listDocumentSections(doc).flatMap((section) => {
     if (section.node.attrs.editable === false) return [];
-    const regions = sectionRegions(section, CONTENT);
+    const regions = listSectionRegions(section, CONTENT);
     const first = regions[0];
     return first && regions.every(({ node }) => node.childCount === 0) ? [first.pos + 1] : [];
   });

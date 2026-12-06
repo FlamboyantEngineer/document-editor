@@ -75,7 +75,7 @@ Verification: `src/model/schema/page-nodes.test.ts`
 
 ### DOCE-SCHEMA-3.3 - Figures and images
 
-A figure shall keep its type (`image` or `diagram`), whether its caption shows, size and alignment, and hold its caption (`figure_caption`, a `figcaption` holding the caption's text) after its image, which is not editable, in a caption slot (`doc-figure-caption-slot`); it shall write the size and alignment on a frame that holds its image (`doc-figure-image`) so the caption spans the content width, the frame narrowed to its place when wider and scaled whole, its height in its proportions, and that size held whether or not the image loads, the image filling the frame. A figure read from markup takes its caption from its slot, or else from its own `figcaption`. A width or height shall read from markup, and be written, only when it is a positive number (DOCE-SCHEMA-3.14), so no other text reaches the image's style. An uploaded or pasted figure shall store its asset and snapshot ids and no address: the address it was written with is only a preview, and the host's `assetPreviewUrl` gives the one it shows. A diagram without a stored rendering shall show a placeholder image. An inline image shall keep its address, text and tooltip. An inline image shall be written with its width and height. An image a template places from its own files (`templateFile:<file>:<snapshot>` or the template image attributes) shall render in a wrapper that stands across its line and aligns it, at its stored size, narrowed to the line when wider and scaled whole (DOCE-PAGINATION-14.5). It shall be stored by its asset and snapshot and never by an address, and render at the address the host's `assetPreviewUrl(file, snapshot, { asOf })` gives, where `asOf` is the time the host shows the document's assets as of (`assetsAsOf`, null for now); without an address its wrapper shall carry `data-image-missing="true"` so the host can style an image that was not found. `templateImageRefs(template)` shall list the assets a template's content shows (its own and its sections' headers, footers, content and placeholders), each once, and `templateImageErrors(template)` shall name every image there stored by an address or without an asset.
+A figure shall keep its type (`image` or `diagram`), whether its caption shows, size and alignment, and hold its caption (`figure_caption`, a `figcaption` holding the caption's text) after its image, which is not editable, in a caption slot (`doc-figure-caption-slot`); it shall write the size and alignment on a frame that holds its image (`doc-figure-image`) so the caption spans the content width, the frame narrowed to its place when wider and scaled whole, its height in its proportions, and that size held whether or not the image loads, the image filling the frame. A figure read from markup takes its caption from its slot, or else from its own `figcaption`. A width or height shall read from markup, and be written, only when it is a positive number (DOCE-SCHEMA-3.14), so no other text reaches the image's style. An uploaded or pasted figure shall store its asset and snapshot ids and no address: the address it was written with is only a preview, and the host's `assetPreviewUrl` gives the one it shows. A diagram without a stored rendering shall show a placeholder image. An inline image shall keep its address, text and tooltip. An inline image shall be written with its width and height. An image a template places from its own files (`templateFile:<file>:<snapshot>` or the template image attributes) shall render in a wrapper that stands across its line and aligns it, at its stored size, narrowed to the line when wider and scaled whole (DOCE-PAGINATION-14.5). It shall be stored by its asset and snapshot and never by an address, and render at the address the host's `assetPreviewUrl(file, snapshot, { asOf })` gives, where `asOf` is the time the host shows the document's assets as of (`assetsAsOf`, null for now); without an address its wrapper shall carry `data-image-missing="true"` so the host can style an image that was not found. `listTemplateImageRefs(template)` shall list the assets a template's content shows (its own and its sections' headers, footers, content and placeholders), each once, and `listTemplateImageErrors(template)` shall name every image there stored by an address or without an asset.
 
 Implementation: `src/model/schema/figure-nodes.ts`, `src/model/schema/image-node.ts`, `src/model/schema/object-layout.ts`, `src/model/schema/schema-options.ts`, `src/model/templates/template-content.ts`
 Verification: `src/model/schema/figure-nodes.test.ts`, `src/model/schema/image-node.test.ts`
@@ -105,7 +105,7 @@ Verification: `src/model/schema/block-layout-nodes.test.ts`
 
 ### DOCE-SCHEMA-3.7 - Mentions, glossary references and signatures
 
-A mention shall render `@` and its label, or its id when it has no label, with the mention attributes `mentionPresentation` gives. A glossary reference shall render its entry in full (`expansion (abbreviation)`) or short, as a link to the entry with the entry as its tooltip. A signature shall keep who signed, their name and the signed revision, and inline its vector only once signed; a vector that is not canonical shall read as none. A signature shall not be draggable.
+A mention shall render `@` and its label, or its id when it has no label, with the mention attributes `getMentionPresentation` gives. A glossary reference shall render its entry in full (`expansion (abbreviation)`) or short, as a link to the entry with the entry as its tooltip. A signature shall keep who signed, their name and the signed revision, and inline its vector only once signed; a vector that is not canonical shall read as none. A signature shall not be draggable.
 
 Implementation: `src/model/schema/inline-atom-nodes.ts`, `src/model/glossary.ts`, `src/model/signature-vector.ts`
 Verification: `src/model/schema/inline-atom-nodes.test.ts`
@@ -172,14 +172,14 @@ Verification: `src/model/reference-format.test.ts`, `src/model/schema/marks.test
 
 ### DOCE-SCHEMA-4.2 - Recorded citation data
 
-`readReferenceBaseline` shall read the citation data a reference recorded, from an object or JSON text, and `referenceBaselineOf` shall read it from a reference mark's attributes (none when the attribute is neither), and return none for anything that is not version 1 with its text fields and, when present, a complete target. Optional revision identifiers and the bibliography label shall be text when present. A recorded revision without a major part shall read as none.
+`readReferenceBaseline` shall read the citation data a reference recorded, from an object or JSON text, and `getReferenceBaseline` shall read it from a reference mark's attributes (none when the attribute is neither), and return none for anything that is not version 1 with its text fields and, when present, a complete target. Optional revision identifiers and the bibliography label shall be text when present. A recorded revision without a major part shall read as none.
 
 Implementation: `src/model/reference-format.ts`
 Verification: `src/model/reference-format.test.ts`
 
 ### DOCE-SCHEMA-4.3 - Formatted references
 
-`formatReference` shall fill the template's format for the reference's key with `ref.numbering`, `ref.title`, `ref.revision`, `doc.numbering` and `doc.title`, showing the revision only when asked, and return text, never markup. A missing, empty or invalid format shall give the fallback, by default the citation's default label. `referenceFormatError` shall reject a format longer than 2,000 characters or using another token.
+`formatReference` shall fill the template's format for the reference's key with `ref.numbering`, `ref.title`, `ref.revision`, `doc.numbering` and `doc.title`, showing the revision only when asked, and return text, never markup. A missing, empty or invalid format shall give the fallback, by default the citation's default label. `findReferenceFormatError` shall reject a format longer than 2,000 characters or using another token.
 
 Implementation: `src/model/reference-format.ts`
 Verification: `src/model/reference-format.test.ts`
@@ -188,7 +188,7 @@ Verification: `src/model/reference-format.test.ts`
 
 ### DOCE-SCHEMA-5.1 - Canonical order of overlapping marks
 
-Marks of a type that does not exclude itself (`overlapsItself`: comment highlights, suggested insertions and suggested deletions) may sit on one run several times, and ProseMirror keeps them in the order they were added. They shall have one canonical order instead, so two people who add the same marks in another order hold equal documents (`doc.eq`): a run's marks are sorted by type rank, and marks of one such type by `dataId`, then `commentId`, then their other attributes (`compareMarks`). `orderMarks` shall put a mark set in that order, returning the same array when it already is; `orderDocumentMarks` shall put every run of a document in that order and join the runs that then match, returning the same node when nothing changed and rebuilding changed fragments in work proportional to their child count; `addMarkInOrder(tr, from, to, mark)` shall add a mark so the runs it covers stay in that order, and add a mark of any other type as `addMark` does. Every engine command that adds such a mark adds it with `addMarkInOrder`, and a collaboration binding builds mark sets with `orderMarks` rather than normalizing documents.
+Marks of a type that does not exclude itself (`isSelfOverlapping`: comment highlights, suggested insertions and suggested deletions) may sit on one run several times, and ProseMirror keeps them in the order they were added. They shall have one canonical order instead, so two people who add the same marks in another order hold equal documents (`doc.eq`): a run's marks are sorted by type rank, and marks of one such type by `dataId`, then `commentId`, then their other attributes (`compareMarks`). `orderMarks` shall put a mark set in that order, returning the same array when it already is; `orderDocumentMarks` shall put every run of a document in that order and join the runs that then match, returning the same node when nothing changed and rebuilding changed fragments in work proportional to their child count; `addMarkInOrder(tr, from, to, mark)` shall add a mark so the runs it covers stay in that order, and add a mark of any other type as `addMark` does. Every engine command that adds such a mark adds it with `addMarkInOrder`, and a collaboration binding builds mark sets with `orderMarks` rather than normalizing documents.
 
 Implementation: `src/model/schema/mark-order.ts`
 Verification: `src/model/schema/mark-order.test.ts`
@@ -197,21 +197,21 @@ Verification: `src/model/schema/mark-order.test.ts`
 
 ### DOCE-SCHEMA-6.1 - Sections
 
-`documentSections(doc)` shall list a document's sections in order, each with its node, where it starts, its index from 0 and its template section's name. `isStructureNode` shall tell the nodes around the content (sections, pages and regions) from content, and `regionKind` shall name a region: `header`, `content`, `footnotes` or `footer`. Code outside the pagination shall read sections and regions through these functions, never by walking pages, so it reads a paged document and the canonical whole document alike.
+`listDocumentSections(doc)` shall list a document's sections in order, each with its node, where it starts, its index from 0 and its template section's name. `isStructureNode` shall tell the nodes around the content (sections, pages and regions) from content, and `getRegionKind` shall name a region: `header`, `content`, `footnotes` or `footer`. Code outside the pagination shall read sections and regions through these functions, never by walking pages, so it reads a paged document and the canonical whole document alike.
 
 Implementation: `src/model/schema/document-structure.ts`
 Verification: `src/model/schema/document-structure.test.ts`
 
 ### DOCE-SCHEMA-6.2 - Regions
 
-`sectionRegions(section, kinds)` and `documentRegions(doc, kinds)` shall list the regions of a section or of the document in order, of the kinds given or of every kind, each with its node, where it starts and its section: the regions of every page in a paged document, and each section's regions once in the canonical document.
+`listSectionRegions(section, kinds)` and `listDocumentRegions(doc, kinds)` shall list the regions of a section or of the document in order, of the kinds given or of every kind, each with its node, where it starts and its section: the regions of every page in a paged document, and each section's regions once in the canonical document.
 
 Implementation: `src/model/schema/document-structure.ts`
 Verification: `src/model/schema/document-structure.test.ts`
 
 ### DOCE-SCHEMA-6.3 - The region at a position
 
-`regionAt($pos)` shall give the region holding a position, with its kind, node, start, depth and section, `sectionAt($pos)` the section holding it, and `regionBeside($pos, kind)` the region of a kind on the same page of a paged document or in the same section of the canonical one; each shall give null outside one.
+`findRegionAt($pos)` shall give the region holding a position, with its kind, node, start, depth and section, `findSectionAt($pos)` the section holding it, and `findRegionBeside($pos, kind)` the region of a kind on the same page of a paged document or in the same section of the canonical one; each shall give null outside one.
 
 Implementation: `src/model/schema/document-structure.ts`
 Verification: `src/model/schema/document-structure.test.ts`

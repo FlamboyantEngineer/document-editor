@@ -4,10 +4,10 @@
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { documentOutline, headingSectionSpan } from '../engine/outline.js';
+import { documentOutline, findHeadingSectionSpan } from '../engine/outline.js';
 import {
   type DocumentFile,
-  documentRegions,
+  listDocumentRegions,
   readDocumentFile,
   type TemplateFile,
 } from '../model/index.js';
@@ -34,7 +34,7 @@ export interface StoredOutlineEntry {
 // ids in each result, including a containing script block when a heading is part of its output.
 function spanReader(doc: ProseMirrorNode) {
   const blocks: { from: number; to: number; id: string }[] = [];
-  for (const { node, pos } of documentRegions(doc, new Set(['content']))) {
+  for (const { node, pos } of listDocumentRegions(doc, new Set(['content']))) {
     node.forEach((block, offset) => {
       const id: unknown = block.attrs.dataId;
       const from = pos + 1 + offset;
@@ -57,7 +57,7 @@ function spanReader(doc: ProseMirrorNode) {
 /**
  * A stored document's headings in reading order, as the editor's outline lists them
  * (`documentOutline`), each with the top-level elements of the span it heads
- * (`headingSectionSpan`).
+ * (`findHeadingSectionSpan`).
  */
 export function storedOutline(
   file: DocumentFile,
@@ -68,7 +68,7 @@ export function storedOutline(
   if (!headings.length) return [];
   const readSpan = spanReader(doc);
   return headings.map(({ elementId, level, text, number, pos }) => {
-    const span = headingSectionSpan(doc, pos - 1);
+    const span = findHeadingSectionSpan(doc, pos - 1);
     return { elementId, level, text, number, span: span ? readSpan(span.from, span.to) : [] };
   });
 }

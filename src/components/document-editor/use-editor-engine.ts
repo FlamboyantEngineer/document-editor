@@ -6,13 +6,13 @@ import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/ric
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { proofingUpdate, type ReviewChange, reviewChangeOf } from '../../engine/index.js';
+import { getProofingUpdate, getReviewChange, type ReviewChange } from '../../engine/index.js';
 import { writerChange } from '../../engine/writer-change.js';
 import type { EditorCapabilities } from '../../host/capabilities.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
 import {
-  contentChangeCause,
   type DocumentEditorNotifications,
+  getContentChangeCause,
   isContentChange,
 } from './use-host-events.js';
 
@@ -42,7 +42,7 @@ export function useDispatchBody(
   const decides = (capabilities?.edit ?? true) && (capabilities?.decide ?? true);
   return useMemo(
     () => (tr, view, commit) => {
-      const update = proofingUpdate(tr);
+      const update = getProofingUpdate(tr);
       if (update) {
         onStateChange(update);
         return;
@@ -126,8 +126,8 @@ export function useEngineView(
         latest.current.tap?.(tr);
         publish(tr);
         const { onContentChange: notify, onReviewChange: review } = latest.current;
-        if (notify && isContentChange(tr)) notify(tr, contentChangeCause(tr));
-        const change = review && reviewChangeOf(tr);
+        if (notify && isContentChange(tr)) notify(tr, getContentChangeCause(tr));
+        const change = review && getReviewChange(tr);
         if (change) review(change, tr);
       },
       onSelectionChange: (selection, current) =>

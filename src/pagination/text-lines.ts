@@ -3,7 +3,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { footnoteNumberOf, footnoteNumbersKey } from '../engine/footnote-numbers.js';
+import { findFootnoteNumber, footnoteNumbersKey } from '../engine/footnote-numbers.js';
 import type { LineTable, TextLine } from '../layout-engine/line-table.js';
 import { shownRanges } from '../layout-engine/line-visibility.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
@@ -221,7 +221,7 @@ export function pageTextLines(state: EditorState): PageTextLines[] {
   const numbers = footnoteNumbersKey.getState(state)?.set;
   const markerAt = (pos: number) => {
     const number = numbers
-      ? footnoteNumberOf(numbers.find(pos, pos + 1).filter((each) => each.from === pos))
+      ? findFootnoteNumber(numbers.find(pos, pos + 1).filter((each) => each.from === pos))
       : null;
     return number === null ? '' : String(number);
   };

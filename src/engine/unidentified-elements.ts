@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { ELEMENT_ID_PATTERN } from '../model/element-id.js';
-import { isStructureNode, regionKind } from '../model/index.js';
+import { getRegionKind, isStructureNode } from '../model/index.js';
 import { namedColumns } from '../model/table-columns.js';
 import { isString } from '../utils/value-guards.js';
 
@@ -20,7 +20,7 @@ export function hasUnidentifiedElements(doc: ProseMirrorNode): boolean {
     if (node.isTextblock && !elements) return false;
     if (node.type.spec.tableRole === 'table' && namedColumns(node) !== null) return true;
     if (node.isText) return false;
-    const kind = regionKind(node);
+    const kind = getRegionKind(node);
     const inside = elements && (kind === null || kind === 'content');
     if (inside && !isStructureNode(node) && node.type.spec.unstored !== true && !ownId(node, seen))
       return true;

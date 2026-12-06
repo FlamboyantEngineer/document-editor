@@ -8,9 +8,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, type Transaction } from 'prosemirror-state';
 import { ReplaceAroundStep, ReplaceStep } from 'prosemirror-transform';
 import { LAYOUT_VARIABLES, storedValues } from '../model/document-values.js';
-import { documentLanguage, type DocumentValues, type TemplateFile } from '../model/index.js';
+import { type DocumentValues, getDocumentLanguage, type TemplateFile } from '../model/index.js';
 import { isFields, isString } from '../utils/value-guards.js';
-import { templateBlockKeys } from './template-block-render.js';
+import { listTemplateBlockKeys } from './template-block-render.js';
 
 /** Where a refresh takes the variables' texts from. */
 export interface ValueSource {
@@ -44,12 +44,12 @@ function storedKeys<V>(value: V, keys: Set<string>): void {
  * page regions and its template blocks, and, with its template, those of the template's regions;
  * never a page's number or the page count.
  */
-export function documentValueKeys(doc: ProseMirrorNode, template?: TemplateFile): string[] {
+export function listDocumentValueKeys(doc: ProseMirrorNode, template?: TemplateFile): string[] {
   const keys = new Set<string>();
   doc.descendants((node) => {
     if (node.type.name === 'template_variable') keys.add(String(node.attrs.variableKey ?? ''));
     if (node.type.name === 'dynamic_template')
-      for (const key of templateBlockKeys(node)) keys.add(key);
+      for (const key of listTemplateBlockKeys(node)) keys.add(key);
     return node.type.name !== 'dynamic_template';
   });
   if (template) storedKeys(template, keys);
@@ -76,9 +76,9 @@ export function refreshedValues(
   refresh: ValueRefresh = 'all',
 ): DocumentValues {
   const stored = storedValues(doc);
-  const locale = source.locale ?? documentLanguage(doc, source.template);
+  const locale = source.locale ?? getDocumentLanguage(doc, source.template);
   const next = new Map(refresh === 'missing' ? Object.entries(stored) : []);
-  for (const key of documentValueKeys(doc, source.template)) {
+  for (const key of listDocumentValueKeys(doc, source.template)) {
     if (refresh === 'missing' && next.has(key)) continue;
     const text = textNow(key, source, locale);
     if (text !== null) next.set(key, text);

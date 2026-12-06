@@ -89,7 +89,7 @@ interface TemplateIdentityProps {
  * digits and underscores. Other characters become underscores, and what comes before the first
  * letter is left out. Empty when no letter is left.
  */
-export function templateIdOf(text: string): string {
+export function formatTemplateId(text: string): string {
   return text
     .trim()
     .replaceAll(/[^A-Za-z0-9_]+/g, '_')
@@ -109,7 +109,7 @@ function IdRow(props: TemplateIdentityProps) {
     setShown(template.id);
     setDraft(template.id);
   }
-  const id = templateIdOf(draft);
+  const id = formatTemplateId(draft);
   const commit = () => {
     setRefused(draft.trim() !== '' && !id);
     setDraft(id);

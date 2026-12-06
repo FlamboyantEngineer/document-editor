@@ -1,7 +1,7 @@
 export type { AbbreviationLabels } from './abbreviation-labels.js';
 export type { DocumentBanner } from './banners.js';
 export { EDITOR_BANNERS } from './banners.js';
-export { inlineCompletionItem } from './completion-item.js';
+export { createInlineCompletionItem } from './completion-item.js';
 export {
   CONNECTION_STATUS_LABELS,
   ConnectionStatus,
@@ -42,7 +42,7 @@ export type { LazyEditorSurface } from './lazy-surfaces.js';
 export { preloadEditorSurfaces } from './lazy-surfaces.js';
 export type { MathExample, MathLabels } from './math-labels.js';
 export type { DocumentMenu, DocumentMenubarOptions } from './menubar-menus.js';
-export { menubarMenus } from './menubar-menus.js';
+export { createMenubarMenus } from './menubar-menus.js';
 export type { ObjectLabels } from './object-labels.js';
 export {
   DocumentPresence,
@@ -78,6 +78,6 @@ export type { ChangeBar } from './use-change-notifications.js';
 export type { DocumentComparison, DocumentLayout } from './use-document-layout.js';
 export { EDITOR_COUNTS, EDITOR_LAYOUT_PASS, EDITOR_MEASURES } from './use-editor-telemetry.js';
 export type { ContentChangeCause, DocumentEditorNotifications } from './use-host-events.js';
-export { contentChangeCause, isContentChange } from './use-host-events.js';
+export { getContentChangeCause, isContentChange } from './use-host-events.js';
 export type { EditorViewProps, ZoomFit } from './view-props.js';
 export type { VisibleElement, VisiblePage } from './visible-elements.js';

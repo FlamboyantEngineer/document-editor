@@ -18,10 +18,10 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
 import { useMemo } from 'react';
 import {
+  findTriggerAt,
+  getShortcuts,
   insertTable,
   replaceTrigger,
-  shortcutsOf,
-  triggerAt,
   type TriggerMatch,
 } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
@@ -124,7 +124,7 @@ function builtInSlashItems(
   const { labels } = context;
   const names = labels.slashGroups;
   const styles = blockStyles(schema, labels, {
-    shortcuts: shortcutsOf(context.state),
+    shortcuts: getShortcuts(context.state),
     customStyles,
   }).map(({ id, label, command }): SlashMenuItem => ({
     id,
@@ -190,7 +190,7 @@ const SLASH = { char: '/' } as const;
 
 /** Whether the writer has typed a slash the menu may open at. */
 export const isSlashTyped = (context: EditorContext): boolean =>
-  context.editable && !context.locked && triggerAt(context.state, SLASH) !== null;
+  context.editable && !context.locked && findTriggerAt(context.state, SLASH) !== null;
 
 /** What the slash menu reads. */
 interface DocumentSlashMenuProps {
@@ -209,7 +209,7 @@ function useSlashItems(
 ) {
   const { schema } = context.state;
   const { labels } = context;
-  const shortcuts = shortcutsOf(context.state);
+  const shortcuts = getShortcuts(context.state);
   const groups = useMemo(
     () =>
       builtInToolbarGroups(schema, labels, {

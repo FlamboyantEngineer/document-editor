@@ -36,7 +36,7 @@ import { documentToYjs } from './convert.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { checkDocumentChange } from './guard-content.js';
 import { createGuardDecisions } from './guard-decisions.js';
-import { openRoomChangeGuard } from './room-change-guard.js';
+import { createRoomChangeGuard } from './room-change-guard.js';
 
 const WRITER: GuardPermissions = { edit: true, suggest: true, comment: true, decide: true };
 const DECIDER: GuardPermissions = { edit: false, suggest: false, comment: true, decide: true };
@@ -93,7 +93,7 @@ function openGuardedRoom() {
         rulesFor: () => ({
           verifyEvery: 1,
           openGuard: (shadow) =>
-            openRoomChangeGuard(shadow, {
+            createRoomChangeGuard(shadow, {
               schema,
               permissions: (actor) =>
                 RIGHTS.get(actor.id) ?? {

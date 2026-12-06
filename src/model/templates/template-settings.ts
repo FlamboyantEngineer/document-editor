@@ -98,7 +98,10 @@ export function resolveContentsList(
  * The entries of a keyed collection a host keeps in `extensions`, after inheritance: an entry set
  * to `false` removes the one inherited, as null inherits it.
  */
-export function extensionRecord(template: Pick<TemplateFile, 'extensions'>, name: string): Fields {
+export function getExtensionRecord(
+  template: Pick<TemplateFile, 'extensions'>,
+  name: string,
+): Fields {
   const record = template.extensions?.[name];
   if (!isRecord(record)) return {};
   return Object.fromEntries(Object.entries(record).filter(([, entry]) => entry !== false));
@@ -123,7 +126,7 @@ function missingPaths<R, V>(reference: R, value: V, path: string): string[] {
  * `styles.heading1.size`: those of the base template, or of the host's base. A template resolved
  * over the base misses none; a root template (DOCE-TEMPLATES-5.7) lists what it should set.
  */
-export function missingTemplateSettings(
+export function listMissingTemplateSettings(
   template: TemplateFile,
   base: TemplateFile = BASE_TEMPLATE,
 ): string[] {

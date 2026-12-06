@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createImportWarnings, importWarningGroup } from './import-warnings.js';
+import { createImportWarnings, getImportWarningGroup } from './import-warnings.js';
 
 describe('import warnings', () => {
   it('DOCE-IMPORT-1.2 gathers one warning per kind and detail, counting repeats in order', () => {
@@ -17,17 +17,17 @@ describe('import warnings', () => {
   });
 
   it('DOCE-IMPORT-1.3 puts each kind in one report group, unknown kinds as not imported', () => {
-    expect(importWarningGroup('heading-number-removed')).toBe('not-imported');
-    expect(importWarningGroup('caption-left-out')).toBe('not-imported');
-    expect(importWarningGroup('review-left-out')).toBe('not-imported');
-    expect(importWarningGroup('caption-numbered')).toBe('applied');
-    expect(importWarningGroup('title-applied')).toBe('applied');
-    expect(importWarningGroup('heading-numbering-applied')).toBe('applied');
-    expect(importWarningGroup('table-style-applied')).toBe('applied');
-    expect(importWarningGroup('contents-skipped')).toBe('skipped');
-    expect(importWarningGroup('header-footer-skipped')).toBe('skipped');
-    expect(importWarningGroup('section-layout-skipped')).toBe('skipped');
-    expect(importWarningGroup('formatting-left-out')).toBe('skipped');
-    expect(importWarningGroup('a-host-code')).toBe('not-imported');
+    expect(getImportWarningGroup('heading-number-removed')).toBe('not-imported');
+    expect(getImportWarningGroup('caption-left-out')).toBe('not-imported');
+    expect(getImportWarningGroup('review-left-out')).toBe('not-imported');
+    expect(getImportWarningGroup('caption-numbered')).toBe('applied');
+    expect(getImportWarningGroup('title-applied')).toBe('applied');
+    expect(getImportWarningGroup('heading-numbering-applied')).toBe('applied');
+    expect(getImportWarningGroup('table-style-applied')).toBe('applied');
+    expect(getImportWarningGroup('contents-skipped')).toBe('skipped');
+    expect(getImportWarningGroup('header-footer-skipped')).toBe('skipped');
+    expect(getImportWarningGroup('section-layout-skipped')).toBe('skipped');
+    expect(getImportWarningGroup('formatting-left-out')).toBe('skipped');
+    expect(getImportWarningGroup('a-host-code')).toBe('not-imported');
   });
 });

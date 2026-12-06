@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
-import { BASE_TEMPLATE, documentRegions } from '../model/index.js';
+import { BASE_TEMPLATE, listDocumentRegions } from '../model/index.js';
 import { setTextblockType } from './block-type.js';
 import { isInChecklist, toggleChecklist } from './checklists.js';
 import { insertCodeBlock } from './code-commands.js';
@@ -29,7 +29,7 @@ function run(state: EditorState, command: Command) {
 }
 
 function selected(doc = documentWithRegions('First', 'Last')) {
-  const [first] = documentRegions(doc, new Set(['content']));
+  const [first] = listDocumentRegions(doc, new Set(['content']));
   if (!first) throw new Error('No body');
   return run(
     EditorState.create({ doc, selection: TextSelection.create(doc, first.pos + 2) }),
@@ -38,9 +38,9 @@ function selected(doc = documentWithRegions('First', 'Last')) {
 }
 
 const bodies = (state: EditorState) =>
-  documentRegions(state.doc, new Set(['content'])).map((region) => region.node.child(0));
+  listDocumentRegions(state.doc, new Set(['content'])).map((region) => region.node.child(0));
 const chrome = (state: EditorState) =>
-  documentRegions(state.doc, new Set(['header', 'footer', 'footnotes'])).map(
+  listDocumentRegions(state.doc, new Set(['header', 'footer', 'footnotes'])).map(
     (region) => region.node,
   );
 

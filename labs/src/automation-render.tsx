@@ -2,7 +2,7 @@
 // editor: the document as a standalone page (`renderPrintPage`), its suggestions shown as the
 // markup picked and its images from the address a print server reaches (`resolveImage`), shown in
 // a frame; its content as HTML text with no DOM (`writeStaticHtml`); the counters in effect at each
-// heading (`numberingCountersAt`) and the caption line each table takes (`tableCaptionLineStyle`);
+// heading (`getNumberingCountersAt`) and the caption line each table takes (`getTableCaptionLineStyle`);
 // and the checks a server makes on what it stores: Roman numerals (`parseRoman`), glossary entries
 // (`isGlossaryEntryId`, `normalizeGlossaryInput`) and caption lines (`formatCaptionLineText`).
 
@@ -13,12 +13,12 @@ import type { StoredDocument } from '../../src/host/index.js';
 import {
   type DocumentFile,
   formatCaptionLineText,
+  getNumberingCountersAt,
+  getTableCaptionLineStyle,
   isGlossaryEntryId,
   normalizeGlossaryInput,
-  numberingCountersAt,
   parseRoman,
   readDocumentFile,
-  tableCaptionLineStyle,
   type TemplateFile,
 } from '../../src/model/index.js';
 import { ChoiceSelect } from './choice-select.js';
@@ -75,10 +75,10 @@ export function RenderTools({ stored, schema, template, printImage, show }: Rend
   };
   const counters = (file: DocumentFile) => {
     const doc = docOf(file);
-    const at: [string, ReturnType<typeof numberingCountersAt>][] = [];
+    const at: [string, ReturnType<typeof getNumberingCountersAt>][] = [];
     doc.descendants((node, pos) => {
       if (node.type.name === 'heading')
-        at.push([node.textContent, numberingCountersAt(doc, template, pos)]);
+        at.push([node.textContent, getNumberingCountersAt(doc, template, pos)]);
       return !node.isTextblock;
     });
     return Object.fromEntries(at);
@@ -86,7 +86,7 @@ export function RenderTools({ stored, schema, template, printImage, show }: Rend
   const captionLines = (file: DocumentFile) => {
     const lines: unknown[] = [];
     docOf(file).descendants((node) => {
-      if (node.type.name === 'table') lines.push(tableCaptionLineStyle(node));
+      if (node.type.name === 'table') lines.push(getTableCaptionLineStyle(node));
       return node.type.name !== 'table';
     });
     return lines;

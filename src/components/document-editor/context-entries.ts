@@ -15,10 +15,10 @@ import {
   canStartComment,
   clearFormatting,
   decideWithPolicy,
+  formatShortcutLabel,
+  getShortcuts,
+  getSuggestionPermissions,
   insertAbbreviation,
-  shortcutLabel,
-  shortcutsOf,
-  suggestionPermissions,
   type SuggestionPolicy,
 } from '../../engine/index.js';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
@@ -84,7 +84,7 @@ function suggestionEntries(view: EditorView, { labels, suggestionPolicy }: Conte
     (each) => each.from <= head && head <= each.to,
   );
   if (!suggestion) return [];
-  const allowed = suggestionPermissions(suggestion, suggestionPolicy);
+  const allowed = getSuggestionPermissions(suggestion, suggestionPolicy);
   const ids = new Set([suggestion.id]);
   const entries: MenuEntry[] = [];
   if (allowed.accept) {
@@ -135,7 +135,7 @@ function editingEntries(view: EditorView, options: ContextEntriesOptions): MenuE
     entries.push({
       id: 'comment',
       label: labels.addComment,
-      shortcut: shortcutLabel(shortcutsOf(view.state), 'comment'),
+      shortcut: formatShortcutLabel(getShortcuts(view.state), 'comment'),
       isDisabled: !canStartComment(options.commentState ?? view.state),
       onAction: startComment,
     });
@@ -145,7 +145,7 @@ function editingEntries(view: EditorView, options: ContextEntriesOptions): MenuE
     entries.push({
       id: 'copy-link',
       label: labels.copyLink,
-      shortcut: shortcutLabel(shortcutsOf(view.state), 'copy-link'),
+      shortcut: formatShortcutLabel(getShortcuts(view.state), 'copy-link'),
       onAction: () => copyLink(address),
     });
   }
@@ -156,7 +156,7 @@ function editingEntries(view: EditorView, options: ContextEntriesOptions): MenuE
         {
           id: 'clear-formatting',
           label: labels.clearFormatting,
-          shortcut: shortcutLabel(shortcutsOf(view.state), 'clear-formatting'),
+          shortcut: formatShortcutLabel(getShortcuts(view.state), 'clear-formatting'),
         },
         clearFormatting,
       ),

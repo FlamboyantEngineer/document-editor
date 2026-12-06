@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { createDocumentEditing, documentKeys } from './document-editing.js';
+import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 
 const text = (value: string): StoredNode[] => (value ? [{ type: 'text', text: value }] : []);
 const paragraph = (value: string): StoredNode => ({ type: 'paragraph', content: text(value) });
@@ -51,7 +51,7 @@ const OBJECTS: readonly (readonly [string, StoredNode])[] = [
   ['linked code', { type: 'linkedCode', attrs: { url: 'https://example.test/a.ts', code: 'x' } }],
 ];
 
-const keys = documentKeys(documentSchema);
+const keys = createDocumentKeys(documentSchema);
 
 function positionOf(doc: Node, value: string): number {
   let found = -1;

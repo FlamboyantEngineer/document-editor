@@ -5,10 +5,10 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Mapping } from 'prosemirror-transform';
 import { Decoration } from 'prosemirror-view';
-import { regionKind } from '../model/index.js';
+import { getRegionKind } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
-import { headingSectionSpan } from './outline.js';
+import { findHeadingSectionSpan } from './outline.js';
 import type { VersionChange, VersionChangeKind } from './version-compare.js';
 import { countGroupOf } from './version-count-groups.js';
 
@@ -23,7 +23,7 @@ export type VersionChangeCounts = Readonly<Record<VersionChangeKind | 'total', n
 
 /**
  * The spans a scope of element ids covers: a structural heading's headed section
- * (`headingSectionSpan`), or another block whole. Ids the document does not hold cover nothing.
+ * (`findHeadingSectionSpan`), or another block whole. Ids the document does not hold cover nothing.
  */
 export function resolveVersionScope(doc: ProseMirrorNode, ids: readonly string[]): VersionSpan[] {
   const wanted = new Set(ids);
@@ -31,7 +31,7 @@ export function resolveVersionScope(doc: ProseMirrorNode, ids: readonly string[]
   doc.descendants((node, pos) => {
     const id: unknown = node.attrs.dataId;
     if (!isString(id) || !wanted.has(id)) return true;
-    spans.push(headingSectionSpan(doc, pos) ?? { from: pos, to: pos + node.nodeSize });
+    spans.push(findHeadingSectionSpan(doc, pos) ?? { from: pos, to: pos + node.nodeSize });
     return node.type.name === 'heading';
   });
   return spans;
@@ -53,7 +53,7 @@ export function outsideScopeDecorations(
 ): Decoration[] {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
-    if (!node.isBlock || (regionKind(node) ?? 'content') !== 'content') return false;
+    if (!node.isBlock || (getRegionKind(node) ?? 'content') !== 'content') return false;
     const end = pos + node.nodeSize;
     if (spans.some((span) => pos >= span.from && end <= span.to)) return false;
     if (!(node.isTextblock || node.isAtom)) return true;

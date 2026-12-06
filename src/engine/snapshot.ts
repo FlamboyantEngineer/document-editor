@@ -5,12 +5,12 @@
 
 import type { EditorView } from 'prosemirror-view';
 import {
-  documentDirection,
-  documentLanguage,
   findTemplateSection,
+  getDocumentDirection,
+  getDocumentLanguage,
+  getTemplatePageMetrics,
+  getTemplateProperties,
   type TemplateFile,
-  templatePageMetrics,
-  templateProperties,
 } from '../model/index.js';
 import type { CitationHref } from '../model/schema/reference-mark.js';
 import { stringOrNull } from './attr-values.js';
@@ -80,7 +80,7 @@ function sectionSheets(view: EditorView, template: TemplateFile) {
   view.state.doc.forEach((node) => {
     if (node.type.name !== 'page_section') return;
     const scope = findTemplateSection(template, stringOrNull(node.attrs.sectionName));
-    const size = sheetSize(templatePageMetrics(template, scope));
+    const size = sheetSize(getTemplatePageMetrics(template, scope));
     if (!sizes.includes(size)) sizes.push(size);
     sections.push(sizes.indexOf(size));
   });
@@ -96,7 +96,7 @@ function printRules(template: TemplateFile, sizes: readonly string[]): string {
     return `@page ${name} { size: ${size}; margin: 0; } .pm-section[${SHEET_ATTRIBUTE}="${String(index)}"] { page: ${name}; }`;
   });
   return [
-    `@page { size: ${sheetSize(templatePageMetrics(template))}; margin: 0; }`,
+    `@page { size: ${sheetSize(getTemplatePageMetrics(template))}; margin: 0; }`,
     ...named,
     '.pm-page { break-after: page; }',
     '.pm-section:last-child > .pm-page:last-child { break-after: auto; }',
@@ -137,8 +137,8 @@ function copyPages(
 // with the document's one direction (DOCE-PAGINATION-9.12).
 function languageAttribute(view: EditorView, template: TemplateFile): string {
   const { doc } = view.state;
-  const direction = documentDirection(doc, template);
-  return ` lang="${escapeHtml(documentLanguage(doc, template))}" dir="${direction}"`;
+  const direction = getDocumentDirection(doc, template);
+  return ` lang="${escapeHtml(getDocumentLanguage(doc, template))}" dir="${direction}"`;
 }
 
 // A root attribute the snapshot keeps: a data hook that is not the view's or the snapshot's own.
@@ -174,7 +174,7 @@ export function captureDocumentSnapshot(
 ): CapturedSnapshot {
   const { sizes, sections } = sectionSheets(view, options.template);
   const markup = options.markup ?? editorMarkup(view);
-  const properties = Object.entries(templateProperties(options.template))
+  const properties = Object.entries(getTemplateProperties(options.template))
     .map(([name, value]) => `${name}: ${value};`)
     .join(' ');
   const links = (options.stylesheets ?? [])
@@ -212,6 +212,6 @@ export function captureDocumentSnapshot(
  * The document as its pages show it now, as a standalone HTML document: each page printed on its
  * section's sheet size, in the template's properties, styled by the host's stylesheets.
  */
-export function documentSnapshot(view: EditorView, options: SnapshotOptions): string {
+export function createDocumentSnapshot(view: EditorView, options: SnapshotOptions): string {
   return captureDocumentSnapshot(view, options).html(options.resolveImage);
 }

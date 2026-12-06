@@ -3,7 +3,7 @@
 // containers it sits in, with the version's suggestions rejected, or accepted when asked.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { regionKind } from '../model/index.js';
+import { getRegionKind } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { breakOf } from './suggested-breaks.js';
 import {
@@ -56,7 +56,7 @@ export interface VersionBlock extends VersionBlockReading {
 // The regions drawn around the document's content, which no version holds; a footnote area holds
 // the footnotes' entries.
 export const isPageChrome = (node: ProseMirrorNode) => {
-  const kind = regionKind(node);
+  const kind = getRegionKind(node);
   return kind !== null && kind !== 'content' && kind !== 'footnotes';
 };
 

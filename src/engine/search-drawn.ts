@@ -10,7 +10,7 @@ import type { Transaction } from 'prosemirror-state';
 import { type Decoration, DecorationSet } from 'prosemirror-view';
 import {
   type DocumentRange,
-  matchAt,
+  getMatchAt,
   matchesBetween,
   type MatchList,
   touching,
@@ -45,8 +45,8 @@ export function drawnOf(value: Marking): DocumentRange | null {
     0,
     Math.min(current - MARKED_ALL_LIMIT / 2, list.length - MARKED_ALL_LIMIT),
   );
-  const first = matchAt(list, start);
-  const last = matchAt(list, start + MARKED_ALL_LIMIT - 1);
+  const first = getMatchAt(list, start);
+  const last = getMatchAt(list, start + MARKED_ALL_LIMIT - 1);
   return first && last ? { from: first.from, to: last.to } : null;
 }
 
@@ -72,7 +72,7 @@ export function markMatches(doc: ProseMirrorNode, value: Marking, mark: MarkMatc
   const marks = matchesBetween(value.list, start, end).map((match, index) =>
     mark(match, start + index === value.current),
   );
-  const current = matchAt(value.list, value.current);
+  const current = getMatchAt(value.list, value.current);
   if (current && (value.current < start || value.current >= end)) marks.push(mark(current, true));
   return DecorationSet.create(doc, marks);
 }

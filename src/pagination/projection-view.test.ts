@@ -22,17 +22,17 @@ import {
 import { createContents } from '../engine/contents.js';
 import { footnoteNumbersKey } from '../engine/footnote-numbers.js';
 import { createMathViews } from '../engine/math-views.js';
-import { BASE_TEMPLATE, joinDocumentPages, sameStructure } from '../model/index.js';
-import { canonicalView } from './canonical-view.js';
-import { layoutNow } from './layout-latency.js';
-import { isPaginationTransaction, layoutStats, pageMetrics } from './layout-marks.js';
+import { BASE_TEMPLATE, hasSameStructure, joinDocumentPages } from '../model/index.js';
+import { createCanonicalView } from './canonical-view.js';
+import { requestLayoutNow } from './layout-latency.js';
+import { getLayoutStats, getPageMetrics, isPaginationTransaction } from './layout-marks.js';
 import type { LayoutState } from './layout-readiness.js';
 import { MATH_WAIT_TIMEOUT } from './math-wait.js';
-import { pageMap } from './page-map.js';
+import { getPageMap } from './page-map.js';
 
 // Whether the projection's pages join into the canonical document.
 const inSync = ({ view, state }: { view: { state: EditorState }; state: EditorState }) =>
-  sameStructure(joinDocumentPages(view.state.doc).doc, state.doc);
+  hasSameStructure(joinDocumentPages(view.state.doc).doc, state.doc);
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -66,7 +66,7 @@ describe('projection view', () => {
     const { projection, drain } = mount();
     expect(views()).toBe(1);
     const at = positionOf(projection.view.state.doc, 'Alpha');
-    projection.view.dispatch(layoutNow(projection.view.state.tr.insertText('New ', at)));
+    projection.view.dispatch(requestLayoutNow(projection.view.state.tr.insertText('New ', at)));
     drain();
     expect(views()).toBe(1);
     expect(inSync(projection)).toBe(true);
@@ -101,7 +101,7 @@ describe('projection view', () => {
     });
     const { view } = projection;
     const at = positionOf(view.state.doc, 'Gamma');
-    view.dispatch(layoutNow(view.state.tr.insertText('New ', at)));
+    view.dispatch(requestLayoutNow(view.state.tr.insertText('New ', at)));
     expect(sent).toHaveLength(1);
     expect(textOf(projection.state.doc)).toContain('New Gamma three');
     expect(textOf(view.state.doc)).toContain('New Gamma three');
@@ -115,17 +115,17 @@ describe('projection view', () => {
     const { projection, drain } = mount();
     const { view } = projection;
     const before = projection.state;
-    expect(pageMap(before, view).canonical).toBe(projection.map.canonical);
+    expect(getPageMap(before, view).canonical).toBe(projection.map.canonical);
     view.dispatch(view.state.tr.insertText('New ', positionOf(view.state.doc, 'Epsilon')));
-    const typed = pageMap(projection.state, projection.view);
+    const typed = getPageMap(projection.state, projection.view);
     expect(typed.projection).toBe(view.state.doc);
     expect(typed.canonical).toBe(projection.map.canonical);
     expect(typed.pageAt(positionOf(projection.state.doc, 'New Epsilon'))?.number).toBe(3);
-    expect(pageMap(before, view).projection).not.toBe(view.state.doc);
+    expect(getPageMap(before, view).projection).not.toBe(view.state.doc);
     drain();
-    expect(pageMap(projection.state, projection.view).canonical).toBe(projection.map.canonical);
+    expect(getPageMap(projection.state, projection.view).canonical).toBe(projection.map.canonical);
     expect(
-      pageMap(projection.state, projection.view).pageAt(positionOf(projection.state.doc, 'Beta'))
+      getPageMap(projection.state, projection.view).pageAt(positionOf(projection.state.doc, 'Beta'))
         ?.number,
     ).toBe(1);
   });
@@ -146,7 +146,7 @@ describe('projection view', () => {
 
     const reading = (projection: typeof wide) => {
       const view = projection.canonicalView(projection.view);
-      const map = pageMap(state, view);
+      const map = getPageMap(state, view);
       return {
         pages: map.pages().length,
         current: map.pageAt(positionOf(state.doc, 'Epsilon'))?.number,
@@ -158,7 +158,7 @@ describe('projection view', () => {
     expect(reading(wide)).toEqual({ pages: 1, current: 1, target: 1, reference: '1' });
     expect(reading(narrow)).toEqual({ pages: 4, current: 4, target: 4, reference: '4' });
     narrow.destroy();
-    expect(pageMap(state, narrow.view).pages()).toHaveLength(1);
+    expect(getPageMap(state, narrow.view).pages()).toHaveLength(1);
     expect(reading(wide)).toEqual({ pages: 1, current: 1, target: 1, reference: '1' });
     wide.destroy();
   });
@@ -491,7 +491,7 @@ describe('projection view', () => {
   it("DOCE-PAGINATION-7.14 gives the chrome the pages' view as a view of the canonical state", () => {
     const sent: Transaction[] = [];
     const { projection } = mount();
-    const canonical = canonicalView(projection.view, {
+    const canonical = createCanonicalView(projection.view, {
       canonical: () => projection.state,
       map: () => projection.map,
       dispatch: (tr) => sent.push(tr),
@@ -633,8 +633,8 @@ describe('projection view', () => {
     const [first] = laid;
     if (!first) throw new Error('no layout');
     expect(isPaginationTransaction(first)).toBe(true);
-    expect(layoutStats(first)).toMatchObject({ layouts: 1, pagesRebuilt: 3 });
-    expect(pageMetrics(projection.view.state)).toHaveLength(3);
+    expect(getLayoutStats(first)).toMatchObject({ layouts: 1, pagesRebuilt: 3 });
+    expect(getPageMetrics(projection.view.state)).toHaveLength(3);
     projection.refresh({ remeasure: true });
     expect(projection.layoutState()).toBe('pending');
     drain();
@@ -647,7 +647,7 @@ describe('projection view', () => {
     const { projection, drain } = mount();
     drain();
     expect(projection.layoutState()).toBe('settled');
-    expect(pageMap(projection.state, projection.view).pages()).toHaveLength(3);
+    expect(getPageMap(projection.state, projection.view).pages()).toHaveLength(3);
     expect(projection.stats()).toMatchObject({ layouts: 1 });
   });
 });
@@ -668,7 +668,7 @@ describe('projection layouts', () => {
       documentSchema.node('math_inline', null, [documentSchema.text(String(index))]),
     );
     const at = positionOf(projection.state.doc, 'Alpha');
-    edit(projection, (state) => layoutNow(state.tr.insert(at, math)));
+    edit(projection, (state) => requestLayoutNow(state.tr.insert(at, math)));
     await vi.waitFor(() => {
       drain();
       expect(projection.stats().layouts).toBe(layouts + 1);
@@ -684,7 +684,7 @@ describe('projection layouts', () => {
     const { layouts } = projection.stats();
     const math = documentSchema.node('math_inline', null, [documentSchema.text('x')]);
     const at = positionOf(projection.state.doc, 'Alpha');
-    edit(projection, (state) => layoutNow(state.tr.insert(at, math)));
+    edit(projection, (state) => requestLayoutNow(state.tr.insert(at, math)));
     drain();
     // The pages wait for the math to be typeset before laying it out.
     expect(projection.stats().layouts).toBe(layouts);
@@ -719,7 +719,7 @@ describe('projection layouts', () => {
       expect(projection.pagesLayout()?.provisional).toBe(true);
 
       edit(projection, (state) =>
-        layoutNow(state.tr.insertText('New math ', positionOf(state.doc, 'Alpha'))),
+        requestLayoutNow(state.tr.insertText('New math ', positionOf(state.doc, 'Alpha'))),
       );
       drain();
       expect(projection.layoutState()).toBe('settled');
@@ -753,7 +753,7 @@ describe('projection layouts', () => {
     const added = ['Zeta six', 'Eta seven'].map((text) =>
       documentSchema.node('paragraph', null, [documentSchema.text(text)]),
     );
-    edit(projection, (state) => layoutNow(state.tr.insert(end, added)));
+    edit(projection, (state) => requestLayoutNow(state.tr.insert(end, added)));
     drain();
     expect(pageCount(projection.view.state.doc)).toBeGreaterThan(pages);
     expect(projection.stats().layouts).toBe(layouts + 1);
@@ -772,7 +772,7 @@ describe('projection layouts', () => {
       overflowPages: 0,
     });
     edit(projection, (state) =>
-      layoutNow(state.tr.insertText('First ', positionOf(state.doc, 'Alpha'))),
+      requestLayoutNow(state.tr.insertText('First ', positionOf(state.doc, 'Alpha'))),
     );
     drain();
     expect(projection.stats()).toMatchObject({
@@ -792,7 +792,7 @@ describe('projection layouts', () => {
     drain();
     let composing = true;
     Object.defineProperty(projection.view, 'composing', { get: () => composing });
-    edit(projection, (state) => layoutNow(state.tr.split(positionOf(state.doc, 'one'))));
+    edit(projection, (state) => requestLayoutNow(state.tr.split(positionOf(state.doc, 'one'))));
     for (let frame = 0; frame < 5; frame += 1) next();
     expect(projection.stats().layouts).toBe(1);
     expect(scheduled()).toBe(0);
@@ -811,7 +811,9 @@ describe('projection layouts', () => {
     edit(projection, (state) => state.tr.split(positionOf(state.doc, 'one')));
     drain();
     expect(projection.stats().layouts).toBe(2);
-    edit(projection, (state) => layoutNow(state.tr.insertText('x', positionOf(state.doc, 'Beta'))));
+    edit(projection, (state) =>
+      requestLayoutNow(state.tr.insertText('x', positionOf(state.doc, 'Beta'))),
+    );
     drain();
     expect(projection.stats().layouts).toBe(3);
   });
@@ -881,7 +883,7 @@ describe('projection layouts', () => {
     expect(projection.stats()).toMatchObject({ layouts: 1, blocksMeasured: 2, overflowPages: 1 });
     expect(projection.layoutState()).toBe('settled');
     edit(projection, (state) =>
-      layoutNow(state.tr.insertText('First ', positionOf(state.doc, 'One'))),
+      requestLayoutNow(state.tr.insertText('First ', positionOf(state.doc, 'One'))),
     );
     drain();
     expect(projection.stats()).toMatchObject({ layouts: 2, overflowPages: 2 });
@@ -898,12 +900,12 @@ describe('projection layouts', () => {
     drain();
     const read = vi.spyOn(view, 'coordsAtPos');
     // A paragraph more at the end lays out a page after the caret's.
-    edit(projection, (state) => layoutNow(state.tr.split(positionOf(state.doc, 'five'))));
+    edit(projection, (state) => requestLayoutNow(state.tr.split(positionOf(state.doc, 'five'))));
     drain();
     expect(projection.stats().layouts).toBe(2);
     expect(read).not.toHaveBeenCalled();
     // A paragraph more before the caret moves it.
-    edit(projection, (state) => layoutNow(state.tr.split(positionOf(state.doc, 'one'))));
+    edit(projection, (state) => requestLayoutNow(state.tr.split(positionOf(state.doc, 'one'))));
     drain();
     expect(projection.stats().layouts).toBe(3);
     expect(read).toHaveBeenCalled();
@@ -918,7 +920,7 @@ describe('projection layouts', () => {
     read.mockClear();
     drain();
     edit(projection, (state) =>
-      layoutNow(state.tr.insertText('First ', positionOf(state.doc, 'One'))),
+      requestLayoutNow(state.tr.insertText('First ', positionOf(state.doc, 'One'))),
     );
     drain();
     expect(projection.stats()).toMatchObject({ layouts: 2, overflowPages: 0 });
@@ -1226,7 +1228,7 @@ describe('projection layouts', () => {
     expect(projection.layoutState()).toBe('failed');
     const { layouts } = projection.stats();
     edit(projection, (state) =>
-      layoutNow(state.tr.insertText('First ', positionOf(state.doc, 'One'))),
+      requestLayoutNow(state.tr.insertText('First ', positionOf(state.doc, 'One'))),
     );
     drain();
     expect(projection.stats().layouts).toBe(layouts + 1);

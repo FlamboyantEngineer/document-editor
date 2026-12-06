@@ -31,9 +31,9 @@ import { createContents, createDocumentEditing } from '../../src/engine/index.js
 import { type AssetAdapter, createMemoryHost, type TemplateSummary } from '../../src/host/index.js';
 import {
   createDocumentSchema,
+  createTemplatePreview,
   readDocumentFile,
   type TemplateFile,
-  templatePreviewDocument,
 } from '../../src/model/index.js';
 import { isString } from '../../src/utils/value-guards.js';
 import { markReadyWhenSettled } from './lab-ready.js';
@@ -119,7 +119,7 @@ async function readFolders() {
 function hostPreviewState(read: () => TemplateFile) {
   const schema = createDocumentSchema();
   return EditorState.create({
-    doc: withElementIds(readDocumentFile(templatePreviewDocument(read()), schema).doc),
+    doc: withElementIds(readDocumentFile(createTemplatePreview(read()), schema).doc),
     plugins: [
       createContents({ template: read }),
       ...createDocumentEditing(schema, { template: read, author: () => 'lab' }),

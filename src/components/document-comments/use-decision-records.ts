@@ -5,9 +5,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
+  getSuggestionDecision,
   isLocalEdit,
   isUndoOrRedo,
-  suggestionDecisionOf,
   type SuggestionDecisionReport,
 } from '../../engine/index.js';
 import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
@@ -120,7 +120,7 @@ export function useDecisionRecords(
     return source?.subscribe((tr) => {
       // Another writer's decision is recorded by that writer's editor.
       if (!isLocalEdit(tr)) return;
-      const report = suggestionDecisionOf(tr);
+      const report = getSuggestionDecision(tr);
       if (report) recordDecision(latest.current, report);
       else if (isUndoOrRedo(tr))
         followUndo(latest.current, { before: tr.before, after: tr.doc }, taken);

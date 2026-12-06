@@ -12,7 +12,7 @@ export const SIGNATURE_DRAWING = { width: 120, height: 48 } as const;
 export const SIGNATURE_RULE = 1;
 
 /** A signature's box: on its line's baseline at its bottom, the rule to sign on included. */
-export function signatureSize({ node, text }: SizeInput): RuleSize {
+export function measureSignature({ node, text }: SizeInput): RuleSize {
   const name = String(node.attrs.displayName ?? '');
   // One line of the name, or of a letter for a signature with none, at any width it fits in.
   const line = text.lines(name || 'x', { width: 1e6 }).height;

@@ -5,15 +5,15 @@ import type { ReactNode } from 'react';
 import { commentDraft, type QuotedObject } from '../../engine/comment-draft.js';
 import {
   clearCommentDraft,
-  commentAnchors,
   commitCommentDraft,
   decideWithPolicy,
   describeDraftTarget,
-  draftQuote,
+  formatDraftQuote,
+  getCommentAnchors,
+  getSelectionRanges,
+  getSuggestionPermissions,
   linkSuggestionThread,
-  selectionRanges,
   setCommentState,
-  suggestionPermissions,
   type SuggestionPolicy,
 } from '../../engine/index.js';
 import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
@@ -76,7 +76,7 @@ export function pendingItem(
     to: draft.to,
     kind: 'pending',
     id: draft.id,
-    quote: draftQuote(state.doc, draft, quoteObject),
+    quote: formatDraftQuote(state.doc, draft, quoteObject),
   };
 }
 
@@ -90,7 +90,7 @@ export function findCommentItems(
   quoteObject?: (object: QuotedObject) => string,
 ): CommentItem[] {
   const items: CommentItem[] = [];
-  for (const anchor of commentAnchors(state)) {
+  for (const anchor of getCommentAnchors(state)) {
     const thread = threads.get(anchor.thread);
     if (!thread) continue;
     const key = `comment:${anchor.thread}`;
@@ -139,7 +139,7 @@ export function keepCommentItems(
   const items = found.filter((item) => isItemShown(item, options));
   const { from, to } = state.selection;
   // Comments may overlap, even on exactly the same text; a thread being started holds the caret.
-  if (options.canComment && selectionRanges(state).length > 0) {
+  if (options.canComment && getSelectionRanges(state).length > 0) {
     items.push({ key: 'draft', target: { kind: 'selection' }, from, to, kind: 'draft' });
   }
   return items.sort((a, b) => a.from - b.from);
@@ -156,7 +156,7 @@ function listCommentItems(state: EditorState, options: CommentItemsOptions): Com
 
 /**
  * The card the caret is in: the innermost thread or suggestion around it, as the anchor drawn
- * active is (`activeCommentThread`); else the offer to comment on a selection.
+ * active is (`getActiveCommentThread`); else the offer to comment on a selection.
  */
 export function caretKey(items: readonly CommentItem[], state: EditorState): string | null {
   const { head } = state.selection;
@@ -257,7 +257,7 @@ function renderSuggestion(
       thread={thread}
       isActive={actions.isActive}
       context={context}
-      canDecide={suggestionPermissions(suggestion, actions.policy)}
+      canDecide={getSuggestionPermissions(suggestion, actions.policy)}
       onDecide={decide}
       onReply={reply}
     />

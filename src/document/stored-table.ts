@@ -116,7 +116,7 @@ function storedCell(cell: TableRowCell, rowspan: number): StoredNode {
  * functions give them as they insert it. Throws a `RangeError` for empty tables, invalid spans,
  * or nonrectangular, overlapping or out-of-bounds grids.
  */
-export function tableFromRows(rows: readonly (readonly TableRowCell[])[]): StoredNode {
+export function createStoredTable(rows: readonly (readonly TableRowCell[])[]): StoredNode {
   validateGrid(rows);
   if (!rows.length) throw new RangeError('A table needs at least one cell.');
   // A cell spans exactly the retained rows between its original start and end.

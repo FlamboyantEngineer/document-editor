@@ -68,7 +68,7 @@ function pointAt(doc: ProseMirrorNode, pos: number): PresencePoint | null {
 }
 
 /** The reader's selection by address, to share with others in store mode; null without ids. */
-export function presenceSelection(state: EditorState): PresenceRange | null {
+export function getPresenceSelection(state: EditorState): PresenceRange | null {
   const anchor = pointAt(state.doc, state.selection.anchor);
   const head = pointAt(state.doc, state.selection.head);
   return anchor && head ? { anchor, head } : null;

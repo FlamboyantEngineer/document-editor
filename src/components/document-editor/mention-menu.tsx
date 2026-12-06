@@ -8,7 +8,7 @@ import type { Key } from '@flamboyantengineer/ui-components/core';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useState } from 'react';
-import { replaceTrigger, triggerAt, type TriggerMatch } from '../../engine/index.js';
+import { findTriggerAt, replaceTrigger, type TriggerMatch } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
 import type { MentionsAdapter, MentionTarget } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
@@ -70,7 +70,7 @@ export const isMentionTyped = (context: EditorContext): boolean =>
   context.editable &&
   !context.locked &&
   Boolean(context.state.schema.nodes.mention) &&
-  triggerAt(context.state, AT) !== null;
+  findTriggerAt(context.state, AT) !== null;
 
 /** What the mention menu reads. */
 interface DocumentMentionMenuProps {

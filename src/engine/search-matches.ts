@@ -95,7 +95,7 @@ const runOf = (list: MatchList, index: number) =>
   halving(list.runs.length, (run) => (list.starts[run + 1] ?? Infinity) <= index);
 
 /** The match at an index. */
-export function matchAt(list: MatchList, index: number): SearchMatch | undefined {
+export function getMatchAt(list: MatchList, index: number): SearchMatch | undefined {
   if (index < 0 || index >= list.length) return undefined;
   const at = runOf(list, index);
   const run = list.runs[at];
@@ -107,7 +107,7 @@ export function matchAt(list: MatchList, index: number): SearchMatch | undefined
 export function matchesBetween(list: MatchList, start: number, end: number): SearchMatch[] {
   const between: SearchMatch[] = [];
   for (let index = Math.max(start, 0); index < Math.min(end, list.length); index += 1) {
-    const match = matchAt(list, index);
+    const match = getMatchAt(list, index);
     if (match) between.push(match);
   }
   return between;

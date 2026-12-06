@@ -7,8 +7,8 @@ import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
   formatReference,
+  getReferenceBaseline,
   type ReferenceBaseline,
-  referenceBaselineOf,
   type TemplateFile,
 } from '../model/index.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../model/reference-format.js';
@@ -31,7 +31,7 @@ const bare = (number: string) => number.replace(/^\((.*)\)$/, '$1');
  * after a section sign, an equation's number after `Eq.`, an object's number. A host's own
  * reference type reads its recorded label.
  */
-export function citationLabel({ refType, baseline, includeRevision }: CitationText): string {
+export function formatCitationLabel({ refType, baseline, includeRevision }: CitationText): string {
   if (refType !== EXTERNAL_DOCUMENT_REFERENCE_TYPE) return baseline.defaultLabel;
   const name = [baseline.numbering || baseline.documentId, baseline.title].filter(Boolean);
   const revision = includeRevision && baseline.revisionLabel ? ` ${baseline.revisionLabel}` : '';
@@ -44,13 +44,13 @@ export function citationLabel({ refType, baseline, includeRevision }: CitationTe
 }
 
 /** A citation's text as the template formats its type, or its label without a format. */
-export function citationText(citation: CitationText, template: TemplateFile): string {
+export function formatCitation(citation: CitationText, template: TemplateFile): string {
   const formats = Object.fromEntries(
     Object.entries(template.references?.formats ?? {}).filter(
       (entry): entry is [string, string] => typeof entry[1] === 'string',
     ),
   );
-  return formatReference({ ...citation, formats, fallback: citationLabel(citation) });
+  return formatReference({ ...citation, formats, fallback: formatCitationLabel(citation) });
 }
 
 /**
@@ -106,9 +106,9 @@ export function renderCitations(
   for (const reference of [...references].reverse()) {
     const { attrs } = reference.mark;
     const refType = String(attrs.refType ?? '');
-    const baseline = referenceBaselineOf(reference.mark);
+    const baseline = getReferenceBaseline(reference.mark);
     if (refType.startsWith('internal-') || !baseline) continue;
-    const text = citationText(
+    const text = formatCitation(
       { refType, baseline, includeRevision: attrs.includeRevision === true },
       template,
     );

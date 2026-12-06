@@ -9,11 +9,11 @@ export { readRoomComments, type RoomCommentsOptions, writeRoomComments } from '.
 export { createRoomCommentStore, type RoomCommentStoreOptions } from './comment-store.js';
 export {
   type ConnectionGate,
-  connectionGate,
   type ConnectionGateOptions,
   type ConnectionPhase,
-  connectionPhase,
+  createConnectionGate,
   gateCapabilities,
+  getConnectionPhase,
 } from './connection.js';
 export {
   documentToYjs,
@@ -35,19 +35,19 @@ export {
   type RoomDraftsOptions,
 } from './offline.js';
 export {
-  openRoomChangeGuard,
+  createRoomChangeGuard,
   type RoomChangeGuard,
   type RoomChangeGuardOptions,
   type RoomGuardRequest,
   type RoomPermissions,
 } from './room-change-guard.js';
 export {
+  createRoomChangeWatch,
   type RoomChange,
   type RoomChangeActor,
   type RoomChangeOptions,
   type RoomChangePermission,
   type RoomChangeWatch,
-  watchRoomChanges,
 } from './room-changes.js';
 export { createRoomScope, type RoomScope } from './room-scope.js';
 export {

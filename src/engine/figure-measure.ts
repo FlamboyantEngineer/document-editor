@@ -13,7 +13,7 @@ const side = <V>(value: V): number | null =>
  * The whole-pixel size the figure at `pos` is laid out at: the engine's image box, or, where the
  * pages are not laid out by the engine, its stored size; null without either.
  */
-export function laidOutFigureSize(
+export function measureFigureSize(
   view: EditorView,
   pos: number,
 ): { width: number; height: number } | null {

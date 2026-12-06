@@ -13,12 +13,12 @@ import {
   type DocumentFile,
   FRAGMENT_RULES,
   type FragmentRules,
+  hasSameStructure,
   joinDocumentPages,
   LAYOUT_RULES,
   type LayoutRules,
   readDocumentFile,
   type RuleSize,
-  sameStructure,
   type SizeInput,
   type StoredNode,
 } from '../../src/model/index.js';
@@ -213,7 +213,7 @@ function sameContent(left: Node, right: Node): boolean {
   const others = contents(right);
   return contents(left).every((content, index) => {
     const other = others[index];
-    return Boolean(other && sameStructure(content, other));
+    return Boolean(other && hasSameStructure(content, other));
   });
 }
 

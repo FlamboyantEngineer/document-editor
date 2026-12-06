@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findNode, parseMarkup, roundTrip } from '../../../test/document-markup.js';
-import { mentionPresentation } from '../index.js';
+import { getMentionPresentation } from '../index.js';
 
 const VECTOR = {
   viewBox: { width: 100, height: 40 },
@@ -9,7 +9,7 @@ const VECTOR = {
 
 describe('inline atom nodes', () => {
   it('DOCE-SCHEMA-3.7 renders a mention with its label, or its id when it has none', () => {
-    expect(mentionPresentation({ id: ' u1 ', label: '' }, { mentionClass: 'm' })).toEqual({
+    expect(getMentionPresentation({ id: ' u1 ', label: '' }, { mentionClass: 'm' })).toEqual({
       text: '@u1',
       attributes: {
         class: 'm',

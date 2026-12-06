@@ -34,18 +34,20 @@ import { currentScriptOutputs, findStaleScripts } from './script-staleness.js';
 import {
   afterRun,
   EMPTY_SCRIPTS_STATE,
+  getScriptsState,
   isScriptsMeta,
   scriptDecorations,
   scriptsKey,
   type ScriptsMeta,
   type ScriptsState,
-  scriptsState,
 } from './script-state.js';
 import { suggestionsKey } from './suggestions.js';
-import { newBlockRange } from './tables.js';
+import { findNewBlockRange } from './tables.js';
 
 /** The script block selected or holding the selection, or null. */
-export function scriptBlockAt(state: EditorState): { node: ProseMirrorNode; pos: number } | null {
+export function findScriptBlockAt(
+  state: EditorState,
+): { node: ProseMirrorNode; pos: number } | null {
   const { selection } = state;
   if (selection instanceof NodeSelection && selection.node.type.name === 'script_block') {
     return { node: selection.node, pos: selection.from };
@@ -63,7 +65,7 @@ export function scriptBlockAt(state: EditorState): { node: ProseMirrorNode; pos:
 export function insertScriptBlock(script: string): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes.script_block;
-    const range = newBlockRange(state);
+    const range = findNewBlockRange(state);
     if (!type || !range) return false;
     if (dispatch) {
       const tr = state.tr.replaceWith(range.from, range.to, type.create({ script }));
@@ -77,7 +79,7 @@ export function insertScriptBlock(script: string): Command {
 /** Sets the script of the script block at the selection. */
 export function setScriptSource(script: string): Command {
   return (state, dispatch) => {
-    const found = scriptBlockAt(state);
+    const found = findScriptBlockAt(state);
     if (!found || found.node.attrs.script === script) return false;
     dispatch?.(state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, script }));
     return true;
@@ -182,7 +184,7 @@ async function produce(
 // Whether the run's answers may still go in: the view is editable and shows the document the run
 // started on. Each run has a distinct set even when its block ids match another document's.
 const mayPutIn = (view: EditorView, run: ReadonlySet<string>) =>
-  !view.isDestroyed && view.editable && scriptsState(view.state).running === run;
+  !view.isDestroyed && view.editable && getScriptsState(view.state).running === run;
 
 // Verify the run and publish its outputs in the same turn as the final document check.
 async function publishRun(
@@ -216,7 +218,7 @@ async function publishRun(
     if (runner.inputsKey && view.state.doc !== doc) continue;
     for (const [id, message] of checkFailures) failed.set(id, message);
     const tr = outputTransaction(view.state, kept, now().toISOString());
-    if (tr.docChanged || scriptsState(view.state).stale.size) view.dispatch(tr);
+    if (tr.docChanged || getScriptsState(view.state).stale.size) view.dispatch(tr);
     return;
   }
 }
@@ -236,7 +238,7 @@ export async function runScripts(
   options: ScriptRunOptions = {},
 ): Promise<string[]> {
   const { ids, signal, now = () => new Date() } = options;
-  if (scriptsState(view.state).running.size > 0) throw busyError();
+  if (getScriptsState(view.state).running.size > 0) throw busyError();
   const wanted = listScriptBlocks(view.state.doc).filter((block) => !ids || ids.includes(block.id));
   const run = new Set(wanted.map((block) => block.id));
   const outputs = new Map<string, ScriptOutput>();

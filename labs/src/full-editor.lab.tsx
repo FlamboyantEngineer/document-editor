@@ -13,10 +13,10 @@ import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  createInlineCompletionItem,
   DocumentEditor,
   type DocumentEditorHandle,
   type DocumentMarkup,
-  inlineCompletionItem,
   type ZoomFit,
 } from '../../src/components/index.js';
 import { withElementIds } from '../../src/document/index.js';
@@ -385,7 +385,7 @@ function initialState(): EditorState {
 // The host's toolbar with its note dialog, scrolling when the window is narrow.
 const TOOLBAR = {
   ...HOST_TOOLBAR,
-  items: [...(HOST_TOOLBAR.items ?? []), NOTE_ITEM, inlineCompletionItem()],
+  items: [...(HOST_TOOLBAR.items ?? []), NOTE_ITEM, createInlineCompletionItem()],
   optional: ['link', 'checklist'] as const,
   overflow: 'scroll' as const,
 };

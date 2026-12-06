@@ -15,11 +15,11 @@ import type { PlacedMath } from '../layout-engine/math-atoms.js';
 import {
   createDocumentSchema,
   findTemplateSection,
+  getTemplatePageMetrics,
+  getTemplateProperties,
+  hasNumberingRestart,
   joinDocumentPages,
-  sectionRestartsNumbering,
   type TemplateFile,
-  templatePageMetrics,
-  templateProperties,
 } from '../model/index.js';
 import { resolveServedTemplate } from '../pagination/served-template.js';
 import { isString } from '../utils/value-guards.js';
@@ -69,9 +69,9 @@ function sectionHooks(element: PrintElement, node: ProseMirrorNode, template: Te
   const name = stringOrNull(node.attrs.sectionName);
   const section = name ? findTemplateSection(template, name) : null;
   if (!section) return;
-  const properties = Object.entries(templateProperties(template, { section }));
+  const properties = Object.entries(getTemplateProperties(template, { section }));
   element.attrs.set('style', properties.map(([key, value]) => `${key}: ${value}`).join('; '));
-  if (sectionRestartsNumbering(section)) element.attrs.set('data-numbering', 'restart');
+  if (hasNumberingRestart(section)) element.attrs.set('data-numbering', 'restart');
 }
 
 // A forced block's hooks: how many lines it is drawn on, its direction, and a numbered heading's
@@ -228,12 +228,12 @@ export const VIEW_CLASSES = `ProseMirror ui-rich-text-engine-content ${CONTENT_C
 // last, as a snapshot of the pages prints them.
 function pageSheetRules(doc: ProseMirrorNode, template: TemplateFile): string {
   const sizes: string[] = [];
-  const { width, height } = templatePageMetrics(template);
+  const { width, height } = getTemplatePageMetrics(template);
   const rules = [`@page { size: ${String(width)}px ${String(height)}px; margin: 0; }`];
   doc.forEach((node, _offset, index) => {
     if (node.type.name !== 'page_section') return;
     const scope = findTemplateSection(template, stringOrNull(node.attrs.sectionName));
-    const { width, height } = templatePageMetrics(template, scope);
+    const { width, height } = getTemplatePageMetrics(template, scope);
     const size = `${String(width)}px ${String(height)}px`;
     if (!sizes.includes(size)) {
       rules.push(`@page de-sheet-${String(sizes.length)} { size: ${size}; margin: 0; }`);

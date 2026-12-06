@@ -4,7 +4,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { LAYOUT_VARIABLES, storedValues } from '../model/document-values.js';
-import { type DocumentValues, type RegionKind, regionKind } from '../model/index.js';
+import { type DocumentValues, getRegionKind, type RegionKind } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { isEditRangeLocked } from './edit-lock.js';
 import { isHostContentAt } from './host-content.js';
@@ -139,7 +139,7 @@ export function findMatches(doc: ProseMirrorNode, { query, options }: Query): Se
   const values = storedValues(doc);
   const matches: SearchMatch[] = [];
   doc.descendants((node, pos) => {
-    if (skipped.has(regionKind(node))) return false;
+    if (skipped.has(getRegionKind(node))) return false;
     if (!node.isTextblock) return true;
     appendBlockMatches(matches, { node, pos, regexp, values });
     return false;
@@ -166,7 +166,7 @@ export function findMatchesInBlocks(
     const $pos = doc.resolve(pos);
     let shown = Boolean(node?.isTextblock);
     for (let depth = $pos.depth; shown && depth > 0; depth -= 1) {
-      if (skipped.has(regionKind($pos.node(depth)))) shown = false;
+      if (skipped.has(getRegionKind($pos.node(depth)))) shown = false;
     }
     if (node && shown) appendBlockMatches(matches, { node, pos, regexp, values });
   }
@@ -197,7 +197,7 @@ export function isMatchReplaceable(
  * The query a selection seeds a search with: the text it selects in one text block, inline nodes
  * read as the text they show; null for an empty selection, one across blocks or a long passage.
  */
-export function searchSeed(state: EditorState): string | null {
+export function getSearchSeed(state: EditorState): string | null {
   const { $from, $to, empty } = state.selection;
   if (empty || !$from.sameParent($to) || !$from.parent.isTextblock) return null;
   const values = storedValues(state.doc);

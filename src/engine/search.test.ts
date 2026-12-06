@@ -22,6 +22,7 @@ import { createDocumentEditing } from './document-editing.js';
 import { createEditLock } from './edit-lock.js';
 import {
   createSearch,
+  getSearchSeed,
   leaveSearch,
   replaceAllMatches,
   replaceMatch,
@@ -30,13 +31,12 @@ import {
   SEARCH_RESULT_ATTR,
   searchKey,
   searchPaneKey,
-  searchSeed,
   searchState,
   selectNextMatch,
   selectPreviousMatch,
   setSearch,
 } from './search.js';
-import { searchResults } from './search-results.js';
+import { listSearchResults } from './search-results.js';
 import { findMatches, searchedText } from './search-text.js';
 import { suggestTransaction } from './suggestions.js';
 
@@ -212,7 +212,7 @@ describe('search', () => {
     let state = EditorState.create({ doc, plugins: [createSearch()] });
     state = run(state, setSearch('xneedle'));
     expect(searchState(state)?.matches).toEqual([{ from: size, to: size + 7 }]);
-    expect(searchResults(state)[0]).toMatchObject({ start: size - 1, end: size + 6 });
+    expect(listSearchResults(state)[0]).toMatchObject({ start: size - 1, end: size + 6 });
   });
 
   it('DOCE-SEARCH-1.1 finds every occurrence in a densely matching paragraph', () => {
@@ -236,7 +236,7 @@ describe('search', () => {
     const state = run(stateOf('a'.repeat(size), 'a'), setSearch('a'));
     const block = state.doc.resolve(firstTextAt(state)).parent;
     const children = vi.spyOn(Node.prototype, 'forEach');
-    const results = searchResults(state);
+    const results = listSearchResults(state);
     expect(children.mock.contexts.filter((node) => node === block)).toHaveLength(1);
     expect(results[size - 1]).toMatchObject({ start: size - 1, end: size });
     expect(results[size]).toMatchObject({ source: 'a', start: 0, end: 1 });
@@ -387,7 +387,7 @@ describe('search', () => {
       plugins: [...state.plugins, createEditLock({ isLocked: (_doc, pos) => pos === first + 1 })],
     });
     const found = run(locked, setSearch('cat'));
-    expect(searchResults(found).map(({ replaceable }) => replaceable)).toEqual([false, true]);
+    expect(listSearchResults(found).map(({ replaceable }) => replaceable)).toEqual([false, true]);
     expect(replaceMatch('dog')(found)).toBe(false);
     const replaced = run(found, replaceAllMatches('dog'));
     expect(textOf(replaced)).toBe('cat dog');
@@ -406,10 +406,10 @@ describe('search', () => {
       ],
     });
     const found = run(locked, setSearch('cat'));
-    expect(searchResults(found).map(({ replaceable }) => replaceable)).toEqual([true, true]);
+    expect(listSearchResults(found).map(({ replaceable }) => replaceable)).toEqual([true, true]);
     const replaced = run(found, replaceAllMatches('dog'));
     expect(textOf(replaced)).toBe('cat dog');
-    expect(searchResults(replaced).map(({ replaceable }) => replaceable)).toEqual([false]);
+    expect(listSearchResults(replaced).map(({ replaceable }) => replaceable)).toEqual([false]);
   });
 
   it('DOCE-SEARCH-1.4 leaves a match in an embed found and replaces the others', () => {
@@ -435,7 +435,11 @@ describe('search', () => {
       plugins: [...createDocumentEditing(documentSchema), createSearch()],
     });
     state = run(state, setSearch('pump'));
-    expect(searchResults(state).map((result) => result.replaceable)).toEqual([true, false, true]);
+    expect(listSearchResults(state).map((result) => result.replaceable)).toEqual([
+      true,
+      false,
+      true,
+    ]);
     // Applied as a view does, so the embed's own lock would drop a change reaching into it whole.
     expect(
       replaceAllMatches('motor')(state, (tr) => (state = state.applyTransaction(tr).state)),
@@ -463,7 +467,7 @@ describe('search', () => {
     ).doc;
     let state = EditorState.create({ doc, plugins: [createSearch()] });
     state = run(state, setSearch('log'));
-    expect(searchResults(state, { template: BASE_TEMPLATE })).toEqual([
+    expect(listSearchResults(state, { template: BASE_TEMPLATE })).toEqual([
       {
         index: 0,
         source: 'A log before any heading.',
@@ -543,7 +547,7 @@ describe('search scopes, inline nodes and seeding', () => {
     state = run(state, setSearch('25'));
     const matches = searchState(state)?.matches ?? [];
     expect(matches).toHaveLength(1);
-    const result = searchResults(state)[0];
+    const result = listSearchResults(state)[0];
     expect(result?.source.slice(result.start, result.end)).toBe('Unit 25');
     expect(result?.replaceable).toBe(false);
     const [match] = matches;
@@ -551,10 +555,10 @@ describe('search scopes, inline nodes and seeding', () => {
     state = state.apply(
       state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)),
     );
-    expect(searchSeed(state)).toBe('Unit 25');
+    expect(getSearchSeed(state)).toBe('Unit 25');
     state = state.apply(state.tr.setDocAttribute('values', { model: '' }));
     expect(searchState(state)?.matches).toHaveLength(0);
-    expect(searchSeed(state)).toBe('￼');
+    expect(getSearchSeed(state)).toBe('￼');
     expect(searchState(run(state, setSearch('Pump 7')))?.matches).toHaveLength(0);
   });
 
@@ -633,8 +637,8 @@ describe('search scopes, inline nodes and seeding', () => {
     expect(replaceMatch('Bo')(state)).toBe(false);
     state = run(state, setSearch('pump'));
     expect(searchState(state)?.matches).toHaveLength(2);
-    expect(searchResults(state).map((result) => result.replaceable)).toEqual([false, true]);
-    expect(searchResults(state)[0]).toMatchObject({
+    expect(listSearchResults(state).map((result) => result.replaceable)).toEqual([false, true]);
+    expect(listSearchResults(state)[0]).toMatchObject({
       source: 'Ask @Ana about Pump 7 and pump care.',
       start: 15,
       end: 21,
@@ -650,14 +654,14 @@ describe('search scopes, inline nodes and seeding', () => {
     const start = firstTextAt(state);
     const select = (from: number, to: number) =>
       state.apply(state.tr.setSelection(TextSelection.create(state.doc, start + from, start + to)));
-    expect(searchSeed(state)).toBeNull();
+    expect(getSearchSeed(state)).toBeNull();
     // "Ask " and the mention after it.
-    expect(searchSeed(select(0, 5))).toBe('Ask @Ana');
-    expect(searchSeed(select(1, 3))).toBe('sk');
-    expect(searchSeed(select(0, 40))).toBeNull();
+    expect(getSearchSeed(select(0, 5))).toBe('Ask @Ana');
+    expect(getSearchSeed(select(1, 3))).toBe('sk');
+    expect(getSearchSeed(select(0, 40))).toBeNull();
     const long = stateWith([paragraph('word '.repeat(60))]);
     const from = firstTextAt(long);
     const all = long.apply(long.tr.setSelection(TextSelection.create(long.doc, from, from + 250)));
-    expect(searchSeed(all)).toBeNull();
+    expect(getSearchSeed(all)).toBeNull();
   });
 });

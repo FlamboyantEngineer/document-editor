@@ -11,9 +11,9 @@ import { stringOrNull } from './attr-values.js';
 import {
   authorshipKey,
   createAuthorship,
-  documentAuthors,
   hasUnattributedText,
   isAuthorshipShown,
+  listDocumentAuthors,
   showAuthorship,
 } from './authorship.js';
 
@@ -51,7 +51,7 @@ const doc = () =>
 
 describe('authorship', () => {
   it('DOCE-COLLAB-3.1 tells who wrote what, and marks each writer and generated text while shown', () => {
-    const authors = documentAuthors(doc());
+    const authors = listDocumentAuthors(doc());
     expect(authors.map(({ id, characters }) => [id, characters])).toEqual([
       ['agent', 'by the agent and generated'.length],
       ['ada', 'Written by Ada, '.length],
@@ -83,7 +83,7 @@ const suggested = (author: string) =>
 const byWriter = ([a]: [string, number], [b]: [string, number]) => a.localeCompare(b);
 
 const counted = (node: Node) => ({
-  characters: documentAuthors(node)
+  characters: listDocumentAuthors(node)
     .map(({ id, characters }) => [id, characters] as [string, number])
     .sort(byWriter),
   unknown: hasUnattributedText(node),
@@ -121,12 +121,12 @@ describe('writers kept by block', () => {
       { formatVersion: 1, sections: [{ name: null, content }] },
       documentSchema,
     );
-    expect(documentAuthors(doc).map((author) => author.id)).toEqual(['ada', 'grace']);
+    expect(listDocumentAuthors(doc).map((author) => author.id)).toEqual(['ada', 'grace']);
     const state = EditorState.create({ doc });
     const typed = state.apply(state.tr.insertText('x', 10)).doc;
     const walked = vi.spyOn(Node.prototype, 'forEach');
     const looked = vi.spyOn(WeakMap.prototype, 'get');
-    const authors = documentAuthors(typed);
+    const authors = listDocumentAuthors(typed);
     // Only the typed block is read; of the other blocks, none is looked up.
     expect(walked.mock.contexts.map((node) => expectInstance(node, Node).type.name)).toEqual([
       'paragraph',
@@ -137,7 +137,7 @@ describe('writers kept by block', () => {
     expect(blocks).toHaveLength(2);
     looked.mockRestore();
     walked.mockRestore();
-    expect(total(authors)).toBe(total(documentAuthors(doc)) + 1);
+    expect(total(authors)).toBe(total(listDocumentAuthors(doc)) + 1);
   });
 
   it('DOCE-COLLAB-3.4 counts from the version before as a whole count would, through text and structure edits', () => {

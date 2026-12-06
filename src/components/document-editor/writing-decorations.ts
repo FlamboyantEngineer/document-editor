@@ -8,12 +8,16 @@ import { type EditorState, TextSelection } from 'prosemirror-state';
 import { Mapping, StepMap } from 'prosemirror-transform';
 import { type Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { useMemo } from 'react';
-import { documentCounts, scriptBlockStates } from '../../engine/index.js';
+import { countDocument, listScriptBlockStates } from '../../engine/index.js';
 import { scriptMessage } from '../../engine/script-state.js';
-import { documentRegions, type TemplateFile } from '../../model/index.js';
+import { listDocumentRegions, type TemplateFile } from '../../model/index.js';
 import { diffFragments } from '../../utils/fragment-diff.js';
 import { isString } from '../../utils/value-guards.js';
-import { viewOnlyInline, viewOnlyNode, viewOnlyWidget } from '../../utils/view-only-decorations.js';
+import {
+  createViewOnlyInline,
+  createViewOnlyNode,
+  createViewOnlyWidget,
+} from '../../utils/view-only-decorations.js';
 import { heldSelectionDecorations } from './held-selection.js';
 import { type SectionInsertButtons, sectionInsertDecorations } from './section-insert-buttons.js';
 
@@ -43,7 +47,7 @@ interface WritingDecorationOptions {
 // The message in each script block whose script produced nothing; a failed block's message is the
 // scripts plugin's (DOCE-OBJECTS-4.3).
 const emptyScriptDecorations = (state: EditorState, text: string) =>
-  scriptBlockStates(state)
+  listScriptBlockStates(state)
     .filter((block) => block.status === 'empty')
     .map((block) => scriptMessage(block.pos, { kind: 'empty', text }));
 
@@ -56,7 +60,7 @@ const NBSP_MARK_CLASS = 'de-formatting-nbsp';
 
 // A placeholder's hint at the start of an empty text block, read as a hint and not as text.
 const placeholderAt = (pos: number, { text, kind }: { text: string; kind: string }) =>
-  viewOnlyWidget(
+  createViewOnlyWidget(
     pos + 1,
     (view) => {
       const hint = view.dom.ownerDocument.createElement('span');
@@ -73,12 +77,12 @@ const placeholderAt = (pos: number, { text, kind }: { text: string; kind: string
 // Where the empty document's paragraph starts, where its placeholder shows; null while it holds
 // anything.
 function emptyDocumentParagraph(doc: ProseMirrorNode): number | null {
-  const regions = documentRegions(doc, new Set(['content']));
+  const regions = listDocumentRegions(doc, new Set(['content']));
   const [first] = regions;
   const block = first?.node.firstChild;
   if (!first || !block || regions.some((region) => region.node.childCount !== 1)) return null;
   if (block.type.name !== 'paragraph' || block.content.size > 0) return null;
-  return documentCounts(doc).characters === 0 ? first.pos + 1 : null;
+  return countDocument(doc).characters === 0 ? first.pos + 1 : null;
 }
 
 // The placeholder's hint: in an empty document, else on the empty line holding the caret.
@@ -114,7 +118,7 @@ function insertButtonDecorations(state: EditorState, label: string): Decoration[
   if (!selection.empty || $head.depth === 0) return [];
   if (line.type.name !== 'paragraph' || line.content.size > 0) return [];
   return [
-    viewOnlyWidget(
+    createViewOnlyWidget(
       $head.pos,
       (view, getPos) => {
         const button = view.dom.ownerDocument.createElement('button');
@@ -139,7 +143,7 @@ function caretBlockDecorations(state: EditorState): Decoration[] {
   const { $head } = state.selection;
   if (!$head.parent.isTextblock || $head.depth === 0) return [];
   return [
-    viewOnlyNode({ from: $head.before(), to: $head.after() }, { 'data-caret-block': 'true' }),
+    createViewOnlyNode({ from: $head.before(), to: $head.after() }, { 'data-caret-block': 'true' }),
   ];
 }
 
@@ -157,7 +161,7 @@ function spacesIn(doc: ProseMirrorNode, from: number, to: number) {
       const char = text.charAt(index);
       if (char !== ' ' && char !== ' ') continue;
       const kind = char === ' ' ? SPACE_MARK_CLASS : NBSP_MARK_CLASS;
-      found.push(viewOnlyInline({ from: pos + index, to: pos + index + 1 }, { class: kind }));
+      found.push(createViewOnlyInline({ from: pos + index, to: pos + index + 1 }, { class: kind }));
     }
     return false;
   });

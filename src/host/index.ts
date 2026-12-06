@@ -53,7 +53,7 @@ export type {
   StoredDiagram,
 } from './asset-adapters.js';
 export type { BrowserPrintOptions } from './browser-print.js';
-export { browserPrint } from './browser-print.js';
+export { createBrowserPrintExport } from './browser-print.js';
 export type {
   ConnectionAccess,
   EditingMode,
@@ -110,7 +110,7 @@ export { createMemoryHost } from './memory-host.js';
 export type { MemoryHostControls, MemoryRequest } from './memory-session.js';
 export type { MentionsAdapter, MentionTarget, MentionTextRun } from './mention-adapters.js';
 export type { ExportedFile, PdfExportOptions } from './pdf-export.js';
-export { pdfExport } from './pdf-export.js';
+export { createPdfExport } from './pdf-export.js';
 export type {
   ProoferAdapter,
   ProofingIssue,

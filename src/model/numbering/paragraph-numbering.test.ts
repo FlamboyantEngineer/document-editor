@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseMarkup } from '../../../test/document-markup.js';
 import {
   advanceParagraphCounters,
-  paragraphNumberingIndentationStyle,
-  paragraphNumberWidth,
+  formatParagraphNumberingIndent,
+  formatParagraphNumberWidth,
   parseNumberingStyle,
   resolveParagraphLevelStyle,
 } from '../index.js';
@@ -55,11 +55,11 @@ describe('paragraph numbering', () => {
 
   it('DOCE-NUMBERING-3.4 places the number and text of a numbered paragraph', () => {
     const indentation = 'var(--doc-paragraph-indentation, 0pt)';
-    expect(paragraphNumberingIndentationStyle({ styleConfig: null }, place(1))).toBe(
+    expect(formatParagraphNumberingIndent({ styleConfig: null }, place(1))).toBe(
       `--doc-paragraph-number-indent: calc(${indentation} + 0pt); --doc-paragraph-text-indent: calc(${indentation} + 0pt + 3ch);`,
     );
     expect(
-      paragraphNumberingIndentationStyle(
+      formatParagraphNumberingIndent(
         { styleConfig: null, numberIndent: '4mm' },
         place(3, '1.2.3.'),
       ),
@@ -68,7 +68,7 @@ describe('paragraph numbering', () => {
     );
     // A text position overrides the gutter; the number then starts at its own position.
     expect(
-      paragraphNumberingIndentationStyle(
+      formatParagraphNumberingIndent(
         { styleConfig: null, numberIndent: '4px', textIndent: '2em' },
         place(3),
       ),
@@ -77,7 +77,7 @@ describe('paragraph numbering', () => {
     );
     // A position that is not a length is not written: the style would carry its text.
     expect(
-      paragraphNumberingIndentationStyle(
+      formatParagraphNumberingIndent(
         { styleConfig: null, numberIndent: '4px; position: fixed', textIndent: '2em' },
         place(1),
       ),
@@ -85,10 +85,10 @@ describe('paragraph numbering', () => {
   });
 
   it('DOCE-NUMBERING-3.5 reserves room for a longer label, wider letters taking more', () => {
-    expect(paragraphNumberWidth('1.')).toBe('3ch');
-    expect(paragraphNumberWidth('10.')).toBe('4ch');
-    expect(paragraphNumberWidth('IV.')).toBe('4.8ch');
-    expect(paragraphNumberWidth('MW.')).toBe('5.6ch');
-    expect(paragraphNumberWidth('§ 1.2.1.')).toBe('9.6ch');
+    expect(formatParagraphNumberWidth('1.')).toBe('3ch');
+    expect(formatParagraphNumberWidth('10.')).toBe('4ch');
+    expect(formatParagraphNumberWidth('IV.')).toBe('4.8ch');
+    expect(formatParagraphNumberWidth('MW.')).toBe('5.6ch');
+    expect(formatParagraphNumberWidth('§ 1.2.1.')).toBe('9.6ch');
   });
 });

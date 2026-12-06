@@ -14,7 +14,7 @@ export type ConnectionPhase =
   'connecting' | 'synced' | 'offline' | 'read-only' | 'refused' | 'generation-mismatch';
 
 /** The phase a room connection's state is in (DOCE-COLLAB-5.1). */
-export function connectionPhase(state: RoomState): ConnectionPhase {
+export function getConnectionPhase(state: RoomState): ConnectionPhase {
   if (state.roomGeneration !== null) return 'generation-mismatch';
   if (state.refusal !== null) return 'refused';
   if (state.status === 'disconnected') return 'offline';
@@ -51,7 +51,7 @@ export interface ConnectionGate {
  * read-only connection takes no content changes; a refused connection or another generation locks
  * every surface.
  */
-export function connectionGate(
+export function createConnectionGate(
   phase: ConnectionPhase,
   options: ConnectionGateOptions,
 ): ConnectionGate {

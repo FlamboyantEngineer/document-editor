@@ -14,10 +14,10 @@ import { type ComponentType, type ReactNode, type Ref, useMemo, useRef, useState
 import type { EditingMode, EditorCapabilities, EditorHost } from '../../host/index.js';
 import {
   type FragmentRules,
+  getTemplateProperties,
   type LayoutRules,
   type TemplateFile,
   type TemplatePin,
-  templateProperties,
 } from '../../model/index.js';
 import type { LayoutTrace, PageDebugParts } from '../../pagination/index.js';
 import type { LoadProgress } from '../../session/load-progress.js';
@@ -358,7 +358,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   useUndoKeptNotice(state, props.host?.feedback, labels.undoKeptForOthers);
   const reach = { root, refs, progress, transactions: engine.transactions, drawn: template };
   const { find, scope, exports } = useHostReach(authored, view, reach);
-  const templateStyle = useMemo(() => templateProperties(template), [template]);
+  const templateStyle = useMemo(() => getTemplateProperties(template), [template]);
   const { dialog, open: openDialog, close: closeDialog } = useObjectDialog(editable);
   const context = useShownContext(props, { view, labels, openDialog });
   const pages = usePagesStore(progress.paged);

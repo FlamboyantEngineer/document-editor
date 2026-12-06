@@ -48,7 +48,7 @@ const OBJECT_REPLACEMENT = '￼';
  * A text block's content as a string indexed by content offset: inline nodes that are not text
  * take their size in replacement characters, so they join the word they touch.
  */
-export function contentText(node: ProseMirrorNode): string {
+export function getContentText(node: ProseMirrorNode): string {
   let text = '';
   node.forEach((child) => {
     text += child.isText ? (child.text ?? '') : OBJECT_REPLACEMENT.repeat(child.nodeSize);
@@ -213,7 +213,7 @@ export function splitParagraphWith(minimumTrailingLines: number) {
     const { lines } = measurement;
     const plan = lines
       ? planLineSplit({ ...input, length: block.node.content.size }, lines)
-      : planWordSplit({ ...input, text: contentText(block.node) });
+      : planWordSplit({ ...input, text: getContentText(block.node) });
     const at = plan && breakToTail(block.node, plan);
     return at ? splitBlock({ ...block, measurement }, at, splitTextNode(block.node, at)) : null;
   };

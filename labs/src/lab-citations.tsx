@@ -9,11 +9,11 @@ import {
   type HostDialogProps,
   type ReferenceKind,
 } from '../../src/components/index.js';
-import { insertReference, referenceAt } from '../../src/engine/index.js';
+import { findReferenceAt, insertReference } from '../../src/engine/index.js';
 import type { ExternalReference } from '../../src/host/index.js';
 import {
+  getReferenceBaseline,
   type ReferenceBaseline,
-  referenceBaselineOf,
   type ReferenceTargetBaseline,
   type StoredNode,
 } from '../../src/model/index.js';
@@ -77,8 +77,8 @@ const CATALOGUE = [
 
 // The entry and revision the reference holding the selection cites, when it cites the catalogue.
 function pinnedAt(view: HostDialogProps['view']) {
-  const current = referenceAt(view.state);
-  const baseline = current ? referenceBaselineOf(current.mark) : null;
+  const current = findReferenceAt(view.state);
+  const baseline = current ? getReferenceBaseline(current.mark) : null;
   if (!current || current.mark.attrs.refType !== CATALOGUE_TYPE || !baseline) return null;
   return {
     entry: baseline.documentId,

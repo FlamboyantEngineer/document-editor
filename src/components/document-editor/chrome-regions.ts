@@ -8,7 +8,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect } from 'react';
-import { matchesShortcut, type ShortcutId, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress, type ShortcutId } from '../../engine/index.js';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
 import { isElement } from '../../utils/is-element.js';
 import { focusDocument } from './document-focus.js';
@@ -93,8 +93,8 @@ export function useChromeRegions(root: RefObject<HTMLElement | null>, view: Edit
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || view.isDestroyed) return;
-      const table = shortcutsOf(view.state);
-      const id = REGION_KEYS.find((each) => matchesShortcut(table, each, event));
+      const table = getShortcuts(view.state);
+      const id = REGION_KEYS.find((each) => isShortcutPress(table, each, event));
       if (!id) return;
       const regions = regionsOf(element);
       const [document] = regions;

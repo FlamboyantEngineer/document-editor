@@ -88,7 +88,7 @@ export function findStoredElement(file: DocumentFile, id: string): StoredElement
 }
 
 /** The citations of a stored document in reading order, footnotes' where they are cited. */
-export function storedCitations(file: DocumentFile): StoredCitation[] {
+export function listStoredCitations(file: DocumentFile): StoredCitation[] {
   return storedMarkRuns(file, 'reference').map(({ mark, text, path, parentId }) => {
     const attrs = mark.attrs ?? {};
     return {
@@ -104,7 +104,7 @@ export function storedCitations(file: DocumentFile): StoredCitation[] {
 }
 
 /** The embeds of a stored document in reading order. */
-export function storedEmbeds(file: DocumentFile): StoredEmbed[] {
+export function listStoredEmbeds(file: DocumentFile): StoredEmbed[] {
   const embeds: StoredEmbed[] = [];
   walkStoredFile(file, ({ node, path, parentId }) => {
     if (node.type !== EMBED_NODE) return undefined;
@@ -170,7 +170,7 @@ function coveringThreads(
  * The comment threads a stored document's text is anchored to, in the order they start: one per
  * thread, with every run its comment anchor and the suggestions it discusses mark.
  */
-export function threadAnchors(file: DocumentFile): StoredThreadAnchor[] {
+export function listStoredThreadAnchors(file: DocumentFile): StoredThreadAnchor[] {
   const found = new Map<string, ThreadQuote>();
   walkStoredFile(file, ({ node, path, parentId }) => {
     if (!node.marks?.length) return undefined;

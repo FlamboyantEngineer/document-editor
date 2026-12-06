@@ -101,7 +101,7 @@ const isActor = (value: unknown): value is Actor =>
   isFields(value) && isString(value.id) && isString(value.kind);
 
 /** The actor of a transaction the automation API made, or null. */
-export function automationActor(tr: Transaction): Actor | null {
+export function getAutomationActor(tr: Transaction): Actor | null {
   const actor: unknown = tr.getMeta(automationKey);
   return isActor(actor) ? actor : null;
 }

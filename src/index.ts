@@ -7,8 +7,8 @@ export * from './engine/index.js';
 export * from './pagination/index.js';
 export * from './session/index.js';
 export {
+  createViewOnlyInline,
+  createViewOnlyNode,
+  createViewOnlyWidget,
   VIEW_ONLY_ATTRIBUTE,
-  viewOnlyInline,
-  viewOnlyNode,
-  viewOnlyWidget,
 } from './utils/view-only-decorations.js';

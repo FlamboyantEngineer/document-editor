@@ -10,7 +10,7 @@ import {
   type StoredNode,
   type TemplateFile,
 } from '../model/index.js';
-import { contentsCatalog, contentsGroupsAt, contentsKey, createContents } from './contents.js';
+import { contentsCatalog, contentsKey, createContents, listContentsGroupsAt } from './contents.js';
 import { setContentsGroups } from './contents-commands.js';
 
 const heading = (level: number, text: string): StoredNode => ({
@@ -406,7 +406,7 @@ describe('a list of references', () => {
     view.state.doc.descendants((node, pos) => {
       if (node.type.name === 'toc_block') list = pos;
     });
-    expect(contentsGroupsAt(view.state, list)).toEqual([
+    expect(listContentsGroupsAt(view.state, list)).toEqual([
       { group: 'external-document', title: 'Documents', shown: false },
       { group: 'catalogue-entry', title: 'Catalogue', shown: true },
     ]);

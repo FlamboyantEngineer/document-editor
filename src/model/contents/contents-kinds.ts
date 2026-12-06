@@ -4,7 +4,7 @@
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Fields, isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
-import { abbreviationTargetId, compareAbbreviations } from '../glossary.js';
+import { compareAbbreviations, formatAbbreviationTargetId } from '../glossary.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../reference-format.js';
 import { captionNodeOf } from '../schema/caption-content.js';
 import { linkedCodeCaptionOf } from '../schema/caption-text.js';
@@ -170,7 +170,7 @@ export const DEFAULT_CONTENTS_KINDS = {
     nodes: ['abbreviation_reference'],
     number: (node) => attrText(node.attrs.abbr),
     text: (node) => attrText(node.attrs.expansion),
-    anchor: (node) => abbreviationTargetId(attrText(node.attrs.entryId)),
+    anchor: (node) => formatAbbreviationTargetId(attrText(node.attrs.entryId)),
     identity: (node) => attrText(node.attrs.entryId),
     unique: true,
     sort: byAbbreviation,
@@ -202,7 +202,7 @@ export interface CatalogEntry {
   /** A heading's text, or an object's caption. */
   readonly text: string;
   readonly pos: number;
-  /** The page it is on, counting each section as one page; the layout's page comes from `pageMap`. */
+  /** The page it is on, counting each section as one page; the layout's page comes from `getPageMap`. */
   readonly page: number;
   /** The element id its row carries (`ContentsKind.anchor`), when its kind gives one. */
   readonly anchor?: string | undefined;

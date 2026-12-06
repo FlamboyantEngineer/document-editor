@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Fields } from '../../utils/value-guards.js';
 import type { StoredNode } from './document-format.js';
-import { isLeftOut, keptContent, writtenFormats } from './left-out.js';
-import { assetAddress, variableText } from './writer-values.js';
+import { isLeftOut, keepAcceptedContent, writtenFormats } from './left-out.js';
+import { getAssetAddress, getVariableText } from './writer-values.js';
 
 const inserted: StoredNode = {
   type: 'figure',
@@ -31,9 +31,9 @@ describe('isLeftOut', () => {
   });
 
   it('DOCE-FORMAT-5.3 keeps the content a writer writes', () => {
-    expect(keptContent([inserted, plain, deleted], 'accepted')).toEqual([inserted, plain]);
-    expect(keptContent([inserted, plain, deleted], 'rejected')).toEqual([plain, deleted]);
-    expect(keptContent(undefined, 'accepted')).toEqual([]);
+    expect(keepAcceptedContent([inserted, plain, deleted], 'accepted')).toEqual([inserted, plain]);
+    expect(keepAcceptedContent([inserted, plain, deleted], 'rejected')).toEqual([plain, deleted]);
+    expect(keepAcceptedContent(undefined, 'accepted')).toEqual([]);
   });
 
   it('DOCE-FORMAT-5.3 DOCE-SUGGESTIONS-1.4 writes a block whose suggested break goes joined into the one before', () => {
@@ -45,12 +45,12 @@ describe('isLeftOut', () => {
     };
     const taken: StoredNode = { ...added, attrs: { suggestionBreak: breakOf('delete') } };
     const joined = { ...head, content: [text('Head '), text('tail')] };
-    expect(keptContent([head, added], 'accepted')).toEqual([head, added]);
-    expect(keptContent([head, added], 'rejected')).toEqual([joined]);
-    expect(keptContent([head, taken], 'accepted')).toEqual([joined]);
-    expect(keptContent([head, taken], 'rejected')).toEqual([head, taken]);
+    expect(keepAcceptedContent([head, added], 'accepted')).toEqual([head, added]);
+    expect(keepAcceptedContent([head, added], 'rejected')).toEqual([joined]);
+    expect(keepAcceptedContent([head, taken], 'accepted')).toEqual([joined]);
+    expect(keepAcceptedContent([head, taken], 'rejected')).toEqual([head, taken]);
     // A block with no text block before it keeps its place.
-    expect(keptContent([inserted, taken], 'accepted')).toEqual([inserted, taken]);
+    expect(keepAcceptedContent([inserted, taken], 'accepted')).toEqual([inserted, taken]);
   });
 });
 
@@ -61,9 +61,11 @@ describe('writer values', () => {
   it('DOCE-FORMAT-5.3 resolves variables, keeping the key when the host has no value', () => {
     const node: StoredNode = { type: 'variable', attrs: { key: 'document.title' } };
     expect(
-      variableText(node, { variable: (key) => (key === 'document.title' ? 'Field notes' : null) }),
+      getVariableText(node, {
+        variable: (key) => (key === 'document.title' ? 'Field notes' : null),
+      }),
     ).toBe('Field notes');
-    expect(variableText(node)).toBe('{{document.title}}');
+    expect(getVariableText(node)).toBe('{{document.title}}');
   });
 
   it('DOCE-FORMAT-5.3 resolves an asset address, falling back to the stored source', () => {
@@ -71,9 +73,9 @@ describe('writer values', () => {
       type: 'figure',
       attrs: { assetId: 'a1', assetRevision: 'r2', src: 'stored.png', width: 40, height: 30 },
     };
-    expect(assetAddress(figure, { asset })).toBe('https://assets.example/a1/r2');
-    expect(assetAddress(figure)).toBe('stored.png');
-    expect(assetAddress({ type: 'figure' }, { asset })).toBe('');
+    expect(getAssetAddress(figure, { asset })).toBe('https://assets.example/a1/r2');
+    expect(getAssetAddress(figure)).toBe('stored.png');
+    expect(getAssetAddress({ type: 'figure' }, { asset })).toBe('');
   });
 });
 const change = (id: string, before: StoredNode['marks'], extra: Fields) => ({

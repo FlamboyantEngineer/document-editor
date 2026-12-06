@@ -7,7 +7,7 @@ import { standInBlockLayout } from '../../../test/layout-engine-fixtures.js';
 import { readRegressionDocument, readRegressionTemplate } from '../../../test/stored-fixtures.js';
 import { type ChildLayout, type LayoutBlock, readDocumentFile } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
-import { templatePageMetrics } from '../../model/templates/template-properties.js';
+import { getTemplatePageMetrics } from '../../model/templates/template-properties.js';
 import { findTemplateSection } from '../../model/templates/template-sections.js';
 import { isString } from '../../utils/value-guards.js';
 
@@ -57,7 +57,7 @@ function sectionsOf(name: string) {
   const sections: Section[] = [];
   doc.forEach((section) => {
     const scope = isString(section.attrs.sectionName) ? section.attrs.sectionName : null;
-    const page = templatePageMetrics(template, findTemplateSection(template, scope));
+    const page = getTemplatePageMetrics(template, findTemplateSection(template, scope));
     const width = page.width - page.margins.left - page.margins.right;
     const blocks: ProseMirrorNode[] = [];
     section.descendants((node) => {

@@ -9,7 +9,7 @@ import { createEditLock } from '../../engine/index.js';
 import type { EditorZoom } from './document-status-bar.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
-import { menubarMenus } from './menubar-menus.js';
+import { createMenubarMenus } from './menubar-menus.js';
 import { builtInToolbarGroups } from './toolbar-groups.js';
 import { ALL_OPTIONAL, arrangeToolbar } from './toolbar-items.js';
 
@@ -20,7 +20,7 @@ function editItems(editable: boolean) {
   const state = EditorState.create({ schema: documentSchema });
   const view = new EditorView(appendElement(document.body, 'div'), { state });
   const context = createEditorContext(view, state, { editable, labels: DEFAULT_EDITOR_LABELS });
-  const menus = menubarMenus(context, {
+  const menus = createMenubarMenus(context, {
     view,
     groups: [],
     openFind: () => undefined,
@@ -42,7 +42,7 @@ function zoomEntries(value: number, levels: readonly number[], fit?: EditorZoom[
     editable: true,
     labels: DEFAULT_EDITOR_LABELS,
   });
-  const menus = menubarMenus(context, {
+  const menus = createMenubarMenus(context, {
     view: null,
     groups: [],
     openFind: null,
@@ -69,7 +69,7 @@ const entriesOf = (state: EditorState, editable: boolean) => {
     editable,
     labels: DEFAULT_EDITOR_LABELS,
   });
-  const menus = menubarMenus(context, {
+  const menus = createMenubarMenus(context, {
     view: null,
     groups: [],
     openFind: null,
@@ -83,7 +83,7 @@ const entriesOf = (state: EditorState, editable: boolean) => {
   return [entry('format', 'text-style'), entry('insert', 'insert-table')];
 };
 
-describe('menubarMenus', () => {
+describe('createMenubarMenus', () => {
   it('DOCE-EDITOR-6.4 zooms in and out to the next of the zoom levels', () => {
     const { onChange, zoomIn, zoomOut } = zoomEntries(100, [50, 100, 150]);
     zoomIn.onAction?.();
@@ -96,7 +96,12 @@ describe('menubarMenus', () => {
       editable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
-    const menus = menubarMenus(context, { view: null, groups: [], openFind: null, zoom: null });
+    const menus = createMenubarMenus(context, {
+      view: null,
+      groups: [],
+      openFind: null,
+      zoom: null,
+    });
     const ids = menus.flatMap((menu) => menu.entries(context).map((entry) => entry.id));
     expect(ids).not.toContain('layout-page');
     expect(ids).not.toContain('layout-web');
@@ -134,11 +139,16 @@ describe('menubarMenus', () => {
       editable: false,
       labels: DEFAULT_EDITOR_LABELS,
     });
-    const menus = menubarMenus(reading, { view: null, groups: [], openFind: null, zoom: null });
+    const menus = createMenubarMenus(reading, {
+      view: null,
+      groups: [],
+      openFind: null,
+      zoom: null,
+    });
     expect(menus.map((menu) => menu.id)).not.toContain('insert');
     expect(menus.map((menu) => menu.id)).not.toContain('format');
     // A host's entries keep their menu while reading.
-    const hosted = menubarMenus(
+    const hosted = createMenubarMenus(
       reading,
       { view: null, groups: [], openFind: null, zoom: null },
       { items: [{ menu: 'insert', entries: () => [{ id: 'host-note', label: 'Note' }] }] },
@@ -175,7 +185,7 @@ describe('menubarMenus', () => {
       editable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
-    const menus = menubarMenus(
+    const menus = createMenubarMenus(
       context,
       { view: null, groups: [], openFind: null, zoom: null },
       {
@@ -212,7 +222,7 @@ describe('menubarMenus', () => {
     const groups = arrangeToolbar(builtIn, {
       items: [{ kind: 'button', id: 'insert-date', group: 'insert', label: 'Date', run: vi.fn() }],
     });
-    const menus = menubarMenus(context, { view: null, groups, openFind: null, zoom: null });
+    const menus = createMenubarMenus(context, { view: null, groups, openFind: null, zoom: null });
     const ids = (menu: string) =>
       (menus.find((each) => each.id === menu)?.entries(context) ?? []).map((entry) => entry.id);
     const insert = menus.find((menu) => menu.id === 'insert')?.entries(context) ?? [];

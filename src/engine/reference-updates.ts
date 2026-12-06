@@ -27,7 +27,7 @@ function isPlainStep(step: Step, doc: ProseMirrorNode | undefined, type: MarkTyp
  * Whether a transaction may change what an internal reference reads: false only when it types or
  * deletes text in paragraphs or footnotes (`isInlineTextOnly`), adding and removing no reference.
  */
-export function touchesReferences(tr: Transaction): boolean {
+export function isReferenceChange(tr: Transaction): boolean {
   const type = tr.doc.type.schema.marks.reference;
   if (!type || !tr.docChanged) return false;
   if (!isInlineTextOnly(tr)) return true;

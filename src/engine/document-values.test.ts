@@ -14,8 +14,8 @@ import {
 import { refreshedValues } from './document-values.js';
 import {
   createDocumentValues,
-  documentValueKeys,
   insertVariable,
+  listDocumentValueKeys,
   refreshDocumentValues,
 } from './index.js';
 
@@ -59,7 +59,7 @@ const source = {
 
 describe('document values', () => {
   it('DOCE-PAGINATION-8.8 finds the keys of the text, the regions and template blocks, not the page numbers', () => {
-    expect(documentValueKeys(documentOf()).sort()).toEqual([
+    expect(listDocumentValueKeys(documentOf()).sort()).toEqual([
       'date.current',
       'document.name',
       'document.owner',

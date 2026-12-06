@@ -6,7 +6,7 @@
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
 import {
-  documentAbbreviations,
+  listDocumentAbbreviations,
   refreshAbbreviations,
   refreshDocumentValues,
   refreshReferences,
@@ -34,7 +34,7 @@ export interface ToolsFeatures {
 // Brings the document's abbreviations up to date with the glossary's entries now: not once the
 // view is gone or read, and not when the glossary fails.
 async function updateAbbreviations(view: EditorView, glossary: GlossaryAdapter) {
-  const ids = [...new Set(documentAbbreviations(view.state.doc).map((entry) => entry.id))];
+  const ids = [...new Set(listDocumentAbbreviations(view.state.doc).map((entry) => entry.id))];
   if (ids.length === 0) return;
   const resolved = await hostResult(() => glossary.resolve(ids));
   if (!resolved.ok || view.isDestroyed || !view.editable) return;

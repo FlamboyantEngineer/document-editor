@@ -26,7 +26,7 @@ export interface TemplatePreview {
   readonly onRegionChange?: ((change: RegionChange) => void) | undefined;
   /**
    * The open template as written, before it is resolved: a header or footer it sets to take its
-   * parent's is locked on the preview (`templatePreviewLockOf`).
+   * parent's is locked on the preview (`createTemplatePreviewLock`).
    */
   readonly own?: TemplateFile | undefined;
   /**

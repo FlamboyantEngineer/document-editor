@@ -27,8 +27,8 @@ import {
 } from './version-compare.js';
 import {
   blockChangeDecorations,
+  createVersionChangeDecorations,
   shownBlockChange,
-  versionChangeDecorations,
   type VersionChangeDisplay,
 } from './version-decorations.js';
 import { caretOutOfWidget, pressOnDeletedBlock } from './version-deleted-caret.js';
@@ -89,13 +89,13 @@ export function refreshVersionChanges(tr: Transaction): Transaction {
 }
 
 /** The changes a state shows, in the document's order; none without an older version. */
-export function versionChanges(state: EditorState): readonly VersionChange[] {
+export function listVersionChanges(state: EditorState): readonly VersionChange[] {
   return versionChangesKey.getState(state)?.changes ?? [];
 }
 
 /** How many changes of each kind a state shows. */
-export function versionChangeCounts(state: EditorState): VersionChangeCounts {
-  return countVersionChanges(versionChanges(state));
+export function getVersionChangeCounts(state: EditorState): VersionChangeCounts {
+  return countVersionChanges(listVersionChanges(state));
 }
 
 // A change that types in more blocks than this, such as one replacing every match of a search, is
@@ -152,7 +152,7 @@ function compute(
   const older = kept ?? readOlderVersion(previous, { suggestions, generated });
   const all = compareWithOlder(older, doc);
   const changes = scope ? all.filter((change) => isInVersionScope(change, scope)) : all;
-  const decorations = versionChangeDecorations(doc, changes, display).add(doc, outside);
+  const decorations = createVersionChangeDecorations(doc, changes, display).add(doc, outside);
   return { opened, older, display, scope, changes, decorations };
 }
 

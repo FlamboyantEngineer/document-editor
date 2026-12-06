@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_TEMPLATE,
-  contentsListProperties,
   type ContentsSettings,
+  getContentsListProperties,
   mergeTemplateSettings,
   resolveContentsList,
 } from '../index.js';
@@ -85,7 +85,7 @@ describe('lists of contents per kind', () => {
   });
 
   it('DOCE-TEMPLATES-10.5 writes the list and each level as custom properties', () => {
-    const { list, levels } = contentsListProperties(
+    const { list, levels } = getContentsListProperties(
       resolveContentsList(
         {
           ...CONTENTS,
@@ -134,7 +134,7 @@ describe('lists of contents per kind', () => {
         },
       ],
     };
-    const { list, levels } = contentsListProperties(resolveContentsList(stored, 'toc'));
+    const { list, levels } = getContentsListProperties(resolveContentsList(stored, 'toc'));
     for (const [name, value] of [...Object.entries(list), ...Object.entries(levels[0] ?? {})]) {
       expect(`${name}: ${value}`).not.toMatch(/[;{}]/);
     }

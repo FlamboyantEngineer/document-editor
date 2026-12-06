@@ -4,7 +4,7 @@
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect } from 'react';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { ZOOM_LEVELS } from './document-status-bar.js';
 
@@ -22,12 +22,12 @@ export function useZoomKeys(
     if (!element || !view || !onZoomChange) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || view.isDestroyed) return;
-      const table = shortcutsOf(view.state);
-      const next = matchesShortcut(table, 'zoom-in', event)
+      const table = getShortcuts(view.state);
+      const next = isShortcutPress(table, 'zoom-in', event)
         ? findNextZoomLevel(zoomLevels, zoom, 1)
-        : matchesShortcut(table, 'zoom-out', event)
+        : isShortcutPress(table, 'zoom-out', event)
           ? findNextZoomLevel(zoomLevels, zoom, -1)
-          : matchesShortcut(table, 'zoom-reset', event)
+          : isShortcutPress(table, 'zoom-reset', event)
             ? 100
             : null;
       if (next === null) return;

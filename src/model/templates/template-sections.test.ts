@@ -4,7 +4,7 @@ import { isNumber } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
   findTemplateSection,
-  requiredTemplateSections,
+  listRequiredTemplateSections,
   type StoredNode,
   type TemplateFile,
 } from '../index.js';
@@ -35,11 +35,11 @@ describe('template sections', () => {
   });
 
   it('DOCE-TEMPLATES-4.2 lists the sections every document has', () => {
-    expect(requiredTemplateSections(TEMPLATE).map((section) => section.name)).toEqual([
+    expect(listRequiredTemplateSections(TEMPLATE).map((section) => section.name)).toEqual([
       'intro',
       'body',
     ]);
-    expect(requiredTemplateSections({})).toEqual([]);
+    expect(listRequiredTemplateSections({})).toEqual([]);
   });
 });
 

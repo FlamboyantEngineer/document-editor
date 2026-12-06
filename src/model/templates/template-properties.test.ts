@@ -3,10 +3,10 @@ import { resolveLength } from '../../layout-engine/template-lengths.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
+  getTemplatePageMetrics,
+  getTemplateProperties,
   resolveTemplateFile,
   type TemplateFile,
-  templatePageMetrics,
-  templateProperties,
   type TemplateStyles,
 } from '../index.js';
 import { regionMaxHeight } from './template-properties.js';
@@ -27,22 +27,22 @@ const compact: TemplateFile = {
 };
 
 const wrapped = (wrapper: string, prefix: string, suffix = '') =>
-  templateProperties({
+  getTemplateProperties({
     ...BASE_TEMPLATE,
     styles: { equation: { wrapper, numbering: { format: '1', prefix, suffix } } },
   })['--doc-equation-counter-content'];
 
 const at = (size: string) =>
-  templateProperties({
+  getTemplateProperties({
     ...BASE_TEMPLATE,
     styles: { ...BASE_TEMPLATE.styles, paragraph: { size } },
   })['--doc-paragraph-font-size'];
 
 const ordered = (styles: TemplateStyles) =>
-  templateProperties({ formatVersion: 1, id: 'lists', styles })['--doc-ol-counter-content'];
+  getTemplateProperties({ formatVersion: 1, id: 'lists', styles })['--doc-ol-counter-content'];
 
 const list = (bullet: string) =>
-  templateProperties({ formatVersion: 1, id: 'list', styles: { list: { bullet } } })[
+  getTemplateProperties({ formatVersion: 1, id: 'list', styles: { list: { bullet } } })[
     '--doc-ul-list-style-type'
   ];
 
@@ -54,7 +54,7 @@ describe('template properties', () => {
         links: { 'internal-heading': false, 'external-document': true, 'bad key': false },
       },
     };
-    const properties = templateProperties(plain);
+    const properties = getTemplateProperties(plain);
     expect(properties).toMatchObject({
       '--doc-reference-internal-heading-decoration': 'none',
       '--doc-reference-internal-heading-color': 'inherit',
@@ -64,21 +64,21 @@ describe('template properties', () => {
       Object.keys(properties).filter((name) => name.startsWith('--doc-reference-')),
     ).toHaveLength(3);
     expect(
-      Object.keys(templateProperties(BASE_TEMPLATE)).some((name) =>
+      Object.keys(getTemplateProperties(BASE_TEMPLATE)).some((name) =>
         name.startsWith('--doc-reference-'),
       ),
     ).toBe(false);
   });
 
   it('DOCE-TEMPLATES-5.1 measures a scope page in pixels, turned for landscape', () => {
-    const base = templatePageMetrics(BASE_TEMPLATE);
+    const base = getTemplatePageMetrics(BASE_TEMPLATE);
     expect(base.width).toBeCloseTo(A4_WIDTH);
     expect(base.height).toBeCloseTo(A4_HEIGHT);
     expect(base.margins.left).toBeCloseTo(MARGIN);
-    const letter = templatePageMetrics(compact);
+    const letter = getTemplatePageMetrics(compact);
     expect(letter).toMatchObject({ width: 1056, height: 816 });
     expect(letter.margins).toMatchObject({ top: 48, bottom: 96 });
-    const section = templatePageMetrics(BASE_TEMPLATE, {
+    const section = getTemplatePageMetrics(BASE_TEMPLATE, {
       name: 'wide',
       page: { orientation: 'landscape' },
     });
@@ -86,7 +86,7 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-5.2 writes the page, text styles, lists and tables as custom properties', () => {
-    const properties = templateProperties(BASE_TEMPLATE, { fontStacks: { Arial: 'Lab Sans' } });
+    const properties = getTemplateProperties(BASE_TEMPLATE, { fontStacks: { Arial: 'Lab Sans' } });
     expect(properties['--doc-page-height']).toBe(`${String(A4_HEIGHT)}px`);
     expect(properties['--doc-paragraph-font-family']).toBe('Lab Sans');
     expect(properties['--doc-paragraph-font-size']).toBe('12px');
@@ -102,23 +102,23 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-2.5 writes the most a header or footer takes: a third of the page between its margins', () => {
-    const base = templatePageMetrics(BASE_TEMPLATE);
+    const base = getTemplatePageMetrics(BASE_TEMPLATE);
     const body = base.height - base.margins.top - base.margins.bottom;
-    expect(templateProperties(BASE_TEMPLATE)['--doc-page-region-max-height']).toBe(
+    expect(getTemplateProperties(BASE_TEMPLATE)['--doc-page-region-max-height']).toBe(
       `${String(body / 3)}px`,
     );
-    const letter = templatePageMetrics(compact);
-    expect(templateProperties(compact)['--doc-page-region-max-height']).toBe(
+    const letter = getTemplatePageMetrics(compact);
+    expect(getTemplateProperties(compact)['--doc-page-region-max-height']).toBe(
       `${String((letter.height - letter.margins.top - letter.margins.bottom) / 3)}px`,
     );
     expect(regionMaxHeight(0)).toBe(Number.POSITIVE_INFINITY);
     // A page of no known size, as the web layout's, has no limit.
-    const web = templateProperties({ formatVersion: 1, id: 'web', page: { margins: {} } });
+    const web = getTemplateProperties({ formatVersion: 1, id: 'web', page: { margins: {} } });
     expect(web).not.toHaveProperty('--doc-page-region-max-height');
   });
 
   it('DOCE-TEMPLATES-5.2 writes explicit web margins without fixed page dimensions', () => {
-    const web = templateProperties({
+    const web = getTemplateProperties({
       formatVersion: 1,
       id: 'article',
       page: { margins: { left: '24px', bottom: '0px' } },
@@ -141,7 +141,7 @@ describe('template properties', () => {
 
   it('DOCE-PAGINATION-10.9 writes rem lengths in pixels at the root size the engine reads', () => {
     // A host page's own root size never reaches what the engine laid out at 16px.
-    const properties = templateProperties({
+    const properties = getTemplateProperties({
       ...BASE_TEMPLATE,
       styles: {
         ...BASE_TEMPLATE.styles,
@@ -215,7 +215,7 @@ describe('template properties', () => {
         },
       },
     };
-    const properties = templateProperties(stored);
+    const properties = getTemplateProperties(stored);
     for (const [name, value] of Object.entries(properties)) {
       expect(`${name}: ${value}`).not.toMatch(/[;{}<>]|fixed|url/);
     }
@@ -256,7 +256,7 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-5.3 writes numbering as counter content and restarts objects by heading', () => {
-    const base = templateProperties(BASE_TEMPLATE);
+    const base = getTemplateProperties(BASE_TEMPLATE);
     expect(base['--doc-heading-2-counter-content']).toBe(
       'counter(h1, decimal) "." counter(h2, decimal) "." " "',
     );
@@ -265,7 +265,7 @@ describe('template properties', () => {
     expect(base['--doc-h1-counter-set-extra']).toBe('figure 0 table 0 codeblock 0 equation 0');
     expect(base['--doc-h2-counter-set-extra']).toBeUndefined();
     expect(base['--doc-equation-counter-content']).toMatch(/^"\(Eq\. " .* "\)" " "$/);
-    const letters = templateProperties(compact);
+    const letters = getTemplateProperties(compact);
     expect(letters['--doc-heading-1-counter-content']).toBe('counter(h1, upper-alpha) "." " "');
     expect(letters['--doc-heading-2-numbering-enabled']).toBe('0');
   });
@@ -276,7 +276,7 @@ describe('template properties', () => {
       styles: { paragraph: { size: '10px' } },
       footnotes: { suffix: ')' },
     };
-    const properties = templateProperties(BASE_TEMPLATE, { section });
+    const properties = getTemplateProperties(BASE_TEMPLATE, { section });
     expect(properties['--doc-paragraph-font-size']).toBe('10px');
     expect(properties['--doc-paragraph-line-height']).toBe('1.5');
     expect(properties['--doc-footnote-numbering-suffix']).toBe('")"');
@@ -292,7 +292,7 @@ describe('template properties', () => {
       },
       { loadTemplate: () => BASE_TEMPLATE, baseTemplateId: null },
     );
-    const properties = templateProperties(article);
+    const properties = getTemplateProperties(article);
     expect(properties['--doc-page-margin-left']).toBe('24px');
     expect(properties['--doc-heading-1-font-size']).toBe('22px');
     expect(properties['--doc-heading-1-numbering-enabled']).toBe('0');
@@ -301,7 +301,7 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-5.8 DOCE-TEMPLATES-5.9 writes the change bars, a disabled kind transparent, on their side', () => {
-    const properties = templateProperties(BASE_TEMPLATE);
+    const properties = getTemplateProperties(BASE_TEMPLATE);
     expect(properties).toMatchObject({
       '--doc-change-bar-insertions-color': '#00dd00',
       '--doc-change-bar-deletions-color': '#dd0000',
@@ -311,7 +311,7 @@ describe('template properties', () => {
       '--doc-change-bar-left': 'calc(-1 * (10px + 5px))',
       '--doc-change-bar-right': 'auto',
     });
-    const right = templateProperties({
+    const right = getTemplateProperties({
       formatVersion: 1,
       id: 'right',
       changeBars: { side: 'right', insertions: { enabled: false, color: '#00dd00' } },
@@ -327,15 +327,15 @@ describe('template properties', () => {
         baseTemplateId: BASE_TEMPLATE_ID,
       },
     );
-    expect(templateProperties(plain)).toMatchObject({
+    expect(getTemplateProperties(plain)).toMatchObject({
       '--doc-change-bar-insertions-color': '#00dd00',
       '--doc-change-bar-width': '5px',
     });
-    expect(templateProperties(BASE_TEMPLATE, { section: { name: 'appendix' } })).not.toHaveProperty(
-      '--doc-change-bar-width',
-    );
+    expect(
+      getTemplateProperties(BASE_TEMPLATE, { section: { name: 'appendix' } }),
+    ).not.toHaveProperty('--doc-change-bar-width');
     // DOCE-TEMPLATES-5.9: a section with change bars of its own sets them over the document's.
-    const annex = templateProperties(BASE_TEMPLATE, {
+    const annex = getTemplateProperties(BASE_TEMPLATE, {
       section: { name: 'annex', changeBars: { side: 'right' } },
     });
     expect(annex).toMatchObject({
@@ -355,13 +355,13 @@ describe('template properties', () => {
       },
     };
     // A section that sets only a colour keeps whether the document shows the kind.
-    const recoloured = templateProperties(template, {
+    const recoloured = getTemplateProperties(template, {
       section: { name: 'annex', changeBars: { insertions: { color: '#008800' }, deletions: null } },
     });
     expect(recoloured['--doc-change-bar-insertions-color']).toBe('transparent');
     // A kind the section leaves unset, or sets to nothing, is the document's.
     expect(recoloured['--doc-change-bar-deletions-color']).toBe('#dd0000');
-    const shown = templateProperties(template, {
+    const shown = getTemplateProperties(template, {
       section: { name: 'annex', changeBars: { insertions: { enabled: true } } },
     });
     expect(shown['--doc-change-bar-insertions-color']).toBe('#00dd00');
@@ -369,7 +369,7 @@ describe('template properties', () => {
 
   it('DOCE-NUMBERING-2.6 reads switched-off numbering as an empty format, keeping the format', () => {
     const off = { enabled: false } as const;
-    const properties = templateProperties({
+    const properties = getTemplateProperties({
       ...BASE_TEMPLATE,
       styles: {
         ...BASE_TEMPLATE.styles,
@@ -380,7 +380,7 @@ describe('template properties', () => {
     });
     expect(properties['--doc-heading-1-numbering-enabled']).toBe('0');
     expect(properties['--doc-paragraph-numbering-enabled']).toBe('0');
-    const blank = templateProperties({
+    const blank = getTemplateProperties({
       ...BASE_TEMPLATE,
       styles: { ...BASE_TEMPLATE.styles, table: { numbering: { prefix: 'Table ', format: '' } } },
     });
@@ -395,7 +395,7 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-10.5 writes list number affixes', () => {
-    const properties = templateProperties({
+    const properties = getTemplateProperties({
       formatVersion: 1,
       id: 'lists',
       styles: { list: { format: 'a)', prefix: '(', suffix: ':' } },
@@ -404,7 +404,7 @@ describe('template properties', () => {
       '--doc-ol-list-style-type': 'lower-alpha',
       '--doc-ol-counter-content': '"(" counter(ordered-list, lower-alpha) ")" ":" " "',
     });
-    const prefixOnly = templateProperties({
+    const prefixOnly = getTemplateProperties({
       formatVersion: 1,
       id: 'prefix',
       styles: { list: { prefix: '#' } },

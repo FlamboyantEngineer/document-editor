@@ -47,7 +47,7 @@ function readText(doc: ProseMirrorNode, from: number, to: number): string {
  * without the text a suggestion deletes; null without a caret that may be completed, or with
  * nothing before it.
  */
-export function completionRequest(state: EditorState, context = 2000): CompletionContext | null {
+export function getCompletionRequest(state: EditorState, context = 2000): CompletionContext | null {
   const { empty, $head } = state.selection;
   if (!empty || !isCompletable($head)) return null;
   const start = Math.max(0, $head.pos - context);

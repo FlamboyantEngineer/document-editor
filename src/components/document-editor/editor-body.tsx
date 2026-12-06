@@ -13,10 +13,10 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import { inlineCompletion } from '../../engine/inline-completion.js';
 import { takeKey } from '../../engine/taken-keys.js';
-import { documentDirection } from '../../model/index.js';
+import { getDocumentDirection } from '../../model/index.js';
 import type { DomAttributes } from '../../model/schema/dom-attributes.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
@@ -140,7 +140,7 @@ function useBodyViewProps({
   const decorations = useWritingDecorations(props, labels, held);
   const [plain] = useState(plainPaste);
   // One direction for the whole document, its own, else its template's (DOCE-PAGINATION-9.12).
-  const dir = documentDirection(props.state.doc, props.template);
+  const dir = getDocumentDirection(props.state.doc, props.template);
   return useMemo(() => {
     const figures = figurePasteHandlers(figurePasteOptions({ assets, feedback }, labels));
     // The host's proofer checks the text; the browser's own spelling check stays off.
@@ -168,7 +168,7 @@ function useBodyViewProps({
         if (host.handleKeyDown?.(view, event)) return takeKey(event);
         if (event.key === 'Escape' && inlineCompletion(view.state)) takeKey(event);
         if (refuseInFootnote(view, event, { labels, feedback })) return true;
-        const table = shortcutsOf(view.state);
+        const table = getShortcuts(view.state);
         const action = editorKeys({
           startComment: startCommentRef.current,
           cannotComment: () => feedback?.notify({ tone: 'info', text: labels.commentCannotStart }),
@@ -177,7 +177,7 @@ function useBodyViewProps({
           copyLink: onCopyLink ? () => copyContentLink(view, onCopyLink) : null,
           state: view.state,
           run: (command) => command(view.state, view.dispatch, view),
-        }).find(([id]) => matchesShortcut(table, id, event))?.[1];
+        }).find(([id]) => isShortcutPress(table, id, event))?.[1];
         if (!action) return false;
         event.preventDefault();
         action();

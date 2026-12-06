@@ -2,7 +2,7 @@
 // identity alone, so the writer's keys never measure the whole document (DOCE-SESSION-2.1).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { isStructureNode, regionKind } from '../model/index.js';
+import { getRegionKind, isStructureNode } from '../model/index.js';
 
 /**
  * Whether two documents certainly hold the same content: every stored block and footnote is the
@@ -14,7 +14,7 @@ export function sameStoredContent(one: ProseMirrorNode, other: ProseMirrorNode):
   if (one === other) return true;
   if (one.type !== other.type) return false;
   // Headers and footers hold nothing stored; footnote areas hold the footnotes' text.
-  const kind = regionKind(one);
+  const kind = getRegionKind(one);
   if (kind === 'header' || kind === 'footer') return true;
   if (!isStructureNode(one) && one.type !== one.type.schema.topNodeType) return false;
   if (!one.sameMarkup(other) || one.childCount !== other.childCount) return false;

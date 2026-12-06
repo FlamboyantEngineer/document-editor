@@ -19,7 +19,7 @@ import type { EditorProps, EditorView } from 'prosemirror-view';
 import { isElement, nodeOf } from '../utils/is-element.js';
 import { isFields, isNumber } from '../utils/value-guards.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
-import { matchesShortcut, shortcutsOf } from './shortcuts.js';
+import { getShortcuts, isShortcutPress } from './shortcuts.js';
 
 /** The math being edited in place: its position and node. */
 export interface MathEditing {
@@ -256,7 +256,7 @@ export function mathInputProps(key: PluginKey<MathInputState>): EditorProps {
         event.key === 'Enter' && !mod && !event.altKey && !event.shiftKey
           ? (state: EditorState, dispatch?: (tr: Transaction) => void) =>
               edit(state, dispatch) || enter(state, dispatch)
-          : matchesShortcut(shortcutsOf(view.state), 'math', event)
+          : isShortcutPress(getShortcuts(view.state), 'math', event)
             ? write
             : null;
       if (!command || !command(view.state, view.dispatch, view)) return false;

@@ -32,11 +32,11 @@ import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
   createDocumentSchema,
+  createTemplatePreview,
   type DocumentFile,
   readDocumentFile,
   resolveTemplateFile,
   type TemplateFile,
-  templatePreviewDocument,
 } from '../../src/model/index.js';
 import { isString } from '../../src/utils/value-guards.js';
 import { sampleDocument } from './lab-document.js';
@@ -246,7 +246,7 @@ function Lab() {
           onClick={() => {
             setPreviewing(true);
             reveal.current = scope;
-            setState(initialState(templatePreviewDocument(resolved)));
+            setState(initialState(createTemplatePreview(resolved)));
           }}
         >
           Preview the template

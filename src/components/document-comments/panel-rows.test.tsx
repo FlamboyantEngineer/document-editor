@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Harness, host, seen } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { commentAnchors } from '../../engine/index.js';
+import { getCommentAnchors } from '../../engine/index.js';
 
 installEditorDom();
 
@@ -47,7 +47,8 @@ describe('Rows of the comments panel', () => {
     await user.click(within(rows()).getByRole('button', { name: /Comment by/ }));
     const thread = await within(margin()).findByRole('group', { name: 'Comment thread' });
     await waitFor(() => expect(thread.closest('.de-document-comments__card')).toHaveFocus());
-    const anchor = seen.state && commentAnchors(seen.state).find((each) => each.thread === 'open');
+    const anchor =
+      seen.state && getCommentAnchors(seen.state).find((each) => each.thread === 'open');
     expect(seen.state?.selection.from).toBe(anchor?.from);
     expect(within(rows()).getByRole('button', { name: /Comment by/ })).toHaveAttribute(
       'aria-current',

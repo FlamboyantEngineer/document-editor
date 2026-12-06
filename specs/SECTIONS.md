@@ -64,7 +64,7 @@ Verification: `src/engine/section-insertion.test.ts`
 
 ### DOCE-SECTIONS-2.6 - Insert points
 
-`templateSectionInsertPoints(doc, template)` shall list, in the template's order, each insertable template section the document lacks with the position between sections where `insertTemplateSection` would add it, for a host's controls on the pages.
+`listTemplateSectionInsertPoints(doc, template)` shall list, in the template's order, each insertable template section the document lacks with the position between sections where `insertTemplateSection` would add it, for a host's controls on the pages.
 
 Implementation: `src/engine/section-insertion.ts`
 Verification: `src/engine/section-insertion.test.ts`
@@ -117,7 +117,7 @@ Verification: `src/components/document-editor/writing-decorations.test.tsx`, `e2
 
 ### DOCE-SECTIONS-4.1 - Drift
 
-`templateSectionDrift(doc, template)` shall list how a document's sections drifted from its template: each required section it lacks (`missing`), each section of a name the template does not have (`unexpected`), and each section the writer cannot edit whose content is not the template's (`stale`), with the template's tokens read as `readTemplateContent` reads them (`contentsTokens`). Content shall be compared node by node by type, attributes, marks and text, leaving out what is the document's own: each element's identity attributes (DOCE-SCHEMA-2.1) and each script block's output and what its run recorded beside it (when it ran, where the output came from and the signatures it carries), so a script is compared by its script and settings alone.
+`listTemplateSectionDrift(doc, template)` shall list how a document's sections drifted from its template: each required section it lacks (`missing`), each section of a name the template does not have (`unexpected`), and each section the writer cannot edit whose content is not the template's (`stale`), with the template's tokens read as `readTemplateContent` reads them (`contentsTokens`). Content shall be compared node by node by type, attributes, marks and text, leaving out what is the document's own: each element's identity attributes (DOCE-SCHEMA-2.1) and each script block's output and what its run recorded beside it (when it ran, where the output came from and the signatures it carries), so a script is compared by its script and settings alone.
 
 Implementation: `src/engine/template-sync.ts`
 Verification: `src/engine/template-sync.test.ts`
@@ -131,14 +131,14 @@ Verification: `src/engine/template-sync.test.ts`
 
 ### DOCE-SECTIONS-4.3 - Sections the writer cannot edit
 
-`lockedTemplateSections(template)` shall lock every position of a section the writer cannot edit, for an edit lock (`createEditLock`): a section the template has follows the template as it is now, whatever the section stored when it was made, and any other section follows its own setting. `createDocumentSections` shall drop, outside the undo history, the stored lock of each section of the template's that the template now lets the writer edit. `anyLock(...locks)` holds where any lock given holds, so a host keeps its own locks beside it.
+`createTemplateSectionLock(template)` shall lock every position of a section the writer cannot edit, for an edit lock (`createEditLock`): a section the template has follows the template as it is now, whatever the section stored when it was made, and any other section follows its own setting. `createDocumentSections` shall drop, outside the undo history, the stored lock of each section of the template's that the template now lets the writer edit. `combineLocks(...locks)` holds where any lock given holds, so a host keeps its own locks beside it.
 
 Implementation: `src/engine/template-sync.ts`, `src/engine/document-sections.ts`
 Verification: `src/engine/template-sync.test.ts`, `src/engine/document-sections.test.ts`
 
 ### DOCE-SECTIONS-4.4 - Sections in the template's order
 
-`templateSectionDrift` shall also list each section of the template's that comes after one the template places after it (`misplaced`), in the document's order, and `syncTemplateSections` shall move each, in the template's order, to its place among the template's sections as `insertTemplateSection` places one (DOCE-SECTIONS-2.5); plain sections stay where they are. The drift banner names such a section "out of order".
+`listTemplateSectionDrift` shall also list each section of the template's that comes after one the template places after it (`misplaced`), in the document's order, and `syncTemplateSections` shall move each, in the template's order, to its place among the template's sections as `insertTemplateSection` places one (DOCE-SECTIONS-2.5); plain sections stay where they are. The drift banner names such a section "out of order".
 
 Implementation: `src/engine/template-sync.ts`, `src/components/document-editor/banner-labels.ts`
 Verification: `src/engine/template-sync.test.ts`
@@ -147,7 +147,7 @@ Verification: `src/engine/template-sync.test.ts`
 
 ### DOCE-SECTIONS-5.1 - Editing the regions on the pages
 
-While `createRegionEditing` is enabled, which the document editor's `onRegionChange` turns on, every page's header and footer shall be editable, an empty one holding a paragraph to type in; a writer's edit in one shall show in the same region of every page of its section, and an edit of the document's own region in every page of a section that shows it, neither the section nor its template section setting its own, in the same transaction, so keys typed before the template holds the edit are all kept; it shall stand over the template's region (`regionEdits`) until the template holds it, and be handed to `onChange` as the section, the region and its stored content (`writeStoredContent`). While it is not enabled, a change the writer still makes inside a read-only region, as an input method composing in the DOM can, shall be no edit: the region takes its template's content back in the same transaction, and nothing is handed to `onChange`.
+While `createRegionEditing` is enabled, which the document editor's `onRegionChange` turns on, every page's header and footer shall be editable, an empty one holding a paragraph to type in; a writer's edit in one shall show in the same region of every page of its section, and an edit of the document's own region in every page of a section that shows it, neither the section nor its template section setting its own, in the same transaction, so keys typed before the template holds the edit are all kept; it shall stand over the template's region (`getRegionEdits`) until the template holds it, and be handed to `onChange` as the section, the region and its stored content (`writeStoredContent`). While it is not enabled, a change the writer still makes inside a read-only region, as an input method composing in the DOM can, shall be no edit: the region takes its template's content back in the same transaction, and nothing is handed to `onChange`.
 
 Implementation: `src/engine/region-editing.ts`, `src/model/templates/page-regions.ts`, `src/engine/document-sections.ts`, `src/components/document-editor/use-document-layout.ts`
 Verification: `src/engine/region-editing.test.ts`, `e2e/template-editor.spec.ts`, `e2e/template-content.spec.ts`
@@ -161,7 +161,7 @@ Verification: `src/engine/template-content-editing.test.ts`, `e2e/template-conte
 
 ### DOCE-SECTIONS-5.3 - The toolbar in template content and the read-only sample
 
-The editor's toolbar shall work in the pages' headers and footers and in a template section's content and placeholder as it does in a document, its marks, lists and variables handed on as edits of the region or part, an edit that only marks text or sets a node's attributes included. With `templatePreviewLock` as the editing lock (`isLocked` of `createDocumentEditing`), the sample around them shall be read-only, a section's own sample shown alone (a third section of its name) included, its toolbar disabled there, and while template content is edited a writer's change that would add, remove or rename a section shall be refused.
+The editor's toolbar shall work in the pages' headers and footers and in a template section's content and placeholder as it does in a document, its marks, lists and variables handed on as edits of the region or part, an edit that only marks text or sets a node's attributes included. With `isTemplatePreviewLocked` as the editing lock (`isLocked` of `createDocumentEditing`), the sample around them shall be read-only, a section's own sample shown alone (a third section of its name) included, its toolbar disabled there, and while template content is edited a writer's change that would add, remove or rename a section shall be refused.
 
 Implementation: `src/engine/template-content-editing.ts`, `src/engine/region-editing.ts`, `labs/src/template-content.lab.tsx`
 Verification: `src/engine/template-content-editing.test.ts`, `src/engine/region-editing.test.ts`, `e2e/template-content.spec.ts`

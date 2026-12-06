@@ -5,9 +5,9 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import {
   applyEdits,
-  automationActor,
   type AutomationEdit,
   type AutomationOptions,
+  getAutomationActor,
 } from './automation.js';
 import { describeBlocks } from './automation-read.js';
 import { listCommentAnchors } from './comments.js';
@@ -107,7 +107,7 @@ describe('automation', () => {
       AGENT,
     );
     expect(textOf(next)).toBe('fault log keeps a record.');
-    if (result.ok) expect(automationActor(result.tr)?.id).toBe('agent-1');
+    if (result.ok) expect(getAutomationActor(result.tr)?.id).toBe('agent-1');
     // The agent's text records who wrote it.
     const written: string[] = [];
     next.doc.descendants((node) => {

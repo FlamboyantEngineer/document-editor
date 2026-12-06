@@ -119,7 +119,7 @@ Verification: `src/session/room-status.test.ts`, `src/session/room-session.test.
 
 ### DOCE-SESSION-3.4 - The connection's gate
 
-The document's capabilities shall be those the host grants, narrowed by the gate of the connection's phase (`connectionGate`, `gateCapabilities`, DOCE-COLLAB-5.2), and its editing mode the one they give, again whenever the phase or the granted capabilities change. A document opened on a draft, or that has synced, stays editable while the connection reconnects or is offline; one that has not stays read-only until the first sync; a read-only connection allows comments only; a refused connection or a room of another generation locks every surface. So does a room that comes to hold what the editor's schema cannot read (DOCE-COLLAB-4.7), whose error is the status's from then on, whatever the connection's phase.
+The document's capabilities shall be those the host grants, narrowed by the gate of the connection's phase (`createConnectionGate`, `gateCapabilities`, DOCE-COLLAB-5.2), and its editing mode the one they give, again whenever the phase or the granted capabilities change. A document opened on a draft, or that has synced, stays editable while the connection reconnects or is offline; one that has not stays read-only until the first sync; a read-only connection allows comments only; a refused connection or a room of another generation locks every surface. So does a room that comes to hold what the editor's schema cannot read (DOCE-COLLAB-4.7), whose error is the status's from then on, whatever the connection's phase.
 
 Implementation: `src/session/room-follow.ts`, `src/session/session-follow.ts`, `src/session/room-session.ts`
 Verification: `src/session/room-session.test.ts`
@@ -149,7 +149,7 @@ Verification: `src/session/room-session.test.ts`, `src/session/room-status.test.
 
 ### DOCE-SESSION-3.8 - The connection's phase
 
-A session's `connection` store shall hold the room connection's phase (`connectionPhase`, DOCE-COLLAB-5.1) and its gate, for a connection status: `connecting` with nothing editable until the session connects, then the phase as the connection's state changes. It shall hold null in store mode.
+A session's `connection` store shall hold the room connection's phase (`getConnectionPhase`, DOCE-COLLAB-5.1) and its gate, for a connection status: `connecting` with nothing editable until the session connects, then the phase as the connection's state changes. It shall hold null in store mode.
 
 Implementation: `src/session/room-follow.ts`, `src/session/room-session.ts`, `src/session/store-session.ts`
 Verification: `src/session/room-session.test.ts`

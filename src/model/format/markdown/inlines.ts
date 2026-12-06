@@ -7,7 +7,7 @@ import { storedCaptionOf } from '../../schema/caption-content.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
-import { assetAddress } from '../writer-values.js';
+import { getAssetAddress } from '../writer-values.js';
 import { codeSpan, escapeText, linkAddress, linkTitle, mathText } from './escape.js';
 import { text, type Writing } from './writing.js';
 
@@ -68,7 +68,7 @@ function linked(value: string, marks: readonly StoredMark[], writing: Writing): 
 
 /** A figure or inline image as Markdown. An inline image with no address keeps its alternative text. */
 export function imageOf(node: StoredNode, writing: Writing): string {
-  const address = assetAddress(node, writing.values);
+  const address = getAssetAddress(node, writing.values);
   const alt = escapeText(text(node.attrs?.alt));
   if (!address) return node.type === 'image' ? alt : '';
   return `![${alt}](${inCell(linkAddress(address), writing)})`;

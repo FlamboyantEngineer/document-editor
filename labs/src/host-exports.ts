@@ -3,7 +3,7 @@
 // counts the pages of once it is ready, as a host would hand it to its PDF printer. File > Print
 // and Mod-P print the pages through the browser's print dialog, styled by the lab's stylesheet.
 
-import { browserPrint, type ExportsAdapter } from '../../src/host/index.js';
+import { createBrowserPrintExport, type ExportsAdapter } from '../../src/host/index.js';
 import { writeDocx, writeMarkdown } from '../../src/model/index.js';
 
 // Hands the reader a file the browser saves.
@@ -22,7 +22,9 @@ const DONE = { ok: true, value: undefined } as const;
 export function labExports(onSnapshot: (pages: number) => void): ExportsAdapter {
   const stylesheet = new URL('build/reference.css', window.location.href).href;
   return {
-    print: browserPrint({ snapshot: { title: 'Sample document', stylesheets: [stylesheet] } }),
+    print: createBrowserPrintExport({
+      snapshot: { title: 'Sample document', stylesheets: [stylesheet] },
+    }),
     entries: [
       {
         id: 'markdown',

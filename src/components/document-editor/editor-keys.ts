@@ -8,13 +8,13 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   canInsertReference,
   canStartComment,
+  findScriptBlockAt,
+  getShortcuts,
   insertMath,
   insertScriptBlock,
-  matchesShortcut,
-  scriptBlockAt,
+  isShortcutPress,
   setFigure,
   type ShortcutId,
-  shortcutsOf,
 } from '../../engine/index.js';
 import { editorComments } from '../document-comments/document-comments.js';
 import type { DocumentEditorProps } from './document-editor.js';
@@ -47,7 +47,7 @@ export function editorKeys({
   run: (command: Command) => void;
 }): (readonly [ShortcutId, () => void])[] {
   // Outside a script block the script key puts an empty one in at once, then edits it there.
-  const editing = scriptBlockAt(state) !== null;
+  const editing = findScriptBlockAt(state) !== null;
   const insertScript = editing ? null : insertScriptBlock('');
   const dialogs: (readonly [ShortcutId, ObjectDialog, boolean, Command | null])[] = onDialog
     ? [
@@ -136,7 +136,7 @@ export function useReadOnlyCommentKey(
     const onKeyDown = (event: KeyboardEvent) => {
       const start = startCommentRef.current;
       if (view.editable || event.defaultPrevented || !start) return;
-      if (!matchesShortcut(shortcutsOf(view.state), 'comment', event)) return;
+      if (!isShortcutPress(getShortcuts(view.state), 'comment', event)) return;
       event.preventDefault();
       start();
     };

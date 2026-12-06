@@ -2,7 +2,7 @@
 // (`createProjectionView`): the whole document is laid out by the layout engine, and the pages move
 // onto each new layout by steps after every edit and when the page width changes, with the caret
 // staying on its text, undo undoing edits, and each page leaving room for the footnotes it holds.
-// The page holding the caret is read from the layout (`pageMap`).
+// The page holding the caret is read from the layout (`getPageMap`).
 
 import { baseKeymap } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
@@ -13,12 +13,12 @@ import {
   BASE_TEMPLATE,
   createDocumentSchema,
   type DocumentFile,
+  hasSameStructure,
   joinDocumentPages,
   readDocumentFile,
-  sameStructure,
   type StoredNode,
 } from '../../src/model/index.js';
-import { pageMap, type ProjectionView } from '../../src/pagination/index.js';
+import { getPageMap, type ProjectionView } from '../../src/pagination/index.js';
 import { applyTemplate } from './lab-document.js';
 import { showOnPages, templateOfWidth } from './lab-pages.js';
 import { sampleId } from './sample-ids.js';
@@ -148,7 +148,7 @@ function sameContent(left: Node, right: Node): boolean {
   const rightContents = contents(right);
   return contents(left).every((content, index) => {
     const other = rightContents[index];
-    return Boolean(content && other && sameStructure(content, other));
+    return Boolean(content && other && hasSameStructure(content, other));
   });
 }
 
@@ -160,7 +160,7 @@ function reportCaret({ state, view }: ProjectionView): void {
   const { from } = state.selection;
   const { dataset } = document.documentElement;
   dataset.labCaretText = state.doc.textBetween(from, from + 12);
-  dataset.labCaretPage = String(pageMap(state, view).pageAt(from)?.number ?? 0);
+  dataset.labCaretPage = String(getPageMap(state, view).pageAt(from)?.number ?? 0);
 }
 
 // Records what a test reads after the editor moved onto new pages: whether they join back into

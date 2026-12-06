@@ -48,7 +48,7 @@ function viewOnlyParts<S>(attrs: DecorationAttrs, spec: S | undefined) {
 }
 
 /** An inline decoration only the editor's view shows. */
-export function viewOnlyInline(
+export function createViewOnlyInline(
   { from, to }: DecorationRange,
   attrs: DecorationAttrs,
   spec?: Parameters<typeof Decoration.inline>[3],
@@ -58,7 +58,7 @@ export function viewOnlyInline(
 }
 
 /** A node decoration only the editor's view shows. */
-export function viewOnlyNode(
+export function createViewOnlyNode(
   { from, to }: DecorationRange,
   attrs: DecorationAttrs,
   spec?: Parameters<typeof Decoration.node>[3],
@@ -68,7 +68,7 @@ export function viewOnlyNode(
 }
 
 /** A widget only the editor's view shows: its element carries the hook. */
-export function viewOnlyWidget(
+export function createViewOnlyWidget(
   pos: number,
   toDOM: (view: EditorView, getPos: () => number | undefined) => HTMLElement,
   spec?: Parameters<typeof Decoration.widget>[2],

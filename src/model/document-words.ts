@@ -22,6 +22,6 @@ export function countWords(doc: ProseMirrorNode): number {
 }
 
 /** The whole minutes reading some words takes, at least one, at a pace of words a minute. */
-export function readingMinutes(words: number, wordsPerMinute = 200): number {
+export function estimateReadingMinutes(words: number, wordsPerMinute = 200): number {
   return Math.max(1, Math.ceil(words / wordsPerMinute));
 }

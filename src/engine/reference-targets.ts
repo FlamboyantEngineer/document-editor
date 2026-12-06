@@ -44,7 +44,10 @@ function titleOf(node: ProseMirrorNode, text: string): string {
 }
 
 /** The targets a document holds, by kind, in reading order: those with an element id. */
-export function referenceTargets(doc: ProseMirrorNode, template: TemplateFile): ReferenceTarget[] {
+export function listReferenceTargets(
+  doc: ProseMirrorNode,
+  template: TemplateFile,
+): ReferenceTarget[] {
   const catalog = catalogDocument(doc, template, ELEMENT_KINDS);
   const targets: ReferenceTarget[] = [];
   for (const [key, kind] of Object.entries(CATALOG_KINDS)) {
@@ -75,7 +78,7 @@ export const internalBaseline = (target: ReferenceTarget): ReferenceBaseline => 
 });
 
 /** The text an internal reference to a target reads, as the template formats its kind. */
-export function internalReferenceText(target: ReferenceTarget, template: TemplateFile): string {
+export function formatInternalReference(target: ReferenceTarget, template: TemplateFile): string {
   const formats = Object.fromEntries(
     Object.entries(template.references?.formats ?? {}).filter(
       (entry): entry is [string, string] => typeof entry[1] === 'string',

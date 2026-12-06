@@ -3,10 +3,10 @@
 
 import {
   type DocumentFile,
+  getTemplatePageMetrics,
+  getTemplateProperties,
   type StoredNode,
   type TemplateFile,
-  templatePageMetrics,
-  templateProperties,
 } from '../../src/model/index.js';
 
 const SENTENCE =
@@ -71,7 +71,7 @@ export function sampleDocument(chapters: readonly string[]): DocumentFile {
 
 /** The height inside a template's page margins. */
 export function bodyHeight(template: TemplateFile): number {
-  const { height, margins } = templatePageMetrics(template);
+  const { height, margins } = getTemplatePageMetrics(template);
   return height - margins.top - margins.bottom;
 }
 
@@ -79,7 +79,7 @@ export function bodyHeight(template: TemplateFile): number {
 export function applyTemplate(template: TemplateFile, previous: readonly string[]): string[] {
   const { style } = document.documentElement;
   for (const name of previous) style.removeProperty(name);
-  const properties = templateProperties(template);
+  const properties = getTemplateProperties(template);
   for (const [name, value] of Object.entries(properties)) style.setProperty(name, value);
   document.documentElement.dataset.labTemplate = template.id;
   return Object.keys(properties);

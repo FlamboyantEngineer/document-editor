@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
-import { completionRequest, normalizeCompletion } from './completion-text.js';
+import { getCompletionRequest, normalizeCompletion } from './completion-text.js';
 
 function stateAt(content: StoredNode[], value: string, offset: number): EditorState {
   const doc = readDocumentFile(
@@ -36,13 +36,13 @@ describe('completion text', () => {
     const content = [paragraph('Scope.'), paragraph('Recovery takes time')];
     const state = stateAt(content, 'Recovery takes time', 'Recovery takes'.length);
     const id: unknown = state.selection.$head.parent.attrs.dataId;
-    expect(completionRequest(state)).toEqual({
+    expect(getCompletionRequest(state)).toEqual({
       before: 'Scope.\nRecovery takes',
       after: ' time',
       elementId: isString(id) && id ? id : null,
       blockType: 'paragraph',
     });
-    expect(completionRequest(state, 8)).toMatchObject({ before: 'ry takes', after: ' time' });
+    expect(getCompletionRequest(state, 8)).toMatchObject({ before: 'ry takes', after: ' time' });
   });
 
   it('DOCE-AUTOMATION-3.1 leaves out the text a suggestion deletes, which the reader reads as gone', () => {
@@ -58,7 +58,7 @@ describe('completion text', () => {
       ],
     };
     const state = stateAt([paragraph('Scope.'), struck], 'takes', 5);
-    expect(completionRequest(state)).toMatchObject({
+    expect(getCompletionRequest(state)).toMatchObject({
       before: 'Scope.\nRecovery takes',
       after: ' time',
     });
@@ -66,7 +66,7 @@ describe('completion text', () => {
 
   it('DOCE-AUTOMATION-3.1 asks nothing in code, in a footnote, or with nothing before the caret', () => {
     const code: StoredNode = { type: 'code_block', content: [{ type: 'text', text: 'let a' }] };
-    expect(completionRequest(stateAt([code], 'let a', 5))).toBeNull();
+    expect(getCompletionRequest(stateAt([code], 'let a', 5))).toBeNull();
     const noted: StoredNode = {
       type: 'paragraph',
       content: [
@@ -76,8 +76,8 @@ describe('completion text', () => {
     };
     const inNote = stateAt([noted], 'Note', 4);
     expect(inNote.selection.$head.parent.type.name).toBe('footnote_entry');
-    expect(completionRequest(inNote)).toBeNull();
-    expect(completionRequest(stateAt([paragraph('  ')], '  ', 2))).toBeNull();
+    expect(getCompletionRequest(inNote)).toBeNull();
+    expect(getCompletionRequest(stateAt([paragraph('  ')], '  ', 2))).toBeNull();
   });
 
   it('DOCE-AUTOMATION-3.8 keeps the first line of an answer, without control characters', () => {

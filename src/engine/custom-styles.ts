@@ -7,8 +7,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
-  customStyleProperties,
   findTemplateSection,
+  getCustomStyleProperties,
   type TemplateFile,
   type TextSettings,
 } from '../model/index.js';
@@ -21,7 +21,7 @@ import { isInlineTextOnly } from './transaction-kind.js';
 const STYLED = new Set(['paragraph', 'heading']);
 
 /** The names of a template's custom styles, in its order. */
-export function customStyleNames(template: TemplateFile): string[] {
+export function listCustomStyleNames(template: TemplateFile): string[] {
   return Object.keys(template.styles?.custom ?? {});
 }
 
@@ -36,7 +36,7 @@ function styledBlocks(state: EditorState): { node: ProseMirrorNode; pos: number 
 }
 
 /** The custom style of the block holding the selection, or null. */
-export function customStyleAt(state: EditorState): string | null {
+export function findCustomStyleAt(state: EditorState): string | null {
   const { parent } = state.selection.$from;
   const name = STYLED.has(parent.type.name) ? String(parent.attrs.className ?? '') : '';
   return name || null;
@@ -91,7 +91,7 @@ export function customStyleHooks(
       const style = String(node.attrs.className ?? '');
       const settings = style ? styleFor(template, name, style) : null;
       if (!settings) return false;
-      const properties = Object.entries(customStyleProperties(settings))
+      const properties = Object.entries(getCustomStyleProperties(settings))
         .map(([property, value]) => `${property}: ${value}`)
         .join('; ');
       found.set(offset + 1 + pos, {

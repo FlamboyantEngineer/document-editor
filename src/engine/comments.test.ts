@@ -14,10 +14,10 @@ import {
 } from './comment-draft.js';
 import {
   addCommentAnchor,
+  getSelectedText,
   linkSuggestionThread,
   listCommentAnchors,
   removeCommentAnchor,
-  selectedText,
   setCommentState,
 } from './comments.js';
 import { listSuggestions } from './suggestion-decisions.js';
@@ -69,7 +69,7 @@ const caption = (value: string): StoredNode => ({
 describe('comment anchors', () => {
   it('DOCE-COMMENTS-1.1 anchors a thread to the selected text, across blocks', () => {
     const state = selected('blue', 'Gamma');
-    expect(selectedText(state)).toBe('blue Gamma');
+    expect(getSelectedText(state)).toBe('blue Gamma');
     const next = run(state, addCommentAnchor('t1'));
     expect(next && listCommentAnchors(next.doc)).toEqual([
       {
@@ -148,7 +148,7 @@ describe('comment anchors', () => {
     const $anchor = doc.resolve(positionOf(doc, 'A1') - 2);
     const $head = doc.resolve(positionOf(doc, 'A2') - 2);
     const state = EditorState.create({ doc, selection: new CellSelection($anchor, $head) });
-    expect(selectedText(state)).toBe('A1 A2');
+    expect(getSelectedText(state)).toBe('A1 A2');
     const next = run(state, addCommentAnchor('t1'));
     expect(next && listCommentAnchors(next.doc)).toEqual([
       expect.objectContaining({
@@ -176,7 +176,7 @@ describe('comment anchors', () => {
   it('DOCE-COMMENTS-1.1 refuses an empty or blank selection', () => {
     const doc = read(paragraph('Alpha blue'));
     const caret = EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
-    expect(selectedText(caret)).toBe('');
+    expect(getSelectedText(caret)).toBe('');
     expect(run(caret, addCommentAnchor('t1'))).toBeNull();
     const at = positionOf(doc, ' blue');
     const blank = EditorState.create({ doc, selection: TextSelection.create(doc, at, at + 1) });

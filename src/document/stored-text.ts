@@ -11,7 +11,7 @@ import { acceptedDocumentText } from './accepted-text.js';
  * the text a reader sees with every suggestion accepted. Empty blocks and nodes the schema cannot
  * read are left out.
  */
-export function storedDocumentText(file: DocumentFile, schema: Schema): string {
+export function getStoredText(file: DocumentFile, schema: Schema): string {
   const { doc } = readDocumentFile(file, schema, { unknown: 'drop' });
   return acceptedDocumentText(doc);
 }

@@ -95,7 +95,7 @@ export interface SessionDocument {
   readonly editingMode: EditingMode;
 }
 
-/** A room connection's phase, and what the reader may do in it (`connectionGate`). */
+/** A room connection's phase, and what the reader may do in it (`createConnectionGate`). */
 export interface SessionConnection {
   readonly phase: ConnectionPhase;
   readonly gate: ConnectionGate;

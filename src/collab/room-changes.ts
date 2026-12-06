@@ -88,7 +88,7 @@ function readable<T>(read: () => T): T | null {
  * change to `meta` needs `edit`, and a change to another type is `outside` the room's layout.
  * Create it while the room holds its seed, before connections write.
  */
-export function watchRoomChanges(doc: Doc, { schema }: RoomChangeOptions): RoomChangeWatch {
+export function createRoomChangeWatch(doc: Doc, { schema }: RoomChangeOptions): RoomChangeWatch {
   const content = doc.get(CONTENT_TYPE);
   const comments = doc.get(COMMENTS_TYPE);
   const meta = doc.get(META_TYPE);

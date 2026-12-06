@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
-import { authorshipKey, createAuthorship, documentAuthors, showAuthorship } from './authorship.js';
-import { colorSlotsOf, setColorSlots } from './color-slots.js';
+import {
+  authorshipKey,
+  createAuthorship,
+  listDocumentAuthors,
+  showAuthorship,
+} from './authorship.js';
+import { getColorSlots, setColorSlots } from './color-slots.js';
 import {
   createPresence,
   listPeers,
@@ -57,8 +62,8 @@ const authorSlots = (state: EditorState) => {
 describe('colour slots', () => {
   it('DOCE-COLLAB-1.8 places people in the default slots until the host sets a count', () => {
     const state = stateOf();
-    expect(colorSlotsOf(state)).toBe(PRESENCE_COLOR_SLOTS);
-    expect(colorSlotsOf(EditorState.create({ schema: documentSchema }))).toBe(8);
+    expect(getColorSlots(state)).toBe(PRESENCE_COLOR_SLOTS);
+    expect(getColorSlots(EditorState.create({ schema: documentSchema }))).toBe(8);
     const withPeers = state.apply(setPeers(state, peers));
     expect(new Set(listPeers(withPeers).map((peer) => peer.slot)).size).toBe(8);
     expect(authorSlots(state).size).toBe(8);
@@ -69,12 +74,12 @@ describe('colour slots', () => {
     const withPeers = state.apply(setPeers(state, peers));
     const { done, next } = run(withPeers, setColorSlots(50));
     expect(done).toBe(true);
-    expect(colorSlotsOf(next)).toBe(50);
+    expect(getColorSlots(next)).toBe(50);
     const placed = listPeers(next).map((peer) => peer.slot);
     expect(new Set(placed).size).toBe(12);
     expect(placed.every((slot) => slot >= 0 && slot < 50)).toBe(true);
     expect(authorSlots(next).size).toBe(12);
-    expect(new Set(documentAuthors(next.doc, 50).map((author) => author.slot)).size).toBe(12);
+    expect(new Set(listDocumentAuthors(next.doc, 50).map((author) => author.slot)).size).toBe(12);
     // Peers set later are placed in the same count.
     const later = next.apply(setPeers(next, peers.slice(0, 3)));
     expect(listPeers(later).map((peer) => peer.slot)).toEqual(
@@ -87,10 +92,10 @@ describe('colour slots', () => {
     expect(run(state, setColorSlots(8)).done).toBe(false);
     expect(run(state, setColorSlots(undefined)).done).toBe(false);
     expect(run(state, setColorSlots(0)).done).toBe(false);
-    expect(colorSlotsOf(run(state, setColorSlots(12.7)).next)).toBe(12);
+    expect(getColorSlots(run(state, setColorSlots(12.7)).next)).toBe(12);
     const set = run(state, setColorSlots(50)).next;
     expect(run(set, setColorSlots(50)).done).toBe(false);
-    expect(colorSlotsOf(run(set, setColorSlots(Number.NaN)).next)).toBe(8);
+    expect(getColorSlots(run(set, setColorSlots(Number.NaN)).next)).toBe(8);
     // Without presence or authorship there is nothing to place.
     expect(run(stateOf([]), setColorSlots(50)).done).toBe(false);
   });

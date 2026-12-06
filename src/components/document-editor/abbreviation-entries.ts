@@ -13,8 +13,8 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
 import { abbreviationAt } from '../../engine/abbreviations.js';
 import {
-  abbreviationAlternatives,
-  abbreviationIssueAt,
+  findAbbreviationIssueAt,
+  listAbbreviationAlternatives,
   relinkAbbreviation,
   setAbbreviationDisplay,
   unlinkAbbreviation,
@@ -42,9 +42,9 @@ function relinkEntries(view: EditorView, { labels, openDialog }: AbbreviationEnt
       onAction: () => openDialog({ kind: 'abbreviation' }),
     });
   }
-  if (abbreviationIssueAt(view.state) !== 'duplicate') return entries;
+  if (findAbbreviationIssueAt(view.state) !== 'duplicate') return entries;
   return entries.concat(
-    abbreviationAlternatives(view.state).map((entry) =>
+    listAbbreviationAlternatives(view.state).map((entry) =>
       commandEntry(
         view,
         {

@@ -54,7 +54,7 @@ function printOnce(frame: HTMLIFrameElement, shown: Window) {
  * print snapshot in a hidden frame, printed once it has loaded, the frame removed after; nothing
  * prints when the editor unmounts first.
  */
-export function browserPrint(options: BrowserPrintOptions = {}): DocumentExport {
+export function createBrowserPrintExport(options: BrowserPrintOptions = {}): DocumentExport {
   return {
     id: options.id ?? 'print',
     label: options.label ?? 'Print',

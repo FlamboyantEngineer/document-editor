@@ -17,13 +17,13 @@ function sameValue<V>(left: V, right: V): boolean {
 }
 
 /** Whether two nodes have the same types, text and marks throughout, whatever their attributes. */
-export function sameStructure(left: ProseMirrorNode, right: ProseMirrorNode): boolean {
+export function hasSameStructure(left: ProseMirrorNode, right: ProseMirrorNode): boolean {
   if (left === right) return true;
   if (left.type !== right.type || !Mark.sameSet(left.marks, right.marks)) return false;
   if (left.isText) return left.text === right.text;
   if (left.childCount !== right.childCount) return false;
   for (let index = 0; index < left.childCount; index += 1) {
-    if (!sameStructure(left.child(index), right.child(index))) return false;
+    if (!hasSameStructure(left.child(index), right.child(index))) return false;
   }
   return true;
 }
@@ -77,7 +77,7 @@ function differingPages(section: ProseMirrorNode, target: ProseMirrorNode): Page
   while (from <= last && from <= targetLast) {
     const page = pages[from];
     const targetPage = targetPages[from];
-    if (!page || !targetPage || !sameStructure(page, targetPage)) break;
+    if (!page || !targetPage || !hasSameStructure(page, targetPage)) break;
     from += 1;
   }
   if (from > last && from > targetLast) return null;
@@ -86,7 +86,7 @@ function differingPages(section: ProseMirrorNode, target: ProseMirrorNode): Page
   while (last - tail > from && targetLast - tail > from) {
     const page = pages[last - tail];
     const targetPage = targetPages[targetLast - tail];
-    if (!page || !targetPage || !sameStructure(page, targetPage)) break;
+    if (!page || !targetPage || !hasSameStructure(page, targetPage)) break;
     tail += 1;
   }
   return { from, to: last - tail, targetTo: targetLast - tail };
@@ -108,7 +108,7 @@ function resplit({ tr, target, rules }: Repagination, pos: number) {
   joinSectionPages(tr, pos, { from: range.from, to: range.to, rules });
   const joined = tr.doc.nodeAt(pos);
   const targetJoined = scratch.doc.nodeAt(pos);
-  if (!joined || !targetJoined || !sameStructure(joined, targetJoined)) return false;
+  if (!joined || !targetJoined || !hasSameStructure(joined, targetJoined)) return false;
   copyAttrs(tr, pos, targetJoined);
   return invertPageJoin(tr, scratch);
 }
@@ -120,7 +120,7 @@ function repaginateSection(job: Repagination, pos: number) {
   if (!section || !targetSection || section.eq(targetSection)) return;
   if (!resplit(job, pos)) return replaceNode(tr, pos, targetSection);
   const result = tr.doc.nodeAt(pos);
-  if (result && sameStructure(result, targetSection)) copyAttrs(tr, pos, targetSection);
+  if (result && hasSameStructure(result, targetSection)) copyAttrs(tr, pos, targetSection);
   if (!tr.doc.nodeAt(pos)?.eq(targetSection)) replaceNode(tr, pos, targetSection);
 }
 

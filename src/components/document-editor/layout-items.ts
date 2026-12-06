@@ -14,7 +14,7 @@ import type { IconSource } from '@flamboyantengineer/ui-components/icon';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { Command } from 'prosemirror-state';
 import {
-  activeLayoutPreset,
+  getActiveLayoutPreset,
   insertLayoutSectionBelow,
   moveLayoutSection,
   removeLayoutSection,
@@ -47,7 +47,7 @@ const commandEntry = (
 /** The layout menu's entries: the presets, the active one selected, then the section actions. */
 export function layoutEntries(context: EditorContext): MenuEntry[] {
   const { labels } = context;
-  const active = activeLayoutPreset(context.state);
+  const active = getActiveLayoutPreset(context.state);
   return [
     ...DOCUMENT_LAYOUT_PRESETS.map((preset) => ({
       ...commandEntry(

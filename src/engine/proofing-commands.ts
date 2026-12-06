@@ -99,7 +99,7 @@ export function countDocumentIssues(state: EditorState): number {
 }
 
 /** The issue at a position, or null. */
-export function proofingIssueAt(state: EditorState, pos: number): ProofingIssueAt | null {
+export function findProofingIssueAt(state: EditorState, pos: number): ProofingIssueAt | null {
   return markedIssues(state, pos)[0] ?? null;
 }
 
@@ -240,7 +240,7 @@ export function setProofingLanguage(language: string | null): Command {
 export const recheckProofing: Command = proofingMeta({ recheck: true });
 
 /** The languages the proofers check, each once, in the order they list them. */
-export function proofingLanguages(state: EditorState) {
+export function listProofingLanguages(state: EditorState) {
   const seen = new Map<string, { id: string; label: string }>();
   for (const proofer of proofingKey.getState(state)?.proofers ?? []) {
     for (const language of proofer.languages ?? []) {

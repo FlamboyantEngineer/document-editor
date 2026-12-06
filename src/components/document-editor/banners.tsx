@@ -24,9 +24,9 @@ import {
   useState,
 } from 'react';
 import {
+  listTemplateSectionDrift,
   type SectionDrift,
   syncTemplateSections,
-  templateSectionDrift,
 } from '../../engine/template-sync.js';
 import { hostResult } from '../../host/host-result.js';
 import type { FontsAdapter } from '../../host/index.js';
@@ -136,7 +136,7 @@ function useTemplateDrift(template: TemplateFile, isEnabled: boolean) {
       checked = doc;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        const next = templateSectionDrift(doc, template);
+        const next = listTemplateSectionDrift(doc, template);
         if (sameDrift(next, found.current)) return;
         found.current = next;
         setDrift(next);

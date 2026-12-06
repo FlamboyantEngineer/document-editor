@@ -21,8 +21,8 @@ import {
 import { withElementIds } from '../../src/document/index.js';
 import {
   type ContentLimit,
+  countDocument,
   createDocumentEditing,
-  documentCounts,
   ELEMENT_IDS_REPAIR,
   markRemote,
 } from '../../src/engine/index.js';
@@ -88,7 +88,7 @@ const DEFAULT_CHOICES: EditingChoices = {
 
 // A limit a little above what the document holds now, so a few more words reach it.
 function limitFor(choice: LimitChoice, state: EditorState): ContentLimit | undefined {
-  const counts = documentCounts(state.doc);
+  const counts = countDocument(state.doc);
   if (choice === 'words') return { words: counts.words + 5 };
   if (choice === 'characters') return { characters: counts.characters + 30 };
   return undefined;

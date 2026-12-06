@@ -6,7 +6,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ObjectBox } from '../layout-engine/blocks/types.js';
 import { sectionScope } from '../model/pagination/document-pages.js';
-import { regionAt } from '../model/schema/document-structure.js';
+import { findRegionAt } from '../model/schema/document-structure.js';
 import { sectionContentWidth } from './content-width.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { insertedTexts } from './inserted-texts.js';
@@ -20,7 +20,7 @@ export function objectBoxAt(state: EditorState, pos: number): ObjectBox | null {
   const node = state.doc.nodeAt(pos);
   if (!engine || !node || node.isLeaf) return null;
   const $inside = state.doc.resolve(pos + 1);
-  const region = regionAt($inside);
+  const region = findRegionAt($inside);
   if (region?.kind !== 'content' || $inside.depth <= region.depth) return null;
   const block = $inside.node(region.depth + 1);
   // With the words the pages laid the block out with, so its kept layout is read.
@@ -36,7 +36,7 @@ export function contentRoomAt(state: EditorState, pos: number): number | null {
   const engine = forcedLinesKey.getState(state)?.engine;
   if (!engine) return null;
   const $pos = state.doc.resolve(Math.min(Math.max(0, pos), state.doc.content.size));
-  const region = regionAt($pos);
+  const region = findRegionAt($pos);
   return sectionContentWidth(engine.template, region ? sectionScope(region.section.node) : null);
 }
 

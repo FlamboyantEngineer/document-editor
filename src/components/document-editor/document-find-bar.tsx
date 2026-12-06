@@ -9,16 +9,16 @@ import { FindBar } from '@flamboyantengineer/ui-components/find-bar';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  getMatchAt,
+  getSearchSeed,
+  getShortcuts,
   isMatchReplaceable,
-  matchAt,
-  matchesShortcut,
+  isShortcutPress,
   replaceAllMatches,
   replaceMatch,
-  searchSeed,
   selectNextMatch,
   selectPreviousMatch,
   setSearch,
-  shortcutsOf,
 } from '../../engine/index.js';
 import { anyReplaceable, searchState } from '../../engine/search.js';
 import { isKeyTaken } from '../../engine/taken-keys.js';
@@ -48,7 +48,7 @@ interface DocumentFindBarProps {
 // Whether the writer may replace the current match, and any match.
 function replaceability(state: EditorContext['state']) {
   const search = searchState(state);
-  const current = search && matchAt(search.list, search.current);
+  const current = search && getMatchAt(search.list, search.current);
   return {
     current: Boolean(current && isMatchReplaceable(state, current)),
     any: search ? anyReplaceable(state, search.list) : false,
@@ -81,7 +81,7 @@ export function useFindBar(
     return (mode: FindBarMode = 'find') => {
       // With `find: 'pane'` a side panel takes the request when it can show the search pane.
       if (scope === 'pane' && !panes.focusSearch(mode)) return false;
-      const seed = view ? searchSeed(view.state) : null;
+      const seed = view ? getSearchSeed(view.state) : null;
       if (view && seed) {
         const options = searchState(view.state, scope)?.options;
         setSearch(seed, options, scope)(view.state, view.dispatch, view);
@@ -127,8 +127,8 @@ function useFindShortcuts(
         return;
       }
       if (event.defaultPrevented) return;
-      const table = shortcutsOf(view.state);
-      const id = FIND_KEYS.find((each) => matchesShortcut(table, each, event));
+      const table = getShortcuts(view.state);
+      const id = FIND_KEYS.find((each) => isShortcutPress(table, each, event));
       // A key nothing opens on is left to the browser, as its own find.
       if (id && runFindKey(view, id, { open, searching: close !== null })) event.preventDefault();
     };

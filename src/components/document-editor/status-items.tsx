@@ -12,11 +12,11 @@ import type { EditorView } from 'prosemirror-view';
 import { memo, useCallback, useContext, useEffect, useRef } from 'react';
 import { hasAbbreviationHealth } from '../../engine/abbreviation-health.js';
 import {
-  contentLimitOf,
-  documentCounts,
-  documentWords,
+  countDocument,
+  countDocumentWords,
+  getContentLimit,
   isProofingPending,
-  proofingLanguages,
+  listProofingLanguages,
   selectNextProofingIssue,
   setProofingLanguage,
 } from '../../engine/index.js';
@@ -26,7 +26,7 @@ import {
   proofingState,
   revealSelectedProofingIssue,
 } from '../../engine/proofing-commands.js';
-import { pageMap } from '../../pagination/index.js';
+import { getPageMap } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { sameFields } from '../../utils/same-fields.js';
 import type { EditorContext } from './editor-context.js';
@@ -66,7 +66,7 @@ export function DocumentPageStatus() {
     (inView: number | null) => {
       const editor = store?.get();
       if (!editor) return null;
-      const map = pageMap(editor.state, editor.view);
+      const map = getPageMap(editor.state, editor.view);
       const pages = Math.max(map.pages().length, 1);
       const page = inView ?? map.pageAt(editor.state.selection.head)?.number ?? 1;
       return { page: Math.min(page, pages), pages };
@@ -84,14 +84,15 @@ export function DocumentPageStatus() {
 // the editing's limit while it keeps one.
 const selectWordStatus = (editor: EditorContext) => {
   const { state, labels } = editor;
-  const limit = contentLimitOf(state);
+  const limit = getContentLimit(state);
   const unit = limit?.words !== undefined ? 'words' : 'characters';
   const most = limit?.[unit];
   if (most === undefined) {
-    const { words, selectedWords } = documentWords(state);
+    const { words, selectedWords } = countDocumentWords(state);
     return { text: labels.wordStatus(words, selectedWords), over: undefined };
   }
-  const used = unit === 'words' ? documentWords(state).words : documentCounts(state.doc).characters;
+  const used =
+    unit === 'words' ? countDocumentWords(state).words : countDocument(state.doc).characters;
   return { text: labels.limitStatus(used, most, unit), over: used > most };
 };
 
@@ -235,7 +236,7 @@ function selectProofingLanguage({
 }: EditorContext): ProofingLanguageMenuProps | null {
   const proofing = proofingState(state);
   return proofing
-    ? { view, labels, languages: proofingLanguages(state), language: proofing.language }
+    ? { view, labels, languages: listProofingLanguages(state), language: proofing.language }
     : null;
 }
 

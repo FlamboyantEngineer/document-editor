@@ -10,7 +10,7 @@ import { DecorationSet, type EditorView } from 'prosemirror-view';
 import { isCssColor } from '../model/schema/css-color.js';
 import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { isFields, isNumber, isString } from '../utils/value-guards.js';
-import { viewOnlyInline, viewOnlyWidget } from '../utils/view-only-decorations.js';
+import { createViewOnlyInline, createViewOnlyWidget } from '../utils/view-only-decorations.js';
 import { createBodySelection } from './body-selection.js';
 import { addressResolver, type PresenceRange } from './presence-address.js';
 import { sectionTextRanges } from './section-text-selection.js';
@@ -103,7 +103,9 @@ export function placePeers(
   slots: number = PRESENCE_COLOR_SLOTS,
 ): PlacedPeer[] {
   const count = colorSlotCount(slots);
-  const order = [...new Map(peers.map((peer) => [peer.id, peer])).values()].sort(byName);
+  const order = [...new Map(peers.map((peer) => [peer.id, peer])).values()].sort(
+    comparePeersByName,
+  );
   const taken = new Set<number>();
   const placed = new Map<string, number>();
   for (const { id } of order) {
@@ -120,7 +122,7 @@ export function placePeers(
 }
 
 /** The order the avatars list people in: by name, then by id. */
-export function byName(a: Peer, b: Peer): number {
+export function comparePeersByName(a: Peer, b: Peer): number {
   return a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
@@ -186,13 +188,13 @@ function decorate(doc: ProseMirrorNode, peers: readonly PlacedPeer[]): Decoratio
     const ranges = peer.bodySelection ? (bodies ?? []) : textRanges(doc, anchor, head);
     return [
       ...ranges.map((range) =>
-        viewOnlyInline(range, {
+        createViewOnlyInline(range, {
           class: 'de-presence-selection',
           'data-presence-name': peer.name,
           ...peerAttrs(peer),
         }),
       ),
-      viewOnlyWidget(head, caret(peer, stack), { key: caretKey(peer, stack), side: 1, peer }),
+      createViewOnlyWidget(head, caret(peer, stack), { key: caretKey(peer, stack), side: 1, peer }),
     ];
   });
   return DecorationSet.create(doc, decorations);

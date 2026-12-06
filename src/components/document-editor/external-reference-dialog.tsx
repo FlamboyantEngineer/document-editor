@@ -8,10 +8,10 @@ import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { useEffect, useRef, useState } from 'react';
 import {
-  citationLabel,
-  citationText,
+  findReferenceAt,
+  formatCitation,
+  formatCitationLabel,
   insertReference,
-  referenceAt,
   type ReferenceSource,
 } from '../../engine/index.js';
 import { hostResult, UNAVAILABLE } from '../../host/host-result.js';
@@ -22,7 +22,7 @@ import {
   type ReferenceTargetBaseline,
   type TemplateFile,
 } from '../../model/index.js';
-import { referenceBaselineOf } from '../../model/reference-format.js';
+import { getReferenceBaseline } from '../../model/reference-format.js';
 import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 
@@ -38,8 +38,8 @@ const WHOLE_DOCUMENT = 'document';
 
 // The citation of the reference holding the selection, which the dialog edits, or null.
 function citationAt(view: DialogProps['view']) {
-  const current = referenceAt(view.state);
-  const baseline = current ? referenceBaselineOf(current.mark) : null;
+  const current = findReferenceAt(view.state);
+  const baseline = current ? getReferenceBaseline(current.mark) : null;
   if (!current || !baseline || internalTargetId(current.mark)) return null;
   const refType = String(current.mark.attrs.refType);
   const document = { ...baseline, target: null };
@@ -49,7 +49,7 @@ function citationAt(view: DialogProps['view']) {
       reference: {
         refType,
         baseline: document,
-        label: citationLabel({ refType, baseline: document }),
+        label: formatCitationLabel({ refType, baseline: document }),
       },
     },
     target: baseline.target,
@@ -260,6 +260,6 @@ function citeFrom({
   if (!citation || (!whole && !target)) return null;
   const { refType } = citation.reference;
   const baseline = { ...citation.reference.baseline, target: whole ? null : target };
-  const text = citationText({ refType, baseline, includeRevision }, template);
+  const text = formatCitation({ refType, baseline, includeRevision }, template);
   return { kind: 'external', refType, baseline, text, includeRevision };
 }

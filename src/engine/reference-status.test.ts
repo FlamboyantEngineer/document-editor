@@ -13,9 +13,9 @@ import {
 import {
   citationKey,
   createReferenceStatus,
+  findReferenceStatusAt,
+  getReferenceUpdateText,
   REFERENCE_STATUS_HINTS,
-  referenceStatusAt,
-  referenceUpdateText,
   refreshReferenceStatus,
   resolveCitations,
   updateReference,
@@ -118,7 +118,7 @@ describe('reference status', () => {
       stateOf([{ type: 'paragraph', content: [text('PWR-100', [cited()])] }]),
       'broken',
     );
-    expect(referenceStatusAt(state)).toBe('broken');
+    expect(findReferenceStatusAt(state)).toBe('broken');
     expect(updateReference(BASE_TEMPLATE)(state)).toBe(false);
     const view = new EditorView(document.createElement('div'), { state });
     const marked = view.dom.querySelector('[data-reference-status="broken"]');
@@ -128,8 +128,10 @@ describe('reference status', () => {
 
   it('DOCE-REFERENCES-1.5 sees a new snapshot of the revision cited as an update', () => {
     const state = stateOf([{ type: 'paragraph', content: [text('PWR-100', [cited()])] }]);
-    expect(referenceStatusAt(record(state, { ...CITED }))).toBe('current');
-    expect(referenceStatusAt(record(state, { ...CITED, revisionId: 'snapshot-2' }))).toBe('update');
+    expect(findReferenceStatusAt(record(state, { ...CITED }))).toBe('current');
+    expect(findReferenceStatusAt(record(state, { ...CITED, revisionId: 'snapshot-2' }))).toBe(
+      'update',
+    );
   });
 
   it('DOCE-REFERENCES-1.5 takes an update rewriting only what changed, keeping the marks of the rest', () => {
@@ -146,7 +148,7 @@ describe('reference status', () => {
       },
     ]);
     const updated = record(state, { ...CITED, title: 'Power bus' });
-    expect(referenceUpdateText(updated, BASE_TEMPLATE)).toBe('PWR-100 - Power bus');
+    expect(getReferenceUpdateText(updated, BASE_TEMPLATE)).toBe('PWR-100 - Power bus');
     let next = updated;
     expect(updateReference(BASE_TEMPLATE)(updated, (tr) => (next = updated.apply(tr)))).toBe(true);
     const texts = listReferences(next.doc).map((each) => next.doc.textBetween(each.from, each.to));
@@ -184,7 +186,7 @@ describe('reference status', () => {
       resolveCitations(new Map([[KEY, 'no-access']]))(view.state, view.dispatch);
       waiting.resolve();
       await vi.advanceTimersByTimeAsync(0);
-      expect(referenceStatusAt(view.state)).toBe('no-access');
+      expect(findReferenceStatusAt(view.state)).toBe('no-access');
       expect(onBroken).toHaveBeenCalledWith([{ documentId: 'second', targetId: null }]);
     } finally {
       view.destroy();
@@ -237,7 +239,7 @@ describe('reference status', () => {
     first.resolve();
     await vi.advanceTimersByTimeAsync(10);
     expect(resolve).toHaveBeenCalledTimes(2);
-    expect(referenceStatusAt(view.state)).toBe('current');
+    expect(findReferenceStatusAt(view.state)).toBe('current');
     view.destroy();
   });
 
@@ -252,11 +254,11 @@ describe('reference status', () => {
     );
     const view = new EditorView(document.createElement('div'), { state });
     await vi.advanceTimersByTimeAsync(20);
-    expect(referenceStatusAt(view.state)).toBe('no-access');
+    expect(findReferenceStatusAt(view.state)).toBe('no-access');
     refreshReferenceStatus(view.state, view.dispatch);
     await vi.advanceTimersByTimeAsync(20);
     expect(resolve).toHaveBeenCalledTimes(2);
-    expect(referenceStatusAt(view.state)).toBe('no-access');
+    expect(findReferenceStatusAt(view.state)).toBe('no-access');
     view.destroy();
   });
 

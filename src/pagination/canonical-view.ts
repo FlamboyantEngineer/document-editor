@@ -8,7 +8,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isFunction } from '../utils/value-guards.js';
 import { bindViewPages } from './object-boxes.js';
-import { bindPageMaps, pageMap } from './page-map.js';
+import { bindPageMaps, getPageMap } from './page-map.js';
 import type { ProjectionMap } from './projection-map.js';
 import { canonicalNodeAt } from './selection-mirror.js';
 
@@ -74,7 +74,7 @@ const isViewMember = (key: string | symbol, view: EditorView): key is keyof Edit
  * `dispatch` goes to the canonical dispatch, and `coordsAtPos`, `domAtPos`, `nodeDOM`, `posAtDOM`
  * and `posAtCoords` take and give canonical positions.
  */
-export function canonicalView(view: EditorView, source: CanonicalViewSource): EditorView {
+export function createCanonicalView(view: EditorView, source: CanonicalViewSource): EditorView {
   const methods = mappedMethods(view, source);
   const canonical = new Proxy(view, {
     get(target, key) {
@@ -85,7 +85,7 @@ export function canonicalView(view: EditorView, source: CanonicalViewSource): Ed
       return isFunction(value) ? value.bind(target) : value;
     },
   });
-  bindPageMaps(canonical, (state) => pageMap(state, view));
+  bindPageMaps(canonical, (state) => getPageMap(state, view));
   bindViewPages(canonical, {
     state: () => view.state,
     toPages: (pos) => source.map().toProjection(pos, 1),

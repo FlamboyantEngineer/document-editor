@@ -50,7 +50,7 @@ function joinsBefore(node: StoredNode, suggestions: SuggestionsMode): boolean {
  * block whose suggested break goes is written joined into the text block before it, which keeps
  * its type and attributes.
  */
-export function keptContent(
+export function keepAcceptedContent(
   content: readonly StoredNode[] | undefined,
   suggestions: SuggestionsMode,
 ): StoredNode[] {

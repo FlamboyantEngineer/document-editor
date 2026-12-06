@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type { CommentTarget } from '../host/index.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { commentAnchors, createCommentAnchors, lostCommentThreads } from './comment-anchors.js';
+import { createCommentAnchors, getCommentAnchors, lostCommentThreads } from './comment-anchors.js';
 import {
   anchorThreads,
   describeCommentTarget,
+  listUnplacedThreads,
   resolveCommentTarget,
-  unplacedThreads,
 } from './comment-targets.js';
 import { addCommentAnchor } from './comments.js';
 import { markRemote, markSystemChange } from './transaction-kind.js';
@@ -72,7 +72,7 @@ const deleteWord = (state: EditorState, edit: (tr: Transaction) => Transaction =
 };
 
 const anchoredText = (state: EditorState) =>
-  commentAnchors(state).map((anchor) => `${anchor.thread}@${anchor.from}:${anchor.text}`);
+  getCommentAnchors(state).map((anchor) => `${anchor.thread}@${anchor.from}:${anchor.text}`);
 
 const text = (doc: Node, range: { from: number; to: number } | undefined) =>
   range ? doc.textBetween(range.from - 3, range.to + 1) : null;
@@ -82,17 +82,17 @@ describe('threads whose text is deleted', () => {
     const state = marked();
     expect(describeCommentTarget(state, 't1')).toEqual(SECOND);
     const deleted = deleteWord(state);
-    expect(commentAnchors(deleted)).toEqual([]);
+    expect(getCommentAnchors(deleted)).toEqual([]);
     expect([...lostCommentThreads(deleted)]).toEqual(['t1']);
     // The stored target still names the deleted word: placing it is refused while it is lost.
     const threads = [{ id: 't1', state: 'open' as const, target: SECOND }];
-    expect(unplacedThreads(deleted, threads)).toEqual([]);
+    expect(listUnplacedThreads(deleted, threads)).toEqual([]);
     const placed = run(deleted, anchorThreads(threads));
-    expect(commentAnchors(placed)).toEqual([]);
+    expect(getCommentAnchors(placed)).toEqual([]);
     // Typing elsewhere keeps it lost.
     const typed = placed.apply(placed.tr.insertText('Now: ', 1));
     expect(run(typed, anchorThreads(threads)).doc.eq(typed.doc)).toBe(true);
-    expect(commentAnchors(run(typed, anchorThreads(threads)))).toEqual([]);
+    expect(getCommentAnchors(run(typed, anchorThreads(threads)))).toEqual([]);
   });
 
   it('DOCE-COMMENTS-2.44 brings the anchor back with an undo of the deletion, and loses it again on redo', () => {
@@ -110,8 +110,8 @@ describe('threads whose text is deleted', () => {
     const state = run(EditorState.create({ doc: DOC, plugins: plugins() }), anchorThreads(threads));
     expect(anchoredText(state)).toEqual([`t1@${alarm(DOC, 1)}:alarm`]);
     const deleted = deleteWord(state);
-    expect(commentAnchors(run(deleted, anchorThreads(threads)))).toEqual([]);
-    expect(unplacedThreads(deleted, threads)).toEqual([]);
+    expect(getCommentAnchors(run(deleted, anchorThreads(threads)))).toEqual([]);
+    expect(listUnplacedThreads(deleted, threads)).toEqual([]);
     const back = run(deleted, undo);
     expect(anchoredText(back)).toEqual([`t1@${alarm(DOC, 1)}:alarm`]);
     expect(describeCommentTarget(back, 't1')).toEqual(SECOND);
@@ -139,7 +139,7 @@ describe('threads whose text is deleted', () => {
     expect(resolveCommentTarget(DOC, lost)).toBeNull();
     const state = EditorState.create({ doc: DOC, plugins: plugins() });
     expect(
-      commentAnchors(run(state, anchorThreads([{ id: 't1', state: 'open', target: lost }]))),
+      getCommentAnchors(run(state, anchorThreads([{ id: 't1', state: 'open', target: lost }]))),
     ).toEqual([]);
   });
 

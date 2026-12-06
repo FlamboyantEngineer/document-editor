@@ -10,15 +10,15 @@ import { isInlineTextOnly } from '../engine/transaction-kind.js';
 const LAYOUT_NOW_META = 'pagination-now';
 
 /** Asks for the pages to be laid out on the next frame after a transaction, without settling. */
-export function layoutNow(tr: Transaction): Transaction {
+export function requestLayoutNow(tr: Transaction): Transaction {
   return tr.setMeta(LAYOUT_NOW_META, true);
 }
 
 /**
- * Whether a transaction lays the pages out at once: one marked so (`layoutNow`), a paste or a
+ * Whether a transaction lays the pages out at once: one marked so (`requestLayoutNow`), a paste or a
  * drop, or any change to the document beyond typing or deleting text inside one textblock.
  */
-export function wantsLayoutNow(tr: Transaction): boolean {
+export function isLayoutNowRequested(tr: Transaction): boolean {
   if (tr.getMeta(LAYOUT_NOW_META) === true) return true;
   if (!tr.docChanged) return false;
   const event = tr.getMeta('uiEvent') as unknown;
@@ -41,7 +41,7 @@ export interface Showing {
  */
 export function shownBy(made: readonly Transaction[]): Showing {
   return {
-    now: made.some(wantsLayoutNow),
+    now: made.some(isLayoutNowRequested),
     scroll: made.some((each) => each.scrolledIntoView),
   };
 }

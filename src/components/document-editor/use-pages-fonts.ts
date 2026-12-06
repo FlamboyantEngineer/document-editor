@@ -18,11 +18,11 @@ import type { FontFiles } from '../../host/font-adapters.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
   type BrowserLayoutReason,
+  listTemplateFontFamilies,
   loadPagesFonts,
   PAGE_GENERICS,
   type PagesFonts,
   type ServedFonts,
-  templateFontFamilies,
 } from '../../pagination/index.js';
 import { retryDelay } from '../../pagination/served-fonts.js';
 import { aliasTemplateFonts, resolveServedTemplate } from '../../pagination/served-template.js';
@@ -182,7 +182,7 @@ function useSettledTemplateFonts(
   useEffect(() => {
     if (!served) return undefined;
     let active = true;
-    void served.add(templateFontFamilies(template)).then((added) => {
+    void served.add(listTemplateFontFamilies(template)).then((added) => {
       if (active) setSettledFor({ template, fonts: served });
       // A previous template can still bring in generic mappings the current one uses.
       if (added) {
@@ -226,7 +226,7 @@ function usePagesFonts(
     const doc = measureIn.current?.ownerDocument;
     if (!asked || !doc) return undefined;
     const families = () => [
-      ...new Set([...templateFontFamilies(latestTemplate.current), ...PAGE_GENERICS]),
+      ...new Set([...listTemplateFontFamilies(latestTemplate.current), ...PAGE_GENERICS]),
     ];
     let latest: Loading | null = null;
     const load = keepLoading(fonts, families, {

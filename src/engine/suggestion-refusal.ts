@@ -221,7 +221,7 @@ export function suggestionRefusalReason(
 }
 
 /** The change suggest mode refused last, or null once the writer has changed the document since. */
-export function suggestionRefusalOf(state: EditorState): SuggestionRefusal | null {
+export function getSuggestionRefusal(state: EditorState): SuggestionRefusal | null {
   const kept = refusalKey.getState(state);
   return kept?.reason ? { reason: kept.reason, count: kept.count } : null;
 }

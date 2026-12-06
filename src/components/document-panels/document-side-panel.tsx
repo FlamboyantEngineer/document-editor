@@ -22,7 +22,7 @@ import {
   useState,
 } from 'react';
 import type { EditorHost } from '../../host/index.js';
-import { type TemplateFile, templatePageMetrics } from '../../model/index.js';
+import { getTemplatePageMetrics, type TemplateFile } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { sameFields } from '../../utils/same-fields.js';
 import { type Fields, isObject, isString } from '../../utils/value-guards.js';
@@ -209,7 +209,7 @@ function pageRoom(
   { layout, zoom }: Pick<EditorContext, 'layout' | 'zoom'>,
 ) {
   if (!template || layout !== 'page') return 480;
-  return Math.ceil((templatePageMetrics(template).width * zoom) / 100);
+  return Math.ceil((getTemplatePageMetrics(template).width * zoom) / 100);
 }
 
 const selectRoom = ({ layout, zoom }: EditorContext) => ({ layout, zoom });

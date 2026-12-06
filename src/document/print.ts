@@ -12,15 +12,15 @@ import { elementNumbers } from '../engine/print-links.js';
 import { storedValues } from '../model/document-values.js';
 import {
   createDocumentSchema,
-  documentDirection,
   type DocumentFile,
   type DocumentKitOptions,
-  documentLanguage,
   findTemplateSection,
+  getDocumentDirection,
+  getDocumentLanguage,
+  getTemplatePageMetrics,
   readDocumentFile,
   setPageRegions,
   type TemplateFile,
-  templatePageMetrics,
 } from '../model/index.js';
 import {
   addLinks,
@@ -59,7 +59,7 @@ function sheetRules(doc: ProseMirrorNode, template: TemplateFile): string {
   doc.forEach((node) => {
     if (node.type.name !== 'page_section') return;
     const scope = findTemplateSection(template, stringOrNull(node.attrs.sectionName));
-    const { width, height, margins } = templatePageMetrics(template, scope);
+    const { width, height, margins } = getTemplatePageMetrics(template, scope);
     const margin = [margins.top, margins.right, margins.bottom, margins.left]
       .map((value) => `${String(value)}px`)
       .join(' ');
@@ -113,8 +113,8 @@ export function renderPrintPage(
     ...options,
     template,
     bodyClass: 'de-static',
-    direction: documentDirection(doc, template),
-    language: documentLanguage(doc, template),
+    direction: getDocumentDirection(doc, template),
+    language: getDocumentLanguage(doc, template),
     rules: [
       sheetRules(doc, template),
       '.de-static a[data-print-link] { color: inherit; text-decoration: inherit; }',

@@ -98,7 +98,7 @@ const server = createRoomServer({
 });
 ```
 
-The lists restrict top-level writes but cannot distinguish direct edits from suggestions. Install `openRoomChangeGuard` as the server's pre-application `openGuard` lifecycle hook whenever admissions distinguish edit, suggest, comment or decide. Capabilities come from the authenticated server admission, never from awareness or the update's origin.
+The lists restrict top-level writes but cannot distinguish direct edits from suggestions. Install `createRoomChangeGuard` as the server's pre-application `openGuard` lifecycle hook whenever admissions distinguish edit, suggest, comment or decide. Capabilities come from the authenticated server admission, never from awareness or the update's origin.
 
 The permissions are independent: `edit` permits direct body and template edits, `suggest` permits new proposals, `decide` permits decisions on existing proposals, and `comment` permits discussion writes. None grants another implicitly. The optional `manageComments` permission is a host-granted moderation exception; immutable author and creation fields remain protected.
 
@@ -106,7 +106,7 @@ Include these document capability names alongside the root write capabilities in
 
 ### Classifying applied updates
 
-For audit and diagnostics, `watchRoomChanges(doc, { schema })` classifies each applied update (DOCE-COLLAB-6.6). `classify(transaction, { author })` returns a `needs` set of independent `edit`, `suggest`, `comment` and `decide` permissions, plus `outside` for a root outside the document layout. Own proposals and withdrawals need suggest; decisions on existing proposals need decide; ordinary body and metadata changes need edit; discussion records and comment anchors need comment. Classification alone does not enforce ownership or account for data a permissive parser ignores. The semantic guard in the recipe above performs authorization before application to the live room.
+For audit and diagnostics, `createRoomChangeWatch(doc, { schema })` classifies each applied update (DOCE-COLLAB-6.6). `classify(transaction, { author })` returns a `needs` set of independent `edit`, `suggest`, `comment` and `decide` permissions, plus `outside` for a root outside the document layout. Own proposals and withdrawals need suggest; decisions on existing proposals need decide; ordinary body and metadata changes need edit; discussion records and comment anchors need comment. Classification alone does not enforce ownership or account for data a permissive parser ignores. The semantic guard in the recipe above performs authorization before application to the live room.
 
 The trusted `authorOf(actor)` option maps authenticated actors to suggestion authors; it defaults to `actor.id`. A null mapping denies proposal authoring rather than falling back to the actor id, while explicit decisions remain possible. Discussion ownership always uses authenticated `actor.id`, independently of this suggestion-author mapping. The optional `manageProposals` permission lets an explicitly privileged host service preserve foreign proposal attribution during restore or import. It grants none of edit, suggest or decide, which the service must also hold for the changes it makes.
 
@@ -142,7 +142,7 @@ Plugins that bind to the shared document set `measured: false` in their spec, so
 
 `labs/collab-room.html` shows two writers editing one document in its room, on a collaboration-tools room server in the page (`./testing`'s `connectToServer`), each at their own width and zoom. Either can go offline, edit on their own and come back to merge; each one's undo undoes only their own changes. `e2e/shared-room.spec.ts` checks that both hold the same document after concurrent edits (DOCE-COLLAB-6.4).
 
-`labs/session-room.html` opens two readers' sessions on a guarded room: `openRoomChangeGuard` reads each reader's rights from the page, the margin keeps threads in the room (`createRoomCommentStore`, seeded with `writeRoomComments`), and controls make a change that does not merge (the writer reloads), send a block with another block's id, fail the guard's self-check and write a block the editors cannot read. Below, two fields share one room through a leased connection (DOCE-LABS-3.13).
+`labs/session-room.html` opens two readers' sessions on a guarded room: `createRoomChangeGuard` reads each reader's rights from the page, the margin keeps threads in the room (`createRoomCommentStore`, seeded with `writeRoomComments`), and controls make a change that does not merge (the writer reloads), send a block with another block's id, fail the guard's self-check and write a block the editors cannot read. Below, two fields share one room through a leased connection (DOCE-LABS-3.13).
 
 ## What the binding spike found
 
@@ -189,4 +189,4 @@ const comments = createRoomCommentStore({ doc: provider.doc, scope, identity });
 
 Run `createPresence()` with the awareness plugin. Pass the same scope to room conversions and comment stores. A session accepts `fieldKey` and resolves these handles itself. Give each field session its own document id for drafts and permissions; the collaboration adapter may route them to one room through reference-counted connection leases. Closing one lease must leave the shared provider running while other fields use it. Whole-room cached updates stay with that transport; generation merges read only the selected field. A scope's stable key also selects its types in cloned or restored room states. Omitting the key preserves the full-document room format. Custom shared handles must all belong to the same document; custom handles must select distinct top-level types, which also resolve by name in snapshots.
 
-For named field rooms, include every scope in `openRoomChangeGuard` options. A coarse rule such as `otherwise: 'write-document'` with `serverOnly: ['__room']` avoids rebuilding the field namespace layout in the host; the guard then validates each configured field and refuses every unknown root.
+For named field rooms, include every scope in `createRoomChangeGuard` options. A coarse rule such as `otherwise: 'write-document'` with `serverOnly: ['__room']` avoids rebuilding the field namespace layout in the host; the guard then validates each configured field and refuses every unknown root.

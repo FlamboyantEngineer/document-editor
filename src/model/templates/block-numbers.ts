@@ -1,7 +1,7 @@
 // The template's own block numbers, which no other template setting gives: a quote's indent and
 // spacing, a rule's, a code box's padding, a layout section's gaps (`styles.blocks`). The engine
 // lays blocks out with them and the template states them to the stylesheet as custom properties
-// (`templateProperties`), so the layout and the drawing take the same numbers from the document's
+// (`getTemplateProperties`), so the layout and the drawing take the same numbers from the document's
 // template, never from the page that holds it (DOCE-PAGINATION-10.9).
 
 import { isString } from '../../utils/value-guards.js';

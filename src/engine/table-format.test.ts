@@ -6,8 +6,8 @@ import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { storedCaption } from '../model/schema/caption-content.js';
-import { captionedAt, captionNodeAt, setCaption, toggleCaption } from './captions.js';
-import { createDocumentEditing, documentKeys } from './document-editing.js';
+import { findCaptionedAt, findCaptionNode, setCaption, toggleCaption } from './captions.js';
+import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 import {
   distributeColumns,
   distributeRows,
@@ -168,7 +168,7 @@ describe('table formatting', () => {
     const doc = read({ type: 'paragraph', content: [{ type: 'text', text: 'Intro' }] });
     const state = run(
       stateAt(doc, 'Intro'),
-      documentKeys(documentSchema)['Mod-Alt-t'] ?? (() => false),
+      createDocumentKeys(documentSchema)['Mod-Alt-t'] ?? (() => false),
     );
     expect(rows(state)).toBe(3);
     // Three cells in each row below the header row.
@@ -177,8 +177,8 @@ describe('table formatting', () => {
 });
 
 const captionOf = (at: EditorState) => {
-  const found = captionedAt(at);
-  return found ? captionNodeAt(at.doc, found)?.node.textContent : undefined;
+  const found = findCaptionedAt(at);
+  return found ? findCaptionNode(at.doc, found)?.node.textContent : undefined;
 };
 
 describe('captions', () => {
@@ -187,11 +187,11 @@ describe('captions', () => {
     expect(captionOf(state)).toBe('Limits');
     state = run(state, setCaption('  Power   limits '));
     expect(captionOf(state)).toBe('Power limits');
-    expect(captionedAt(state)?.node.attrs.captionEnabled).toBe(true);
+    expect(findCaptionedAt(state)?.node.attrs.captionEnabled).toBe(true);
     state = run(state, toggleCaption());
-    expect(captionedAt(state)?.node.attrs.captionEnabled).toBe(false);
+    expect(findCaptionedAt(state)?.node.attrs.captionEnabled).toBe(false);
     state = run(state, setCaption('Power limits'));
-    expect(captionedAt(state)?.node.attrs.captionEnabled).toBe(true);
+    expect(findCaptionedAt(state)?.node.attrs.captionEnabled).toBe(true);
     const figure = read({
       type: 'figure',
       attrs: { src: 'a.png', width: 40, height: 30 },
@@ -203,7 +203,7 @@ describe('captions', () => {
       if (node.type.name === 'figure') at = pos;
     });
     selected = selected.apply(selected.tr.setSelection(NodeSelection.create(figure, at)));
-    expect(captionedAt(selected)?.node.type.name).toBe('figure');
+    expect(findCaptionedAt(selected)?.node.type.name).toBe('figure');
     expect(toggleCaption(true)(selected)).toBe(false);
   });
 });

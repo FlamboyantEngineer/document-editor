@@ -39,7 +39,7 @@ function resultBlock(state: EditorState, pos: number, values: DocumentValues) {
  * the heading it is under, numbered by the template when it is given. Matches and headings both
  * follow the document, so one walk through the headings places every match.
  */
-export function searchResults(
+export function listSearchResults(
   state: EditorState,
   { scope = 'find', template }: SearchResultsOptions = {},
 ): SearchResult[] {

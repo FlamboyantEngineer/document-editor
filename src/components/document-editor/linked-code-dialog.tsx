@@ -10,7 +10,7 @@ import { codeTokenizerOf } from '../../engine/code-highlighting.js';
 import { setLinkedCode } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
 import type { CodeSourceAdapter, ResolvedCode } from '../../host/index.js';
-import { codeLanguageOfUrl } from '../../model/index.js';
+import { detectCodeLanguage } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 
@@ -71,7 +71,7 @@ function linkedCode(url: string, code: ResolvedCode | null, language: string | u
   return setLinkedCode({
     url: url.trim(),
     code: code?.code ?? '',
-    language: code?.language ?? codeLanguageOfUrl(url) ?? language,
+    language: code?.language ?? detectCodeLanguage(url) ?? language,
     startLine: code?.startLine,
   });
 }
@@ -88,7 +88,7 @@ function CodePreview({
   labels: DialogProps['labels'];
 }) {
   const ready = code.status === 'ready' ? code.code : null;
-  const language = ready ? (ready.language ?? codeLanguageOfUrl(url) ?? undefined) : undefined;
+  const language = ready ? (ready.language ?? detectCodeLanguage(url) ?? undefined) : undefined;
   return (
     <div className="de-linked-code-preview" data-state={code.status}>
       {ready ? (

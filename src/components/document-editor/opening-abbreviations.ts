@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef, useState } from 'react';
-import { documentAbbreviations, refreshAbbreviations } from '../../engine/index.js';
+import { listDocumentAbbreviations, refreshAbbreviations } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
 import type { GlossaryAdapter } from '../../host/index.js';
 import { ABBREVIATION_CACHE_REFRESH_META } from '../../model/index.js';
@@ -28,7 +28,7 @@ async function refreshOnce(
   { doc, document }: { doc: ProseMirrorNode; document: Plugin | undefined },
   glossary: GlossaryAdapter,
 ): Promise<boolean> {
-  const ids = [...new Set(documentAbbreviations(doc).map((entry) => entry.id))];
+  const ids = [...new Set(listDocumentAbbreviations(doc).map((entry) => entry.id))];
   if (ids.length === 0) return true;
   const resolved = await hostResult(() => glossary.resolve(ids));
   if (view.isDestroyed || view.state.plugins[0] !== document) return false;

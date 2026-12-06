@@ -5,8 +5,8 @@ import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { stringOrNull } from './attr-values.js';
-import { documentAuthors } from './authorship.js';
-import { createDocumentEditing, documentKeys } from './document-editing.js';
+import { listDocumentAuthors } from './authorship.js';
+import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 
 const read = (...content: StoredNode[]) =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
@@ -39,7 +39,7 @@ function splitAt(doc: Node, at: number, writer: string | null) {
   const plugins = createDocumentEditing(documentSchema, { author: () => writer });
   let state = EditorState.create({ doc, plugins });
   state = state.apply(state.tr.setSelection(TextSelection.create(doc, at)));
-  const enter = expectPresent(documentKeys(documentSchema).Enter);
+  const enter = expectPresent(createDocumentKeys(documentSchema).Enter);
   expect(enter(state, (tr) => (state = state.apply(tr)))).toBe(true);
   return state;
 }
@@ -74,7 +74,7 @@ describe('split authorship', () => {
     const state = splitAt(doc, positionOf(doc, 'beta'), 'grace');
     expect(blockAuthors(state)).toEqual(['grace', 'grace']);
     expect(writers(state)).toEqual(['Alpha :ada', 'beta:ada']);
-    expect(documentAuthors(state.doc).map((author) => author.id)).toEqual(['ada']);
+    expect(listDocumentAuthors(state.doc).map((author) => author.id)).toEqual(['ada']);
   });
 
   it('DOCE-EDITING-1.8 keeps text that has a writer of its own, and leaves a self split unmarked', () => {

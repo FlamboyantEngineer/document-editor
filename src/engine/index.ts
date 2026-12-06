@@ -3,10 +3,10 @@
 export type { CitationHref, PrintedCitation } from '../model/schema/reference-mark.js';
 export type { AbbreviationDisplay, AbbreviationEntry } from './abbreviations.js';
 export {
-  abbreviationAlternatives,
-  abbreviationReadings,
-  documentAbbreviations,
   insertAbbreviation,
+  listAbbreviationAlternatives,
+  listAbbreviationReadings,
+  listDocumentAbbreviations,
   refreshAbbreviations,
   relinkAbbreviation,
   setAbbreviationDisplay,
@@ -15,28 +15,32 @@ export {
 export {
   createAuthorship,
   type DocumentAuthor,
-  documentAuthors,
   hasUnattributedText,
   isAuthorshipShown,
+  listDocumentAuthors,
   showAuthorship,
 } from './authorship.js';
-export { automationActor } from './automation.js';
+export { getAutomationActor } from './automation.js';
 export type { StreamOptions, TextStream } from './automation-stream.js';
 export { streamText } from './automation-stream.js';
 export { deleteObject, insertParagraphBesideObject } from './block-commands.js';
 export { canInsertBlock } from './block-place.js';
 export { setTextblockType } from './block-type.js';
 export type { CaptionedObject } from './captions.js';
-export { captionedAt, captionNodeAt, setCaption, toggleCaption } from './captions.js';
-export { colorSlotsOf, setColorSlots } from './color-slots.js';
-export { activeCommentThread, commentAnchors, createCommentAnchors } from './comment-anchors.js';
+export { findCaptionedAt, findCaptionNode, setCaption, toggleCaption } from './captions.js';
+export { getColorSlots, setColorSlots } from './color-slots.js';
+export {
+  createCommentAnchors,
+  getActiveCommentThread,
+  getCommentAnchors,
+} from './comment-anchors.js';
 export type { CommentDraft } from './comment-draft.js';
 export {
   canStartComment,
   clearCommentDraft,
   commitCommentDraft,
   createCommentDraft,
-  draftQuote,
+  formatDraftQuote,
   startCommentDraft,
 } from './comment-draft.js';
 export type { AnchoredThread, ResolvedTarget, ThreadReconcileReport } from './comment-targets.js';
@@ -44,35 +48,35 @@ export {
   anchorThreads,
   describeCommentTarget,
   describeDraftTarget,
+  listUnplacedThreads,
   reanchorThread,
   reconcileThreads,
   resolveCommentTarget,
-  unplacedThreads,
 } from './comment-targets.js';
 export type { AnchorOptions, CommentAnchor, CommentRange, CommentState } from './comments.js';
 export {
   addCommentAnchor,
   anchorCommentRanges,
+  getSelectedText,
+  getSelectionRanges,
   linkSuggestionThread,
   listCommentAnchors,
   removeCommentAnchor,
-  selectedText,
-  selectionRanges,
   setCommentState,
 } from './comments.js';
-export { completionRequest, normalizeCompletion } from './completion-text.js';
+export { getCompletionRequest, normalizeCompletion } from './completion-text.js';
 export type { CustomStylesOptions } from './custom-styles.js';
 export {
   createCustomStyles,
-  customStyleAt,
-  customStyleNames,
+  findCustomStyleAt,
+  listCustomStyleNames,
   setCustomStyle,
 } from './custom-styles.js';
 export type { DocumentEditingOptions } from './document-editing.js';
 export {
   createDocumentEditing,
   createDocumentEditingExtension,
-  documentKeys,
+  createDocumentKeys,
 } from './document-editing.js';
 export type { DocumentSectionsOptions } from './document-sections.js';
 export {
@@ -82,11 +86,11 @@ export {
   joinDocumentSectionBackward,
 } from './document-sections.js';
 export type { DocumentStatistics } from './document-statistics.js';
-export { documentStatistics, documentWords } from './document-statistics.js';
+export { countDocumentWords, getDocumentStatistics } from './document-statistics.js';
 export type { ValueRefresh, ValueSource } from './document-values.js';
 export {
   createDocumentValues,
-  documentValueKeys,
+  listDocumentValueKeys,
   refreshDocumentValues,
 } from './document-values.js';
 export type { DynamicTemplatesOptions } from './dynamic-templates.js';
@@ -104,10 +108,10 @@ export type {
 } from './footnote-numbers.js';
 export {
   createFootnoteNumbers,
-  footnoteNumberOf,
+  findFootnoteNumber,
+  getUnpagedNumbering,
   numberFootnoteParts,
   renumberFootnotes,
-  unpagedNumbering,
   withFootnoteNumbers,
 } from './footnote-numbers.js';
 export { flattenFootnotePaste } from './footnote-paste.js';
@@ -117,7 +121,7 @@ export {
   createFootnotes,
   deleteFootnote,
   editFootnote,
-  footnoteAt,
+  findFootnoteAt,
   goToFootnoteMarker,
   insertFootnote,
   listFootnotes,
@@ -130,17 +134,17 @@ export type {
 } from './inline-completion.js';
 export {
   acceptCompletion,
-  completionStatus,
   createInlineCompletion,
   dismissCompletion,
+  getCompletionStatus,
   offerCompletion,
   setInlineCompletionEnabled,
 } from './inline-completion.js';
 export type { LayoutSectionAt, LayoutSectionsOptions } from './layout-sections.js';
 export {
-  activeLayoutPreset,
   createLayoutSections,
   findLayoutSection,
+  getActiveLayoutPreset,
   insertLayoutSectionBelow,
   moveLayoutSection,
   removeLayoutSection,
@@ -148,7 +152,7 @@ export {
 } from './layout-sections.js';
 export type { InvalidMathText, MathViewsOptions } from './math-views.js';
 export { createMathViews, DEFAULT_INVALID_MATH_TEXT, DEFAULT_MATH_TIMEOUT } from './math-views.js';
-export { cancelMathEditing, commitMathEditing, mathEditingAt } from './math-views.js';
+export { cancelMathEditing, commitMathEditing, findMathEditingAt } from './math-views.js';
 export type { FigureSource, LinkedCode } from './object-commands.js';
 export type { EditingMathOptions } from './object-plugins.js';
 export { editCaption } from './object-views.js';
@@ -157,39 +161,43 @@ export { outlineHeadings } from './outline.js';
 export type { NumberedParagraph, ParagraphNumberingOptions } from './paragraph-numbering.js';
 export {
   createParagraphNumbering,
-  numberedParagraphs,
-  paragraphNumberText,
+  formatParagraphNumber,
+  listNumberedParagraphs,
 } from './paragraph-numbering.js';
 export type { PresenceStatus } from './presence.js';
-export { type PresencePoint, type PresenceRange, presenceSelection } from './presence-address.js';
+export {
+  getPresenceSelection,
+  type PresencePoint,
+  type PresenceRange,
+} from './presence-address.js';
 export type { ResolveImage } from './print-images.js';
 export type { SnapshotOutlineEntry } from './print-outline.js';
 export { snapshotOutline } from './print-outline.js';
 export { isReferencePlace, repairPastedReferences } from './reference-places.js';
 export { refreshReferenceStatus } from './reference-status.js';
 export type { CitationText } from './reference-text.js';
-export { citationLabel, citationText } from './reference-text.js';
-export { touchesReferences } from './reference-updates.js';
+export { formatCitation, formatCitationLabel } from './reference-text.js';
+export { isReferenceChange } from './reference-updates.js';
 export { refreshReferences } from './references.js';
 export { replaceDocumentContent } from './replace-document-content.js';
-export { revealRange, selectionAddress } from './reveal.js';
+export { getSelectionAddress, revealRange } from './reveal.js';
 export type { ReviewChange } from './review-changes.js';
-export { isReviewOnlyChange, reviewChangeOf } from './review-changes.js';
+export { getReviewChange, isReviewOnlyChange } from './review-changes.js';
 export {
   insertTemplateSection,
+  listTemplateSectionInsertPoints,
   removeEmptyTemplateSections,
   type SectionInsertPoint,
-  templateSectionInsertPoints,
 } from './section-insertion.js';
 export type { ShortcutId, ShortcutOverrides, ShortcutTable } from './shortcuts.js';
 export {
   DEFAULT_SHORTCUTS,
   formatShortcut,
-  matchesShortcut,
-  platformShortcuts,
+  formatShortcutLabel,
+  getPlatformShortcuts,
+  getShortcuts,
+  isShortcutPress,
   resolveShortcuts,
-  shortcutLabel,
-  shortcutsOf,
 } from './shortcuts.js';
 export type { ReadySnapshotOptions, ResolveImageAsync } from './snapshot-ready.js';
 export { documentSnapshotWhenReady } from './snapshot-ready.js';
@@ -200,27 +208,27 @@ export { splitTableCell } from './table-split.js';
 export type { TableEditingOptions } from './tables.js';
 export type { TemplateBlockTarget, TemplateValue } from './template-block-render.js';
 export {
+  listTemplateBlockKeys,
   renderTemplateBlock,
   renderTemplateBlocks,
-  templateBlockKeys,
 } from './template-block-render.js';
 export {
   createTemplateContentEditing,
+  isTemplatePreviewLocked,
   type TemplateContentEditingOptions,
-  templatePreviewLock,
 } from './template-content-editing.js';
 export { insertTemplateImage, type TemplateImageAsset } from './template-images.js';
-export { templatePreviewLockOf, type TemplatePreviewScope } from './template-preview-lock.js';
+export { createTemplatePreviewLock, type TemplatePreviewScope } from './template-preview-lock.js';
 export {
   createTemplateScriptPreviews,
   type TemplateScriptPreviewsOptions,
   withoutScriptOutput,
 } from './template-script-previews.js';
 export {
+  createVariableCatalog,
   EDITOR_VARIABLES,
   type EditorVariable,
   insertVariable,
-  variableCatalog,
 } from './template-variables.js';
 export {
   provideUndoCommands,
@@ -229,5 +237,5 @@ export {
   type UndoCommands,
 } from './undo-commands.js';
 export { createVariableTokens } from './variable-tokens.js';
-export { versionChangeCounts } from './version-changes.js';
+export { getVersionChangeCounts } from './version-changes.js';
 export type { VersionChangeCounts } from './version-scope.js';

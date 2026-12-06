@@ -8,7 +8,7 @@ import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/i
 import { createDocumentEditing } from './document-editing.js';
 import { listScriptBlocks } from './script-output.js';
 import { findStaleScripts } from './script-staleness.js';
-import { scriptsState } from './script-state.js';
+import { getScriptsState } from './script-state.js';
 import { checkStaleScripts, createScripts, runScripts } from './scripts.js';
 
 // Blocks whose outputs recorded the inputs given, null for none; the first `opening` have the
@@ -100,7 +100,7 @@ describe('stale script output', () => {
     await checkStaleScripts(view, runner);
     release.resolve();
     expect(await previous).toEqual(['a0000001']);
-    expect([...scriptsState(view.state).stale]).toEqual([]);
+    expect([...getScriptsState(view.state).stale]).toEqual([]);
     view.destroy();
   });
 
@@ -133,10 +133,10 @@ describe('stale script output', () => {
       }),
     });
     await expect(checkStaleScripts(view, runner)).resolves.toEqual(['a0000002']);
-    expect([...scriptsState(view.state).stale]).toEqual(['a0000002']);
+    expect([...getScriptsState(view.state).stale]).toEqual(['a0000002']);
     expect(stateOf(view)).toEqual(['stale']);
     await runScripts(view, runner, { ids: ['a0000002'] });
-    expect([...scriptsState(view.state).stale]).toEqual([]);
+    expect([...getScriptsState(view.state).stale]).toEqual([]);
     expect(listScriptBlocks(view.state.doc)[1]?.node.attrs.provenance).toEqual({ inputs: 'k2' });
     view.destroy();
   });
@@ -153,7 +153,7 @@ describe('stale script output', () => {
     const before = view.state.doc;
     await runScripts(view, runner);
     expect(view.state.doc).toBe(before);
-    expect([...scriptsState(view.state).stale]).toEqual(['a0000001']);
+    expect([...getScriptsState(view.state).stale]).toEqual(['a0000001']);
     view.destroy();
   });
 
@@ -167,7 +167,7 @@ describe('stale script output', () => {
     const started = runScripts(view, runner, { signal: controller.signal });
     controller.abort(new Error('Stopped'));
     await expect(started).rejects.toThrow('Stopped');
-    expect([...scriptsState(view.state).stale]).toEqual(['a0000001']);
+    expect([...getScriptsState(view.state).stale]).toEqual(['a0000001']);
     view.destroy();
   });
 
@@ -184,7 +184,7 @@ describe('stale script output', () => {
     await runScripts(view, runner);
     key.resolve('current');
     await pending;
-    expect([...scriptsState(view.state).stale]).toEqual([]);
+    expect([...getScriptsState(view.state).stale]).toEqual([]);
     view.destroy();
   });
 
@@ -205,7 +205,7 @@ describe('stale script output', () => {
       }),
     });
     // The stored policy of running on opening has no effect: the block keeps its output, stale.
-    await expect.poll(() => [...scriptsState(view.state).stale]).toEqual(['a0000001']);
+    await expect.poll(() => [...getScriptsState(view.state).stale]).toEqual(['a0000001']);
     expect(ran).toEqual([]);
     expect(listScriptBlocks(view.state.doc)[0]?.node.attrs.provenance).toEqual({ inputs: 'old' });
     expect(listScriptBlocks(view.state.doc)[0]?.node.attrs.refreshPolicy).toBe('open');

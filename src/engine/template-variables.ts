@@ -17,7 +17,7 @@ export type EditorVariable = (typeof EDITOR_VARIABLES)[number];
  * The variables a writer may insert: the editor's own, each named by `label`, then the host's, in
  * its order, leaving out a key listed before.
  */
-export function variableCatalog(
+export function createVariableCatalog(
   label: (key: EditorVariable) => string,
   host: readonly VariableEntry[] = [],
 ): VariableEntry[] {

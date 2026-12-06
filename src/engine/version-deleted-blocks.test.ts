@@ -7,7 +7,7 @@ import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { isNumber } from '../utils/value-guards.js';
 import { specValue } from './decoration-spec.js';
 import { compareVersions } from './version-compare.js';
-import { versionChangeDecorations } from './version-decorations.js';
+import { createVersionChangeDecorations } from './version-decorations.js';
 
 const paragraph = (id: string, value: string): StoredNode => ({
   type: 'paragraph',
@@ -177,7 +177,7 @@ describe('deleted blocks between blocks', () => {
       { in: 'page_content', nodes: ['paragraph: Body'] },
     ]);
     // Drawn as widgets of their own, in that order, after the new block.
-    const widgets = versionChangeDecorations(newer, compareVersions(older, newer))
+    const widgets = createVersionChangeDecorations(newer, compareVersions(older, newer))
       .find()
       .flatMap((decoration) => {
         const deletedBlock = specValue(decoration, 'deletedBlock', isProseMirrorNode);

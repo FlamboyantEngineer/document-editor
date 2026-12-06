@@ -2,8 +2,8 @@
 // document's scripts running or failed, as values the banners select from the editor's store and
 // compare by value, so a letter typed inside a word draws no banner (DOCE-EDITOR-7.1).
 
-import { scriptsState } from '../../engine/script-state.js';
-import { type SuggestionRefusal, suggestionRefusalOf } from '../../engine/suggestion-refusal.js';
+import { getScriptsState } from '../../engine/script-state.js';
+import { getSuggestionRefusal, type SuggestionRefusal } from '../../engine/suggestion-refusal.js';
 import type { DocumentBanner } from './banners.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -53,10 +53,10 @@ export function refusalBanner(
 // What the banners show of a state: the change suggest mode refused, and whether scripts run and
 // which failed.
 export function selectStateBanners({ state }: EditorContext) {
-  const { running, failed } = scriptsState(state);
+  const { running, failed } = getScriptsState(state);
   const [first] = failed.values();
   return {
-    refusal: suggestionRefusalOf(state),
+    refusal: getSuggestionRefusal(state),
     scripts: {
       running: running.size > 0,
       failed: { first, count: failed.size, key: [...failed].join('\n') },

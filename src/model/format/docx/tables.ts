@@ -8,7 +8,7 @@
 import { isString } from '../../../utils/value-guards.js';
 import { storedBodyOf, storedCaptionOf } from '../../schema/caption-content.js';
 import type { StoredNode } from '../document-format.js';
-import { keptContent } from '../left-out.js';
+import { keepAcceptedContent } from '../left-out.js';
 import { countObject } from './counting.js';
 import { alignParagraphs, colorRuns } from './direct-properties.js';
 import { inlines, styledRun } from './inline.js';
@@ -224,7 +224,7 @@ interface WrittenRow {
 }
 
 function rowOf(row: StoredNode, placing: Placing, repeat: boolean): WrittenRow {
-  const cells = keptContent(row.content, placing.writing.suggestions);
+  const cells = keepAcceptedContent(row.content, placing.writing.suggestions);
   const written: string[] = [];
   let column = 0;
   for (const cell of cells) {
@@ -242,7 +242,7 @@ function rowOf(row: StoredNode, placing: Placing, repeat: boolean): WrittenRow {
 /** A table, with its caption where the template places it. */
 export function writeTable(node: StoredNode, writing: Writing, blocks: CellBlocks): string {
   const settings = writing.counting.styles.table;
-  const rows = keptContent(storedBodyOf(node), writing.suggestions);
+  const rows = keepAcceptedContent(storedBodyOf(node), writing.suggestions);
   const grid = gridOf(rows, writing.textWidth);
   const placing: Placing = {
     writing: { ...writing, structural: false },

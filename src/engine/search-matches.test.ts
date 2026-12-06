@@ -5,7 +5,7 @@ import {
   eachMatch,
   firstEndingAt,
   firstStartingAt,
-  matchAt,
+  getMatchAt,
   matchesBetween,
   matchListOf,
   NO_MATCHES,
@@ -35,8 +35,8 @@ describe('MatchList', () => {
     expect(allMatches(list)).toEqual(matches);
     expect([...eachMatch(list)]).toEqual(matches);
     for (const index of [0, 511, 512, 1023, 1999])
-      expect(matchAt(list, index)).toEqual(matches[index]);
-    expect(matchAt(list, 2000)).toBeUndefined();
+      expect(getMatchAt(list, index)).toEqual(matches[index]);
+    expect(getMatchAt(list, 2000)).toBeUndefined();
     expect(matchesBetween(list, 510, 514)).toEqual(matches.slice(510, 514));
     // The first index for which a match passes, or the count.
     const first = (passes: (match: SearchMatch) => boolean) => {

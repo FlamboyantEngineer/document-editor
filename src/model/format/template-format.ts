@@ -378,7 +378,7 @@ export interface TemplateFile {
   sections?: TemplateSection[] | null;
   /**
    * The host's own settings, keyed by the host's name for them, inherited like the rest. A keyed
-   * collection is a record, so a template overrides one entry; `extensionRecord` reads it.
+   * collection is a record, so a template overrides one entry; `getExtensionRecord` reads it.
    */
   extensions?: Fields | null;
 }

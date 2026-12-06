@@ -4,7 +4,7 @@ import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { createMemoryHost } from '../host/memory-host.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
-import { regionKind } from '../model/index.js';
+import { getRegionKind } from '../model/index.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { createDocumentSession } from './document-session.js';
 import { sameStoredContent } from './same-content.js';
@@ -61,7 +61,7 @@ describe('sameStoredContent', () => {
   it('DOCE-SESSION-2.1 reads the same document, or a change of a drawn region alone, as no change', () => {
     expect(sameStoredContent(doc, doc)).toBe(true);
     const at = positionOf((node) => {
-      const kind = regionKind(node);
+      const kind = getRegionKind(node);
       return kind !== null && kind !== 'content';
     });
     if (at < 0) throw new Error('The document draws no region.');

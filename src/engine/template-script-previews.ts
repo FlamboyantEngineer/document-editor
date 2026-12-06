@@ -9,7 +9,7 @@ import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { hostResult } from '../host/host-result.js';
 import type { ScriptRunnerAdapter } from '../host/index.js';
-import { readStoredContent, templatePartSections, writeDocumentFile } from '../model/index.js';
+import { listTemplatePartSections, readStoredContent, writeDocumentFile } from '../model/index.js';
 
 /** What the previews read: the runner, while there is one, and whether template content is edited. */
 export interface TemplateScriptPreviewsOptions {
@@ -37,7 +37,7 @@ interface Block {
 // The script blocks of the template's parts that show no output of their own.
 function partScripts(doc: ProseMirrorNode): Block[] {
   const found: Block[] = [];
-  for (const { content } of templatePartSections(doc)) {
+  for (const { content } of listTemplatePartSections(doc)) {
     content.node.descendants((node, offset) => {
       if (node.type.name !== 'script_block') return true;
       if (node.childCount === 0) found.push({ pos: content.pos + 1 + offset, node });

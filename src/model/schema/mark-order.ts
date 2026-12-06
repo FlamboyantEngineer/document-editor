@@ -13,7 +13,7 @@ import type { Transform } from 'prosemirror-transform';
 import { isString } from '../../utils/value-guards.js';
 
 /** Whether a run can carry several marks of this type, as comment anchors and suggestions do. */
-export function overlapsItself(type: MarkType): boolean {
+export function isSelfOverlapping(type: MarkType): boolean {
   return !type.excludes(type);
 }
 
@@ -37,7 +37,7 @@ export function compareMarks(a: Mark, b: Mark): number {
 
 // Whether `b` may follow `a` in a mark set that ProseMirror already sorted by type.
 function follows(a: Mark | undefined, b: Mark): boolean {
-  return a?.type !== b.type || !overlapsItself(b.type) || compareMarks(a, b) <= 0;
+  return a?.type !== b.type || !isSelfOverlapping(b.type) || compareMarks(a, b) <= 0;
 }
 
 /**
@@ -88,7 +88,7 @@ export function addMarkInOrder<T extends Transform>(
   { from, to }: { readonly from: number; readonly to: number },
   mark: Mark,
 ): T {
-  if (!overlapsItself(mark.type)) return tr.addMark(from, to, mark);
+  if (!isSelfOverlapping(mark.type)) return tr.addMark(from, to, mark);
   const later: { from: number; to: number; mark: Mark }[] = [];
   tr.doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isInline) return true;

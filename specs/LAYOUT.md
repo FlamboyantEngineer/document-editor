@@ -6,7 +6,7 @@ A document is shown on pages or in the web layout. In the web layout each sectio
 
 ### DOCE-LAYOUT-1.1 - Wrapping loose blocks
 
-`wrapInLayoutSections(tr)` shall wrap each run of top-level blocks outside a layout section, in each editable section's page content (or the document when it has no sections), in a one-column (`single`) section, and say whether it changed the document. It shall only add the section and column around the run, so the blocks keep their identity. `needsLayoutSections(doc)` shall say whether a document needs it.
+`wrapInLayoutSections(tr)` shall wrap each run of top-level blocks outside a layout section, in each editable section's page content (or the document when it has no sections), in a one-column (`single`) section, and say whether it changed the document. It shall only add the section and column around the run, so the blocks keep their identity. `hasContentOutsideLayoutSections(doc)` shall say whether a document needs it.
 
 Implementation: `src/model/layout/layout-sections.ts`
 Verification: `src/model/layout/layout-sections.test.ts`
@@ -29,7 +29,7 @@ Verification: `src/model/layout/layout-sections.test.ts`
 
 ### DOCE-LAYOUT-2.1 - Inserting a section
 
-Outside a layout section, `setLayoutPreset(preset)` shall insert an empty section of the preset below the top-level block holding the selection, or in place of it when it is an empty paragraph, with the caret in its first column. A preset the library does not know shall be refused. `findLayoutSection(state)` and `activeLayoutPreset(state)` shall give the section holding the selection and its preset.
+Outside a layout section, `setLayoutPreset(preset)` shall insert an empty section of the preset below the top-level block holding the selection, or in place of it when it is an empty paragraph, with the caret in its first column. A preset the library does not know shall be refused. `findLayoutSection(state)` and `getActiveLayoutPreset(state)` shall give the section holding the selection and its preset.
 
 Implementation: `src/engine/layout-sections.ts`
 Verification: `src/engine/layout-sections.test.ts`
@@ -73,7 +73,7 @@ Verification: `src/engine/layout-sections.test.ts`
 
 ### DOCE-LAYOUT-3.1 - Words and minutes
 
-`countTextWords(text)` shall count a text's words, its runs of characters other than spaces. `countWords(doc)` shall count the words of a document's text, its footnotes included and its page headers and footers not. `readingMinutes(words, wordsPerMinute)` shall give the whole minutes they take to read at 200 words a minute unless told otherwise, rounded up and at least one.
+`countTextWords(text)` shall count a text's words, its runs of characters other than spaces. `countWords(doc)` shall count the words of a document's text, its footnotes included and its page headers and footers not. `estimateReadingMinutes(words, wordsPerMinute)` shall give the whole minutes they take to read at 200 words a minute unless told otherwise, rounded up and at least one.
 
 Implementation: `src/model/document-words.ts`
 Verification: `src/model/layout/layout-sections.test.ts`

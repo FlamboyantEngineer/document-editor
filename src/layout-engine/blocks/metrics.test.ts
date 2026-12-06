@@ -3,7 +3,7 @@ import type { TemplateFile } from '../../model/format/template-format.js';
 import { mergeTemplateFiles } from '../../model/format/template-format-resolve.js';
 import { BASE_TEMPLATE } from '../../model/templates/base-template.js';
 import { lengthToCssPx } from '../../model/templates/template-css-values.js';
-import { templateProperties } from '../../model/templates/template-properties.js';
+import { getTemplateProperties } from '../../model/templates/template-properties.js';
 import { blockMetrics } from './metrics.js';
 
 // The base template with its paragraph at 16px and some of its lengths in em, as the stylesheet
@@ -93,17 +93,17 @@ describe('block metrics', () => {
         },
       ],
     });
-    const document = templateProperties(template);
+    const document = getTemplateProperties(template);
     // A section's page is drawn in the document's scope: what the section sets not, it inherits.
     const drawn = (scope: string | null, name: string) => {
       const section = template.sections?.find((each) => each.name === scope) ?? null;
-      const value = templateProperties(template, { section })[name] ?? document[name];
+      const value = getTemplateProperties(template, { section })[name] ?? document[name];
       return Number.parseFloat(value ?? '0px');
     };
     // A footnote area's length as drawn: an em one in the area's text size.
     const inArea = (scope: string | null, name: string) => {
       const section = template.sections?.find((each) => each.name === scope) ?? null;
-      const own = templateProperties(template, { section });
+      const own = getTemplateProperties(template, { section });
       const size =
         own['--doc-footnote-text-font-size'] ?? document['--doc-footnote-text-font-size'];
       const text = Number.parseFloat(lengthToCssPx(size) ?? '0px');
@@ -142,7 +142,7 @@ describe('block metrics', () => {
       header: { height: '24pt', spacingToContent: '8pt' },
       footer: { height: '12pt', spacingToContent: '6pt' },
     });
-    const drawn = templateProperties(template);
+    const drawn = getTemplateProperties(template);
     const px = (name: string) => Number.parseFloat(lengthToCssPx(drawn[name]) ?? '0px');
     const body =
       px('--doc-page-height') -

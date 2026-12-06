@@ -23,7 +23,7 @@ import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type Fields, isFields } from '../utils/value-guards.js';
 import { CONTENT_TYPE, nodeToDelta, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
-import { openRoomChangeGuard } from './room-change-guard.js';
+import { createRoomChangeGuard } from './room-change-guard.js';
 
 const EDITOR: WriterRights = { edit: true, suggest: true, comment: true, decide: true };
 const SUGGESTER: WriterRights = { edit: false, suggest: true, comment: true, decide: false };
@@ -88,7 +88,7 @@ function guardedTable() {
     writer.transact(() => change(writer));
     const shadow = new Doc();
     applyUpdate(shadow, encodeStateAsUpdate(room));
-    const guard = openRoomChangeGuard(shadow, {
+    const guard = createRoomChangeGuard(shadow, {
       schema: documentSchema,
       permissions: () => rights,
     });

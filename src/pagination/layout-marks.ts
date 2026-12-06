@@ -1,6 +1,6 @@
 // What marks a layout: the transaction that moves a projection onto new pages carries what the
-// layouts had done (`layoutStats`), and the laid-out document how its pages were filled
-// (`pageMetrics`).
+// layouts had done (`getLayoutStats`), and the laid-out document how its pages were filled
+// (`getPageMetrics`).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
@@ -36,13 +36,13 @@ const laidOut = new WeakMap<ProseMirrorNode, readonly PageMetric[]>();
  * How the pages of the document a state shows were laid out, in order: what their blocks take of
  * the height they have. None until a layout, and after a change until the next one.
  */
-export function pageMetrics(state: EditorState): readonly PageMetric[] | null {
+export function getPageMetrics(state: EditorState): readonly PageMetric[] | null {
   return laidOut.get(state.doc) ?? null;
 }
 
 /**
- * Records how the pages of a laid-out document were laid out (`pageMetrics`), and marks the
- * transaction that moved onto them as a layout's, with what the layouts had done (`layoutStats`),
+ * Records how the pages of a laid-out document were laid out (`getPageMetrics`), and marks the
+ * transaction that moved onto them as a layout's, with what the layouts had done (`getLayoutStats`),
  * out of the undo history.
  */
 export function markLayout(
@@ -67,7 +67,7 @@ export function isPaginationTransaction(tr: Transaction): boolean {
  * What its pagination's layouts had done (`PagedProjection.stats`) when a transaction moved the editor
  * onto new pages; null for any other transaction.
  */
-export function layoutStats(tr: Transaction): PaginationStats | null {
+export function getLayoutStats(tr: Transaction): PaginationStats | null {
   return laidMark(tr)?.stats ?? null;
 }
 
@@ -76,6 +76,6 @@ export function layoutStats(tr: Transaction): PaginationStats | null {
  * height (DOCE-PAGINATION-11.10), when a transaction moved the editor onto new pages; null for any
  * other transaction.
  */
-export function clippedRegions(tr: Transaction): readonly PageRegionName[] | null {
+export function getClippedRegions(tr: Transaction): readonly PageRegionName[] | null {
   return laidMark(tr)?.clipped ?? null;
 }

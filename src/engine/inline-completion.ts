@@ -32,7 +32,7 @@ import {
   withMeta,
 } from './completion-meta.js';
 import {
-  completionRequest,
+  getCompletionRequest,
   isCompletable,
   normalizeCompletion,
   typesText,
@@ -97,7 +97,7 @@ export function inlineCompletion(state: EditorState): InlineCompletion | null {
 }
 
 /** Where inline completion stands, or null when the state has none. */
-export function completionStatus(state: EditorState): CompletionStatus | null {
+export function getCompletionStatus(state: EditorState): CompletionStatus | null {
   const value = stateOf(state);
   if (!value) return null;
   const phase = value.offer ? 'offered' : value.asking === null ? 'idle' : 'asking';
@@ -226,7 +226,7 @@ function asker(view: EditorView, options: InlineCompletionOptions) {
     view.dispatch(view.state.tr.setMeta(completionKey, meta));
   };
   const ask = () => {
-    const request = canAsk(view) ? completionRequest(view.state, options.context) : null;
+    const request = canAsk(view) ? getCompletionRequest(view.state, options.context) : null;
     if (!request || !owner) return;
     const meta: CompletionMeta = { asking: view.state.selection.head };
     view.dispatch(view.state.tr.setMeta(completionKey, meta));

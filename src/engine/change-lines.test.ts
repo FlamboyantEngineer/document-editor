@@ -8,8 +8,8 @@ import {
   changeInsetsOf,
   changeLinesOf,
   createChangeLines,
+  pickStrongerChange,
   setChangeLines,
-  strongerChange,
 } from './change-lines.js';
 
 const doc = readDocumentFile(
@@ -48,10 +48,10 @@ function blockOf(state: EditorState, text: string): number {
 
 describe('change lines', () => {
   it('DOCE-VERSIONS-2.4 merges the changes on a line into the strongest', () => {
-    expect(strongerChange('formatting', 'insertion')).toBe('insertion');
-    expect(strongerChange('deletion', 'modification')).toBe('modification');
-    expect(strongerChange('insertion', 'deletion')).toBe('insertion');
-    expect(strongerChange(null, 'formatting')).toBe('formatting');
+    expect(pickStrongerChange('formatting', 'insertion')).toBe('insertion');
+    expect(pickStrongerChange('deletion', 'modification')).toBe('modification');
+    expect(pickStrongerChange('insertion', 'deletion')).toBe('insertion');
+    expect(pickStrongerChange(null, 'formatting')).toBe('formatting');
   });
 
   it('DOCE-VERSIONS-2.4 draws the lines set beside their block, kept where the block goes', () => {

@@ -9,7 +9,7 @@ import { mount, pageCount, positionOf } from '../../test/projection-fixtures.js'
 import { bodySelectionView } from '../engine/body-selection-view.js';
 import { createClipboard } from '../engine/clipboard.js';
 import { selectBody } from '../engine/editing-commands.js';
-import { BASE_TEMPLATE, documentRegions } from '../model/index.js';
+import { BASE_TEMPLATE, listDocumentRegions } from '../model/index.js';
 import { createPagesTextEngine } from './text-engine.js';
 
 installEditorDom();
@@ -122,10 +122,12 @@ describe('the clipboard for Select All in the document body', () => {
         const after = pages?.projection.state.doc ?? view.state.doc;
         expect(after.childCount).toBe(2);
         expect(
-          documentRegions(after, new Set(['content'])).map(({ node }) => node.textContent),
+          listDocumentRegions(after, new Set(['content'])).map(({ node }) => node.textContent),
         ).toEqual(['', '']);
         expect(
-          documentRegions(after, new Set(['header', 'footer'])).map(({ node }) => node.textContent),
+          listDocumentRegions(after, new Set(['header', 'footer'])).map(
+            ({ node }) => node.textContent,
+          ),
         ).toEqual(['A header', 'A footer', 'B header', 'B footer']);
         expect(pages?.projection.layoutState()).not.toBe('failed');
       } finally {
@@ -239,7 +241,7 @@ describe('a clipboard range with partial list and quote edges in separate sectio
             { sectionName: 'B' },
             { sectionName: 'C' },
           ]);
-          const [first, middle, last] = documentRegions(doc, new Set(['content'])).map(
+          const [first, middle, last] = listDocumentRegions(doc, new Set(['content'])).map(
             ({ node }) => {
               const content = document.createElement('div');
               content.innerHTML = writeMarkup(node);

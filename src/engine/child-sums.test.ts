@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { type ChildCounts, previousVersion, sumChildren } from './child-sums.js';
-import { documentStatistics } from './document-statistics.js';
+import { getDocumentStatistics } from './document-statistics.js';
 
 const paragraph = (value: string): StoredNode => ({
   type: 'paragraph',
@@ -23,7 +23,7 @@ const stateOf = (texts: readonly string[]) =>
 const freshWords = (doc: ProseMirrorNode) =>
   doc.textContent.length === 0
     ? 0
-    : documentStatistics(stateOf([doc.textBetween(0, doc.content.size, ' ', ' ')])).words;
+    : getDocumentStatistics(stateOf([doc.textBetween(0, doc.content.size, ' ', ' ')])).words;
 
 // The letters of a node's text, summed over its children against the version before.
 function letters(
@@ -66,7 +66,7 @@ describe('sums over children', () => {
     let state = stateOf(['One two', 'three four five', 'six']);
     for (const typed of [' more', 'x', ' and then some']) {
       state = state.apply(state.tr.insertText(typed, 4));
-      expect(documentStatistics(state).words).toBe(freshWords(state.doc));
+      expect(getDocumentStatistics(state).words).toBe(freshWords(state.doc));
     }
   });
 });

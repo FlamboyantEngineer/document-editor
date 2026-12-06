@@ -80,7 +80,7 @@ export function normalizeStructuredRevision(source: Fields): StructuredRevision 
 }
 
 /** The format keys of the internal types and of each external type, with its target kinds. */
-export function referenceFormatKeys(externalTypes: readonly string[] = []): string[] {
+export function listReferenceFormatKeys(externalTypes: readonly string[] = []): string[] {
   const internal = REFERENCE_TARGET_KINDS.map((kind) => `internal-${kind}`);
   const external = [EXTERNAL_DOCUMENT_REFERENCE_TYPE, ...externalTypes].flatMap((type) => [
     type,
@@ -138,13 +138,13 @@ function baselineIn(record: Fields): ReferenceBaseline | null {
  * What a reference mark records of what it cites (its `referenceBaseline`), or null: a citation, or
  * an internal target.
  */
-export function referenceBaselineOf(mark: { readonly attrs: Attrs }): ReferenceBaseline | null {
+export function getReferenceBaseline(mark: { readonly attrs: Attrs }): ReferenceBaseline | null {
   const value: unknown = mark.attrs.referenceBaseline;
   return isString(value) || isFields(value) ? readReferenceBaseline(value) : null;
 }
 
 /** Why a reference format is not valid, or null when it is. */
-export function referenceFormatError(value: string): string | null {
+export function findReferenceFormatError(value: string): string | null {
   if (value.length > MAX_FORMAT_LENGTH)
     return 'Reference formats must be at most 2,000 characters.';
   const rest = value.replaceAll(FORMAT_TOKEN_PATTERN, (match, key: string) =>
@@ -167,7 +167,7 @@ function referenceFormatKey(refType: string, target?: ReferenceTargetBaseline | 
 export function referenceFormatKeyForMark(attrs: Attrs, keys: ReadonlySet<string>): string | null {
   const refType: unknown = attrs.refType;
   const type = isString(refType) && refType ? refType : 'internal-heading';
-  const target = type.startsWith('internal-') ? null : referenceBaselineOf({ attrs })?.target;
+  const target = type.startsWith('internal-') ? null : getReferenceBaseline({ attrs })?.target;
   const key = referenceFormatKey(type, target);
   if (keys.has(key)) return key;
   return keys.has(type) ? type : null;
@@ -195,7 +195,7 @@ export function formatReference(input: FormatReferenceInput): string {
   const format =
     input.formats && Object.hasOwn(input.formats, key) ? input.formats[key] : undefined;
   const fallback = input.fallback ?? baseline.defaultLabel;
-  if (!isString(format) || !format.trim() || referenceFormatError(format)) return fallback;
+  if (!isString(format) || !format.trim() || findReferenceFormatError(format)) return fallback;
   const values = new Map<string, string>([
     ['ref.numbering', target?.numbering ?? baseline.numbering],
     ['ref.title', target?.title ?? baseline.title],

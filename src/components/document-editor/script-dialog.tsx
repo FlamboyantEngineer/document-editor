@@ -6,10 +6,10 @@ import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  findScriptBlockAt,
   insertScriptBlock,
   listScriptBlocks,
   runScripts,
-  scriptBlockAt,
 } from '../../engine/index.js';
 import type { ScriptRunnerAdapter } from '../../host/index.js';
 import { type TemplateFile, writeDocumentFile } from '../../model/index.js';
@@ -23,7 +23,7 @@ import {
   type ScriptPreviewViews,
 } from './script-panes.js';
 
-type OpenedBlock = NonNullable<ReturnType<typeof scriptBlockAt>>;
+type OpenedBlock = NonNullable<ReturnType<typeof findScriptBlockAt>>;
 
 // The block the dialog edits, where it is now. The document may have changed while the dialog was
 // open, as when another writer adds a paragraph before the block, so the place it had on opening
@@ -121,7 +121,7 @@ export function ScriptDialog({
   template,
   nodeViews,
 }: ScriptDialogProps) {
-  const [found] = useState(() => scriptBlockAt(view.state));
+  const [found] = useState(() => findScriptBlockAt(view.state));
   const [script, setScript] = useState(String(found?.node.attrs.script ?? ''));
   const { preview, refresh, reset } = useScriptPreview(view, runner, {
     script,

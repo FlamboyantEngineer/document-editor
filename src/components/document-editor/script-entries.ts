@@ -6,7 +6,12 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { checkStaleScripts, runScripts, scriptBlockAt, scriptsState } from '../../engine/index.js';
+import {
+  checkStaleScripts,
+  findScriptBlockAt,
+  getScriptsState,
+  runScripts,
+} from '../../engine/index.js';
 import type { EditorHost, ScriptRunnerAdapter } from '../../host/index.js';
 import type { TemplatePin } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';
@@ -92,7 +97,7 @@ export function scriptsWaitReason(
   { labels, suggesting }: { labels: DocumentEditorLabels; suggesting?: boolean | undefined },
 ): string | null {
   if (suggesting) return labels.reasonSuggesting;
-  return scriptsState(view.state).running.size > 0 ? labels.reasonScriptsRunning : null;
+  return getScriptsState(view.state).running.size > 0 ? labels.reasonScriptsRunning : null;
 }
 const disabled = (reason: string | null) =>
   reason ? { isDisabled: true, focusableWhenDisabled: true, description: reason } : {};
@@ -104,7 +109,7 @@ const disabled = (reason: string | null) =>
  */
 export function scriptEntries(view: EditorView, options: ScriptEntriesOptions): MenuEntry[] {
   const { labels, openDialog, scriptRunner: runner } = options;
-  const found = scriptBlockAt(view.state);
+  const found = findScriptBlockAt(view.state);
   if (!found || !runner) return [];
   const stored: unknown = found.node.attrs['dataId'];
   const id = isString(stored) ? stored : undefined;

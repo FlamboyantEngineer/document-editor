@@ -8,9 +8,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, Plugin, Selection, type Transaction } from 'prosemirror-state';
 import {
   type DocumentSection,
-  documentSections,
   findTemplateSection,
-  sectionRegions,
+  listDocumentSections,
+  listSectionRegions,
   type TemplateFile,
   type TemplateSection,
 } from '../model/index.js';
@@ -57,13 +57,13 @@ const isInsertable = (section: TemplateSection | null | undefined): section is T
 
 // The names of the sections a document has.
 const namesIn = (doc: ProseMirrorNode) =>
-  new Set(documentSections(doc).map((section) => section.name));
+  new Set(listDocumentSections(doc).map((section) => section.name));
 
 /**
  * The places a document could take each insertable template section it lacks, in the template's
  * order, each where `insertTemplateSection` would add it.
  */
-export function templateSectionInsertPoints(
+export function listTemplateSectionInsertPoints(
   doc: ProseMirrorNode,
   template: TemplateFile,
 ): SectionInsertPoint[] {
@@ -83,11 +83,11 @@ export function templateSectionInsertPoints(
  */
 export function insertTemplateSection(template: TemplateFile, name: string): Command {
   return (state, dispatch) => {
-    const point = templateSectionInsertPoints(state.doc, template).find(
+    const point = listTemplateSectionInsertPoints(state.doc, template).find(
       (each) => each.name === name,
     );
     const like = state.doc.firstChild;
-    if (!point || !like || documentSections(state.doc).length === 0) return false;
+    if (!point || !like || listDocumentSections(state.doc).length === 0) return false;
     if (!dispatch) return true;
     const parts = startingContent(state.doc, point.section);
     const added = sectionOf(like, { attrs: { sectionName: name }, ...parts });
@@ -100,7 +100,7 @@ export function insertTemplateSection(template: TemplateFile, name: string): Com
 
 // Whether a section holds nothing: one content region of one empty text block.
 function isEmptySection(section: DocumentSection): boolean {
-  const contents = sectionRegions(section, CONTENT);
+  const contents = listSectionRegions(section, CONTENT);
   const block = contents.length === 1 ? contents[0]?.node : null;
   const only = block?.childCount === 1 ? block.firstChild : null;
   return Boolean(only?.isTextblock && only.content.size === 0);
@@ -112,7 +112,7 @@ function isEmptySection(section: DocumentSection): boolean {
  */
 export function removeEmptyTemplateSections(template: TemplateFile): Command {
   return (state, dispatch) => {
-    const sections = documentSections(state.doc);
+    const sections = listDocumentSections(state.doc);
     const empty = sections.filter(
       (section) =>
         isInsertable(findTemplateSection(template, section.name)) && isEmptySection(section),
@@ -130,7 +130,7 @@ export function removeEmptyTemplateSections(template: TemplateFile): Command {
 // The names of a document's insertable sections that hold something.
 function filledInsertable(doc: ProseMirrorNode, template: TemplateFile): Set<string> {
   const names = new Set<string>();
-  for (const section of documentSections(doc)) {
+  for (const section of listDocumentSections(doc)) {
     const own = findTemplateSection(template, section.name);
     if (section.name && isInsertable(own) && !isEmptySection(section)) names.add(section.name);
   }
@@ -167,7 +167,7 @@ export function createEmptySectionRemoval({
       const filled = filledInsertable(before.doc, template());
       if (filled.size === 0) return null;
       const still = filledInsertable(after.doc, template());
-      const sections = documentSections(after.doc);
+      const sections = listDocumentSections(after.doc);
       const emptied = sections.filter(
         (section) => section.name && filled.has(section.name) && !still.has(section.name),
       );

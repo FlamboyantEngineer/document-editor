@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expectPresent } from '../../test/narrowing.js';
-import { normalizeSignatureVector, signatureSvgMarkup } from './signature-vector.js';
+import { formatSignatureSvg, normalizeSignatureVector } from './signature-vector.js';
 
 const vector = {
   viewBox: { width: 200, height: 80 },
@@ -19,10 +19,10 @@ function parse(markup: string): Element {
   return svg;
 }
 
-describe('signatureSvgMarkup', () => {
+describe('formatSignatureSvg', () => {
   it('DOCE-EDITOR-6.23 draws a signature vector as SVG in the current colour', () => {
     const svg = parse(
-      signatureSvgMarkup(expectPresent(normalizeSignatureVector(vector)), 'Ada <Admin>'),
+      formatSignatureSvg(expectPresent(normalizeSignatureVector(vector)), 'Ada <Admin>'),
     );
     expect(svg).toHaveAttribute('viewBox', '0 0 200 80');
     expect(svg).toHaveAttribute('aria-label', 'Ada <Admin>');

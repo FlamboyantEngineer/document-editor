@@ -9,8 +9,8 @@ import {
 import { UserIdentity } from '@flamboyantengineer/ui-components/user-identity';
 import { type ReactNode, useMemo } from 'react';
 import {
-  byName,
-  colorSlotsOf,
+  comparePeersByName,
+  getColorSlots,
   listPeers,
   type PlacedPeer,
   scrollToPeer,
@@ -75,7 +75,7 @@ const selectPresence = ({ state, view, labels }: EditorContext) => ({
   view,
   labels,
   peers: listPeers(state),
-  slots: colorSlotsOf(state),
+  slots: getColorSlots(state),
 });
 
 type PresenceShown = ReturnType<typeof selectPresence>;
@@ -114,7 +114,7 @@ function samePresence(a: PresenceShown, b: PresenceShown): boolean {
  */
 export function DocumentPresence({ renderCard }: DocumentPresenceProps = {}) {
   const shown = useEditorPart(selectPresence, samePresence);
-  const peers = useMemo(() => (shown ? [...shown.peers].sort(byName) : []), [shown]);
+  const peers = useMemo(() => (shown ? [...shown.peers].sort(comparePeersByName) : []), [shown]);
   if (!shown || peers.length === 0) return null;
   const { view, labels, slots } = shown;
   const byId = new Map(peers.map((peer) => [peer.id, peer]));

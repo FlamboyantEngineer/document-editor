@@ -1,4 +1,4 @@
-// Shows a document styled by a template: the template's custom properties (`templateProperties`)
+// Shows a document styled by a template: the template's custom properties (`getTemplateProperties`)
 // set on the page, a stylesheet that reads them, and pages sized by the template's page metrics.
 // Choosing another template sets its properties and lays the pages out again. Below the pages, a
 // template file is checked as a host's server checks one (`template-file-check.ts`).

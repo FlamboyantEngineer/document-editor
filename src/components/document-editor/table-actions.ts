@@ -33,9 +33,9 @@ import {
   deleteTableWithCaption,
   distributeColumns,
   distributeRows,
-  inEmbeddedTable,
   insertParagraphBesideObject,
   insertTableLines,
+  isInEmbeddedTable,
   moveTableLine,
   setCellAlignment,
   splitTableCell,
@@ -273,7 +273,7 @@ export function tableCellEntries(
 ): MenuEntry[] {
   const item = (command: Command, entry: EntryOf) => commandEntry(view, entry, command);
   // The rows and columns of a table an embed holds are the host's: no entry changes them.
-  const embedded = inEmbeddedTable(view.state.selection.$from);
+  const embedded = isInEmbeddedTable(view.state.selection.$from);
   const more: MenuEntry[] = [
     ...(embedded ? [] : cellEntries(item, labels)),
     {

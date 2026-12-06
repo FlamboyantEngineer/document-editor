@@ -14,7 +14,7 @@ import {
   DocumentHistory,
   DocumentHistoryBanner,
   type DocumentHistoryProps,
-  historicalEditorProps,
+  getHistoricalEditorProps,
   useDocumentVersions,
 } from './document-history.js';
 
@@ -54,7 +54,7 @@ function Host({
 }: Partial<DocumentHistoryProps<Markup>> & { versions: DocumentVersions<Markup> }) {
   const [markup, setMarkup] = useState<Markup>('all');
   const view = useSessionValue(versions.view);
-  const shown = view ? historicalEditorProps(versions, { view }) : null;
+  const shown = view ? getHistoricalEditorProps(versions, { view }) : null;
   return (
     <>
       <DocumentHistoryBanner versions={versions} onReturn={setMarkup} />

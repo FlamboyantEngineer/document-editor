@@ -157,7 +157,7 @@ export function unbrokenTextOf(
  * Who made a suggestion: its writer, or, for a suggestion no writer is recorded on, the writer of
  * the thread it is discussed in.
  */
-export function suggestionAuthor(
+export function findSuggestionAuthor(
   suggestion: Suggestion,
   threadAuthor: (thread: string) => string | null | undefined,
 ): string | null {
@@ -190,7 +190,7 @@ const isDecisionReport = (value: unknown): value is SuggestionDecisionReport =>
   isFields(value) && isString(value.decision) && Array.isArray(value.suggestions);
 
 /** The decision a transaction made, when it decided suggestions (`decideSuggestions`). */
-export function suggestionDecisionOf(tr: Transaction): SuggestionDecisionReport | null {
+export function getSuggestionDecision(tr: Transaction): SuggestionDecisionReport | null {
   const report: unknown = tr.getMeta(decisionKey);
   return isDecisionReport(report) ? report : null;
 }
@@ -252,7 +252,7 @@ function removeAndJoin(tr: Transaction, ranges: [number, number][], joins: numbe
  * suggestion inserts, attributed to its writer (generated text to the `decider`, still marked as
  * generated), and removes what it deletes; rejecting the reverse.
  * A decided paragraph break clears its record or joins its block into the one before.
- * Returns what it decided, which the transaction also carries (`suggestionDecisionOf`), or null
+ * Returns what it decided, which the transaction also carries (`getSuggestionDecision`), or null
  * when the document did not change.
  */
 export function decideSuggestions(
@@ -267,7 +267,10 @@ export function decideSuggestions(
   const before = indexSuggestions(tr.doc);
   const decided = before.suggestions.filter((each) => ids === null || ids.has(each.id));
   const authors = new Map(
-    decided.map((each) => [each.id, suggestionAuthor(each, options.threadAuthor ?? (() => null))]),
+    decided.map((each) => [
+      each.id,
+      findSuggestionAuthor(each, options.threadAuthor ?? (() => null)),
+    ]),
   );
   const chosenOf = (key: string | null) => {
     const id = key === null ? undefined : before.ofKey.get(key);

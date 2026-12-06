@@ -4,13 +4,13 @@
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
-import { contentsGroupsAt, setContentsDepth, setContentsGroups } from '../../engine/index.js';
+import { listContentsGroupsAt, setContentsDepth, setContentsGroups } from '../../engine/index.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { commandEntry } from './table-actions.js';
 
 // The groups a grouped list shows, each a check item that shows or hides it.
 function groupEntries(view: EditorView, pos: number, labels: DocumentEditorLabels): MenuEntry[] {
-  const groups = contentsGroupsAt(view.state, pos);
+  const groups = listContentsGroupsAt(view.state, pos);
   if (groups.length === 0) return [];
   const every = groups.map(({ group }) => group);
   const shown = groups.filter((each) => each.shown).map(({ group }) => group);

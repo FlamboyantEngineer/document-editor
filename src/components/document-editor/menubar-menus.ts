@@ -7,7 +7,12 @@
 import { FitWidthGlyph, TableGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
-import { insertTable, setTextblockType, shortcutLabel, shortcutsOf } from '../../engine/index.js';
+import {
+  formatShortcutLabel,
+  getShortcuts,
+  insertTable,
+  setTextblockType,
+} from '../../engine/index.js';
 import { selectDocumentContent } from '../../engine/shortcut-commands.js';
 import { keysOf } from '../keys-of.js';
 import { HEADING_LEVELS, headingShortcut } from './block-styles.js';
@@ -113,7 +118,7 @@ function fileEntries(context: EditorContext, exports: DocumentExports | undefine
             id: 'print',
             label: labels.print,
             isDisabled: print.isRunning,
-            shortcut: shortcutLabel(shortcutsOf(context.state), 'print'),
+            shortcut: formatShortcutLabel(getShortcuts(context.state), 'print'),
             onAction: () => print.run(labels),
           },
         ]
@@ -126,10 +131,10 @@ function fileEntries(context: EditorContext, exports: DocumentExports | undefine
 // finding and replacing.
 function editEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels, view } = context;
-  const shortcuts = shortcutsOf(context.state);
+  const shortcuts = getShortcuts(context.state);
   const editable = context.editable && !context.locked;
   const finding = (id: 'find' | 'replace', label: string, open: (() => void) | null | undefined) =>
-    open ? [{ id, label, shortcut: shortcutLabel(shortcuts, id), onAction: open }] : [];
+    open ? [{ id, label, shortcut: formatShortcutLabel(shortcuts, id), onAction: open }] : [];
   return [
     ...groupEntries(features, 'history', context),
     ...(view
@@ -142,7 +147,7 @@ function editEntries(context: EditorContext, features: MenubarFeatures): MenuEnt
     {
       id: 'select-all',
       label: labels.selectAll,
-      shortcut: shortcutLabel(shortcuts, 'select-all'),
+      shortcut: formatShortcutLabel(shortcuts, 'select-all'),
       onAction: () => context.run(selectDocumentContent),
     },
     ...finding('find', labels.find, features.openFind),
@@ -154,12 +159,12 @@ function editEntries(context: EditorContext, features: MenubarFeatures): MenuEnt
 // entry shows its key while the table binds one.
 function zoomEntries(zoom: EditorZoom, context: EditorContext): MenuEntry[] {
   const { labels } = context;
-  const shortcuts = shortcutsOf(context.state);
+  const shortcuts = getShortcuts(context.state);
   const step = (direction: 1 | -1) => findNextZoomLevel(zoom.levels, zoom.value, direction);
   const entry = (id: 'zoom-in' | 'zoom-out', label: string, next: number | undefined) => ({
     id,
     label,
-    shortcut: shortcutLabel(shortcuts, id),
+    shortcut: formatShortcutLabel(shortcuts, id),
     isDisabled: next === undefined,
     onAction: () => {
       if (next !== undefined) zoom.onChange(next);
@@ -171,7 +176,7 @@ function zoomEntries(zoom: EditorZoom, context: EditorContext): MenuEntry[] {
     {
       id: 'zoom-reset',
       label: labels.zoomReset,
-      shortcut: shortcutLabel(shortcuts, 'zoom-reset'),
+      shortcut: formatShortcutLabel(shortcuts, 'zoom-reset'),
       onAction: () => zoom.onChange(100),
     },
     ...(zoom.fit
@@ -208,7 +213,7 @@ function viewEntries(context: EditorContext, features: MenubarFeatures): MenuEnt
 
 function formatEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels } = context;
-  const shortcuts = shortcutsOf(context.state);
+  const shortcuts = getShortcuts(context.state);
   const { paragraph, heading } = context.state.schema.nodes;
   const styles: MenuEntry[] = [
     ...(paragraph
@@ -216,7 +221,7 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
           {
             id: 'paragraph',
             label: labels.paragraph,
-            shortcut: shortcutLabel(shortcuts, 'paragraph'),
+            shortcut: formatShortcutLabel(shortcuts, 'paragraph'),
             onAction: () => context.run(setTextblockType(paragraph)),
           },
         ]
@@ -225,7 +230,7 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
       ? HEADING_LEVELS.map((level) => ({
           id: `heading-${String(level)}`,
           label: labels.heading(level),
-          shortcut: shortcutLabel(shortcuts, headingShortcut(level)),
+          shortcut: formatShortcutLabel(shortcuts, headingShortcut(level)),
           onAction: () => context.run(setTextblockType(heading, { level })),
         }))
       : []),
@@ -263,7 +268,7 @@ const insertEntries = (context: EditorContext, features: MenubarFeatures): MenuE
     id: 'insert-table',
     label: context.labels.table,
     icon: TableGlyph,
-    shortcut: shortcutLabel(shortcutsOf(context.state), 'insert-table'),
+    shortcut: formatShortcutLabel(getShortcuts(context.state), 'insert-table'),
     ...unavailable(context, !context.canRun(TABLE)),
     onAction: () => context.run(TABLE),
   },
@@ -299,7 +304,7 @@ const BUILT_IN_MENUS = {
  * when asked for them (`entries`), its labels lined up whether or not an item draws an icon; a menu
  * without entries at `context` is left out.
  */
-export function menubarMenus(
+export function createMenubarMenus(
   context: EditorContext,
   features: MenubarFeatures,
   options: DocumentMenubarOptions = {},

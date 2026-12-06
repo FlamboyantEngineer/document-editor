@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
-import { openRoomChangeGuard } from '../collab/room-change-guard.js';
+import { createRoomChangeGuard } from '../collab/room-change-guard.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import {
@@ -46,7 +46,7 @@ function openRefusable(notices: RoomReloadNotice[]) {
     documents: [{ id: 'doc', content: DOCUMENT }],
     rules: {
       openGuard: (shadow) =>
-        openRoomChangeGuard(shadow, {
+        createRoomChangeGuard(shadow, {
           schema: documentSchema,
           permissions: () => SUGGEST_ONLY,
         }),

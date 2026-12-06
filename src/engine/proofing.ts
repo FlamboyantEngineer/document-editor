@@ -12,7 +12,7 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirr
 import { type DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import type { ProoferAdapter, ProofingIssue, ProofingKind } from '../host/proofing-adapters.js';
 import { isFields } from '../utils/value-guards.js';
-import { viewOnlyInline } from '../utils/view-only-decorations.js';
+import { createViewOnlyInline } from '../utils/view-only-decorations.js';
 import { hasUncheckedText } from './proofing-pending.js';
 import {
   issueFromDecoration,
@@ -234,7 +234,7 @@ function decorate(doc: ProseMirrorNode, value: ProofingState): ProofingState {
       };
       if (issue.rule) attrs[PROOFING_RULE_ATTR] = issue.rule.id;
       if (issue.key === value.flash) attrs[PROOFING_FLASH_ATTR] = 'true';
-      return viewOnlyInline(issue, attrs, { issue, language });
+      return createViewOnlyInline(issue, attrs, { issue, language });
     }),
   );
   return { ...value, decorations };
@@ -357,7 +357,7 @@ export function isProofingPending(state: EditorState): boolean {
  * host that commits through React state, whose view may still show an older state, commits them
  * this way so the results never land on a state the writer has typed past.
  */
-export function proofingUpdate(tr: Transaction): ((state: EditorState) => EditorState) | null {
+export function getProofingUpdate(tr: Transaction): ((state: EditorState) => EditorState) | null {
   const meta: unknown = tr.getMeta(proofingKey);
   if (!isProofingMeta(meta) || tr.steps.length > 0 || tr.selectionSet) return null;
   return (state) => state.apply(state.tr.setMeta(proofingKey, meta).setMeta('addToHistory', false));

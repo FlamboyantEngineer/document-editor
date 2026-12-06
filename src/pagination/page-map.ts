@@ -145,7 +145,7 @@ export function createPageMapScope() {
       let map: PageMap | null = null;
       shown.set(canonical, () => (map ??= createPageMap(pages, rules, positions)));
     },
-    read: (state: EditorState): PageMap => shown.get(state.doc)?.() ?? pageMap(state),
+    read: (state: EditorState): PageMap => shown.get(state.doc)?.() ?? getPageMap(state),
   };
 }
 
@@ -163,7 +163,7 @@ export function bindPageMaps(view: EditorView, read: ReadPageMap): () => void {
  * The layout of the document a state shows. With the view of a projection, returns the pages
  * that view shows for the canonical state. Otherwise it reads the document's own pages.
  */
-export function pageMap(state: EditorState, view?: EditorView | null): PageMap {
+export function getPageMap(state: EditorState, view?: EditorView | null): PageMap {
   const forView = view && viewPages.get(view);
   if (forView) return forView(state);
   const cached = maps.get(state.doc);

@@ -20,11 +20,11 @@ import { EditorState } from 'prosemirror-state';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  connectionGate,
-  connectionPhase,
   createAwarenessPresence,
   createCollabSync,
+  createConnectionGate,
   documentToYjs,
+  getConnectionPhase,
 } from '../../src/collab/index.js';
 import { ConnectionStatus, DocumentEditor, DocumentPresence } from '../../src/components/index.js';
 import { createDocumentEditing, createPresence } from '../../src/engine/index.js';
@@ -170,13 +170,13 @@ function PersonEditor({ person, cached, online }: PersonProps) {
   }, [provider, online]);
   const [room, setRoom] = useState(() => provider.getState());
   useEffect(() => provider.subscribe(setRoom), [provider]);
-  const phase = connectionPhase(room);
+  const phase = getConnectionPhase(room);
   const [hasSynced, setHasSynced] = useState(false);
   if (room.synced && !hasSynced) setHasSynced(true);
   // Without a cached state, the editor binds the room only once it has synced, so it never
   // writes its own document into a room that already holds one.
   const bound = cached || hasSynced;
-  const gate = connectionGate(phase, { cached, hasSynced });
+  const gate = createConnectionGate(phase, { cached, hasSynced });
   return (
     <PersonDocument
       key={bound ? 'bound' : 'waiting'}

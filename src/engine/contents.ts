@@ -8,16 +8,16 @@ import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-
 import type { Decoration, DecorationSet, EditorView, NodeViewConstructor } from 'prosemirror-view';
 import type { ContentsList } from '../layout-engine/blocks/types.js';
 import {
-  abbreviationTargetId,
   type CatalogEntry,
   type ContentsKind,
-  contentsListProperties,
   type DocumentCatalog,
   type FontStacks,
+  formatAbbreviationTargetId,
+  getContentsListProperties,
   type TemplateFile,
 } from '../model/index.js';
 import { type CitationHref, referencePrintHref } from '../model/schema/reference-mark.js';
-import { type PageMap, pageMap } from '../pagination/page-map.js';
+import { getPageMap, type PageMap } from '../pagination/page-map.js';
 import {
   type ContentsGroup,
   type ContentsState,
@@ -142,7 +142,7 @@ function goTo(view: EditorView, entry: CatalogEntry) {
 function followAnchor(view: EditorView, node: ProseMirrorNode, event: MouseEvent): boolean {
   if (node.type.name !== 'abbreviation_reference' || !followsLink(view, event)) return false;
   const target = view.dom.ownerDocument.getElementById(
-    abbreviationTargetId(String(node.attrs.entryId)),
+    formatAbbreviationTargetId(String(node.attrs.entryId)),
   );
   if (!target || !view.dom.contains(target)) return false;
   event.preventDefault();
@@ -159,7 +159,7 @@ export function contentsCatalog(state: EditorState): DocumentCatalog | null {
  * The groups the list of contents at a position may show (DOCE-CONTENTS-2.11), with their
  * headings and whether it shows each; none for a kind that does not group or without a plugin.
  */
-export function contentsGroupsAt(state: EditorState, pos: number): ContentsGroup[] {
+export function listContentsGroupsAt(state: EditorState, pos: number): ContentsGroup[] {
   const node = state.doc.nodeAt(pos);
   const groups = hooksOf(state)?.groups;
   return node?.type.name === 'toc_block' && groups ? groups(state, node) : [];
@@ -202,7 +202,7 @@ function drawingWith(options: Omit<ContentsOptions, 'kinds'> & { kinds: Kinds })
       rows,
       labels,
       leaders,
-      properties: contentsListProperties(list, fontStacks),
+      properties: getContentsListProperties(list, fontStacks),
       showPage,
       href,
     };
@@ -299,7 +299,7 @@ export function createContents({
   const decorationsFor: ContentsDecorations = (state, map) => {
     const value = contentsKey.getState(state);
     if (!value || !hasContents(state.doc)) return null;
-    return pagedDecorations(state, { value, kinds }, map ?? pageMap(state));
+    return pagedDecorations(state, { value, kinds }, map ?? getPageMap(state));
   };
   const plugin = new Plugin<ContentsState>({
     key: contentsKey,

@@ -1,7 +1,7 @@
 // What the toolbar's and the menubar's insert items offer, from what the host provides.
 
 import { useMemo } from 'react';
-import { customStyleNames } from '../../engine/index.js';
+import { listCustomStyleNames } from '../../engine/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import type { InsertFeatures } from './insert-controls.js';
 import { DEFAULT_SYMBOLS } from './symbols.js';
@@ -22,7 +22,7 @@ export function useInsertFeatures(props: Omit<DocumentEditorProps, 'state'>): In
   const diagrams = Boolean(props.host?.diagrams);
   const imageSearch = useMemo(() => assets?.search?.bind(assets), [assets]);
   const symbols = props.symbols ?? DEFAULT_SYMBOLS;
-  const custom = customStyleNames(props.template).join('\n');
+  const custom = listCustomStyleNames(props.template).join('\n');
   const variables = props.host?.variables;
   const templateContent = Boolean(props.onRegionChange ?? props.onTemplatePartChange);
   return useMemo<InsertFeatures>(

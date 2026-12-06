@@ -5,7 +5,7 @@ import {
   type LayoutBlock,
   layoutPages,
   type LayoutRules,
-  stackedHeight,
+  measureStackedHeight,
   type TextMeasurement,
 } from '../index.js';
 import { createTableFigure } from '../schema/caption-content.js';
@@ -154,13 +154,13 @@ describe('page layout', () => {
       paragraph(10, { marginTop: 50, marginBottom: 8 }),
       paragraph(10, { marginTop: 12, marginBottom: 50 }),
     ];
-    expect(stackedHeight(blocks)).toBe(32);
+    expect(measureStackedHeight(blocks)).toBe(32);
     expect(heights(layoutPages(blocks, { pageHeight: 34 }))).toEqual([[10, 10]]);
   });
 
   it('DOCE-PAGINATION-2.2 rounds a page’s total without rounding each addition', () => {
     const blocks = Array.from({ length: 3 }, () => paragraph(0.0006));
-    expect(stackedHeight(blocks)).toBe(0.002);
+    expect(measureStackedHeight(blocks)).toBe(0.002);
     expect(layoutPages(blocks, { pageHeight: 2.002 })).toEqual([blocks]);
   });
 

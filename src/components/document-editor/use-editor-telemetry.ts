@@ -7,8 +7,8 @@ import type { EditorView } from 'prosemirror-view';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TelemetryAdapter } from '../../host/index.js';
 import {
+  getLayoutStats,
   isPaginationTransaction,
-  layoutStats,
   type PaginationStats,
 } from '../../pagination/index.js';
 import { keysOf } from '../keys-of.js';
@@ -96,7 +96,7 @@ function useEditorTelemetry(telemetry: TelemetryAdapter | undefined) {
         adapter.measure(EDITOR_MEASURES.layout, now - current.edited);
       current.laidOut = true;
       current.edited = null;
-      const stats = layoutStats(tr);
+      const stats = getLayoutStats(tr);
       if (stats && adapter.count) countLayout(adapter.count, stats, current.stats);
       current.stats = stats ?? current.stats;
     } else if (isContentChange(tr)) current.edited ??= now;

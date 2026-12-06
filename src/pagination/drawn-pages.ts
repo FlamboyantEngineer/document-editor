@@ -4,7 +4,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { scrollerOf } from '../utils/scroll-frame.js';
-import { pageElements } from './page-geometry.js';
+import { listPageElements } from './page-geometry.js';
 
 /** Which pages are near the screen, by index among the document's pages. */
 export interface DrawnPages {
@@ -69,7 +69,7 @@ export function watchDrawnPages(view: EditorView, changed: () => void): DrawnPag
   const update = (current: EditorView) => {
     const frame = rootOf(current);
     if (frame !== root) reframe(frame);
-    const next = pageElements(current);
+    const next = listPageElements(current);
     if (next.length === pages.length && next.every((page, index) => page === pages[index])) return;
     const kept = new Set(next);
     for (const page of pages) {

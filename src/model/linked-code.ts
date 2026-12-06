@@ -61,7 +61,7 @@ const EXTENSION_LANGUAGES = new Map<string, string>([
 ]);
 
 /** The language a URL's file extension names, such as `typescript` for `.ts`; null for none. */
-export function codeLanguageOfUrl(url: string): string | null {
+export function detectCodeLanguage(url: string): string | null {
   const path = url.trim().replace(/[?#].*$/, '');
   const name = path.slice(path.lastIndexOf('/') + 1);
   const dot = name.lastIndexOf('.');

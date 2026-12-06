@@ -7,7 +7,7 @@ import { isString } from '../utils/value-guards.js';
 import { specValue } from './decoration-spec.js';
 import { diffText } from './text-diff.js';
 import { compareVersions } from './version-compare.js';
-import { versionChangeDecorations } from './version-decorations.js';
+import { createVersionChangeDecorations } from './version-decorations.js';
 import { countVersionChanges } from './version-scope.js';
 
 const paragraph = (id: string, value: string): StoredNode => ({
@@ -44,7 +44,11 @@ describe('blocks that moved', () => {
   });
 
   it('DOCE-VERSIONS-2.1 marks the words a moved block gained and lost, under its move bar', () => {
-    const decorations = versionChangeDecorations(newer, compareVersions(older, newer), 'markup')
+    const decorations = createVersionChangeDecorations(
+      newer,
+      compareVersions(older, newer),
+      'markup',
+    )
       .find()
       .map(drawn);
     expect(decorations).toEqual(
@@ -249,7 +253,7 @@ describe('footnotes', () => {
     // The footnote's change counts with its paragraph's.
     expect(countVersionChanges(changes)).toMatchObject({ modification: 1, total: 1 });
     // The words it gained are marked in the footnote area.
-    const marked = versionChangeDecorations(newer, changes, 'markup')
+    const marked = createVersionChangeDecorations(newer, changes, 'markup')
       .find()
       .filter(({ from }) => from >= (changes[1]?.parts[0]?.from ?? Infinity))
       .map(drawn);
@@ -278,7 +282,7 @@ describe('footnotes', () => {
     const newer = read(noted(null), other);
     const changes = compareVersions(older, newer);
     expect(changes.map(({ kind, id }) => [kind, id])).toEqual([['modification', 'a0000001']]);
-    const titled = versionChangeDecorations(newer, changes, 'markup')
+    const titled = createVersionChangeDecorations(newer, changes, 'markup')
       .find()
       .map((decoration) => String(specValue(decoration, 'key', isString)))
       .filter((key) => key.endsWith('|The note about faults.'));

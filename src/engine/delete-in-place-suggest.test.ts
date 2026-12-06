@@ -8,11 +8,11 @@ import { documentSchema } from '../../test/document-markup.js';
 import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { createDocumentEditing, documentKeys } from './document-editing.js';
+import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 import { insertTable } from './tables.js';
 import { writerChange } from './writer-change.js';
 
-const keys = documentKeys(documentSchema);
+const keys = createDocumentKeys(documentSchema);
 const paragraph = (text: string): StoredNode => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],

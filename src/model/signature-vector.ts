@@ -187,7 +187,7 @@ const escapeMarkup = (value: string) =>
  * static renders without a DOM. Read the stored value with `normalizeSignatureVector` first, so
  * only validated geometry is written. `label` names the image.
  */
-export function signatureSvgMarkup(vector: SignatureVector, label = ''): string {
+export function formatSignatureSvg(vector: SignatureVector, label = ''): string {
   const { width, height } = vector.viewBox;
   const paths = vector.paths.map((path) => {
     const attrs = [

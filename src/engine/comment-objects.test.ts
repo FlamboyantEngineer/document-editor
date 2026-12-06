@@ -3,12 +3,12 @@ import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemi
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { commentAnchors, createCommentAnchors } from './comment-anchors.js';
+import { createCommentAnchors, getCommentAnchors } from './comment-anchors.js';
 import {
   canStartComment,
   commentDraft,
   createCommentDraft,
-  draftQuote,
+  formatDraftQuote,
   startCommentDraft,
 } from './comment-draft.js';
 import { describeCommentTarget, resolveCommentTarget } from './comment-targets.js';
@@ -82,7 +82,7 @@ function run(state: EditorState, command: Command): EditorState | null {
 const quoteOf = (state: EditorState) => {
   const started = run(state, startCommentDraft('d1'));
   const draft = started && commentDraft(started);
-  return started && draft ? draftQuote(started.doc, draft) : null;
+  return started && draft ? formatDraftQuote(started.doc, draft) : null;
 };
 
 describe('comments on an object alone', () => {
@@ -98,7 +98,7 @@ describe('comments on an object alone', () => {
         expect(canStartComment(state)).toBe(true);
         expect(quoteOf(state)).toBe(quote);
         const anchored = run(state, addCommentAnchor('t1'));
-        const anchor = anchored && commentAnchors(anchored)[0];
+        const anchor = anchored && getCommentAnchors(anchored)[0];
         expect(anchor).toMatchObject({ thread: 't1', from: state.selection.from });
         // Its target finds it again at its offsets.
         const target = anchored && describeCommentTarget(anchored, 't1');
@@ -114,7 +114,7 @@ describe('comments on an object alone', () => {
     const state = stateOn('image', 'node');
     const started = run(state, startCommentDraft('d1'));
     const draft = started && commentDraft(started);
-    const named = draft && draftQuote(DOC, draft, ({ kind, label }) => `${kind}: ${label}`);
+    const named = draft && formatDraftQuote(DOC, draft, ({ kind, label }) => `${kind}: ${label}`);
     expect(named).toBe('picture: valve');
   });
 

@@ -13,8 +13,8 @@ import { selectBody } from './editing-commands.js';
 import {
   createEmptySectionRemoval,
   insertTemplateSection,
+  listTemplateSectionInsertPoints,
   removeEmptyTemplateSections,
-  templateSectionInsertPoints,
 } from './section-insertion.js';
 
 const paragraph = (value?: string): StoredNode =>
@@ -193,15 +193,15 @@ describe('template-ordered sections', () => {
 
   it('DOCE-SECTIONS-2.6 lists the insert points of the insertable sections a document lacks', () => {
     const doc = DOC();
-    const points = templateSectionInsertPoints(doc, TEMPLATE);
+    const points = listTemplateSectionInsertPoints(doc, TEMPLATE);
     expect(points.map((point) => point.name)).toEqual(['summary', 'appendix']);
     const cover = doc.child(0).nodeSize;
     expect(points[0]?.pos).toBe(cover);
     expect(points[1]?.pos).toBe(doc.content.size);
     const state = stateOf(doc);
     const added = run(state, insertTemplateSection(TEMPLATE, 'summary'));
-    expect(added && templateSectionInsertPoints(added.doc, TEMPLATE).map((p) => p.name)).toEqual([
-      'appendix',
-    ]);
+    expect(
+      added && listTemplateSectionInsertPoints(added.doc, TEMPLATE).map((p) => p.name),
+    ).toEqual(['appendix']);
   });
 });

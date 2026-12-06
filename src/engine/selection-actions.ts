@@ -29,7 +29,7 @@ import { type EditAddress, textOf } from './automation-address.js';
  * document order, or the whole of the caret's block when nothing is selected. Blocks without an
  * element id and empty parts are left out.
  */
-export function selectionPassages(state: EditorState): SelectionPassage[] {
+export function listSelectionPassages(state: EditorState): SelectionPassage[] {
   const { selection } = state;
   const passages: SelectionPassage[] = [];
   const ranges = selection.ranges.toSorted((a, b) => a.$from.pos - b.$from.pos);
@@ -84,7 +84,7 @@ const isOneAddress = (at: EditAddress | readonly EditAddress[]): at is EditAddre
  * comment by its range, expecting the text the passage held; the index of the first change that
  * lies outside the passages when one does.
  */
-export function selectionActionEdits(
+export function createSelectionActionEdits(
   passages: readonly SelectionPassage[],
   answer: SelectionActionAnswer,
 ): AutomationEdit[] | { outside: number } {
@@ -126,7 +126,7 @@ export interface SelectionActionOptions {
 }
 
 /**
- * Asks the host's provider to act on the selected text (`selectionPassages`) and dispatches its
+ * Asks the host's provider to act on the selected text (`listSelectionPassages`) and dispatches its
  * answer as one change by its agent: the replacements as suggestions unless `mode` is `direct`,
  * the comments as threads the result gives for the host to store. Writes nothing when nothing is
  * selected, the provider fails, the signal aborts, a change lies outside the passages, or a passage
@@ -139,14 +139,14 @@ export async function runSelectionAction(
 ): Promise<SelectionActionResult> {
   const { action, instruction, signal } = options;
   if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
-  const passages = selectionPassages(view.state);
+  const passages = listSelectionPassages(view.state);
   if (passages.length === 0) return { ok: false, reason: 'empty' };
   const answered = await hostResult(() =>
     adapter.run({ action, instruction, passages }, { signal }),
   );
   if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
   if (!answered.ok) return { ok: false, reason: 'host', error: answered.error };
-  const edits = selectionActionEdits(passages, answered.value);
+  const edits = createSelectionActionEdits(passages, answered.value);
   if (!Array.isArray(edits)) return { ok: false, reason: 'outside', index: edits.outside };
   if (edits.length === 0) return { ok: true, threads: [] };
   const actor: Actor = { id: adapter.agent, kind: 'agent', session: answered.value.session };

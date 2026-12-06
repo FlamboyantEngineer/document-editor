@@ -18,7 +18,7 @@ import {
 } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import { listScriptBlocks } from './script-output.js';
-import { scriptBlockStates, scriptsState } from './script-state.js';
+import { getScriptsState, listScriptBlockStates } from './script-state.js';
 import { insertScriptBlock, isScriptsBusyError, runScripts, setScriptSource } from './scripts.js';
 
 const runner = {
@@ -108,7 +108,7 @@ describe('script blocks', () => {
       view.dispatch,
     );
     expect(await runScripts(view, runner)).toEqual(['a0000001']);
-    expect(scriptsState(view.state).failed.get('a0000001')).toBe('Broken');
+    expect(getScriptsState(view.state).failed.get('a0000001')).toBe('Broken');
     view.destroy();
   });
 
@@ -140,7 +140,7 @@ describe('script blocks', () => {
     };
     const view = viewWith('one', 'unread', 'two');
     expect(await runScripts(view, odd)).toEqual(['a0000002']);
-    const { running, failed } = scriptsState(view.state);
+    const { running, failed } = getScriptsState(view.state);
     expect([...running]).toEqual([]);
     expect(failed.get('a0000002')).toContain('no-such-node');
     expect(listScriptBlocks(view.state.doc).map((block) => block.node.textContent)).toEqual([
@@ -163,7 +163,7 @@ describe('script blocks', () => {
     const invalid = { run: () => Promise.resolve({ ok: true as const, value: { content } }) };
     await expect(runScripts(view, invalid)).resolves.toEqual(['a0000001']);
     expect(view.state.doc).toBe(before);
-    expect(scriptsState(view.state).failed.get('a0000001')).toContain('its block cannot hold');
+    expect(getScriptsState(view.state).failed.get('a0000001')).toContain('its block cannot hold');
     view.destroy();
   });
 
@@ -176,8 +176,8 @@ describe('script blocks', () => {
     };
     const view = viewWith('throws', 'one');
     expect(await runScripts(view, broken)).toEqual(['a0000001']);
-    expect(scriptsState(view.state).failed.get('a0000001')).toBe('No runner');
-    expect([...scriptsState(view.state).running]).toEqual([]);
+    expect(getScriptsState(view.state).failed.get('a0000001')).toBe('No runner');
+    expect([...getScriptsState(view.state).running]).toEqual([]);
     expect(listScriptBlocks(view.state.doc)[1]?.node.textContent).toBe('Ran one');
     view.destroy();
   });
@@ -196,10 +196,10 @@ describe('script blocks', () => {
     const first = runScripts(view, slow, { ids: ['a0000001'] });
     const second = runScripts(view, slow, { ids: ['a0000002'] });
     await expect(second).rejects.toSatisfy(isScriptsBusyError);
-    expect([...scriptsState(view.state).running]).toEqual(['a0000001']);
+    expect([...getScriptsState(view.state).running]).toEqual(['a0000001']);
     release();
     expect(await first).toEqual([]);
-    expect([...scriptsState(view.state).running]).toEqual([]);
+    expect([...getScriptsState(view.state).running]).toEqual([]);
     expect(await runScripts(view, slow, { ids: ['a0000002'] })).toEqual(['a0000002']);
     view.destroy();
   });
@@ -219,7 +219,7 @@ describe('script blocks', () => {
     };
     const view = viewWith('one');
     const changed = runScripts(view, keyed);
-    await vi.waitFor(() => expect(scriptsState(view.state).running.size).toBe(1));
+    await vi.waitFor(() => expect(getScriptsState(view.state).running.size).toBe(1));
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
@@ -345,7 +345,7 @@ describe('script blocks', () => {
       '',
       'Ran two',
     ]);
-    expect(scriptsState(view.state).failed.get('a0000001')).toBe('Key unavailable');
+    expect(getScriptsState(view.state).failed.get('a0000001')).toBe('Key unavailable');
     view.destroy();
   });
 
@@ -466,7 +466,7 @@ describe('script blocks', () => {
     first.resolve();
     await original;
     expect(outputText(view)).toBe('');
-    expect([...scriptsState(view.state).running]).toEqual(['a0000001']);
+    expect([...getScriptsState(view.state).running]).toEqual(['a0000001']);
     next.resolve();
     await replacement;
     expect(outputText(view)).toBe('Ran new');
@@ -622,7 +622,7 @@ describe('script blocks', () => {
     const view = viewWith('fail', 'one', 'two');
     await runScripts(view, runner, { ids: ['a0000001', 'a0000002'] });
     expect(
-      scriptBlockStates(view.state).map(({ id, status, message }) => ({ id, status, message })),
+      listScriptBlockStates(view.state).map(({ id, status, message }) => ({ id, status, message })),
     ).toEqual([
       { id: 'a0000001', status: 'error', message: 'Broken' },
       { id: 'a0000003', status: 'empty', message: undefined },
@@ -650,11 +650,13 @@ describe('script blocks', () => {
     const [ran, refused] = listScriptBlocks(view.state.doc);
     expect(ran?.node.textContent).toBe('Ada, Grace');
     expect(refused?.node.childCount).toBe(0);
-    expect(scriptsState(view.state).failed.get('a0000002')).toBe('Macro salaries is not allowed');
+    expect(getScriptsState(view.state).failed.get('a0000002')).toBe(
+      'Macro salaries is not allowed',
+    );
     const stored = writeDocumentFile(view.state.doc);
     fails = true;
     expect(await runScripts(view, host.scripts, { ids: ['a0000001'] })).toEqual(['a0000001']);
-    expect(scriptsState(view.state).failed.get('a0000001')).toBe('Macro reviewers failed');
+    expect(getScriptsState(view.state).failed.get('a0000001')).toBe('Macro reviewers failed');
     expect(writeDocumentFile(view.state.doc)).toEqual(stored);
     view.destroy();
   });
@@ -674,7 +676,7 @@ describe('script blocks', () => {
     await expect(runScripts(view, stopping, { signal: controller.signal })).rejects.toBe(reason);
     expect(calls).toBe(1);
     expect(outputText(view)).toBe('');
-    expect([...scriptsState(view.state).running]).toEqual([]);
+    expect([...getScriptsState(view.state).running]).toEqual([]);
     view.destroy();
   });
 });

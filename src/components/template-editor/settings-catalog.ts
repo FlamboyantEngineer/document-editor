@@ -4,9 +4,9 @@
 
 import { canonicalLanguage } from '../../model/document-values.js';
 import {
+  findReferenceFormatError,
+  listReferenceFormatKeys,
   PAGE_SIZE_DIMENSIONS,
-  referenceFormatError,
-  referenceFormatKeys,
 } from '../../model/index.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../../model/reference-format.js';
 import { isString, type JsonValue } from '../../utils/value-guards.js';
@@ -120,7 +120,7 @@ export function referenceSection(
   types: readonly TemplateReferenceType[] = [],
 ): TemplateSettingSection {
   const all = [OTHER_DOCUMENTS, ...types];
-  const keys = referenceFormatKeys(types.map(({ type }) => type));
+  const keys = listReferenceFormatKeys(types.map(({ type }) => type));
   return {
     id: 'references',
     title: 'References',
@@ -136,7 +136,7 @@ export function referenceSection(
         settings: keys.map((key, index) => {
           const format = {
             ...setting(key, referenceTitle(key, all), text),
-            check: (value: JsonValue) => (isString(value) ? referenceFormatError(value) : null),
+            check: (value: JsonValue) => (isString(value) ? findReferenceFormatError(value) : null),
           };
           return index === 0 ? { ...format, hint: REFERENCE_TOKENS } : format;
         }),

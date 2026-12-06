@@ -7,8 +7,8 @@ import {
   catalogDocument,
   type CatalogEntry,
   compareOrder,
-  numberingCountersAt,
-  numberingCounterValues,
+  formatNumberingCounters,
+  getNumberingCountersAt,
   readDocumentFile,
   type StoredNode,
   type TemplateFile,
@@ -227,7 +227,7 @@ describe('document catalog', () => {
       'Table 2|Last|2',
     ]);
     expect(
-      numberingCountersAt(paginated, BASE_TEMPLATE, paginated.content.size).objects.table,
+      getNumberingCountersAt(paginated, BASE_TEMPLATE, paginated.content.size).objects.table,
     ).toBe(2);
   });
 
@@ -253,9 +253,9 @@ describe('document catalog', () => {
     const catalog = catalogDocument(objects, BASE_TEMPLATE);
     expect(brief(catalog.figures)).toEqual(['Figure 1|First|1', 'Figure 2|Second|1']);
     expect(brief(catalog.codeBlocks)).toEqual(['Code Block 1|Shown|1']);
-    expect(numberingCountersAt(objects, BASE_TEMPLATE, objects.content.size).objects).toMatchObject(
-      { figure: 2, codeBlock: 1 },
-    );
+    expect(
+      getNumberingCountersAt(objects, BASE_TEMPLATE, objects.content.size).objects,
+    ).toMatchObject({ figure: 2, codeBlock: 1 });
   });
 
   it('DOCE-CONTENTS-1.3 lists any node type a configured kind names', () => {
@@ -490,19 +490,19 @@ describe('document catalog', () => {
       });
       return found;
     };
-    expect(numberingCountersAt(doc, appendix, 0)).toEqual({
+    expect(getNumberingCountersAt(doc, appendix, 0)).toEqual({
       headings: [0, 0, 0, 0, 0, 0],
       objects: { figure: 0, table: 0, codeBlock: 0, equation: 0 },
     });
-    expect(numberingCountersAt(doc, appendix, at('Interfaces'))).toMatchObject({
+    expect(getNumberingCountersAt(doc, appendix, at('Interfaces'))).toMatchObject({
       headings: [1, 1, 0, 0, 0, 0],
       objects: { table: 1 },
     });
-    expect(numberingCountersAt(doc, appendix, at('Detail'))).toMatchObject({
+    expect(getNumberingCountersAt(doc, appendix, at('Detail'))).toMatchObject({
       headings: [2, 0, 0, 0, 0, 0],
       objects: { table: 1 },
     });
-    expect(numberingCounterValues(numberingCountersAt(doc, appendix, at('Detail')))).toBe(
+    expect(formatNumberingCounters(getNumberingCountersAt(doc, appendix, at('Detail')))).toBe(
       'h1 2 h2 0 h3 0 h4 0 h5 0 h6 0 figure 0 table 1 codeblock 0 equation 0 ordered-list 0',
     );
   });

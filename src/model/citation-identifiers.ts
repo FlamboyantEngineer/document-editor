@@ -6,7 +6,7 @@
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
-import { referenceBaselineOf } from './reference-format.js';
+import { getReferenceBaseline } from './reference-format.js';
 
 /** A reference in the text: its range and its mark. */
 export interface ReferenceAt {
@@ -54,7 +54,7 @@ export function citationIdentifiers(block: ProseMirrorNode, start = 0): [number,
   const ranges: [number, number][] = [];
   for (const reference of referencesIn(block, start)) {
     if (internalTargetId(reference.mark)) continue;
-    const baseline = referenceBaselineOf(reference.mark);
+    const baseline = getReferenceBaseline(reference.mark);
     if (!baseline) continue;
     const text = block.textBetween(reference.from - start, reference.to - start);
     const parts = [baseline.numbering, baseline.revisionLabel, baseline.target?.numbering];

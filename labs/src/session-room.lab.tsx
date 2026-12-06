@@ -1,6 +1,6 @@
 // Two readers open one document in its shared room, on a room server in this page: what one types
 // reaches the other, and the room stores it. Each reader can go offline and come back, hide or
-// leave their page, and is given rights in the room that its write guard (`openRoomChangeGuard`)
+// leave their page, and is given rights in the room that its write guard (`createRoomChangeGuard`)
 // holds them to: the editor can follow them as live capabilities, or keep every capability so the
 // guard refuses what the rights do not allow. The room keeps its threads (`createRoomCommentStore`),
 // seeded with `writeRoomComments`; two changes that do not merge make the room reload one writer's

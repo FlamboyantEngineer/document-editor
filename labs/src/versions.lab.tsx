@@ -15,7 +15,7 @@ import { RevisionList } from '../../src/components/document-panels/revision-list
 import { type ChangeBar, DocumentEditor } from '../../src/components/index.js';
 import {
   createDocumentEditing,
-  versionChangeCounts,
+  getVersionChangeCounts,
   type VersionChangeDisplay,
 } from '../../src/engine/index.js';
 import { createMemoryHost, type DocumentVersion } from '../../src/host/index.js';
@@ -162,7 +162,7 @@ const toHistory = (version: DocumentVersion): RevisionItem => ({
 });
 
 function countsText(state: EditorState): string {
-  const counts = versionChangeCounts(state);
+  const counts = getVersionChangeCounts(state);
   return [
     `${String(counts.insertion)} inserted`,
     `${String(counts.deletion)} deleted`,
@@ -246,7 +246,7 @@ function Lab({ versions }: { versions: readonly DocumentVersion[] }) {
           </label>
           <output aria-label="Changes">
             {shown
-              ? `${String(versionChangeCounts(state).total)} changes`
+              ? `${String(getVersionChangeCounts(state).total)} changes`
               : 'Pick a version to compare with'}
           </output>
           <output aria-label="Counts">{shown ? countsText(state) : ''}</output>

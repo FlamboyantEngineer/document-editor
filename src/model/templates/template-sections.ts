@@ -15,12 +15,12 @@ import { writeStoredContent } from '../format/document-format-write.js';
 import type { TemplateFile, TemplateSection } from '../format/template-format.js';
 import { fitStoredTables } from '../layout/stored-table-widths.js';
 import {
+  expandContentsTokens,
   readTemplateParts,
-  storedContentsTokens,
   type TemplateContentOptions,
 } from './template-content.js';
 import { showsTitle, withoutTitle } from './template-import-title.js';
-import { templatePageMetrics } from './template-properties.js';
+import { getTemplatePageMetrics } from './template-properties.js';
 
 /** The template's section with a name, or null. */
 export function findTemplateSection(
@@ -49,7 +49,7 @@ export function findAppendixSection(
 }
 
 /** The sections every document of the template has, in order. */
-export function requiredTemplateSections(
+export function listRequiredTemplateSections(
   template: Pick<TemplateFile, 'sections'>,
 ): TemplateSection[] {
   return (template.sections ?? []).filter((section) => section.required === true);
@@ -68,7 +68,7 @@ export interface CreateDocumentOptions extends TemplateContentOptions {
   /**
    * The schema to read the template's content with, so its `{{key}}` and list tokens become live
    * variables and lists of contents (`readTemplateContent`); without one it is copied as it is,
-   * each paragraph that is only a list token a list of contents (`storedContentsTokens`).
+   * each paragraph that is only a list token a list of contents (`expandContentsTokens`).
    */
   readonly schema?: Schema | undefined;
 }
@@ -98,7 +98,7 @@ const isLocked = (section: { readonly editable?: boolean | null | undefined }) =
 // A template section's content as a new document holds it: read with its tokens when there is a
 // schema, else a copy with its list tokens lists of contents.
 function startingContent(section: TemplateSection, options: CreateDocumentOptions): StoredContent {
-  if (!options.schema) return storedContentsTokens(cloneJson(section.content ?? []), options);
+  if (!options.schema) return expandContentsTokens(cloneJson(section.content ?? []), options);
   const { blocks, footnotes } = readTemplateParts(section.content ?? [], options.schema, options);
   return writeStoredContent(Fragment.fromArray(blocks), footnotes);
 }
@@ -120,7 +120,7 @@ function withIds(file: DocumentFile, options: CreateDocumentOptions): DocumentFi
 
 // The width of a section's pages' content, in pixels, which its tables keep within.
 function contentWidth(template: TemplateFile, name: string | null | undefined): number {
-  const { width, margins } = templatePageMetrics(template, findTemplateSection(template, name));
+  const { width, margins } = getTemplatePageMetrics(template, findTemplateSection(template, name));
   return width - margins.left - margins.right;
 }
 

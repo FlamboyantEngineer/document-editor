@@ -10,7 +10,7 @@ import { TabsList, TabsTrigger } from '@flamboyantengineer/ui-components/tabs';
 import { useState } from 'react';
 import type { TemplateFile, TemplateSection } from '../../model/index.js';
 import {
-  freshSectionName,
+  createSectionName,
   renameSection,
   type TemplateScope,
   withNamedSection,
@@ -88,7 +88,7 @@ export function TemplateSectionTabs(props: SectionTabsProps) {
   const [deleting, setDeleting] = useState<TemplateSection | null>(null);
   const sectionOf = (key: Key) => sections.find((section) => section.name === key);
   const insert = (at: number) => {
-    const name = freshSectionName(template);
+    const name = createSectionName(template);
     onChange(withSectionAt(template, { name }, at));
     onScopeChange(name);
   };

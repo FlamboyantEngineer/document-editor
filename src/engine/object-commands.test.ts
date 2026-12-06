@@ -11,7 +11,7 @@ import { expectInstance } from '../../test/narrowing.js';
 import { parseCodeLines, readDocumentFile, type StoredNode } from '../model/index.js';
 import { insertCodeBlock } from './code-commands.js';
 import { setContentsDepth } from './contents-commands.js';
-import { documentKeys } from './document-editing.js';
+import { createDocumentKeys } from './document-editing.js';
 import { setObjectLayout } from './figure-commands.js';
 import {
   convertMath,
@@ -91,7 +91,7 @@ describe('object commands', () => {
     expect(state.doc.child(0).child(0).child(1).child(0).child(1).attrs.language).toBe(
       'javascript',
     );
-    const insertKey = documentKeys(documentSchema)['Mod-Alt-c'];
+    const insertKey = createDocumentKeys(documentSchema)['Mod-Alt-c'];
     if (!insertKey) throw new Error('No key inserts a code block');
     state = run(select(stateOf(paragraph('Text')), 'Text'), insertKey);
     expect(outline(state)).toEqual(['paragraph:Text', 'code_figure:']);

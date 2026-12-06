@@ -12,8 +12,8 @@ import type { TemplateFile, TemplateSection } from '../format/template-format.js
 import {
   type DocumentRegion,
   type DocumentSection,
-  documentSections,
-  sectionRegions,
+  listDocumentSections,
+  listSectionRegions,
 } from '../schema/document-structure.js';
 import type { TemplatePart } from './template-parts.js';
 import {
@@ -78,7 +78,7 @@ const parts = (scope: TemplateSection) =>
  * of its sections, or with `parts`, each one's content and placeholder. The template is resolved,
  * so its sections and custom styles are all there.
  */
-export function templatePreviewDocument(
+export function createTemplatePreview(
   template: TemplateFile,
   words: TemplatePreviewText = DEFAULT_TEMPLATE_PREVIEW_TEXT,
   options: TemplatePreviewOptions = {},
@@ -101,12 +101,12 @@ export function templatePreviewDocument(
 }
 
 /**
- * The older version of a template's preview document as shown (`templatePreviewDocument`, its
+ * The older version of a template's preview document as shown (`createTemplatePreview`, its
  * element ids as the editor gave them), to compare it with (DOCE-VERSIONS-2.3) so its change
  * samples show a change of each kind and its change bars: an inserted, a deleted, a modified and a
  * formatted paragraph. Every other block is the same, with the same id.
  */
-export function templatePreviewPrevious(
+export function createPreviousTemplatePreview(
   preview: DocumentFile,
   words: TemplatePreviewText = DEFAULT_TEMPLATE_PREVIEW_TEXT,
 ): DocumentFile {
@@ -124,12 +124,12 @@ export function templatePreviewPrevious(
  * The sections of a preview shown in parts: of each template section's name, the first holds its
  * starting content and the second its placeholder.
  */
-export function templatePartSections(doc: ProseMirrorNode): TemplatePartSection[] {
+export function listTemplatePartSections(doc: ProseMirrorNode): TemplatePartSection[] {
   const seen = new Map<string, number>();
   const found: TemplatePartSection[] = [];
-  for (const section of documentSections(doc)) {
+  for (const section of listDocumentSections(doc)) {
     const { name } = section;
-    const content = sectionRegions(section, CONTENT)[0];
+    const content = listSectionRegions(section, CONTENT)[0];
     if (name === null || !content) continue;
     const count = seen.get(name) ?? 0;
     seen.set(name, count + 1);

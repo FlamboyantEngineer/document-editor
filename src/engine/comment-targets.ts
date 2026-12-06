@@ -10,13 +10,13 @@ import type { CommentTarget, CommentTargetRange } from '../host/index.js';
 import { isString } from '../utils/value-guards.js';
 import {
   commentAnchorByThread,
-  commentAnchors,
+  getCommentAnchors,
   lostCommentThreads,
   placeCommentAnchors,
   type PlacedAnchor,
   placedCommentRanges,
 } from './comment-anchors.js';
-import { commentDraft, draftQuote } from './comment-draft.js';
+import { commentDraft, formatDraftQuote } from './comment-draft.js';
 import {
   anchorCommentRanges,
   type AnchorOptions,
@@ -114,7 +114,7 @@ function rangesAsRejected(
 export function describeDraftTarget(state: EditorState): CommentTarget | null {
   const draft = commentDraft(state);
   if (!draft) return null;
-  return targetOf(state.doc, draft.ranges, draftQuote(state.doc, draft));
+  return targetOf(state.doc, draft.ranges, formatDraftQuote(state.doc, draft));
 }
 
 // A range cut at the edges of the text blocks it crosses, as a selection across blocks is.
@@ -347,8 +347,11 @@ export function anchorThreads(threads: readonly AnchoredThread[]): Command {
  * The listed text threads with a target that the document anchors neither by a mark nor by a
  * placed anchor, such as those a replaced document lost: `anchorThreads` places them again.
  */
-export function unplacedThreads(state: EditorState, threads: readonly AnchoredThread[]): string[] {
-  const anchored = new Set(commentAnchors(state).map((anchor) => anchor.thread));
+export function listUnplacedThreads(
+  state: EditorState,
+  threads: readonly AnchoredThread[],
+): string[] {
+  const anchored = new Set(getCommentAnchors(state).map((anchor) => anchor.thread));
   const lost = lostCommentThreads(state);
   return threads.flatMap((thread) =>
     isPlaceable(thread) && !anchored.has(thread.id) && !lost.has(thread.id) ? [thread.id] : [],

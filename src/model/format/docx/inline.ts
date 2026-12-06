@@ -7,7 +7,7 @@ import { safeHref } from '../../schema/dom-attributes.js';
 import { signatureVectorOf } from '../../signature-vector.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
-import { variableValue } from '../writer-values.js';
+import { getVariableValue } from '../writer-values.js';
 import { bookmarkName, linkTarget, referenceTarget } from './bookmarks.js';
 import { commentEnds, commentStarts, withoutComments } from './comments.js';
 import { officeMath } from './equations.js';
@@ -109,7 +109,7 @@ function variableRun(node: StoredNode, writing: Writing): string {
   const page = PAGE_FIELDS.get(key);
   if (page) return field(page, '1');
   const tag = `<w:sdtPr><w:tag w:val="${escapeXml(`variable:${key}`)}"/></w:sdtPr>`;
-  const value = variableValue(node, writing.values, writing.storedValues) ?? '';
+  const value = getVariableValue(node, writing.values, writing.storedValues) ?? '';
   return `<w:sdt>${tag}<w:sdtContent>${run(value)}</w:sdtContent></w:sdt>`;
 }
 

@@ -3,7 +3,7 @@
 
 import type { EditorState } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
-import { viewOnlyWidget } from '../utils/view-only-decorations.js';
+import { createViewOnlyWidget } from '../utils/view-only-decorations.js';
 
 // The words of the offer, each with the white space after it, the first with any space before it.
 function wordsOf(text: string): string[] {
@@ -23,7 +23,7 @@ export function completionGhost(
 ): DecorationSet {
   const at = `completion-${String(offered.pos)}-${offered.text}`;
   const widgets = wordsOf(offered.text).map((word, index) =>
-    viewOnlyWidget(
+    createViewOnlyWidget(
       offered.pos,
       (view) => {
         const text = view.dom.ownerDocument.createElement('span');

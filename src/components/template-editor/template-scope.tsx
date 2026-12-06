@@ -16,16 +16,12 @@ import { PropertyRow, PropertySection } from '@flamboyantengineer/ui-components/
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { useState } from 'react';
-import {
-  sectionRestartsNumbering,
-  type TemplateFile,
-  type TemplateSection,
-} from '../../model/index.js';
+import { hasNumberingRestart, type TemplateFile, type TemplateSection } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';
 import { SettingRow } from './setting-row.js';
 import type { TemplateScope } from './template-scope-state.js';
 import {
-  freshSectionName,
+  createSectionName,
   renameSection,
   type SectionNameProblem,
   withNamedSection,
@@ -207,7 +203,7 @@ export function ScopePicker(props: ScopeProps) {
         tooltip={labels.addSection}
         isDisabled={isDisabled}
         onPress={() => {
-          const name = freshSectionName(template);
+          const name = createSectionName(template);
           onChange(withSectionAt(template, { name }, index < 0 ? undefined : index + 1));
           onScopeChange(name);
         }}
@@ -292,11 +288,11 @@ function SectionNameRow({ section, props }: { section: TemplateSection; props: S
 }
 
 // What a section's unset flag means: an unset restart restarts when the section sets its own
-// heading or paragraph styles (`sectionRestartsNumbering`); the others have no implied value.
+// heading or paragraph styles (`hasNumberingRestart`); the others have no implied value.
 function impliedSetting(section: TemplateSection, id: string): boolean | undefined {
   if (id !== 'restartNumbering') return undefined;
   const { restartNumbering: _own, ...rest } = section;
-  return sectionRestartsNumbering(rest);
+  return hasNumberingRestart(rest);
 }
 
 /** The shown section's own rows: its name, label and flags. */

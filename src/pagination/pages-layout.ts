@@ -23,11 +23,11 @@ import { typesetMathOf } from '../engine/math-views.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import { drawnBlock, firstLineIndent, labelParts, lineMarks } from '../layout-engine/line-marks.js';
 import {
-  documentDirection,
+  getDocumentDirection,
   type ResolvedFootnoteSettings,
   resolveFootnoteSettings,
 } from '../model/index.js';
-import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph-numbering.js';
+import { formatParagraphNumberingIndent } from '../model/numbering/paragraph-numbering.js';
 import { documentPages } from '../model/pagination/document-pages.js';
 import { isJsonObject, isNumber, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
@@ -76,7 +76,7 @@ function jsonDoc(doc: ProseMirrorNode): PagesLayout['doc'] {
 }
 
 function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutBlock[] {
-  const rtl = documentDirection(state.doc, engine.template) === 'rtl';
+  const rtl = getDocumentDirection(state.doc, engine.template) === 'rtl';
   return pagesForcedBlocks(state, engine, NO_INSERTED).flatMap((page) =>
     page.flatMap(({ block: { node, pos, table, prefix, prefixed } }) => {
       if (!table) return [];
@@ -132,7 +132,7 @@ function drawnParagraphNumbers(
   paragraphs: ReturnType<PagesTextEngine['numbering']>['paragraphs'],
 ): PagesLayoutParagraphNumber[] {
   return [...paragraphs].map(([pos, { label, level, levelStyle, continued }]) => {
-    const style = paragraphNumberingIndentationStyle(levelStyle, { level, label });
+    const style = formatParagraphNumberingIndent(levelStyle, { level, label });
     const number: Writable<PagesLayoutParagraphNumber> = { pos, text: label, level, style };
     if (continued) number.continued = true;
     return number;
@@ -262,6 +262,6 @@ export function pagesLayout(
   if (paragraphNumbers.length) layout.paragraphNumbers = paragraphNumbers;
   if (contents.length) layout.contents = contents;
   if (objects.length) layout.objects = objects;
-  if (documentDirection(state.doc, engine.template) === 'rtl') layout.direction = 'rtl';
+  if (getDocumentDirection(state.doc, engine.template) === 'rtl') layout.direction = 'rtl';
   return layout;
 }

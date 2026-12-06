@@ -6,7 +6,7 @@ import type { IconSource } from '@flamboyantengineer/ui-components/icon';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { Schema } from 'prosemirror-model';
 import type { ReactNode } from 'react';
-import { shortcutsOf, type ShortcutTable } from '../../engine/index.js';
+import { getShortcuts, type ShortcutTable } from '../../engine/index.js';
 import { keysOf } from '../keys-of.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
 import { inFootnote } from './footnote-keys.js';
@@ -195,7 +195,7 @@ export interface ToolbarBasics {
 export const toolbarBasics = (context: EditorContext): ToolbarBasics => ({
   schema: context.state.schema,
   labels: context.labels,
-  shortcuts: shortcutsOf(context.state),
+  shortcuts: getShortcuts(context.state),
 });
 
 export const sameBasics = (a: ToolbarBasics, b: ToolbarBasics) =>

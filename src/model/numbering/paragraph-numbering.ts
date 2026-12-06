@@ -19,7 +19,9 @@ export interface ParagraphLevelStyle {
  * Whether a paragraph style numbers paragraphs: its format is switched on and numbers a level. A
  * level's own format numbers nothing while the style's is off.
  */
-export function numbersParagraphs(config: Pick<ParagraphNumberingConfig, 'styleConfig'>): boolean {
+export function hasParagraphNumbers(
+  config: Pick<ParagraphNumberingConfig, 'styleConfig'>,
+): boolean {
   return (config.styleConfig?.levels.length ?? 0) > 0;
 }
 
@@ -85,7 +87,7 @@ function characterWidth(character: string): number {
  * The room a paragraph's number takes before its text: the label's characters, by their advance in
  * widths of the font's zero (`ch`), and a gap after it.
  */
-export function paragraphNumberWidth(label: string): string {
+export function formatParagraphNumberWidth(label: string): string {
   const width = Array.from(label).reduce(
     (total, character) => total + characterWidth(character),
     1,
@@ -106,9 +108,9 @@ export interface ParagraphNumberPlace {
  * (`--doc-paragraph-text-indent`) start, from the content edge. A level that sets its text position
  * places the text there and the number at its number position, else at the edge. Without one, the
  * number starts after the indentation and the number position, and the text after the room its
- * label takes (`paragraphNumberWidth`).
+ * label takes (`formatParagraphNumberWidth`).
  */
-export function paragraphNumberingIndentationStyle(
+export function formatParagraphNumberingIndent(
   style: ParagraphLevelStyle,
   { level, label }: ParagraphNumberPlace,
 ): string {
@@ -122,7 +124,7 @@ export function paragraphNumberingIndentationStyle(
     : `calc(var(--doc-paragraph-indentation, 0pt) + ${numberIndent})`;
   const textStart =
     textIndent ??
-    `calc(var(--doc-paragraph-indentation, 0pt) + ${numberIndent} + ${paragraphNumberWidth(label)})`;
+    `calc(var(--doc-paragraph-indentation, 0pt) + ${numberIndent} + ${formatParagraphNumberWidth(label)})`;
   return [
     indentation,
     `--doc-paragraph-number-indent: ${numberStart};`,

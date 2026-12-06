@@ -7,7 +7,7 @@ import type { TemplateFile, TemplateSection } from '../../model/index.js';
  * A section name as a template writes one, lower-case letters, digits and underscores, from what
  * was typed: other characters become underscores. Empty when nothing is left.
  */
-export function sectionNameOf(text: string): string {
+export function formatSectionName(text: string): string {
   return text
     .trim()
     .toLowerCase()
@@ -16,7 +16,7 @@ export function sectionNameOf(text: string): string {
 }
 
 /** A name no section of the template has yet: `section_` and the first free number. */
-export function freshSectionName(template: TemplateFile): string {
+export function createSectionName(template: TemplateFile): string {
   const names = new Set((template.sections ?? []).map((section) => section.name));
   let index = names.size + 1;
   while (names.has(`section_${String(index)}`)) index += 1;
@@ -81,11 +81,11 @@ export type SectionRename =
   | { readonly problem: SectionNameProblem };
 
 /**
- * The named section renamed to a typed name, sanitised (`sectionNameOf`): refused when nothing is
+ * The named section renamed to a typed name, sanitised (`formatSectionName`): refused when nothing is
  * left or another section has it. The same name gives the template as it was.
  */
 export function renameSection(template: TemplateFile, from: string, text: string): SectionRename {
-  const name = sectionNameOf(text);
+  const name = formatSectionName(text);
   if (!name) return { problem: 'empty' };
   if (name !== from && indexOf(template, name) >= 0) return { problem: 'taken' };
   return { template: withNamedSection(template, from, (section) => ({ ...section, name })), name };

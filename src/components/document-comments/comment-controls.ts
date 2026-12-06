@@ -8,9 +8,9 @@ import { type RefObject, useCallback, useContext, useEffect, useRef } from 'reac
 import {
   anchorThreads,
   canStartComment,
+  getSuggestionDecision,
+  listUnplacedThreads,
   startCommentDraft,
-  suggestionDecisionOf,
-  unplacedThreads,
 } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
 import { createElementId } from '../../model/element-id.js';
@@ -55,7 +55,7 @@ function useRunCommand(
     const state = editor()?.state;
     if (state && (!view || !isFollowed)) {
       command(state, (tr) => {
-        const report = suggestionDecisionOf(tr);
+        const report = getSuggestionDecision(tr);
         if (report) recordDecision(comments, report);
       });
     }
@@ -93,7 +93,7 @@ function usePlacedThreads(
     if (targeted.length === 0) return undefined;
     latest.current(anchorThreads(listed));
     if (!editor) return undefined;
-    const lostIn = () => unplacedThreads(editor.get().state, targeted).join(' ');
+    const lostIn = () => listUnplacedThreads(editor.get().state, targeted).join(' ');
     let lost = lostIn();
     let stopped = false;
     const stop = editor.subscribe(() => {

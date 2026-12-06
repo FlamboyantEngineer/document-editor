@@ -51,7 +51,7 @@ export function ownDirection(doc: ProseMirrorNode): TextDirection | null {
  * own, else its template's, else left to right. Text of the other direction runs in it only within
  * its own line (DOCE-PAGINATION-9.12).
  */
-export function documentDirection(
+export function getDocumentDirection(
   doc: ProseMirrorNode | null | undefined,
   template?: { readonly direction?: string | null | undefined } | null,
 ): TextDirection {
@@ -70,7 +70,7 @@ export function ownLanguage(doc: ProseMirrorNode): string | null {
  * The language a document's pages are laid out in: its own, else its template's, else `en`; never
  * the host page's, so every host breaks its lines alike.
  */
-export function documentLanguage(
+export function getDocumentLanguage(
   doc: ProseMirrorNode | null | undefined,
   template?: { readonly language?: string | null | undefined } | null,
 ): string {

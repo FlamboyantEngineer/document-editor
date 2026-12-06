@@ -20,6 +20,9 @@ import { toggleMark } from 'prosemirror-commands';
 import type { Command } from 'prosemirror-state';
 import {
   canInsertReference,
+  findScriptBlockAt,
+  formatShortcutLabel,
+  getShortcuts,
   insertCodeBlock,
   insertContents,
   insertFootnote,
@@ -27,12 +30,9 @@ import {
   insertScriptBlock,
   insertTemplateSection,
   linkAt,
-  scriptBlockAt,
   setFigure,
   setLink,
   setLinkedCode,
-  shortcutLabel,
-  shortcutsOf,
   type ShortcutTable,
 } from '../../engine/index.js';
 import type { AssetAdapter } from '../../host/index.js';
@@ -104,7 +104,7 @@ function inlineCodeEntry(context: EditorContext): MenuEntry[] {
   return [
     {
       ...entry(context, { id: 'inline-code', label: context.labels.inlineCode }, toggleMark(type)),
-      shortcut: shortcutLabel(shortcutsOf(context.state), 'code'),
+      shortcut: formatShortcutLabel(getShortcuts(context.state), 'code'),
       isSelected: isMarkActive(context.state, type),
     },
   ];
@@ -117,7 +117,7 @@ function codeEntries(context: EditorContext, linkedCode: boolean): MenuEntry[] {
     ...inlineCodeEntry(context),
     {
       ...entry(context, { id: 'code-block', label: labels.codeBlock }, insertCodeBlock()),
-      shortcut: shortcutLabel(shortcutsOf(context.state), 'code-block'),
+      shortcut: formatShortcutLabel(getShortcuts(context.state), 'code-block'),
     },
     ...(linkedCode
       ? [
@@ -155,11 +155,11 @@ function figureItem(labels: DocumentEditorLabels, features: InsertFeatures): Too
 
 function mathEntries(context: EditorContext): MenuEntry[] {
   const { labels } = context;
-  const shortcuts = shortcutsOf(context.state);
+  const shortcuts = getShortcuts(context.state);
   return ([false, true] as const).map((display) => ({
     id: display ? 'display-math' : 'inline-math',
     label: display ? labels.displayMath : labels.inlineMath,
-    shortcut: shortcutLabel(shortcuts, display ? 'display-math' : 'math'),
+    shortcut: formatShortcutLabel(shortcuts, display ? 'display-math' : 'math'),
     isDisabled: !can(context, insertMath('x', { display })),
     onAction: () => context.openDialog({ kind: 'math', display }),
   }));
@@ -224,14 +224,14 @@ function hostItems(
             id: 'script',
             label: labels.script,
             icon: TerminalGlyph,
-            shortcut: shortcutLabel(shortcuts, 'script'),
+            shortcut: formatShortcutLabel(shortcuts, 'script'),
             // An empty script block goes in at once, and its dialog opens on it (DOCE-EDITOR-4.8).
             run: (context: EditorContext) => {
               context.run(insertScriptBlock(''));
               context.openDialog({ kind: 'script' });
             },
             isEnabled: (context: EditorContext) =>
-              can(context, insertScriptBlock('')) && !scriptBlockAt(context.state),
+              can(context, insertScriptBlock('')) && !findScriptBlockAt(context.state),
           },
         ]
       : []),
@@ -260,7 +260,7 @@ export function referenceItem(
       {
         id: 'internal-reference',
         label: labels.internalReference,
-        shortcut: shortcutLabel(shortcuts, 'reference'),
+        shortcut: formatShortcutLabel(shortcuts, 'reference'),
         onAction: () => context.openDialog({ kind: 'reference', reference: 'internal' }),
       },
       ...(features.references
@@ -293,7 +293,7 @@ export function insertItems(
       id: 'footnote',
       label: labels.footnote,
       icon: FootnoteGlyph,
-      shortcut: shortcutLabel(shortcuts, 'footnote'),
+      shortcut: formatShortcutLabel(shortcuts, 'footnote'),
       run: (context) => context.run(insertFootnote()),
       isEnabled: (context) => can(context, insertFootnote()),
     },

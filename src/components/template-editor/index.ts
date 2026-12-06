@@ -10,14 +10,14 @@ export type {
   TemplateExtensionSlots,
 } from './template-extensions.js';
 export type { TemplateIdentityLabels, TemplateParentOption } from './template-identity.js';
-export { templateIdOf } from './template-identity.js';
+export { formatTemplateId } from './template-identity.js';
 export type { TemplateScopeLabels } from './template-scope.js';
 export type { TemplateScope, TemplateScopeProps } from './template-scope-state.js';
 export type { SectionNameProblem, SectionRename } from './template-section-list.js';
 export {
-  freshSectionName,
+  createSectionName,
+  formatSectionName,
   renameSection,
-  sectionNameOf,
   withNamedSection,
   withoutSection,
   withSectionAt,

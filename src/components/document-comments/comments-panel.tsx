@@ -12,7 +12,7 @@ import type { EditorView } from 'prosemirror-view';
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   canStartComment,
-  commentAnchors,
+  getCommentAnchors,
   startCommentDraft,
   type SuggestionPolicy,
 } from '../../engine/index.js';
@@ -84,7 +84,7 @@ interface PanelProps extends Omit<EditorComments, 'filter'>, PanelOptions {}
 // earlier state does not know.
 function startOf(state: EditorState, target: AnchorTarget): number | null {
   if (target.kind === 'comment')
-    return commentAnchors(state).find((anchor) => anchor.thread === target.id)?.from ?? null;
+    return getCommentAnchors(state).find((anchor) => anchor.thread === target.id)?.from ?? null;
   if (target.kind === 'suggestion')
     return listSuggestions(state.doc).find((each) => each.id === target.id)?.from ?? null;
   return null;

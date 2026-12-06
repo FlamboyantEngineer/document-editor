@@ -19,7 +19,7 @@ import {
 } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { hasContents } from '../engine/contents-presence.js';
-import { documentDirection } from '../model/index.js';
+import { getDocumentDirection } from '../model/index.js';
 import { pageHolding } from '../model/pagination/document-pages.js';
 import { isObject } from '../utils/value-guards.js';
 import { type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
@@ -209,7 +209,7 @@ function decorate(
   if (!engine) return { builder: null, decorations: DecorationSet.empty };
   const numbering = numberingFor(engine, state, previous);
   const { headings } = numbering;
-  const direction = documentDirection(doc, engine.template);
+  const direction = getDocumentDirection(doc, engine.template);
   const continuing = continuingParts(doc);
   const footnotes = numbersOf(engine);
   const values: unknown = doc.attrs.values;

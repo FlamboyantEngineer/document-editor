@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pages-fixtures.js';
 import { compareVersions } from '../engine/version-compare.js';
-import { versionChangeDecorations } from '../engine/version-decorations.js';
+import { createVersionChangeDecorations } from '../engine/version-decorations.js';
 import { readDocumentFile } from '../model/index.js';
 import { isDomNode } from '../utils/is-element.js';
 import { isFunction } from '../utils/value-guards.js';
@@ -95,7 +95,7 @@ describe('inserted words on the pages', () => {
 
   it('DOCE-PAGINATION-12.4 draws a comparison’s deleted word with its boxes where the pages draw it', () => {
     const newer = stored('Keep words');
-    const deleted = versionChangeDecorations(
+    const deleted = createVersionChangeDecorations(
       newer,
       compareVersions(stored('Keep sn\u2603w words'), newer),
     )

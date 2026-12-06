@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { FRAGMENT_RULES, joinFragments } from '../model/index.js';
 import { type Fields, isString } from '../utils/value-guards.js';
-import { createPageMap, createPageMapScope, pageMap } from './page-map.js';
+import { createPageMap, createPageMapScope, getPageMap } from './page-map.js';
 import { createProjectionMap } from './projection-map.js';
 
 type Attrs = Fields;
@@ -225,7 +225,7 @@ describe('page map', () => {
 
   it("DOCE-PAGINATION-7.7 reads a state's page map once per document", () => {
     const state = EditorState.create({ doc: paged });
-    expect(pageMap(state)).toBe(pageMap(state));
-    expect(pageMap(state).canonical.child(0).child(0).child(1).childCount).toBe(3);
+    expect(getPageMap(state)).toBe(getPageMap(state));
+    expect(getPageMap(state).canonical.child(0).child(0).child(1).childCount).toBe(3);
   });
 });

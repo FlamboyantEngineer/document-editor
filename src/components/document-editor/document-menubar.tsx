@@ -1,5 +1,5 @@
 // The editor's menubar above its toolbar: File, Edit, View, Insert, Format and Tools, from the
-// base library's `Menubar`, each menu built from the editor's commands (`menubarMenus`).
+// base library's `Menubar`, each menu built from the editor's commands (`createMenubarMenus`).
 
 import { Menubar, MenubarMenu } from '@flamboyantengineer/ui-components/menubar';
 import { memo, useCallback, useLayoutEffect, useMemo, useState } from 'react';
@@ -8,10 +8,10 @@ import type { EditorContext } from './editor-context.js';
 import { useEditorPart, useEditorReader } from './editor-store.js';
 import type { InsertFeatures } from './insert-controls.js';
 import {
+  createMenubarMenus,
   type DocumentMenu,
   type DocumentMenubarOptions,
   type MenubarFeatures,
-  menubarMenus,
 } from './menubar-menus.js';
 import { builtInToolbarGroups } from './toolbar-groups.js';
 import {
@@ -88,7 +88,10 @@ export const DocumentMenubar = memo(function DocumentMenubar({
       optional: ALL_OPTIONAL,
     });
     const groups = arrangeToolbar(builtIn, { items: toolbarItems });
-    return { labels: basics.labels, menus: menubarMenus(context, { ...menus, groups }, options) };
+    return {
+      labels: basics.labels,
+      menus: createMenubarMenus(context, { ...menus, groups }, options),
+    };
   }, [basics, facts, read, templateStyle, features, shell, menus, options, toolbarItems]);
   // The menu open now, as the bar reports it: while one is, the bar draws again for each state, so
   // the open menu builds its entries from it; with every menu closed, the states draw nothing. The

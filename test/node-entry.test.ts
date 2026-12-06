@@ -72,10 +72,10 @@ describe('server-safe entry points', () => {
     const documents = await import('../src/document/index.js');
     for (const name of [
       'mergeDocuments',
-      'storedEmbeds',
-      'storedContributors',
+      'listStoredEmbeds',
+      'listStoredContributors',
       'updateStoredThreads',
-      'authoredContent',
+      'getAuthoredContent',
     ] as const) {
       expect(documents[name]).toBeTypeOf('function');
     }

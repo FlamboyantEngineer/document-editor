@@ -5,7 +5,7 @@
 import { isString } from '../../../utils/value-guards.js';
 import { storedBodyOf } from '../../schema/caption-content.js';
 import type { StoredNode } from '../document-format.js';
-import { keptContent } from '../left-out.js';
+import { keepAcceptedContent } from '../left-out.js';
 import { withBookmark } from './bookmarks.js';
 import { writeContents } from './contents.js';
 import { countObject } from './counting.js';
@@ -108,7 +108,7 @@ const BLOCKS = new Map<string, (node: StoredNode, writing: Writing) => string>([
 
 /** Blocks as Word's body content, leaving out what the suggestions leave out. */
 export function writeBlocks(content: readonly StoredNode[] | undefined, writing: Writing): string {
-  return keptContent(content, writing.suggestions)
+  return keepAcceptedContent(content, writing.suggestions)
     .map((node) => {
       const write = BLOCKS.get(node.type);
       if (write) return withBookmark(write(node, writing), node, writing.bookmarks);

@@ -3,22 +3,22 @@
 
 export type { CanonicalChange, CanonicalTaken } from './canonical-change.js';
 export type { CanonicalViewSource } from './canonical-view.js';
-export { canonicalView } from './canonical-view.js';
-export { FONT_TIMEOUT, loadTemplateFonts, templateFontFamilies } from './fonts.js';
+export { createCanonicalView } from './canonical-view.js';
+export { FONT_TIMEOUT, listTemplateFontFamilies, loadTemplateFonts } from './fonts.js';
 export type { FootnoteArea } from './footnote-area.js';
-export { footnoteAreaHeight } from './footnote-area.js';
+export { measureFootnoteArea } from './footnote-area.js';
 export type {
   DocumentLayoutOptions,
   SectionLayoutRules,
   SectionPageHeight,
 } from './layout-document.js';
 export { layoutDocument } from './layout-document.js';
-export { layoutNow, wantsLayoutNow } from './layout-latency.js';
+export { isLayoutNowRequested, requestLayoutNow } from './layout-latency.js';
 export {
-  clippedRegions,
+  getClippedRegions,
+  getLayoutStats,
+  getPageMetrics,
   isPaginationTransaction,
-  layoutStats,
-  pageMetrics,
 } from './layout-marks.js';
 export type { LayoutState } from './layout-readiness.js';
 export type { LayoutTrace, LayoutTraceSink } from './layout-trace.js';
@@ -26,11 +26,11 @@ export type { PageOverflow, WrappedBlock } from './layout-validation.js';
 export { findPageOverflow, findWrappedLines } from './layout-validation.js';
 export { createListStarts } from './list-starts.js';
 export type { PageDebugOptions, PageDebugParts, PageDebugSheet } from './page-debug.js';
-export { createPageDebug, debugLength } from './page-debug.js';
+export { createPageDebug, formatDebugLength } from './page-debug.js';
 export type { PageBox } from './page-geometry.js';
-export { pageAtPoint, pageBoxes, pageElements } from './page-geometry.js';
+export { findPageAtPoint, listPageElements, measurePageBoxes } from './page-geometry.js';
 export type { LaidOutPage, PageMap } from './page-map.js';
-export { createPageMap, pageMap } from './page-map.js';
+export { createPageMap, getPageMap } from './page-map.js';
 export type { PageMetric } from './page-metric.js';
 export type { PageRegionName } from './page-regions.js';
 export { createPageVariables, refreshPageVariables } from './page-variables.js';

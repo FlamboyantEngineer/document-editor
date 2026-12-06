@@ -4,7 +4,7 @@ import { type Command, EditorState, Selection, TextSelection } from 'prosemirror
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
-import { documentRegions, readDocumentFile, writeDocumentFile } from '../model/index.js';
+import { listDocumentRegions, readDocumentFile, writeDocumentFile } from '../model/index.js';
 import { bodyReplacement } from './body-selection.js';
 import { createDocumentEditing } from './document-editing.js';
 import { selectBody } from './editing-commands.js';
@@ -52,7 +52,7 @@ describe('DOCE-EDITING-2.6 Select All in document bodies', () => {
   it('takes only whole body blocks from multiple sections, including nested blocks and atoms', () => {
     const doc = documentWithRegions('One', 'Two');
     const state = EditorState.create({ doc });
-    const bodies = documentRegions(doc, new Set(['content']));
+    const bodies = listDocumentRegions(doc, new Set(['content']));
     const [first] = bodies;
     if (!first) throw new Error('Missing first body');
     const rich = doc.type.schema.node('bullet_list', null, [
@@ -112,7 +112,7 @@ describe('DOCE-EDITING-2.6 Select All in document bodies', () => {
       }
       expect(file.sections).toHaveLength(2);
       expect(file.sections[1]?.content).toEqual([]);
-      const [first, second] = documentRegions(after.doc, new Set(['content']));
+      const [first, second] = listDocumentRegions(after.doc, new Set(['content']));
       if (!first || !second) throw new Error('Missing sections');
       expect(second.node.content.eq(Fragment.from(schema.node('paragraph')))).toBe(true);
       const bodyText = first.node.textContent;
@@ -166,7 +166,7 @@ describe('DOCE-EDITING-2.6 Select All in document bodies', () => {
     const composed = state.tr.insert($first.pos + 1, state.schema.text('longer first body'));
     state.selection.replace(composed, Slice.empty);
     expect(
-      documentRegions(composed.doc, new Set(['content'])).map(({ node }) => node.textContent),
+      listDocumentRegions(composed.doc, new Set(['content'])).map(({ node }) => node.textContent),
     ).toEqual(['', '']);
     expect(bodyReplacement(composed)).toBeUndefined();
     const standalone = state.tr.insertText('replacement');
@@ -212,7 +212,7 @@ describe('DOCE-EDITING-2.6 Select All in document bodies', () => {
     );
     const next = state.apply(state.tr.insertText('replacement'));
     expect(
-      documentRegions(next.doc, new Set(['footnotes'])).map(({ node }) => node.childCount),
+      listDocumentRegions(next.doc, new Set(['footnotes'])).map(({ node }) => node.childCount),
     ).toEqual([0, 0]);
     expect(writeDocumentFile(run(next, undo).doc)).toEqual(writeDocumentFile(doc));
   });
@@ -220,7 +220,7 @@ describe('DOCE-EDITING-2.6 Select All in document bodies', () => {
   it('keeps Select All inside a single header, and scopes a single body', () => {
     const doc = documentWithRegions('One');
     const state = EditorState.create({ doc });
-    const [header] = documentRegions(doc, new Set(['header']));
+    const [header] = listDocumentRegions(doc, new Set(['header']));
     if (!header) throw new Error('Missing header');
     const region = run(
       state.apply(state.tr.setSelection(TextSelection.create(doc, header.pos + 2))),
@@ -230,7 +230,7 @@ describe('DOCE-EDITING-2.6 Select All in document bodies', () => {
     expect(region.doc.textBetween(region.selection.from, region.selection.to)).toBe(
       header.node.textContent,
     );
-    const [body] = documentRegions(doc, new Set(['content']));
+    const [body] = listDocumentRegions(doc, new Set(['content']));
     if (!body) throw new Error('Missing body');
     const all = run(
       state.apply(state.tr.setSelection(TextSelection.create(doc, body.pos + 2))),

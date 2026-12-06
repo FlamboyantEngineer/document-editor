@@ -5,7 +5,7 @@
 import type { RichInlineItem } from '@chenglou/pretext/rich-inline';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { abbreviationDisplayText } from '../model/glossary.js';
-import { mentionPresentation } from '../model/schema/inline-atom-nodes.js';
+import { getMentionPresentation } from '../model/schema/inline-atom-nodes.js';
 import { type BlockTypography, fontString, markedFont, smallerFont } from './typography.js';
 
 /** The inline atoms the engine lays out as their text, unless a host draws them itself. */
@@ -41,7 +41,7 @@ export function textAtomItem(
     }
     case 'mention': {
       const person = { id: String(node.attrs.userId || ''), label: String(node.attrs.label || '') };
-      const { text } = mentionPresentation(person, { mentionClass: '' });
+      const { text } = getMentionPresentation(person, { mentionClass: '' });
       return { text, font: fontString(font), break: 'never' };
     }
     case 'abbreviation_reference': {

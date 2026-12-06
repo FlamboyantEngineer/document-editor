@@ -3,7 +3,11 @@
 
 import type { Transaction } from 'prosemirror-state';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clippedRegions, type LayoutState, type PageRegionName } from '../../pagination/index.js';
+import {
+  getClippedRegions,
+  type LayoutState,
+  type PageRegionName,
+} from '../../pagination/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { useFirstLayout } from './first-layout.js';
 import { useLayoutPlace } from './layout-place.js';
@@ -54,7 +58,7 @@ function useClippedRegions(onLayout: (tr: Transaction) => void) {
   const told = useCallback(
     (tr: Transaction) => {
       onLayout(tr);
-      const next = clippedRegions(tr);
+      const next = getClippedRegions(tr);
       if (!next) return;
       setClipped((current) =>
         current.join() === next.join() ? current : next.length ? next : NONE_CLIPPED,

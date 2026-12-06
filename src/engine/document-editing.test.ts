@@ -6,18 +6,18 @@ import { expectPresent } from '../../test/narrowing.js';
 import type { TelemetryAdapter } from '../host/adapters.js';
 import {
   createDocumentKit,
-  documentRegions,
+  listDocumentRegions,
   readDocumentFile,
   type StoredNode,
   type TemplateFile,
 } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { stringOrNull } from './attr-values.js';
-import { documentAuthors } from './authorship.js';
+import { listDocumentAuthors } from './authorship.js';
 import {
   createDocumentEditing,
   createDocumentEditingExtension,
-  documentKeys,
+  createDocumentKeys,
 } from './document-editing.js';
 import {
   assignElementIds,
@@ -81,7 +81,7 @@ const hasStrong = (state: EditorState) => {
 };
 
 const key = (name: string, template?: () => TemplateFile) =>
-  documentKeys(documentSchema, template)[name];
+  createDocumentKeys(documentSchema, template)[name];
 
 // The top-level blocks of the first page.
 const body = (state: EditorState) => state.doc.child(0).child(0).child(1);
@@ -110,7 +110,7 @@ describe('element ids', () => {
     expect(first?.attrs.dataAuthor).toBe('writer');
     expect(second?.attrs.dataAuthor).toBe('writer');
     // The split's blocks are the splitter's; the text they carry is still its writer's.
-    expect(documentAuthors(state.doc)).toEqual([
+    expect(listDocumentAuthors(state.doc)).toEqual([
       expect.objectContaining({ id: 'first', characters: 10 }),
     ]);
   });
@@ -294,7 +294,7 @@ describe('document keys', () => {
     let state = run(stateAt(read(paragraph('Alpha'), paragraph('Omega')), 'Alpha'), key('Mod-a'));
     expect(state.doc.textBetween(state.selection.from, state.selection.to)).toBe('AlphaOmega');
     const plain = stateAt(read(paragraph('Alpha')), 'Alpha');
-    const [header] = documentRegions(plain.doc, new Set(['header'] as const));
+    const [header] = listDocumentRegions(plain.doc, new Set(['header'] as const));
     if (!header) throw new Error('no header');
     const head = documentSchema.nodes.paragraph?.create(null, documentSchema.text('Running head'));
     if (!head) throw new Error('no paragraph');
@@ -396,7 +396,7 @@ describe('the editing extension', () => {
   });
 
   it('DOCE-EDITING-2.7 selects an object before deleting it', () => {
-    const keys = documentKeys(documentSchema);
+    const keys = createDocumentKeys(documentSchema);
     const table: StoredNode = {
       type: 'table',
       content: [
@@ -420,7 +420,7 @@ describe('the editing extension', () => {
         { type: 'footnote', attrs: { id: 'n1' }, content: [{ type: 'text', text: 'Note text' }] },
       ],
     };
-    const keys = documentKeys(documentSchema);
+    const keys = createDocumentKeys(documentSchema);
     const state = stateAt(read(cited), 'Note text');
     const entry = state.selection.$from.parent;
     expect(entry.type.name).toBe('footnote_entry');

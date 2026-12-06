@@ -4,7 +4,7 @@
 import { Fragment, type Node, type Slice } from 'prosemirror-model';
 import { EditorState, Selection, type SelectionRange, type Transaction } from 'prosemirror-state';
 import { StepMap, Transform } from 'prosemirror-transform';
-import { regionAt, regionKind } from '../model/index.js';
+import { findRegionAt, getRegionKind } from '../model/index.js';
 import { finishBodyReplacement } from './body-atom-caret.js';
 import { recordBodyReplacement, replaceBodyRange } from './body-replacement.js';
 
@@ -18,7 +18,7 @@ function applyLocal(tr: Transaction, local: Transform, offset: number) {
 
 function clearRegion(tr: Transaction, range: SelectionRange) {
   const { $from, $to } = range;
-  if (regionKind($from.parent) !== 'content') {
+  if (getRegionKind($from.parent) !== 'content') {
     tr.delete($from.pos, $to.pos);
     return;
   }
@@ -53,8 +53,8 @@ export function replaceSectionText(
   const first = ranges[0];
   const last = ranges.at(-1);
   if (!first || !last) return;
-  const start = regionAt(first.$from);
-  const finish = regionAt(last.$to);
+  const start = findRegionAt(first.$from);
+  const finish = findRegionAt(last.$to);
   if (!start || !finish) return;
   const startingSteps = tr.steps.length;
   // The last body can retain part of a paragraph, a list or a table and all following blocks.

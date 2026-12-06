@@ -5,7 +5,7 @@ import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { expect } from 'vitest';
 import {
   createFootnoteNumbers,
-  footnoteNumberOf,
+  findFootnoteNumber,
   footnoteNumbersKey,
   numberFootnoteParts,
 } from '../src/engine/footnote-numbers.js';
@@ -37,7 +37,8 @@ export function footnoteState(content: StoredNode[], options: FootnotesOptions =
 // plugin, or through the document when it has none.
 function shownNumber(state: EditorState, pos: number): number | null {
   const drawn = footnoteNumbersKey.getState(state);
-  if (drawn) return footnoteNumberOf(drawn.set.find(pos, pos + 1).filter((at) => at.from === pos));
+  if (drawn)
+    return findFootnoteNumber(drawn.set.find(pos, pos + 1).filter((at) => at.from === pos));
   return numberFootnoteParts(state.doc).find((part) => part.pos === pos)?.number ?? null;
 }
 

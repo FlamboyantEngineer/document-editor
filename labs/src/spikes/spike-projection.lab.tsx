@@ -15,9 +15,9 @@ import {
   BASE_TEMPLATE,
   createDocumentSchema,
   type DocumentFile,
+  hasSameStructure,
   joinDocumentPages,
   readDocumentFile,
-  sameStructure,
   type StoredNode,
 } from '../../../src/model/index.js';
 import {
@@ -251,7 +251,7 @@ function mountProjection(doc: Node, mount: HTMLElement): () => LabStats {
     onLayout() {
       if (shown) {
         const joined = joinDocumentPages(shown.view.state.doc).doc;
-        if (!sameStructure(joined, shown.state.doc)) outOfSync += 1;
+        if (!hasSameStructure(joined, shown.state.doc)) outOfSync += 1;
       }
       markReady();
     },

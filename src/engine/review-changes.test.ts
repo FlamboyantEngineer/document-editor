@@ -11,7 +11,7 @@ import {
   setCommentState,
 } from './comments.js';
 import { createEditLock } from './edit-lock.js';
-import { isReviewOnlyChange, reviewChangeOf } from './review-changes.js';
+import { getReviewChange, isReviewOnlyChange } from './review-changes.js';
 import { suggestTransaction } from './suggestions.js';
 
 const paragraph = (value: string): StoredNode => ({
@@ -68,7 +68,7 @@ const copied = (count: number) => {
   if (!mark) throw new Error('Expected a comment mark');
   const tr = state.tr.addMark(0, doc.content.size, mark);
   const append = vi.spyOn(Fragment.prototype, 'append');
-  const result = reviewChangeOf(tr);
+  const result = getReviewChange(tr);
   const childVisits = append.mock.contexts.reduce<number>(
     (sum, fragment) => sum + expectInstance(fragment, Fragment).childCount,
     0,
@@ -82,9 +82,9 @@ describe('review-only changes', () => {
   it('DOCE-COMMENTS-1.13 finds anchoring, resolving and removing a thread review-only', () => {
     const state = selecting('text');
     const anchor = transactionOf(state, addCommentAnchor('t1'));
-    expect(reviewChangeOf(anchor)).toEqual({ threads: ['t1'], suggestions: [] });
+    expect(getReviewChange(anchor)).toEqual({ threads: ['t1'], suggestions: [] });
     const anchored = state.apply(anchor);
-    expect(reviewChangeOf(transactionOf(anchored, setCommentState('t1', 'resolved')))).toEqual({
+    expect(getReviewChange(transactionOf(anchored, setCommentState('t1', 'resolved')))).toEqual({
       threads: ['t1'],
       suggestions: [],
     });
@@ -97,20 +97,20 @@ describe('review-only changes', () => {
       author: 'writer',
       newId: () => 's1',
     });
-    expect(suggest && reviewChangeOf(suggest)).toBeNull();
+    expect(suggest && getReviewChange(suggest)).toBeNull();
     const suggested = suggest ? state.apply(suggest) : state;
-    expect(reviewChangeOf(transactionOf(suggested, linkSuggestionThread('s1', 't1')))).toEqual({
+    expect(getReviewChange(transactionOf(suggested, linkSuggestionThread('s1', 't1')))).toEqual({
       threads: ['t1'],
       suggestions: ['s1'],
     });
     const { strong } = documentSchema.marks;
     const at = positionOf(DOC, 'text');
-    expect(strong && reviewChangeOf(state.tr.addMark(at, at + 4, strong.create()))).toBeNull();
-    expect(reviewChangeOf(state.tr.insertText('!', at))).toBeNull();
-    expect(reviewChangeOf(state.tr)).toBeNull();
+    expect(strong && getReviewChange(state.tr.addMark(at, at + 4, strong.create()))).toBeNull();
+    expect(getReviewChange(state.tr.insertText('!', at))).toBeNull();
+    expect(getReviewChange(state.tr)).toBeNull();
     // Suggesting a deletion marks text without changing it, but it is content all the same.
     const deletion = suggestTransaction(state.tr.delete(at, at + 4), state, { author: 'writer' });
-    expect(deletion && reviewChangeOf(deletion)).toBeNull();
+    expect(deletion && getReviewChange(deletion)).toBeNull();
   });
 
   it('DOCE-COMMENTS-1.13 lets comments onto locked content and refuses suggestions there', () => {

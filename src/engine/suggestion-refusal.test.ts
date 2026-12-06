@@ -7,8 +7,8 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import {
+  getSuggestionRefusal,
   markSuggestionRefused,
-  suggestionRefusalOf,
   suggestionRefusalReason,
 } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
@@ -68,7 +68,7 @@ describe('a change suggest mode cannot record', () => {
     const state = caretIn(stateOf(paragraph('Alpha')), 'Alpha');
     const wrapped = suggested(state, wrapInBullets);
     expect(wrapped.doc.eq(state.doc)).toBe(true);
-    expect(suggestionRefusalOf(wrapped)).toEqual({ reason: 'structure', count: 1 });
+    expect(getSuggestionRefusal(wrapped)).toEqual({ reason: 'structure', count: 1 });
   });
 
   it('DOCE-SUGGESTIONS-1.5 tells a refused structure change from a block that cannot be suggested', () => {
@@ -97,7 +97,7 @@ describe('a change suggest mode cannot record', () => {
     const out = atStart(caretIn(listed, 'After'));
     const refused = suggested(out, joinBackward);
     expect(refused.doc.eq(out.doc)).toBe(true);
-    expect(suggestionRefusalOf(refused)?.reason).toBe('structure');
+    expect(getSuggestionRefusal(refused)?.reason).toBe('structure');
     const two = atStart(caretIn(stateOf(paragraph('First'), paragraph('Second')), 'Second'));
     let joined = two;
     joinBackward(two, (tr) => {
@@ -105,7 +105,7 @@ describe('a change suggest mode cannot record', () => {
       if (made) joined = two.apply(made);
     });
     const again = suggested(atStart(caretIn(joined, 'Second')), joinBackward);
-    expect(suggestionRefusalOf(again)).toEqual({ reason: 'pending', count: 1 });
+    expect(getSuggestionRefusal(again)).toEqual({ reason: 'pending', count: 1 });
   });
 
   it('DOCE-SUGGESTIONS-1.5 forgets the refusal at the writer’s next change, and counts a new one', () => {
@@ -113,7 +113,7 @@ describe('a change suggest mode cannot record', () => {
     const wrap = wrapInBullets;
     const refused = suggested(state, wrap);
     const typed = refused.apply(refused.tr.insertText('X'));
-    expect(suggestionRefusalOf(typed)).toBeNull();
-    expect(suggestionRefusalOf(suggested(typed, wrap))).toEqual({ reason: 'structure', count: 2 });
+    expect(getSuggestionRefusal(typed)).toBeNull();
+    expect(getSuggestionRefusal(suggested(typed, wrap))).toEqual({ reason: 'structure', count: 2 });
   });
 });

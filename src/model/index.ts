@@ -12,13 +12,13 @@ export {
   compareOrder,
   DEFAULT_CONTENTS_KINDS,
   ELEMENT_KINDS,
+  formatNumberingCounters,
+  getNumberingCountersAt,
   isStructuralHeading,
-  numberingCountersAt,
-  numberingCounterValues,
 } from './contents/document-catalog.js';
 export type { DocumentValues, TextDirection } from './document-values.js';
-export { documentDirection, documentLanguage } from './document-values.js';
-export { countTextWords, countWords, readingMinutes } from './document-words.js';
+export { getDocumentDirection, getDocumentLanguage } from './document-values.js';
+export { countTextWords, countWords, estimateReadingMinutes } from './document-words.js';
 export { createElementId, ELEMENT_ID_PATTERN } from './element-id.js';
 export type {
   AsyncTemplateLoader,
@@ -93,13 +93,15 @@ export type {
   ZipEntry,
 } from './format/index.js';
 export {
-  assetAddress,
   assignStoredIds,
   checkStoredIds,
   cleanWordHtml,
   copyDocumentFile,
   CUSTOM_STYLE_NAME,
   DOCUMENT_FORMAT_VERSION,
+  getAssetAddress,
+  getVariableText,
+  getVariableValue,
   hasTemplateParentCycle,
   isDocumentFile,
   isDocumentFormatError,
@@ -111,7 +113,7 @@ export {
   isTemplateLength,
   isTemplateSize,
   isWordHtml,
-  keptContent,
+  keepAcceptedContent,
   mergeTemplateFiles,
   mergeTemplateSettings,
   readDocumentFile,
@@ -128,8 +130,6 @@ export {
   upgradeDocumentFile,
   upgradeTemplateFile,
   validateTemplateFile,
-  variableText,
-  variableValue,
   writeDocumentFile,
   writeDocx,
   writeHtml,
@@ -140,20 +140,20 @@ export {
 } from './format/index.js';
 export {
   ABBREVIATION_CACHE_REFRESH_META,
-  abbreviationTargetId,
   compareAbbreviations,
+  formatAbbreviationTargetId,
   isGlossaryEntryId,
   normalizeGlossaryInput,
   prefillAbbreviation,
 } from './glossary.js';
 export { scaleColumns } from './layout/column-widths.js';
 export {
-  needsLayoutSections,
+  hasContentOutsideLayoutSections,
   unwrapLayoutSections,
   wrapInLayoutSections,
 } from './layout/layout-sections.js';
 export { fitStoredTables } from './layout/stored-table-widths.js';
-export { codeLanguageOfUrl, parseCodeLines } from './linked-code.js';
+export { detectCodeLanguage, parseCodeLines } from './linked-code.js';
 export * from './numbering/index.js';
 export * from './pagination/index.js';
 export type {
@@ -163,14 +163,14 @@ export type {
   StructuredRevision,
 } from './reference-format.js';
 export {
+  findReferenceFormatError,
   formatReference,
+  getReferenceBaseline,
+  listReferenceFormatKeys,
   readReferenceBaseline,
   REFERENCE_TARGET_KINDS,
-  referenceBaselineOf,
-  referenceFormatError,
-  referenceFormatKeys,
 } from './reference-format.js';
 export * from './schema/index.js';
 export type { SignatureMatrix, SignaturePath, SignatureVector } from './signature-vector.js';
-export { signatureSvgMarkup } from './signature-vector.js';
+export { formatSignatureSvg } from './signature-vector.js';
 export * from './templates/index.js';

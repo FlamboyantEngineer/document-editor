@@ -6,7 +6,7 @@ A comment thread is a discussion about part of a document. Its anchor, the text 
 
 ### DOCE-COMMENTS-1.1 - Anchoring a thread
 
-`addCommentAnchor(thread)` shall mark the selected text as the open anchor of a thread, across blocks, and refuse an empty selection or one without text. `selectedText(state)` shall give the selected text as a new thread quotes it, and `selectionRanges(state)` the stretches it covers in reading order.
+`addCommentAnchor(thread)` shall mark the selected text as the open anchor of a thread, across blocks, and refuse an empty selection or one without text. `getSelectedText(state)` shall give the selected text as a new thread quotes it, and `getSelectionRanges(state)` the stretches it covers in reading order.
 
 Implementation: `src/engine/comments.ts`
 Verification: `src/engine/comments.test.ts`
@@ -55,14 +55,14 @@ Verification: `src/engine/comments.test.ts`
 
 ### DOCE-COMMENTS-1.8 - The anchor index
 
-The editing plugins shall keep an index of the comment anchors (`createCommentAnchors`) that follows each change by scanning only the text blocks it touches, so typing walks no document, and `commentAnchors(state)` shall give the anchors `listCommentAnchors` gives, from the index, or from the document without it. The margin, the comments panel and the handle read the anchors from it.
+The editing plugins shall keep an index of the comment anchors (`createCommentAnchors`) that follows each change by scanning only the text blocks it touches, so typing walks no document, and `getCommentAnchors(state)` shall give the anchors `listCommentAnchors` gives, from the index, or from the document without it. The margin, the comments panel and the handle read the anchors from it.
 
 Implementation: `src/engine/comment-anchors.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/comment-anchors.test.ts`, `src/engine/comment-anchors-perf.test.ts`
 
 ### DOCE-COMMENTS-1.9 - The active anchor
 
-`activeCommentThread(state)` shall give the thread whose anchor holds the caret, the innermost when anchors nest, or null, and the index shall draw that anchor's text with `data-comment-active`.
+`getActiveCommentThread(state)` shall give the thread whose anchor holds the caret, the innermost when anchors nest, or null, and the index shall draw that anchor's text with `data-comment-active`.
 
 Implementation: `src/engine/comment-anchors.ts`
 Verification: `src/engine/comment-anchors.test.ts`
@@ -83,14 +83,14 @@ Verification: `src/engine/comment-targets.test.ts`
 
 ### DOCE-COMMENTS-1.12 - Threads placed by their targets
 
-`anchorThreads(threads)` shall place the anchors of the listed text threads that no mark anchors where their targets are found, without changing the document, as when the reader may write only a shared room's comments: the index lists them with the marked anchors, draws them as stored anchors are drawn (`mark` with `data-comment-id`, `data-comment-state` and `data-comment-placed`), and maps them through edits; a mark anchoring the thread takes over from its placed anchor. Each call drops the threads no longer listed, keeps the place of each thread placed before, which edits have moved with its text, and places the others where their targets are found (`unplacedThreads` lists the text threads with a target that are neither marked nor placed). The comments margin and panel call it with the store's threads whenever they change, when any has a target, and whenever the document loses a thread placed before, as when it is replaced, so every reader sees the threads placed without marks. An editor that writes keeps the stored targets to where the text now is (DOCE-COMMENTS-1.14); a thread whose stored target no longer matches is found by its text nearest its stored offsets in its element, else by its quote in any text block, each as whole words, and one whose text changed meanwhile may not be found. A thread whose anchor an edit took away is not placed again (DOCE-COMMENTS-2.44).
+`anchorThreads(threads)` shall place the anchors of the listed text threads that no mark anchors where their targets are found, without changing the document, as when the reader may write only a shared room's comments: the index lists them with the marked anchors, draws them as stored anchors are drawn (`mark` with `data-comment-id`, `data-comment-state` and `data-comment-placed`), and maps them through edits; a mark anchoring the thread takes over from its placed anchor. Each call drops the threads no longer listed, keeps the place of each thread placed before, which edits have moved with its text, and places the others where their targets are found (`listUnplacedThreads` lists the text threads with a target that are neither marked nor placed). The comments margin and panel call it with the store's threads whenever they change, when any has a target, and whenever the document loses a thread placed before, as when it is replaced, so every reader sees the threads placed without marks. An editor that writes keeps the stored targets to where the text now is (DOCE-COMMENTS-1.14); a thread whose stored target no longer matches is found by its text nearest its stored offsets in its element, else by its quote in any text block, each as whole words, and one whose text changed meanwhile may not be found. A thread whose anchor an edit took away is not placed again (DOCE-COMMENTS-2.44).
 
 Implementation: `src/engine/comment-targets.ts`, `src/engine/comment-anchors.ts`, `src/components/document-comments/comment-controls.ts`
 Verification: `src/engine/comment-targets.test.ts`, `src/components/document-comments/document-comments.test.tsx`
 
 ### DOCE-COMMENTS-1.13 - Review-only changes
 
-`reviewChangeOf(tr)` shall find a change review-only when every step adds or removes a comment anchor or a suggestion's mark and the content, with anchors and the threads suggestions name set aside, is unchanged, as anchoring, resolving, reopening or removing a thread and naming a suggestion's thread are, and give the threads and suggestions it touched; any other change is not (`isReviewOnlyChange`). The comparison shall rebuild its fragments in work proportional to their child count. Comments may be anchored on locked content, and suggestions there are refused (D19).
+`getReviewChange(tr)` shall find a change review-only when every step adds or removes a comment anchor or a suggestion's mark and the content, with anchors and the threads suggestions name set aside, is unchanged, as anchoring, resolving, reopening or removing a thread and naming a suggestion's thread are, and give the threads and suggestions it touched; any other change is not (`isReviewOnlyChange`). The comparison shall rebuild its fragments in work proportional to their child count. Comments may be anchored on locked content, and suggestions there are refused (D19).
 
 Implementation: `src/engine/review-changes.ts`, `src/engine/edit-lock.ts`
 Verification: `src/engine/review-changes.test.ts`
@@ -248,7 +248,7 @@ Verification: `src/components/document-comments/use-comment-threads.test.tsx`, `
 
 ### DOCE-COMMENTS-2.19 - Decisions recorded on threads
 
-Every decision on suggestions the reader makes in the editor, from a suggestion's card, the context menu, the handle or a host's command (`suggestionDecisionOf`), shall be recorded once on the thread of each suggestion it decided and of each suggestion it removed with them (`dependsOn`), through the store's `decide`, which resolves the thread; with a store that records no decisions, the threads are resolved. Another writer's decision, arriving as a remote change, is not recorded again.
+Every decision on suggestions the reader makes in the editor, from a suggestion's card, the context menu, the handle or a host's command (`getSuggestionDecision`), shall be recorded once on the thread of each suggestion it decided and of each suggestion it removed with them (`dependsOn`), through the store's `decide`, which resolves the thread; with a store that records no decisions, the threads are resolved. Another writer's decision, arriving as a remote change, is not recorded again.
 
 Implementation: `src/components/document-comments/use-decision-records.ts`, `src/components/document-comments/comment-threads-provider.tsx`, `src/components/document-comments/comment-controls.ts`, `src/components/document-comments/document-comments.tsx`, `src/components/document-editor/use-editor-engine.ts`, `src/components/document-editor/editor-scope.tsx`
 Verification: `src/components/document-comments/document-comments.test.tsx`, `src/components/document-comments/use-decision-records.test.ts`
@@ -416,14 +416,14 @@ Verification: `src/components/document-comments/review-undo.test.tsx`, `src/coll
 
 ### DOCE-COMMENTS-2.43 - The card at the caret and the quote of a thread being started
 
-The card the caret is in (`caretKey`) shall be that of the innermost thread or suggestion around it, the first in reading order among those of the same length, as the anchor drawn active is (`activeCommentThread`), so with one thread inside another the inner card is active when its anchor is. A thread being started shall quote the text of its ranges alone (`draftQuote`), as its target does, so a thread started on a column of cells quotes those cells and not the cells between them.
+The card the caret is in (`caretKey`) shall be that of the innermost thread or suggestion around it, the first in reading order among those of the same length, as the anchor drawn active is (`getActiveCommentThread`), so with one thread inside another the inner card is active when its anchor is. A thread being started shall quote the text of its ranges alone (`formatDraftQuote`), as its target does, so a thread started on a column of cells quotes those cells and not the cells between them.
 
 Implementation: `src/components/document-comments/comment-items.tsx`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`
 Verification: `src/components/document-comments/comment-items.test.ts`
 
 ### DOCE-COMMENTS-2.44 - A thread whose text is deleted
 
-A thread is on the text it was written about or shows as unanchored, never on other text. When a change takes away the last anchor of a thread, marked or placed by its target (DOCE-COMMENTS-1.12), whether the reader's edit or another writer's arriving in a room, the editor shall keep the thread as lost (`lostCommentThreads(state)`): its target no longer places it (`anchorThreads` and `unplacedThreads` leave it out), however often the same words stand elsewhere, and the panel lists it as unanchored with its quote. An editor that writes back targets (DOCE-COMMENTS-1.14) stores it without a place, its target's quote kept and no ranges, so no reader, after a reload or in a room, places it again; the guard lets a writer who may edit or suggest store it so for anyone's thread. An undo or redo that brings its text back brings its anchor back, a marked one with its marks and a placed one where the same text returns, and the target is written back again. A system change (`markSystemChange`), such as a host replacing the content, and a change that puts a whole new document in place, as binding to a room does, lose no thread: their threads are placed again by their targets.
+A thread is on the text it was written about or shows as unanchored, never on other text. When a change takes away the last anchor of a thread, marked or placed by its target (DOCE-COMMENTS-1.12), whether the reader's edit or another writer's arriving in a room, the editor shall keep the thread as lost (`lostCommentThreads(state)`): its target no longer places it (`anchorThreads` and `listUnplacedThreads` leave it out), however often the same words stand elsewhere, and the panel lists it as unanchored with its quote. An editor that writes back targets (DOCE-COMMENTS-1.14) stores it without a place, its target's quote kept and no ranges, so no reader, after a reload or in a room, places it again; the guard lets a writer who may edit or suggest store it so for anyone's thread. An undo or redo that brings its text back brings its anchor back, a marked one with its marks and a placed one where the same text returns, and the target is written back again. A system change (`markSystemChange`), such as a host replacing the content, and a change that puts a whole new document in place, as binding to a room does, lose no thread: their threads are placed again by their targets.
 
 Implementation: `src/engine/lost-comment-anchors.ts`, `src/engine/comment-anchors.ts`, `src/engine/comment-targets.ts`, `src/components/document-comments/use-target-write-back.ts`
 Verification: `src/engine/lost-comment-anchors.test.ts`, `src/components/document-comments/use-target-write-back.test.tsx`, `src/collab/comment-upkeep-guard.test.ts`
@@ -444,7 +444,7 @@ Verification: `src/host/memory-host.test.ts`, `src/collab/comment-upkeep-guard.t
 
 ### DOCE-COMMENTS-2.47 - Comments on an object alone
 
-A comment shall start on an inline object selected alone, as text does: an equation, a picture, a mention or another inline object (an inline atom other than a line break), selected as a node or within a text selection (`selectionRanges`, `anchorCommentRanges`, `canStartComment`), and on the caret's paragraph when it holds such an object. The thread quotes the object by its kind and label through the margin's labels (`quoteObject`: "Equation", "Picture: valve", "@Grace Hopper"), by its label alone elsewhere (`draftQuote`); a stored target whose quote is blank, as an object's anchor describes it, leaves the thread's quote as it was (DOCE-COMMENTS-1.14). An empty paragraph takes no comment, and the comment key there tells the reader why through the host's feedback (`commentCannotStart`) instead of doing nothing.
+A comment shall start on an inline object selected alone, as text does: an equation, a picture, a mention or another inline object (an inline atom other than a line break), selected as a node or within a text selection (`getSelectionRanges`, `anchorCommentRanges`, `canStartComment`), and on the caret's paragraph when it holds such an object. The thread quotes the object by its kind and label through the margin's labels (`quoteObject`: "Equation", "Picture: valve", "@Grace Hopper"), by its label alone elsewhere (`formatDraftQuote`); a stored target whose quote is blank, as an object's anchor describes it, leaves the thread's quote as it was (DOCE-COMMENTS-1.14). An empty paragraph takes no comment, and the comment key there tells the reader why through the host's feedback (`commentCannotStart`) instead of doing nothing.
 
 Implementation: `src/engine/comments.ts`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/use-target-write-back.ts`, `src/components/document-editor/editor-keys.ts`
 Verification: `src/engine/comment-objects.test.ts`, `src/components/document-editor/editor-keys.test.ts`

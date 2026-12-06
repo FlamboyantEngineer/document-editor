@@ -48,7 +48,7 @@ export function abbreviationTooltip(attrs: { abbr?: unknown; expansion?: unknown
   return `${String(attrs.abbr || '')} — ${String(attrs.expansion || '')}`;
 }
 
-export function abbreviationTargetId(entryId: string): string {
+export function formatAbbreviationTargetId(entryId: string): string {
   return `abbr-${entryId}`;
 }
 const compare = (left: string, right: string) =>

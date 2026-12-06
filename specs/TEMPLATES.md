@@ -29,7 +29,7 @@ Verification: `src/model/templates/template-scopes.test.ts`
 
 ### DOCE-TEMPLATES-2.2 - Numbering restarts
 
-Heading and paragraph counters shall restart where a template section starts when it sets `restartNumbering`, or, without it, when the section sets its own paragraph or heading styles (`sectionRestartsNumbering`).
+Heading and paragraph counters shall restart where a template section starts when it sets `restartNumbering`, or, without it, when the section sets its own paragraph or heading styles (`hasNumberingRestart`).
 
 Implementation: `src/model/templates/template-scopes.ts`
 Verification: `src/model/templates/template-scopes.test.ts`
@@ -50,14 +50,14 @@ Verification: `test/fixtures/templates/template-fixtures.test.ts`
 
 ### DOCE-TEMPLATES-2.5 - Page region height
 
-`templateProperties` shall write the height a scope's page header or footer fixes (`height`, from the region the section uses, DOCE-FORMAT-3.4), in CSS pixels, as `--doc-page-header-height` and `--doc-page-footer-height`, an explicit zero included, and, for the document's scope, leave it out when none is set (a section's scope sets it always, DOCE-TEMPLATES-2.6). The reference stylesheet shall keep a region at least that tall, so the pages' text starts at the same place on every page and the pages lay out with the room it takes. For a page of a known size, it shall write a third of the height between the page's top and bottom margins (`regionMaxHeight`) as `--doc-page-region-max-height`, and the reference stylesheet shall keep a header's and a footer's content no taller than that, cutting off what is beyond it, unless the region's own height is more, as the engine lays it out (DOCE-PAGINATION-11.10).
+`getTemplateProperties` shall write the height a scope's page header or footer fixes (`height`, from the region the section uses, DOCE-FORMAT-3.4), in CSS pixels, as `--doc-page-header-height` and `--doc-page-footer-height`, an explicit zero included, and, for the document's scope, leave it out when none is set (a section's scope sets it always, DOCE-TEMPLATES-2.6). The reference stylesheet shall keep a region at least that tall, so the pages' text starts at the same place on every page and the pages lay out with the room it takes. For a page of a known size, it shall write a third of the height between the page's top and bottom margins (`regionMaxHeight`) as `--doc-page-region-max-height`, and the reference stylesheet shall keep a header's and a footer's content no taller than that, cutting off what is beyond it, unless the region's own height is more, as the engine lays it out (DOCE-PAGINATION-11.10).
 
 Implementation: `src/model/templates/template-scopes.ts`, `src/model/templates/template-properties.ts`, `labs/reference/document.css`
 Verification: `src/model/templates/template-scopes.test.ts`, `src/model/templates/template-properties.test.ts`, `e2e/page-regions.spec.ts`
 
 ### DOCE-TEMPLATES-2.6 - A section's page regions
 
-`templateProperties` shall set, on a section's scope, every number of its page header and footer: the space to the content (`--doc-page-header-content-gap`, `--doc-page-footer-content-gap`) and the height (DOCE-TEMPLATES-2.5), each as the layout engine plans it, `0px` where the region the section uses sets none or a length that is not absolute, so a section's page, drawn inside the document's scope, never takes a number of the document's regions that its plan does not. A section's own header with a space of `0.5em` under a document header with `8pt` shall be planned and drawn with no space below it, as shall a child template's `em` length over its parent's.
+`getTemplateProperties` shall set, on a section's scope, every number of its page header and footer: the space to the content (`--doc-page-header-content-gap`, `--doc-page-footer-content-gap`) and the height (DOCE-TEMPLATES-2.5), each as the layout engine plans it, `0px` where the region the section uses sets none or a length that is not absolute, so a section's page, drawn inside the document's scope, never takes a number of the document's regions that its plan does not. A section's own header with a space of `0.5em` under a document header with `8pt` shall be planned and drawn with no space below it, as shall a child template's `em` length over its parent's.
 
 Implementation: `src/model/templates/template-properties.ts`, `src/model/templates/template-scopes.ts`
 Verification: `src/layout-engine/blocks/metrics.test.ts`, `e2e/region-geometry.spec.ts`
@@ -96,7 +96,7 @@ Verification: `src/model/templates/template-sections.test.ts`
 
 ### DOCE-TEMPLATES-4.2 - Required sections
 
-`requiredTemplateSections(template)` shall list the sections every document of the template has, in order.
+`listRequiredTemplateSections(template)` shall list the sections every document of the template has, in order.
 
 Implementation: `src/model/templates/template-sections.ts`
 Verification: `src/model/templates/template-sections.test.ts`
@@ -105,28 +105,28 @@ Verification: `src/model/templates/template-sections.test.ts`
 
 ### DOCE-TEMPLATES-5.1 - Page metrics
 
-`templatePageMetrics(template, section)` shall give a scope's page width, height and margins in CSS pixels, with width and height swapped for a landscape page. A section's page settings shall apply over the template's, and an unknown page size shall measure nothing.
+`getTemplatePageMetrics(template, section)` shall give a scope's page width, height and margins in CSS pixels, with width and height swapped for a landscape page. A section's page settings shall apply over the template's, and an unknown page size shall measure nothing.
 
 Implementation: `src/model/templates/template-properties.ts`
 Verification: `src/model/templates/template-properties.test.ts`
 
 ### DOCE-TEMPLATES-5.2 - Style properties
 
-`templateProperties(template, { section, fontStacks })` shall write a scope's page size and margins, with explicitly set margins applied even without a fixed page size, its text styles (font, size, weight, style, decoration, color, line height, alignment and spacing), its list, table, code block and contents settings (DOCE-TEMPLATES-10.5), its captions and its footnotes as `--doc-*` custom properties. A setting no scope sets shall be left out, so the stylesheet's fallback applies. The properties are joined into `style` attributes and a style element, and a template a host loads may not have been validated, so a value that is not of its setting's kind, as validation knows it (DOCE-FORMAT-2.2: a length, a color, a font weight, a line height, an alignment), shall be left out too, and text that is not such a value never reaches a style. The paragraph's size shall be written in pixels, a relative size resolved once against 12px (`rem` against 16px). The reference stylesheet's page content shall take the paragraph's font family, size and line height, and a caption line the paragraph's font at its line height, upright, so other styles' relative sizes and a caption's unset fonts resolve against the paragraph's, not the interface font around the pages, in both text layout modes, as the text layout engine lays them out (DOCE-PAGINATION-9.2).
+`getTemplateProperties(template, { section, fontStacks })` shall write a scope's page size and margins, with explicitly set margins applied even without a fixed page size, its text styles (font, size, weight, style, decoration, color, line height, alignment and spacing), its list, table, code block and contents settings (DOCE-TEMPLATES-10.5), its captions and its footnotes as `--doc-*` custom properties. A setting no scope sets shall be left out, so the stylesheet's fallback applies. The properties are joined into `style` attributes and a style element, and a template a host loads may not have been validated, so a value that is not of its setting's kind, as validation knows it (DOCE-FORMAT-2.2: a length, a color, a font weight, a line height, an alignment), shall be left out too, and text that is not such a value never reaches a style. The paragraph's size shall be written in pixels, a relative size resolved once against 12px (`rem` against 16px). The reference stylesheet's page content shall take the paragraph's font family, size and line height, and a caption line the paragraph's font at its line height, upright, so other styles' relative sizes and a caption's unset fonts resolve against the paragraph's, not the interface font around the pages, in both text layout modes, as the text layout engine lays them out (DOCE-PAGINATION-9.2).
 
 Implementation: `src/model/templates/template-properties.ts`, `src/model/templates/template-text-properties.ts`, `src/model/templates/template-property-values.ts`, `labs/reference/document.css`
 Verification: `src/model/templates/template-properties.test.ts`, `e2e/template-workspace.spec.ts`, `e2e/template-relative-sizes.spec.ts`
 
 ### DOCE-TEMPLATES-5.3 - Numbering properties
 
-`templateProperties` shall write each heading level's numbering as CSS counter content with an enabled flag, each figure, table, code block and equation number as counter content, and, for each heading level that restarts object numbers, the counters it sets (`--doc-h<level>-counter-set-extra`). An equation's number shall sit inside its wrapper once. The first and last Unicode characters enclose the number, and a single character precedes it.
+`getTemplateProperties` shall write each heading level's numbering as CSS counter content with an enabled flag, each figure, table, code block and equation number as counter content, and, for each heading level that restarts object numbers, the counters it sets (`--doc-h<level>-counter-set-extra`). An equation's number shall sit inside its wrapper once. The first and last Unicode characters enclose the number, and a single character precedes it.
 
 Implementation: `src/model/templates/template-properties.ts`
 Verification: `src/model/templates/template-properties.test.ts`
 
 ### DOCE-TEMPLATES-5.4 - Section scopes
 
-`templateProperties` with a section shall apply the section's styles, page and footnote settings over the template's, so a host sets them on that section.
+`getTemplateProperties` with a section shall apply the section's styles, page and footnote settings over the template's, so a host sets them on that section.
 
 Implementation: `src/model/templates/template-properties.ts`
 Verification: `src/model/templates/template-properties.test.ts`, `e2e/template-content.spec.ts`, `e2e/host-services.spec.ts`
@@ -154,14 +154,14 @@ Verification: `src/model/templates/template-properties.test.ts`
 
 ### DOCE-TEMPLATES-5.8 - Change bar properties
 
-`templateProperties` for the document shall write the template's change bars: each kind's color (`--doc-change-bar-<insertions|deletions|modifications|formatting>-color`), transparent for a disabled kind and left out when it is not a color, their width, and `--doc-change-bar-left` and `--doc-change-bar-right`, one placing a bar its offset outside a block on the template's side and the other `auto`. A section scope shall write none.
+`getTemplateProperties` for the document shall write the template's change bars: each kind's color (`--doc-change-bar-<insertions|deletions|modifications|formatting>-color`), transparent for a disabled kind and left out when it is not a color, their width, and `--doc-change-bar-left` and `--doc-change-bar-right`, one placing a bar its offset outside a block on the template's side and the other `auto`. A section scope shall write none.
 
 Implementation: `src/model/templates/template-properties.ts`
 Verification: `src/model/templates/template-properties.test.ts`, `e2e/template-workspace.spec.ts`
 
 ### DOCE-TEMPLATES-5.9 - A section's change bars
 
-A template section may set its own change bars (`changeBars`): `templateProperties` for its scope shall write them over the document's, merged setting by setting by the inheritance rule (DOCE-FORMAT-3.1), as a section's other settings are, so a section that sets only a kind's color keeps whether the document shows the kind, and the section's pages take them, and write none for a section without, which inherits the document's. The template editor edits them in a section's scope.
+A template section may set its own change bars (`changeBars`): `getTemplateProperties` for its scope shall write them over the document's, merged setting by setting by the inheritance rule (DOCE-FORMAT-3.1), as a section's other settings are, so a section that sets only a kind's color keeps whether the document shows the kind, and the section's pages take them, and write none for a section without, which inherits the document's. The template editor edits them in a section's scope.
 
 Implementation: `src/model/templates/template-properties.ts`, `src/model/format/template-format-shape.ts`, `src/components/template-editor/template-scope.tsx`
 Verification: `src/model/templates/template-properties.test.ts`
@@ -186,7 +186,7 @@ Verification: `src/model/templates/page-regions.test.ts`
 
 ### DOCE-TEMPLATES-7.1 - Applying a custom style
 
-A template's custom styles (`styles.custom`, by name, `customStyleNames`) shall apply to paragraphs and headings by name (`setCustomStyle`, `customStyleAt`), kept as the block's style; `createCustomStyles({ template })`, which the editing plugins install when given the template, gives each block in a style the style's values from its section's template or the document's (`customStyleProperties`, `--doc-custom-*`, with `data-custom-style`), in every view, again when the template changes. A built-in text style takes a block out of its custom style. A paragraph's custom style keeps its font, size, weight, slant, colour, line height and alignment wherever the paragraph is; its spacing applies where a paragraph's own spacing does, so a paragraph in a list item or a table cell has none and one at an edge of a page, a region or a column has none there (DOCE-PAGINATION-2.2), as the layout engine lays it out. While the editor edits a template's own content (`onRegionChange` or `onTemplatePartChange`), the toolbar's text style field and the slash menu offer the custom styles after the built-in ones; a document's authors are offered the built-in styles only, and a block keeps the custom style it has. A block's style shall read from markup, and be written, as its `class` only when the class is one name a custom style may have (`CUSTOM_STYLE_NAME`): any other class, such as those markup pasted from a page carries, is not kept and not written, so a host's stylesheet never acts on it.
+A template's custom styles (`styles.custom`, by name, `listCustomStyleNames`) shall apply to paragraphs and headings by name (`setCustomStyle`, `findCustomStyleAt`), kept as the block's style; `createCustomStyles({ template })`, which the editing plugins install when given the template, gives each block in a style the style's values from its section's template or the document's (`getCustomStyleProperties`, `--doc-custom-*`, with `data-custom-style`), in every view, again when the template changes. A built-in text style takes a block out of its custom style. A paragraph's custom style keeps its font, size, weight, slant, colour, line height and alignment wherever the paragraph is; its spacing applies where a paragraph's own spacing does, so a paragraph in a list item or a table cell has none and one at an edge of a page, a region or a column has none there (DOCE-PAGINATION-2.2), as the layout engine lays it out. While the editor edits a template's own content (`onRegionChange` or `onTemplatePartChange`), the toolbar's text style field and the slash menu offer the custom styles after the built-in ones; a document's authors are offered the built-in styles only, and a block keeps the custom style it has. A block's style shall read from markup, and be written, as its `class` only when the class is one name a custom style may have (`CUSTOM_STYLE_NAME`): any other class, such as those markup pasted from a page carries, is not kept and not written, so a host's stylesheet never acts on it.
 
 Implementation: `src/engine/custom-styles.ts`, `src/model/schema/core-nodes.ts`, `src/model/templates/template-text-properties.ts`, `src/components/document-editor/toolbar-controls.tsx`
 Verification: `src/engine/custom-styles.test.ts`, `src/model/schema/core-nodes.test.ts`, `e2e/template-editor.spec.ts`
@@ -202,21 +202,21 @@ Verification: `src/model/templates/template-content.test.ts`
 
 ### DOCE-TEMPLATES-8.2 - Previewing a template
 
-`templatePreviewDocument(template, text)` shall give a document, never stored, that shows what a resolved template looks like: its name as the title, a table of contents, every heading level with text, a footnote, a bulleted and a numbered list, a captioned table and code block and an equation, a paragraph in each custom style, then each template section with the content it starts with, else its placeholder, else its label and text.
+`createTemplatePreview(template, text)` shall give a document, never stored, that shows what a resolved template looks like: its name as the title, a table of contents, every heading level with text, a footnote, a bulleted and a numbered list, a captioned table and code block and an equation, a paragraph in each custom style, then each template section with the content it starts with, else its placeholder, else its label and text.
 
 Implementation: `src/model/templates/template-preview.ts`
 Verification: `src/model/templates/template-preview.test.ts`, `e2e/template-editor.spec.ts`
 
 ### DOCE-TEMPLATES-8.3 - Typed tokens
 
-`createVariableTokens()` shall turn a `{{key}}` token a writer types into a live variable of that key as soon as its closing braces are typed, wherever the schema allows a variable. Text in code, other bracketings and an unclosed token shall stay as typed. The change shall carry the text it typed (`TYPED_TEXT`), so `typedAsWritten` gives it as typed for a writer whose variable cannot be kept: a suggestion cannot hold a variable, so a suggester keeps the token as suggested text (DOCE-EDITING-6.6). The variable keeps the marks of its token. Inline code stays literal and prose entered in the same input event before the token is preserved.
+`createVariableTokens()` shall turn a `{{key}}` token a writer types into a live variable of that key as soon as its closing braces are typed, wherever the schema allows a variable. Text in code, other bracketings and an unclosed token shall stay as typed. The change shall carry the text it typed (`TYPED_TEXT`), so `createTypedAsWritten` gives it as typed for a writer whose variable cannot be kept: a suggestion cannot hold a variable, so a suggester keeps the token as suggested text (DOCE-EDITING-6.6). The variable keeps the marks of its token. Inline code stays literal and prose entered in the same input event before the token is preserved.
 
 Implementation: `src/engine/variable-tokens.ts`, `src/engine/typing-rules.ts`, `src/engine/typed-as-written.ts`
 Verification: `src/engine/variable-tokens.test.ts`
 
 ### DOCE-TEMPLATES-8.4 - Variable catalog
 
-`variableCatalog(label, host)` shall list the variables a writer may insert: the editor's own (`EDITOR_VARIABLES`: `page.current`, `page.total` and `date.current`), each named by `label`, then the host's (`catalog` of its `variables` adapter, DOCE-HOST-1.12) in its order, leaving out a key listed before.
+`createVariableCatalog(label, host)` shall list the variables a writer may insert: the editor's own (`EDITOR_VARIABLES`: `page.current`, `page.total` and `date.current`), each named by `label`, then the host's (`catalog` of its `variables` adapter, DOCE-HOST-1.12) in its order, leaving out a key listed before.
 
 Implementation: `src/engine/template-variables.ts`
 Verification: `src/engine/template-variables.test.ts`
@@ -230,21 +230,21 @@ Verification: `src/engine/template-variables.test.ts`, `src/components/document-
 
 ### DOCE-TEMPLATES-8.6 - A preview in parts
 
-`templatePreviewDocument(template, text, { parts: true })` shall show each template section as two sections of its name, its starting content and then its placeholder, each an empty paragraph while the template has none, for editing them in place (DOCE-SECTIONS-5.2), and with `scope` a section's name only that section's two parts followed by the sample in a third section of its name; `templatePartSections(doc)` shall list them, the first section of a name its content and the second its placeholder. `withTemplatePart(template, change, resolved)` shall write a part into the template's section of that name, leaving the part out when it is one empty paragraph, a template that inherits its sections taking the resolved ones as its own first, and leave a template without that section as it is. `withEditableSections(template)` shall give the template with no section locked (`editable` left out), for the editing plugins and the editor over such a preview, so a section the template locks in documents is edited there too.
+`createTemplatePreview(template, text, { parts: true })` shall show each template section as two sections of its name, its starting content and then its placeholder, each an empty paragraph while the template has none, for editing them in place (DOCE-SECTIONS-5.2), and with `scope` a section's name only that section's two parts followed by the sample in a third section of its name; `listTemplatePartSections(doc)` shall list them, the first section of a name its content and the second its placeholder. `withTemplatePart(template, change, resolved)` shall write a part into the template's section of that name, leaving the part out when it is one empty paragraph, a template that inherits its sections taking the resolved ones as its own first, and leave a template without that section as it is. `withEditableSections(template)` shall give the template with no section locked (`editable` left out), for the editing plugins and the editor over such a preview, so a section the template locks in documents is edited there too.
 
 Implementation: `src/model/templates/template-preview.ts`
 Verification: `src/model/templates/template-preview.test.ts`
 
 ### DOCE-TEMPLATES-8.7 - Token text on open
 
-`repairVariableTokens(state)` shall give the change that turns each `{{key}}` token a document holds as text into a live variable of that key, wherever its block may hold one and outside code, as typing it does (DOCE-TEMPLATES-8.3), out of the undo history and marked `VARIABLE_TOKENS_REPAIR`, and null when the document holds none. With `repairIds`, the document editor shall run it on the document it opens with, before repairing its element ids (DOCE-EDITING-1.4), and `contentChangeCause` counts it as a repair. Repair preserves the token’s marks. Tokens in inline code, code blocks and pending inserted or deleted text stay literal when a document reopens.
+`repairVariableTokens(state)` shall give the change that turns each `{{key}}` token a document holds as text into a live variable of that key, wherever its block may hold one and outside code, as typing it does (DOCE-TEMPLATES-8.3), out of the undo history and marked `VARIABLE_TOKENS_REPAIR`, and null when the document holds none. With `repairIds`, the document editor shall run it on the document it opens with, before repairing its element ids (DOCE-EDITING-1.4), and `getContentChangeCause` counts it as a repair. Repair preserves the token’s marks. Tokens in inline code, code blocks and pending inserted or deleted text stay literal when a document reopens.
 
 Implementation: `src/engine/variable-tokens.ts`, `src/components/document-editor/use-host-events.ts`
 Verification: `src/engine/variable-tokens.test.ts`, `src/components/document-editor/document-editor.test.tsx`
 
 ### DOCE-TEMPLATES-8.8 - The preview's samples
 
-The preview document (DOCE-TEMPLATES-8.2) shall also hold a bulleted and a numbered list of three items, each with two items under it and each of those with one under it, a captioned figure, a second footnote, a table and a code block long enough to continue on the next page (their continued captions and repeated header row), and a paragraph per kind of change; `templatePreviewPrevious(preview, text)` shall give the older version of the sample in the preview as shown, including when the sample is scoped to a named section, its other blocks and element ids the same, which the preview compared with (DOCE-VERSIONS-2.3) shows as an insertion, a deletion, a modification and a formatting change, each marked by its kind.
+The preview document (DOCE-TEMPLATES-8.2) shall also hold a bulleted and a numbered list of three items, each with two items under it and each of those with one under it, a captioned figure, a second footnote, a table and a code block long enough to continue on the next page (their continued captions and repeated header row), and a paragraph per kind of change; `createPreviousTemplatePreview(preview, text)` shall give the older version of the sample in the preview as shown, including when the sample is scoped to a named section, its other blocks and element ids the same, which the preview compared with (DOCE-VERSIONS-2.3) shows as an insertion, a deletion, a modification and a formatting change, each marked by its kind.
 
 Implementation: `src/model/templates/template-preview-samples.ts`, `src/model/templates/template-preview.ts`
 Verification: `src/model/templates/template-preview.test.ts`, `src/engine/version-compare.test.ts`
@@ -281,7 +281,7 @@ Verification: `src/engine/dynamic-templates.test.ts`
 
 ### DOCE-TEMPLATES-9.3 - Tracked keys
 
-A template block shall track the keys it names (`trackedKeys`, separated by commas or spaces), else the keys of the tokens in its markup (`templateBlockKeys`).
+A template block shall track the keys it names (`trackedKeys`, separated by commas or spaces), else the keys of the tokens in its markup (`listTemplateBlockKeys`).
 
 Implementation: `src/engine/template-block-render.ts`
 Verification: `src/engine/dynamic-templates.test.ts`
@@ -297,7 +297,7 @@ Verification: `src/model/format/template-format.test.ts`
 
 ### DOCE-TEMPLATES-10.2 - Bullets
 
-A list's `bullet` shall be a marker keyword (`disc`, `circle`, `square`, `none`) or up to 8 characters of text without control or formatting characters (`isTemplateBullet`), and `validateTemplateFile` shall report any other. `templateProperties` shall write a keyword as the list style and text as an escaped CSS string followed by a space (DOCE-NUMBERING-2.4), so a bullet can never close the style element.
+A list's `bullet` shall be a marker keyword (`disc`, `circle`, `square`, `none`) or up to 8 characters of text without control or formatting characters (`isTemplateBullet`), and `validateTemplateFile` shall report any other. `getTemplateProperties` shall write a keyword as the list style and text as an escaped CSS string followed by a space (DOCE-NUMBERING-2.4), so a bullet can never close the style element.
 
 Implementation: `src/model/format/template-format-validate.ts`, `src/model/templates/template-text-properties.ts`, `src/components/template-editor/template-settings.ts`
 Verification: `src/model/format/template-format.test.ts`, `src/model/templates/template-properties.test.ts`, `e2e/template-workspace.spec.ts`
@@ -318,21 +318,21 @@ Verification: `src/model/templates/template-settings.test.ts`, `src/engine/conte
 
 ### DOCE-TEMPLATES-10.5 - Contents properties and list numbers
 
-`contentsListProperties(list, fontStacks)` shall write a kind's resolved settings as the custom properties its list carries: the title's and entries' type (`--doc-contents-title-*`, `--doc-contents-entry-*`), padding (`--doc-contents-padding-left`, `-right`) and spacing (`--doc-contents-margin-top`, `-bottom`); and for each level, the properties its rows carry: its type (`--doc-contents-level-font-size`, `-font-weight`, `-font-style` and the entries' others), indentation, spacing (`--doc-contents-level-indentation`, `-margin-top`, `-margin-bottom`) and its leader's spacing, gaps and style (`--doc-contents-level-leader-spacing`, `-gap-before`, `-gap-after`, `-font-weight`, `-font-style`). A value not of its setting's kind shall be left out, as `templateProperties` leaves it out. A numbered list's counter content (`--doc-ol-counter-content`) shall print its `prefix`, its number in its format's first level, the level's separator and its `suffix`, each escaped.
+`getContentsListProperties(list, fontStacks)` shall write a kind's resolved settings as the custom properties its list carries: the title's and entries' type (`--doc-contents-title-*`, `--doc-contents-entry-*`), padding (`--doc-contents-padding-left`, `-right`) and spacing (`--doc-contents-margin-top`, `-bottom`); and for each level, the properties its rows carry: its type (`--doc-contents-level-font-size`, `-font-weight`, `-font-style` and the entries' others), indentation, spacing (`--doc-contents-level-indentation`, `-margin-top`, `-margin-bottom`) and its leader's spacing, gaps and style (`--doc-contents-level-leader-spacing`, `-gap-before`, `-gap-after`, `-font-weight`, `-font-style`). A value not of its setting's kind shall be left out, as `getTemplateProperties` leaves it out. A numbered list's counter content (`--doc-ol-counter-content`) shall print its `prefix`, its number in its format's first level, the level's separator and its `suffix`, each escaped.
 
 Implementation: `src/model/templates/template-text-properties.ts`, `src/engine/contents.ts`
 Verification: `src/model/templates/template-settings.test.ts`, `src/model/templates/template-properties.test.ts`, `e2e/template-workspace.spec.ts`
 
 ### DOCE-TEMPLATES-10.6 - Extension records
 
-A host shall keep a keyed collection in `extensions` as a record, so a template inherits and overrides it entry by entry. `extensionRecord(template, name)` shall read such a record after inheritance, leaving out each entry set to `false`, which removes the entry a template inherits as null inherits it, and give an empty record for a missing or non-record value.
+A host shall keep a keyed collection in `extensions` as a record, so a template inherits and overrides it entry by entry. `getExtensionRecord(template, name)` shall read such a record after inheritance, leaving out each entry set to `false`, which removes the entry a template inherits as null inherits it, and give an empty record for a missing or non-record value.
 
 Implementation: `src/model/templates/template-settings.ts`
 Verification: `src/model/format/template-format-resolve.test.ts`
 
 ### DOCE-TEMPLATES-10.7 - Missing settings
 
-`missingTemplateSettings(template, base)` shall list, by path such as `styles.heading1.size`, each setting a full template sets (the base template's, or the host's `base`, apart from its identity and sections) that the template leaves absent or null, a list missing nothing past its own last entry, so a host can tell what a root template (DOCE-TEMPLATES-5.7) leaves to the stylesheet. A template resolved over the base shall miss none.
+`listMissingTemplateSettings(template, base)` shall list, by path such as `styles.heading1.size`, each setting a full template sets (the base template's, or the host's `base`, apart from its identity and sections) that the template leaves absent or null, a list missing nothing past its own last entry, so a host can tell what a root template (DOCE-TEMPLATES-5.7) leaves to the stylesheet. A template resolved over the base shall miss none.
 
 Implementation: `src/model/templates/template-settings.ts`
 Verification: `src/model/format/template-format-resolve.test.ts`
@@ -346,7 +346,7 @@ Verification: `test/fixtures/templates/template-fixtures.test.ts`
 
 ### DOCE-TEMPLATES-10.9 - Template images
 
-`validateTemplateFile` shall report each image in a template's or its sections' headers, footers, content and placeholders that is stored by an address or names no asset (`templateImageErrors`, DOCE-SCHEMA-3.3), once the template's settings are of the right shape.
+`validateTemplateFile` shall report each image in a template's or its sections' headers, footers, content and placeholders that is stored by an address or names no asset (`listTemplateImageErrors`, DOCE-SCHEMA-3.3), once the template's settings are of the right shape.
 
 Implementation: `src/model/format/template-format-validate.ts`
 Verification: `src/model/format/template-format.test.ts`
@@ -367,7 +367,7 @@ Verification: `src/model/templates/template-settings.test.ts`, `e2e/contents.spe
 
 ### DOCE-TEMPLATES-10.12 - References as links or plain text
 
-`templateProperties` shall write, for each reference format key the template shows as plain text (`references.links` false), `--doc-reference-<key>-decoration`, `--doc-reference-<key>-color` and `--doc-reference-<key>-background`; a key it shows as a link, the default, sets none, and an unset key inherits the parent's setting (DOCE-FORMAT-3.1). The reference stylesheet shall show a reference as a link, underlined in the link color, and a plain one in the surrounding text's color without an underline and with a light highlight that does not print; both take the link pointer, and changing the setting restyles every reference of the key without editing the document.
+`getTemplateProperties` shall write, for each reference format key the template shows as plain text (`references.links` false), `--doc-reference-<key>-decoration`, `--doc-reference-<key>-color` and `--doc-reference-<key>-background`; a key it shows as a link, the default, sets none, and an unset key inherits the parent's setting (DOCE-FORMAT-3.1). The reference stylesheet shall show a reference as a link, underlined in the link color, and a plain one in the surrounding text's color without an underline and with a light highlight that does not print; both take the link pointer, and changing the setting restyles every reference of the key without editing the document.
 
 Implementation: `src/model/templates/template-properties.ts`, `labs/reference/document.css`
 Verification: `src/model/templates/template-properties.test.ts`

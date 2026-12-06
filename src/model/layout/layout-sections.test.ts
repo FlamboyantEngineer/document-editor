@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import {
   countWords,
-  needsLayoutSections,
+  estimateReadingMinutes,
+  hasContentOutsideLayoutSections,
   readDocumentFile,
-  readingMinutes,
   type StoredNode,
   unwrapLayoutSections,
   wrapInLayoutSections,
@@ -39,11 +39,11 @@ const outline = (doc: ReturnType<typeof read>) =>
 describe('layout sections', () => {
   it('DOCE-LAYOUT-1.1 wraps each run of blocks outside a section in a one-column section', () => {
     const doc = read(paragraph('A'), paragraph('B'), columns('halves', 'C', 'D'), paragraph('E'));
-    expect(needsLayoutSections(doc)).toBe(true);
+    expect(hasContentOutsideLayoutSections(doc)).toBe(true);
     const tr = new Transform(doc);
     expect(wrapInLayoutSections(tr)).toBe(true);
     expect(outline(tr.doc)).toEqual(['single[AB]', 'halves[C|D]', 'single[E]']);
-    expect(needsLayoutSections(tr.doc)).toBe(false);
+    expect(hasContentOutsideLayoutSections(tr.doc)).toBe(false);
     expect(wrapInLayoutSections(new Transform(tr.doc))).toBe(false);
   });
 
@@ -66,8 +66,8 @@ describe('layout sections', () => {
   it('DOCE-LAYOUT-3.1 counts the words of the content and the minutes they take to read', () => {
     const doc = read(paragraph('Three short words'), columns('halves', 'one', 'two more'));
     expect(countWords(doc)).toBe(6);
-    expect(readingMinutes(0)).toBe(1);
-    expect(readingMinutes(201)).toBe(2);
-    expect(readingMinutes(400)).toBe(2);
+    expect(estimateReadingMinutes(0)).toBe(1);
+    expect(estimateReadingMinutes(201)).toBe(2);
+    expect(estimateReadingMinutes(400)).toBe(2);
   });
 });

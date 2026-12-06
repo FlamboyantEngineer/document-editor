@@ -4,7 +4,11 @@
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { type Fields, isFields } from '../../utils/value-guards.js';
-import { abbreviationDisplayText, abbreviationTargetId, abbreviationTooltip } from '../glossary.js';
+import {
+  abbreviationDisplayText,
+  abbreviationTooltip,
+  formatAbbreviationTargetId,
+} from '../glossary.js';
 import {
   normalizeSignatureVector,
   type SignatureVector,
@@ -25,7 +29,7 @@ interface MentionPresentation {
 }
 
 /** A mention's attributes and text, as the editor and exported markup both write them. */
-export function mentionPresentation(
+export function getMentionPresentation(
   person: { id: string; label: string },
   options: Pick<ResolvedSchemaOptions, 'mentionClass'>,
 ): MentionPresentation {
@@ -63,7 +67,7 @@ function mention(options: ResolvedSchemaOptions): NodeSpec {
     ],
     toDOM(node: ProseMirrorNode) {
       const person = { id: String(node.attrs.userId || ''), label: String(node.attrs.label || '') };
-      const { attributes, text } = mentionPresentation(person, options);
+      const { attributes, text } = getMentionPresentation(person, options);
       return ['span', attributes, text];
     },
   };
@@ -98,7 +102,7 @@ function abbreviationReference(options: ResolvedSchemaOptions): NodeSpec {
       const { entryId, display, abbr, expansion }: Fields = node.attrs;
       const tooltip = abbreviationTooltip(node.attrs);
       const link = {
-        href: `#${abbreviationTargetId(String(entryId))}`,
+        href: `#${formatAbbreviationTargetId(String(entryId))}`,
         'data-abbr-tooltip': tooltip,
         [options.tooltipAttribute]: tooltip,
         tabindex: '0',

@@ -5,7 +5,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readRegressionDocument } from '../../test/stored-fixtures.js';
 import type { DocumentFile } from '../model/index.js';
 import { acceptedDocumentText } from './accepted-text.js';
-import { storedDocumentText } from './stored-text.js';
+import { getStoredText } from './stored-text.js';
 
 const paragraph = (text: string, attrs: Attrs = {}) => ({
   type: 'paragraph',
@@ -14,12 +14,10 @@ const paragraph = (text: string, attrs: Attrs = {}) => ({
 });
 const text = (value: string) => ({ type: 'text', text: value });
 
-describe('storedDocumentText', () => {
+describe('getStoredText', () => {
   it('DOCE-FORMAT-9.2 reads a line per text block, with suggestions as if accepted', () => {
     expect('document' in globalThis).toBe(false);
-    expect(
-      storedDocumentText(readRegressionDocument('comments-and-suggestions'), documentSchema),
-    ).toBe(
+    expect(getStoredText(readRegressionDocument('comments-and-suggestions'), documentSchema)).toBe(
       [
         'Comments',
         'A commented phrase and a resolved one.',
@@ -42,7 +40,7 @@ describe('storedDocumentText', () => {
         },
       ],
     };
-    expect(storedDocumentText(file, documentSchema)).toBe('First joined.\nSplit.');
+    expect(getStoredText(file, documentSchema)).toBe('First joined.\nSplit.');
   });
 
   it('DOCE-FORMAT-9.2 includes the stored text of fixed variables in a server projection', () => {
@@ -63,7 +61,7 @@ describe('storedDocumentText', () => {
         },
       ],
     };
-    expect(storedDocumentText(file, documentSchema)).toBe('Project North Gate');
+    expect(getStoredText(file, documentSchema)).toBe('Project North Gate');
   });
 
   it('DOCE-FORMAT-9.2 preserves an object replacement character authored as text', () => {
@@ -73,11 +71,11 @@ describe('storedDocumentText', () => {
         { content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A\ufffcB' }] }] },
       ],
     };
-    expect(storedDocumentText(file, documentSchema)).toBe('A\ufffcB');
+    expect(getStoredText(file, documentSchema)).toBe('A\ufffcB');
   });
 
   it('DOCE-FORMAT-9.2 reads inline objects as the text they show and footnotes after the content', () => {
-    const people = storedDocumentText(
+    const people = getStoredText(
       readRegressionDocument('people-and-abbreviations'),
       documentSchema,
     );
@@ -85,10 +83,7 @@ describe('storedDocumentText', () => {
       'Assigned to @Alex Doe and @Sam Roe.',
       'Measured by the automatic weather station (AWS), then the AWS.',
     ]);
-    const notes = storedDocumentText(
-      readRegressionDocument('footnotes-in-structures'),
-      documentSchema,
-    );
+    const notes = getStoredText(readRegressionDocument('footnotes-in-structures'), documentSchema);
     expect(notes.split('\n').slice(-4)).toEqual([
       'An empty note after this text.',
       'Note in a list.',
@@ -118,7 +113,7 @@ describe('storedDocumentText', () => {
         },
       ],
     };
-    expect(storedDocumentText(file, documentSchema)).toBe('North\ngate');
+    expect(getStoredText(file, documentSchema)).toBe('North\ngate');
   });
 
   it('DOCE-FORMAT-9.2 leaves out a deleted table and keeps a note only where it is still cited', () => {
@@ -167,7 +162,7 @@ describe('storedDocumentText', () => {
         },
       ],
     };
-    expect(storedDocumentText(file, documentSchema)).toBe('Body\nShared note');
+    expect(getStoredText(file, documentSchema)).toBe('Body\nShared note');
   });
 
   it('DOCE-FORMAT-9.2 keeps one note body while any of its two markers survive acceptance', () => {
@@ -199,14 +194,14 @@ describe('storedDocumentText', () => {
   });
 
   it('DOCE-FORMAT-9.2 reads the captions objects show and the code linked code holds', () => {
-    expect(storedDocumentText(readRegressionDocument('figures'), documentSchema)).toContain(
+    expect(getStoredText(readRegressionDocument('figures'), documentSchema)).toContain(
       'Plot plan of the north beds\nWater flow',
     );
     expect(
-      storedDocumentText(readRegressionDocument('linked-code'), documentSchema).split('\n'),
+      getStoredText(readRegressionDocument('linked-code'), documentSchema).split('\n'),
     ).toContain('line 3: reading = sensor.read(2)');
     expect(
-      storedDocumentText(readRegressionDocument('table-simple'), documentSchema).split('\n')[1],
+      getStoredText(readRegressionDocument('table-simple'), documentSchema).split('\n')[1],
     ).toBe('Weekly rainfall');
     const hidden: DocumentFile = {
       formatVersion: 1,
@@ -226,6 +221,6 @@ describe('storedDocumentText', () => {
         },
       ],
     };
-    expect(storedDocumentText(hidden, documentSchema)).toBe('const shown = 1;');
+    expect(getStoredText(hidden, documentSchema)).toBe('const shown = 1;');
   });
 });

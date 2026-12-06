@@ -7,11 +7,15 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../../utils/value-guards.js';
 import type { TemplateFile, TemplateSection } from '../format/template-format.js';
-import { headingNumberText, objectNumberText } from '../numbering/numbering-text.js';
+import { formatHeadingNumber, formatObjectNumber } from '../numbering/numbering-text.js';
 import { isDeletedCopy } from '../pagination/deleted-copies.js';
 import { splitPartOf } from '../pagination/split-part.js';
 import { trackTableHeaderCopies } from '../pagination/table-header-copies.js';
-import { documentSections, type RegionKind, sectionRegions } from '../schema/document-structure.js';
+import {
+  listDocumentSections,
+  listSectionRegions,
+  type RegionKind,
+} from '../schema/document-structure.js';
 import {
   NUMBERED_OBJECT_KINDS,
   type NumberedObjectKind,
@@ -21,7 +25,7 @@ import {
   resolveObjectNumberings,
 } from '../templates/template-numbering.js';
 import { templateScopeStyles } from '../templates/template-properties.js';
-import { sectionRestartsNumbering } from '../templates/template-scopes.js';
+import { hasNumberingRestart } from '../templates/template-scopes.js';
 import { findTemplateSection } from '../templates/template-sections.js';
 import { arrangeEntries } from './catalog-entries.js';
 import { type CatalogFootnotes, catalogFootnotes } from './catalog-footnotes.js';
@@ -116,7 +120,7 @@ function countHeading(node: ProseMirrorNode, counting: Counting): string {
   }
   const numbering = counting.scope.headings[level - 1];
   return numbering
-    ? headingNumberText(numbering.config, counting.headings.slice(0, level), numbering)
+    ? formatHeadingNumber(numbering.config, counting.headings.slice(0, level), numbering)
     : '';
 }
 
@@ -129,7 +133,7 @@ function countObject(node: ProseMirrorNode, counting: Counting): string | null {
   counting.objects[kind] += 1;
   const numbering = counting.scope.objects[kind];
   if (!numbering.config.levels.length) return '';
-  return objectNumberText(
+  return formatObjectNumber(
     numbering.config,
     { count: counting.objects[kind], headingCounters: counting.headings },
     {
@@ -221,7 +225,7 @@ const listsInline = (doc: ProseMirrorNode, kinds: Readonly<Record<string, Conten
 /**
  * Each kind of list's entries in a document under a resolved template, numbered as its stylesheet
  * numbers them: each section by its own scope, restarting where the section does. Each entry's
- * page counts a section as one page: the layout knows where its pages break (`pageMap`).
+ * page counts a section as one page: the layout knows where its pages break (`getPageMap`).
  */
 export function catalogDocument(
   doc: ProseMirrorNode,
@@ -264,7 +268,7 @@ export interface NumberingCounters {
  * The counters in effect just before a position under a resolved template, as the stylesheet
  * counts them, so content put there numbers on from them.
  */
-export function numberingCountersAt(
+export function getNumberingCountersAt(
   doc: ProseMirrorNode,
   template: TemplateFile,
   pos: number,
@@ -302,7 +306,7 @@ const OBJECT_COUNTERS: readonly (readonly [NumberedObjectKind, string])[] = [
  * The counters as a `counter-reset` or `counter-set` value naming each heading level's and
  * numbered object kind's counter, so what is drawn on its own numbers on from them.
  */
-export function numberingCounterValues({ headings, objects }: NumberingCounters): string {
+export function formatNumberingCounters({ headings, objects }: NumberingCounters): string {
   const levels = headings.map((count, index) => `h${String(index + 1)} ${String(count)}`);
   const kinds = OBJECT_COUNTERS.map(([kind, counter]) => `${counter} ${String(objects[kind])}`);
   return [...levels, ...kinds, 'ordered-list 0'].join(' ');
@@ -311,15 +315,15 @@ export function numberingCounterValues({ headings, objects }: NumberingCounters)
 // Counts the document's sections, each by its own scope, restarting where the section does, up to
 // where counting ends.
 function countSections(template: TemplateFile, counting: Counting) {
-  for (const section of documentSections(counting.doc)) {
+  for (const section of listDocumentSections(counting.doc)) {
     if (section.pos >= counting.end) return;
     const scope = findTemplateSection(template, section.name);
     counting.scope = scopeOf(template, scope);
-    if (sectionRestartsNumbering(scope)) {
+    if (hasNumberingRestart(scope)) {
       counting.headings = [0, 0, 0, 0, 0, 0];
       counting.objects = zeroObjects();
     }
-    for (const content of sectionRegions(section, CONTENT)) {
+    for (const content of listSectionRegions(section, CONTENT)) {
       counting.page += 1;
       countBlocks(content.node, content.pos + 1, counting);
     }

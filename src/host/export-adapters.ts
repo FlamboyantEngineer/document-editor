@@ -44,7 +44,7 @@ export interface ExportsAdapter {
   /** The entries, in the order the menu lists them. */
   readonly entries: readonly DocumentExport[];
   /**
-   * Prints the document, such as `browserPrint` does, run by File > Print and the `print` key
+   * Prints the document, such as `createBrowserPrintExport` does, run by File > Print and the `print` key
    * (Mod-P) in the editor; without it the editor leaves that key to the browser.
    */
   readonly print?: DocumentExport | undefined;

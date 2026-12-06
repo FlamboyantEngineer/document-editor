@@ -4,7 +4,7 @@ import { documentSchema } from '../../../test/document-markup.js';
 import { readDocumentFile } from '../format/document-format-convert.js';
 import type { TemplateFile } from '../format/template-format.js';
 import { withEditableSections, withTemplatePart } from './template-parts.js';
-import { templatePartSections, templatePreviewDocument } from './template-preview.js';
+import { createTemplatePreview, listTemplatePartSections } from './template-preview.js';
 
 const TEMPLATE: TemplateFile = {
   formatVersion: 1,
@@ -35,7 +35,7 @@ const types = (doc: ProseMirrorNode) => {
 
 describe('template preview', () => {
   it('DOCE-TEMPLATES-8.2 shows every style a template sets, then each of its sections', () => {
-    const file = templatePreviewDocument(TEMPLATE);
+    const file = createTemplatePreview(TEMPLATE);
     expect(file.sections.map((section) => section.name)).toEqual([null, 'appendix', 'approvals']);
     const doc = readDocumentFile(file, documentSchema).doc;
     expect([...types(doc)]).toEqual(
@@ -72,7 +72,7 @@ describe('template preview', () => {
   });
 
   it('DOCE-TEMPLATES-8.8 shows nested lists, a figure, two footnotes and objects long enough to continue', () => {
-    const doc = readDocumentFile(templatePreviewDocument(TEMPLATE), documentSchema).doc;
+    const doc = readDocumentFile(createTemplatePreview(TEMPLATE), documentSchema).doc;
     let notes = 0;
     let rows = 0;
     let figures = 0;
@@ -93,7 +93,7 @@ describe('template preview', () => {
   });
 
   it('DOCE-TEMPLATES-8.6 DOCE-TEMPLATE-EDITOR-3.16 shows one section alone, then the sample in it', () => {
-    const file = templatePreviewDocument(TEMPLATE, undefined, { parts: true, scope: 'approvals' });
+    const file = createTemplatePreview(TEMPLATE, undefined, { parts: true, scope: 'approvals' });
     expect(file.sections.map((section) => section.name)).toEqual([
       'approvals',
       'approvals',
@@ -101,11 +101,14 @@ describe('template preview', () => {
     ]);
     const doc = readDocumentFile(file, documentSchema).doc;
     // The third section of the name holds the sample, which is no part.
-    expect(templatePartSections(doc).map(({ part }) => part)).toEqual(['content', 'placeholder']);
+    expect(listTemplatePartSections(doc).map(({ part }) => part)).toEqual([
+      'content',
+      'placeholder',
+    ]);
     expect(doc.lastChild?.textContent).toContain('Specification');
     // A section the template lacks, or the document's tab, shows the sample and every section.
     for (const scope of ['missing', null]) {
-      const all = templatePreviewDocument(TEMPLATE, undefined, { parts: true, scope });
+      const all = createTemplatePreview(TEMPLATE, undefined, { parts: true, scope });
       expect(all.sections.map((section) => section.name)[0]).toBeNull();
       expect(all.sections).toHaveLength(5);
     }
@@ -119,7 +122,7 @@ describe('template preview', () => {
         { name: 'summary', placeholder: [paragraph('Summarise.')] },
       ],
     };
-    const file = templatePreviewDocument(template, undefined, { parts: true });
+    const file = createTemplatePreview(template, undefined, { parts: true });
     expect(file.sections.map((section) => section.name)).toEqual([
       null,
       'appendix',
@@ -130,7 +133,7 @@ describe('template preview', () => {
       'summary',
     ]);
     const doc = readDocumentFile(file, documentSchema).doc;
-    const parts = templatePartSections(doc);
+    const parts = listTemplatePartSections(doc);
     expect(
       parts.map(({ section, part, content }) => [section.name, part, content.node.textContent]),
     ).toEqual([

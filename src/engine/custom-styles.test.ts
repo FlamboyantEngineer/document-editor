@@ -6,9 +6,9 @@ import { expectPresent } from '../../test/narrowing.js';
 import { BASE_TEMPLATE, readDocumentFile, type TemplateFile } from '../model/index.js';
 import {
   createCustomStyles,
-  customStyleAt,
-  customStyleNames,
   customStylesKey,
+  findCustomStyleAt,
+  listCustomStyleNames,
   setCustomStyle,
 } from './custom-styles.js';
 
@@ -52,9 +52,9 @@ function run(state: EditorState, command: Command): EditorState {
 
 describe('custom styles', () => {
   it('DOCE-TEMPLATES-7.1 applies a custom style to a block and gives it the style values', () => {
-    expect(customStyleNames(TEMPLATE)).toEqual(['note']);
+    expect(listCustomStyleNames(TEMPLATE)).toEqual(['note']);
     let state = run(stateAt('Aside'), setCustomStyle('note'));
-    expect(customStyleAt(state)).toBe('note');
+    expect(findCustomStyleAt(state)).toBe('note');
     const decorations = customStylesKey.getState(state)?.find() ?? [];
     expect(decorations).toHaveLength(1);
     const attrs = decorationAttrs(expectPresent(decorations[0]));
@@ -63,7 +63,7 @@ describe('custom styles', () => {
     expect(attrs.style).toContain('--doc-custom-font-style: italic');
     expect(setCustomStyle('note')(state)).toBe(false);
     state = run(state, setCustomStyle(null));
-    expect(customStyleAt(state)).toBeNull();
+    expect(findCustomStyleAt(state)).toBeNull();
     expect(customStylesKey.getState(state)?.find()).toHaveLength(0);
   });
 });

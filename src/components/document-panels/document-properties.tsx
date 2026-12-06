@@ -11,15 +11,15 @@ import {
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { type ReactNode, useRef, useState } from 'react';
-import { customStyleAt, documentWords } from '../../engine/index.js';
+import { countDocumentWords, findCustomStyleAt } from '../../engine/index.js';
 import {
-  documentSections,
+  findSectionAt,
   findTemplateSection,
   isStructureNode,
-  sectionAt,
+  listDocumentSections,
   type TemplateFile,
 } from '../../model/index.js';
-import { pageMap } from '../../pagination/index.js';
+import { getPageMap } from '../../pagination/index.js';
 import { sameFields } from '../../utils/same-fields.js';
 import { isString } from '../../utils/value-guards.js';
 import {
@@ -84,7 +84,7 @@ function caretNodes(state: EditorState) {
     const node = $head.node(depth);
     if (!isStructureNode(node) && node.isBlock && node.attrs.dataId !== undefined) block = node;
   }
-  return { section: sectionAt($head)?.node ?? null, block };
+  return { section: findSectionAt($head)?.node ?? null, block };
 }
 
 // What a host adds to a built-in section: its rows and the buttons after its title.
@@ -96,15 +96,15 @@ const text = <V,>(value: V, none: string) =>
 
 // The pages a state is laid out on, as the status bar counts them; 1 in the web layout.
 const pagesOf = (state: EditorState, view: EditorContext['view']) =>
-  Math.max(pageMap(state, view).pages().length, 1);
+  Math.max(getPageMap(state, view).pages().length, 1);
 
 // What the document's rows show: its sections, and the pages and words the status bar counts, not
 // the page the caret is on. The pages a projection shows the state on change as it lays them out,
 // the state unchanged.
 const selectDocument = ({ state, view }: EditorContext) => ({
-  sections: documentSections(state.doc).length,
+  sections: listDocumentSections(state.doc).length,
   pages: pagesOf(state, view),
-  words: documentWords(state).words,
+  words: countDocumentWords(state).words,
 });
 
 const selectView = ({ view }: EditorContext) => view;
@@ -182,7 +182,7 @@ function SectionRows(described: Described) {
 
 // A block's style: its custom style, its heading level or its type.
 function styleOf(context: EditorContext, block: ProseMirrorNode | null): string | null {
-  const custom = customStyleAt(context.state);
+  const custom = findCustomStyleAt(context.state);
   if (custom) return custom;
   if (!block) return null;
   if (block.type.name === 'heading') return context.labels.heading(Number(block.attrs.level));

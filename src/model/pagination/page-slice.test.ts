@@ -2,7 +2,7 @@ import { DOMParser, DOMSerializer, type Node, type Slice } from 'prosemirror-mod
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { type Fields, isString } from '../../utils/value-guards.js';
-import { contentSlice } from '../index.js';
+import { joinSliceContent } from '../index.js';
 import { copiedSectionSlice } from './page-slice.js';
 
 type Attrs = Fields;
@@ -68,7 +68,7 @@ describe('a slice of pages', () => {
     );
     const from = positionOf(document, 'two');
     const to = positionOf(document, 'three') - 1;
-    const slice = contentSlice(document.slice(from, to));
+    const slice = joinSliceContent(document.slice(from, to));
     expect(typesIn(slice)).toEqual(['paragraph', 'text']);
     expect(slice.content.textBetween(0, slice.content.size, '|')).toBe('two|Gamma');
     expect([slice.openStart, slice.openEnd]).toEqual([1, 1]);
@@ -81,7 +81,7 @@ describe('a slice of pages', () => {
       page([paragraph('Alpha'), split(0, 'One two ')]),
       page([split(1, 'three four'), paragraph('Omega')]),
     );
-    const slice = contentSlice(document.slice(0, document.content.size));
+    const slice = joinSliceContent(document.slice(0, document.content.size));
     expect(slice.content.childCount).toBe(3);
     expect(slice.content.textBetween(0, slice.content.size, '|')).toBe(
       'Alpha|One two three four|Omega',
@@ -95,7 +95,7 @@ describe('a slice of pages', () => {
     const html = document.createElement('div');
     html.append(DOMSerializer.fromSchema(documentSchema).serializeFragment(pages.content));
     const pasted = DOMParser.fromSchema(documentSchema).parseSlice(html);
-    const slice = contentSlice(pasted);
+    const slice = joinSliceContent(pasted);
     expect(slice.content.textBetween(0, slice.content.size)).toBe('TotalsNameOneTwo');
   });
 
@@ -122,8 +122,8 @@ describe('a slice of pages', () => {
   it('DOCE-PAGINATION-7.11 leaves a slice of one page a section as it is', () => {
     const document = paged(page([paragraph('Alpha one'), paragraph('Beta two')]));
     const slice = document.slice(positionOf(document, 'one'), positionOf(document, 'two'), true);
-    expect(contentSlice(slice)).toBe(slice);
+    expect(joinSliceContent(slice)).toBe(slice);
     const blocks = document.slice(positionOf(document, 'one'), positionOf(document, 'two'), false);
-    expect(contentSlice(blocks)).toBe(blocks);
+    expect(joinSliceContent(blocks)).toBe(blocks);
   });
 });

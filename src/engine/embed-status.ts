@@ -27,9 +27,9 @@ import { keepEmbeddedPresentation } from './embed-presentation.js';
 import { touchesEmbedSources } from './embed-sources.js';
 import {
   type EmbedAt,
-  embedAt,
-  embeddedText,
   embedsKey,
+  findEmbedAt,
+  getEmbeddedText,
   isAnyEmbed,
   listEmbeds,
   unwrapPastedEmbeds,
@@ -50,7 +50,7 @@ export type EmbedStatus = 'current' | 'update' | 'unavailable' | 'no-access';
 type Resolved = EmbedSnapshot | null | 'no-access';
 
 /** The key the status keeps an embed's content by: its kind and source. */
-export const embedSourceKey = (embed: EmbedSource) =>
+export const getEmbedSourceKey = (embed: EmbedSource) =>
   `${embed.kind.replaceAll('%', '%25').replaceAll('\n', '%0A')}\n${embed.source}`;
 
 const sourceOf = (node: ProseMirrorNode): EmbedSource => ({
@@ -58,7 +58,7 @@ const sourceOf = (node: ProseMirrorNode): EmbedSource => ({
   source: String(node.attrs.source),
 });
 
-/** Each embedded content as the host resolved it, by `embedSourceKey`, and the marks it gives. */
+/** Each embedded content as the host resolved it, by `getEmbedSourceKey`, and the marks it gives. */
 type StatusState = HostStatusState<Resolved>;
 
 const statusKey = new PluginKey<StatusState>('embed-status');
@@ -70,23 +70,23 @@ function statusOf(node: ProseMirrorNode, now: Resolved): EmbedStatus {
 }
 
 /** An embed's status, or null before the host resolved its content. */
-export function embedStatus(state: EditorState, node: ProseMirrorNode): EmbedStatus | null {
+export function getEmbedStatus(state: EditorState, node: ProseMirrorNode): EmbedStatus | null {
   const resolved = statusKey.getState(state)?.resolved;
-  const key = embedSourceKey(sourceOf(node));
+  const key = getEmbedSourceKey(sourceOf(node));
   if (!resolved?.has(key)) return null;
   return statusOf(node, resolved.get(key) ?? null);
 }
 
 /** The status of the embed selected or holding the selection, or null. */
-export function embedStatusAt(state: EditorState): EmbedStatus | null {
-  const found = embedAt(state);
-  return found ? embedStatus(state, found.node) : null;
+export function findEmbedStatusAt(state: EditorState): EmbedStatus | null {
+  const found = findEmbedAt(state);
+  return found ? getEmbedStatus(state, found.node) : null;
 }
 
 function decorate(doc: ProseMirrorNode, resolved: ReadonlyMap<string, Resolved>) {
   const decorations: Decoration[] = [];
   for (const { pos, node } of listEmbeds(doc)) {
-    const key = embedSourceKey(sourceOf(node));
+    const key = getEmbedSourceKey(sourceOf(node));
     if (!resolved.has(key)) continue;
     const status = statusOf(node, resolved.get(key) ?? null);
     if (status === 'current') continue;
@@ -111,7 +111,7 @@ export interface EmbedUpdateOptions {
 
 // The change an update makes to an inline embed: its text and state.
 function updateInline(node: ProseMirrorNode, attrs: Attrs, read: Fragment): Attrs | null {
-  const next: Attrs = { ...attrs, text: embeddedText(read) };
+  const next: Attrs = { ...attrs, text: getEmbeddedText(read) };
   const keys = ['snapshot', 'label', 'pinned', 'text'] as const;
   return keys.every((key) => node.attrs[key] === next[key]) ? null : next;
 }
@@ -209,7 +209,7 @@ export async function updateEmbed(
   { pos, pinned }: { pos?: number | undefined } & EmbedUpdateOptions = {},
 ): Promise<boolean> {
   const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
-  const found: EmbedAt | null = pos === undefined ? embedAt(view.state) : node && { pos, node };
+  const found: EmbedAt | null = pos === undefined ? findEmbedAt(view.state) : node && { pos, node };
   if (!found || !isAnyEmbed(found.node) || !view.editable) return false;
   const result = await hostResult(() => source.load(sourceOf(found.node)));
   if (!result.ok || view.isDestroyed || !view.editable) return false;
@@ -241,7 +241,7 @@ export function createEmbedStatus({
       const wanted = new Map<string, EmbedSource>();
       for (const { node } of listEmbeds(doc)) {
         const embed = sourceOf(node);
-        const key = embedSourceKey(embed);
+        const key = getEmbedSourceKey(embed);
         if (kinds.has(embed.kind) && !resolved.has(key)) wanted.set(key, embed);
       }
       return wanted;

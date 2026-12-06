@@ -14,10 +14,10 @@ import { type ComponentType, type RefObject, useEffect, useMemo, useRef, useStat
 import { contentsKey } from '../../engine/contents.js';
 import {
   documentSectionsKey,
+  getUnpagedNumbering,
   refreshVersionChanges,
   type RegionChange,
   renumberFootnotes,
-  unpagedNumbering,
   type VersionChangeDisplay,
 } from '../../engine/index.js';
 import type { CompareSuggestions } from '../../engine/version-blocks.js';
@@ -171,7 +171,7 @@ export interface DocumentComparison {
 // the history.
 const restyleSections = (template: TemplateFile) => (state: EditorState) =>
   state.apply(
-    renumberFootnotes(state.tr, unpagedNumbering(template))
+    renumberFootnotes(state.tr, getUnpagedNumbering(template))
       .setMeta(documentSectionsKey, true)
       .setMeta(contentsKey, true)
       .setMeta('addToHistory', false),

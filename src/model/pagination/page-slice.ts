@@ -42,7 +42,7 @@ function depthToBlocks(fragment: Fragment, side: 'firstChild' | 'lastChild'): nu
  * A slice that crosses pages as a slice of the blocks their content holds, the parts of a split
  * block joined, open as far into its first and last block as it was; any other slice as it is.
  */
-export function contentSlice(slice: Slice, rules: FragmentRules = FRAGMENT_RULES): Slice {
+export function joinSliceContent(slice: Slice, rules: FragmentRules = FRAGMENT_RULES): Slice {
   if (!crossesPages(slice.content)) return slice;
   const open = (side: 'firstChild' | 'lastChild', depth: number) => {
     const above = depthToBlocks(slice.content, side);

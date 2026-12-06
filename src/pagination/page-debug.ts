@@ -5,8 +5,8 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { type Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
-import { viewOnlyNode } from '../utils/view-only-decorations.js';
-import { pageMetrics } from './layout-marks.js';
+import { createViewOnlyNode } from '../utils/view-only-decorations.js';
+import { getPageMetrics } from './layout-marks.js';
 import type { PageMetric } from './page-metric.js';
 
 /** What the layout debugging shows. */
@@ -41,11 +41,12 @@ export interface PageDebugOptions {
 export const pageDebugKey = new PluginKey('page-debug');
 
 /** A length as the layout debugging writes it: CSS pixels with three decimals. */
-export function debugLength(value: number): string {
+export function formatDebugLength(value: number): string {
   return value.toFixed(3);
 }
 
-const size = (width: number, height: number) => `${debugLength(width)} × ${debugLength(height)}`;
+const size = (width: number, height: number) =>
+  `${formatDebugLength(width)} × ${formatDebugLength(height)}`;
 
 // The decorations drawn for a document, by what they show and the layout they show: a layout
 // again that keeps the same pages, as after an atom's final size, records new metrics for them.
@@ -65,13 +66,13 @@ interface PagePlace {
 // A page's own attributes: its sheet, its regions' room, what its blocks take and what is left.
 function pageAttributes(metric: PageMetric, sheet: PageDebugSheet | null, ratio: number) {
   const attributes: DecorationAttrs = {
-    'data-debug-used': debugLength(metric.used),
-    'data-debug-stacked': debugLength(metric.stacked),
-    'data-debug-free': debugLength(metric.available - metric.used),
-    'data-debug-header': debugLength(metric.header),
-    'data-debug-footer': debugLength(metric.footer),
-    'data-debug-footnotes': debugLength(metric.footnotes),
-    'data-debug-dpr': debugLength(ratio),
+    'data-debug-used': formatDebugLength(metric.used),
+    'data-debug-stacked': formatDebugLength(metric.stacked),
+    'data-debug-free': formatDebugLength(metric.available - metric.used),
+    'data-debug-header': formatDebugLength(metric.header),
+    'data-debug-footer': formatDebugLength(metric.footer),
+    'data-debug-footnotes': formatDebugLength(metric.footnotes),
+    'data-debug-dpr': formatDebugLength(ratio),
   };
   if (sheet) {
     const { width, height, margins } = sheet;
@@ -94,11 +95,11 @@ function decorateBlocks(content: ProseMirrorNode, start: number, metric: PageMet
     const from = start + offset;
     const attributes: DecorationAttrs = {
       'data-debug-type': block.type.name,
-      'data-debug-height': debugLength(height),
-      'data-debug-top': debugLength(top),
+      'data-debug-height': formatDebugLength(height),
+      'data-debug-top': formatDebugLength(top),
     };
     if (top + height > metric.available + 0.5) attributes['data-debug-overflow'] = 'true';
-    decorations.push(viewOnlyNode({ from, to: from + block.nodeSize }, attributes));
+    decorations.push(createViewOnlyNode({ from, to: from + block.nodeSize }, attributes));
   });
   return decorations;
 }
@@ -110,7 +111,7 @@ function decorateRegions({ node, pos }: PagePlace, metric: PageMetric): Decorati
     const from = pos + 1 + offset;
     const name = region.type.name;
     decorations.push(
-      viewOnlyNode({ from, to: from + region.nodeSize }, { 'data-debug-type': name }),
+      createViewOnlyNode({ from, to: from + region.nodeSize }, { 'data-debug-type': name }),
     );
     if (name === 'page_content') decorations.push(...decorateBlocks(region, from + 1, metric));
   });
@@ -126,7 +127,7 @@ function decoratePage(
   const { node, pos } = place;
   if (parts.pages) {
     const attributes = pageAttributes(metric, place.sheet, ratio);
-    decorations.push(viewOnlyNode({ from: pos, to: pos + node.nodeSize }, attributes));
+    decorations.push(createViewOnlyNode({ from: pos, to: pos + node.nodeSize }, attributes));
   }
   if (parts.blocks) decorations.push(...decorateRegions(place, metric));
   return decorations;
@@ -138,7 +139,7 @@ function decorate(
   { sheetOf, ratio }: { sheetOf: PageDebugOptions['sheet']; ratio: number },
 ) {
   const key = `${String(Boolean(parts.pages))} ${String(Boolean(parts.blocks))} ${String(ratio)}`;
-  const metrics = pageMetrics(state);
+  const metrics = getPageMetrics(state);
   if (!metrics) return DecorationSet.empty;
   const cached = drawn.get(state.doc)?.get(key);
   if (cached?.metrics === metrics) return cached.set;

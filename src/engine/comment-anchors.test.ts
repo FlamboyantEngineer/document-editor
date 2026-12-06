@@ -6,7 +6,11 @@ import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { activeCommentThread, commentAnchors, createCommentAnchors } from './comment-anchors.js';
+import {
+  createCommentAnchors,
+  getActiveCommentThread,
+  getCommentAnchors,
+} from './comment-anchors.js';
 import { anchorCommentRanges, listCommentAnchors, setCommentState } from './comments.js';
 
 const paragraph = (value: string): StoredNode => ({
@@ -97,7 +101,7 @@ describe('comment anchor index', () => {
       ]);
       for (let step = 0; step < 60; step += 1) {
         state = state.apply(randomChange(state, next));
-        expect(commentAnchors(state), `seed ${seed}, step ${step}`).toEqual(
+        expect(getCommentAnchors(state), `seed ${seed}, step ${step}`).toEqual(
           listCommentAnchors(state.doc),
         );
       }
@@ -111,7 +115,7 @@ describe('comment anchor index', () => {
       return [at, at + 4, `t${index}`] as const;
     });
     const state = anchored(doc, anchors);
-    expect(commentAnchors(state)).toHaveLength(500);
+    expect(getCommentAnchors(state)).toHaveLength(500);
     const at = positionOf(state.doc, 'Line 150 ') + 2;
     const descendants = vi.spyOn(Node.prototype, 'descendants');
     const forEach = vi.spyOn(Node.prototype, 'forEach');
@@ -119,7 +123,7 @@ describe('comment anchor index', () => {
     for (let key = 0; key < 50; key += 1) typed = typed.apply(typed.tr.insertText('k', at + key));
     const walks = [descendants, forEach].flatMap((spy) => spy.mock.contexts);
     expect(walks.filter(walked)).toEqual([]);
-    expect(commentAnchors(typed)).toEqual(listCommentAnchors(typed.doc));
+    expect(getCommentAnchors(typed)).toEqual(listCommentAnchors(typed.doc));
   });
 
   it('DOCE-COMMENTS-1.8 reads the anchors from the document without the index', () => {
@@ -131,8 +135,8 @@ describe('comment anchor index', () => {
       ranges: [{ from: positionOf(doc, 'Alpha'), to: positionOf(doc, ' blue') }],
     });
     const next = state.apply(tr);
-    expect(commentAnchors(next)).toEqual(listCommentAnchors(next.doc));
-    expect(commentAnchors(next)).toHaveLength(1);
+    expect(getCommentAnchors(next)).toEqual(listCommentAnchors(next.doc));
+    expect(getCommentAnchors(next)).toHaveLength(1);
   });
 
   it('DOCE-COMMENTS-1.9 draws the innermost anchor holding the caret as active', () => {
@@ -143,9 +147,9 @@ describe('comment anchor index', () => {
     ]);
     const caret = (pos: number) =>
       state.apply(state.tr.setSelection(TextSelection.create(state.doc, pos)));
-    expect(activeCommentThread(caret(positionOf(doc, 'two') + 1))).toBe('inner');
-    expect(activeCommentThread(caret(positionOf(doc, 'three') + 1))).toBe('outer');
-    expect(activeCommentThread(caret(positionOf(doc, 'four') + 1))).toBeNull();
+    expect(getActiveCommentThread(caret(positionOf(doc, 'two') + 1))).toBe('inner');
+    expect(getActiveCommentThread(caret(positionOf(doc, 'three') + 1))).toBe('outer');
+    expect(getActiveCommentThread(caret(positionOf(doc, 'four') + 1))).toBeNull();
     const plugin = expectPresent(state.plugins[0]);
     const decorations = (at: number) => {
       const set = plugin.props.decorations?.call(plugin, caret(at));
