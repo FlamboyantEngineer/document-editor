@@ -118,7 +118,8 @@ export function readEntrySurface(root, entries = packageEntries(root)) {
     entries.map(({ entry }, index) => {
       const exported = checker.getExportsOfModule(files[index]);
       const names = new Map(exported.map((symbol) => [resolve(symbol), symbol.name]));
-      const surface = /** @type {Record<string, { type: boolean; shows: string[] }>} */ ({});
+      const surface =
+        /** @type {Record<string, { type: boolean; shows: string[]; pluginKey: boolean }>} */ ({});
       for (const symbol of exported) {
         const target = resolve(symbol);
         /** @type {Set<string>} */

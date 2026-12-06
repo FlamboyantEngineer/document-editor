@@ -276,7 +276,7 @@ interface LastShortcut {
 }
 
 /** The plugin that keeps the last typing shortcut for Backspace to take back. */
-export const typingRulesKey = new PluginKey<LastShortcut | null>('typing-rules');
+const typingRulesKey = new PluginKey<LastShortcut | null>('typing-rules');
 
 // The record of the shortcut a transaction made; null for any other transaction.
 function shortcutOf(tr: Transaction, rules: Plugin): LastShortcut | null {
