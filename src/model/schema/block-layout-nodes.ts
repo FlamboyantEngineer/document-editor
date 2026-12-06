@@ -10,8 +10,8 @@ import { DOCUMENT_NODE_ORDER } from './node-order.js';
 
 /** The node types of a layout section and its columns, and the group a layout belongs to. */
 export const LAYOUT_SECTION_NODE = 'layout_section';
-export const LAYOUT_COLUMN_NODE = 'layout_column';
-export const LAYOUT_NODE_GROUP = 'layout';
+const LAYOUT_COLUMN_NODE = 'layout_column';
+const LAYOUT_NODE_GROUP = 'layout';
 
 // A layout sits only at the top level, in its own group that the document and page content admit,
 // so layouts never nest or enter lists and tables.

@@ -13,7 +13,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { EditorProps } from 'prosemirror-view';
-import { TASK_BOX_CLASS } from '../model/index.js';
+import { TASK_BOX_CLASS } from '../model/schema/core-nodes.js';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
 import { isElement, nodeOf } from '../utils/is-element.js';
 import { isBoolean } from '../utils/value-guards.js';

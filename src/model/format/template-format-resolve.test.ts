@@ -3,16 +3,16 @@ import {
   BASE_TEMPLATE,
   extensionRecord,
   hasTemplateParentCycle,
-  hasTemplateParentCycleAsync,
   mergeTemplateFiles,
   missingTemplateSettings,
   resolveSectionRegion,
   resolveTemplateFile,
   resolveTemplateFileAsync,
   type TemplateFile,
-  templateScopeStyles,
   type TemplateStyles,
 } from '../index.js';
+import { templateScopeStyles } from '../templates/template-properties.js';
+import { hasTemplateParentCycleAsync } from './template-format-resolve.js';
 
 const template = (id: string, settings: Partial<TemplateFile> = {}): TemplateFile => ({
   formatVersion: 1,

@@ -143,7 +143,7 @@ function splitCodeNode(
 }
 
 /** Linked code's two fragments, split at a plan over its code. */
-export function splitLinkedCode(
+function splitLinkedCode(
   node: ProseMirrorNode,
   plan: TextSplitPlan,
 ): [ProseMirrorNode, ProseMirrorNode] {

@@ -8,7 +8,7 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirr
 import { ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { variablePieces } from '../layout-engine/variable-pieces.js';
-import { LAYOUT_VARIABLES, storedValue } from '../model/index.js';
+import { LAYOUT_VARIABLES, storedValue } from '../model/document-values.js';
 import { isNumber, isString } from '../utils/value-guards.js';
 import { decorationSpec } from './decoration-parts.js';
 import { createPageMap } from './page-map.js';

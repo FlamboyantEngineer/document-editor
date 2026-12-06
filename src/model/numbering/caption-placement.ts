@@ -4,7 +4,7 @@
 import type { TemplateStyles } from '../format/template-format.js';
 
 /** Above or below the captioned object. */
-export type CaptionPlacement = 'above' | 'below';
+type CaptionPlacement = 'above' | 'below';
 
 /** A stored placement, or the fallback for anything else. */
 export function resolveCaptionPlacement(

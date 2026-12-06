@@ -4,15 +4,8 @@
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import {
-  BASE_TEMPLATE,
-  canonicalLanguage,
-  documentDirection,
-  documentLanguage,
-  readDocumentFile,
-  storedValue,
-  storedValues,
-} from './index.js';
+import { canonicalLanguage, storedValue, storedValues } from './document-values.js';
+import { BASE_TEMPLATE, documentDirection, documentLanguage, readDocumentFile } from './index.js';
 
 const empty = () =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content: [] }] }, documentSchema)

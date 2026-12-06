@@ -236,7 +236,7 @@ Verification: `src/host/browser-print.test.ts`
 
 ### DOCE-HOST-2.1 - Capabilities, not roles
 
-The host shall describe the reader's permissions on a document as `EditorCapabilities`: whether they may `edit`, `suggest`, `comment`, `decide` on other readers' suggestions, `saveVersion` and open the document's `history`. The editor shall never interpret host role names.
+The host shall describe the reader's permissions on a document as `EditorCapabilities`: whether they may `edit`, `suggest`, `comment`, `decide` on other readers' suggestions, `saveVersion` and open the document's `history`. `FULL_CAPABILITIES` allows all of them and `READ_ONLY_CAPABILITIES` none, the reader's capabilities while they are not yet known. The editor shall never interpret host role names.
 
 Implementation: `src/host/capabilities.ts`
 Verification: `src/host/capabilities.test.ts`

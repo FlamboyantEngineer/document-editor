@@ -3,11 +3,8 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type { HostResult } from '../host/index.js';
-import {
-  ABBREVIATION_CACHE_REFRESH_META,
-  type GlossaryEntry,
-  readDocumentFile,
-} from '../model/index.js';
+import type { GlossaryEntry } from '../model/glossary.js';
+import { ABBREVIATION_CACHE_REFRESH_META, readDocumentFile } from '../model/index.js';
 import { createAbbreviationRefresh } from './abbreviation-refresh.js';
 import { abbreviationReadings, refreshAbbreviations } from './abbreviations.js';
 import { markSystemChange } from './transaction-kind.js';

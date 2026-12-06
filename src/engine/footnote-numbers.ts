@@ -12,12 +12,8 @@ import {
   type NodeView,
   type NodeViewConstructor,
 } from 'prosemirror-view';
-import {
-  documentSections,
-  type DomAttributes,
-  resolveFootnoteSettings,
-  type TemplateFile,
-} from '../model/index.js';
+import { documentSections, resolveFootnoteSettings, type TemplateFile } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { specValue, specValueIn } from './decoration-spec.js';
 import { idOf, markerRanks } from './footnote-model.js';

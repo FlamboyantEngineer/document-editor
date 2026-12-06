@@ -10,7 +10,7 @@ import {
 } from './dom-attributes.js';
 
 export type ObjectLayout = 'left' | 'center' | 'right' | 'fit-page-width';
-export const OBJECT_LAYOUT_OPTIONS: readonly { value: ObjectLayout; label: string }[] = [
+const OBJECT_LAYOUT_OPTIONS: readonly { value: ObjectLayout; label: string }[] = [
   { value: 'left', label: 'Left' },
   { value: 'center', label: 'Center' },
   { value: 'right', label: 'Right' },
@@ -34,7 +34,7 @@ interface ObjectLayoutStyle {
   marginRight?: string;
 }
 
-export function objectLayoutStyle(layout: ObjectLayout | null): ObjectLayoutStyle {
+function objectLayoutStyle(layout: ObjectLayout | null): ObjectLayoutStyle {
   if (!layout) return {};
   return {
     marginLeft: layout === 'center' || layout === 'right' ? 'auto' : '0',
@@ -93,7 +93,7 @@ interface TableLayoutStyle extends ObjectLayoutStyle {
   width?: string;
 }
 
-export function tableObjectLayoutStyle(node: ProseMirrorNode): TableLayoutStyle {
+function tableObjectLayoutStyle(node: ProseMirrorNode): TableLayoutStyle {
   const layout = objectLayoutOf(node);
   if (!layout) return {};
   // The aligned wrapper includes the outer border so the page's content clip retains it.

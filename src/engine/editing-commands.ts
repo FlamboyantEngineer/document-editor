@@ -7,15 +7,14 @@ import { wrapInList } from 'prosemirror-schema-list';
 import { type Command, Selection, TextSelection, type Transaction } from 'prosemirror-state';
 import {
   findTemplateSection,
-  MAX_PARAGRAPH_LEVEL,
-  paragraphLevelOf,
   regionAt,
   regionKind,
   resolveParagraphNumberingConfig,
   sectionAt,
   type TemplateFile,
-  templateScopeStyles,
 } from '../model/index.js';
+import { MAX_PARAGRAPH_LEVEL, paragraphLevelOf } from '../model/schema/element-attributes.js';
+import { templateScopeStyles } from '../model/templates/template-properties.js';
 import { isMissing, isString } from '../utils/value-guards.js';
 import { isBodyParent, topLevelBlockEnd } from './block-place.js';
 import { wrapBodyLists } from './body-list.js';

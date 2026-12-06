@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { GlossaryAdapter } from '../host/index.js';
-import type { GlossaryEntry } from '../model/index.js';
+import type { GlossaryEntry } from '../model/glossary.js';
 import { abbreviationAt } from './abbreviations.js';
 
 /** What is wrong with an abbreviation's glossary entry. */

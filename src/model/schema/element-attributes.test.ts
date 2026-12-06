@@ -5,13 +5,13 @@ import {
   DOCUMENT_FORMAT_VERSION,
   type DocumentFile,
   type IdentityAttribute,
-  normalizeParagraphLevel,
   readDocumentFile,
   writeDocumentFile,
 } from '../index.js';
 import {
   clearIdentityAttrs,
   identityAttributesOf,
+  normalizeParagraphLevel,
   pickIdentityAttrs,
 } from './element-attributes.js';
 

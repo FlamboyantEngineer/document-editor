@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatReference,
-  normalizeStructuredRevision,
   readReferenceBaseline,
   type ReferenceBaseline,
   referenceBaselineOf,
   referenceFormatError,
-  referenceFormatKeyForMark,
   referenceFormatKeys,
 } from './index.js';
+import { normalizeStructuredRevision, referenceFormatKeyForMark } from './reference-format.js';
 
 const TARGET = {
   id: 'f3',

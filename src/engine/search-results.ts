@@ -2,7 +2,8 @@
 // heading it is under, and whether the writer may replace it.
 
 import type { EditorState } from 'prosemirror-state';
-import { type DocumentValues, storedValues, type TemplateFile } from '../model/index.js';
+import { storedValues } from '../model/document-values.js';
+import type { DocumentValues, TemplateFile } from '../model/index.js';
 import { documentOutline } from './outline.js';
 import { isMatchReplaceable, type SearchScope, searchState } from './search.js';
 import { searchedText, searchRangeReader } from './search-text.js';

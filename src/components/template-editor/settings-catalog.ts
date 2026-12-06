@@ -2,13 +2,13 @@
 // page setup, language, paragraph numbering, header and footer, lists, the numbered objects, footnotes,
 // contents, references and change bars.
 
+import { canonicalLanguage } from '../../model/document-values.js';
 import {
-  canonicalLanguage,
-  EXTERNAL_DOCUMENT_REFERENCE_TYPE,
   PAGE_SIZE_DIMENSIONS,
   referenceFormatError,
   referenceFormatKeys,
 } from '../../model/index.js';
+import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../../model/reference-format.js';
 import { isString, type JsonValue } from '../../utils/value-guards.js';
 import { contentsSettings } from './contents-catalog.js';
 import { OBJECT_SECTIONS } from './object-settings.js';

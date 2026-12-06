@@ -21,8 +21,8 @@ import type {
   NodeViewConstructor,
 } from 'prosemirror-view';
 import type { LineTable } from '../layout-engine/line-table.js';
-import { signatureVectorOf } from '../model/index.js';
 import { firstRowColumnWidths } from '../model/schema/object-layout.js';
+import { signatureVectorOf } from '../model/signature-vector.js';
 import { COLUMNS_ATTR } from '../model/table-columns.js';
 import { isElement } from '../utils/is-element.js';
 import { isBoolean } from '../utils/value-guards.js';
