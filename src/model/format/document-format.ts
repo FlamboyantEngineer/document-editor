@@ -6,7 +6,8 @@
 // stored names below. An attribute at its default is left out.
 
 import type { AttributeSpec, Node as ProseMirrorNode } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import type { IdentityAttribute } from '../schema/element-attributes.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
 
@@ -16,13 +17,13 @@ export const DOCUMENT_FORMAT_VERSION = 1;
 /** A stored mark. */
 export interface StoredMark {
   type: string;
-  attrs?: Record<string, unknown>;
+  attrs?: Writable<Fields>;
 }
 
 /** A stored node. */
 export interface StoredNode {
   type: string;
-  attrs?: Record<string, unknown>;
+  attrs?: Writable<Fields>;
   content?: StoredNode[];
   /** A text node's text. */
   text?: string;

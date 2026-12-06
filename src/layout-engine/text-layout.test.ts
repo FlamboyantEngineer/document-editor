@@ -106,6 +106,22 @@ const layText = (text: string, width: number) => {
   return result.table;
 };
 
+// A text's metrics with its width scaled, as a wider font would measure it.
+const widened = (metrics: TextMetrics, scale: number): TextMetrics => ({
+  actualBoundingBoxAscent: metrics.actualBoundingBoxAscent,
+  actualBoundingBoxDescent: metrics.actualBoundingBoxDescent,
+  actualBoundingBoxLeft: metrics.actualBoundingBoxLeft,
+  actualBoundingBoxRight: metrics.actualBoundingBoxRight,
+  alphabeticBaseline: metrics.alphabeticBaseline,
+  emHeightAscent: metrics.emHeightAscent,
+  emHeightDescent: metrics.emHeightDescent,
+  fontBoundingBoxAscent: metrics.fontBoundingBoxAscent,
+  fontBoundingBoxDescent: metrics.fontBoundingBoxDescent,
+  hangingBaseline: metrics.hangingBaseline,
+  ideographicBaseline: metrics.ideographicBaseline,
+  width: scale * metrics.width,
+});
+
 describe('createTextLayout', () => {
   it('DOCE-PAGINATION-11.12 lays a paragraph out without the suggestions its markup hides', () => {
     const node = block(
@@ -174,7 +190,7 @@ describe('createTextLayout', () => {
       context.measureText = (text: string) => {
         measured += 1;
         const metrics = measure(text);
-        return context.lang === 'fr' ? { ...metrics, width: 2 * metrics.width } : metrics;
+        return context.lang === 'fr' ? widened(metrics, 2) : metrics;
       };
       return context;
     });

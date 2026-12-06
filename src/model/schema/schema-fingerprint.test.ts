@@ -1,4 +1,5 @@
 import {
+  type AttributeSpec,
   type Attrs,
   DOMSerializer,
   type MarkType,
@@ -18,6 +19,7 @@ import {
   isMissing,
   isNumber,
   isString,
+  type JsonValue,
 } from '../../utils/value-guards.js';
 import { createDocumentSchema, DOCUMENT_MARK_ORDER, DOCUMENT_NODE_ORDER } from '../index.js';
 
@@ -33,12 +35,7 @@ function parseRuleFingerprint(rule: ParseRule): Fields {
   );
 }
 
-interface AttrSpec {
-  default?: unknown;
-  validate?: string | ((value: unknown) => void);
-}
-
-type AttrSpecs = Readonly<Record<string, AttrSpec>> | undefined;
+type AttrSpecs = Readonly<Record<string, AttributeSpec>> | undefined;
 
 /** Each attribute's default (none when it is required) and the kinds of value it takes. */
 function attrFingerprints(specs: AttrSpecs) {
@@ -52,35 +49,45 @@ function attrFingerprints(specs: AttrSpecs) {
 }
 
 /** Whether a value is of a kind an attribute's `validate` string allows. */
-function isValid(attr: AttrSpec, value: unknown): boolean {
+function isValid<V>(attr: AttributeSpec, value: V): boolean {
   if (!isString(attr.validate)) return 'default' in attr || value !== undefined;
-  const kind = value === null ? 'null' : typeof value;
-  return attr.validate.split('|').includes(kind);
+  return attr.validate.split('|').includes(kindOf(value));
+}
+
+// A value's kind as a `validate` string names it.
+function kindOf<V>(value: V): string {
+  if (value === null) return 'null';
+  if (value === undefined) return 'undefined';
+  if (isString(value)) return 'string';
+  if (isNumber(value)) return 'number';
+  if (isBoolean(value)) return 'boolean';
+  return isFunction(value) ? 'function' : 'object';
 }
 
 /**
  * Samples for attributes whose kind a generic sample does not meet: a cell's alignments and a
  * figure's or an image's size are written only as values of their kind.
  */
-const SAMPLES: Fields = {
-  colwidth: [120],
-  textAlign: 'center',
-  verticalAlign: 'top',
-  width: 320,
-  height: 200,
-  templateImageWidth: 160,
-  templateImageHeight: 96,
-};
+const SAMPLES: ReadonlyMap<string, JsonValue> = new Map<string, JsonValue>([
+  ['colwidth', [120]],
+  ['textAlign', 'center'],
+  ['verticalAlign', 'top'],
+  ['width', 320],
+  ['height', 200],
+  ['templateImageWidth', 160],
+  ['templateImageHeight', 96],
+]);
 
 /** A value unlike an attribute's default, of a kind it takes, so its markup shows where it goes. */
-function sampleValue(name: string, attr: AttrSpec): unknown {
-  if (Object.hasOwn(SAMPLES, name)) return SAMPLES[name];
+function sampleValue(name: string, attr: AttributeSpec): JsonValue {
+  const sample = SAMPLES.get(name);
+  if (sample !== undefined) return sample;
   const kinds = isString(attr.validate) ? attr.validate.split('|') : [];
-  const fallback = attr.default;
+  const fallback: unknown = attr.default;
   if (isBoolean(fallback) || (isMissing(fallback) && kinds.includes('boolean'))) return !fallback;
   if (isNumber(fallback)) return fallback + 2;
   if (isMissing(fallback) && kinds.includes('number')) return 2;
-  if (Array.isArray(fallback)) return [...(fallback as unknown[]), 2];
+  if (Array.isArray(fallback) && fallback.every(isNumber)) return [...fallback, 2];
   return `sample-${name}`;
 }
 
@@ -141,10 +148,9 @@ function nodeFingerprint(type: NodeType, ordinal: number) {
     content: spec.content ?? null,
     marks: spec.marks ?? null,
     flags: Object.fromEntries(
-      NODE_FLAGS.filter((flag) => spec[flag] !== undefined).map((flag) => [
-        flag,
-        isFunction(spec[flag]) ? 'function' : spec[flag],
-      ]),
+      NODE_FLAGS.flatMap((flag) =>
+        spec[flag] === undefined ? [] : [[flag, isFunction(spec[flag]) ? 'function' : spec[flag]]],
+      ),
     ),
     attrs: attrFingerprints(spec.attrs),
     parseDOM: (spec.parseDOM ?? []).map(parseRuleFingerprint),

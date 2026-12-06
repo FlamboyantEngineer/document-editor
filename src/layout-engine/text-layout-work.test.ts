@@ -1,37 +1,34 @@
-import type * as Pretext from '@chenglou/pretext';
+import { clearCache } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { installFakeCanvas } from '../../test/canvas-fixtures.js';
+import { fakeTextWidth } from '../../test/canvas-fixtures.js';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
-import type * as TemplateProperties from '../model/templates/template-properties.js';
 import { lineMarks } from './line-marks.js';
 import { layoutLines } from './lines.js';
 import { createTextLayout } from './text-layout.js';
 
-const pretext = vi.hoisted(() => ({ prepared: 0, merged: 0 }));
+// The texts Pretext measured through the fake Canvas since the test began. A test clears Pretext's
+// own width cache (`clearCache`) to see what the engine measures again rather than keeps.
+const measured: string[] = [];
 
-vi.mock('../model/templates/template-properties.js', async (original) => {
-  const actual = await original<typeof TemplateProperties>();
-  return {
-    ...actual,
-    templateScopeStyles: (...args: Parameters<typeof actual.templateScopeStyles>) => {
-      pretext.merged += 1;
-      return actual.templateScopeStyles(...args);
-    },
-  };
-});
+// The fake Canvas of test/canvas-fixtures.ts, recording each text it measures.
+class CountingContext {
+  font = '10px sans-serif';
+  letterSpacing = '0px';
+  textRendering = 'auto';
+  fontKerning = 'auto';
+  measureText(text: string) {
+    measured.push(text);
+    return { width: fakeTextWidth(text, this.font) };
+  }
+}
 
-vi.mock('@chenglou/pretext', async (original) => {
-  const actual = await original<typeof Pretext>();
-  return {
-    ...actual,
-    prepare: (...args: Parameters<typeof actual.prepare>) => {
-      pretext.prepared += 1;
-      return actual.prepare(...args);
-    },
-  };
-});
+class CountingCanvas {
+  getContext() {
+    return new CountingContext();
+  }
+}
 
 function paragraph(text: string): ProseMirrorNode {
   const node = documentSchema.nodes.paragraph?.create(null, documentSchema.text(text));
@@ -40,9 +37,9 @@ function paragraph(text: string): ProseMirrorNode {
 }
 
 beforeEach(() => {
-  installFakeCanvas();
-  pretext.prepared = 0;
-  pretext.merged = 0;
+  vi.stubGlobal('OffscreenCanvas', CountingCanvas);
+  clearCache();
+  measured.length = 0;
 });
 
 describe('work the engine does again', () => {
@@ -51,11 +48,14 @@ describe('work the engine does again', () => {
     const number = { label: '1.', level: 1, levelStyle: { styleConfig: null } };
     const lay = (text: string) => engine.layoutText(paragraph(text), { width: 400, number });
     lay('aaaa');
-    const first = pretext.prepared;
-    expect(first).toBeGreaterThan(0);
-    // Another paragraph with the same number: its texts' widths are kept.
-    for (let index = 0; index < 10; index += 1) lay(`bbbb ${String(index)}`);
-    expect(pretext.prepared).toBe(first);
+    expect(measured).toContain('1.');
+    // Another paragraph with the same number: the engine keeps the number's measured text.
+    measured.length = 0;
+    for (let index = 0; index < 10; index += 1) {
+      clearCache();
+      lay(`bbbb ${String(index)}`);
+    }
+    expect(measured).not.toContain('1.');
   });
 
   it('DOCE-PAGINATION-9.5 measures repeated atom edge spaces and fallback labels once per font', () => {
@@ -66,18 +66,33 @@ describe('work the engine does again', () => {
       reserve: (glyph) => (glyph === '☃' ? 12 : null),
     });
     const first = engine.layoutText(node, { width: 400 });
-    const measurements = pretext.prepared;
-    expect(measurements).toBeGreaterThan(0);
-    for (let i = 0; i < 8; i += 1) expect(engine.layoutText(node, { width: 400 })).toEqual(first);
-    expect(pretext.prepared).toBe(measurements);
+    expect(measured).toContain('☃');
+    measured.length = 0;
+    for (let i = 0; i < 8; i += 1) {
+      clearCache();
+      expect(engine.layoutText(node, { width: 400 })).toEqual(first);
+    }
+    expect(measured).toEqual([]);
   });
 
   it('DOCE-PAGINATION-9.2 merges the styles of a scope once per template', () => {
+    // Each merge reads the template's styles.
+    let styleReads = 0;
     const template = { ...BASE_TEMPLATE };
+    Object.defineProperty(template, 'styles', {
+      enumerable: true,
+      get: () => {
+        styleReads += 1;
+        return BASE_TEMPLATE.styles;
+      },
+    });
     const engine = createTextLayout({ template });
+    engine.layoutText(paragraph('text'), { width: 400 });
+    const once = styleReads;
+    expect(once).toBeGreaterThan(0);
     for (let index = 0; index < 10; index += 1)
       engine.layoutText(paragraph(`text ${String(index)}`), { width: 400 });
-    expect(pretext.merged).toBe(1);
+    expect(styleReads).toBe(once);
   });
 
   it('DOCE-PAGINATION-9.5 locates wrapped line starts in a long variable by word offset', () => {

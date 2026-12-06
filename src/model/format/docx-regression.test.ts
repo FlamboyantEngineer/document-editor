@@ -156,9 +156,7 @@ describe.each(documents)('the regression document $name in Word', ({ file }) => 
         ...numbering.matchAll(
           /<w:num w:numId="\d+"><w:abstractNumId w:val="(\d+)"\/>(.*?)<\/w:num>/g,
         ),
-      ]
-        .filter(([, id]) => ids.has(id))
-        .map(([, , body]) => body ?? ''),
+      ].flatMap(([, id, body]) => (ids.has(id) ? [body ?? ''] : [])),
     ].join('');
     const shown = countMatches(levels, /<w:lvlText w:val="[^"]/);
     if (numbered) expect(shown).toBeGreaterThan(0);

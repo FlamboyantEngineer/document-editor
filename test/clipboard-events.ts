@@ -32,12 +32,36 @@ export function dataTransfer({ files = [], data = {} }: TransferContent = {}): D
   };
 }
 
-/** A cancelable clipboard event of `type` (`paste`, `copy`, `cut`) carrying `transfer`. */
-export const clipboardEvent = (type: string, transfer: DataTransfer | null = dataTransfer()) =>
-  Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clipboardData: transfer });
+// Events of their own that carry what a handler reads, `clipboardData` or `dataTransfer`, typed as
+// the browser's events the view's handlers take.
+class TestClipboardEvent extends Event {
+  constructor(
+    type: string,
+    readonly clipboardData: DataTransfer | null,
+  ) {
+    super(type, { bubbles: true, cancelable: true });
+  }
+}
 
-/** A cancelable drag event of `type` (`drop`, `dragover`), as a mouse event, carrying `transfer`. */
-export const dragEvent = (type: string, transfer: DataTransfer | null, init: MouseEventInit = {}) =>
-  Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }), {
-    dataTransfer: transfer,
-  });
+class TestDragEvent extends MouseEvent {
+  constructor(
+    type: string,
+    readonly dataTransfer: DataTransfer | null,
+    init: MouseEventInit,
+  ) {
+    super(type, { bubbles: true, cancelable: true, ...init });
+  }
+}
+
+/** A cancelable clipboard event of `type` (`paste`, `copy`, `cut`), `paste` by default, carrying `transfer`. */
+export const clipboardEvent = (
+  type = 'paste',
+  transfer: DataTransfer | null = dataTransfer(),
+): ClipboardEvent => new TestClipboardEvent(type, transfer);
+
+/** A cancelable drag event of `type` (`drop`, `dragover`), `drop` by default, as a mouse event, carrying `transfer`. */
+export const dragEvent = (
+  type = 'drop',
+  transfer: DataTransfer | null = null,
+  init: MouseEventInit = {},
+): DragEvent => new TestDragEvent(type, transfer, init);

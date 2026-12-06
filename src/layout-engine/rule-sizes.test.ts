@@ -157,12 +157,14 @@ describe('rule sizes', () => {
   });
 
   it('DOCE-PAGINATION-14.1 checks an inline rule by its effective dimensions', () => {
-    const size = vi
-      .fn<() => unknown>()
-      .mockReturnValueOnce({ height: 15, metadata: 1n })
-      .mockReturnValueOnce({ baseline: 15, width: 0, height: 15, metadata: 2n });
     // The rule is called at a JavaScript boundary where extra fields can accompany its box.
-    const rules = { current: { mention: { size: () => size() as { height: number } } } };
+    const first = { height: 15, metadata: 1n };
+    const second = { baseline: 15, width: 0, height: 15, metadata: 2n };
+    const size = vi
+      .fn<() => { height: number }>()
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second);
+    const rules = { current: { mention: { size: () => size() } } };
     const sizes = sizesWith(rules);
     const node = schema.node('mention', { userId: 'u1', label: 'Ada' });
     expect(sizes.inline(node, 120, null)).toEqual({ height: 15, width: 0, baseline: 15 });

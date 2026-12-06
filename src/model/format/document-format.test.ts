@@ -2,6 +2,7 @@ import { Fragment, type Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import type { Fields } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
@@ -198,11 +199,11 @@ describe('stored document format', () => {
     const onPage = (block: Node) =>
       page.copy(
         Fragment.from([
-          header,
+          expectPresent(header),
           documentSchema.node('page_content', null, [block]),
-          footnotes,
-          footer,
-        ] as Node[]),
+          expectPresent(footnotes),
+          expectPresent(footer),
+        ]),
       );
     const split = doc.copy(
       Fragment.from(section.copy(Fragment.from([onPage(part(0, 'Run ')), onPage(part(1, 'on'))]))),

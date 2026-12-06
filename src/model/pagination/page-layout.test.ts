@@ -90,6 +90,22 @@ const splitting: LayoutRules = {
 const pageHeight = (blocks: readonly LayoutBlock[]) =>
   blocks.some((entry) => 'footnote' in entry) ? 60 : 100;
 
+// A footnote marker's height in a block and its entry's height, as a test's layout carries them.
+interface Note {
+  readonly at: number;
+  readonly height: number;
+}
+
+const hasNotes = (entry: LayoutBlock): entry is LayoutBlock & { notes: readonly Note[] } =>
+  'notes' in entry && Array.isArray(entry.notes);
+
+// The layout carries a block's own properties with it, as the notes here.
+const withNotes = (entry: LayoutBlock, notes: readonly Note[]) => ({ ...entry, notes });
+const notesOf = (entry: LayoutBlock): readonly Note[] => (hasNotes(entry) ? entry.notes : []);
+// A page of 198 less the entries of the markers it holds.
+const roomBesideNotes = (blocks: readonly LayoutBlock[]) =>
+  198 - blocks.flatMap(notesOf).reduce((sum, note) => sum + note.height, 0);
+
 describe('page layout', () => {
   it('DOCE-PAGINATION-2.1 fills each page in order with the blocks that fit', () => {
     const blocks = [100, 100, 100, 100].map((height) => paragraph(height));
@@ -268,14 +284,6 @@ describe('page layout', () => {
   describe('DOCE-PAGINATION-2.7 a split sized by the footnotes its head holds', () => {
     // A paragraph whose footnote markers sit at heights in it, split at whole ten-pixel lines; a
     // page of 198 leaves room for the entries of the markers it holds.
-    interface Note {
-      readonly at: number;
-      readonly height: number;
-    }
-    // The layout carries a block's own properties with it, as the notes here.
-    const withNotes = (entry: LayoutBlock, notes: readonly Note[]) => ({ ...entry, notes });
-    const notesOf = (entry: LayoutBlock): readonly Note[] =>
-      'notes' in entry ? (entry.notes as readonly Note[]) : [];
     const noted: LayoutRules = {
       ...LAYOUT_RULES,
       paragraph: {
@@ -300,12 +308,11 @@ describe('page layout', () => {
         },
       },
     };
-    const pageHeight = (blocks: readonly LayoutBlock[]) =>
-      198 - blocks.flatMap(notesOf).reduce((sum, note) => sum + note.height, 0);
     const pagesOf = (height: number, notes: Note[]) =>
-      layoutPages([withNotes(paragraph(height), notes)], { pageHeight, rules: noted }).map((page) =>
-        page.map((entry) => [entry.height, notesOf(entry).length]),
-      );
+      layoutPages([withNotes(paragraph(height), notes)], {
+        pageHeight: roomBesideNotes,
+        rules: noted,
+      }).map((page) => page.map((entry) => [entry.height, notesOf(entry).length]));
 
     it('leaves no room on a page for a footnote its tail holds', () => {
       expect(pagesOf(300, [{ at: 290, height: 50 }])).toEqual([[[190, 0]], [[110, 1]]]);

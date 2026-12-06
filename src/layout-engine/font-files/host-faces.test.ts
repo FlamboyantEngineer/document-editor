@@ -42,10 +42,13 @@ describe('DOCE-HOST-1.14.2 served faces are checked', () => {
   });
 
   it('leaves out, without throwing, faces it cannot read, each with a problem', async () => {
+    // A host written in JavaScript can serve a style the adapter's type leaves out.
+    const oblique = face({});
+    Object.defineProperty(oblique, 'style', { value: 'oblique' });
     const { faces, problems } = await readHostFaces({
       faces: [
         face({ bytes: new Uint8Array() }),
-        face({ style: 'oblique' as FontFaceFile['style'] }),
+        oblique,
         face({ weight: 1200 }),
         face({ bytes: signed(0x77_4f_46_32) }),
         face({ bytes: undefined }),

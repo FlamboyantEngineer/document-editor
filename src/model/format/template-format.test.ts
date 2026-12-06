@@ -62,7 +62,7 @@ const sectioned = (section: Fields) =>
 describe('stored template format', () => {
   it('DOCE-FORMAT-2.1 accepts every setting of the format', () => {
     expect(validateTemplateFile(TEMPLATE, { schema: documentSchema })).toEqual([]);
-    expect(Object.keys((TEMPLATE_SHAPE as { object: object }).object)).toContain('sections');
+    expect(TEMPLATE_SHAPE).toHaveProperty('object.sections');
   });
 
   it('DOCE-FORMAT-2.2 names each setting that is unknown or of the wrong kind', () => {

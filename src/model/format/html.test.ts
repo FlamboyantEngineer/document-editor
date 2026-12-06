@@ -37,11 +37,12 @@ describe('HTML interchange', () => {
     const html = writeHtml(doc, document);
     expect(html).toContain('<h1');
     expect(html).toContain('<strong>bold</strong>');
-    expect((window as unknown as { hit?: number }).hit).toBeUndefined();
+    expect('hit' in window).toBe(false);
     // The markup is parsed into a document of its own, with no window to run it in.
     const parse = vi.spyOn(window.DOMParser.prototype, 'parseFromString');
     readHtml('<p>Again</p>', documentSchema, document);
-    const parsed = parse.mock.results[0]?.value as Document | undefined;
+    const result = parse.mock.results[0];
+    const parsed = result?.type === 'return' ? result.value : undefined;
     parse.mockRestore();
     expect(parsed).toBeDefined();
     expect(parsed).not.toBe(document);
