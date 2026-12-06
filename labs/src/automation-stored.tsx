@@ -2,22 +2,22 @@
 // would, without an editor: the ids checked and repaired (`checkStoredIds`, `assignStoredIds`) and
 // the document copied (`copyDocumentFile`); a thread's anchor resolved, reopened, deleted or
 // removed (`updateStoredThreads`); the embeds, the writers, the authored content and the outline
-// read (`storedEmbeds`, `storedContributors`, `authoredContent`, `storedOutline`); the scripts whose
+// read (`listStoredEmbeds`, `listStoredContributors`, `getAuthoredContent`, `storedOutline`); the scripts whose
 // output is stale found (`findStaleStoredScripts`); and one suggestion accepted with the writer of
 // its thread credited when it records none (`threadAuthor`).
 
 import type { Schema } from 'prosemirror-model';
 import { useState } from 'react';
 import {
-  authoredContent,
   decideStoredSuggestions,
   findStaleStoredScripts,
+  getAuthoredContent,
+  listStoredContributors,
+  listStoredEmbeds,
+  listStoredThreadAnchors,
   listSuggestions,
-  storedContributors,
-  storedEmbeds,
   storedOutline,
   type StoredThreadChange,
-  threadAnchors,
   updateStoredThreads,
 } from '../../src/document/index.js';
 import type { ScriptRunnerAdapter, StoredDocument } from '../../src/host/index.js';
@@ -81,7 +81,7 @@ export function StoredTools(props: StoredToolsProps) {
   };
   const changeFirstThread = () =>
     save((file) => {
-      const [first] = threadAnchors(file);
+      const [first] = listStoredThreadAnchors(file);
       if (!first) return null;
       const changed = updateStoredThreads(file, { schema, changes: { [first.thread]: change } });
       show({ thread: first.thread, change, changed: changed.changed });
@@ -97,7 +97,7 @@ export function StoredTools(props: StoredToolsProps) {
         ids: [first.id],
         threadAuthor: credit ? (thread) => threadWriters[thread] : undefined,
       });
-      show({ decided: decided.decided, writers: storedContributors(decided.file) });
+      show({ decided: decided.decided, writers: listStoredContributors(decided.file) });
       return decided.file;
     }, 'Accepted the first suggestion');
   return (
@@ -133,8 +133,8 @@ export function StoredTools(props: StoredToolsProps) {
               return {
                 copied: ids(copy).length,
                 keptIds: ids(copy).filter((id) => before.has(id)).length,
-                writers: storedContributors(copy),
-                threads: threadAnchors(copy).length,
+                writers: listStoredContributors(copy),
+                threads: listStoredThreadAnchors(copy).length,
               };
             })
           }
@@ -168,7 +168,7 @@ export function StoredTools(props: StoredToolsProps) {
       </fieldset>
       <fieldset>
         <legend>More stored-file readers</legend>
-        <button type="button" onClick={() => read(storedEmbeds)}>
+        <button type="button" onClick={() => read(listStoredEmbeds)}>
           List the embeds
         </button>{' '}
         <label>
@@ -183,7 +183,7 @@ export function StoredTools(props: StoredToolsProps) {
           type="button"
           onClick={() =>
             read((file) =>
-              storedContributors(file, {
+              listStoredContributors(file, {
                 since: sinceBefore ? (previous ?? undefined) : undefined,
               }),
             )
@@ -217,7 +217,7 @@ export function StoredTools(props: StoredToolsProps) {
             type="button"
             onClick={() =>
               read((file) => {
-                const read = authoredContent(file, {
+                const read = getAuthoredContent(file, {
                   headings: headingId.trim() ? [headingId.trim()] : undefined,
                   leaveOutput: () => leaveScripts,
                 });

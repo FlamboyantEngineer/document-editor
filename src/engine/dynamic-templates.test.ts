@@ -6,9 +6,9 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
 import {
   createDynamicTemplates,
+  listTemplateBlockKeys,
   renderTemplateBlock,
   renderTemplateBlocks,
-  templateBlockKeys,
 } from './index.js';
 
 const block = (source: string, keys?: string): StoredNode => ({
@@ -126,7 +126,7 @@ describe('template blocks', () => {
     ).doc;
     const keys: string[][] = [];
     doc.descendants((node) => {
-      if (node.type.name === 'dynamic_template') keys.push(templateBlockKeys(node));
+      if (node.type.name === 'dynamic_template') keys.push(listTemplateBlockKeys(node));
     });
     expect(keys).toEqual([
       ['a', 'b'],

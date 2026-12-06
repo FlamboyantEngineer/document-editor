@@ -335,11 +335,11 @@ export function TemplateEditor(props: TemplateEditorProps) {
 }
 
 export type { TemplateDraftState } from './setting-drafts.js';
-export { templateIdOf } from './template-identity.js';
+export { formatTemplateId } from './template-identity.js';
 export { DEFAULT_TEMPLATE_SCOPE_LABELS, withListedSections } from './template-scope.js';
 export type { TemplateScope } from './template-scope-state.js';
 export {
-  freshSectionName,
+  createSectionName,
   renameSection,
   type SectionNameProblem,
   withNamedSection,

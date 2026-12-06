@@ -9,12 +9,12 @@ import { type Attrs, Fragment, type Node as ProseMirrorNode } from 'prosemirror-
 import type { Command, Transaction } from 'prosemirror-state';
 import {
   type DocumentSection,
-  documentSections,
+  findSectionAt,
   findTemplateSection,
   joinDocumentPages,
+  listDocumentSections,
+  listSectionRegions,
   type RegionKind,
-  sectionAt,
-  sectionRegions,
   type TemplateContentOptions,
   type TemplateFile,
 } from '../model/index.js';
@@ -46,11 +46,11 @@ const CONTENT: ReadonlySet<RegionKind> = new Set(['content']);
 
 // The content of a whole section, or null for a section without one.
 const contentOf = (section: DocumentSection): ProseMirrorNode | null =>
-  sectionRegions(section, CONTENT)[0]?.node ?? null;
+  listSectionRegions(section, CONTENT)[0]?.node ?? null;
 
 // The document's sections, each one whole: by name, with their content's blocks.
 function sectionsOf(doc: ProseMirrorNode) {
-  return documentSections(joinDocumentPages(doc).doc).map((section) => ({
+  return listDocumentSections(joinDocumentPages(doc).doc).map((section) => ({
     name: section.name,
     content: contentOf(section),
     footnotes: footnotesOf(section),
@@ -116,7 +116,7 @@ const fingerprint = (blocks: Iterable<ProseMirrorNode>, footnotes: readonly Pros
 const blocksOf = (content: ProseMirrorNode | null) => content?.children ?? [];
 
 /** How a document's sections drifted from its template, in the template's and document's order. */
-export function templateSectionDrift(
+export function listTemplateSectionDrift(
   doc: ProseMirrorNode,
   template: TemplateFile,
   options: TemplateContentOptions = {},
@@ -169,7 +169,7 @@ function misplacedIn(
 
 // Moves a section of the template's to its place among the template's sections (`placeOf`).
 function moveToPlace(tr: Transaction, template: TemplateFile, name: string) {
-  const section = documentSections(tr.doc).find((each) => each.name === name);
+  const section = listDocumentSections(tr.doc).find((each) => each.name === name);
   if (!section) return;
   const order = (template.sections ?? []).map((each) => each.name);
   const { node, pos } = section;
@@ -224,7 +224,7 @@ export function syncTemplateSections(
   options: TemplateContentOptions = {},
 ): Command {
   return (state, dispatch) => {
-    const drift = templateSectionDrift(state.doc, template, options);
+    const drift = listTemplateSectionDrift(state.doc, template, options);
     if (drift.length === 0) return false;
     if (!dispatch) return true;
     const { tr } = state;
@@ -232,7 +232,7 @@ export function syncTemplateSections(
     const unexpected = new Set(
       drift.filter((each) => each.kind === 'unexpected').map((each) => each.name),
     );
-    for (const section of documentSections(tr.doc).reverse()) {
+    for (const section of listDocumentSections(tr.doc).reverse()) {
       const { node, pos, name } = section;
       if (name && stale.has(name)) {
         const parts = startingContent(tr.doc, findTemplateSection(template, name), {
@@ -285,10 +285,12 @@ function insertMissing(
 
 /**
  * Whether a position is in a section the template does not let the writer edit; for an edit lock
- * (`createEditLock`), alone or with the host's own locks (`anyLock`). A run of positions is answered
+ * (`createEditLock`), alone or with the host's own locks (`combineLocks`). A run of positions is answered
  * by the sections it reaches, without resolving each position.
  */
-export function lockedTemplateSections(template: () => TemplateFile): EditLockOptions['isLocked'] {
+export function createTemplateSectionLock(
+  template: () => TemplateFile,
+): EditLockOptions['isLocked'] {
   // A section of the template's follows the template as it is now, whatever it stored when it was
   // made; any other section follows its own setting.
   const isLockedSection = (node: ProseMirrorNode) => {
@@ -296,7 +298,7 @@ export function lockedTemplateSections(template: () => TemplateFile): EditLockOp
     return own ? own.editable === false : node.attrs.editable === false;
   };
   const isLocked = (doc: ProseMirrorNode, pos: number) => {
-    const section = sectionAt(doc.resolve(pos));
+    const section = findSectionAt(doc.resolve(pos));
     return section !== null && isLockedSection(section.node);
   };
   // The positions inside a top-level node are those after its opening token and before its closing one.

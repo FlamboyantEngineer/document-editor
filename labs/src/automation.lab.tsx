@@ -8,7 +8,7 @@
 // stored-file readers answer a server's questions without an editor: the element with an id, the
 // text, citations, reference targets, required sections and thread anchors; and the host moves the
 // document to a stricter template or decides one suggestion on the stored file. The batches also
-// replace, delete and re-attribute blocks and add a table of rows (`tableFromRows`); the stored-file
+// replace, delete and re-attribute blocks and add a table of rows (`createStoredTable`); the stored-file
 // tools (`automation-stored.tsx`) check and repair ids, change threads, read embeds, writers,
 // authored content and the outline and find stale scripts; and the static render
 // (`automation-render.tsx`) renders the stored document as a standalone page with the server's
@@ -24,19 +24,19 @@ import {
   AUTOMATION_SCHEMAS,
   type AutomationEdit,
   compareVersions,
+  createStoredTable,
   decideStoredSuggestions,
   decideSuggestions,
   describeDocument,
   type DocumentDescription,
-  documentTargets,
   findStoredElement,
+  getStoredText,
+  listStoredCitations,
+  listStoredTargets,
+  listStoredThreadAnchors,
   listSuggestions,
   replaceTemplate,
   runStoredScripts,
-  storedCitations,
-  storedDocumentText,
-  tableFromRows,
-  threadAnchors,
   validateRequiredSections,
   withElementIds,
 } from '../../src/document/index.js';
@@ -247,7 +247,7 @@ const EXAMPLE_BATCHES = {
             op: 'insertBlocks',
             after: scope.elementId,
             content: [
-              tableFromRows([
+              createStoredTable([
                 [
                   { text: 'Connector', bold: true },
                   { text: 'Pins', bold: true },
@@ -619,19 +619,16 @@ function Lab() {
           <button type="button" onClick={findElement}>
             Find the element
           </button>{' '}
-          <button
-            type="button"
-            onClick={() => readStored((file) => storedDocumentText(file, SCHEMA))}
-          >
+          <button type="button" onClick={() => readStored((file) => getStoredText(file, SCHEMA))}>
             Read the text
           </button>{' '}
-          <button type="button" onClick={() => readStored(storedCitations)}>
+          <button type="button" onClick={() => readStored(listStoredCitations)}>
             List the citations
           </button>{' '}
           <button
             type="button"
             onClick={() =>
-              readStored((file) => documentTargets(file, { schema: SCHEMA, template: TEMPLATE }))
+              readStored((file) => listStoredTargets(file, { schema: SCHEMA, template: TEMPLATE }))
             }
           >
             List the reference targets
@@ -642,7 +639,7 @@ function Lab() {
           >
             Check against the strict template
           </button>{' '}
-          <button type="button" onClick={() => readStored(threadAnchors)}>
+          <button type="button" onClick={() => readStored(listStoredThreadAnchors)}>
             List the thread anchors
           </button>{' '}
           <button type="button" onClick={() => void moveToStrict()}>

@@ -3,7 +3,7 @@
 
 import type { FontFaceFile, FontFiles } from '../host/font-adapters.js';
 import {
-  documentLanguage,
+  getDocumentLanguage,
   LAYOUT_RULES,
   type LayoutRules,
   type ResolvedFootnoteSettings,
@@ -161,7 +161,7 @@ export function rulesOf(options: TextEngineOptions): () => LayoutRules {
 
 /** An engine's template and fonts, and what its layout depends on besides the document. */
 export function engineSources(options: TextEngineOptions) {
-  const { template, language = documentLanguage(null, template) } = options;
+  const { template, language = getDocumentLanguage(null, template) } = options;
   const fonts = () => options.fonts?.() ?? null;
   return {
     template,

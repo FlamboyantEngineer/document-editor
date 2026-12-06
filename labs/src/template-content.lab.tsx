@@ -7,16 +7,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor, withRegionChange } from '../../src/components/index.js';
 import { withElementIds } from '../../src/document/index.js';
-import { createDocumentEditing, templatePreviewLock } from '../../src/engine/index.js';
+import { createDocumentEditing, isTemplatePreviewLocked } from '../../src/engine/index.js';
 import { createMemoryHost, type VariablesAdapter } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
   createDocumentSchema,
+  createTemplatePreview,
   readDocumentFile,
   resolveTemplateFile,
   type TemplateFile,
-  templatePreviewDocument,
   withEditableSections,
   withTemplatePart,
 } from '../../src/model/index.js';
@@ -135,13 +135,13 @@ const current = { template: resolve(OWN) };
 
 function initialState(): EditorState {
   const schema = createDocumentSchema();
-  const file = templatePreviewDocument(current.template, undefined, { parts: true });
+  const file = createTemplatePreview(current.template, undefined, { parts: true });
   return EditorState.create({
     doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: createDocumentEditing(schema, {
       template: () => withEditableSections(current.template),
       author: () => 'lab',
-      isLocked: templatePreviewLock,
+      isLocked: isTemplatePreviewLocked,
     }),
   });
 }

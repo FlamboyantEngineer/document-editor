@@ -6,11 +6,11 @@ import type { Node as ProseMirrorNode, NodeType, ResolvedPos } from 'prosemirror
 import { wrapInList } from 'prosemirror-schema-list';
 import { type Command, Selection, TextSelection, type Transaction } from 'prosemirror-state';
 import {
+  findRegionAt,
+  findSectionAt,
   findTemplateSection,
-  regionAt,
-  regionKind,
+  getRegionKind,
   resolveParagraphNumberingConfig,
-  sectionAt,
   type TemplateFile,
 } from '../model/index.js';
 import { MAX_PARAGRAPH_LEVEL, paragraphLevelOf } from '../model/schema/element-attributes.js';
@@ -53,7 +53,7 @@ export const deleteEmptyListItem: Command = (state, dispatch) => {
 
 // Whether the template numbers paragraphs where a position is.
 function numbersParagraphs(template: TemplateFile, $pos: ResolvedPos): boolean {
-  const section = findTemplateSection(template, sectionAt($pos)?.name ?? null);
+  const section = findTemplateSection(template, findSectionAt($pos)?.name ?? null);
   const { paragraph } = templateScopeStyles(template, section);
   return (resolveParagraphNumberingConfig(paragraph).styleConfig?.levels.length ?? 0) > 0;
 }
@@ -130,7 +130,7 @@ function textblocksIn(node: ProseMirrorNode, at: number): { pos: number; node: P
 
 /** Selects the active header, footer or footnote area, or every page's body. */
 export const selectBody: Command = (state, dispatch) => {
-  const region = regionAt(state.selection.$from);
+  const region = findRegionAt(state.selection.$from);
   if (region && region.kind !== 'content') {
     const blocks = textblocksIn(region.node, region.pos + 1);
     const first = blocks[0];
@@ -205,7 +205,7 @@ export const insertPageBreak: Command = (state, dispatch) => {
   if (!pageBreak || !paragraph) return false;
   const { $from, empty } = state.selection;
   // In a text block on its own on the page, the break goes at the caret, splitting the block.
-  const onPage = $from.depth >= 1 && regionKind($from.node($from.depth - 1)) === 'content';
+  const onPage = $from.depth >= 1 && getRegionKind($from.node($from.depth - 1)) === 'content';
   if (empty && onPage && $from.parent.isTextblock) {
     if (dispatch) {
       const tr = state.tr;

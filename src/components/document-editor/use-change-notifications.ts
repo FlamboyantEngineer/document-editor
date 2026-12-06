@@ -6,7 +6,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef } from 'react';
 import { changeLinesOf } from '../../engine/change-lines.js';
-import { setColorSlots, showAuthorship, versionChanges } from '../../engine/index.js';
+import { listVersionChanges, setColorSlots, showAuthorship } from '../../engine/index.js';
 import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import type { TemplateFile } from '../../model/index.js';
 import { isElement } from '../../utils/is-element.js';
@@ -104,7 +104,7 @@ function useChangeBarsNotification(
   },
 ) {
   const last = useRef<string | null>(null);
-  const drawn = versionChanges(state).length > 0 || markup === 'simple';
+  const drawn = listVersionChanges(state).length > 0 || markup === 'simple';
   useEffect(() => {
     const owner = view?.dom.ownerDocument.defaultView;
     if (!view || !owner || !onChangeBarsChange) return undefined;

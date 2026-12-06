@@ -9,7 +9,7 @@ import { createDocumentEditing } from './document-editing.js';
 import { selectBody } from './editing-commands.js';
 import { touchesEmbedSources } from './embed-sources.js';
 import { createEmbedStatus, setEmbedPinned, updateEmbed } from './embed-status.js';
-import { embedAt, insertEmbed, listEmbeds } from './embeds.js';
+import { findEmbedAt, insertEmbed, listEmbeds } from './embeds.js';
 import { suggestionsKey } from './suggestions.js';
 
 // A host kind of content, a spreadsheet's cells, and one cell's content as the host loads it.
@@ -125,7 +125,7 @@ describe('inline embeds', () => {
     const selected = state.apply(
       state.tr.setSelection(NodeSelection.create(state.doc, onlyEmbed(state).pos)),
     );
-    expect(embedAt(selected)?.node).toBe(node);
+    expect(findEmbedAt(selected)?.node).toBe(node);
     expect(textOf(state.doc)).toBe('Total 42');
     const stored = writeDocumentFile(state.doc);
     expect(stored.sections[0]?.content[0]?.content?.[1]).toMatchObject({

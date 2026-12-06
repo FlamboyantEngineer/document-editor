@@ -14,9 +14,9 @@ import {
   type CreatedThread,
 } from '../engine/automation.js';
 import { describeBlocks, type DescribedBlock } from '../engine/automation-read.js';
-import { anyLock, createEditLock, type EditLockOptions } from '../engine/edit-lock.js';
+import { combineLocks, createEditLock, type EditLockOptions } from '../engine/edit-lock.js';
 import { createElementIds } from '../engine/element-ids.js';
-import { lockedTemplateSections } from '../engine/template-sync.js';
+import { createTemplateSectionLock } from '../engine/template-sync.js';
 import {
   type DocumentFile,
   type DocumentReadProblem,
@@ -148,14 +148,14 @@ export function applyStoredEdits(
     return { ok: false, error: { kind: 'conflict', message, revision: stored.revision } };
   }
   const locks = [
-    lockedTemplateSections(() => template ?? NO_TEMPLATE),
+    createTemplateSectionLock(() => template ?? NO_TEMPLATE),
     ...(isLocked ? [isLocked] : []),
   ];
   // The editor's own lock and element ids, so the batch is checked and identified as there.
   const state = EditorState.create({
     doc: read(stored.content, schema).doc,
     plugins: [
-      createEditLock({ isLocked: anyLock(...locks) }),
+      createEditLock({ isLocked: combineLocks(...locks) }),
       createElementIds({ author: () => options.actor.id, newId: options.newId }),
     ],
   });

@@ -10,12 +10,12 @@ import {
   writeDocumentFile,
 } from '../model/index.js';
 import { isReferencePlace, repairPastedReferences } from './reference-places.js';
-import { touchesReferences } from './reference-updates.js';
+import { isReferenceChange } from './reference-updates.js';
 import {
   createReferences,
   insertReference,
   listReferences,
-  referenceTargets,
+  listReferenceTargets,
   refreshReferences,
 } from './references.js';
 import { markRemote } from './transaction-kind.js';
@@ -67,7 +67,7 @@ const at = (state: EditorState, value: string) =>
 // A state whose paragraph `See .` cites the heading `Power` at its full stop.
 function citing(content: StoredNode[]) {
   let state = stateOf([heading('h0000001', 'Power'), ...content]);
-  const [power] = referenceTargets(state.doc, TEMPLATE);
+  const [power] = listReferenceTargets(state.doc, TEMPLATE);
   if (!power) throw new Error('The document has a heading');
   state = at(state, '.');
   insertReference({ kind: 'internal', target: power, text: 'x' })(state, (tr) => {
@@ -112,7 +112,7 @@ describe('reference places', () => {
 
   it('DOCE-REFERENCES-1.6 never grows a heading that cites itself', () => {
     let state = stateOf([heading('h0000001', 'Power ')]);
-    const [power] = referenceTargets(state.doc, TEMPLATE);
+    const [power] = listReferenceTargets(state.doc, TEMPLATE);
     if (!power) throw new Error('The document has a heading');
     // A stored document may hold one: the reference is left as it reads.
     const end = posOf(state, 'Power') + 'Power '.length;
@@ -152,15 +152,15 @@ describe('reference updates', () => {
   it('DOCE-REFERENCES-1.7 walks no reference for typing in body text', () => {
     const state = citing([paragraph('See .'), paragraph('Other')]);
     const typing = state.tr.insertText('more ', posOf(state, 'Other'));
-    expect(touchesReferences(typing)).toBe(false);
+    expect(isReferenceChange(typing)).toBe(false);
     const walk = vi.spyOn(Node.prototype, 'descendants');
     state.apply(typing);
     expect(walk).not.toHaveBeenCalled();
-    expect(touchesReferences(state.tr.insertText('Supply ', posOf(state, 'Power')))).toBe(true);
+    expect(isReferenceChange(state.tr.insertText('Supply ', posOf(state, 'Power')))).toBe(true);
     const [reference] = listReferences(state.doc);
     if (!reference) throw new Error('The paragraph cites the heading');
-    expect(touchesReferences(state.tr.insertText('y', reference.from + 1))).toBe(true);
-    expect(touchesReferences(state.tr.split(posOf(state, 'Other')))).toBe(true);
+    expect(isReferenceChange(state.tr.insertText('y', reference.from + 1))).toBe(true);
+    expect(isReferenceChange(state.tr.split(posOf(state, 'Other')))).toBe(true);
   });
 
   it('DOCE-REFERENCES-1.7 leaves a remote change to the sender, which brought its updates', () => {

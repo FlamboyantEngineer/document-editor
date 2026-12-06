@@ -6,7 +6,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { isJsonArray, jsonAt, parseJson } from '../../test/json.js';
 import { readRoomThreads } from '../collab/comment-records.js';
 import { createRoomCommentStore } from '../collab/comment-store.js';
-import { historicalEditorProps } from '../components/document-panels/document-history.js';
+import { getHistoricalEditorProps } from '../components/document-panels/document-history.js';
 import type { DocumentVersion, DocumentVersionSnapshot } from '../host/adapters.js';
 import { createMemoryHistory, createMemoryVersions } from '../host/memory-documents.js';
 import { createMemoryHost } from '../host/memory-host.js';
@@ -149,7 +149,7 @@ describe('revision discussion snapshots', () => {
     if (!opened.ok) throw new Error('No historical view.');
     const historical = opened.value.version;
     expect(historical.threads?.[0]?.entries.map(({ text }) => text)).toEqual(['Original']);
-    const props = historicalEditorProps(versions, { view: opened.value });
+    const props = getHistoricalEditorProps(versions, { view: opened.value });
     expect(props.comments).toMatchObject({ canComment: false });
     expect(props.host).toMatchObject({ comments: historical.comments });
     const listed = await historical.comments.list('doc');

@@ -54,7 +54,7 @@ const isDrawn = (value: unknown): value is Drawn =>
   isFields(value) && value.lines instanceof Map && value.insets instanceof Map;
 
 /** The stronger of two kinds of change on one line, by `CHANGE_LINE_KINDS`'s order. */
-export function strongerChange(
+export function pickStrongerChange(
   one: ChangeLineKind | null,
   other: ChangeLineKind | null,
 ): ChangeLineKind | null {

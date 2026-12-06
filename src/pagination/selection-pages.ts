@@ -8,7 +8,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type Selection } from 'prosemirror-state';
 import { type Decoration, DecorationSet } from 'prosemirror-view';
-import { viewOnlyNode } from '../utils/view-only-decorations.js';
+import { createViewOnlyNode } from '../utils/view-only-decorations.js';
 
 const SELECTION_PAGE = { 'data-selection-page': 'true' };
 
@@ -35,7 +35,9 @@ function selectionPages(doc: ProseMirrorNode, selection: Selection): SelectionPa
     (page, index): page is { from: number; to: number } =>
       page !== null && pages.findIndex((other) => other?.from === page.from) === index,
   );
-  const decorations: Decoration[] = ranges.map((range) => viewOnlyNode(range, SELECTION_PAGE));
+  const decorations: Decoration[] = ranges.map((range) =>
+    createViewOnlyNode(range, SELECTION_PAGE),
+  );
   return {
     doc,
     key: ranges.map((range) => String(range.from)).join(' '),

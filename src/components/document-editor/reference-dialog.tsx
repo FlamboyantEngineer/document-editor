@@ -7,14 +7,14 @@ import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { useMemo, useState } from 'react';
 import {
+  findReferenceAt,
+  formatInternalReference,
+  getReferenceUpdateText,
   insertReference,
-  internalReferenceText,
-  referenceAt,
   type ReferenceSource,
-  referenceUpdateText,
   updateReference,
 } from '../../engine/index.js';
-import { referenceTargets } from '../../engine/reference-targets.js';
+import { listReferenceTargets } from '../../engine/reference-targets.js';
 import type { ReferenceSourceAdapter } from '../../host/index.js';
 import { internalTargetId } from '../../model/citation-identifiers.js';
 import type { TemplateFile } from '../../model/index.js';
@@ -41,8 +41,8 @@ function InternalReferenceDialog({
   onClose,
   template,
 }: DialogProps & { template: TemplateFile }) {
-  const [current] = useState(() => referenceAt(view.state));
-  const targets = useMemo(() => referenceTargets(view.state.doc, template), [view, template]);
+  const [current] = useState(() => findReferenceAt(view.state));
+  const targets = useMemo(() => listReferenceTargets(view.state.doc, template), [view, template]);
   const [targetId, setTargetId] = useState<Key | null>(() =>
     current ? internalTargetId(current.mark) : null,
   );
@@ -51,7 +51,7 @@ function InternalReferenceDialog({
   );
   const target = targets.find((each) => each.id === targetId && each.kind === kind);
   const reference: ReferenceSource | null = target
-    ? { kind: 'internal', target, text: internalReferenceText(target, template) }
+    ? { kind: 'internal', target, text: formatInternalReference(target, template) }
     : null;
   return (
     <EditorModal
@@ -105,9 +105,9 @@ export function ReferenceUpdateDialog({
   template,
 }: DialogProps & { template: TemplateFile }) {
   const [shown] = useState(() => {
-    const current = referenceAt(view.state);
+    const current = findReferenceAt(view.state);
     const now = current ? view.state.doc.textBetween(current.from, current.to) : '';
-    return { now, next: referenceUpdateText(view.state, template) ?? now };
+    return { now, next: getReferenceUpdateText(view.state, template) ?? now };
   });
   return (
     <EditorModal
@@ -145,7 +145,7 @@ export function ReferenceDialog({
   reference?: ReferenceDialogKind | undefined;
 }) {
   const [kind] = useState(() => {
-    const current = referenceAt(shared.view.state);
+    const current = findReferenceAt(shared.view.state);
     return reference ?? (current && !internalTargetId(current.mark) ? 'external' : 'internal');
   });
   return kind === 'external' && source ? (

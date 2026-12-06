@@ -15,7 +15,7 @@ import { type RowsMeasurement, splitContents } from './contents-split.js';
 import { splitHeldWith } from './held-split.js';
 import { imageBox } from './image-box.js';
 import { splitLayoutSection } from './layout-section-split.js';
-import { signatureSize } from './signature-size.js';
+import { measureSignature } from './signature-size.js';
 import { searchSplit } from './split-search.js';
 import { splitTableFigureWith, splitTableWith } from './table-split.js';
 import { splitParagraph, type TextMeasurement } from './text-split.js';
@@ -181,7 +181,7 @@ export function createLayoutRules({
     linked_code_block: CODE,
     toc_block: { split: splitContents },
     page_break: { endsPage: true },
-    signature: { size: signatureSize },
+    signature: { size: measureSignature },
     image: { size: imageBox },
   });
 }
@@ -201,7 +201,7 @@ function ruleFor(rules: LayoutRules, node: ProseMirrorNode): LayoutRule {
 }
 
 /** The height blocks take stacked, with each pair's margins collapsed and no outer margins. */
-export function stackedHeight(blocks: readonly LayoutBlock[]): number {
+export function measureStackedHeight(blocks: readonly LayoutBlock[]): number {
   let height = 0;
   blocks.forEach((block, index) => {
     const previous = index > 0 ? blocks[index - 1] : undefined;
@@ -278,7 +278,7 @@ function remainingHeight(
     [...page.blocks, ...counted],
     page.index,
   );
-  const used = page.blocks.length ? stackedHeight(page.blocks) : 0;
+  const used = page.blocks.length ? measureStackedHeight(page.blocks) : 0;
   const gap = next ? gapBefore(page, next) : 0;
   return { pageHeight, remaining: Math.max(0, pageHeight - used - gap) };
 }
@@ -335,12 +335,12 @@ function headingMovesOn(page: PageFill, queue: readonly LayoutBlock[]): boolean 
   if (!page.blocks.length || headingLevel(queue[0]?.node) === null) return false;
   const group = headingGroup(queue, page.rules);
   const { remaining } = remainingHeight(page, group);
-  if (stackedHeight(group) <= remaining) return false;
+  if (measureStackedHeight(group) <= remaining) return false;
   const last = group.at(-1);
   if (!last || headingLevel(last.node) !== null) return true;
   const headings = group.slice(0, -1);
   const { remaining: headingRoom } = remainingHeight(page, headings);
-  return stackedHeight(headings) > headingRoom || leadMissing(page, headings, last);
+  return measureStackedHeight(headings) > headingRoom || leadMissing(page, headings, last);
 }
 
 function pageEndsBefore(page: PageFill, queue: readonly LayoutBlock[]): boolean {

@@ -130,7 +130,7 @@ Verification: `src/engine/document-editing.test.ts`
 
 ### DOCE-EDITING-2.9 - Blocks stay in the body
 
-A command that adds a block (a table, a page break, an object or a script block) shall add it in the body, beside the top-level block holding the caret (`newBlockRange`); with the caret in a page header, footer or footnote area, or a page itself selected, it shall not apply, so no block is ever added outside the pages' content. `canInsertBlock(state)` says whether one can be added.
+A command that adds a block (a table, a page break, an object or a script block) shall add it in the body, beside the top-level block holding the caret (`findNewBlockRange`); with the caret in a page header, footer or footnote area, or a page itself selected, it shall not apply, so no block is ever added outside the pages' content. `canInsertBlock(state)` says whether one can be added.
 
 Implementation: `src/engine/block-place.ts`, `src/engine/tables.ts`, `src/engine/editing-commands.ts`
 Verification: `src/engine/block-place.test.ts`
@@ -223,14 +223,14 @@ Verification: `src/engine/hot-path.test.ts`
 
 An undo or a redo of the history is a writer's change, so one that would change a position locked since is refused, and the history, which a refused change leaves as it was, offers the same one again: undo stops at that change until the lock opens. `undoCommand` and `redoCommand`, run on the history under a lock, shall then dispatch no such change but a transaction that reports it to the lock (`editLockKey` meta, `undo` or `redo`), still handling their key, and asked without a dispatch they shall answer false from then on, so a control that asks shows undo as unavailable, until a change the history records gives it another to offer. The lock's state holds what it refused (`refused`).
 
-A range is checked in time that grows with its length, not with its length times the document's: a lock that knows its shape answers a run of positions at once (`withRangeForm`), as asking each position would, as the locked sections (`lockedTemplateSections`) do by the sections the run reaches and `anyLock` does by its locks; any other lock is asked position by position. An undo or redo the lock let through is not checked again when it is dispatched. Checking bold over a whole document of 600 blocks, and its undo, against the locked sections takes at most 2.2 times as long as over 360 blocks.
+A range is checked in time that grows with its length, not with its length times the document's: a lock that knows its shape answers a run of positions at once (`withRangeForm`), as asking each position would, as the locked sections (`createTemplateSectionLock`) do by the sections the run reaches and `combineLocks` does by its locks; any other lock is asked position by position. An undo or redo the lock let through is not checked again when it is dispatched. Checking bold over a whole document of 600 blocks, and its undo, against the locked sections takes at most 2.2 times as long as over 360 blocks.
 
 Implementation: `src/engine/edit-lock.ts`, `src/engine/undo-commands.ts`, `src/engine/template-sync.ts`
 Verification: `src/engine/edit-lock.test.ts`, `src/engine/undo-commands.test.ts`, `src/engine/edit-lock-ranges.test.ts`, `src/engine/edit-lock-perf.test.ts`
 
 ### DOCE-EDITING-4.2 - Locked sections by default
 
-The editing (`createDocumentEditing`, `createDocumentEditingExtension`) shall install the edit lock whenever it is given the template, locking the sections the template, or the section itself, does not let the writer edit (`lockedTemplateSections`, DOCE-SECTIONS-4.3), together with the host's own lock given as `isLocked` (`anyLock`). Without the template or a lock it installs none. A host that locks positions passes its lock here rather than adding a second edit lock.
+The editing (`createDocumentEditing`, `createDocumentEditingExtension`) shall install the edit lock whenever it is given the template, locking the sections the template, or the section itself, does not let the writer edit (`createTemplateSectionLock`, DOCE-SECTIONS-4.3), together with the host's own lock given as `isLocked` (`combineLocks`). Without the template or a lock it installs none. A host that locks positions passes its lock here rather than adding a second edit lock.
 
 Implementation: `src/engine/document-editing.ts`
 Verification: `src/engine/document-editing.test.ts`
@@ -322,7 +322,7 @@ Verification: `src/engine/typing-rules.test.ts`
 
 ### DOCE-EDITING-6.6 - Shortcuts while suggesting
 
-While suggesting, a shortcut a suggestion cannot record, such as wrapping a paragraph in a list, shall suggest the text as it was typed instead, so no keystroke is lost (`typedAsWritten`).
+While suggesting, a shortcut a suggestion cannot record, such as wrapping a paragraph in a list, shall suggest the text as it was typed instead, so no keystroke is lost (`createTypedAsWritten`).
 
 Implementation: `src/engine/typing-rules.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/engine/typed-as-written.ts`
 Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
@@ -372,7 +372,7 @@ Verification: `src/engine/active.test.ts`, `test/extension-guide.test.ts`
 
 ### DOCE-EDITING-9.1 - A trigger and its query
 
-`triggerAt(state, trigger)` shall read a trigger character typed before the caret, at the start of a text block or after whitespace, with the query typed after it up to the caret (`TriggerMatch`: its range from the character to the caret, and the query): the query holds no whitespace, or single spaces between words while the trigger allows them (`allowSpaces`), and is at most 40 characters. It reads nothing over a range, in code, or for a character inside a word. `replaceTrigger(match, node?)` shall take the trigger's text out of the document, putting a node in its place when given one, and do nothing once that text has changed.
+`findTriggerAt(state, trigger)` shall read a trigger character typed before the caret, at the start of a text block or after whitespace, with the query typed after it up to the caret (`TriggerMatch`: its range from the character to the caret, and the query): the query holds no whitespace, or single spaces between words while the trigger allows them (`allowSpaces`), and is at most 40 characters. It reads nothing over a range, in code, or for a character inside a word. `replaceTrigger(match, node?)` shall take the trigger's text out of the document, putting a node in its place when given one, and do nothing once that text has changed.
 
 Implementation: `src/engine/text-triggers.ts`
 Verification: `src/engine/text-triggers.test.ts`
@@ -381,14 +381,14 @@ Verification: `src/engine/text-triggers.test.ts`
 
 ### DOCE-EDITING-10.1 - Counting words and characters
 
-`documentCounts(doc)` shall count the words and the characters of a document's body and footnotes, leaving out page headers and footers, an inline object counting one character; each block is counted once for as long as it is unchanged.
+`countDocument(doc)` shall count the words and the characters of a document's body and footnotes, leaving out page headers and footers, an inline object counting one character; each block is counted once for as long as it is unchanged.
 
 Implementation: `src/engine/writing-helpers.ts`
 Verification: `src/engine/writing-helpers.test.ts`
 
 ### DOCE-EDITING-10.2 - A content limit
 
-`limit` (`createContentLimit`) shall refuse a local change that increases a configured count past its limit. The word count is checked even when the edit leaves the text the same length or shortens it. Changes from elsewhere are accepted. `contentLimitOf(state)` gives the configured limits.
+`limit` (`createContentLimit`) shall refuse a local change that increases a configured count past its limit. The word count is checked even when the edit leaves the text the same length or shortens it. Changes from elsewhere are accepted. `getContentLimit(state)` gives the configured limits.
 
 Implementation: `src/engine/writing-helpers.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/writing-helpers.test.ts`

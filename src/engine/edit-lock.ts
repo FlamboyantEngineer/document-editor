@@ -75,7 +75,7 @@ function isRunLocked(doc: ProseMirrorNode, run: Range, isLocked: Locked): boolea
 }
 
 /** A lock that holds where any of the locks given holds. */
-export function anyLock(...locks: Locked[]): Locked {
+export function combineLocks(...locks: Locked[]): Locked {
   const any: Locked = (doc, pos) => locks.some((lock) => lock(doc, pos));
   return withRangeForm(any, (doc, from, to) =>
     locks.some((lock) => isRunLocked(doc, { from, to }, lock)),

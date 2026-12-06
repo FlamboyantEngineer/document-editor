@@ -4,17 +4,21 @@ import { decorationAttrsIfAny, isProseMirrorNode } from '../../test/decorations.
 import { documentSchema } from '../../test/document-markup.js';
 import {
   assignStoredIds,
+  createPreviousTemplatePreview,
+  createTemplatePreview,
   readDocumentFile,
   type StoredNode,
-  templatePreviewDocument,
-  templatePreviewPrevious,
 } from '../model/index.js';
 import { isNumber, isString } from '../utils/value-guards.js';
 import { specValue } from './decoration-spec.js';
 import { diffText } from './text-diff.js';
-import { createVersionChanges, refreshVersionChanges, versionChanges } from './version-changes.js';
+import {
+  createVersionChanges,
+  listVersionChanges,
+  refreshVersionChanges,
+} from './version-changes.js';
 import { compareVersions, compareWithOlder, readOlderVersion } from './version-compare.js';
-import { changeLineMarks, versionChangeDecorations } from './version-decorations.js';
+import { createVersionChangeDecorations, listChangeLineMarks } from './version-decorations.js';
 
 const paragraph = (
   id: string,
@@ -34,7 +38,7 @@ const summary = (older: StoredNode[], newer: StoredNode[]) =>
 const keys = (older: StoredNode, newer: StoredNode) => {
   const doc = read(newer);
   const changes = compareVersions(read(older), doc, { suggestions: 'accepted' });
-  return versionChangeDecorations(doc, changes, 'markup')
+  return createVersionChangeDecorations(doc, changes, 'markup')
     .find()
     .map((decoration) => String(specValue(decoration, 'key', isString) ?? ''));
 };
@@ -460,7 +464,7 @@ describe('comparing structure, pairing and targets', () => {
 const words = (before: StoredNode[], after: StoredNode[]) => {
   const doc = read(...after);
   const changes = compareVersions(read(...before), doc).map(({ shown: _, ...change }) => change);
-  return versionChangeDecorations(doc, changes, 'markup')
+  return createVersionChangeDecorations(doc, changes, 'markup')
     .find()
     .map((decoration) => ({
       insertedText: specValue(decoration, 'insertedText', isString),
@@ -479,7 +483,7 @@ const marks = (before: string, after: string) => {
   // Positions from the paragraph's start.
   const start = (change?.parts[0]?.from ?? 0) + 1;
   return change
-    ? changeLineMarks(change).map(({ kind, from, to }) => [kind, from - start, to - start])
+    ? listChangeLineMarks(change).map(({ kind, from, to }) => [kind, from - start, to - start])
     : [];
 };
 
@@ -489,7 +493,7 @@ describe('showing version changes', () => {
 
   it('DOCE-VERSIONS-2.1 marks changed blocks and lines, and in markup the words and blocks they lost', () => {
     const changes = compareVersions(older, newer);
-    const markup = versionChangeDecorations(newer, changes, 'markup').find();
+    const markup = createVersionChangeDecorations(newer, changes, 'markup').find();
     // A node or inline decoration's attributes (ProseMirror keeps them on its type).
     const attrsOf = (decorations: typeof markup) =>
       decorations.map((decoration) => decorationAttrsIfAny(decoration));
@@ -507,7 +511,7 @@ describe('showing version changes', () => {
     expect(attrsOf(markup)).not.toContainEqual({ 'data-diff-deletion': 'after' });
     // In bars, the replaced word is marked for its line's bar, no deleted text shows, and the
     // block after which blocks were deleted is marked.
-    const bars = versionChangeDecorations(newer, changes, 'bars').find();
+    const bars = createVersionChangeDecorations(newer, changes, 'bars').find();
     expect(attrsOf(bars)).toContainEqual({ 'data-diff-line': 'modification' });
     expect(attrsOf(bars)).toContainEqual({ 'data-diff-deletion': 'after' });
     expect(bars).toHaveLength(4);
@@ -550,16 +554,16 @@ describe('showing version changes', () => {
     let previous: typeof older | null = null;
     const plugin = createVersionChanges({ previous: () => previous });
     let state = EditorState.create({ doc: newer, plugins: [plugin] });
-    expect(versionChanges(state)).toEqual([]);
+    expect(listVersionChanges(state)).toEqual([]);
     previous = older;
     state = state.apply(refreshVersionChanges(state.tr));
-    expect(versionChanges(state).map((change) => change.kind)).toEqual([
+    expect(listVersionChanges(state).map((change) => change.kind)).toEqual([
       'modification',
       'insertion',
       'deletion',
     ]);
     state = state.apply(state.tr.insertText('!', state.doc.content.size - 4));
-    expect(versionChanges(state)).toHaveLength(3);
+    expect(listVersionChanges(state)).toHaveLength(3);
   });
 });
 
@@ -575,13 +579,13 @@ describe('the template preview compared with its older version', () => {
     (scope) => {
       const template = { formatVersion: 1 as const, id: 'preview', sections: [{ name: 'cover' }] };
       const shown = assignStoredIds(
-        templatePreviewDocument(template, undefined, { scope, parts: true }),
+        createTemplatePreview(template, undefined, { scope, parts: true }),
         {
           newId: counter(),
         },
       );
       const newer = readDocumentFile(shown, documentSchema).doc;
-      const older = readDocumentFile(templatePreviewPrevious(shown), documentSchema).doc;
+      const older = readDocumentFile(createPreviousTemplatePreview(shown), documentSchema).doc;
       const kinds = compareWithOlder(readOlderVersion(older), newer).map((change) => change.kind);
       expect([...new Set(kinds)].sort()).toEqual([
         'deletion',

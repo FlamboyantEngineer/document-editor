@@ -1,7 +1,7 @@
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { parseMarkup } from '../../../test/document-markup.js';
-import { scriptBlockAt } from '../../engine/index.js';
+import { findScriptBlockAt } from '../../engine/index.js';
 import type { ObjectDialog } from './editor-context.js';
 import { editorKeys } from './editor-keys.js';
 
@@ -72,7 +72,7 @@ describe('editor keys', () => {
     });
     keys.find(([id]) => id === 'script')?.[1]();
     expect(ran).toEqual(['insert', 'dialog']);
-    expect(scriptBlockAt(state)?.node.attrs.script).toBe('');
+    expect(findScriptBlockAt(state)?.node.attrs.script).toBe('');
     // In that block, the key edits it and inserts nothing more.
     ran.length = 0;
     const inBlock = editorKeys({

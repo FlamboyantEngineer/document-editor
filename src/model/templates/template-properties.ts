@@ -49,8 +49,8 @@ export type {
   FontStacks,
 } from './template-text-properties.js';
 export {
-  contentsListProperties,
-  customStyleProperties,
+  getContentsListProperties,
+  getCustomStyleProperties,
   textStyleProperties,
 } from './template-text-properties.js';
 
@@ -91,7 +91,7 @@ function pixels(length: string | null | undefined): number {
 }
 
 /** A scope's page size and margins in CSS pixels; an unknown size measures nothing. */
-export function templatePageMetrics(
+export function getTemplatePageMetrics(
   template: TemplateFile,
   section: TemplateSection | null = null,
 ): PageMetrics {
@@ -225,7 +225,7 @@ function referenceProperties(references: TemplateFile['references']): CustomProp
  * The custom properties a scope of a resolved template sets: the template's for the document, or a
  * section's, with its own settings over the template's. Settings no scope sets are left out.
  */
-export function templateProperties(
+export function getTemplateProperties(
   template: TemplateFile,
   { section = null, fontStacks }: TemplatePropertiesOptions = {},
 ): CustomProperties {

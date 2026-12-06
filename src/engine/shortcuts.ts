@@ -113,7 +113,7 @@ const MODIFIER_ORDER = ['Ctrl', 'Meta', 'Alt', 'Shift'];
 const MAC_TABLE: ShortcutTable = { ...DEFAULT_SHORTCUTS, ...MAC_SHORTCUTS };
 
 /** The library's table on a platform, by default the browser's: on a Mac with `MAC_SHORTCUTS`. */
-export function platformShortcuts(
+export function getPlatformShortcuts(
   platform: ShortcutPlatform = getShortcutPlatform(),
 ): ShortcutTable {
   return platform === 'mac' ? MAC_TABLE : DEFAULT_SHORTCUTS;
@@ -124,7 +124,7 @@ export function resolveShortcuts(
   overrides: ShortcutOverrides = {},
   platform: ShortcutPlatform = getShortcutPlatform(),
 ): ShortcutTable {
-  const table: Record<ShortcutId, readonly string[]> = { ...platformShortcuts(platform) };
+  const table: Record<ShortcutId, readonly string[]> = { ...getPlatformShortcuts(platform) };
   for (const [id, keys] of Object.entries(overrides)) {
     if (keys === undefined || !isShortcutId(id)) continue;
     table[id] = keys === null ? [] : isString(keys) ? [keys] : keys;
@@ -151,8 +151,8 @@ export function createShortcuts(
 }
 
 /** The table a state's editing installed, or the library's own on the platform. */
-export function shortcutsOf(state: EditorState): ShortcutTable {
-  return shortcutsKey.getState(state) ?? platformShortcuts();
+export function getShortcuts(state: EditorState): ShortcutTable {
+  return shortcutsKey.getState(state) ?? getPlatformShortcuts();
 }
 
 /**
@@ -168,7 +168,7 @@ export function formatShortcut(name: string): string {
 }
 
 /** The first key of an action, as the toolbar and menus show it; none while it is unbound. */
-export function shortcutLabel(table: ShortcutTable, id: ShortcutId): string | undefined {
+export function formatShortcutLabel(table: ShortcutTable, id: ShortcutId): string | undefined {
   const [first] = table[id];
   return first === undefined ? undefined : formatShortcut(first);
 }
@@ -213,6 +213,6 @@ function matchesKey(event: KeyboardEvent, name: string): boolean {
 }
 
 /** Whether a key event presses one of an action's keys. */
-export function matchesShortcut(table: ShortcutTable, id: ShortcutId, event: KeyboardEvent) {
+export function isShortcutPress(table: ShortcutTable, id: ShortcutId, event: KeyboardEvent) {
   return table[id].some((name) => matchesKey(event, name));
 }

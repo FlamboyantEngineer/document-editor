@@ -1,4 +1,4 @@
-import { tableFromRows } from '../document/stored-table.js';
+import { createStoredTable } from '../document/stored-table.js';
 import type { StoredNode } from '../model/format/document-format.js';
 import { isBoolean, isNumber, isObject, isString } from '../utils/value-guards.js';
 import type { LinkedSpreadsheetCapture } from './linked-spreadsheet.js';
@@ -64,5 +64,5 @@ function checkCaptureRows(rows: Rows): void {
 // Capture limits are transport policy; the canonical constructor owns every grid invariant.
 export function buildLinkedSpreadsheetTable(rows: Rows): StoredNode {
   checkCaptureRows(rows);
-  return tableFromRows(rows.map((cells) => cells.map(keptCell)));
+  return createStoredTable(rows.map((cells) => cells.map(keptCell)));
 }

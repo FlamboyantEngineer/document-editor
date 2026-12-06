@@ -8,7 +8,7 @@ import { FloatingToolbar } from '@flamboyantengineer/ui-components/floating-tool
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { matchesShortcut, setLink, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress, setLink } from '../../engine/index.js';
 import { type LinkRange, linkRangeAt } from '../../engine/object-commands.js';
 import { isKeyTaken, takeKey } from '../../engine/taken-keys.js';
 import type { LinkAdapter } from '../../host/index.js';
@@ -176,7 +176,7 @@ function useCardKeys(
         onEscape();
       } else if (event.defaultPrevented) {
         return;
-      } else if (matchesShortcut(shortcutsOf(view.state), 'focus-toolbar', event)) {
+      } else if (isShortcutPress(getShortcuts(view.state), 'focus-toolbar', event)) {
         event.preventDefault();
         first.focus();
       }

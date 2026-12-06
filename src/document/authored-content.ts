@@ -8,7 +8,7 @@ import { stableKey } from '../utils/stable-key.js';
 import { isString } from '../utils/value-guards.js';
 import { storedElementId } from './stored-walk.js';
 
-/** What `authoredContent` reads, and what else it leaves out. */
+/** What `getAuthoredContent` reads, and what else it leaves out. */
 export interface AuthoredContentOptions {
   /**
    * The ids of the headings at a section's top whose spans to read, each from the heading to the
@@ -109,7 +109,7 @@ function headingSpans(file: DocumentFile, ids: readonly string[]) {
  * attributes that record who wrote, which thread discusses or when a script ran, with those named,
  * and the output of the scripts named. Text that a left-out mark split is joined again.
  */
-export function authoredContent(
+export function getAuthoredContent(
   file: DocumentFile,
   { headings, attrs = [], leaveOutput = () => false }: AuthoredContentOptions = {},
 ): AuthoredContent {

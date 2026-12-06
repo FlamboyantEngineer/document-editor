@@ -8,7 +8,7 @@ import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type ComponentType, memo, Suspense, useCallback, useState } from 'react';
-import { captionedAt, captionNodeAt, setCaption } from '../../engine/index.js';
+import { findCaptionedAt, findCaptionNode, setCaption } from '../../engine/index.js';
 import type { EditorHost } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
@@ -91,9 +91,9 @@ export function useObjectDialog(editable: boolean) {
 }
 
 function captionTextOf(state: EditorState): string {
-  const found = captionedAt(state);
+  const found = findCaptionedAt(state);
   if (!found) return '';
-  const caption = captionNodeAt(state.doc, found);
+  const caption = findCaptionNode(state.doc, found);
   return caption ? caption.node.textContent : String(found.node.attrs.caption ?? '');
 }
 

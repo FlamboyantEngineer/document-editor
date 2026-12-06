@@ -22,7 +22,7 @@ import { type DocumentFile, readDocumentFile } from '../model/index.js';
 import { isObject, isString } from '../utils/value-guards.js';
 import { CONTENT_TYPE, readContent, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
-import { openRoomChangeGuard } from './room-change-guard.js';
+import { createRoomChangeGuard } from './room-change-guard.js';
 
 type Content = DocumentFile['sections'][number]['content'];
 
@@ -596,7 +596,7 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
       ['2', grace],
       ['3', SUGGESTER],
     ]);
-    const guard = openRoomChangeGuard(relay.room, {
+    const guard = createRoomChangeGuard(relay.room, {
       schema: documentSchema,
       permissions: (actor) => rights.get(actor.id) ?? SUGGESTER,
     });

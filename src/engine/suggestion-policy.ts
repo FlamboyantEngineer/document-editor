@@ -4,11 +4,11 @@
 import type { Command } from 'prosemirror-state';
 import {
   decideSuggestions,
+  findSuggestionAuthor,
+  getSuggestionDecision,
   listSuggestions,
   type Suggestion,
-  suggestionAuthor,
   type SuggestionDecision,
-  suggestionDecisionOf,
 } from './suggestion-decisions.js';
 import { suggestionsKey } from './suggestions.js';
 
@@ -46,14 +46,14 @@ const NOTHING: SuggestionPermissions = { accept: false, reject: false };
  * Whether a reader may accept a suggestion, and reject it: as the policy grants a reader who may
  * decide, and a writer may always withdraw their own while they may.
  */
-export function suggestionPermissions(
+export function getSuggestionPermissions(
   suggestion: Suggestion,
   policy: SuggestionPolicy,
 ): SuggestionPermissions {
   const { me } = policy;
   let granted = NOTHING;
   if (policy.canDecide) granted = policy.decide ? policy.decide(suggestion, me) : EVERYTHING;
-  const author = suggestionAuthor(suggestion, policy.threadAuthor ?? (() => null));
+  const author = findSuggestionAuthor(suggestion, policy.threadAuthor ?? (() => null));
   const own = Boolean(policy.canWithdraw) && me !== null && author === me;
   return { accept: granted.accept, reject: granted.reject || own };
 }
@@ -69,7 +69,8 @@ export function decideWithPolicy(
 ): Command {
   return (state, dispatch) => {
     const allowed = listSuggestions(state.doc).filter(
-      (each) => (ids === null || ids.has(each.id)) && suggestionPermissions(each, policy)[decision],
+      (each) =>
+        (ids === null || ids.has(each.id)) && getSuggestionPermissions(each, policy)[decision],
     );
     if (!allowed.length) return false;
     const tr = state.tr.setMeta(suggestionsKey, 'decide');
@@ -78,8 +79,8 @@ export function decideWithPolicy(
     if (!decideSuggestions(tr, decision, options)) return false;
     // A decision that takes another suggestion with it, as withdrawing a table takes the text
     // suggested in its cells, needs the right to decide that one too.
-    const taken = suggestionDecisionOf(tr)?.dependents ?? [];
-    if (taken.some(({ suggestion }) => !suggestionPermissions(suggestion, policy)[decision]))
+    const taken = getSuggestionDecision(tr)?.dependents ?? [];
+    if (taken.some(({ suggestion }) => !getSuggestionPermissions(suggestion, policy)[decision]))
       return false;
     dispatch?.(tr.scrollIntoView());
     return true;

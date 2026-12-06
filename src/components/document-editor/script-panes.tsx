@@ -15,12 +15,12 @@ import { contentsKey } from '../../engine/contents.js';
 import { hostResult } from '../../host/host-result.js';
 import type { ScriptRunnerAdapter, ScriptVocabularyEntry } from '../../host/index.js';
 import {
+  findSectionAt,
+  formatNumberingCounters,
+  getNumberingCountersAt,
   isDocumentFormatError,
   type NumberingCounters,
-  numberingCountersAt,
-  numberingCounterValues,
   readDocumentFile,
-  sectionAt,
   type StoredContent,
   type TemplateFile,
   writeDocumentFile,
@@ -121,11 +121,11 @@ export async function previewScript(
   if (!result.ok) return { status: 'error', message: result.error.message ?? '' };
   try {
     const place = Math.min(at, doc.content.size);
-    const section = sectionAt(doc.resolve(place))?.name ?? null;
+    const section = findSectionAt(doc.resolve(place))?.name ?? null;
     return {
       status: 'ready',
       document: outputDocument(result.value.content, doc.type.schema, section),
-      counters: numberingCountersAt(doc, template, place),
+      counters: getNumberingCountersAt(doc, template, place),
     };
   } catch (error) {
     // Why the format refused it helps whoever wrote the script; anything else is not for them.
@@ -198,7 +198,7 @@ export function ScriptPreview({
   const message = previewMessage(preview, labels, blocked);
   const counters: MeasuredStyle | undefined =
     preview.status === 'ready'
-      ? { '--de-script-editor-counters': numberingCounterValues(preview.counters) }
+      ? { '--de-script-editor-counters': formatNumberingCounters(preview.counters) }
       : undefined;
   return (
     <div {...hooks.slot('preview', { status: preview.status })} style={counters}>

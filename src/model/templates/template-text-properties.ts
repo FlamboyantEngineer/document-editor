@@ -163,7 +163,7 @@ export interface ContentsListProperties {
  * title's and entries' type, padding and spacing, each row its level's type, indentation, spacing
  * and leader. Unset values are left out, so the stylesheet's fallback applies.
  */
-export function contentsListProperties(
+export function getContentsListProperties(
   list: ResolvedContentsList,
   fontStacks?: FontStacks,
 ): ContentsListProperties {
@@ -194,7 +194,7 @@ export function contentsListProperties(
  * A custom style's properties (`--doc-custom-*`), which a block in the style carries: its font,
  * size, weight, slant, colour, line height, alignment and spacing, as the template sets them.
  */
-export function customStyleProperties(
+export function getCustomStyleProperties(
   text: TextSettings | null | undefined,
   fontStacks?: FontStacks,
 ): CustomProperties {

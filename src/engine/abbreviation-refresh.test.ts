@@ -6,7 +6,7 @@ import type { HostResult } from '../host/index.js';
 import type { GlossaryEntry } from '../model/glossary.js';
 import { ABBREVIATION_CACHE_REFRESH_META, readDocumentFile } from '../model/index.js';
 import { createAbbreviationRefresh } from './abbreviation-refresh.js';
-import { abbreviationReadings, refreshAbbreviations } from './abbreviations.js';
+import { listAbbreviationReadings, refreshAbbreviations } from './abbreviations.js';
 import { markSystemChange } from './transaction-kind.js';
 
 const STALE = { id: 'g1', abbreviation: 'GSE', expansion: 'Ground equipment' };
@@ -83,7 +83,7 @@ function paste(view: EditorView) {
 }
 
 const expansions = (view: EditorView) =>
-  abbreviationReadings(view.state.doc).map((each) => each.expansion);
+  listAbbreviationReadings(view.state.doc).map((each) => each.expansion);
 const settle = () =>
   new Promise((done) => {
     setTimeout(done, 0);

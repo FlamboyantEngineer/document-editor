@@ -129,7 +129,7 @@ export interface AnchorOptions {
  * The stretches of text a selection covers in reading order: one for a text selection, one per
  * cell for a cell selection; only those holding text or an inline object.
  */
-export function selectionRanges(state: EditorState): CommentRange[] {
+export function getSelectionRanges(state: EditorState): CommentRange[] {
   if (state.selection.empty) return [];
   return state.selection.ranges
     .map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }))
@@ -138,8 +138,8 @@ export function selectionRanges(state: EditorState): CommentRange[] {
 }
 
 /** The selected text, as a new comment would quote it; empty without a selection. */
-export function selectedText(state: EditorState): string {
-  return selectionRanges(state)
+export function getSelectedText(state: EditorState): string {
+  return getSelectionRanges(state)
     .map(({ from, to }) => state.doc.textBetween(from, to, ' ', ' '))
     .join(' ');
 }
@@ -173,7 +173,8 @@ export function anchorCommentRanges(
 export function addCommentAnchor(thread: string, options: AnchorOptions = {}): Command {
   return (state, dispatch) => {
     const tr = state.tr;
-    if (!anchorCommentRanges(tr, { thread, ranges: selectionRanges(state) }, options)) return false;
+    if (!anchorCommentRanges(tr, { thread, ranges: getSelectionRanges(state) }, options))
+      return false;
     dispatch?.(outOfHistory(tr));
     return true;
   };

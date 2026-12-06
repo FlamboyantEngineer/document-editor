@@ -5,7 +5,7 @@
 import { isBoolean, isNumber } from '../../../utils/value-guards.js';
 import { storedBodyOf } from '../../schema/caption-content.js';
 import { storedMathSource, type StoredNode } from '../document-format.js';
-import { keptContent } from '../left-out.js';
+import { keepAcceptedContent } from '../left-out.js';
 import { abbreviationTable } from './abbreviations.js';
 import { codeFence, escapeHeadingEnd, escapeLineStart } from './escape.js';
 import { captionLine, imageOf, inlines } from './inlines.js';
@@ -107,7 +107,7 @@ const BLOCKS = new Map<string, (node: StoredNode, writing: Writing) => string | 
 export function blocks(content: readonly StoredNode[] | undefined, writing: Writing): string[] {
   const result: string[] = [];
   let previousList: string | null = null;
-  for (const node of keptContent(content, writing.suggestions)) {
+  for (const node of keepAcceptedContent(content, writing.suggestions)) {
     const list = node.type === 'bulletList' || node.type === 'orderedList';
     const alternate: boolean = list && previousList === node.type;
     const write = BLOCKS.get(node.type);

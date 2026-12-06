@@ -7,7 +7,7 @@ import { documentWithRegions } from '../../../test/pages-fixtures.js';
 import { createBodySelection } from '../../engine/body-selection.js';
 import { keptByShape } from '../../engine/shape-kept.js';
 import { DEFAULT_SHORTCUTS } from '../../engine/shortcuts.js';
-import { documentRegions } from '../../model/index.js';
+import { listDocumentRegions } from '../../model/index.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { isMarkActive, listCommand, listItems } from './format-items.js';
@@ -48,7 +48,7 @@ describe('format buttons', () => {
     const selection = createBodySelection(doc);
     if (!selection || !strong) throw new Error('Missing selection or mark');
     const start = EditorState.create({ doc, selection });
-    const [first, last] = documentRegions(doc, new Set(['content']));
+    const [first, last] = listDocumentRegions(doc, new Set(['content']));
     if (!first || !last) throw new Error('Missing body');
     const mark = strong.create();
     const firstBold = start.apply(

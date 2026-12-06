@@ -40,7 +40,7 @@ const HEADING_STYLES = [
  * its own paragraph or heading styles. Every consumer of numbering uses this, so the editor, lists
  * of contents, references and exports agree.
  */
-export function sectionRestartsNumbering(section: TemplateSection | null | undefined): boolean {
+export function hasNumberingRestart(section: TemplateSection | null | undefined): boolean {
   if (!section) return false;
   if (isBoolean(section.restartNumbering)) return section.restartNumbering;
   const styles = section.styles;

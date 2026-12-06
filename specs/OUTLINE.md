@@ -22,7 +22,7 @@ Verification: `src/engine/outline.test.ts`
 
 ### DOCE-OUTLINE-1.3 - A heading's span
 
-`headingSectionSpan(doc, pos)` shall give the span a structural heading heads: from the heading to the next structural heading of its level or above, across the document's sections, or else to the end of its last content; and null for a position that holds no structural heading. A host scopes a review or a comparison to it (DOCE-VERSIONS-2.6).
+`findHeadingSectionSpan(doc, pos)` shall give the span a structural heading heads: from the heading to the next structural heading of its level or above, across the document's sections, or else to the end of its last content; and null for a position that holds no structural heading. A host scopes a review or a comparison to it (DOCE-VERSIONS-2.6).
 
 Implementation: `src/engine/outline.ts`
 Verification: `src/engine/outline.test.ts`
@@ -54,7 +54,7 @@ Verification: `e2e/document-panels.spec.ts`, `src/components/document-panels/doc
 
 ### DOCE-OUTLINE-3.1 - The selection's address
 
-`selectionAddress(state)` shall give the selection's address: the text block holding it, by element id, with the selection's offsets in its text, each inline object counting as one; for a selection across blocks, the nearest element with an id holding both, without offsets; null when there is none. A host keeps it to come back to the same text.
+`getSelectionAddress(state)` shall give the selection's address: the text block holding it, by element id, with the selection's offsets in its text, each inline object counting as one; for a selection across blocks, the nearest element with an id holding both, without offsets; null when there is none. A host keeps it to come back to the same text.
 
 Implementation: `src/engine/reveal.ts`
 Verification: `src/engine/reveal.test.ts`

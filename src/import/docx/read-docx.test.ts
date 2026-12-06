@@ -31,14 +31,14 @@ import { writeZip } from '../../model/format/zip.js';
 import { storedBodyOf, storedCaption } from '../../model/schema/caption-content.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { composeDocumentFile } from '../../model/templates/template-sections.js';
-import { importWarningGroup } from '../import-warnings.js';
+import { getImportWarningGroup } from '../import-warnings.js';
 import { type DocxRead, readDocx } from './read-docx.js';
 
 const warning = (code: string, detail: string, count: number) => ({
   code,
   detail,
   count,
-  group: importWarningGroup(code),
+  group: getImportWarningGroup(code),
 });
 
 type Read = Extract<DocxRead, { ok: true }>;

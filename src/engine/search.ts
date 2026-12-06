@@ -16,7 +16,7 @@ import { isEditRangeLocked } from './edit-lock.js';
 import { replaceMarkedText } from './replace-text.js';
 import { scrollRangeIntoView } from './reveal.js';
 import { searchHistoryKey, willCloseSearchHistory } from './search-history.js';
-import { allMatches, eachMatch, matchAt, type MatchList, NO_MATCHES } from './search-matches.js';
+import { allMatches, eachMatch, getMatchAt, type MatchList, NO_MATCHES } from './search-matches.js';
 import { followShown } from './search-shown.js';
 import {
   applySearch,
@@ -32,7 +32,7 @@ import { isMatchReplaceable, type SearchOptions } from './search-text.js';
 export type { SearchScope, SearchState } from './search-state.js';
 export { SEARCH_MATCH_ATTR, SEARCH_RESULT_ATTR, searchKey, searchPaneKey } from './search-state.js';
 export type { SearchMatch, SearchOptions } from './search-text.js';
-export { isMatchReplaceable, searchSeed } from './search-text.js';
+export { getSearchSeed, isMatchReplaceable } from './search-text.js';
 
 // A replacement's undo boundary follows the complete edit, including transactions appended by
 // other plugins. The dispatch may have applied it to a newer state than the command started with.
@@ -100,7 +100,7 @@ export function setSearch(
 // Selects a match and makes it current; the selection reveal brings it into view, from the find
 // bar too (DOCE-EDITING-2.12).
 function selectAt(state: EditorState, index: number) {
-  const match = matchAt(searchKey.getState(state)?.list ?? NO_MATCHES, index);
+  const match = getMatchAt(searchKey.getState(state)?.list ?? NO_MATCHES, index);
   if (!match) return null;
   return state.tr
     .setMeta(searchKey, { current: index })
@@ -134,7 +134,7 @@ export const selectPreviousMatch: Command = selectMatch(-1);
  */
 export function revealMatchAt(index: number, scope: SearchScope = 'find'): Command {
   return (state, dispatch, view) => {
-    const match = matchAt(searchState(state, scope)?.list ?? NO_MATCHES, index);
+    const match = getMatchAt(searchState(state, scope)?.list ?? NO_MATCHES, index);
     if (!match) return false;
     dispatch?.(
       state.tr.setMeta(searchKeys[scope], { current: index }).setMeta('addToHistory', false),
@@ -152,7 +152,7 @@ export function revealMatchAt(index: number, scope: SearchScope = 'find'): Comma
 export function replaceMatch(replacement: string, scope: SearchScope = 'find'): Command {
   return (state, dispatch, view) => {
     const search = searchState(state, scope);
-    const match = search && matchAt(search.list, search.current);
+    const match = search && getMatchAt(search.list, search.current);
     if (!match || !isMatchReplaceable(state, match)) return false;
     if (dispatch) {
       const tr = replaceMarkedText(state.tr, match, replacement);
@@ -203,7 +203,7 @@ export function leaveSearch(scope: SearchScope = 'find'): Command {
       const tr = state.tr
         .setMeta(searchKeys[scope], { hidden: true })
         .setMeta('addToHistory', false);
-      const match = matchAt(search.list, search.current);
+      const match = getMatchAt(search.list, search.current);
       if (match) tr.setSelection(TextSelection.create(tr.doc, match.from, match.to));
       dispatch(tr.scrollIntoView());
     }

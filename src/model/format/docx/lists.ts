@@ -5,7 +5,7 @@
 
 import { isBoolean, isNumber } from '../../../utils/value-guards.js';
 import type { StoredNode } from '../document-format.js';
-import { keptContent } from '../left-out.js';
+import { keepAcceptedContent } from '../left-out.js';
 import { strikeRuns } from './direct-properties.js';
 import { inlines, run } from './inline.js';
 import { addNumberedList, numberingProperties } from './numbering.js';
@@ -69,10 +69,10 @@ export function writeList(node: StoredNode, writing: Writing, place: ListPlace):
       ? numbers.bullets
       : addNumberedList(numbering, numbers, { start, level });
   const inner = { ...writing, structural: false };
-  return keptContent(node.content, writing.suggestions)
+  return keepAcceptedContent(node.content, writing.suggestions)
     .map((item) => {
       const number = isChecklistItem(item) ? numbers.checklist : listNumber;
-      return keptContent(item.content, writing.suggestions)
+      return keepAcceptedContent(item.content, writing.suggestions)
         .map((child, index) => {
           if (isList(child)) return writeList(child, writing, { ...place, depth: place.depth + 1 });
           if (child.type !== 'paragraph') return place.blocks([child], inner);

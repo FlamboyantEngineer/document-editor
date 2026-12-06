@@ -9,7 +9,7 @@ import { createBlockLayout } from '../layout-engine/blocks/block-layout.js';
 import { blockMetrics } from '../layout-engine/blocks/metrics.js';
 import { hiddenSuggestion } from '../layout-engine/hidden-suggestions.js';
 import { createTextLayout, type TextLayout } from '../layout-engine/text-layout.js';
-import { documentLanguage } from '../model/index.js';
+import { getDocumentLanguage } from '../model/index.js';
 import { bodyVariablesKey, bodyVariablesOf } from './body-variables.js';
 import { contentWidths } from './content-width.js';
 import { drawnContents } from './contents-drawn.js';
@@ -77,7 +77,7 @@ function engineLayouts(
   // What the body text's variables show, and the key a kept layout of a block holding some matches.
   const body = bodyVariablesOf(numbers, contents);
   const variablesKey = (node: ProseMirrorNode) => bodyVariablesKey(node, body);
-  const { template, language = documentLanguage(null, options.template) } = options;
+  const { template, language = getDocumentLanguage(null, options.template) } = options;
   const measureContext = options.measureContext ?? unhintedContext;
   const select = measuringWith(measureContext, language);
   select();

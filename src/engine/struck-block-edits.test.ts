@@ -12,7 +12,7 @@ import {
   typing,
 } from '../../test/suggesting.js';
 import { acceptAllSuggestions, rejectAllSuggestions } from './suggestion-decisions.js';
-import { keepStruckBlocks, suggestionRefusalOf } from './suggestion-refusal.js';
+import { getSuggestionRefusal, keepStruckBlocks } from './suggestion-refusal.js';
 import { markRemote } from './transaction-kind.js';
 
 // Ada suggests splitting "Reports go to the desk." before " the desk".
@@ -52,7 +52,7 @@ describe('editing a block suggested deleted whole without suggesting', () => {
     const struck = adaStrikes();
     const typed = edit(select(struck, positionOf(struck.doc, 'go')), typing('XX'));
     expect(typed.doc.eq(struck.doc)).toBe(true);
-    expect(suggestionRefusalOf(typed)?.reason).toBe('struck');
+    expect(getSuggestionRefusal(typed)?.reason).toBe('struck');
   });
 
   it('DOCE-SUGGESTIONS-1.8 refuses deleting inside it', () => {
@@ -60,7 +60,7 @@ describe('editing a block suggested deleted whole without suggesting', () => {
     const from = positionOf(struck.doc, 'go');
     const deleted = edit(select(struck, from, from + 2), deleteSelection);
     expect(deleted.doc.eq(struck.doc)).toBe(true);
-    expect(suggestionRefusalOf(deleted)?.reason).toBe('struck');
+    expect(getSuggestionRefusal(deleted)?.reason).toBe('struck');
   });
 
   it('DOCE-SUGGESTIONS-1.8 lets a remote change and a decision edit it', () => {
@@ -83,7 +83,7 @@ describe('editing a pending split without suggesting', () => {
     ] as const;
     for (const [value, head, tail] of cases) {
       const typed = edit(select(split, positionOf(split.doc, value)), typing('XX'));
-      expect(suggestionRefusalOf(typed)).toBeNull();
+      expect(getSuggestionRefusal(typed)).toBeNull();
       expect(blocksOf(run(typed, acceptAllSuggestions).doc)).toEqual([`-:${head}`, `-:${tail}`]);
       expect(blocksOf(run(typed, rejectAllSuggestions).doc)).toEqual([`-:${head}${tail}`]);
     }

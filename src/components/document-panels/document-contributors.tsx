@@ -8,11 +8,11 @@ import { Switch } from '@flamboyantengineer/ui-components/switch';
 import { UserIdentity } from '@flamboyantengineer/ui-components/user-identity';
 import type { ReactNode } from 'react';
 import {
-  colorSlotsOf,
   type DocumentAuthor,
-  documentAuthors,
+  getColorSlots,
   hasUnattributedText,
   isAuthorshipShown,
+  listDocumentAuthors,
 } from '../../engine/index.js';
 import type { EditorHost, EditorPerson } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
@@ -115,13 +115,13 @@ interface ShownWriters {
   readonly shown: boolean;
 }
 
-// The writers and their slots, from the text each wrote kept for each block (`documentAuthors`);
+// The writers and their slots, from the text each wrote kept for each block (`listDocumentAuthors`);
 // how much each wrote is not shown, so a letter typed draws nothing.
 const selectWriters = ({ state }: EditorContext): ShownWriters => {
-  const slots = colorSlotsOf(state);
+  const slots = getColorSlots(state);
   return {
     slots,
-    authors: documentAuthors(state.doc, slots).map(({ id, slot }) => ({ id, slot })),
+    authors: listDocumentAuthors(state.doc, slots).map(({ id, slot }) => ({ id, slot })),
     unknown: hasUnattributedText(state.doc),
     shown: isAuthorshipShown(state),
   };

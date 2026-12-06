@@ -3,7 +3,7 @@ import { blockBuilders, standInBlockLayout } from '../../../test/layout-engine-f
 import type { TemplateFile } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../../model/templates/base-template.js';
-import { templatePageMetrics } from '../../model/templates/template-properties.js';
+import { getTemplatePageMetrics } from '../../model/templates/template-properties.js';
 
 const schema = createDocumentSchema();
 const { node, paragraph, heading } = blockBuilders(schema);
@@ -35,7 +35,7 @@ describe('page regions', () => {
 
   it('DOCE-PAGINATION-11.10 cuts a header off at a third of the page between its margins', () => {
     const { layout } = standInBlockLayout({ template });
-    const { height, margins } = templatePageMetrics(template);
+    const { height, margins } = getTemplatePageMetrics(template);
     const most = (height - margins.top - margins.bottom) / 3;
     const lines = Array.from({ length: 80 }, () => paragraph(10));
     const header = layout.layoutRegion(node('page_header', null, lines), place);

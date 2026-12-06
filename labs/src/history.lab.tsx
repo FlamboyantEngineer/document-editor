@@ -12,7 +12,7 @@ import {
   DocumentEditor,
   DocumentHistory,
   DocumentHistoryBanner,
-  historicalEditorProps,
+  getHistoricalEditorProps,
   useDocumentSession,
   useDocumentVersions,
   useSessionValue,
@@ -182,7 +182,7 @@ function History({
   const document = useSessionValue(session.document);
   const view = useSessionValue(versions.view);
   if (!document) return <p>Opening the document…</p>;
-  const shown = view ? historicalEditorProps(versions, { view }) : null;
+  const shown = view ? getHistoricalEditorProps(versions, { view }) : null;
   return (
     <div className="lab-layout">
       <div>

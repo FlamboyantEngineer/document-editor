@@ -2,19 +2,19 @@
 // given: the file upgraded to the current format (`upgradeTemplateFile`) and validated
 // (`validateTemplateFile`, with the schema, so its content and images are checked too), each error
 // naming its setting; and, once it reads, the sections every document of it has
-// (`requiredTemplateSections`), the settings it leaves unset (`missingTemplateSettings`) and the
-// host's keyed records it inherits (`extensionRecord`, an entry set to `false` removing the one
+// (`listRequiredTemplateSections`), the settings it leaves unset (`listMissingTemplateSettings`) and the
+// host's keyed records it inherits (`getExtensionRecord`, an entry set to `false` removing the one
 // inherited).
 
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
   createDocumentSchema,
-  extensionRecord,
+  getExtensionRecord,
   isStoredFile,
   isTemplateFile,
-  missingTemplateSettings,
-  requiredTemplateSections,
+  listMissingTemplateSettings,
+  listRequiredTemplateSections,
   resolveTemplateFile,
   type TemplateFile,
   upgradeTemplateFile,
@@ -103,8 +103,8 @@ function check(source: string): TemplateCheck {
   if (errors.length || !isTemplateFile(template)) return { errors };
   return {
     errors,
-    required: requiredTemplateSections(template).map((section) => section.name),
-    missing: missingTemplateSettings(template).length,
+    required: listRequiredTemplateSections(template).map((section) => section.name),
+    missing: listMissingTemplateSettings(template).length,
   };
 }
 
@@ -125,12 +125,12 @@ export function mountTemplateFileCheck(): void {
     return check(source.value);
   });
   on('missing-settings', () => ({
-    root: missingTemplateSettings(ROOT).slice(0, 5),
-    rootCount: missingTemplateSettings(ROOT).length,
-    resolvedCount: missingTemplateSettings(resolved(ROOT)).length,
+    root: listMissingTemplateSettings(ROOT).slice(0, 5),
+    rootCount: listMissingTemplateSettings(ROOT).length,
+    resolvedCount: listMissingTemplateSettings(resolved(ROOT)).length,
   }));
   on('extension-records', () => ({
-    root: extensionRecord(resolved(ROOT), 'stamps'),
-    child: extensionRecord(resolved(CHILD), 'stamps'),
+    root: getExtensionRecord(resolved(ROOT), 'stamps'),
+    child: getExtensionRecord(resolved(CHILD), 'stamps'),
   }));
 }

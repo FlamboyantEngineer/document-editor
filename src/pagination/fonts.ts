@@ -12,7 +12,7 @@ import { fontSettings } from './font-settings.js';
 export const FONT_TIMEOUT = 5000;
 
 /** The font families a template's settings name (`font`), each once, in the order they appear. */
-export function templateFontFamilies(template: TemplateFile): string[] {
+export function listTemplateFontFamilies(template: TemplateFile): string[] {
   const families = new Set<string>();
   if (!isFields(template)) return [];
   for (const { font } of fontSettings(template)) {
@@ -31,7 +31,7 @@ export function loadTemplateFonts(
   template: TemplateFile,
   { timeout = FONT_TIMEOUT }: { timeout?: number | undefined } = {},
 ): Promise<HostResult<readonly string[]>> | undefined {
-  const families = templateFontFamilies(template);
+  const families = listTemplateFontFamilies(template);
   if (!fonts || !families.length) return undefined;
   return hostResult(() => fonts.load(families, { timeout }));
 }

@@ -21,11 +21,11 @@ import {
   type ChangeLine,
   type ChangeLineKind,
   type ChangeLines,
+  listVersionChanges,
+  pickStrongerChange,
   setChangeLines,
-  strongerChange,
-  versionChanges,
 } from '../../engine/index.js';
-import { findTemplateSection, sectionAt, type TemplateFile } from '../../model/index.js';
+import { findSectionAt, findTemplateSection, type TemplateFile } from '../../model/index.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
 import { isElement } from '../../utils/is-element.js';
 import { measureChangeInsets } from './change-bar-insets.js';
@@ -135,7 +135,7 @@ const SHOW_ALL: ShownChange = () => true;
  * position's section, or else the template, turns it off.
  */
 export function shownChangesAt(template: TemplateFile, $pos: ResolvedPos): ShownChange {
-  const section = sectionAt($pos);
+  const section = findSectionAt($pos);
   const name = section ? (section.name ?? '') : null;
   const own = findTemplateSection(template, name)?.changeBars;
   return (kind) => {
@@ -156,7 +156,7 @@ function lineKinds(
   const formatted = block.getAttribute('data-diff-lines') === 'formatting' && shown('formatting');
   const kinds: (ChangeLineKind | null)[] = bands.map(() => (formatted ? 'formatting' : null));
   const mark = (index: number, kind: ChangeLineKind) => {
-    if (shown(kind)) kinds[index] = strongerChange(kinds[index] ?? null, kind);
+    if (shown(kind)) kinds[index] = pickStrongerChange(kinds[index] ?? null, kind);
   };
   const marked = [...block.querySelectorAll(marks)].filter((element) => !isDrawn(element));
   for (const element of marked) {
@@ -280,7 +280,7 @@ export function useChangeLines(
     readonly markup: DocumentMarkup;
   },
 ) {
-  const changes = versionChanges(state);
+  const changes = listVersionChanges(state);
   const suggestions = markup === 'simple';
   const laidOut = useLayoutCount(view);
   useEffect(() => {

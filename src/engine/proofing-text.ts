@@ -3,7 +3,7 @@
 // long texts cut into segments a proofer takes at once.
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
-import { type RegionKind, regionKind } from '../model/index.js';
+import { getRegionKind, type RegionKind } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { type ChildCounts, sumChildren } from './child-sums.js';
 
@@ -22,7 +22,7 @@ export function proofingRangeMatches($from: ResolvedPos, to: number, text: strin
     return false;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     const node = $from.node(depth);
-    if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(regionKind(node)))
+    if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(getRegionKind(node)))
       return false;
   }
   let checked = true;
@@ -96,7 +96,7 @@ export function proofedBlocks(
 ): ProofedBlock[] {
   const blocks: ProofedBlock[] = [];
   doc.descendants((node, pos) => {
-    if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(regionKind(node)))
+    if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(getRegionKind(node)))
       return false;
     if (!node.isTextblock) return true;
     const block = blockText(node);
@@ -134,7 +134,7 @@ export function countUnchecked(node: ProseMirrorNode, context: UncheckedContext)
 
 // A node's unchecked blocks, unless they are kept.
 function uncheckedIn(node: ProseMirrorNode, context: UncheckedContext): number {
-  if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(regionKind(node))) return 0;
+  if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(getRegionKind(node))) return 0;
   if (node.isTextblock) {
     const { text, language } = blockText(node);
     const key = text.trim() && proofingTextKey({ text, language: language ?? context.language });
@@ -158,7 +158,7 @@ export interface TextSegment {
  * A text cut into segments of at most `limit` characters, each ending after a sentence or, failing
  * one, a space, so a proofer never sees a word cut in two; a text within the limit is one segment.
  */
-export function segmentsOf(text: string, limit: number): TextSegment[] {
+export function splitTextSegments(text: string, limit: number): TextSegment[] {
   const segments: TextSegment[] = [];
   let offset = 0;
   while (text.length - offset > limit) {

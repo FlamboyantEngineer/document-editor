@@ -5,7 +5,7 @@
 
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { pasteUnformattedText } from '../../engine/clipboard-text.js';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 
 // How long an armed paste waits for the browser's paste event.
 const ARMED_FOR = 1000;
@@ -30,7 +30,7 @@ export function plainPaste(now: () => number = () => Date.now()): PlainPaste {
   let armed: Armed | null = null;
   return {
     keydown(view, event) {
-      armed = matchesShortcut(shortcutsOf(view.state), 'paste-plain', event)
+      armed = isShortcutPress(getShortcuts(view.state), 'paste-plain', event)
         ? { view, at: now() }
         : null;
     },

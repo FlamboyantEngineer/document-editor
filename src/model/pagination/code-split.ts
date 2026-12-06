@@ -9,7 +9,7 @@ import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
 import { canSplitAt, measuredLineRange, snapSplitHeight } from './text-line-split.js';
 import {
-  contentText,
+  getContentText,
   memoize,
   splitBlock,
   splitTextNode,
@@ -182,7 +182,7 @@ export function splitCode(
   const linked = node.type.name === 'linked_code_block';
   const code = linked ? String(node.attrs.code ?? '') : null;
   const breaks = codeBreaks.get(node) ?? {
-    offsets: sourceBreaks(code ?? contentText(node)),
+    offsets: sourceBreaks(code ?? getContentText(node)),
     start: 0,
   };
   codeBreaks.set(node, breaks);

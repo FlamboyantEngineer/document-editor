@@ -6,7 +6,7 @@
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Fields, isString } from '../../utils/value-guards.js';
-import { referenceBaselineOf } from '../reference-format.js';
+import { getReferenceBaseline } from '../reference-format.js';
 import type { CatalogEntry } from './contents-kinds.js';
 
 const attrText = <V>(value: V): string => (isString(value) ? value.trim() : '');
@@ -35,7 +35,7 @@ function partsOf(mark: Mark | undefined): CitedParts {
 
 // What a citation formatted for the whole document, which replaces its parts.
 const formattedOf = (mark: Mark | undefined) =>
-  (mark ? referenceBaselineOf(mark) : null)?.bibliographyLabel?.trim() ?? '';
+  (mark ? getReferenceBaseline(mark) : null)?.bibliographyLabel?.trim() ?? '';
 
 // A work with authors, cited as a paper: authors, (year), title, pages and number, each ending
 // in a full stop and left out when the citation did not record it. Its revision is its year.

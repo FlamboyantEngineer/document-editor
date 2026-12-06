@@ -15,7 +15,7 @@ import {
 import { sectionScope } from '../model/pagination/document-pages.js';
 import { isFunction } from '../utils/value-guards.js';
 import { hasBodyPageVariable } from './body-variables.js';
-import { type FootnoteArea, footnoteAreaHeight } from './footnote-area.js';
+import { type FootnoteArea, measureFootnoteArea } from './footnote-area.js';
 import { forcedLinesKey } from './forced-lines.js';
 import {
   type IncrementalResult,
@@ -178,7 +178,7 @@ function layoutSection(
   const pageHeight = (blocks: readonly LayoutBlock[], index: number) => {
     if (!area) return baseHeight(index);
     const fresh = cited(blocks, { skip: perPage ? undefined : (id) => shown.has(id), hidden });
-    return baseHeight(index) - footnoteAreaHeight(area, fresh);
+    return baseHeight(index) - measureFootnoteArea(area, fresh);
   };
   const measuredPage = (page: readonly LayoutBlock[], index: number): PageKept => {
     const available = pageHeight(page, index);

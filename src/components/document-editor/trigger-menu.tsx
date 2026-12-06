@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { type TextTrigger, triggerAt, type TriggerMatch } from '../../engine/index.js';
+import { findTriggerAt, type TextTrigger, type TriggerMatch } from '../../engine/index.js';
 import { isElement } from '../../utils/is-element.js';
 
 /** The key handlers of the open menus, which the document's keys ask before its own. */
@@ -40,7 +40,7 @@ export function menuTakesKey(keys: MenuKeys, event: KeyboardEvent): boolean {
  */
 export function useTriggerMatch(state: EditorState, trigger: TextTrigger, isEnabled: boolean) {
   const [dismissed, setDismissed] = useState<number | null>(null);
-  const match = isEnabled ? triggerAt(state, trigger) : null;
+  const match = isEnabled ? findTriggerAt(state, trigger) : null;
   if (!match && dismissed !== null) setDismissed(null);
   const open = match && match.from !== dismissed ? match : null;
   return { match: open, dismiss: () => setDismissed(match?.from ?? null) };

@@ -7,9 +7,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { dropDeletedCopies } from './deleted-copies.js';
 import {
-  continuesFragment,
   FRAGMENT_RULES,
   type FragmentRules,
+  isContinuedFragment,
   isFragment,
   joinAt,
   joinBlocks,
@@ -168,7 +168,7 @@ function seamPlan(
       if (region === content) contentPos += offset;
     });
     content.forEach((block, offset, at) => {
-      const continued = previous !== null && continuesFragment(previous, block, rules);
+      const continued = previous !== null && isContinuedFragment(previous, block, rules);
       if (at === 0 && index > from) continues.set(index, continued);
       else if (continued) planned = false;
       blocks.push({ pos: contentPos + 1 + offset, node: block, continues: continued });

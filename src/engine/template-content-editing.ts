@@ -1,5 +1,5 @@
 // Editing a template's section content and placeholders in place, on the pages of its preview shown
-// in parts (`templatePreviewDocument` with `parts`): each template section's starting content and
+// in parts (`createTemplatePreview` with `parts`): each template section's starting content and
 // its placeholder are sections the writer edits, and the host hears each part's new content to
 // write into its template. The rest of the preview is a read-only sample of the template's styles;
 // its headers and footers stay the template's, edited as region editing edits them.
@@ -9,11 +9,11 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirr
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
   type DocumentSection,
-  documentSections,
+  findRegionAt,
   joinDocumentPages,
-  regionAt,
+  listDocumentSections,
+  listTemplatePartSections,
   type TemplatePartChange,
-  templatePartSections,
   writeStoredContent,
 } from '../model/index.js';
 import { footnotesOf } from './document-sections.js';
@@ -44,8 +44,8 @@ export function editsTemplateContent(state: EditorState): boolean {
  * the writer may change a template section's content and placeholder and the pages' headers and
  * footers, and nothing of the sample around them, a section's own sample shown alone included.
  */
-export function templatePreviewLock(doc: ProseMirrorNode, pos: number): boolean {
-  const region = regionAt(doc.resolve(pos));
+export function isTemplatePreviewLocked(doc: ProseMirrorNode, pos: number): boolean {
+  const region = findRegionAt(doc.resolve(pos));
   if (!region) return true;
   if (region.kind === 'header' || region.kind === 'footer') return false;
   return region.kind !== 'content' || !isPartSection(doc, region.section);
@@ -55,7 +55,7 @@ export function templatePreviewLock(doc: ProseMirrorNode, pos: number): boolean 
 // of its name. A third holds the sample of a section shown alone.
 function isPartSection(doc: ProseMirrorNode, section: DocumentSection) {
   if (section.name === null) return false;
-  const before = documentSections(doc)
+  const before = listDocumentSections(doc)
     .slice(0, section.index)
     .filter((each) => each.name === section.name);
   return before.length < 2;
@@ -63,7 +63,7 @@ function isPartSection(doc: ProseMirrorNode, section: DocumentSection) {
 
 // The names of a document's sections in order, which a writer's change keeps.
 const sectionNames = (doc: ProseMirrorNode) =>
-  documentSections(doc)
+  listDocumentSections(doc)
     .map((section) => section.name ?? '')
     .join('\u0000');
 
@@ -77,8 +77,10 @@ const isWriters = (tr: Transaction) =>
 
 // Each part's section marked with the part it holds, and the sample's sections as the sample.
 function decorate(doc: ProseMirrorNode): DecorationSet {
-  const parts = new Map(templatePartSections(doc).map(({ section, part }) => [section.pos, part]));
-  const decorations = documentSections(doc).map(({ node, pos }) =>
+  const parts = new Map(
+    listTemplatePartSections(doc).map(({ section, part }) => [section.pos, part]),
+  );
+  const decorations = listDocumentSections(doc).map(({ node, pos }) =>
     Decoration.node(pos, pos + node.nodeSize, { 'data-template-part': parts.get(pos) ?? 'sample' }),
   );
   return DecorationSet.create(doc, decorations);
@@ -87,7 +89,7 @@ const wholeParts = (doc: ProseMirrorNode) => {
   const paged = doc.children.some(
     (section) => section.type.name === 'page_section' && section.childCount > 1,
   );
-  return templatePartSections(paged ? joinDocumentPages(doc).doc : doc);
+  return listTemplatePartSections(paged ? joinDocumentPages(doc).doc : doc);
 };
 
 // The parts whose content a change made differ, each with its new content.

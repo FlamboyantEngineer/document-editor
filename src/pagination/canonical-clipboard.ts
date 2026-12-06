@@ -9,7 +9,7 @@ import type { ResolvedPos, Slice } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import type { EditorProps, EditorView } from 'prosemirror-view';
-import { contentSlice } from '../model/index.js';
+import { joinSliceContent } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
 import { requireDefined } from '../utils/value-guards.js';
 import { type CanonicalPluginsSource, canonicalViewOf } from './canonical-plugins.js';
@@ -64,7 +64,7 @@ function copiedSlice(source: CanonicalPluginsSource, view: EditorView, slice: Sl
   const mapped = own ? canonicalSelection(map, selection, source.canonical().doc) : null;
   return mapped
     ? copiedSectionSlice(mapped.content(), mapped.$from, source.rules())
-    : contentSlice(slice, source.rules());
+    : joinSliceContent(slice, source.rules());
 }
 
 // The first canonical plugin's text of a copied slice; none leaves the text to the view.
@@ -141,7 +141,7 @@ export function canonicalClipboard(source: CanonicalPluginsSource): ClipboardPro
     // A slice that holds pages, as another view of pages copied it, would add a page to a section.
     transformPasted: (slice, view, plain) =>
       transformed(source, view, {
-        value: contentSlice(slice, source.rules()),
+        value: joinSliceContent(slice, source.rules()),
         step: (plugin, value, canonical) =>
           plugin.props.transformPasted?.call(plugin, value, canonical, plain) ?? value,
       }),

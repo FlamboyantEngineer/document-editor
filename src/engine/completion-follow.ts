@@ -4,14 +4,14 @@
 // block they were for.
 
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { automationActor } from './automation.js';
+import { getAutomationActor } from './automation.js';
 import { startsCommentDraft } from './comment-draft.js';
 import { isLocalEdit } from './transaction-kind.js';
 
 // The writer's own edit or caret move: not a collaborator's, a plugin's, the host's or an agent's
 // change, and not a caret that only follows such a change.
 function isOwn(tr: Transaction, before: EditorState): boolean {
-  if (isLocalEdit(tr) && !automationActor(tr)) return true;
+  if (isLocalEdit(tr) && !getAutomationActor(tr)) return true;
   const { selection } = tr;
   return (
     tr.selectionSet &&

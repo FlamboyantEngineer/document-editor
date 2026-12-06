@@ -43,7 +43,7 @@ async function resolveImages(
 
 /**
  * The document as its pages show it once they are ready to print: after the pages settle and the
- * fonts load, with each image's address as `resolveImage` resolves it (`documentSnapshot`).
+ * fonts load, with each image's address as `resolveImage` resolves it (`createDocumentSnapshot`).
  */
 export async function documentSnapshotWhenReady(
   view: EditorView,

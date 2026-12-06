@@ -5,8 +5,8 @@
 import { type Command, EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import {
-  activeLayoutPreset,
   createLayoutSections,
+  getActiveLayoutPreset,
   insertLayoutSectionBelow,
   moveLayoutSection,
   removeLayoutSection,
@@ -15,8 +15,8 @@ import {
 import {
   countWords,
   createDocumentSchema,
+  estimateReadingMinutes,
   readDocumentFile,
-  readingMinutes,
   resolveTemplateFile,
   type StoredNode,
   type TemplateFile,
@@ -95,9 +95,9 @@ function render(): void {
   const authoring = () => mode.checked;
   const update = (view: EditorView) => {
     surface.dataset.mode = authoring() ? 'authoring' : 'reading';
-    const minutes = readingMinutes(countWords(view.state.doc));
+    const minutes = estimateReadingMinutes(countWords(view.state.doc));
     byline.textContent = `Created by Sam Lee, last updated on 7 November 2026 • ${String(minutes)} minute read`;
-    const active = activeLayoutPreset(view.state);
+    const active = getActiveLayoutPreset(view.state);
     buttons.forEach((button) => {
       const command = CONTROL_COMMANDS.get(button.dataset.command ?? '');
       button.disabled = !authoring() || !command?.(view.state);

@@ -1,7 +1,7 @@
 import { hostResult } from '../host/host-result.js';
 import type { ProoferAdapter, ProofingText } from '../host/proofing-adapters.js';
 import type { ProofingOptions, ProofingStatus, SourcedIssue } from './proofing.js';
-import { type ProofedBlock, proofingTextKey, segmentsOf } from './proofing-text.js';
+import { type ProofedBlock, proofingTextKey, splitTextSegments } from './proofing-text.js';
 
 type ProofingLimits = Pick<ProofingOptions, 'batch' | 'batchLength' | 'textLength'>;
 
@@ -39,7 +39,7 @@ function* segmentBatches(blocks: readonly ProofedBlock[], options: ProofingLimit
   let length = 0;
   for (const block of blocks) {
     const key = proofingTextKey(block);
-    for (const { text, offset } of segmentsOf(block.text, segmentLimit)) {
+    for (const { text, offset } of splitTextSegments(block.text, segmentLimit)) {
       if (batch.length >= count || length + text.length > limit) {
         yield batch;
         batch = [];

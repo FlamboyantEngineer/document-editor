@@ -5,10 +5,10 @@ import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { objectBlockAt } from '../../engine/block-commands.js';
 import {
+  findProofingIssueAt,
   isAnyEmbed,
   isPositionLocked,
   type ProofingIssueAt,
-  proofingIssueAt,
 } from '../../engine/index.js';
 import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import { isString } from '../../utils/value-guards.js';
@@ -143,7 +143,7 @@ export function resolveContextTarget(
   const place = placeAt(state, at);
   const markKind = marks.map((mark) => MARK_KINDS.get(mark.type.name)).find(Boolean);
   const kind = place.kind ?? markKind ?? (tableCell ? 'table-cell' : 'text');
-  const issue = proofingIssueAt(state, at);
+  const issue = findProofingIssueAt(state, at);
   return {
     pos: at,
     kind,

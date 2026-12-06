@@ -6,7 +6,12 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { headingLevel } from '../model/contents/contents-kinds.js';
 import { holdsStructuralHeadings } from '../model/contents/structural-heading.js';
-import { catalogDocument, ELEMENT_KINDS, regionKind, type TemplateFile } from '../model/index.js';
+import {
+  catalogDocument,
+  ELEMENT_KINDS,
+  getRegionKind,
+  type TemplateFile,
+} from '../model/index.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { isSectionNode } from '../model/schema/document-structure.js';
 import { isString } from '../utils/value-guards.js';
@@ -49,7 +54,7 @@ function spansOf(doc: ProseMirrorNode): Map<number, Span> {
   let prior: { id: string | null; span: Span; index: number } | null = null;
   let bodyEnd = 0;
   doc.descendants((node, pos) => {
-    if (regionKind(node) === 'content') bodyEnd = pos + node.nodeSize - 1;
+    if (getRegionKind(node) === 'content') bodyEnd = pos + node.nodeSize - 1;
     if (node.type.name !== 'heading') return !node.isTextblock && holdsStructuralHeadings(node);
     if (node.attrs.docTitle === true) return false;
     const id = elementIdOf(node);
@@ -122,7 +127,7 @@ function changedHeadings(
   let toBefore = from;
   for (let index = start; index < endBefore; index += 1) toBefore += then[index]?.nodeSize ?? 0;
   const replaced = end - start === 1 && endBefore - start === 1 ? (then[start] ?? null) : null;
-  const content = regionKind(node) === 'content';
+  const content = getRegionKind(node) === 'content';
   const found = before.filter((each) => each.offset < from);
   let to = from;
   for (let index = start; index < end; index += 1) {
@@ -152,7 +157,7 @@ function headingsInside(
   if (before && previous) found = changedHeadings(node, previous, before);
   else {
     found = [];
-    const content = regionKind(node) === 'content';
+    const content = getRegionKind(node) === 'content';
     node.forEach((child, offset) => {
       found.push(...headingsOfChild(child, { offset, content }, null));
     });
@@ -324,7 +329,7 @@ function highlightsUnder(
  * level or above, or else to the end of the document's last content; null for a position that
  * holds no structural heading.
  */
-export function headingSectionSpan(
+export function findHeadingSectionSpan(
   doc: ProseMirrorNode,
   pos: number,
 ): { readonly from: number; readonly to: number } | null {

@@ -49,7 +49,7 @@ export {
   writeHtmlContent,
 } from './html.js';
 export type { LeftOutNode, SuggestionsMode } from './left-out.js';
-export { isLeftOut, keptContent } from './left-out.js';
+export { isLeftOut, keepAcceptedContent } from './left-out.js';
 export type {
   FrontMatterValue,
   MarkdownComment,
@@ -120,6 +120,6 @@ export {
   isTemplateSize,
 } from './template-format-values.js';
 export type { WriterAsset, WriterValues } from './writer-values.js';
-export { assetAddress, variableText, variableValue } from './writer-values.js';
+export { getAssetAddress, getVariableText, getVariableValue } from './writer-values.js';
 export type { ZipEntry } from './zip.js';
 export { writeZip } from './zip.js';

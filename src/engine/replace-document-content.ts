@@ -6,7 +6,7 @@
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { copyDocumentAttrs } from '../model/document-attrs.js';
-import { regionKind } from '../model/schema/document-structure.js';
+import { getRegionKind } from '../model/schema/document-structure.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { isString } from '../utils/value-guards.js';
 import { commonSubsequence } from './common-subsequence.js';
@@ -24,7 +24,7 @@ interface Pair {
 }
 
 const isDerivedRegion = (node: ProseMirrorNode) => {
-  const kind = regionKind(node);
+  const kind = getRegionKind(node);
   return kind === 'header' || kind === 'footer';
 };
 

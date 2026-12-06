@@ -8,12 +8,12 @@ import {
   type StoredNode,
   type TemplateFile,
 } from '../model/index.js';
-import { citationLabel, citationText } from './reference-text.js';
+import { formatCitation, formatCitationLabel } from './reference-text.js';
 import {
   createReferences,
   insertReference,
   listReferences,
-  referenceTargets,
+  listReferenceTargets,
   refreshReferences,
 } from './references.js';
 
@@ -69,14 +69,14 @@ const textsOf = (state: EditorState) =>
 
 describe('citation text', () => {
   it('DOCE-REFERENCES-1.10 reads a citation as the library writes it without a format', () => {
-    expect(citationLabel({ refType: external, baseline: DOCUMENT })).toBe(
+    expect(formatCitationLabel({ refType: external, baseline: DOCUMENT })).toBe(
       'PWR-100 - Power interface',
     );
-    expect(citationLabel({ refType: external, baseline: DOCUMENT, includeRevision: true })).toBe(
-      'PWR-100 - Power interface Rev B',
-    );
+    expect(
+      formatCitationLabel({ refType: external, baseline: DOCUMENT, includeRevision: true }),
+    ).toBe('PWR-100 - Power interface Rev B');
     const of = (kind: string, numbering: string, title = '') =>
-      citationLabel({
+      formatCitationLabel({
         refType: external,
         baseline: { ...DOCUMENT, target: target(kind, numbering, title) },
       });
@@ -84,10 +84,10 @@ describe('citation text', () => {
     expect(of('table', 'Table 2.1', 'Limits')).toBe('PWR-100 - Power interface Table 2.1');
     expect(of('equation', '(2.1)')).toBe('PWR-100 - Power interface Eq. 2.1');
     // A document without a number reads its id; a host's own type its recorded label.
-    expect(citationLabel({ refType: external, baseline: { ...DOCUMENT, numbering: '' } })).toBe(
-      'doc-7 - Power interface',
-    );
-    expect(citationLabel({ refType: 'catalogue-entry', baseline: DOCUMENT })).toBe('PWR-100');
+    expect(
+      formatCitationLabel({ refType: external, baseline: { ...DOCUMENT, numbering: '' } }),
+    ).toBe('doc-7 - Power interface');
+    expect(formatCitationLabel({ refType: 'catalogue-entry', baseline: DOCUMENT })).toBe('PWR-100');
   });
 
   it('DOCE-REFERENCES-1.10 reads a citation as the template formats its type and target', () => {
@@ -100,13 +100,13 @@ describe('citation text', () => {
         },
       },
     };
-    expect(citationText({ refType: external, baseline: DOCUMENT }, template)).toBe('[PWR-100]');
+    expect(formatCitation({ refType: external, baseline: DOCUMENT }, template)).toBe('[PWR-100]');
     const figure = { ...DOCUMENT, target: target('figure', 'Figure 3', 'Wiring') };
     expect(
-      citationText({ refType: external, baseline: figure, includeRevision: true }, template),
+      formatCitation({ refType: external, baseline: figure, includeRevision: true }, template),
     ).toBe('PWR-100, Figure 3 Rev B');
     const heading = { ...DOCUMENT, target: target('heading', '1.', 'Scope') };
-    expect(citationText({ refType: external, baseline: heading }, template)).toBe(
+    expect(formatCitation({ refType: external, baseline: heading }, template)).toBe(
       'PWR-100 - Power interface § 1. Scope',
     );
   });
@@ -205,7 +205,7 @@ describe('citation text', () => {
       { type: 'linked_code_block', attrs: { id: 'lc1', url: 'https://example.com/src/power.ts' } },
     ]);
     expect(findNode(state.doc, 'math_display')?.textContent).toBe('E = mc^2');
-    const targets = referenceTargets(state.doc, BASE_TEMPLATE);
+    const targets = listReferenceTargets(state.doc, BASE_TEMPLATE);
     const equation = targets.find((each) => each.kind === 'equation');
     expect(equation?.title).toBe('');
     expect(equation?.label).toBe(equation?.number);

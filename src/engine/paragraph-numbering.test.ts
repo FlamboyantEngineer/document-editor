@@ -16,7 +16,11 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { splitParagraph } from '../model/pagination/text-split.js';
-import { createParagraphNumbering, numberedParagraphs, paragraphNumberText } from './index.js';
+import {
+  createParagraphNumbering,
+  formatParagraphNumber,
+  listNumberedParagraphs,
+} from './index.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const paragraph = (value: string, level = 1): StoredNode => ({
@@ -50,7 +54,7 @@ function documentOf(...sections: { name: string | null; content: StoredNode[] }[
 }
 
 const numbersOf = (doc: ReturnType<typeof documentOf>, template = TEMPLATE) =>
-  numberedParagraphs(doc, template).map((entry) => entry.text);
+  listNumberedParagraphs(doc, template).map((entry) => entry.text);
 
 const rtl = (value: string) => documentSchema.text(value);
 
@@ -88,7 +92,7 @@ describe('paragraph numbering', () => {
     ]);
     const after = node('paragraph', null, [documentSchema.text('After')]);
     const canonical = pagesDocument([page([whole, after])], 'body');
-    const [first] = numberedParagraphs(canonical, TEMPLATE);
+    const [first] = listNumberedParagraphs(canonical, TEMPLATE);
     if (!first) throw new Error('The whole paragraph earns a number');
     const layout = createTextLayout({ template: TEMPLATE });
     const measured = layout.layoutText(whole, {
@@ -117,7 +121,7 @@ describe('paragraph numbering', () => {
       ],
       'body',
     );
-    const numbered = numberedParagraphs(pages, TEMPLATE);
+    const numbered = listNumberedParagraphs(pages, TEMPLATE);
     expect(
       numbered.map(({ pos, continued, text }) => [pages.nodeAt(pos), text, continued]),
     ).toEqual([
@@ -144,7 +148,7 @@ describe('paragraph numbering', () => {
         page([part('more', { dataId: 'p1', splitPartIndex: 1 }), part('two', { dataId: 'p2' })]),
       ]),
     ]);
-    const shown = numberedParagraphs(pages, TEMPLATE).map(({ text, style, continued }) => ({
+    const shown = listNumberedParagraphs(pages, TEMPLATE).map(({ text, style, continued }) => ({
       text,
       style,
       continued,
@@ -277,7 +281,7 @@ describe('paragraph numbering', () => {
     expect(numbers(typed)).toEqual(numbers(state));
     // Typing into the empty paragraph earns it a number, so the paragraphs are numbered again.
     const filled = typed.apply(typed.tr.insertText('Two', at(typed, '')));
-    expect(numberedParagraphs(filled.doc, TEMPLATE).map((entry) => entry.text)).toEqual([
+    expect(listNumberedParagraphs(filled.doc, TEMPLATE).map((entry) => entry.text)).toEqual([
       '1.',
       '2.',
     ]);
@@ -285,11 +289,11 @@ describe('paragraph numbering', () => {
   });
 
   it('DOCE-NUMBERING-6.3 writes the number with its levels, separators and affixes', () => {
-    expect(paragraphNumberText(parseNumberingStyle('1.a'), [2, 3])).toBe('2.c');
-    expect(paragraphNumberText(parseNumberingStyle('I.'), [4, 2])).toBe('IV.II.');
-    expect(paragraphNumberText(parseNumberingStyle('1.'), [3], { prefix: '§', suffix: ')' })).toBe(
-      '§.3.)',
-    );
-    expect(paragraphNumberText(parseNumberingStyle('1'), [3], { prefix: 'No ' })).toBe('No 3');
+    expect(formatParagraphNumber(parseNumberingStyle('1.a'), [2, 3])).toBe('2.c');
+    expect(formatParagraphNumber(parseNumberingStyle('I.'), [4, 2])).toBe('IV.II.');
+    expect(
+      formatParagraphNumber(parseNumberingStyle('1.'), [3], { prefix: '§', suffix: ')' }),
+    ).toBe('§.3.)');
+    expect(formatParagraphNumber(parseNumberingStyle('1'), [3], { prefix: 'No ' })).toBe('No 3');
   });
 });

@@ -36,7 +36,7 @@ export interface DocumentEditorNotifications {
   readonly onContentChange?: ((tr: Transaction, cause: ContentChangeCause) => void) | undefined;
   /**
    * A change only anchored, resolved, reopened or removed comment threads, or named a suggestion's
-   * thread (`reviewChangeOf`), with the threads and suggestions it touched; it is a content
+   * thread (`getReviewChange`), with the threads and suggestions it touched; it is a content
    * change too, since anchors are stored with the document.
    */
   readonly onReviewChange?: ((change: ReviewChange, tr: Transaction) => void) | undefined;
@@ -58,7 +58,7 @@ export interface DocumentEditorNotifications {
   readonly onRegionChange?: ((change: RegionChange) => void) | undefined;
   /**
    * Makes a template's section content and placeholders editable in place on its preview shown in
-   * parts (`templatePreviewDocument`), handing each part's edit here to write into the template.
+   * parts (`createTemplatePreview`), handing each part's edit here to write into the template.
    */
   readonly onTemplatePartChange?: ((change: TemplatePartChange) => void) | undefined;
   /**
@@ -82,7 +82,7 @@ export interface ContentChangeCause {
 }
 
 /** The cause of a content change. */
-export function contentChangeCause(tr: Transaction): ContentChangeCause {
+export function getContentChangeCause(tr: Transaction): ContentChangeCause {
   const repair =
     tr.getMeta(ELEMENT_IDS_REPAIR) === true || tr.getMeta(VARIABLE_TOKENS_REPAIR) === true;
   return { remote: isRemoteTransaction(tr), repair };

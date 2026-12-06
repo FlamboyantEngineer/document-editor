@@ -2,7 +2,7 @@
 // them (`onDebugChange`): off, the block borders, and the pages' markup beside them.
 
 import { type RefObject, useEffect } from 'react';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import type { DocumentEditorDebug, DocumentEditorProps } from './document-editor.js';
 import { debugParts } from './root-data.js';
 
@@ -26,12 +26,12 @@ export function useDebugShortcut(
 ) {
   const { onDebugChange } = props;
   const mode = modeOf(debugParts(props.debug));
-  const shortcuts = shortcutsOf(props.state);
+  const shortcuts = getShortcuts(props.state);
   useEffect(() => {
     const element = root.current;
     if (!element || !onDebugChange) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!matchesShortcut(shortcuts, 'debug', event)) return;
+      if (!isShortcutPress(shortcuts, 'debug', event)) return;
       event.preventDefault();
       onDebugChange(MODES[(mode + 1) % MODES.length] ?? {});
     };

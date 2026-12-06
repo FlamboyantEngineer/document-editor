@@ -11,7 +11,7 @@ import {
 import { storedBodyOf } from '../model/schema/caption-content.js';
 import { MAX_SPAN } from '../model/schema/table-nodes.js';
 import { applyStoredEdits } from './automation.js';
-import { tableFromRows, type TableRowCell } from './stored-table.js';
+import { createStoredTable, type TableRowCell } from './stored-table.js';
 
 const schema = createDocumentSchema();
 
@@ -46,7 +46,7 @@ describe('tables from rows', () => {
   it.each(ranges.cases)(
     'DOCE-TABLES-4.1 turns the shared spreadsheet range "$name" into its stored table',
     ({ rows, table, size }) => {
-      const stored = tableFromRows(rows);
+      const stored = createStoredTable(rows);
       const node = readTable(stored);
       const map = node ? TableMap.get(node) : null;
 
@@ -64,7 +64,7 @@ describe('tables from rows', () => {
   );
 
   it('DOCE-TABLES-4.1 turns rows of text cells with spans into a stored table the schema reads', () => {
-    const table = tableFromRows(RANGE);
+    const table = createStoredTable(RANGE);
     const node = readTable(table);
 
     expect(storedBodyOf(table)[0]?.content?.[0]).toEqual({
@@ -84,14 +84,14 @@ describe('tables from rows', () => {
   });
 
   it('DOCE-TABLES-4.1 keeps the lines of a cell as paragraphs', () => {
-    const table = tableFromRows([[{ text: 'First line\nSecond line' }]]);
+    const table = createStoredTable([[{ text: 'First line\nSecond line' }]]);
 
     expect(cellTexts(storedBodyOf(table))).toEqual([['First line\nSecond line']]);
     expect(storedBodyOf(table)[0]?.content?.[0]?.content).toHaveLength(2);
   });
 
   it('DOCE-TABLES-4.1 drops a row that only spanned cells cover, and shortens their spans', () => {
-    const table = tableFromRows([
+    const table = createStoredTable([
       [
         { text: 'Merged down', rowspan: 3 },
         { text: 'Beside', rowspan: 2 },
@@ -109,10 +109,10 @@ describe('tables from rows', () => {
   });
 
   it('DOCE-TABLES-4.1 refuses rows without a cell and spans below 1', () => {
-    expect(() => tableFromRows([])).toThrow(RangeError);
-    expect(() => tableFromRows([[]])).toThrow(RangeError);
-    expect(() => tableFromRows([[{ text: 'x', colspan: 0 }]])).toThrow(RangeError);
-    expect(() => tableFromRows([[{ text: 'x', rowspan: 1.5 }]])).toThrow(RangeError);
+    expect(() => createStoredTable([])).toThrow(RangeError);
+    expect(() => createStoredTable([[]])).toThrow(RangeError);
+    expect(() => createStoredTable([[{ text: 'x', colspan: 0 }]])).toThrow(RangeError);
+    expect(() => createStoredTable([[{ text: 'x', rowspan: 1.5 }]])).toThrow(RangeError);
   });
 
   it('DOCE-TABLES-4.1 inserts a spreadsheet range into a stored document, with element ids', () => {
@@ -134,7 +134,7 @@ describe('tables from rows', () => {
     } as DocumentFile;
     const result = applyStoredEdits(
       { content, revision: 'r1' },
-      [{ op: 'insertBlocks', after: 'a1a1a1a1', content: [tableFromRows(RANGE)] }],
+      [{ op: 'insertBlocks', after: 'a1a1a1a1', content: [createStoredTable(RANGE)] }],
       {
         schema,
         revision: 'r1',
@@ -174,7 +174,7 @@ describe('tables from rows', () => {
     { name: 'an uncovered trailing empty row', rows: [[{ text: 'x' }], []] },
     { name: 'an uncovered leading empty row', rows: [[], [{ text: 'x' }]] },
   ])('DOCE-TABLES-4.1 refuses $name before emitting invalid stored content', ({ rows }) => {
-    expect(() => tableFromRows(rows)).toThrow(RangeError);
+    expect(() => createStoredTable(rows)).toThrow(RangeError);
   });
 
   it('DOCE-TABLES-4.1 accepts the schema span boundary and keeps every remaining grid valid', () => {
@@ -182,7 +182,7 @@ describe('tables from rows', () => {
       y === 0 ? [{ text: 'Down', rowspan: MAX_SPAN }, { text: 'Beside' }] : [{ text: 'Beside' }],
     );
     for (const cells of [rows, [[{ text: 'Wide', colspan: MAX_SPAN }]]]) {
-      const node = readTable(tableFromRows(cells));
+      const node = readTable(createStoredTable(cells));
       expect(node ? (TableMap.get(node).problems ?? null) : 'unread').toBeNull();
     }
   });

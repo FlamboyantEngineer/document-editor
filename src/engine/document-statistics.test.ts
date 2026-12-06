@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createPageMap } from '../pagination/page-map.js';
-import { documentStatistics, documentWords } from './document-statistics.js';
+import { countDocumentWords, getDocumentStatistics } from './document-statistics.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
@@ -34,25 +34,25 @@ describe('document statistics', () => {
       [paragraph(text('One two three'))],
       [paragraph(text('Four five'), footnote, text(' six'))],
     );
-    expect(documentStatistics(state)).toEqual({
+    expect(getDocumentStatistics(state)).toEqual({
       pages: 2,
       page: 1,
       words: 8,
       selectedWords: null,
     });
-    expect(documentStatistics(at(state, 'five')).page).toBe(2);
+    expect(getDocumentStatistics(at(state, 'five')).page).toBe(2);
   });
 
   it('DOCE-EDITOR-5.2 counts the pages it is given, as a projection lays them out', () => {
     const state = stateOf([paragraph(text('One'))]);
     const laidOut = stateOf([paragraph(text('One'))], [paragraph(text('Two'))], [paragraph()]);
-    expect(documentStatistics(state).pages).toBe(1);
-    expect(documentStatistics(state, createPageMap(laidOut.doc)).pages).toBe(3);
+    expect(getDocumentStatistics(state).pages).toBe(1);
+    expect(getDocumentStatistics(state, createPageMap(laidOut.doc)).pages).toBe(3);
   });
 
   it('DOCE-EDITOR-5.2 counts the selected words', () => {
     const state = at(stateOf([paragraph(text('One two three four'))]), 'two', 'two three'.length);
-    expect(documentStatistics(state).selectedWords).toBe(2);
+    expect(getDocumentStatistics(state).selectedWords).toBe(2);
   });
 
   it("DOCE-EDITOR-5.2 counts a document's words once, for every state and part that reports them", () => {
@@ -60,13 +60,13 @@ describe('document statistics', () => {
     const moved = at(state, 'two');
     // Each walk over a document's regions starts from its sections, the document's children.
     const walks = vi.spyOn(state.doc, 'forEach');
-    expect(documentWords(state).words).toBe(4);
-    expect(documentWords(state).words).toBe(4);
-    expect(documentWords(moved).words).toBe(4);
+    expect(countDocumentWords(state).words).toBe(4);
+    expect(countDocumentWords(state).words).toBe(4);
+    expect(countDocumentWords(moved).words).toBe(4);
     expect(walks).toHaveBeenCalledTimes(1);
     const typed = moved.apply(moved.tr.insertText('x'));
     const typedWalks = vi.spyOn(typed.doc, 'forEach');
-    expect(documentWords(typed).words).toBe(4);
+    expect(countDocumentWords(typed).words).toBe(4);
     expect(typedWalks).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
   });

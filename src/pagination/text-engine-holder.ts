@@ -9,14 +9,14 @@ import type { EditorState } from 'prosemirror-state';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import type { MathLayouter } from '../layout-engine/math-atoms.js';
 import {
-  documentLanguage,
+  getDocumentLanguage,
   type LayoutRules,
   type ResolvedFootnoteSettings,
   type TemplateFile,
 } from '../model/index.js';
 import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import { stableKey } from '../utils/stable-key.js';
-import { templateFontFamilies } from './fonts.js';
+import { listTemplateFontFamilies } from './fonts.js';
 import type { PagesFonts, ServedFonts } from './served-fonts.js';
 import type { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -148,7 +148,7 @@ function makingNow(setting: TextLayoutSetting): Making {
   return {
     template,
     codeLineNumbers: setting.codeLineNumbers?.() ?? false,
-    language: setting.language?.() ?? documentLanguage(null, template),
+    language: setting.language?.() ?? getDocumentLanguage(null, template),
     hostViews: sortedHostViews(setting.hostViews?.()),
   };
 }
@@ -266,7 +266,9 @@ export function holdTextEngine(options: {
   const askFor = (template: TemplateFile) => {
     const served = fonts;
     if (served?.phase !== 'pretext') return;
-    const wanted = templateFontFamilies(template).filter((family) => !served.isFontServed(family));
+    const wanted = listTemplateFontFamilies(template).filter(
+      (family) => !served.isFontServed(family),
+    );
     if (wanted.length) void served.add(wanted);
   };
   return {

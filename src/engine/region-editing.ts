@@ -7,7 +7,7 @@ import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { resolveSectionRegion } from '../model/format/template-format-resolve.js';
 import {
-  documentRegions,
+  listDocumentRegions,
   readTemplateContent,
   type RegionKind,
   type StoredContent,
@@ -59,7 +59,7 @@ const regionEditingKey = new PluginKey<RegionEditingState>('regionEditing');
 const NO_EDITS: RegionEdits = new Map();
 
 /** The edits standing over the template's regions; none while regions are not edited. */
-export function regionEdits(state: EditorState): RegionEdits {
+export function getRegionEdits(state: EditorState): RegionEdits {
   return regionEditingKey.getState(state)?.edits ?? NO_EDITS;
 }
 
@@ -78,7 +78,7 @@ interface RegionAt {
 
 // Every page's header and footer, with its section's key.
 function regionsOf(doc: ProseMirrorNode): RegionAt[] {
-  return documentRegions(doc, PAGE_REGIONS).map(({ pos, node, kind, section }) => ({
+  return listDocumentRegions(doc, PAGE_REGIONS).map(({ pos, node, kind, section }) => ({
     pos,
     node,
     key: regionKey(section.name, kind === 'header' ? 'header' : 'footer'),
@@ -181,7 +181,7 @@ export function createRegionEditing(options: RegionEditingOptions): Plugin<Regio
     appendTransaction(transactions, _before, after) {
       const changed = regionEditingKey.getState(after)?.changed ?? [];
       if (!changed.length || !transactions.some(isWriters)) return null;
-      const edits = regionEdits(after);
+      const edits = getRegionEdits(after);
       const tr = after.tr;
       for (const region of regionsOf(after.doc).reverse()) {
         const edit = changed.includes(region.key) ? edits.get(region.key) : undefined;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { TemplateFile } from '../../model/index.js';
 import {
-  freshSectionName,
+  createSectionName,
+  formatSectionName,
   renameSection,
-  sectionNameOf,
   withNamedSection,
   withoutSection,
   withSectionAt,
@@ -18,10 +18,10 @@ const TEMPLATE: TemplateFile = {
 
 const names = (template: TemplateFile) => template.sections?.map((section) => section.name);
 
-describe('sectionNameOf', () => {
+describe('formatSectionName', () => {
   it('DOCE-TEMPLATE-EDITOR-2.3 writes a typed section name in lower case with underscores', () => {
-    expect(sectionNameOf('  Annex B: Notes ')).toBe('annex_b_notes');
-    expect(sectionNameOf('!!')).toBe('');
+    expect(formatSectionName('  Annex B: Notes ')).toBe('annex_b_notes');
+    expect(formatSectionName('!!')).toBe('');
   });
 });
 
@@ -73,10 +73,10 @@ describe('the section list', () => {
   });
 
   it('DOCE-TEMPLATE-EDITOR-2.4 names a new section with the first free number', () => {
-    expect(freshSectionName(TEMPLATE)).toBe('section_4');
+    expect(createSectionName(TEMPLATE)).toBe('section_4');
     expect(
-      freshSectionName({ ...TEMPLATE, sections: [{ name: 'section_2' }, { name: 'section_3' }] }),
+      createSectionName({ ...TEMPLATE, sections: [{ name: 'section_2' }, { name: 'section_3' }] }),
     ).toBe('section_4');
-    expect(freshSectionName({ formatVersion: 1, id: 'empty' })).toBe('section_1');
+    expect(createSectionName({ formatVersion: 1, id: 'empty' })).toBe('section_1');
   });
 });

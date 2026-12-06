@@ -15,7 +15,7 @@ import {
 } from '../../engine/automation.js';
 import { type EditAddress, type FoundElement, textRange } from '../../engine/automation-address.js';
 import {
-  commentAnchors,
+  getCommentAnchors,
   isActive,
   type ReadySnapshotOptions,
   revealElement,
@@ -93,7 +93,7 @@ export interface DocumentEditorHandle {
   openFind(mode?: FindBarMode): boolean;
   /**
    * The document as its pages show it now, as a standalone HTML document a host prints or turns
-   * into a PDF (`documentSnapshot`). Returns null before the editor is mounted or if the pages
+   * into a PDF (`createDocumentSnapshot`). Returns null before the editor is mounted or if the pages
    * cannot immediately lay out the requested alternate markup.
    */
   exportSnapshot(options?: Omit<SnapshotOptions, 'template'>): string | null;
@@ -199,7 +199,7 @@ function placeInThread(
   threadId: string,
   stopCentring: RefObject<(() => void) | null>,
 ): boolean {
-  const anchor = commentAnchors(view.state).find((each) => each.thread === threadId);
+  const anchor = getCommentAnchors(view.state).find((each) => each.thread === threadId);
   if (!anchor) return false;
   const selection = TextSelection.create(view.state.doc, anchor.from);
   view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());

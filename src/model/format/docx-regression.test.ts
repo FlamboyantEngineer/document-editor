@@ -9,13 +9,13 @@ import { countMatches, readZipParts } from '../../../test/docx-parts.js';
 import { readDocumentFixture, readTemplateFixture } from '../../../test/stored-file-fixtures.js';
 import { wordSchemaErrors } from '../../../test/word-schema.js';
 import { resolveParagraphNumberingConfig } from '../numbering/document-numbering.js';
-import { numbersParagraphs } from '../numbering/paragraph-numbering.js';
+import { hasParagraphNumbers } from '../numbering/paragraph-numbering.js';
 import { BASE_TEMPLATE } from '../templates/base-template.js';
 import { templateScopeStyles } from '../templates/template-properties.js';
 import { findTemplateSection } from '../templates/template-sections.js';
 import type { DocumentFile, StoredNode } from './document-format.js';
 import { writeDocx } from './docx.js';
-import { keptContent } from './left-out.js';
+import { keepAcceptedContent } from './left-out.js';
 import type { TemplateFile } from './template-format.js';
 import { mergeTemplateFiles, resolveTemplateFile } from './template-format-resolve.js';
 const root = join(import.meta.dirname, '../../../test/fixtures/documents');
@@ -44,7 +44,7 @@ function nodesOf(
   content: readonly StoredNode[],
   test: (node: StoredNode) => boolean,
 ): StoredNode[] {
-  return keptContent(content, 'accepted').flatMap((node) => [
+  return keepAcceptedContent(content, 'accepted').flatMap((node) => [
     ...(test(node) ? [node] : []),
     ...nodesOf(node.content ?? [], test),
   ]);
@@ -125,7 +125,7 @@ describe.each(documents)('the regression document $name in Word', ({ file }) => 
     const numbered = countMatches(document, /<w:pStyle w:val="Heading\d"\/><w:numPr>/);
     expect(numbered).toBeLessThanOrEqual(headings.length);
     const top = file.sections.flatMap((section) =>
-      keptContent(section.content, 'accepted').filter(
+      keepAcceptedContent(section.content, 'accepted').filter(
         (node) => node.type === 'heading' && node.attrs?.title !== true,
       ),
     );
@@ -142,7 +142,7 @@ describe.each(documents)('the regression document $name in Word', ({ file }) => 
       templateScopeStyles(resolved, findTemplateSection(resolved, section.name)),
     );
     const numbered = scopes.some((styles) =>
-      numbersParagraphs(resolveParagraphNumberingConfig(styles.paragraph)),
+      hasParagraphNumbers(resolveParagraphNumberingConfig(styles.paragraph)),
     );
     const numbering = parts.get('word/numbering.xml') ?? '';
     // The paragraphs' definitions, and the numbers that count on them with levels of their own.

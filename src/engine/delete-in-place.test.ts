@@ -9,11 +9,11 @@ import tableSimple from '../../test/fixtures/documents/table-simple.json' with {
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDeleteInPlace } from './delete-in-place.js';
-import { createDocumentEditing, documentKeys } from './document-editing.js';
+import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 
 installEditorDom();
 
-const keys = documentKeys(documentSchema);
+const keys = createDocumentKeys(documentSchema);
 const words = (text: string): StoredNode => ({ type: 'text', text });
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const read = (...content: StoredNode[]) =>

@@ -8,18 +8,18 @@ import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
 import type { GuardPermissions } from '../src/collab/guard-comments.js';
-import { openRoomChangeGuard } from '../src/collab/room-change-guard.js';
+import { createRoomChangeGuard } from '../src/collab/room-change-guard.js';
 import { createCollabSync } from '../src/collab/sync.js';
 import { createCollabUndo } from '../src/collab/undo.js';
 import { keysOf } from '../src/components/keys-of.js';
 import { withElementIds } from '../src/engine/element-ids.js';
 import {
   createDocumentEditing,
-  documentKeys,
+  createDocumentKeys,
   redoCommand,
   undoCommand,
 } from '../src/engine/index.js';
-import { suggestionRefusalOf } from '../src/engine/suggestion-refusal.js';
+import { getSuggestionRefusal } from '../src/engine/suggestion-refusal.js';
 import { isRemoteTransaction } from '../src/engine/transaction-kind.js';
 import { writerChange } from '../src/engine/writer-change.js';
 import { readDocumentFile, type StoredNode } from '../src/model/index.js';
@@ -80,7 +80,7 @@ function guardedRelay(seed: Doc, rights: Readonly<Record<string, GuardPermission
     return shadow;
   };
   const open = (shadow: Doc) =>
-    openRoomChangeGuard(shadow, {
+    createRoomChangeGuard(shadow, {
       schema: documentSchema,
       permissions: (actor) =>
         rights[actor.id] ?? { edit: false, suggest: false, comment: false, decide: false },
@@ -174,7 +174,7 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
     author: name,
     decides: rights.edit && rights.decide,
   };
-  const keys = documentKeys(documentSchema);
+  const keys = createDocumentKeys(documentSchema);
   // The view as the undo commands see it, committing through the dispatch body.
   const committing = () =>
     headlessView({
@@ -219,7 +219,7 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
     // The undo and redo commit through the editor's dispatch body, as the editor's view does.
     undo: () => undoCommand(state, writer.dispatch, committing()),
     redo: () => redoCommand(state, writer.dispatch, committing()),
-    refusal: () => suggestionRefusalOf(state)?.reason ?? null,
+    refusal: () => getSuggestionRefusal(state)?.reason ?? null,
   };
   return { writer, flush: () => scheduled.splice(0).forEach((run) => run()) };
 }

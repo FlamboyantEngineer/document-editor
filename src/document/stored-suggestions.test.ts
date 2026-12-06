@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readRegressionDocument } from '../../test/stored-fixtures.js';
 import type { DocumentFile } from '../model/index.js';
-import { threadAnchors } from './stored-elements.js';
+import { listStoredThreadAnchors } from './stored-elements.js';
 import { decideStoredSuggestions } from './stored-suggestions.js';
-import { storedDocumentText } from './stored-text.js';
+import { getStoredText } from './stored-text.js';
 
 const schema = documentSchema;
 
-const paragraphs = (file: DocumentFile) => storedDocumentText(file, schema).split('\n').slice(2, 4);
+const paragraphs = (file: DocumentFile) => getStoredText(file, schema).split('\n').slice(2, 4);
 
 describe('decideStoredSuggestions', () => {
   it('DOCE-FORMAT-9.8 accepts every suggestion in a stored document', () => {
@@ -27,7 +27,7 @@ describe('decideStoredSuggestions', () => {
     expect(dependents).toEqual([]);
     expect(accepted.template).toEqual(file.template);
     expect(paragraphs(accepted)).toEqual(['Text with an insertion and .', 'Overlapping comment.']);
-    expect(threadAnchors(accepted).map((anchor) => anchor.thread)).toEqual([
+    expect(listStoredThreadAnchors(accepted).map((anchor) => anchor.thread)).toEqual([
       'thread-01',
       'thread-02',
       'thread-05',
@@ -43,7 +43,7 @@ describe('decideStoredSuggestions', () => {
     });
     expect(decided).toEqual(['thread-03']);
     expect(paragraphs(rejected)).toEqual(['Text with  and .', 'Overlapping comment.']);
-    expect(threadAnchors(rejected).map((anchor) => anchor.thread)).toContain('thread-04');
+    expect(listStoredThreadAnchors(rejected).map((anchor) => anchor.thread)).toContain('thread-04');
   });
 
   it('DOCE-FORMAT-9.8 gives the document back as it was when nothing is decided', () => {

@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readRegressionDocument, readRegressionTemplate } from '../../test/stored-fixtures.js';
 import type { DocumentFile, StoredNode } from '../model/index.js';
-import { documentTargets, replaceTemplate, validateRequiredSections } from './stored-template.js';
+import { listStoredTargets, replaceTemplate, validateRequiredSections } from './stored-template.js';
 
 const schema = documentSchema;
 
 describe('stored-file readers with a template', () => {
   it('DOCE-FORMAT-9.4 lists the targets a reference may cite, numbered by the template', () => {
     expect('document' in globalThis).toBe(false);
-    const targets = documentTargets(readRegressionDocument('cross-references'), {
+    const targets = listStoredTargets(readRegressionDocument('cross-references'), {
       schema,
       template: readRegressionTemplate('regression-base'),
     });

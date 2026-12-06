@@ -4,8 +4,8 @@
 
 import type { ContentMatch, Schema } from 'prosemirror-model';
 import { type Fields, isBoolean, isFields, isString } from '../../utils/value-guards.js';
-import { referenceFormatError, referenceFormatKeys } from '../reference-format.js';
-import { templateImageErrors } from '../templates/template-content.js';
+import { findReferenceFormatError, listReferenceFormatKeys } from '../reference-format.js';
+import { listTemplateImageErrors } from '../templates/template-content.js';
 import { isStoredContent } from './document-file-shape.js';
 import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES, type StoredNode } from './document-format.js';
 import { readDocumentFile, readStoredContent } from './document-format-convert.js';
@@ -176,14 +176,14 @@ function identityErrors(template: LooseRecord): string[] {
 
 function referenceErrors(template: LooseRecord, referenceTypes: readonly string[] = []): string[] {
   const references = isRecord(template.references) ? template.references : {};
-  const keys = new Set(referenceFormatKeys(referenceTypes));
+  const keys = new Set(listReferenceFormatKeys(referenceTypes));
   const errors: string[] = [];
   for (const group of ['formats', 'links']) {
     const settings = isRecord(references[group]) ? references[group] : {};
     for (const [key, value] of Object.entries(settings)) {
       if (!keys.has(key))
         errors.push(`template.references.${group}.${key} is not a reference type`);
-      const error = group === 'formats' && isString(value) ? referenceFormatError(value) : null;
+      const error = group === 'formats' && isString(value) ? findReferenceFormatError(value) : null;
       if (error) errors.push(`template.references.formats.${key}: ${error}`);
     }
   }
@@ -249,7 +249,7 @@ export function validateTemplateFile(
     // Images and the room a page leaves are looked for only in settings of the right shape, which
     // the walk has checked.
     ...(isWalkedTemplate(template, walk.errors)
-      ? [...templateImageErrors(template), ...pageRoomErrors(template, options.parent)]
+      ? [...listTemplateImageErrors(template), ...pageRoomErrors(template, options.parent)]
       : []),
     ...sectionErrors(template),
   ];

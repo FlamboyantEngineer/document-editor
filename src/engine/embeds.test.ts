@@ -4,7 +4,7 @@ import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, writeMarkup } from '../../test/document-markup.js';
-import { tableFromRows } from '../document/stored-table.js';
+import { createStoredTable } from '../document/stored-table.js';
 import type { EmbedContent, EmbedSourceAdapter } from '../host/index.js';
 import {
   LAYOUT_RULES,
@@ -19,15 +19,15 @@ import { createDocumentEditing } from './document-editing.js';
 import {
   applyEmbedUpdate,
   createEmbedStatus,
-  embedSourceKey,
-  embedStatus,
-  embedStatusAt,
+  findEmbedStatusAt,
+  getEmbedSourceKey,
+  getEmbedStatus,
   pasteEmbedsOfKinds,
   refreshEmbedStatus,
   resolveEmbeds,
   updateEmbed,
 } from './embed-status.js';
-import { insertEmbed, listEmbeds, touchesEmbed, unwrapPastedEmbeds } from './embeds.js';
+import { insertEmbed, isEmbedChange, listEmbeds, unwrapPastedEmbeds } from './embeds.js';
 import { markRemote } from './transaction-kind.js';
 
 // A host kind of content, a data set, shown as a table of its rows.
@@ -153,7 +153,7 @@ describe('embed lock', () => {
     const state = stateWith(STORED);
     const inCell = textPos(state.doc, 'Pump');
     const typed = state.tr.insertText('x', inCell);
-    expect(touchesEmbed(typed)).toBe(true);
+    expect(isEmbedChange(typed)).toBe(true);
     expect(state.apply(typed).doc.eq(state.doc)).toBe(true);
     const bold = state.tr.addMark(
       inCell,
@@ -184,16 +184,16 @@ describe('embed lock', () => {
     // One step from the text before the embed to the text after it: neither end is inside it.
     const across = state.tr.removeMark(0, state.doc.content.size, strong);
     expect(across.steps).toHaveLength(1);
-    expect(touchesEmbed(across)).toBe(true);
+    expect(isEmbedChange(across)).toBe(true);
     expect(state.apply(across).doc.eq(state.doc)).toBe(true);
     // Taken off the text before it alone, the mark goes.
     const before = textPos(state.doc, 'Before');
     const beside = state.tr.removeMark(before, before + 'Before'.length, strong);
-    expect(touchesEmbed(beside)).toBe(false);
+    expect(isEmbedChange(beside)).toBe(false);
     expect(state.apply(beside).doc.eq(state.doc)).toBe(false);
     // A comment across the embed changes nothing it holds.
     const comment = defined(documentSchema.marks.comment_highlight).create({ commentId: 't1' });
-    expect(touchesEmbed(state.tr.addMark(0, state.doc.content.size, comment))).toBe(false);
+    expect(isEmbedChange(state.tr.addMark(0, state.doc.content.size, comment))).toBe(false);
   });
 
   it('DOCE-EMBEDS-2.1 lets the writer comment on, move and delete a whole embed', () => {
@@ -287,10 +287,9 @@ describe('embed status and updates', () => {
     const view = viewOf(state);
     try {
       await settle();
-      expect(listEmbeds(view.state.doc).map(({ node }) => embedStatus(view.state, node))).toEqual([
-        'no-access',
-        'unavailable',
-      ]);
+      expect(
+        listEmbeds(view.state.doc).map(({ node }) => getEmbedStatus(view.state, node)),
+      ).toEqual(['no-access', 'unavailable']);
     } finally {
       view.destroy();
     }
@@ -349,7 +348,7 @@ describe('embed status and updates', () => {
     view.dispatch(
       view.state.tr.setSelection(NodeSelection.create(view.state.doc, embedOf(view.state).pos)),
     );
-    expect(embedStatusAt(view.state)).toBe('update');
+    expect(findEmbedStatusAt(view.state)).toBe('update');
     expect(adapter.asked).toBe(1);
     expect(refreshEmbedStatus(view.state, view.dispatch)).toBe(true);
     await settle();
@@ -386,14 +385,14 @@ describe('embed status and updates', () => {
     ];
     let state = stateWith([embedded('r1', rows('One'))], plugins);
     const { node, pos } = embedOf(state);
-    expect(embedStatus(state, node)).toBeNull();
-    const key = embedSourceKey({
+    expect(getEmbedStatus(state, node)).toBeNull();
+    const key = getEmbedSourceKey({
       kind: String(node.attrs.kind),
       source: String(node.attrs.source),
     });
     const answered = new Map([[key, { snapshot: 'r2', label: 'Set 7', content: [] }]]);
     expect(resolveEmbeds(answered)(state, (tr) => (state = state.apply(tr)))).toBe(true);
-    expect(embedStatus(state, defined(state.doc.nodeAt(pos)))).toBe('update');
+    expect(getEmbedStatus(state, defined(state.doc.nodeAt(pos)))).toBe('update');
     expect(resolveEmbeds(answered)(stateWith([], createDocumentEditing(documentSchema)))).toBe(
       false,
     );
@@ -419,7 +418,7 @@ describe('embed status and updates', () => {
     view.dispatch(
       view.state.tr.setSelection(NodeSelection.create(view.state.doc, embedOf(view.state).pos)),
     );
-    expect(embedStatusAt(view.state)).toBe('current');
+    expect(findEmbedStatusAt(view.state)).toBe('current');
     const ids: unknown[] = [];
     updated.descendants((node) => {
       ids.push(node.attrs.dataId);
@@ -505,7 +504,7 @@ function workbook(values: string[]) {
       const value: EmbedContent = {
         snapshot: `r${String(host.loads + 1)}`,
         label: 'Set 7',
-        content: [tableFromRows(host.values.map((each) => [{ text: each }]))],
+        content: [createStoredTable(host.values.map((each) => [{ text: each }]))],
       };
       if (!host.deferred) return Promise.resolve({ ok: true as const, value });
       return new Promise<{ ok: true; value: EmbedContent }>((done) => {

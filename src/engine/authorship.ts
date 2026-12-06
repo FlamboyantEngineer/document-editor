@@ -141,7 +141,7 @@ export function hasUnattributedText(doc: ProseMirrorNode): boolean {
  * each writer wrote is kept for each block, and a new document reads again only the blocks it
  * changed, so it is cheap on each state the editor takes.
  */
-export function documentAuthors(
+export function listDocumentAuthors(
   doc: ProseMirrorNode,
   slots: number = PRESENCE_COLOR_SLOTS,
 ): DocumentAuthor[] {
@@ -164,7 +164,7 @@ export const authorshipKey = new PluginKey<AuthorshipState>('authorship');
 
 function decorate(doc: ProseMirrorNode, shown: boolean, count: number): DecorationSet {
   if (!shown) return DecorationSet.empty;
-  const slots = new Map(documentAuthors(doc, count).map((author) => [author.id, author.slot]));
+  const slots = new Map(listDocumentAuthors(doc, count).map((author) => [author.id, author.slot]));
   return DecorationSet.create(
     doc,
     authoredRuns(doc).map((run) => {

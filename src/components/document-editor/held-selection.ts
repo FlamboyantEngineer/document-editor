@@ -6,7 +6,7 @@ import { type EditorState, NodeSelection } from 'prosemirror-state';
 import type { Decoration } from 'prosemirror-view';
 import { type FocusEvent, useMemo, useState } from 'react';
 import { elementOf } from '../../utils/is-element.js';
-import { viewOnlyInline, viewOnlyWidget } from '../../utils/view-only-decorations.js';
+import { createViewOnlyInline, createViewOnlyWidget } from '../../utils/view-only-decorations.js';
 
 /** The hook class of the text a held selection covers. */
 const HELD_RANGE_CLASS = 'de-held-selection';
@@ -19,7 +19,7 @@ export function heldSelectionDecorations(state: EditorState): Decoration[] {
   if (selection instanceof NodeSelection) return [];
   if (selection.empty) {
     return [
-      viewOnlyWidget(
+      createViewOnlyWidget(
         selection.head,
         (view) => {
           const caret = view.dom.ownerDocument.createElement('span');
@@ -34,7 +34,7 @@ export function heldSelectionDecorations(state: EditorState): Decoration[] {
   return selection.ranges
     .filter(({ $from, $to }) => $from.pos < $to.pos)
     .map(({ $from, $to }) =>
-      viewOnlyInline({ from: $from.pos, to: $to.pos }, { class: HELD_RANGE_CLASS }),
+      createViewOnlyInline({ from: $from.pos, to: $to.pos }, { class: HELD_RANGE_CLASS }),
     );
 }
 

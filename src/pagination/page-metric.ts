@@ -1,7 +1,7 @@
 // What a layout reads from each page it lays out: how much of its content height its blocks take,
 // where each starts, and the room its header, footer and footnotes take (`onPage`).
 
-import { type LayoutBlock, stackedHeight } from '../model/index.js';
+import { type LayoutBlock, measureStackedHeight } from '../model/index.js';
 
 /** A page as it was laid out: how much of its content height its blocks take. */
 export interface PageMetric {
@@ -52,7 +52,7 @@ export function pageMetric(
   room: Pick<PageMetric, 'available' | 'header' | 'footer' | 'footnotes'>,
 ): PageMetric {
   return {
-    used: stackedHeight(page),
+    used: measureStackedHeight(page),
     stacked: stackedWithMargins(page),
     blocks: page.map((block) => block.height),
     tops: blockTops(page),

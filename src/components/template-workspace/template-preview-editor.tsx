@@ -11,15 +11,15 @@ import { withElementIds } from '../../engine/element-ids.js';
 import {
   createContents,
   createDocumentEditing,
-  templatePreviewLockOf,
+  createTemplatePreviewLock,
 } from '../../engine/index.js';
 import type { EditorHost } from '../../host/index.js';
 import {
   createDocumentSchema,
+  createPreviousTemplatePreview,
+  createTemplatePreview,
   readDocumentFile,
   type TemplateFile,
-  templatePreviewDocument,
-  templatePreviewPrevious,
   withEditableSections,
   writeDocumentFile,
 } from '../../model/index.js';
@@ -82,7 +82,7 @@ function previewState(
   read: () => readonly [TemplateFile, TemplateFile | undefined],
 ) {
   const schema = createDocumentSchema();
-  const file = templatePreviewDocument(template, undefined, { parts: true, scope });
+  const file = createTemplatePreview(template, undefined, { parts: true, scope });
   const editable = () => withEditableSections(read()[0]);
   return EditorState.create({
     doc: withElementIds(readDocumentFile(file, schema).doc),
@@ -93,7 +93,7 @@ function previewState(
         author: () => 'template',
         isLocked: (doc, pos) => {
           const [shown, own] = read();
-          return templatePreviewLockOf({ template: shown, scope, own })(doc, pos);
+          return createTemplatePreviewLock({ template: shown, scope, own })(doc, pos);
         },
       }),
     ],
@@ -119,8 +119,10 @@ export function TemplatePreviewEditor({ preview, host, ...rest }: TemplatePrevie
   const [state, setState] = useState(() => previewState(template, scope, read));
   // Compared with its older version, the sample shows a change of each kind with its change bar.
   const [compare] = useState(() => ({
-    previous: readDocumentFile(templatePreviewPrevious(writeDocumentFile(state.doc)), state.schema)
-      .doc,
+    previous: readDocumentFile(
+      createPreviousTemplatePreview(writeDocumentFile(state.doc)),
+      state.schema,
+    ).doc,
   }));
   const [layout, setLayout] = useState<DocumentLayout>(preview.layout);
   const [zoom, setZoom] = useState(100);

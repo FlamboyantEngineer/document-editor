@@ -4,9 +4,9 @@ import { EditorState, type Transaction } from 'prosemirror-state';
 import { expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../model/index.js';
-import { anyLock, createEditLock, touchesLock } from './edit-lock.js';
+import { combineLocks, createEditLock, touchesLock } from './edit-lock.js';
 import { captureTransaction } from './table-parts.js';
-import { lockedTemplateSections } from './template-sync.js';
+import { createTemplateSectionLock } from './template-sync.js';
 import { undoCommand } from './undo-commands.js';
 
 // A page holds about fifteen blocks: 24 pages and 40 pages, the scale lab's middle sizes.
@@ -25,7 +25,7 @@ const STRONG = (() => {
 })();
 
 // The template's locked sections, as the editing installs them.
-const LOCK = anyLock(lockedTemplateSections(() => TEMPLATE));
+const LOCK = combineLocks(createTemplateSectionLock(() => TEMPLATE));
 
 const SENTENCE = 'A quiet river runs past the old mill where the village keeps its records. ';
 

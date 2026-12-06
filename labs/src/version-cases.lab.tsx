@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
 import {
   createDocumentEditing,
-  versionChangeCounts,
+  getVersionChangeCounts,
   type VersionChangeDisplay,
 } from '../../src/engine/index.js';
 import {
@@ -52,7 +52,7 @@ function Lab() {
   const [older] = useState<ProseMirrorNode | null>(() =>
     CASE ? readDocumentFile(CASE.older, SCHEMA).doc : null,
   );
-  const counts = versionChangeCounts(state);
+  const counts = getVersionChangeCounts(state);
   return (
     <div>
       <nav aria-label="Cases">

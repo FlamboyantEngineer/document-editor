@@ -6,7 +6,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
 import type {
   DocumentExport,
@@ -187,7 +187,7 @@ export function usePrintShortcut(
   print: DocumentPrint | null,
   { labels, state }: Pick<DocumentEditorProps, 'labels' | 'state'>,
 ) {
-  const shortcuts = shortcutsOf(state);
+  const shortcuts = getShortcuts(state);
   // Read when the key is pressed, so a host's labels written anew with each render bind nothing.
   const given = useRef(labels);
   useEffect(() => {
@@ -197,7 +197,7 @@ export function usePrintShortcut(
     const element = root.current;
     if (!element || !print) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!matchesShortcut(shortcuts, 'print', event)) return;
+      if (!isShortcutPress(shortcuts, 'print', event)) return;
       event.preventDefault();
       print.run({ ...DEFAULT_EDITOR_LABELS, ...given.current });
     };

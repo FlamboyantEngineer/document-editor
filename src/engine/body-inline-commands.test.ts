@@ -2,7 +2,7 @@ import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../test/document-markup.js';
-import { documentRegions, readDocumentFile } from '../model/index.js';
+import { listDocumentRegions, readDocumentFile } from '../model/index.js';
 import { insertAbbreviation } from './abbreviations.js';
 import { createDocumentEditing } from './document-editing.js';
 import { selectBody } from './editing-commands.js';
@@ -30,7 +30,7 @@ function states() {
     },
     documentSchema,
   ).doc;
-  const [body] = documentRegions(doc, new Set(['content']));
+  const [body] = listDocumentRegions(doc, new Set(['content']));
   if (!body) throw new Error('Missing body');
   const state = EditorState.create({ doc });
   const selected = state.apply(

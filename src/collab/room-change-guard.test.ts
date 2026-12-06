@@ -24,7 +24,7 @@ import type { DocumentFile } from '../model/format/document-format.js';
 import { writeRoomDocument } from './convert.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
-import { openRoomChangeGuard } from './room-change-guard.js';
+import { createRoomChangeGuard } from './room-change-guard.js';
 
 const ADMISSIONS = new Map<string, string[]>([
   ['editor', ['edit', 'comment']],
@@ -77,7 +77,7 @@ const settle = async () => {
 // A room server whose rules open the change guard, with a room seeded by the host.
 async function serveRoom(paragraphs: number, seed: DocumentFile = file(paragraphs)) {
   const rules: RoomWriteRules = {
-    openGuard: (shadow) => openRoomChangeGuard(shadow, { schema, permissions }),
+    openGuard: (shadow) => createRoomChangeGuard(shadow, { schema, permissions }),
   };
   const server = createRoomServer({
     host: {

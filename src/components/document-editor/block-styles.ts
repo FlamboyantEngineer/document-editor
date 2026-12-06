@@ -4,10 +4,10 @@
 import type { Node as ProseMirrorNode, NodeType, Schema } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import {
+  formatShortcutLabel,
   setCustomStyle,
   setTextblockType,
   type ShortcutId,
-  shortcutLabel,
   type ShortcutTable,
 } from '../../engine/index.js';
 import { visitSelectedNodes } from '../../engine/selected-nodes.js';
@@ -65,7 +65,7 @@ export function blockStyles(
           {
             id: 'paragraph',
             label: labels.paragraph,
-            shortcut: shortcutLabel(shortcuts, 'paragraph'),
+            shortcut: formatShortcutLabel(shortcuts, 'paragraph'),
             command: setTextblockType(paragraph),
           },
         ]
@@ -76,7 +76,7 @@ export function blockStyles(
           ...HEADING_LEVELS.map((level) => ({
             id: `heading-${String(level)}`,
             label: labels.heading(level),
-            shortcut: shortcutLabel(shortcuts, headingShortcut(level)),
+            shortcut: formatShortcutLabel(shortcuts, headingShortcut(level)),
             command: setTextblockType(heading, { level }),
           })),
         ]

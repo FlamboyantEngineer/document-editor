@@ -21,7 +21,7 @@ export type TemplateValue = (key: string) => string;
 const TOKEN = /\{\{\s*([\w.-]+)\s*\}\}/g;
 
 /** The keys a template block's markup shows: its tracked keys, else the keys of its tokens. */
-export function templateBlockKeys(node: ProseMirrorNode): string[] {
+export function listTemplateBlockKeys(node: ProseMirrorNode): string[] {
   const tracked = String(node.attrs.trackedKeys ?? '')
     .split(/[\s,]+/)
     .filter(Boolean);
@@ -91,7 +91,7 @@ export function renderedContent(
 
 /** What a block renders from: its markup and the texts of the keys it shows. */
 export function renderInput(node: ProseMirrorNode, doc: ProseMirrorNode): string {
-  const values = templateBlockKeys(node).map((key) => `${key}=${storedValue(doc, key)}`);
+  const values = listTemplateBlockKeys(node).map((key) => `${key}=${storedValue(doc, key)}`);
   return [String(node.attrs.templateHtml ?? ''), ...values].join('\n');
 }
 

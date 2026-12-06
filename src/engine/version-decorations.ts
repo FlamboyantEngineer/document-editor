@@ -60,7 +60,10 @@ const NO_OBJECT_EDITS: ObjectEdits = { inside: () => false, deletedInside: new S
  * Given the document, an object whose text changed, such as an equation, is one run marked whole
  * (`object`), and an object kept whose attributes changed a replaced run of its own.
  */
-export function changeLineMarks(change: VersionChange, doc?: ProseMirrorNode): ChangeLineMark[] {
+export function listChangeLineMarks(
+  change: VersionChange,
+  doc?: ProseMirrorNode,
+): ChangeLineMark[] {
   const edits = doc ? objectEdits(change, doc) : NO_OBJECT_EDITS;
   const marks: ChangeLineMark[] = [];
   const start = (change.parts[0]?.from ?? 0) + 1;
@@ -145,7 +148,7 @@ function textDecorations(
 ) {
   const markup = display === 'markup';
   const edits = objectEdits(change, doc);
-  for (const mark of changeLineMarks(change, doc)) {
+  for (const mark of listChangeLineMarks(change, doc)) {
     if (mark.from !== mark.to) {
       // In markup, an object marked whole is outlined in its change's color; a run of text is
       // marked as inserted.
@@ -335,7 +338,7 @@ export function shownBlockChange(decorations: DecorationSet, block: VersionSpan)
 }
 
 /** The decorations that show changes on a document. */
-export function versionChangeDecorations(
+export function createVersionChangeDecorations(
   doc: ProseMirrorNode,
   changes: readonly VersionChange[],
   display: VersionChangeDisplay = 'markup',

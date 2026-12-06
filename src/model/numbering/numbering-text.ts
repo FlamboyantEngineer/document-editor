@@ -35,7 +35,7 @@ function withPrefix(styleConfig: NumberingStyleConfig, prefix: string, text: str
  * A heading's number, without the space after it, from the heading counters down to its own level
  * (so a level 2 heading passes two). Empty when its format does not number its level.
  */
-export function headingNumberText(
+export function formatHeadingNumber(
   styleConfig: NumberingStyleConfig,
   counters: readonly number[],
   { prefix = '', suffix = '' }: NumberingAffixes = {},
@@ -57,7 +57,7 @@ export function headingNumberText(
  * it, leaving out a level no heading has opened when its separator allows, then its own count. A
  * caption label leaves out the trailing separator, as its counter content does.
  */
-export function objectNumberText(
+export function formatObjectNumber(
   styleConfig: NumberingStyleConfig,
   { count, headingCounters }: ObjectCounters,
   options: ObjectCounterOptions = {},

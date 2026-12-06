@@ -176,11 +176,14 @@ function changesOnly(transaction: Transaction, allowed: ReadonlySet<Type>): bool
 }
 
 /** Validates candidates on a persistent server-owned shadow before broadcast or persistence. */
-export function openRoomChangeGuard(shadow: Doc, options: RoomChangeGuardOptions): RoomChangeGuard {
+export function createRoomChangeGuard(
+  shadow: Doc,
+  options: RoomChangeGuardOptions,
+): RoomChangeGuard {
   return openGuardWith(shadow, options, replayChange);
 }
 
-/** `openRoomChangeGuard`, its kept readings replayed by `replay`. */
+/** `createRoomChangeGuard`, its kept readings replayed by `replay`. */
 export function openGuardWith(
   shadow: Doc,
   options: RoomChangeGuardOptions,

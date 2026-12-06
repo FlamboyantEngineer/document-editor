@@ -19,8 +19,8 @@ import { withElementIds } from '../../src/document/index.js';
 import {
   createDocumentEditing,
   createEmbedStatus,
-  embedAt,
-  embedStatusAt,
+  findEmbedAt,
+  findEmbedStatusAt,
   insertEmbed,
   pasteEmbedsOfKinds,
   refreshEmbedStatus,
@@ -306,8 +306,8 @@ function Lab() {
     const taken = await updateEmbed(view, SOURCE);
     setEmbedReport(taken ? 'Update taken' : 'Nothing taken: select an embed with an update');
   };
-  const selectedStatus = embedStatusAt(state);
-  const selected = embedAt(state);
+  const selectedStatus = findEmbedStatusAt(state);
+  const selected = findEmbedAt(state);
   const selectedPinned = selected?.node.attrs.pinned === true;
   const pinSelected = () => {
     if (!view || !selected) return;

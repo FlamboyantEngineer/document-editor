@@ -32,7 +32,7 @@ import {
   type GuardPermissions,
   isCrossedCommentChange,
 } from './guard-comments.js';
-import { openRoomChangeGuard } from './room-change-guard.js';
+import { createRoomChangeGuard } from './room-change-guard.js';
 
 const THREAD = 'c0ffee01';
 const WRITER: GuardPermissions = { edit: true, suggest: true, comment: true, decide: true };
@@ -120,7 +120,7 @@ function openGuardedRoom() {
         rulesFor: () => ({
           verifyEvery: 1,
           openGuard: (shadow) =>
-            openRoomChangeGuard(shadow, {
+            createRoomChangeGuard(shadow, {
               schema,
               permissions: (actor) =>
                 RIGHTS.get(actor.id) ?? {

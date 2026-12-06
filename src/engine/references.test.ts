@@ -9,8 +9,8 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import {
-  documentAbbreviations,
   insertAbbreviation,
+  listDocumentAbbreviations,
   refreshAbbreviations,
   setAbbreviationDisplay,
   unlinkAbbreviation,
@@ -18,7 +18,7 @@ import {
 import {
   citationKey,
   createReferenceStatus,
-  referenceStatusAt,
+  findReferenceStatusAt,
   refreshReferenceStatus,
   resolveCitations,
   updateReference,
@@ -26,10 +26,10 @@ import {
 import {
   canInsertReference,
   createReferences,
+  findReferenceAt,
   insertReference,
   listReferences,
-  referenceAt,
-  referenceTargets,
+  listReferenceTargets,
   removeReference,
 } from './references.js';
 
@@ -81,7 +81,7 @@ describe('references', () => {
   it('DOCE-REFERENCES-1.1 lists the targets with their numbers and labels', () => {
     const state = stateOf(heading('h0000001', 'Scope'), heading('h0000002', 'Power'));
     expect(
-      referenceTargets(state.doc, TEMPLATE).map(({ id, kind, label }) => [id, kind, label]),
+      listReferenceTargets(state.doc, TEMPLATE).map(({ id, kind, label }) => [id, kind, label]),
     ).toEqual([
       ['h0000001', 'heading', '1. Scope'],
       ['h0000002', 'heading', '2. Power'],
@@ -94,7 +94,7 @@ describe('references', () => {
       heading('h0000002', 'Power'),
       paragraph('See .'),
     );
-    const [, power] = referenceTargets(state.doc, TEMPLATE);
+    const [, power] = listReferenceTargets(state.doc, TEMPLATE);
     if (!power) throw new Error('The document has two headings');
     state = at(state, '.');
     state = run(
@@ -102,7 +102,7 @@ describe('references', () => {
       insertReference({ kind: 'internal', target: power, text: 'section 2. Power' }),
     );
     expect(referenceTexts(state)).toEqual([{ text: 'section 2. Power', broken: false }]);
-    expect(referenceAt(at(state, '2. Power', 2))?.mark.attrs.targetId).toBe('h0000002');
+    expect(findReferenceAt(at(state, '2. Power', 2))?.mark.attrs.targetId).toBe('h0000002');
     expect(canInsertReference(at(state, 'See'))).toBe(true);
     // DOCE-REFERENCES-1.6: a heading takes none.
     expect(canInsertReference(at(state, 'Scope'))).toBe(false);
@@ -112,7 +112,7 @@ describe('references', () => {
 
   it('DOCE-REFERENCES-1.6 takes a reference off text moved into a heading, and leaves one already there', () => {
     let state = stateOf(heading('h0000001', 'Scope'), paragraph('See .'));
-    const [scope] = referenceTargets(state.doc, TEMPLATE);
+    const [scope] = listReferenceTargets(state.doc, TEMPLATE);
     if (!scope) throw new Error('The document has a heading');
     state = run(at(state, '.'), insertReference({ kind: 'internal', target: scope, text: 'x' }));
     const headingType = documentSchema.nodes.heading;
@@ -147,15 +147,15 @@ describe('references', () => {
       heading('h0000002', 'Power'),
       paragraph('See .'),
     );
-    const [, power] = referenceTargets(state.doc, TEMPLATE);
+    const [, power] = listReferenceTargets(state.doc, TEMPLATE);
     if (!power) throw new Error('The document has two headings');
     state = run(at(state, '.'), insertReference({ kind: 'internal', target: power, text: 'x' }));
     // The plugin brings the text in line at once.
     state = state.apply(
-      state.tr.insertText('Supply ', (referenceTargets(state.doc, TEMPLATE)[1]?.pos ?? 0) + 1),
+      state.tr.insertText('Supply ', (listReferenceTargets(state.doc, TEMPLATE)[1]?.pos ?? 0) + 1),
     );
     expect(referenceTexts(state)).toEqual([{ text: 'section 2. Supply Power', broken: false }]);
-    const target = referenceTargets(state.doc, TEMPLATE)[1];
+    const target = listReferenceTargets(state.doc, TEMPLATE)[1];
     if (!target) throw new Error('The heading is there');
     const node = state.doc.nodeAt(target.pos);
     state = state.apply(state.tr.delete(target.pos, target.pos + (node?.nodeSize ?? 0)));
@@ -164,7 +164,7 @@ describe('references', () => {
 
   it('DOCE-REFERENCES-1.4 removes a reference, keeping its text', () => {
     let state = stateOf(heading('h0000001', 'Scope'), paragraph('See .'));
-    const [scope] = referenceTargets(state.doc, TEMPLATE);
+    const [scope] = listReferenceTargets(state.doc, TEMPLATE);
     if (!scope) throw new Error('The document has a heading');
     state = run(at(state, '.'), insertReference({ kind: 'internal', target: scope, text: 'x' }));
     state = run(at(state, '1.', 1), removeReference);
@@ -201,7 +201,7 @@ describe('abbreviations', () => {
   it('DOCE-REFERENCES-2.2 refreshes the abbreviations from the glossary', () => {
     let state = run(at(stateOf(paragraph('Use the  here.')), ' here'), insertAbbreviation(entry));
     state = run(state, refreshAbbreviations([{ ...entry, expansion: 'Ground service equipment' }]));
-    expect(documentAbbreviations(state.doc)).toEqual([
+    expect(listDocumentAbbreviations(state.doc)).toEqual([
       { id: 'g1', abbreviation: 'GSE', expansion: 'Ground service equipment' },
     ]);
     expect(refreshAbbreviations([{ ...entry, expansion: 'Ground service equipment' }])(state)).toBe(
@@ -243,7 +243,7 @@ describe('external references', () => {
     state = at(state, 'PWR-100', 3);
     const key = citationKey({ documentId: 'pwr-100', targetId: null });
     state = run(state, resolveCitations(new Map([[key, baseline('B')]])));
-    expect(referenceStatusAt(state)).toBe('update');
+    expect(findReferenceStatusAt(state)).toBe('update');
     // The update reads as the template formats the citation now.
     const revised: TemplateFile = {
       ...BASE_TEMPLATE,
@@ -251,9 +251,9 @@ describe('external references', () => {
     };
     state = run(state, updateReference(revised));
     expect(state.doc.textBetween(0, state.doc.content.size)).toContain('See PWR-100 B.');
-    expect(referenceStatusAt(at(state, 'PWR-100', 3))).toBe('current');
+    expect(findReferenceStatusAt(at(state, 'PWR-100', 3))).toBe('current');
     state = run(state, resolveCitations(new Map([[key, null]])));
-    expect(referenceStatusAt(at(state, 'PWR-100', 3))).toBe('unavailable');
+    expect(findReferenceStatusAt(at(state, 'PWR-100', 3))).toBe('unavailable');
     expect(updateReference(revised)(at(state, 'PWR-100', 3))).toBe(false);
   });
 
@@ -285,16 +285,16 @@ describe('external references', () => {
     state = at(state, 'Bus', 2);
     const key = citationKey({ documentId: 'pwr-100', targetId: 't1' });
     state = run(state, resolveCitations(new Map([[key, 'no-access']])));
-    expect(referenceStatusAt(state)).toBe('no-access');
+    expect(findReferenceStatusAt(state)).toBe('no-access');
     expect(updateReference(TEMPLATE)(state)).toBe(false);
     // The host asks again: the reference keeps its status until it answers.
     state = run(state, refreshReferenceStatus);
-    expect(referenceStatusAt(state)).toBe('no-access');
+    expect(findReferenceStatusAt(state)).toBe('no-access');
     const moved = { ...baseline('B'), target: { ...target, id: 't2', title: 'Power bus' } };
     state = run(state, resolveCitations(new Map([[key, moved]])));
-    expect(referenceStatusAt(state)).toBe('update');
+    expect(findReferenceStatusAt(state)).toBe('update');
     state = run(state, updateReference(TEMPLATE));
-    expect(referenceAt(at(state, 'PWR-100', 2))?.mark.attrs.targetId).toBe('t2');
+    expect(findReferenceAt(at(state, 'PWR-100', 2))?.mark.attrs.targetId).toBe('t2');
   });
 
   it('DOCE-REFERENCES-1.5 moves the marks while typing, and marks a citation pasted as text', () => {
@@ -326,7 +326,7 @@ describe('external references', () => {
     state = state.apply(state.tr.insertText('Please s', see, see + 1));
     expect(marked(state)).toEqual(['PWR-100 A']);
     // Text carrying the citation, pasted after And, is marked too.
-    const reference = referenceAt(at(state, 'PWR-100', 3));
+    const reference = findReferenceAt(at(state, 'PWR-100', 3));
     if (!reference) throw new Error('No reference');
     const cited = state.doc.slice(reference.from, reference.to).content;
     state = state.apply(state.tr.insert(at(state, 'And').selection.from + 'And '.length, cited));

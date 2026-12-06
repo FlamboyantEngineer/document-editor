@@ -11,7 +11,7 @@ import {
   resolveCounterStyleToken,
 } from '../../numbering/numbering-format.js';
 import {
-  numbersParagraphs,
+  hasParagraphNumbers,
   resolveParagraphLevelStyle,
 } from '../../numbering/paragraph-numbering.js';
 import { resolveHeadingNumbering } from '../../templates/template-numbering.js';
@@ -108,7 +108,7 @@ export function paragraphLevels(
 ): WordLevel[] {
   const config = resolveParagraphNumberingConfig(styles.paragraph);
   // A scope whose paragraph format is switched off numbers no level, whatever a level's own says.
-  if (!numbersParagraphs(config)) return [1, 2, 3, 4, 5, 6].map(() => NONE);
+  if (!hasParagraphNumbers(config)) return [1, 2, 3, 4, 5, 6].map(() => NONE);
   return [1, 2, 3, 4, 5, 6].map((level) => {
     const style = resolveParagraphLevelStyle(config, level, context.depth);
     const format = style.styleConfig;

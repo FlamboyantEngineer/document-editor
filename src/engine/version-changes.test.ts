@@ -9,9 +9,9 @@ import { specValue } from './decoration-spec.js';
 import { markDerived, markRemote, markSystemChange } from './transaction-kind.js';
 import {
   createVersionChangesWith,
+  getVersionChangeCounts,
+  listVersionChanges,
   refreshVersionChanges,
-  versionChangeCounts,
-  versionChanges,
 } from './version-changes.js';
 import { compareWithOlder, readOlderVersion } from './version-compare.js';
 
@@ -65,11 +65,11 @@ describe('following the document', () => {
     const spy = comparer.compareWithOlder;
     spy.mockClear();
     let state = stateWith(createVersionChangesWith({ previous: () => 'opened' }, comparer));
-    expect(versionChanges(state)).toEqual([]);
+    expect(listVersionChanges(state)).toEqual([]);
     state = state.apply(refreshVersionChanges(state.tr));
     expect(spy).not.toHaveBeenCalled();
     state = state.apply(state.tr.insertText('!', inside(state, 'Gamma')));
-    expect(versionChanges(state).map((change) => [change.kind, change.text])).toEqual([
+    expect(listVersionChanges(state).map((change) => [change.kind, change.text])).toEqual([
       ['modification', '!Gamma'],
     ]);
     expect(spy).toHaveBeenCalledTimes(1);
@@ -81,7 +81,7 @@ describe('following the document', () => {
       createVersionChangesWith({ previous: () => older, scope: () => ['h0000002'] }, comparer),
     );
     spy.mockClear();
-    const before = versionChanges(state);
+    const before = listVersionChanges(state);
     // Out of the history, derived, and typing outside the scope: mapped, not compared.
     state = state.apply(
       state.tr.insertText('x', inside(state, 'Alpha')).setMeta('addToHistory', false),
@@ -89,7 +89,7 @@ describe('following the document', () => {
     state = state.apply(markDerived(state.tr.insertText('y', inside(state, 'xAlpha'))));
     state = state.apply(state.tr.insertText('z', inside(state, 'yxAlpha')));
     expect(spy).not.toHaveBeenCalled();
-    expect(versionChanges(state).map((change) => change.parts[0]?.from)).toEqual(
+    expect(listVersionChanges(state).map((change) => change.parts[0]?.from)).toEqual(
       before.map((change) => (change.parts[0]?.from ?? 0) + 3),
     );
     // A remote change and a system change compare the versions again, even when they only type.
@@ -122,7 +122,7 @@ function shownBy(state: EditorState) {
     const shown = decorationAttrsIfAny(decoration) ?? specValue(decoration, 'key', isString);
     return `${String(decoration.from)}-${String(decoration.to)} ${JSON.stringify(shown)}`;
   });
-  return { changes: versionChanges(state), decorations: marks.sort() };
+  return { changes: listVersionChanges(state), decorations: marks.sort() };
 }
 
 // The older version with a block the newer lacks before "Beta", and its last block first in the
@@ -177,7 +177,7 @@ describe('typing while changes show', () => {
     let state = stateWith(createVersionChangesWith({ previous: () => older }, comparer));
     // In a block whose text changed, one that did not change, and one the newer version added.
     state = typeIn(state, ['Beta two', 'Scope', 'Gamma']);
-    expect(versionChanges(state).map((change) => [change.kind, change.text])).toEqual([
+    expect(listVersionChanges(state).map((change) => [change.kind, change.text])).toEqual([
       ['modification', 'New Scope'],
       ['modification', 'Alpha one'],
       ['modification', 'New Beta two'],
@@ -210,7 +210,7 @@ describe('typing while changes show', () => {
       const back = inside(state, 'Alpha one') + 5;
       state = state.apply(state.tr.delete(back, back + 4));
       expect(shownBy(state)).toEqual(shownBy(stateWith(plugin(), state.doc)));
-      expect(versionChanges(state).map((change) => [change.kind, change.text])).toEqual([
+      expect(listVersionChanges(state).map((change) => [change.kind, change.text])).toEqual([
         ['move', 'New Delta'],
         ['deletion', 'Omitted'],
         ['modification', 'New Beta two'],
@@ -224,13 +224,13 @@ describe('typing while changes show', () => {
     const three = row('000003', 'Three', 'Four');
     const plugin = createVersionChangesWith({ previous: () => tableOf(one, three) }, comparer);
     let state = stateWith(plugin, tableOf(three, one));
-    expect(versionChangeCounts(state)).toMatchObject({ move: 1, total: 1 });
+    expect(getVersionChangeCounts(state)).toMatchObject({ move: 1, total: 1 });
     state = typeIn(state, ['One']);
-    expect(versionChanges(state).map((change) => [change.kind, change.text])).toEqual([
+    expect(listVersionChanges(state).map((change) => [change.kind, change.text])).toEqual([
       ['move', 'New One'],
       ['move', 'Two'],
     ]);
-    expect(versionChangeCounts(state)).toMatchObject({ move: 1, modification: 1, total: 1 });
+    expect(getVersionChangeCounts(state)).toMatchObject({ move: 1, modification: 1, total: 1 });
   });
 
   it('DOCE-VERSIONS-2.6 shows after typing in the scope what comparing the versions shows', () => {
@@ -240,7 +240,7 @@ describe('typing while changes show', () => {
     state = typeIn(state, ['Beta two', 'Detail', 'Gamma']);
     expect(whole).not.toHaveBeenCalled();
     expect(shownBy(state)).toEqual(shownBy(stateWith(plugin(), state.doc)));
-    expect(versionChangeCounts(state).total).toBe(4);
+    expect(getVersionChangeCounts(state).total).toBe(4);
   });
 
   it('DOCE-VERSIONS-2.5 compares the versions for typing it cannot follow block by block', () => {
@@ -278,8 +278,8 @@ describe('scoped comparisons', () => {
     let state = stateWith(
       createVersionChangesWith({ previous: () => older, scope: () => scope }, comparer),
     );
-    expect(versionChanges(state).map((change) => change.text)).toEqual(['Beta two', 'Gamma']);
-    expect(versionChangeCounts(state)).toEqual({
+    expect(listVersionChanges(state).map((change) => change.text)).toEqual(['Beta two', 'Gamma']);
+    expect(getVersionChangeCounts(state)).toEqual({
       insertion: 1,
       deletion: 0,
       modification: 1,
@@ -290,11 +290,11 @@ describe('scoped comparisons', () => {
     expect(dimmed(state)).toBe(2);
     scope = ['a0000001'];
     state = state.apply(refreshVersionChanges(state.tr));
-    expect(versionChanges(state).map((change) => change.text)).toEqual(['Alpha one']);
+    expect(listVersionChanges(state).map((change) => change.text)).toEqual(['Alpha one']);
     expect(dimmed(state)).toBe(4);
     scope = [];
     state = state.apply(refreshVersionChanges(state.tr));
-    expect(versionChangeCounts(state).total).toBe(3);
+    expect(getVersionChangeCounts(state).total).toBe(3);
     expect(dimmed(state)).toBe(0);
   });
 });
@@ -322,7 +322,7 @@ describe('generated values in the editor comparison', () => {
     const before = cited('Section 3');
     const after = cited('Section 10');
     const kinds = (generated?: boolean) =>
-      versionChanges(
+      listVersionChanges(
         stateWith(
           createVersionChangesWith(
             {

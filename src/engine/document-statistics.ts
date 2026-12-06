@@ -5,8 +5,8 @@
 
 import type { Node } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { countTextWords, documentRegions, type RegionKind } from '../model/index.js';
-import { type PageMap, pageMap } from '../pagination/page-map.js';
+import { countTextWords, listDocumentRegions, type RegionKind } from '../model/index.js';
+import { getPageMap, type PageMap } from '../pagination/page-map.js';
 import { type ChildCounts, previousVersion, sumChildren } from './child-sums.js';
 
 /** A document's pages and words, as a status bar reports them. */
@@ -60,7 +60,7 @@ const regionsByDocument = new WeakMap<Node, readonly Node[]>();
 function bodyRegions(doc: Node): readonly Node[] {
   const known = regionsByDocument.get(doc);
   if (known) return known;
-  const regions = documentRegions(doc, BODY_REGIONS).map((region) => region.node);
+  const regions = listDocumentRegions(doc, BODY_REGIONS).map((region) => region.node);
   regionsByDocument.set(doc, regions);
   return regions;
 }
@@ -82,10 +82,10 @@ function wordsIn(doc: Node): number {
 }
 
 /**
- * The words of the document's body and footnotes and of the selection, as `documentStatistics`
+ * The words of the document's body and footnotes and of the selection, as `getDocumentStatistics`
  * counts them, without reading the pages.
  */
-export function documentWords(
+export function countDocumentWords(
   state: EditorState,
 ): Pick<DocumentStatistics, 'words' | 'selectedWords'> {
   const { doc, selection } = state;
@@ -102,13 +102,13 @@ export function documentWords(
 
 /**
  * The document's pages and words, and where the selection is among them; the pages those of
- * `pages`, the state's layout by default (`pageMap`).
+ * `pages`, the state's layout by default (`getPageMap`).
  */
-export function documentStatistics(
+export function getDocumentStatistics(
   state: EditorState,
-  pages: PageMap = pageMap(state),
+  pages: PageMap = getPageMap(state),
 ): DocumentStatistics {
   const count = pages.pages().length;
   const page = pages.pageAt(state.selection.head)?.number ?? 1;
-  return { pages: Math.max(count, 1), page, ...documentWords(state) };
+  return { pages: Math.max(count, 1), page, ...countDocumentWords(state) };
 }

@@ -13,14 +13,14 @@ import {
   textPos,
 } from '../../test/footnote-fixtures.js';
 import { createTableFigure } from '../model/schema/caption-content.js';
-import { documentKeys } from './document-editing.js';
+import { createDocumentKeys } from './document-editing.js';
 import {
   canInsertFootnote,
   createFootnotes,
   deleteFootnote,
   editFootnote,
+  findFootnoteAt,
   FOOTNOTE_FLASH_MS,
-  footnoteAt,
   goToFootnoteMarker,
   insertFootnote,
   listFootnotes,
@@ -42,7 +42,7 @@ describe('footnotes', () => {
       'entry:1:',
       'entry:2:Old',
     ]);
-    const key = documentKeys(documentSchema)['Mod-Alt-f'];
+    const key = createDocumentKeys(documentSchema)['Mod-Alt-f'];
     expect(key?.(caretAt(state, 'Before'))).toBe(true);
   });
 
@@ -182,7 +182,7 @@ describe('footnotes', () => {
   it('DOCE-FOOTNOTES-1.4 finds the footnote at the selection and deletes it whole', () => {
     let state = footnoteState([paragraph(text('One'), note('n1', 'First'))]);
     state = caretAt(state, 'First');
-    expect(footnoteAt(state)?.id).toBe('n1');
+    expect(findFootnoteAt(state)?.id).toBe('n1');
     state = runCommand(state, deleteFootnote('n1'));
     expect(listFootnotes(state.doc).size).toBe(0);
   });
@@ -191,7 +191,7 @@ describe('footnotes', () => {
     const state = footnoteState([paragraph(text('One'), note('n1', 'First'), text(' two'))]);
     const view = new EditorView(document.createElement('div'), { state });
     expect(editFootnote('n1')(view.state, view.dispatch)).toBe(true);
-    expect(footnoteAt(view.state)?.id).toBe('n1');
+    expect(findFootnoteAt(view.state)?.id).toBe('n1');
     expect(view.dom.querySelector('[data-de-revealed]')).toHaveAttribute(
       'data-de-revealed',
       'entry',

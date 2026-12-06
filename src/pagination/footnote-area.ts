@@ -70,7 +70,7 @@ export function footnoteAreaOf(
  * The height a footnote area takes holding the entries of some footnotes, in order: each with the
  * space before the next, but the last without it.
  */
-export function footnoteAreaHeight(area: FootnoteArea, ids: Iterable<string>): number {
+export function measureFootnoteArea(area: FootnoteArea, ids: Iterable<string>): number {
   let height = 0;
   let end: string | null = null;
   for (const id of ids) {

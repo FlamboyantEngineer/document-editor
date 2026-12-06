@@ -2,18 +2,18 @@
 import { describe, expect, it } from 'vitest';
 import { readRegressionDocument } from '../../test/stored-fixtures.js';
 import type { DocumentFile, StoredNode } from '../model/index.js';
-import { storedContributors } from './stored-contributors.js';
+import { listStoredContributors } from './stored-contributors.js';
 
 const withBlocks = (file: DocumentFile, blocks: (content: StoredNode[]) => StoredNode[]) => ({
   ...file,
   sections: file.sections.map((section) => ({ ...section, content: blocks(section.content) })),
 });
 
-describe('storedContributors', () => {
+describe('listStoredContributors', () => {
   it('DOCE-FORMAT-9.10 lists the writers of a stored document in reading order', () => {
     expect('document' in globalThis).toBe(false);
     const file = readRegressionDocument('authorship');
-    expect(storedContributors(file)).toEqual(['person-01', 'person-02', 'person-03']);
+    expect(listStoredContributors(file)).toEqual(['person-01', 'person-02', 'person-03']);
   });
 
   it('DOCE-FORMAT-9.10 lists suggestion writers from their marks', () => {
@@ -38,12 +38,12 @@ describe('storedContributors', () => {
         },
       ],
     };
-    expect(storedContributors(file)).toEqual(['person-04']);
+    expect(listStoredContributors(file)).toEqual(['person-04']);
   });
 
   it('DOCE-FORMAT-9.10 lists only the writers of what changed since an earlier version', () => {
     const since = readRegressionDocument('authorship');
-    expect(storedContributors(since, { since })).toEqual([]);
+    expect(listStoredContributors(since, { since })).toEqual([]);
     const later = withBlocks(since, (content) => [
       ...content.map((block) =>
         block.attrs?.id === '056ff603'
@@ -66,6 +66,10 @@ describe('storedContributors', () => {
         content: [{ type: 'text', text: 'New.' }],
       },
     ]);
-    expect(storedContributors(later, { since })).toEqual(['person-02', 'person-05', 'person-06']);
+    expect(listStoredContributors(later, { since })).toEqual([
+      'person-02',
+      'person-05',
+      'person-06',
+    ]);
   });
 });

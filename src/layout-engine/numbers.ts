@@ -3,11 +3,11 @@
 // start: the engine lays both out in place of the stylesheet's generated content.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { numberedHeadings, numberedParagraphs } from '../engine/paragraph-numbering.js';
+import { listNumberedParagraphs, numberedHeadings } from '../engine/paragraph-numbering.js';
 import type { TemplateFile } from '../model/format/template-format.js';
 import {
+  formatParagraphNumberWidth,
   type ParagraphLevelStyle,
-  paragraphNumberWidth,
 } from '../model/numbering/paragraph-numbering.js';
 import { resolveLength } from './template-lengths.js';
 
@@ -68,7 +68,7 @@ const PX_PER_PT = 96 / 72;
 export function documentNumbers(doc: ProseMirrorNode, template: TemplateFile): DocumentNumbers {
   const headings = new Map(numberedHeadings(doc, template).map(({ pos, text }) => [pos, text]));
   const paragraphs = new Map(
-    numberedParagraphs(doc, template).map(({ pos, level, text, levelStyle, continued }) => [
+    listNumberedParagraphs(doc, template).map(({ pos, level, text, levelStyle, continued }) => [
       pos,
       { label: text, level, levelStyle, continued },
     ]),
@@ -88,7 +88,7 @@ export function placeNumber({ number, size, indentation, measure }: NumberPlacem
   const numberIndent = resolveLength(levelStyle.numberIndent, size) ?? 0;
   const textIndent = resolveLength(levelStyle.textIndent, size);
   const firstStart = textIndent === null ? indent + numberIndent : numberIndent;
-  const reserved = Number.parseFloat(paragraphNumberWidth(label)) * measure('0');
+  const reserved = Number.parseFloat(formatParagraphNumberWidth(label)) * measure('0');
   const restStart = textIndent ?? indent + numberIndent + reserved;
   // A later part continues its first part's lines, which all start at the text position.
   if (number.continued)

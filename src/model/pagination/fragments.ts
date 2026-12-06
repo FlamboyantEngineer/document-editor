@@ -67,7 +67,7 @@ function continuesWithParts(
 }
 
 /** Whether `next` is the fragment that follows `previous`. */
-export function continuesFragment(
+export function isContinuedFragment(
   previous: ProseMirrorNode,
   next: ProseMirrorNode,
   rules: FragmentRules = FRAGMENT_RULES,
@@ -134,7 +134,7 @@ export function joinBlocks(
   let previous: ProseMirrorNode | undefined;
   for (const block of blocks) {
     const steps = tr.steps.length;
-    if (previous && continuesFragment(previous, block, rules)) joinAt(tr, next, rules);
+    if (previous && isContinuedFragment(previous, block, rules)) joinAt(tr, next, rules);
     else wholeAttrs(tr, { pos: next, node: block }, rules);
     next = tr.mapping.slice(steps).map(next + block.nodeSize);
     previous = block;

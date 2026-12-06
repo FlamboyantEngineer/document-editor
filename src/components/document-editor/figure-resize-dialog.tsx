@@ -6,7 +6,7 @@ import { Checkbox } from '@flamboyantengineer/ui-components/checkbox';
 import { NumberField } from '@flamboyantengineer/ui-components/number-field';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { useState } from 'react';
-import { laidOutFigureSize, setFigureSize } from '../../engine/index.js';
+import { measureFigureSize, setFigureSize } from '../../engine/index.js';
 import { isNumber } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 import {
@@ -27,7 +27,7 @@ function startSize(view: DialogProps['view'], node: ProseMirrorNode | null): Fig
   const own = { width: side('width'), height: side('height') };
   if (own.width !== null && own.height !== null) return own;
   const { from } = view.state.selection;
-  const drawn = node ? laidOutFigureSize(view, from) : null;
+  const drawn = node ? measureFigureSize(view, from) : null;
   return drawn ?? own;
 }
 

@@ -5,7 +5,7 @@ import { type Command, type EditorState, TextSelection } from 'prosemirror-state
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import { placeBlockAt } from './block-place.js';
 import { isBodySelection } from './body-selection.js';
-import { newBlockRange } from './tables.js';
+import { findNewBlockRange } from './tables.js';
 
 // Text in one ordinary block range or in the selected page bodies, in reading order.
 function selectedCode(state: EditorState): string | null {
@@ -27,7 +27,7 @@ function placeCode(state: EditorState, figure: ProseMirrorNode, selected: boolea
     return { tr: state.tr.replaceSelectionWith(figure, false), at: from };
   const tr = selected ? state.tr.delete(from, to) : state.tr;
   if (selected) return { tr, at: placeBlockAt(tr, tr.mapping.map(from), figure) };
-  const range = newBlockRange(state);
+  const range = findNewBlockRange(state);
   if (range) tr.replaceWith(range.from, range.to, figure);
   return { tr, at: range?.from ?? null };
 }

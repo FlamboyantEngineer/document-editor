@@ -22,8 +22,8 @@ import { isBodySelection } from '../../engine/body-selection.js';
 import { isInChecklist } from '../../engine/checklists.js';
 import { wrapInListAndJoin } from '../../engine/editing-commands.js';
 import {
+  formatShortcutLabel,
   type ShortcutId,
-  shortcutLabel,
   type ShortcutTable,
   toggleChecklist,
 } from '../../engine/index.js';
@@ -103,7 +103,7 @@ export function markItems(schema: Schema, labels: DocumentEditorLabels, shortcut
           id,
           label: labels[id],
           icon,
-          shortcut: shortcutLabel(shortcuts, id),
+          shortcut: formatShortcutLabel(shortcuts, id),
           isPressed: (context) => isMarkActive(context.state, type),
         },
         toggleMark(type),
@@ -139,7 +139,7 @@ export function listItems(schema: Schema, labels: DocumentEditorLabels, shortcut
           id,
           label: labels[label],
           icon,
-          shortcut: shortcutLabel(shortcuts, id),
+          shortcut: formatShortcutLabel(shortcuts, id),
           isPressed: (context) => isInList(context.state, type),
         },
         command,
@@ -162,7 +162,7 @@ export function checklistItems(
         id: 'checklist',
         label: labels.checklist,
         icon: ListTaskGlyph,
-        shortcut: shortcutLabel(shortcuts, 'checklist'),
+        shortcut: formatShortcutLabel(shortcuts, 'checklist'),
         isPressed: (context) => isInChecklist(context.state),
       },
       toggleChecklist(bullets),

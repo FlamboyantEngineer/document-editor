@@ -5,7 +5,7 @@
 import { type EditorState, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { isFields } from '../utils/value-guards.js';
-import { viewOnlyWidget } from '../utils/view-only-decorations.js';
+import { createViewOnlyWidget } from '../utils/view-only-decorations.js';
 import { listScriptBlocks, type ScriptBlockAt } from './script-output.js';
 
 /**
@@ -61,7 +61,7 @@ export function afterRun(value: ScriptsState, meta: ScriptsMeta | undefined): Sc
 }
 
 /** The scripts running now, the failure of each block's last run, by id, and the stale ones. */
-export function scriptsState(state: EditorState): ScriptsState {
+export function getScriptsState(state: EditorState): ScriptsState {
   return scriptsKey.getState(state) ?? EMPTY_SCRIPTS_STATE;
 }
 
@@ -90,10 +90,10 @@ const statuses = new WeakMap<EditorState, readonly ScriptBlockState[]>();
  * The script blocks of a state with a status (`ScriptBlockStatus`), in document order, the failed
  * ones with their failure's message.
  */
-export function scriptBlockStates(state: EditorState): readonly ScriptBlockState[] {
+export function listScriptBlockStates(state: EditorState): readonly ScriptBlockState[] {
   const known = statuses.get(state);
   if (known) return known;
-  const value = scriptsState(state);
+  const value = getScriptsState(state);
   const found = listScriptBlocks(state.doc).flatMap((block): ScriptBlockState[] => {
     const status = statusOf(block, value);
     if (!status) return [];
@@ -116,7 +116,7 @@ export function scriptMessage(
   pos: number,
   { kind, text }: { kind: 'error' | 'empty'; text: string },
 ): Decoration {
-  return viewOnlyWidget(
+  return createViewOnlyWidget(
     pos + 1,
     (view) => {
       const message = view.dom.ownerDocument.createElement('span');
@@ -132,7 +132,7 @@ export function scriptMessage(
 
 /** Each block's status (`data-script-state`), and the message of each failed one, as given. */
 export function scriptDecorations(state: EditorState): DecorationSet {
-  const decorations = scriptBlockStates(state).flatMap((block) => [
+  const decorations = listScriptBlockStates(state).flatMap((block) => [
     Decoration.node(block.pos, block.pos + block.node.nodeSize, {
       'data-script-state': block.status,
     }),

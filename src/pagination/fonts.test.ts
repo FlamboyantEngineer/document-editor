@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FontsAdapter } from '../host/index.js';
 import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from '../model/index.js';
-import { FONT_TIMEOUT, loadTemplateFonts, templateFontFamilies } from './fonts.js';
+import { FONT_TIMEOUT, listTemplateFontFamilies, loadTemplateFonts } from './fonts.js';
 
 const template: TemplateFile = {
   formatVersion: TEMPLATE_FORMAT_VERSION,
@@ -19,13 +19,13 @@ const plain: TemplateFile = { formatVersion: TEMPLATE_FORMAT_VERSION, id: 'plain
 
 describe('template fonts', () => {
   it('DOCE-PAGINATION-5.6 names each font family a template uses once', () => {
-    expect(templateFontFamilies(template)).toEqual([
+    expect(listTemplateFontFamilies(template)).toEqual([
       'Sample Serif',
       'Sample Sans',
       'serif',
       'Sample Mono',
     ]);
-    expect(templateFontFamilies(plain)).toEqual([]);
+    expect(listTemplateFontFamilies(plain)).toEqual([]);
   });
 
   it('DOCE-PAGINATION-5.6 DOCE-HOST-1.14 asks the host to load them, within the timeout', async () => {

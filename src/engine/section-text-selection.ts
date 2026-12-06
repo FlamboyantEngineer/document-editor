@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { Mappable } from 'prosemirror-transform';
-import { regionAt, regionKind } from '../model/index.js';
+import { findRegionAt, getRegionKind } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
 import { isSectionNode } from '../model/schema/document-structure.js';
 import { replaceSectionText } from './section-text-replace.js';
@@ -46,7 +46,7 @@ function bookmark(anchor: number, head: number): SectionTextBookmark {
 function rangesIn(doc: Node, from: number, to: number) {
   const ranges: SelectionRange[] = [];
   doc.nodesBetween(from, to, (node, pos, parent) => {
-    const kind = regionKind(node);
+    const kind = getRegionKind(node);
     if (kind === 'content')
       ranges.push(
         new SelectionRange(
@@ -74,7 +74,8 @@ export function sectionTextRanges(
     !$head.parent.inlineContent
   )
     return null;
-  if (regionAt($anchor)?.kind !== 'content' || regionAt($head)?.kind !== 'content') return null;
+  if (findRegionAt($anchor)?.kind !== 'content' || findRegionAt($head)?.kind !== 'content')
+    return null;
   return rangesIn($anchor.doc, Math.min($anchor.pos, $head.pos), Math.max($anchor.pos, $head.pos));
 }
 

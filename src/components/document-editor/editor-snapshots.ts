@@ -4,7 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { RefObject } from 'react';
 import { fontFaceRules } from '../../document/font-faces.js';
 import {
-  documentSnapshot,
+  createDocumentSnapshot,
   type ReadySnapshotOptions,
   snapshotOutline,
 } from '../../engine/index.js';
@@ -109,7 +109,7 @@ export function snapshotMethods(
         ? allLines(layout, () =>
             inMarkupOf(layout, options?.markup, (available) =>
               available
-                ? documentSnapshot(view, {
+                ? createDocumentSnapshot(view, {
                     citationHref,
                     ...options,
                     styles: servedStyles(layout, options?.styles),

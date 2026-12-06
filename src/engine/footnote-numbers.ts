@@ -12,7 +12,11 @@ import {
   type NodeView,
   type NodeViewConstructor,
 } from 'prosemirror-view';
-import { documentSections, resolveFootnoteSettings, type TemplateFile } from '../model/index.js';
+import {
+  listDocumentSections,
+  resolveFootnoteSettings,
+  type TemplateFile,
+} from '../model/index.js';
 import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { specValue, specValueIn } from './decoration-spec.js';
@@ -40,7 +44,7 @@ function scopes(doc: ProseMirrorNode, numbering: FootnoteNumbering) {
   const whole = [{ node: doc, pos: -1 }];
   if (numbering === 'document') return whole;
   if (numbering === 'section') {
-    const sections = documentSections(doc);
+    const sections = listDocumentSections(doc);
     return sections.length > 0 ? sections : whole;
   }
   const pages: { node: ProseMirrorNode; pos: number }[] = [];
@@ -120,7 +124,7 @@ function numberDecorations(doc: ProseMirrorNode, numbering: FootnoteNumbering | 
 }
 
 /** The number a footnote part's decorations give it, or null; for a host's own node view. */
-export function footnoteNumberOf(decorations: readonly Decoration[]): number | null {
+export function findFootnoteNumber(decorations: readonly Decoration[]): number | null {
   return specValueIn(decorations, 'footnoteNumber', isNumber);
 }
 
@@ -152,7 +156,7 @@ function showNumber(
   { number, tooltip }: { readonly number: HTMLElement | null; readonly tooltip: string },
   decorations: readonly Decoration[],
 ) {
-  const shown = footnoteNumberOf(decorations);
+  const shown = findFootnoteNumber(decorations);
   const text = shown === null ? '' : String(shown);
   if (number) drawNumber(number, text, isOnPage(decorations));
   if (shown === null) {
@@ -273,7 +277,7 @@ export function createFootnoteNumbers({
  * The numbering of a view without pages, such as the web layout, where each section is one page:
  * in each section when the template numbers footnotes on each page, through the document otherwise.
  */
-export const unpagedNumbering = (template: TemplateFile | undefined): FootnoteNumbering =>
+export const getUnpagedNumbering = (template: TemplateFile | undefined): FootnoteNumbering =>
   template && resolveFootnoteSettings(template, null).numbering === 'page' ? 'section' : 'document';
 
 /**

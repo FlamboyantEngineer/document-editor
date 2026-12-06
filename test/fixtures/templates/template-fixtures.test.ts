@@ -8,13 +8,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BASE_TEMPLATE,
-  extensionRecord,
-  missingTemplateSettings,
+  getExtensionRecord,
+  getTemplateProperties,
+  listMissingTemplateSettings,
   resolveTemplateFile,
   type SettingShape,
   TEMPLATE_SHAPE,
   type TemplateFile,
-  templateProperties,
   validateTemplateFile,
 } from '../../../src/model/index.js';
 import { isFields, isString } from '../../../src/utils/value-guards.js';
@@ -117,10 +117,10 @@ describe('template fixtures', () => {
     (fixture) => {
       expect(validateTemplateFile(fixture, { schema: documentSchema })).toEqual([]);
       const resolved = resolve(fixture);
-      expect(missingTemplateSettings(resolved)).toEqual([]);
-      expect(templateProperties(resolved)['--doc-page-width']).toMatch(/px$/);
+      expect(listMissingTemplateSettings(resolved)).toEqual([]);
+      expect(getTemplateProperties(resolved)['--doc-page-width']).toMatch(/px$/);
       for (const section of resolved.sections ?? []) {
-        expect(templateProperties(resolved, { section })['--doc-page-height']).toMatch(/px$/);
+        expect(getTemplateProperties(resolved, { section })['--doc-page-height']).toMatch(/px$/);
       }
     },
   );
@@ -138,7 +138,7 @@ describe('template fixtures', () => {
     expect(paragraph?.levels?.[1]).toMatchObject({ format: '1.a)', textIndent: '48pt' });
     expect(handbook.styles?.contents?.kinds?.figures?.customTitle).toBe('Figures');
     expect(handbook.styles?.contents?.kinds?.toc?.customTitle).toBe('Handbook contents');
-    expect(Object.keys(extensionRecord(handbook, 'fields'))).toEqual(['site', 'edition']);
+    expect(Object.keys(getExtensionRecord(handbook, 'fields'))).toEqual(['site', 'edition']);
   });
 
   it('DOCE-TEMPLATES-2.4 gives every setting a base default, apart from a reviewed list', () => {

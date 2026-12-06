@@ -13,7 +13,7 @@ Verification: `src/engine/proofing.test.ts`, `src/engine/host-domain-recipe.test
 
 ### DOCE-PROOFING-1.2 - Results and marks
 
-A short while after the document changes, and as long after it starts (`delay`, 500 milliseconds by default), the plugin shall hand the proofers the texts it has not checked yet, one batch at a time, with a signal that aborts once the document changes again. It shall keep results by text and effective language while the document uses them. Identical paragraphs in the same language share a provider result and display their own issue marks. Each issue is marked by an inline decoration carrying `data-proofing-issue` with its kind (`spelling`, `grammar` or `style`), `data-proofing-category` with the proofer's finer category (such as `punctuation`, `capitalization` or `repeated-word`), or its kind without one, and `data-proofing-rule` with the id of the rule that found it, when it has one. `listProofingIssues(state)` lists the marked issues in document order, by where they start, then end, so issues over the same text stay apart, and `proofingIssueAt(state, pos)` the one at a position, checking only the issue ranges touching that position. `isProofingPending(state)` is true while some text waits to be checked; it reads again only the blocks a change touched, comparing the others with the document it read before rather than looking each one up, so the status reads it on every key cheaply. A check that fails marks nothing in its texts, which count as checked. The state the editor's pages are laid out from does not proof.
+A short while after the document changes, and as long after it starts (`delay`, 500 milliseconds by default), the plugin shall hand the proofers the texts it has not checked yet, one batch at a time, with a signal that aborts once the document changes again. It shall keep results by text and effective language while the document uses them. Identical paragraphs in the same language share a provider result and display their own issue marks. Each issue is marked by an inline decoration carrying `data-proofing-issue` with its kind (`spelling`, `grammar` or `style`), `data-proofing-category` with the proofer's finer category (such as `punctuation`, `capitalization` or `repeated-word`), or its kind without one, and `data-proofing-rule` with the id of the rule that found it, when it has one. `listProofingIssues(state)` lists the marked issues in document order, by where they start, then end, so issues over the same text stay apart, and `findProofingIssueAt(state, pos)` the one at a position, checking only the issue ranges touching that position. `isProofingPending(state)` is true while some text waits to be checked; it reads again only the blocks a change touched, comparing the others with the document it read before rather than looking each one up, so the status reads it on every key cheaply. A check that fails marks nothing in its texts, which count as checked. The state the editor's pages are laid out from does not proof.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-commands.ts`, `src/components/document-editor/use-document-layout.ts`
 Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`, `src/engine/proofing-options.test.ts`, `src/engine/proofing-pending.test.ts`, `src/engine/child-sums.test.ts`
@@ -27,14 +27,14 @@ Verification: `src/engine/proofing.test.ts`
 
 ### DOCE-PROOFING-1.4 - Committing results
 
-The plugin shall dispatch its results as transactions holding nothing else, after completing all requests for a group of blocks. Results that come back while a pointer button is down on the editor wait for its release (a mouseup, the end of a native drag or drop, or the window losing focus), so they never redraw the selection a drag is making, including when a second press starts before the first release settles. `proofingUpdate(tr)` shall return, for such a transaction, the update that commits it on the latest state, and null for any other. A result from before an explicit recheck or language change is dropped.
+The plugin shall dispatch its results as transactions holding nothing else, after completing all requests for a group of blocks. Results that come back while a pointer button is down on the editor wait for its release (a mouseup, the end of a native drag or drop, or the window losing focus), so they never redraw the selection a drag is making, including when a second press starts before the first release settles. `getProofingUpdate(tr)` shall return, for such a transaction, the update that commits it on the latest state, and null for any other. A result from before an explicit recheck or language change is dropped.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-view.ts`, `src/components/document-editor/document-editor.tsx`
 Verification: `src/engine/proofing.test.ts`
 
 ### DOCE-PROOFING-1.5 - Batches and segments
 
-A provider call shall take at most `batch` texts (50) and `batchLength` characters (6000) after segmentation. A block longer than `textLength` (2000) or `batchLength` is checked in segments, ending after a sentence or a space when possible (`segmentsOf`). Issues are placed back at their offsets in the block's text. Each text goes with its language: the block's own, or the document's (`language`).
+A provider call shall take at most `batch` texts (50) and `batchLength` characters (6000) after segmentation. A block longer than `textLength` (2000) or `batchLength` is checked in segments, ending after a sentence or a space when possible (`splitTextSegments`). Issues are placed back at their offsets in the block's text. Each text goes with its language: the block's own, or the document's (`language`).
 
 Implementation: `src/engine/proofing-text.ts`, `src/engine/proofing-view.ts`, `src/engine/proofing-batches.ts`
 Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.ts`
@@ -113,7 +113,7 @@ Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`
 
 ### DOCE-PROOFING-2.7 - The language
 
-`setProofingLanguage(language)` shall check every text again in the language picked, and is refused for the language already used. `proofingLanguages(state)` lists the languages the proofers offer, each once.
+`setProofingLanguage(language)` shall check every text again in the language picked, and is refused for the language already used. `listProofingLanguages(state)` lists the languages the proofers offer, each once.
 
 Implementation: `src/engine/proofing-commands.ts`
 Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`

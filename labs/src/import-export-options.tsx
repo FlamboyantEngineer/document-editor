@@ -3,7 +3,7 @@
 // upload placeholder, `review`) and composed into the template (`titleVariables`, `tableInset`);
 // and, on the open document, a new document of the template (`createDocumentFile`, with a host's
 // own `contentsTokens`), HTML read as a whole document (`readHtml`), a stored file upgraded and
-// read (`upgradeDocumentFile`), the drift from the template (`templateSectionDrift`) and the empty
+// read (`upgradeDocumentFile`), the drift from the template (`listTemplateSectionDrift`) and the empty
 // appendices taken out (`removeEmptyTemplateSections`).
 
 import type { Schema } from 'prosemirror-model';
@@ -12,8 +12,8 @@ import { useState } from 'react';
 import { keysOf } from '../../src/components/keys-of.js';
 import {
   insertTemplateSection,
+  listTemplateSectionDrift,
   removeEmptyTemplateSections,
-  templateSectionDrift,
 } from '../../src/engine/index.js';
 import { createDocumentFile } from '../../src/import/index.js';
 import {
@@ -185,7 +185,7 @@ export function TemplateTools(props: TemplateToolsProps) {
         type="button"
         onClick={() =>
           onReport(
-            `Drift: ${JSON.stringify(templateSectionDrift(state.doc, template, { contentsTokens: LAB_CONTENTS_TOKENS }))}`,
+            `Drift: ${JSON.stringify(listTemplateSectionDrift(state.doc, template, { contentsTokens: LAB_CONTENTS_TOKENS }))}`,
           )
         }
       >

@@ -48,7 +48,7 @@ Verification: `src/model/contents/document-catalog.test.ts`
 
 ### DOCE-CONTENTS-1.7 - Counters at a position
 
-`numberingCountersAt(doc, template, pos)` shall give the counters in effect just before a position, as the catalog and the stylesheet count them: each heading level's count and each numbered object kind's, with the restarts of the sections and headings before it, so content shown elsewhere can number on from them. `numberingCounterValues(counters)` shall write them as a `counter-reset` or `counter-set` value naming the stylesheet's counters (`h1` to `h6`, `figure`, `table`, `codeblock`, `equation`, and `ordered-list` at 0).
+`getNumberingCountersAt(doc, template, pos)` shall give the counters in effect just before a position, as the catalog and the stylesheet count them: each heading level's count and each numbered object kind's, with the restarts of the sections and headings before it, so content shown elsewhere can number on from them. `formatNumberingCounters(counters)` shall write them as a `counter-reset` or `counter-set` value naming the stylesheet's counters (`h1` to `h6`, `figure`, `table`, `codeblock`, `equation`, and `ordered-list` at 0).
 
 Implementation: `src/model/contents/document-catalog.ts`
 Verification: `src/model/contents/document-catalog.test.ts`
@@ -71,7 +71,7 @@ Verification: `src/model/contents/reference-entries.test.ts`, `e2e/contents.spec
 
 ### DOCE-CONTENTS-2.1 - Listing entries
 
-`createContents({ template, kinds, labels })` shall give a plugin and a `toc_block` node view that draws each list from the catalog of the kind its `tocType` names: its title, then one entry per node of its kind down to its depth, with the number, the text, a leader and the page, or its empty text when there is nothing to list. The page shall be the one the layout shows the entry on (`pageMap`), and follow each layout. A kind marked `after` lists only what follows the document's first table of contents (DOCE-CONTENTS-1.8). The lists shall follow every change to the document.
+`createContents({ template, kinds, labels })` shall give a plugin and a `toc_block` node view that draws each list from the catalog of the kind its `tocType` names: its title, then one entry per node of its kind down to its depth, with the number, the text, a leader and the page, or its empty text when there is nothing to list. The page shall be the one the layout shows the entry on (`getPageMap`), and follow each layout. A kind marked `after` lists only what follows the document's first table of contents (DOCE-CONTENTS-1.8). The lists shall follow every change to the document.
 
 Implementation: `src/engine/contents.ts`, `src/engine/contents-listing.ts`, `src/engine/contents-view.ts`, `labs/src/contents.lab.ts`
 Verification: `e2e/contents.spec.ts`
@@ -106,7 +106,7 @@ Verification: `e2e/contents.spec.ts`
 
 ### DOCE-CONTENTS-2.6 - Anchors
 
-A kind may give each entry's row an element id (`anchor`), so links to it resolve; the `abbreviations` kind gives each abbreviation's entry the id its link names (`abbreviationTargetId`). A click on an abbreviation in a read document, or a Ctrl or Cmd click in an edited one, shall scroll its entry in a list of abbreviations into view, and does nothing when no list shows it. When two lists show the same entry, only the first list's row shall carry its element id.
+A kind may give each entry's row an element id (`anchor`), so links to it resolve; the `abbreviations` kind gives each abbreviation's entry the id its link names (`formatAbbreviationTargetId`). A click on an abbreviation in a read document, or a Ctrl or Cmd click in an edited one, shall scroll its entry in a list of abbreviations into view, and does nothing when no list shows it. When two lists show the same entry, only the first list's row shall carry its element id.
 
 Implementation: `src/model/contents/document-catalog.ts`, `src/engine/contents.ts`, `src/engine/contents-listing.ts`
 Verification: `src/engine/contents.test.ts`
@@ -141,7 +141,7 @@ Verification: `src/engine/print-links.test.ts`
 
 ### DOCE-CONTENTS-2.11 - Groups and cited documents
 
-A list of a kind that groups its entries shall show them group by group in the kind's order, each group under a heading row (`de-contents__group`) with the title its labels give the group (`ContentsLabels.groups`; the default list of references titles `external-document`), a group without a title having none, and shall show only the groups its block's `refFilter` names, every group without one. A heading row is counted as a row when a list splits across pages, and names nothing to go to. `contentsGroupsAt(state, pos)` shall give the groups the list at a position may show, those its kind names and those its entries are in, with their titles and whether it shows each, and `setContentsGroups(groups, every)` shall set the groups the selected list shows, clearing the filter for none or for all. An entry that stands for a citation (`cites`) shall be a link to where the host's `citationHref` sends the citation, the `href` of its references adapter (DOCE-HOST-1.9), opened through the host's links adapter, a new tab by default, as any link opens (DOCE-EDITOR-3.10), or plain text that the keys do not reach when the host gives it no address; it never goes to the citation in the document.
+A list of a kind that groups its entries shall show them group by group in the kind's order, each group under a heading row (`de-contents__group`) with the title its labels give the group (`ContentsLabels.groups`; the default list of references titles `external-document`), a group without a title having none, and shall show only the groups its block's `refFilter` names, every group without one. A heading row is counted as a row when a list splits across pages, and names nothing to go to. `listContentsGroupsAt(state, pos)` shall give the groups the list at a position may show, those its kind names and those its entries are in, with their titles and whether it shows each, and `setContentsGroups(groups, every)` shall set the groups the selected list shows, clearing the filter for none or for all. An entry that stands for a citation (`cites`) shall be a link to where the host's `citationHref` sends the citation, the `href` of its references adapter (DOCE-HOST-1.9), opened through the host's links adapter, a new tab by default, as any link opens (DOCE-EDITOR-3.10), or plain text that the keys do not reach when the host gives it no address; it never goes to the citation in the document.
 
 Implementation: `src/engine/contents-listing.ts`, `src/engine/contents-view.ts`, `src/engine/contents-keys.ts`, `src/engine/contents-commands.ts`, `src/engine/contents.ts`, `src/components/document-editor/contents-entries.ts`, `labs/src/contents.lab.ts`
 Verification: `src/engine/contents.test.ts`, `e2e/contents.spec.ts`

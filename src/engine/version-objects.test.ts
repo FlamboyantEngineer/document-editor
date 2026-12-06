@@ -7,7 +7,7 @@ import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { specValue } from './decoration-spec.js';
 import { compareVersions } from './version-compare.js';
-import { versionChangeDecorations } from './version-decorations.js';
+import { createVersionChangeDecorations } from './version-decorations.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const paragraph = (id: string, ...content: StoredNode[]): StoredNode => ({
@@ -26,7 +26,7 @@ const read = (...content: StoredNode[]) =>
 // Each decoration's attributes, with the name of the node it starts on, deleted words left out.
 function drawn(older: ProseMirrorNode, newer: ProseMirrorNode, display: 'markup' | 'bars') {
   const changes = compareVersions(older, newer);
-  return versionChangeDecorations(newer, changes, display)
+  return createVersionChangeDecorations(newer, changes, display)
     .find()
     .filter((decoration) => specValue(decoration, 'insertedText', isString) === undefined)
     .map((decoration) => {
@@ -39,7 +39,7 @@ function drawn(older: ProseMirrorNode, newer: ProseMirrorNode, display: 'markup'
 // The deleted words drawn in markup, each as its element's deletion, object and text.
 function struck(older: ProseMirrorNode, newer: ProseMirrorNode) {
   const changes = compareVersions(older, newer);
-  return versionChangeDecorations(newer, changes, 'markup')
+  return createVersionChangeDecorations(newer, changes, 'markup')
     .find()
     .filter((decoration) => specValue(decoration, 'insertedText', isString) !== undefined)
     .map((decoration) => {
@@ -137,7 +137,7 @@ describe('objects in a comparison', () => {
     );
     const changes = compareVersions(older, newer);
     const widget = expectPresent(
-      versionChangeDecorations(newer, changes, 'markup')
+      createVersionChangeDecorations(newer, changes, 'markup')
         .find()
         .find((decoration) => specValue(decoration, 'insertedText', isString) === '￼'),
     );

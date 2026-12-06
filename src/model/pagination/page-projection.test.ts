@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { type Fields, isString } from '../../utils/value-guards.js';
 import {
-  continuesFragment,
   FRAGMENT_RULES,
+  isContinuedFragment,
   joinDocumentPages,
   layoutPages,
   projectDocument,
@@ -191,8 +191,8 @@ describe('page projection', () => {
         expect(joined.mapping.map(positionOf(split, text))).toBe(positionOf(whole, text));
       }
       const first = figure(1, 'First');
-      expect(continuesFragment(first, figure(2, 'Separate', 'other-object'))).toBe(false);
-      expect(continuesFragment(first, figure(2, 'Anonymous', null))).toBe(true);
+      expect(isContinuedFragment(first, figure(2, 'Separate', 'other-object'))).toBe(false);
+      expect(isContinuedFragment(first, figure(2, 'Anonymous', null))).toBe(true);
     },
   );
 

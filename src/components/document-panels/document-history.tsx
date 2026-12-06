@@ -276,7 +276,7 @@ function SessionHistory<R>(props: DocumentHistoryProps<R>) {
  * The document editor's props while a version shows in place of the document (DOCE-VERSIONS-5.1):
  * its content, read-only, with the template it pins, compared with the older version if any.
  */
-export function historicalEditorProps<R>(
+export function getHistoricalEditorProps<R>(
   versions: DocumentVersions<R>,
   { view, display }: { view: HistoricalView<R>; display?: VersionChangeDisplay | undefined },
 ): HistoricalEditorProps {

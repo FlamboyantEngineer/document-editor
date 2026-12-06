@@ -4,7 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { createVariableTokens, suggestTransaction, typedAsWritten } from './index.js';
+import { createTypedAsWritten, createVariableTokens, suggestTransaction } from './index.js';
 import { repairVariableTokens, VARIABLE_TOKENS_REPAIR } from './variable-tokens.js';
 
 const read = (...content: StoredNode[]) =>
@@ -72,12 +72,12 @@ const paragraph = (value: string, mark: string): StoredNode => ({
 });
 
 // A suggester, whose suggestion cannot hold a variable, keeps the text they typed.
-const asTyped = (tr: Transaction, state: EditorState) => typedAsWritten(tr, state) ?? tr;
+const asTyped = (tr: Transaction, state: EditorState) => createTypedAsWritten(tr, state) ?? tr;
 const keep = (tr: Transaction, state: EditorState) => {
   const suggest = (change: Transaction) => suggestTransaction(change, state, { author: 'Grace' });
   const suggested = suggest(tr);
   if (suggested) return suggested;
-  const typed = typedAsWritten(tr, state);
+  const typed = createTypedAsWritten(tr, state);
   return (typed && suggest(typed)) ?? state.tr;
 };
 

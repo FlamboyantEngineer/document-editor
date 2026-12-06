@@ -110,7 +110,7 @@ const idOf = (node: ProseMirrorNode) =>
  * offsets in its text; for a selection across blocks, the nearest element holding both, without
  * offsets; null when no element with an id holds it.
  */
-export function selectionAddress(state: EditorState): EditAddress | null {
+export function getSelectionAddress(state: EditorState): EditAddress | null {
   const { $from, $to, from, to } = state.selection;
   const block = $from.parent;
   const id = idOf(block);
@@ -126,7 +126,7 @@ export function selectionAddress(state: EditorState): EditAddress | null {
 }
 
 /**
- * Scrolls a range of an element's text into view by its address (`selectionAddress`), selecting
+ * Scrolls a range of an element's text into view by its address (`getSelectionAddress`), selecting
  * it when asked; false when the document has no such element or text range.
  */
 export function revealRange(

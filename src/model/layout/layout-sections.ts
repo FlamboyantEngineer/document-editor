@@ -7,7 +7,11 @@
 import { Fragment, type Node as ProseMirrorNode, NodeRange } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { LAYOUT_SECTION_NODE } from '../schema/block-layout-nodes.js';
-import { documentSections, type RegionKind, sectionRegions } from '../schema/document-structure.js';
+import {
+  listDocumentSections,
+  listSectionRegions,
+  type RegionKind,
+} from '../schema/document-structure.js';
 
 /** The preset of a section the wrapping creates. */
 export const WRAPPING_LAYOUT_PRESET = 'single';
@@ -29,10 +33,10 @@ const CONTENT: ReadonlySet<RegionKind> = new Set(['content']);
 // document itself when it has no sections.
 function containersOf(doc: ProseMirrorNode): Container[] {
   const containers: Container[] = [];
-  const sections = documentSections(doc);
+  const sections = listDocumentSections(doc);
   for (const section of sections) {
     if (section.node.attrs.editable === false) continue;
-    for (const region of sectionRegions(section, CONTENT))
+    for (const region of listSectionRegions(section, CONTENT))
       containers.push({ node: region.node, start: region.pos + 1 });
   }
   return sections.length ? containers : [{ node: doc, start: 0 }];
@@ -63,7 +67,7 @@ function holdsSection(containers: readonly Container[]): boolean {
 }
 
 /** Whether a block of the editable content sits outside a layout section, or none holds it. */
-export function needsLayoutSections(doc: ProseMirrorNode): boolean {
+export function hasContentOutsideLayoutSections(doc: ProseMirrorNode): boolean {
   const containers = containersOf(doc);
   return containers.length > 0 && (looseRuns(containers).length > 0 || !holdsSection(containers));
 }

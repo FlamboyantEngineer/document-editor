@@ -5,7 +5,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import { markRemote } from './transaction-kind.js';
-import { contentLimitOf, documentCounts } from './writing-helpers.js';
+import { countDocument, getContentLimit } from './writing-helpers.js';
 
 const docOf = (...content: StoredNode[]) =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
@@ -41,9 +41,9 @@ function blocks(state: EditorState): string[] {
   return names;
 }
 
-describe('documentCounts', () => {
+describe('countDocument', () => {
   it('DOCE-EDITING-10.1 counts the words and characters of the body', () => {
-    expect(documentCounts(docOf(paragraph('Two words'), paragraph('and three more')))).toEqual({
+    expect(countDocument(docOf(paragraph('Two words'), paragraph('and three more')))).toEqual({
       words: 5,
       characters: 23,
     });
@@ -54,13 +54,13 @@ describe('the content limit', () => {
   it('DOCE-EDITING-10.2 refuses a local change past the limit and keeps one that shortens', () => {
     const plugins = createDocumentEditing(documentSchema, { limit: { words: 3 } });
     let state = atFirstEnd(EditorState.create({ doc: docOf(paragraph('One two')), plugins }));
-    expect(contentLimitOf(state)).toEqual({ words: 3 });
+    expect(getContentLimit(state)).toEqual({ words: 3 });
     state = state.apply(state.tr.insertText(' three'));
-    expect(documentCounts(state.doc).words).toBe(3);
+    expect(countDocument(state.doc).words).toBe(3);
     const refused = state.apply(state.tr.insertText(' four'));
     expect(refused.doc.eq(state.doc)).toBe(true);
     const remote = state.apply(markRemote(state.tr.insertText(' four')));
-    expect(documentCounts(remote.doc).words).toBe(4);
+    expect(countDocument(remote.doc).words).toBe(4);
     const shorter = remote.apply(
       remote.tr.delete(remote.selection.from - 2, remote.selection.from),
     );

@@ -12,7 +12,7 @@ import {
   parseBlockLength,
   templateBlockNumbers,
 } from './block-numbers.js';
-import { templateProperties } from './template-properties.js';
+import { getTemplateProperties } from './template-properties.js';
 
 const schema = createDocumentSchema();
 const { node, paragraph } = blockBuilders(schema);
@@ -65,14 +65,14 @@ describe('the template’s block numbers', () => {
 
   it('DOCE-PAGINATION-10.9 states to the stylesheet the very numbers the engine lays out with', () => {
     const template = withBlocks({ quoteIndent: '30pt', ruleSpacing: '10%' });
-    const properties = templateProperties(template);
+    const properties = getTemplateProperties(template);
     expect(properties).toMatchObject(blockNumberProperties(template.styles ?? {}));
     expect(properties['--de-quote-indent']).toBe('40px');
     // A length the engine does not read is stated as the default it lays out with instead.
     expect(properties['--de-rule-spacing']).toBe(
       'calc(0.5 * var(--doc-paragraph-font-size, 12px))',
     );
-    expect(templateProperties(BASE_TEMPLATE)['--de-code-padding']).toBe('8px');
+    expect(getTemplateProperties(BASE_TEMPLATE)['--de-code-padding']).toBe('8px');
   });
 
   it('DOCE-PAGINATION-10.9 states an em length in the paragraph’s size, whatever box draws it', () => {

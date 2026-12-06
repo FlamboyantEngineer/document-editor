@@ -2,7 +2,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../../utils/value-guards.js';
-import { documentRegions, type RegionKind } from '../schema/document-structure.js';
+import { listDocumentRegions, type RegionKind } from '../schema/document-structure.js';
 
 interface NoteBody {
   readonly node: ProseMirrorNode;
@@ -24,7 +24,7 @@ function idOf(node: ProseMirrorNode): string | undefined {
 
 export function catalogFootnotes(doc: ProseMirrorNode): CatalogFootnotes {
   const bodies = new Map<string, NoteBody>();
-  for (const region of documentRegions(doc, noteRegions)) {
+  for (const region of listDocumentRegions(doc, noteRegions)) {
     region.node.forEach((node, offset) => {
       const id = idOf(node);
       if (!id || bodies.has(id)) return;

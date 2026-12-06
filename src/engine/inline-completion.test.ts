@@ -4,14 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type { CompletionAdapter, CompletionAvailability, HostResult } from '../host/index.js';
 import { readDocumentFile } from '../model/index.js';
-import { automationActor } from './automation.js';
+import { getAutomationActor } from './automation.js';
 import { commentDraft, createCommentDraft, startCommentDraft } from './comment-draft.js';
 import { createEditLock } from './edit-lock.js';
 import {
   acceptCompletion,
-  completionStatus,
   createInlineCompletion,
   dismissCompletion,
+  getCompletionStatus,
   inlineCompletion,
   type InlineCompletionOptions,
   offerCompletion,
@@ -107,13 +107,13 @@ describe('inline completion', () => {
   it('DOCE-AUTOMATION-3.5 credits a taken completion to the writer, marked with the answer’s session, as the agent’s change', () => {
     let state = stateAt('Recovery takes', 'Recovery takes'.length, { author: () => 'ada' });
     const pos = state.selection.head;
-    let taken: Parameters<typeof automationActor>[0] | null = null;
+    let taken: Parameters<typeof getAutomationActor>[0] | null = null;
     state = run(state, offerCompletion({ pos, text: ' one second.', session: 's9' }));
     acceptCompletion(state, (tr) => {
       taken = tr;
       state = state.apply(tr);
     });
-    expect(taken && automationActor(taken)).toEqual({
+    expect(taken && getAutomationActor(taken)).toEqual({
       id: 'agent-1',
       kind: 'agent',
       session: 's9',
@@ -180,19 +180,19 @@ describe('inline completion', () => {
   it('DOCE-AUTOMATION-3.7 turns off, dismissing its offer, and says where it stands', () => {
     let state = stateAt('Recovery takes', 'Recovery takes'.length);
     const pos = state.selection.head;
-    expect(completionStatus(state)).toEqual({
+    expect(getCompletionStatus(state)).toEqual({
       enabled: true,
       availability: { available: true },
       phase: 'idle',
     });
     state = run(state, offerCompletion({ pos, text: ' one second.' }));
-    expect(completionStatus(state)?.phase).toBe('offered');
+    expect(getCompletionStatus(state)?.phase).toBe('offered');
     state = run(state, setInlineCompletionEnabled(false));
-    expect(completionStatus(state)).toMatchObject({ enabled: false, phase: 'idle' });
+    expect(getCompletionStatus(state)).toMatchObject({ enabled: false, phase: 'idle' });
     expect(offerCompletion({ pos, text: ' one second.' })(state)).toBe(false);
     state = run(state, setInlineCompletionEnabled(true));
-    expect(completionStatus(state)?.enabled).toBe(true);
-    expect(completionStatus(EditorState.create({ schema: documentSchema }))).toBeNull();
+    expect(getCompletionStatus(state)?.enabled).toBe(true);
+    expect(getCompletionStatus(EditorState.create({ schema: documentSchema }))).toBeNull();
   });
 });
 
@@ -268,7 +268,7 @@ describe('asking the provider', () => {
     // The signal comes beside the request, in the options given last.
     expect(complete.mock.calls[0]?.[0]).not.toHaveProperty('signal');
     expect(complete.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
-    expect(completionStatus(view.state)?.phase).toBe('asking');
+    expect(getCompletionStatus(view.state)?.phase).toBe('asking');
     await answer(' second.', 's1');
     expect(inlineCompletion(view.state)).toEqual({
       pos: view.state.selection.head,
@@ -292,7 +292,7 @@ describe('asking the provider', () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
     await answer(' second.');
     expect(inlineCompletion(view.state)).toBeNull();
-    expect(completionStatus(view.state)?.phase).toBe('idle');
+    expect(getCompletionStatus(view.state)?.phase).toBe('idle');
     view.destroy();
   });
 
@@ -393,7 +393,7 @@ describe('asking the provider', () => {
     vi.useFakeTimers();
     let availability: CompletionAvailability = { available: false, reason: 'Offline' };
     const { view, complete, changed } = asking({ availability: () => availability });
-    expect(completionStatus(view.state)?.availability).toEqual({
+    expect(getCompletionStatus(view.state)?.availability).toEqual({
       available: false,
       reason: 'Offline',
     });
@@ -402,7 +402,7 @@ describe('asking the provider', () => {
     expect(complete).not.toHaveBeenCalled();
     availability = { available: true };
     changed();
-    expect(completionStatus(view.state)?.availability).toEqual({ available: true });
+    expect(getCompletionStatus(view.state)?.availability).toEqual({ available: true });
     setInlineCompletionEnabled(false)(view.state, view.dispatch);
     type(view, ' two');
     await vi.advanceTimersByTimeAsync(1000);
@@ -420,10 +420,10 @@ describe('asking the provider', () => {
     const { view, changed, answer } = asking({ availability: () => availability });
     type(view, ' one');
     await vi.advanceTimersByTimeAsync(600);
-    expect(completionStatus(view.state)?.phase).toBe('asking');
+    expect(getCompletionStatus(view.state)?.phase).toBe('asking');
     availability = { available: false, reason: 'Offline' };
     changed();
-    expect(completionStatus(view.state)?.phase).not.toBe('asking');
+    expect(getCompletionStatus(view.state)?.phase).not.toBe('asking');
     await answer(' late.');
     expect(inlineCompletion(view.state)).toBeNull();
     view.destroy();
@@ -471,7 +471,7 @@ describe('asking the provider', () => {
     vi.advanceTimersByTime(600);
     await answer('   ');
     expect(inlineCompletion(view.state)).toBeNull();
-    expect(completionStatus(view.state)?.phase).toBe('idle');
+    expect(getCompletionStatus(view.state)?.phase).toBe('idle');
     view.destroy();
   });
 

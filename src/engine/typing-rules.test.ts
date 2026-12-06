@@ -6,9 +6,9 @@ import { documentSchema, findNode } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import {
   createDocumentEditing,
+  createTypedAsWritten,
   type DocumentEditingOptions,
   suggestTransaction,
-  typedAsWritten,
 } from './index.js';
 
 const read = (...content: StoredNode[]) =>
@@ -277,10 +277,10 @@ describe('typing shortcuts', () => {
     const view = viewOf([paragraph('-')], '-');
     const before = view.state;
     const { from, to } = before.selection;
-    let made = null as ReturnType<typeof typedAsWritten>;
+    let made = null as ReturnType<typeof createTypedAsWritten>;
     const dispatch = view.dispatch.bind(view);
     view.dispatch = (tr) => {
-      made ??= typedAsWritten(tr, before);
+      made ??= createTypedAsWritten(tr, before);
       dispatch(tr);
     };
     view.someProp('handleTextInput', (handle) =>
@@ -290,7 +290,7 @@ describe('typing shortcuts', () => {
     expect(made).not.toBeNull();
     const typed = before.apply(made ?? before.tr);
     expect(shape(typed.doc)).toEqual(['paragraph:- ']);
-    expect(typedAsWritten(before.tr.insertText('x', from), before)).toBeNull();
+    expect(createTypedAsWritten(before.tr.insertText('x', from), before)).toBeNull();
     // The writer's own text, typed as written, is what a suggestion records.
     const suggested = suggestTransaction(made ?? before.tr, before, { author: 'writer' });
     expect(suggested && textOf(before.apply(suggested).doc)).toBe('- ');

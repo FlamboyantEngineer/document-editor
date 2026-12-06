@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../test/document-markup.js';
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import { createDocumentEditing } from './document-editing.js';
-import { cancelMathEditing, commitMathEditing, mathEditingAt } from './math-views.js';
+import { cancelMathEditing, commitMathEditing, findMathEditingAt } from './math-views.js';
 
 let view: EditorView | null = null;
 
@@ -108,7 +108,7 @@ describe('math input rules', () => {
     expect(findNode(shown.state.doc, 'math_display')?.textContent).toBe('a + b');
     expect(shown.state.doc.child(1).type.name).toBe('paragraph');
     expect(shown.state.selection.$from.parent).toBe(shown.state.doc.child(1));
-    expect(mathEditingAt(shown.state)).toBeNull();
+    expect(findMathEditingAt(shown.state)).toBeNull();
   });
 
   it('DOCE-OBJECTS-1.8 leaves a composition-confirming Enter out of display math conversion', () => {
@@ -120,12 +120,12 @@ describe('math input rules', () => {
   it('DOCE-OBJECTS-1.8 turns a paragraph of $$ into empty display math, edited in place', () => {
     const shown = viewOf(['$$']);
     expect(press(shown, 'Enter')).toBe(true);
-    const editing = mathEditingAt(shown.state);
+    const editing = findMathEditingAt(shown.state);
     expect(editing?.node.type.name).toBe('math_display');
     expect(shown.state.selection).toBeInstanceOf(NodeSelection);
     expect(commitMathEditing(String.raw`\sum x`)(shown.state, shown.dispatch)).toBe(true);
     expect(findNode(shown.state.doc, 'math_display')?.textContent).toBe(String.raw`\sum x`);
-    expect(mathEditingAt(shown.state)).toBeNull();
+    expect(findMathEditingAt(shown.state)).toBeNull();
     // Enter in other paragraphs splits them as before.
     const plain = viewOf(['$ $']);
     press(plain, 'Enter');
@@ -139,13 +139,13 @@ describe('math input rules', () => {
     // Option turns L into ¬ on a Mac; Cmd+Option still presses the shortcut (DOCE-EDITOR-6.34).
     expect(press(shown, '¬', { code: 'KeyL', metaKey: true, altKey: true })).toBe(true);
     expect(findNode(shown.state.doc, 'math_inline')?.textContent).toBe('pi r^2');
-    expect(mathEditingAt(shown.state)).toBeNull();
+    expect(findMathEditingAt(shown.state)).toBeNull();
     shown.dispatch(shown.state.tr.setSelection(TextSelection.create(shown.state.doc, 1)));
     expect(press(shown, 'l', { code: 'KeyL', ctrlKey: true, altKey: true })).toBe(true);
-    expect(mathEditingAt(shown.state)?.node.textContent).toBe('');
+    expect(findMathEditingAt(shown.state)?.node.textContent).toBe('');
     // Cancelling math left empty deletes it.
     expect(cancelMathEditing(shown.state, shown.dispatch)).toBe(true);
-    expect(mathEditingAt(shown.state)).toBeNull();
+    expect(findMathEditingAt(shown.state)).toBeNull();
     let count = 0;
     shown.state.doc.descendants((node) => {
       if (node.type.name === 'math_inline') count += 1;
@@ -161,9 +161,9 @@ describe('math edited in place', () => {
     const pos = 4;
     shown.dispatch(shown.state.tr.setSelection(NodeSelection.create(shown.state.doc, pos)));
     expect(press(shown, 'Enter')).toBe(true);
-    expect(mathEditingAt(shown.state)?.pos).toBe(pos);
+    expect(findMathEditingAt(shown.state)?.pos).toBe(pos);
     shown.dispatch(shown.state.tr.insertText('It ', 1));
-    expect(mathEditingAt(shown.state)?.pos).toBe(pos + 3);
+    expect(findMathEditingAt(shown.state)?.pos).toBe(pos + 3);
     // Cancelling keeps the LaTeX it had.
     expect(cancelMathEditing(shown.state, shown.dispatch)).toBe(true);
     expect(findNode(shown.state.doc, 'math_inline')?.textContent).toBe('x');
@@ -184,7 +184,7 @@ describe('math edited in place', () => {
     expect(press(shown, 'Backspace')).toBe(true);
     expect(press(shown, 'Delete')).toBe(true);
     expect(findNode(shown.state.doc, 'math_inline')?.textContent).toBe('x');
-    expect(mathEditingAt(shown.state)?.pos).toBe(4);
+    expect(findMathEditingAt(shown.state)?.pos).toBe(4);
     expect(cancelMathEditing(shown.state, shown.dispatch)).toBe(true);
     // Once the edit is over, the view takes typing again.
     type(shown, 'y');

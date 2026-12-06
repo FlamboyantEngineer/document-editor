@@ -8,7 +8,7 @@ import { Dialog } from '@flamboyantengineer/ui-components/dialog';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { type ReactNode, useState } from 'react';
 import type { TemplateFile } from '../../model/index.js';
-import { templateIdOf } from '../template-editor/template-editor.js';
+import { formatTemplateId } from '../template-editor/template-editor.js';
 import type { TemplateWorkspaceState, WorkspaceProblem } from './use-template-workspace.js';
 import type { TemplateWorkspaceLabels } from './workspace-labels.js';
 
@@ -60,10 +60,10 @@ export function SaveAsDialog({
   const begin = () => {
     if (!draft) return;
     const name = labels.copyOf(draft.name ?? draft.id);
-    setIdentity({ id: templateIdOf(`${draft.id}_copy`), name });
+    setIdentity({ id: formatTemplateId(`${draft.id}_copy`), name });
     setExtra(null);
   };
-  const id = identity ? templateIdOf(identity.id) : '';
+  const id = identity ? formatTemplateId(identity.id) : '';
   const name = identity?.name.trim() ?? '';
   const copy = draft ? { ...draft, ...extra, id, name } : null;
   return (

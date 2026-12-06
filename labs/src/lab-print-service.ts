@@ -1,12 +1,12 @@
 // The import and export lab's print service, mimicked in the page as a host's server would run it:
-// File > Export's PDF entry (`pdfExport`) hands it the document's print snapshot, which it prints
+// File > Export's PDF entry (`createPdfExport`) hands it the document's print snapshot, which it prints
 // with `printSnapshot` in a "headless page" that is a frame of this page: the snapshot is loaded
 // in the frame, its fonts and images are waited for there, and the "PDF" is a small PDF file with
 // one blank page for each page the snapshot holds. The lab saves it by listing it, and can make
 // the service fail.
 
 import { type HeadlessPage, printSnapshot } from '../../src/document/index.js';
-import { type DocumentExport, type ExportedFile, pdfExport } from '../../src/host/index.js';
+import { createPdfExport, type DocumentExport, type ExportedFile } from '../../src/host/index.js';
 
 /** How the mimicked service behaves and reports. */
 export interface LabPrintService {
@@ -81,7 +81,7 @@ function framePage(frame: HTMLIFrameElement): HeadlessPage {
 /** File > Export's PDF entry, printed by the mimicked service. */
 export function labPdfExport(service: LabPrintService): DocumentExport {
   let printed = { pages: 0, failedImages: [] as readonly string[] };
-  return pdfExport({
+  return createPdfExport({
     fileName: () => 'interface-notes.pdf',
     snapshot: { title: 'Interface notes' },
     print: async (html) => {

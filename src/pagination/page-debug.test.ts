@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount } from '../../test/projection-fixtures.js';
-import { markLayout, pageMetrics } from './layout-marks.js';
-import { createPageDebug, debugLength, type PageDebugParts } from './page-debug.js';
+import { getPageMetrics, markLayout } from './layout-marks.js';
+import { createPageDebug, formatDebugLength, type PageDebugParts } from './page-debug.js';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -27,8 +27,8 @@ const pages = () => [...document.body.querySelectorAll<HTMLElement>('.pm-page')]
 
 describe('page debug', () => {
   it('DOCE-PAGINATION-7.4 writes lengths in CSS pixels with three decimals', () => {
-    expect(debugLength(12)).toBe('12.000');
-    expect(debugLength(0.12345)).toBe('0.123');
+    expect(formatDebugLength(12)).toBe('12.000');
+    expect(formatDebugLength(0.12345)).toBe('0.123');
   });
 
   it('DOCE-PAGINATION-7.4 labels each page with its sheet, regions and what its blocks take', () => {
@@ -42,7 +42,7 @@ describe('page debug', () => {
     expect(first).toHaveAttribute('data-debug-header', '0.000');
     expect(first).toHaveAttribute('data-debug-footer', '0.000');
     expect(first).toHaveAttribute('data-debug-footnotes', '0.000');
-    expect(first).toHaveAttribute('data-debug-dpr', debugLength(window.devicePixelRatio));
+    expect(first).toHaveAttribute('data-debug-dpr', formatDebugLength(window.devicePixelRatio));
     expect(first?.querySelector('[data-debug-type]')).toBeNull();
   });
 
@@ -71,7 +71,7 @@ describe('page debug', () => {
   it('DOCE-PAGINATION-7.4 shows a layout that kept the same pages, as after an atom settled', () => {
     const { projection } = mountDebugged({ blocks: true });
     const { view } = projection;
-    const metrics = pageMetrics(view.state) ?? [];
+    const metrics = getPageMetrics(view.state) ?? [];
     const taller = metrics.map((metric) => ({
       ...metric,
       blocks: metric.blocks.map((height) => height + 25),

@@ -5,7 +5,7 @@ import { readDocumentFile } from '../model/index.js';
 import { isFields } from '../utils/value-guards.js';
 import { specValue } from './decoration-spec.js';
 import { createPresence, listPeers, presenceKey, setPeers } from './presence.js';
-import { presenceSelection } from './presence-address.js';
+import { getPresenceSelection } from './presence-address.js';
 
 function stateOf(first: string, second: string) {
   const doc = readDocumentFile(
@@ -40,7 +40,7 @@ describe('presence by element address', () => {
     const from = textStart(state, 'First block') + 6;
     const to = textStart(state, 'Second block') + 3;
     const selected = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-    expect(presenceSelection(selected)).toEqual({
+    expect(getPresenceSelection(selected)).toEqual({
       anchor: { elementId: 'p1', offset: 6 },
       head: { elementId: 'p2', offset: 3 },
     });

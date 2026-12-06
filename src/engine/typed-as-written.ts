@@ -23,7 +23,7 @@ export const TYPED_TEXT = 'typedText';
  * the state it was made on; null for any other transaction. A writer whose shortcut cannot be
  * kept, such as one a suggestion cannot record, keeps what they typed.
  */
-export function typedAsWritten(tr: Transaction, state: EditorState): Transaction | null {
+export function createTypedAsWritten(tr: Transaction, state: EditorState): Transaction | null {
   const shortcut: unknown = tr.getMeta(TYPED_TEXT);
   if (isTypedText(shortcut)) return state.tr.insertText(shortcut.text, shortcut.from, shortcut.to);
   for (const plugin of state.plugins) {

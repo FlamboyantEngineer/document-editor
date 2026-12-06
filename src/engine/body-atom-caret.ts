@@ -10,7 +10,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { StepMap } from 'prosemirror-transform';
-import { regionAt, regionKind } from '../model/index.js';
+import { findRegionAt, getRegionKind } from '../model/index.js';
 
 /** Leaves an insertion point after a pasted block atom, so the next character keeps the atom. */
 export function finishBodyReplacement(tr: Transaction, selection: Selection, slice: Slice): void {
@@ -35,7 +35,7 @@ export function finishBodyReplacement(tr: Transaction, selection: Selection, sli
 function atomCursor(tr: Transaction, at: number): Selection | null {
   const body = tr.doc.nodeAt(at);
   const tail = body?.lastChild;
-  if (!body || !tail || regionKind(body) !== 'content') return null;
+  if (!body || !tail || getRegionKind(body) !== 'content') return null;
   const followingParagraph = tail.type.name === 'paragraph' && tail.content.size === 0;
   const atom = followingParagraph ? body.maybeChild(body.childCount - 2) : tail;
   if (!atom?.isAtom) return null;
@@ -55,7 +55,7 @@ export function bodyAtomAfterRedo(
 ): Selection | null {
   const redo = transactions.find(isHistoryTransaction);
   if (!redo || redoDepth(before) <= redoDepth(after)) return null;
-  const first = regionAt(before.selection.$from);
+  const first = findRegionAt(before.selection.$from);
   if (first?.kind !== 'content') return null;
   const at = redo.mapping.map(first.pos);
   let cursor = atomCursor(redo, at);

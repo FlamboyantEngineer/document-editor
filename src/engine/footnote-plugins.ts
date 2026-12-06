@@ -4,7 +4,7 @@
 import type { RichTextPluginContribution } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { Transaction } from 'prosemirror-state';
 import type { TemplateFile } from '../model/index.js';
-import { createFootnoteNumbers, unpagedNumbering } from './footnote-numbers.js';
+import { createFootnoteNumbers, getUnpagedNumbering } from './footnote-numbers.js';
 import { createFootnotes } from './footnotes.js';
 import { createSuggestedFootnoteEntries } from './suggested-footnote-entries.js';
 
@@ -26,7 +26,7 @@ export const footnotePlugins = (
   {
     name: 'footnote-numbers',
     priority: 491,
-    build: () => [createFootnoteNumbers({ numbering: () => unpagedNumbering(template?.()) })],
+    build: () => [createFootnoteNumbers({ numbering: () => getUnpagedNumbering(template?.()) })],
   },
   { name: 'suggested-footnotes', priority: 492, build: () => [createSuggestedFootnoteEntries()] },
 ];

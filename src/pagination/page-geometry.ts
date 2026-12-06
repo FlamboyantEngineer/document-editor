@@ -17,7 +17,7 @@ export interface PageBox {
 }
 
 /** The element of each page of the paged document a view shows, in order; null for one not drawn. */
-export function pageElements(view: EditorView): (HTMLElement | null)[] {
+export function listPageElements(view: EditorView): (HTMLElement | null)[] {
   return documentPages(view.state.doc).map(({ pos }) => {
     const dom = view.nodeDOM(pos);
     return isHTMLElement(dom) ? dom : null;
@@ -25,14 +25,14 @@ export function pageElements(view: EditorView): (HTMLElement | null)[] {
 }
 
 /** Each drawn page's box in a view, divided by the view's on-screen `scale`. */
-export function pageBoxes(
+export function measurePageBoxes(
   view: EditorView,
   { scale = 1 }: { scale?: number | undefined } = {},
 ): PageBox[] {
   const ratio = scale > 0 ? scale : 1;
   const origin = view.dom.getBoundingClientRect();
   const boxes: PageBox[] = [];
-  pageElements(view).forEach((element, index) => {
+  listPageElements(view).forEach((element, index) => {
     if (!element) return;
     const rect = element.getBoundingClientRect();
     boxes.push({
@@ -50,9 +50,9 @@ export function pageBoxes(
  * The index of the page a point on screen (client coordinates) falls on, or of the nearest page
  * above it, as in the gap between two pages; null above the first page or with none drawn.
  */
-export function pageAtPoint(view: EditorView, point: { readonly y: number }): number | null {
+export function findPageAtPoint(view: EditorView, point: { readonly y: number }): number | null {
   let found: number | null = null;
-  pageElements(view).forEach((element, index) => {
+  listPageElements(view).forEach((element, index) => {
     if (element && element.getBoundingClientRect().top <= point.y) found = index;
   });
   return found;

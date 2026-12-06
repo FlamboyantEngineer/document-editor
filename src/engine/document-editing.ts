@@ -17,7 +17,7 @@ import type { Schema } from 'prosemirror-model';
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { type Command, NodeSelection, type Plugin, type Transaction } from 'prosemirror-state';
 import type { TelemetryAdapter } from '../host/index.js';
-import { findTemplateSection, type TemplateFile, templatePageMetrics } from '../model/index.js';
+import { findTemplateSection, getTemplatePageMetrics, type TemplateFile } from '../model/index.js';
 import { isBoolean } from '../utils/value-guards.js';
 import {
   addParagraphNear,
@@ -35,7 +35,7 @@ import { createCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft } from './comment-draft.js';
 import { createCustomStyles } from './custom-styles.js';
 import { createDeleteInPlace, deleteAcrossHomes } from './delete-in-place.js';
-import { anyLock, createEditLock, type EditLockOptions } from './edit-lock.js';
+import { combineLocks, createEditLock, type EditLockOptions } from './edit-lock.js';
 import {
   changeParagraphLevel,
   deleteEmptyListItem,
@@ -67,7 +67,7 @@ import { SUGGESTED_BREAK_SIGNS_PLUGIN } from './suggested-break-marks.js';
 import { createSuggestionRefusal } from './suggestion-refusal.js';
 import { createTableWidth } from './table-width.js';
 import { createTableEditing } from './tables.js';
-import { lockedTemplateSections } from './template-sync.js';
+import { createTemplateSectionLock } from './template-sync.js';
 import { includeAppended } from './transaction-kind.js';
 import { createTypingRules, type TypingRulesOptions } from './typing-rules.js';
 import { VARIABLE_TOKENS_PLUGIN } from './variable-tokens.js';
@@ -130,10 +130,10 @@ const NO_TEMPLATE = (): TemplateFile => ({ formatVersion: 1, id: 'none' });
 // The lock the editing installs: the template's locked sections and the host's own lock.
 function editLockOf({ template, isLocked }: DocumentEditingOptions): Plugin[] {
   const locks = [
-    ...(template ? [lockedTemplateSections(template)] : []),
+    ...(template ? [createTemplateSectionLock(template)] : []),
     ...(isLocked ? [isLocked] : []),
   ];
-  return locks.length ? [createEditLock({ isLocked: anyLock(...locks) })] : [];
+  return locks.length ? [createEditLock({ isLocked: combineLocks(...locks) })] : [];
 }
 
 // A command that always reports it handled the key, so Tab never leaves the document.
@@ -170,7 +170,7 @@ const deleteSelectedNode: Command = (state, dispatch) =>
  * A document's own keys, ahead of ProseMirror's base keymap: the shortcut table's document actions
  * (`DEFAULT_SHORTCUTS`, or a host's remapping of it) and the editing keys.
  */
-export function documentKeys(
+export function createDocumentKeys(
   schema: Schema,
   template: () => TemplateFile = NO_TEMPLATE,
   table: ShortcutTable = DEFAULT_SHORTCUTS,
@@ -222,7 +222,7 @@ export function documentKeys(
 const tableWidth = (template: () => TemplateFile) => ({
   maxWidth: (sectionName: string | null) => {
     const resolved = template();
-    const { width, margins } = templatePageMetrics(
+    const { width, margins } = getTemplatePageMetrics(
       resolved,
       findTemplateSection(resolved, sectionName),
     );
@@ -333,7 +333,7 @@ export function createDocumentEditingExtension<C = unknown>(
         build: (_context, schema) => {
           const table = resolveShortcuts(options.shortcuts);
           return [
-            createShortcuts(table, documentKeys(schema, template, table)),
+            createShortcuts(table, createDocumentKeys(schema, template, table)),
             keymap({ ...baseKeymap, ...BODY_EDGE_KEYS }),
           ];
         },

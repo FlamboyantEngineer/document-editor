@@ -9,7 +9,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type FocusEvent, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cancelMathEditing, commitMathEditing, mathEditingAt } from '../../engine/index.js';
+import { cancelMathEditing, commitMathEditing, findMathEditingAt } from '../../engine/index.js';
 import type { FeedbackAdapter } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isFunction, isString } from '../../utils/value-guards.js';
@@ -28,7 +28,7 @@ function useEditLeftEnded(
   { key, shown }: { key: string | null; shown: boolean },
 ) {
   const shownKey = useRef<string | null>(null);
-  const edited = state && mathEditingAt(state);
+  const edited = state && findMathEditingAt(state);
   const left =
     state !== null &&
     edited !== null &&
@@ -81,7 +81,7 @@ const isMathSelected = ({ selection }: EditorState) =>
 // The state while math is selected or edited, and nothing otherwise: the field follows each state
 // at once only while there is math to edit.
 const mathState = ({ state }: EditorContext) =>
-  isMathSelected(state) || mathEditingAt(state) ? state : null;
+  isMathSelected(state) || findMathEditingAt(state) ? state : null;
 
 const URGENT = { urgent: true } as const;
 
@@ -188,7 +188,7 @@ export const ObjectEditors = memo(function ObjectEditors({
 }: ObjectEditorsProps) {
   const state = useEditorPart(mathState, Object.is, URGENT);
   useFieldWarmed(view, state);
-  const math = state && mathEditingAt(state);
+  const math = state && findMathEditingAt(state);
   const edited: Edited | null = math;
   const { setLayer, box } = useEditedBox(view, edited, state);
   const key = useEditKey(edited);

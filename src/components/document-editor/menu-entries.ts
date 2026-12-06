@@ -4,7 +4,7 @@
 import { CodeGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
 import { toggleMark } from 'prosemirror-commands';
-import { clearFormatting, shortcutLabel, shortcutsOf } from '../../engine/index.js';
+import { clearFormatting, formatShortcutLabel, getShortcuts } from '../../engine/index.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
 
 /** Whether a menu entry is disabled, and why. */
@@ -37,7 +37,7 @@ export function unavailable(context: EditorContext, disabled: boolean): EntryAva
 export function markEntries(context: EditorContext): MenuEntry[] {
   const { labels } = context;
   const editable = context.editable && !context.locked;
-  const shortcuts = shortcutsOf(context.state);
+  const shortcuts = getShortcuts(context.state);
   const type = context.state.schema.marks.code;
   const code: MenuEntry[] = type
     ? [
@@ -45,7 +45,7 @@ export function markEntries(context: EditorContext): MenuEntry[] {
           id: 'inline-code',
           label: labels.inlineCode,
           icon: CodeGlyph,
-          shortcut: shortcutLabel(shortcuts, 'code'),
+          shortcut: formatShortcutLabel(shortcuts, 'code'),
           ...unavailable(context, !editable || !context.canRun(toggleMark(type))),
           onAction: () => context.run(toggleMark(type)),
         },
@@ -56,7 +56,7 @@ export function markEntries(context: EditorContext): MenuEntry[] {
     {
       id: 'clear-formatting',
       label: labels.clearFormatting,
-      shortcut: shortcutLabel(shortcuts, 'clear-formatting'),
+      shortcut: formatShortcutLabel(shortcuts, 'clear-formatting'),
       ...unavailable(context, !editable || !context.canRun(clearFormatting)),
       onAction: () => context.run(clearFormatting),
     },

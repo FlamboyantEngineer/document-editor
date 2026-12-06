@@ -68,7 +68,7 @@ export function isPresentationStep(step: Step, doc: ProseMirrorNode): boolean {
 }
 
 /** Whether a position is inside a table an embed holds, whose rows and columns are the host's. */
-export function inEmbeddedTable($from: ResolvedPos): boolean {
+export function isInEmbeddedTable($from: ResolvedPos): boolean {
   let table = false;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     const node = $from.node(depth);

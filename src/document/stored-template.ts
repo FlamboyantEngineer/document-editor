@@ -3,7 +3,7 @@
 
 import type { Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { type ReferenceTarget, referenceTargets } from '../engine/reference-targets.js';
+import { listReferenceTargets, type ReferenceTarget } from '../engine/reference-targets.js';
 import { refreshReferences } from '../engine/references.js';
 import { syncTemplateSections } from '../engine/template-sync.js';
 import {
@@ -44,12 +44,12 @@ const isEmptyBlock = (node: StoredNode) => node.type === 'paragraph' && !node.co
  * blocks and equations with an element id, by kind and then in reading order, each with its
  * number as the template prints it.
  */
-export function documentTargets(
+export function listStoredTargets(
   file: DocumentFile,
   { schema, template }: StoredTemplateOptions,
 ): StoredTarget[] {
   const { doc } = readDocumentFile(file, schema, { unknown: 'drop' });
-  return referenceTargets(doc, template).map(({ pos: _pos, ...target }) => target);
+  return listReferenceTargets(doc, template).map(({ pos: _pos, ...target }) => target);
 }
 
 /**

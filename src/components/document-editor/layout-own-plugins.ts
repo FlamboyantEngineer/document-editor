@@ -21,7 +21,7 @@ import {
   createTemplateScriptPreviews,
   createVersionChanges,
 } from '../../engine/index.js';
-import { findTemplateSection, templatePageMetrics } from '../../model/index.js';
+import { findTemplateSection, getTemplatePageMetrics } from '../../model/index.js';
 import { createListStarts, createPageDebug, createPageVariables } from '../../pagination/index.js';
 import { isString } from '../../utils/value-guards.js';
 import { editorContents } from './editor-contents.js';
@@ -39,7 +39,7 @@ export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plug
         const { template } = latest.current;
         const stored: unknown = section.attrs['sectionName'];
         const name = isString(stored) ? stored : null;
-        return templatePageMetrics(template, findTemplateSection(template, name));
+        return getTemplatePageMetrics(template, findTemplateSection(template, name));
       },
     }),
     createListStarts(),

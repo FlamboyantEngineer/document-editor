@@ -88,17 +88,17 @@ export {
 export { CONNECTION_STATUS_LABELS, ConnectionStatus } from './document-editor/index.js';
 export {
   CODE_LANGUAGES,
-  contentChangeCause,
   CONTEXT_MENU_GROUPS,
+  createInlineCompletionItem,
+  createMenubarMenus,
   DEFAULT_SYMBOLS,
   DocumentEditor,
   EDITOR_COUNTS,
   EDITOR_LAYOUT_PASS,
   EDITOR_MEASURES,
   EditorModal,
-  inlineCompletionItem,
+  getContentChangeCause,
   isContentChange,
-  menubarMenus,
   SELECTION_TOOLBAR_GROUPS,
   TOOLBAR_GROUPS,
   useDocumentEditor,
@@ -137,7 +137,7 @@ export {
 export {
   DocumentHistory,
   DocumentHistoryBanner,
-  historicalEditorProps,
+  getHistoricalEditorProps,
   useDocumentVersions,
 } from './document-panels/index.js';
 export type {
@@ -195,10 +195,10 @@ export {
   withSetting,
 } from './template-editor/index.js';
 export {
-  freshSectionName,
+  createSectionName,
+  formatSectionName,
+  formatTemplateId,
   renameSection,
-  sectionNameOf,
-  templateIdOf,
   withNamedSection,
   withoutSection,
   withSectionAt,

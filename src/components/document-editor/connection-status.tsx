@@ -1,5 +1,5 @@
 // The connection status item: where the shared room's connection is, for the status bar. A host,
-// or the session's editor props, gives it the phase (`connectionPhase`); it says so in words and
+// or the session's editor props, gives it the phase (`getConnectionPhase`); it says so in words and
 // names the phase in a data attribute, and announces changes politely.
 
 import type { ConnectionPhase } from '../../collab/connection.js';
@@ -22,7 +22,7 @@ export const CONNECTION_STATUS_LABELS: ConnectionStatusLabels = Object.freeze({
 
 export interface ConnectionStatusProps {
   phase: ConnectionPhase;
-  /** Whether the reader may change the document in this phase (`connectionGate`). */
+  /** Whether the reader may change the document in this phase (`createConnectionGate`). */
   editable?: boolean | undefined;
   labels?: Partial<ConnectionStatusLabels> | undefined;
   className?: string | undefined;

@@ -115,14 +115,14 @@ Verification: `src/model/numbering/paragraph-numbering.test.ts`
 
 ### DOCE-NUMBERING-3.4 - Paragraph indentation
 
-`paragraphNumberingIndentationStyle(style, { level, label })` shall indent a numbered paragraph 20pt per level below the first (`--doc-paragraph-indentation`) and place its number and its text, from the content edge, as `--doc-paragraph-number-indent` and `--doc-paragraph-text-indent`. A level that sets its text position shall put the text there and the number at its number position, else at the content edge. A level without one shall reserve a gutter for the label: the number shall start after the indentation and the number position, and the text after the room the label takes (DOCE-NUMBERING-3.5), so the indentation adds to that room. A position that is not a length (DOCE-TEMPLATES-5.2) shall be left out.
+`formatParagraphNumberingIndent(style, { level, label })` shall indent a numbered paragraph 20pt per level below the first (`--doc-paragraph-indentation`) and place its number and its text, from the content edge, as `--doc-paragraph-number-indent` and `--doc-paragraph-text-indent`. A level that sets its text position shall put the text there and the number at its number position, else at the content edge. A level without one shall reserve a gutter for the label: the number shall start after the indentation and the number position, and the text after the room the label takes (DOCE-NUMBERING-3.5), so the indentation adds to that room. A position that is not a length (DOCE-TEMPLATES-5.2) shall be left out.
 
 Implementation: `src/model/numbering/paragraph-numbering.ts`, `labs/reference/document.css`
 Verification: `src/model/numbering/paragraph-numbering.test.ts`, `e2e/numbering.spec.ts`
 
 ### DOCE-NUMBERING-3.5 - Room for the label
 
-`paragraphNumberWidth(label)` shall give the room a paragraph's number takes before its text, in widths of the font's zero (`ch`): each character by its advance, on the generous side for capitals and wide letters and no narrower than a digit, so a fixed-width font fits too, and a gap after the label, rounded up to a tenth.
+`formatParagraphNumberWidth(label)` shall give the room a paragraph's number takes before its text, in widths of the font's zero (`ch`): each character by its advance, on the generous side for capitals and wide letters and no narrower than a digit, so a fixed-width font fits too, and a gap after the label, rounded up to a tenth.
 
 Implementation: `src/model/numbering/paragraph-numbering.ts`
 Verification: `src/model/numbering/paragraph-numbering.test.ts`
@@ -140,14 +140,14 @@ Verification: `src/model/numbering/caption-placement.test.ts`
 
 ### DOCE-NUMBERING-5.1 - Heading numbers
 
-`headingNumberText(config, level, counters, affixes)` shall write a heading's number as its counter content prints it: one counter per level down to its own, with its prefix, suffix and separators, and `0` for a counter nothing has advanced yet. A format that does not number the level shall give an empty text.
+`formatHeadingNumber(config, level, counters, affixes)` shall write a heading's number as its counter content prints it: one counter per level down to its own, with its prefix, suffix and separators, and `0` for a counter nothing has advanced yet. A format that does not number the level shall give an empty text.
 
 Implementation: `src/model/numbering/numbering-text.ts`
 Verification: `src/model/numbering/numbering-text.test.ts`
 
 ### DOCE-NUMBERING-5.2 - Object numbers
 
-`objectNumberText(config, count, headingCounters, options)` shall write an object's number as its caption's counter content prints it, with its caption label and the heading context its numbering asks for, leaving out the context levels its separator allows it to omit.
+`formatObjectNumber(config, count, headingCounters, options)` shall write an object's number as its caption's counter content prints it, with its caption label and the heading context its numbering asks for, leaving out the context levels its separator allows it to omit.
 
 Implementation: `src/model/numbering/numbering-text.ts`, `src/model/templates/template-numbering.ts`
 Verification: `src/model/numbering/numbering-text.test.ts`
@@ -163,7 +163,7 @@ Verification: `src/model/numbering/numbering-text.test.ts`
 
 ### DOCE-NUMBERING-6.1 - Paragraphs numbered in the editor
 
-`createParagraphNumbering({ template })`, which the editing plugins install when given the template, shall number each top-level paragraph of the body that earns a number (DOCE-NUMBERING-3.3) in a section whose template scope numbers paragraphs (`numberedParagraphs`), in every state it runs in, so the layout engine lays the numbers out too. A numbered paragraph shall carry its number as `data-paragraph-number` and its level as `data-paragraph-level`, with its level's indentation properties (DOCE-NUMBERING-3.4); paragraphs in lists, tables, columns and page regions shall not be numbered. On the pages, a later part of a paragraph split over pages counts nothing and shows no number, as a later part of a split heading shows none: it carries `data-paragraph-continued="true"` (with an empty `data-paragraph-number` where the pages number their own state, and the whole's where the editor's pages draw the canonical numbers, DOCE-PAGINATION-11.9) and its first part's level and indentation properties, so every one of its lines starts at its first part's text position and the reference stylesheet draws no number before it, and the paragraphs after it keep their numbers. The paragraphs shall be numbered again after every change of the document or of the template. The base template keeps its paragraph format and levels switched off (`enabled: false`), so a template numbers paragraphs only when it switches them on.
+`createParagraphNumbering({ template })`, which the editing plugins install when given the template, shall number each top-level paragraph of the body that earns a number (DOCE-NUMBERING-3.3) in a section whose template scope numbers paragraphs (`listNumberedParagraphs`), in every state it runs in, so the layout engine lays the numbers out too. A numbered paragraph shall carry its number as `data-paragraph-number` and its level as `data-paragraph-level`, with its level's indentation properties (DOCE-NUMBERING-3.4); paragraphs in lists, tables, columns and page regions shall not be numbered. On the pages, a later part of a paragraph split over pages counts nothing and shows no number, as a later part of a split heading shows none: it carries `data-paragraph-continued="true"` (with an empty `data-paragraph-number` where the pages number their own state, and the whole's where the editor's pages draw the canonical numbers, DOCE-PAGINATION-11.9) and its first part's level and indentation properties, so every one of its lines starts at its first part's text position and the reference stylesheet draws no number before it, and the paragraphs after it keep their numbers. The paragraphs shall be numbered again after every change of the document or of the template. The base template keeps its paragraph format and levels switched off (`enabled: false`), so a template numbers paragraphs only when it switches them on.
 
 For a split paragraph, check eligibility across all consecutive parts with the same element id. The first part shows the number even when it holds only whitespace or line breaks. A paragraph whose whole run is blank remains unnumbered.
 
@@ -172,14 +172,14 @@ Verification: `src/engine/paragraph-numbering.test.ts`
 
 ### DOCE-NUMBERING-6.2 - Counting through the pages
 
-The counters (DOCE-NUMBERING-3.2) shall run through the document in order, across its pages, at the level of each paragraph's displayed depth under the last heading (DOCE-NUMBERING-3.1). A paragraph or heading the pages split is one element of the document and counts once. Each heading other than the title shall start the counters again, and so shall a section that restarts numbering (`sectionRestartsNumbering`).
+The counters (DOCE-NUMBERING-3.2) shall run through the document in order, across its pages, at the level of each paragraph's displayed depth under the last heading (DOCE-NUMBERING-3.1). A paragraph or heading the pages split is one element of the document and counts once. Each heading other than the title shall start the counters again, and so shall a section that restarts numbering (`hasNumberingRestart`).
 
 Implementation: `src/engine/paragraph-numbering.ts`
 Verification: `src/engine/paragraph-numbering.test.ts`
 
 ### DOCE-NUMBERING-6.3 - Paragraph number text
 
-`paragraphNumberText(format, parts, options)` shall write a paragraph's number as the heading number it is under (`context`, DOCE-NUMBERING-6.5), then each of its counters in its level's format character, joined by the levels' separators (the format's last level for counters past its levels), then the trailing separator and the suffix, after the prefix and, for a prefix not ending in space, the trailing separator.
+`formatParagraphNumber(format, parts, options)` shall write a paragraph's number as the heading number it is under (`context`, DOCE-NUMBERING-6.5), then each of its counters in its level's format character, joined by the levels' separators (the format's last level for counters past its levels), then the trailing separator and the suffix, after the prefix and, for a prefix not ending in space, the trailing separator.
 
 Implementation: `src/engine/paragraph-numbering.ts`
 Verification: `src/engine/paragraph-numbering.test.ts`

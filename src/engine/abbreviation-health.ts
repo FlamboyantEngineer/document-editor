@@ -53,7 +53,7 @@ const isGlossaryAnswer = (value: unknown): value is GlossaryAnswer => value inst
  * reads the same abbreviation, ignoring case, as another entry the document cites. An entry the
  * glossary was not asked for is not judged.
  */
-export function abbreviationIssues(
+export function checkAbbreviations(
   doc: ProseMirrorNode,
   answer: GlossaryAnswer,
 ): AbbreviationIssue[] {
@@ -87,7 +87,7 @@ interface HealthState {
 const healthKey = new PluginKey<HealthState>('abbreviation-health');
 
 function healthOf(doc: ProseMirrorNode, answer: GlossaryAnswer): HealthState {
-  const issues = abbreviationIssues(doc, answer);
+  const issues = checkAbbreviations(doc, answer);
   const decorations = issues.map(({ pos, issue }) =>
     Decoration.node(pos, pos + 1, { 'data-abbreviation-issue': issue }),
   );
@@ -105,7 +105,7 @@ export function listAbbreviationIssues(state: EditorState): readonly Abbreviatio
 }
 
 /** The issue of the abbreviation selected, or null. */
-export function abbreviationIssueAt(state: EditorState): AbbreviationIssueKind | null {
+export function findAbbreviationIssueAt(state: EditorState): AbbreviationIssueKind | null {
   const found = abbreviationAt(state);
   const issues = healthKey.getState(state)?.issues ?? [];
   return (found && issues.find((each) => each.pos === found.pos)?.issue) ?? null;

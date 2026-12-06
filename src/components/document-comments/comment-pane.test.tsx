@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Harness, host, seen } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { commentAnchors } from '../../engine/index.js';
+import { getCommentAnchors } from '../../engine/index.js';
 
 installEditorDom();
 
@@ -67,7 +67,7 @@ describe('Comments pane', () => {
     // It comes before the threads on the document's text, and anchors nothing.
     const [first] = within(panel()).getAllByRole('group', { name: 'Comment thread' });
     expect(first).toContainElement(added);
-    expect(seen.state && commentAnchors(seen.state).map((each) => each.thread)).not.toContain(
+    expect(seen.state && getCommentAnchors(seen.state).map((each) => each.thread)).not.toContain(
       thread?.id,
     );
   });
@@ -95,7 +95,8 @@ describe('Comments pane', () => {
     const card = (await within(panel()).findByText('Is blue right?')).closest('[role="group"]');
     if (!(card instanceof HTMLElement)) throw new Error('The thread should show.');
     await user.click(within(card).getByText('Is blue right?'));
-    const anchor = seen.state && commentAnchors(seen.state).find((each) => each.thread === 'open');
+    const anchor =
+      seen.state && getCommentAnchors(seen.state).find((each) => each.thread === 'open');
     await waitFor(() => expect(seen.state?.selection.from).toBe(anchor?.from));
     expect(within(card).getByRole('textbox', { name: 'Reply' })).toHaveFocus();
   });

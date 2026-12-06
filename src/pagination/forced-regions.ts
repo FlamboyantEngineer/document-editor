@@ -7,13 +7,13 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
-import { documentDirection, type TextDirection } from '../model/index.js';
+import { getDocumentDirection, type TextDirection } from '../model/index.js';
 import { documentPages } from '../model/pagination/document-pages.js';
 import { continuingParts, type ForcedBlock, forcedBlocksOf, NOT_LAID } from './forced-blocks.js';
 import { forcedLinesKey, type ForcedLinesState, isDrawn } from './forced-lines.js';
 import { type Builder, containerSet } from './forced-sets.js';
 import { type InsertedTexts, NO_INSERTED } from './inserted-texts.js';
-import { pageMetrics } from './layout-marks.js';
+import { getPageMetrics } from './layout-marks.js';
 import { makeSet, pagesSet } from './page-sets.js';
 import { pageVariablesKey, shownVariableText } from './page-variables.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -179,7 +179,7 @@ export function forcedRegions(): Plugin {
   let last:
     | (RegionsAt & {
         doc: ProseMirrorNode;
-        metrics: ReturnType<typeof pageMetrics>;
+        metrics: ReturnType<typeof getPageMetrics>;
         set: DecorationSet;
       })
     | null = null;
@@ -189,7 +189,7 @@ export function forcedRegions(): Plugin {
     if (!forced || !engine) return DecorationSet.empty;
     const shown = pageVariablesKey.getState(state);
     // A layout can remeasure a footnote's variables without moving any page nodes.
-    const metrics = pageMetrics(state);
+    const metrics = getPageMetrics(state);
     if (
       last?.doc === state.doc &&
       last.forced === forced &&
@@ -197,7 +197,7 @@ export function forcedRegions(): Plugin {
       last.metrics === metrics
     )
       return last.set;
-    const direction = documentDirection(state.doc, engine.template);
+    const direction = getDocumentDirection(state.doc, engine.template);
     if (
       builder?.engine !== engine ||
       builder.version !== forced.version ||

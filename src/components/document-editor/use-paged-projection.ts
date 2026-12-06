@@ -2,7 +2,7 @@
 // document, each section on one page with whole blocks, which takes every edit and the undo
 // history. The engine renders a projection of it on pages (`createPagedProjection`), and the
 // toolbar, menus and dialogs act on the engine's view as a view of the canonical state
-// (`canonicalView`). Input on the pages becomes canonical transactions, which pass through the
+// (`createCanonicalView`). Input on the pages becomes canonical transactions, which pass through the
 // editor's dispatch body (suggestions, proofing) to the host; each state the host commits is shown
 // on the pages again.
 

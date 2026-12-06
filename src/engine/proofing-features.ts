@@ -9,9 +9,9 @@ export type {
   ResolvedGlossaryEntry,
 } from './abbreviation-health.js';
 export {
-  abbreviationIssueAt,
-  abbreviationIssues,
+  checkAbbreviations,
   createAbbreviationHealth,
+  findAbbreviationIssueAt,
   listAbbreviationIssues,
 } from './abbreviation-health.js';
 export {
@@ -26,17 +26,17 @@ export type {
   ProofingStatus,
   SourcedIssue,
 } from './proofing.js';
-export { createProofing, isProofingPending, proofingUpdate } from './proofing.js';
+export { createProofing, getProofingUpdate, isProofingPending } from './proofing.js';
 export {
   addProofingWord,
   countAlikeIssues,
   disableProofingRule,
+  findProofingIssueAt,
   ignoreProofingIssue,
   ignoreProofingOnce,
   listDocumentIssues,
   listProofingIssues,
-  proofingIssueAt,
-  proofingLanguages,
+  listProofingLanguages,
   recheckProofing,
   replaceAllProofingIssues,
   replaceProofingIssue,
@@ -44,6 +44,6 @@ export {
   setProofingLanguage,
 } from './proofing-commands.js';
 export type { TextSegment as ProofingSegment } from './proofing-text.js';
-export { segmentsOf } from './proofing-text.js';
+export { splitTextSegments } from './proofing-text.js';
 export { isTechnicalToken } from './proofing-tokens.js';
 export { createReferenceIdentifiers } from './reference-identifiers.js';

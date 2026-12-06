@@ -19,7 +19,7 @@ import {
   rejectAllSuggestions,
   rejectSuggestion,
 } from './suggestion-decisions.js';
-import { suggestionRefusalOf } from './suggestion-refusal.js';
+import { getSuggestionRefusal } from './suggestion-refusal.js';
 
 const at = (state: EditorState, value: string, offset = 0, nth = 0) =>
   select(state, positionOf(state.doc, value, nth) + offset);
@@ -59,7 +59,7 @@ describe('a suggested split of a paragraph holding a pending suggestion', () => 
   it('DOCE-SUGGESTIONS-1.4 keeps another writer’s suggestion pending in the halves, whichever way the split goes', () => {
     const state = graceReplaces();
     const split = suggest(at(state, ' ninety'), splitBlock, 'ada');
-    expect(suggestionRefusalOf(split)).toBeNull();
+    expect(getSuggestionRefusal(split)).toBeNull();
     const byAuthor = (name: string) =>
       listSuggestions(split.doc).find((each) => each.author === name);
     const [grace, ada] = [byAuthor('grace'), byAuthor('ada')];
@@ -105,14 +105,14 @@ describe('a suggested split of a paragraph holding a pending suggestion', () => 
     const state = suggestingState([paragraph('The log keeps every report for ninety days.')]);
     const typed = suggest(at(state, 'every'), typing('nearly '), 'ada');
     const after = suggest(at(typed, ' ninety'), splitBlock, 'ada');
-    expect(suggestionRefusalOf(after)).toBeNull();
+    expect(getSuggestionRefusal(after)).toBeNull();
     expect(blocksOf(after.doc).map((block) => block.split(':')[0])).toEqual(['-', '¶+']);
   });
 
   it('DOCE-SUGGESTIONS-1.5 still splits at the end of a paragraph holding another writer’s suggestion', () => {
     const state = graceReplaces();
     const after = suggest(at(state, 'days.', 'days.'.length), splitBlock, 'ada');
-    expect(suggestionRefusalOf(after)).toBeNull();
+    expect(getSuggestionRefusal(after)).toBeNull();
     expect(listSuggestions(after.doc).map((each) => each.author)).toEqual(['grace', 'ada']);
   });
 });
@@ -140,7 +140,7 @@ describe('a split or typing in a suggested block', () => {
   it('DOCE-SUGGESTIONS-1.4 splits a block after another writer’s suggested break, each deciding their own', () => {
     const state = adaSplits();
     const after = suggest(at(state, ' third'), splitBlock, 'bob');
-    expect(suggestionRefusalOf(after)).toBeNull();
+    expect(getSuggestionRefusal(after)).toBeNull();
     expect(listSuggestions(after.doc).map((each) => each.author)).toEqual(['ada', 'bob']);
     const [ada] = listSuggestions(after.doc);
     expect(blocksOf(run(after, rejectSuggestion(ada?.id ?? '')).doc)).toEqual([
@@ -156,7 +156,7 @@ describe('a split or typing in a suggested block', () => {
     for (const pos of [from + 4, from + 'first half'.length]) {
       const after = suggest(select(state, pos), splitBlock, 'ada');
       expect(after.doc.eq(state.doc)).toBe(true);
-      expect(suggestionRefusalOf(after)?.reason).toBe('pending');
+      expect(getSuggestionRefusal(after)?.reason).toBe('pending');
     }
   });
 
@@ -166,7 +166,7 @@ describe('a split or typing in a suggested block', () => {
     expect(resting.selection.$from.parent.attrs.suggestionSplitKind).toBe('deletion');
     const after = suggest(resting, typing('XX'), 'ada');
     expect(after.doc.eq(state.doc)).toBe(true);
-    expect(suggestionRefusalOf(after)?.reason).toBe('pending');
+    expect(getSuggestionRefusal(after)?.reason).toBe('pending');
   });
 });
 
@@ -179,7 +179,7 @@ describe('joining a writer’s own suggested block', () => {
     ]);
     state = suggest(at(state, 'second'), joinBackward, 'ada');
     state = suggest(at(state, 'third'), joinBackward, 'ada');
-    expect(suggestionRefusalOf(state)).toBeNull();
+    expect(getSuggestionRefusal(state)).toBeNull();
     expect(blocksOf(state.doc)).toEqual(['-:first para', '¶-:second para', '¶-:third']);
     expect(listSuggestions(state.doc)).toHaveLength(1);
     expect(

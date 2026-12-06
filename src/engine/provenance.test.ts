@@ -3,7 +3,7 @@ import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
-import { documentAuthors } from './authorship.js';
+import { listDocumentAuthors } from './authorship.js';
 import { automationKey } from './automation.js';
 import { createElementIds } from './element-ids.js';
 import { suggestTransaction } from './suggestions.js';
@@ -93,7 +93,7 @@ describe('contributor marks', () => {
     state = state.applyTransaction(state.tr.insertText('!', 4)).state;
     state = state.applyTransaction(state.tr.insertText('?', state.doc.content.size - 1)).state;
     expect(runs(state.doc)).toEqual(['One:-', '!:bea/null', 'Two?:-']);
-    expect(documentAuthors(state.doc).map(({ id, characters }) => [id, characters])).toEqual([
+    expect(listDocumentAuthors(state.doc).map(({ id, characters }) => [id, characters])).toEqual([
       ['bea', 5],
       ['ada', 3],
     ]);

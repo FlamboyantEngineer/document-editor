@@ -8,7 +8,7 @@ export type {
 export {
   DocumentHistory,
   DocumentHistoryBanner,
-  historicalEditorProps,
+  getHistoricalEditorProps,
   useDocumentVersions,
 } from './document-history.js';
 export type { DocumentOutlineProps } from './document-outline.js';

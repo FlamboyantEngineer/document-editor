@@ -3,7 +3,7 @@
 
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from 'prosemirror-model';
 import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
-import { regionBeside, regionKind } from '../model/index.js';
+import { findRegionBeside, getRegionKind } from '../model/index.js';
 import { isBoolean, isFields, isString } from '../utils/value-guards.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
 
@@ -125,9 +125,9 @@ export function citedEntries(entries: Fragment, content: Fragment): Fragment {
   return Fragment.from(kept);
 }
 
-/** The position of the footnote area beside a position (`regionBeside`), or null. */
+/** The position of the footnote area beside a position (`findRegionBeside`), or null. */
 export function footnoteAreaAt(doc: ProseMirrorNode, pos: number): number | null {
-  return regionBeside(doc.resolve(pos), 'footnotes')?.pos ?? null;
+  return findRegionBeside(doc.resolve(pos), 'footnotes')?.pos ?? null;
 }
 
 /** The places a footnote may be cited in, as the footnote plugin was given them. */
@@ -140,7 +140,7 @@ export function citingPlacesOf(state: EditorState): ReadonlySet<string> {
 function inCitingPlaces($pos: ResolvedPos, from: number, places: ReadonlySet<string>): boolean {
   for (let depth = from; depth > 0; depth -= 1) {
     const node = $pos.node(depth);
-    if (regionKind(node) === 'content') return true;
+    if (getRegionKind(node) === 'content') return true;
     if (!places.has(node.type.name)) return false;
   }
   return false;

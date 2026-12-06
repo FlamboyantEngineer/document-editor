@@ -13,7 +13,7 @@ import { readDocx } from '../../import/index.js';
 import type { Fields } from '../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from './document-format.js';
 import { writeDocx } from './docx.js';
-import { keptContent } from './left-out.js';
+import { keepAcceptedContent } from './left-out.js';
 import type { TemplateFile } from './template-format.js';
 import { resolveTemplateFile } from './template-format-resolve.js';
 const root = join(import.meta.dirname, '../../../test/fixtures/documents');
@@ -83,10 +83,11 @@ const PIXEL = Uint8Array.from(
 );
 const images = () => ({ bytes: PIXEL });
 
-const shapes = (content: readonly StoredNode[]) => keptContent(content, 'accepted').map(shapeOf);
+const shapes = (content: readonly StoredNode[]) =>
+  keepAcceptedContent(content, 'accepted').map(shapeOf);
 
 function count(content: readonly StoredNode[], type: string): number {
-  return keptContent(content, 'accepted').reduce(
+  return keepAcceptedContent(content, 'accepted').reduce(
     (sum, node) => sum + (node.type === type ? 1 : 0) + count(node.content ?? [], type),
     0,
   );

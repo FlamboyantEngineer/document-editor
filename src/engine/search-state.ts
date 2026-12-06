@@ -8,14 +8,14 @@ import { PluginKey, type Transaction } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { noteRedrawn } from '../utils/decoration-changes.js';
 import { isFields, isNumber } from '../utils/value-guards.js';
-import { viewOnlyInline } from '../utils/view-only-decorations.js';
+import { createViewOnlyInline } from '../utils/view-only-decorations.js';
 import { drawnOf, isMarked, mapDrawn, markMatches, marksAll } from './search-drawn.js';
 import {
   allMatches,
   currentFrom,
   type DocumentRange,
   followTyping,
-  matchAt,
+  getMatchAt,
   type MatchList,
   matchListOf,
   NO_MATCHES,
@@ -102,7 +102,7 @@ const attributes: Readonly<Record<SearchScope, string>> = {
 const decorationRemovalLimit = 256;
 
 const decorationOf = (scope: SearchScope, match: SearchMatch, current: boolean) =>
-  viewOnlyInline(match, { [attributes[scope]]: current ? 'current' : 'match' });
+  createViewOnlyInline(match, { [attributes[scope]]: current ? 'current' : 'match' });
 
 const decorate = (doc: ProseMirrorNode, scope: SearchScope, value: SearchFields) =>
   markMatches(doc, value, (match, current) => decorationOf(scope, match, current));
@@ -137,7 +137,7 @@ function redrawn(next: SearchFields, { tr, scope, decorations, dirty }: Redraw):
     }
   }
   const added = [...indexes].flatMap((index) => {
-    const match = matchAt(next.list, index);
+    const match = getMatchAt(next.list, index);
     return match ? [decorationOf(scope, match, index === next.current)] : [];
   });
   // The pages draw again only what changed (DOCE-PAGINATION-7.13).
@@ -187,7 +187,7 @@ interface Moving {
 function moved({ scope, tr, current }: Moving, value: SearchFields) {
   const next = { ...value, current, hidden: false };
   if (value.hidden) return marked(tr.doc, scope, next);
-  const dirty = [matchAt(value.list, value.current), matchAt(value.list, current)].filter(
+  const dirty = [getMatchAt(value.list, value.current), getMatchAt(value.list, current)].filter(
     (match) => match !== undefined,
   );
   return redrawn(next, { tr, scope, decorations: value.decorations, dirty });
@@ -217,7 +217,7 @@ function applyChange(scope: SearchScope, tr: Transaction, value: SearchFields): 
   if (!tr.docChanged || !value.query) return value;
   const meta: unknown = tr.getMeta(searchKeys[scope]);
   const replaced = isFields(meta) && isNumber(meta.after) ? { after: meta.after } : undefined;
-  const near = matchAt(value.list, value.current)?.from;
+  const near = getMatchAt(value.list, value.current)?.from;
   const start = replaced ? replaced.after : near === undefined ? 0 : tr.mapping.map(near);
   const next = { ...value, drawn: mapDrawn(value.drawn, tr) };
   if (!replaced && isInlineTextOnly(tr)) return typed({ tr, scope, start }, next);
@@ -264,10 +264,10 @@ function typed(
     return marked(doc, scope, next);
   }
   // Drawn again: the typed blocks, and the matches that were or are now current.
-  const was = matchAt(value.list, value.current);
+  const was = getMatchAt(value.list, value.current);
   const dirty: DocumentRange[] = [...blocks];
   if (was) dirty.push({ from: tr.mapping.map(was.from, 1), to: tr.mapping.map(was.to, -1) });
-  const now = matchAt(list, next.current);
+  const now = getMatchAt(list, next.current);
   if (now) dirty.push(now);
   return redrawn(next, { tr, scope, decorations: value.decorations, dirty });
 }

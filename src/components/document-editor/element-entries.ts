@@ -18,11 +18,11 @@ import {
   convertMath,
   deleteFootnote,
   editFootnote,
-  footnoteAt,
+  findFootnoteAt,
+  findReferenceAt,
+  findReferenceStatusAt,
   goToFootnoteMarker,
   linkAt,
-  referenceAt,
-  referenceStatusAt,
   removeReference,
   revealElement,
   setCodeLanguage,
@@ -92,7 +92,7 @@ const dialogEntry = (
 };
 
 function footnoteEntries(view: EditorView, { labels }: ElementEntriesOptions): MenuEntry[] {
-  const footnote = footnoteAt(view.state);
+  const footnote = findFootnoteAt(view.state);
   if (!footnote) return [];
   const inEntry = around(view.state, ['footnote_entry']) !== null;
   return [
@@ -273,7 +273,7 @@ function linkEntries(view: EditorView, options: ElementEntriesOptions): MenuEntr
 }
 
 function referenceEntries(view: EditorView, options: ElementEntriesOptions): MenuEntry[] {
-  const reference = referenceAt(view.state);
+  const reference = findReferenceAt(view.state);
   if (!reference) return [];
   const { labels } = options;
   const target = internalTargetId(reference.mark);
@@ -286,7 +286,7 @@ function referenceEntries(view: EditorView, options: ElementEntriesOptions): Men
       hosted ? { kind: 'host', name: hosted.dialog, data: { refType } } : { kind: 'reference' },
     ),
     commandEntry(view, { id: 'remove-reference', label: labels.removeReference }, removeReference),
-    ...(referenceStatusAt(view.state) === 'update'
+    ...(findReferenceStatusAt(view.state) === 'update'
       ? dialogEntry(
           options,
           { id: 'update-reference', label: labels.updateReference },

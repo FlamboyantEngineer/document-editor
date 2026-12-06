@@ -7,7 +7,7 @@ import { Fragment, type ResolvedPos, Slice } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { CellSelection, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
-import { catalogDocument, regionAt, regionKind, type TemplateFile } from '../model/index.js';
+import { catalogDocument, findRegionAt, getRegionKind, type TemplateFile } from '../model/index.js';
 import { isBoolean } from '../utils/value-guards.js';
 import { isReviewMark } from './clipboard-copies.js';
 import { contentsRowsAt } from './contents.js';
@@ -114,11 +114,11 @@ function copiedLines(
   const to = $to.pos;
   const bodyOnly =
     $from.index(0) !== $to.index(0) &&
-    regionAt($from)?.kind === 'content' &&
-    regionAt($to)?.kind === 'content';
+    findRegionAt($from)?.kind === 'content' &&
+    findRegionAt($to)?.kind === 'content';
   const lines: string[] = [];
   state.doc.nodesBetween(from, to, (node, pos) => {
-    const kind = bodyOnly && regionKind(node);
+    const kind = bodyOnly && getRegionKind(node);
     if (kind && kind !== 'content') return false;
     if (node.type.name === 'toc_block') {
       lines.push(...contentsText(state, pos));

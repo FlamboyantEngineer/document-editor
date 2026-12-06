@@ -28,7 +28,7 @@ function captionedObject(node: ProseMirrorNode, pos: number): CaptionedObject | 
 }
 
 /** The innermost captioned object selected or holding the selection, or null. */
-export function captionedAt(state: EditorState): CaptionedObject | null {
+export function findCaptionedAt(state: EditorState): CaptionedObject | null {
   const { selection } = state;
   if (selection instanceof NodeSelection) {
     const found = captionedObject(selection.node, selection.from);
@@ -46,7 +46,7 @@ export function captionedAt(state: EditorState): CaptionedObject | null {
  * Where a captioned object's caption is: its position and node. A table's or a code block's caption
  * is before it, in its `table_figure` or `code_figure`.
  */
-export function captionNodeAt(
+export function findCaptionNode(
   doc: ProseMirrorNode,
   found: CaptionedObject,
 ): { pos: number; node: ProseMirrorNode } | null {
@@ -64,7 +64,7 @@ export function captionNodeAt(
 // Changes the captioned object's attributes.
 function setCaptionAttrs(change: (node: ProseMirrorNode) => Attrs): Command {
   return (state, dispatch) => {
-    const found = captionedAt(state);
+    const found = findCaptionedAt(state);
     if (!found) return false;
     const next = { ...found.node.attrs, ...change(found.node) };
     const same = Object.entries(next).every(([key, value]) => found.node.attrs[key] === value);
@@ -82,8 +82,8 @@ export function setCaption(text: string): Command {
   const value = normalizeCaptionText(text);
   const attrs = setCaptionAttrs(() => ({ captionEnabled: true }));
   return (state, dispatch) => {
-    const found = captionedAt(state);
-    const caption = found ? captionNodeAt(state.doc, found) : null;
+    const found = findCaptionedAt(state);
+    const caption = found ? findCaptionNode(state.doc, found) : null;
     if (!found || !caption) return attrs(state, dispatch);
     if (caption.node.textContent === value && found.node.attrs.captionEnabled !== false)
       return false;

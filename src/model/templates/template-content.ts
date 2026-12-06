@@ -103,7 +103,7 @@ function expand(node: ProseMirrorNode, schema: Schema, tokens: Tokens): ProseMir
  * A template's stored content with each paragraph that is only a list token a stored list of
  * contents of its kind, read without a schema; its other tokens stay text.
  */
-export function storedContentsTokens(
+export function expandContentsTokens(
   content: StoredContent,
   { contentsTokens = CONTENTS_TOKENS }: TemplateContentOptions = {},
 ): StoredContent {
@@ -186,7 +186,7 @@ function* imagesOf(content: StoredContent, path: string): Generator<readonly [st
 }
 
 /** The assets a template's content shows, each once, in the order the template holds them. */
-export function templateImageRefs(template: TemplateFile): TemplateImageRef[] {
+export function listTemplateImageRefs(template: TemplateFile): TemplateImageRef[] {
   const refs = new Map<string, TemplateImageRef>();
   for (const [path, content] of contentsOf(template)) {
     for (const [, node] of imagesOf(content, path)) {
@@ -203,7 +203,7 @@ export function templateImageRefs(template: TemplateFile): TemplateImageRef[] {
  * The errors of a template's images, each naming its node: an image stored by an address rather
  * than by its asset. None when every image names its asset.
  */
-export function templateImageErrors(template: TemplateFile): string[] {
+export function listTemplateImageErrors(template: TemplateFile): string[] {
   const errors: string[] = [];
   for (const [path, content] of contentsOf(template)) {
     for (const [at, node] of imagesOf(content, path)) {

@@ -6,7 +6,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import type { CommentTarget } from '../host/index.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { commentAnchors, createCommentAnchors } from './comment-anchors.js';
+import { createCommentAnchors, getCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft, startCommentDraft } from './comment-draft.js';
 import {
   anchorThreads,
@@ -64,7 +64,7 @@ const SECOND = { element: 'aaaa0002', start: 0, end: 5, text: 'Gamma' };
 const TARGET: CommentTarget = { ranges: [FIRST, SECOND], quote: 'blue sky Gamma' };
 
 const at = (each: EditorState | null | undefined) => {
-  const range = each && commentAnchors(each)[0]?.ranges[0];
+  const range = each && getCommentAnchors(each)[0]?.ranges[0];
   return range ? each.doc.textBetween(range.from - 4, range.to) : null;
 };
 
@@ -172,12 +172,12 @@ describe('portable comment targets', () => {
     expect(placed?.doc.eq(state.doc)).toBe(true);
     expect(describeCommentTarget(state, 't1')).toBeNull();
     expect(placed && describeCommentTarget(placed, 't1')).toEqual(TARGET);
-    expect(placed && commentAnchors(placed)).toEqual([
+    expect(placed && getCommentAnchors(placed)).toEqual([
       expect.objectContaining({ thread: 't1', text: 'blue sky Gamma' }),
     ]);
     // The placed anchor follows the text and is drawn like a stored one.
     const typed = placed?.apply(placed.tr.insertText('Very ', positionOf(placed.doc, 'Alpha')));
-    expect(typed && commentAnchors(typed)[0]?.text).toBe('blue sky Gamma');
+    expect(typed && getCommentAnchors(typed)[0]?.text).toBe('blue sky Gamma');
     const plugin = expectPresent(typed?.plugins[0]);
     const set = typed && plugin.props.decorations?.call(plugin, typed);
     expect(
@@ -187,7 +187,7 @@ describe('portable comment targets', () => {
     ).toEqual(['blue sky', 'Gamma']);
     // A mark anchoring the thread takes over from its placed anchor.
     const marked = typed && run(typed, reanchorThread('t1', TARGET));
-    expect(marked && commentAnchors(marked)).toHaveLength(1);
+    expect(marked && getCommentAnchors(marked)).toHaveLength(1);
     expect(marked && listCommentAnchors(marked.doc)).toHaveLength(1);
   });
   it('DOCE-COMMENTS-1.12 keeps a placed anchor where edits moved it when the threads are placed again', () => {
@@ -210,12 +210,12 @@ describe('portable comment targets', () => {
     const state = EditorState.create({ doc: DOC, plugins: [createCommentAnchors()] });
     const placed = run(state, anchorThreads([{ id: 't1', state: 'open', target: TARGET }]));
     const none = placed && run(placed, anchorThreads([]));
-    expect(none && commentAnchors(none)).toEqual([]);
+    expect(none && getCommentAnchors(none)).toEqual([]);
     // The document replaced whole, as when a host hands in its content again.
     const replaced = placed?.apply(placed.tr.replaceWith(0, placed.doc.content.size, DOC.content));
-    expect(replaced && commentAnchors(replaced)).toEqual([]);
+    expect(replaced && getCommentAnchors(replaced)).toEqual([]);
     const back =
       replaced && run(replaced, anchorThreads([{ id: 't1', state: 'open', target: TARGET }]));
-    expect(back && commentAnchors(back)[0]?.text).toBe('blue sky Gamma');
+    expect(back && getCommentAnchors(back)[0]?.text).toBe('blue sky Gamma');
   });
 });

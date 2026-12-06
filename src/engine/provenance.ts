@@ -12,7 +12,7 @@ import { isStructureNode } from '../model/schema/document-structure.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { isNumber, isString } from '../utils/value-guards.js';
 import { stringOrNull } from './attr-values.js';
-import { automationActor } from './automation.js';
+import { getAutomationActor } from './automation.js';
 import { isInPageRegion } from './block-place.js';
 import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
 
@@ -176,7 +176,7 @@ export function markContributors(
     isLocalEdit(each, isRemote) &&
     each.getMeta('addToHistory') !== false &&
     !isHistoryTransaction(each) &&
-    !automationActor(each);
+    !getAutomationActor(each);
   const ranges = insertedRanges(transactions, own);
   if (!ranges.length) return false;
   const writer = contributor();

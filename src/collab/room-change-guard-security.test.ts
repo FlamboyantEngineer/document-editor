@@ -69,7 +69,7 @@ import type { GuardPermissions } from './guard-comments.js';
 import { checkDocumentChange } from './guard-content.js';
 import { readGuardProposals } from './guard-proposals.js';
 import { wholeValuesOf } from './guard-shape.js';
-import { openRoomChangeGuard, type RoomChangeGuardOptions } from './room-change-guard.js';
+import { createRoomChangeGuard, type RoomChangeGuardOptions } from './room-change-guard.js';
 import { readContentChange } from './room-change-walk.js';
 import { createRoomScope } from './room-scope.js';
 
@@ -140,7 +140,7 @@ async function setup(
               ? undefined
               : { count: options.conflicts, windowMs: 60_000 },
           openGuard: (doc) =>
-            openRoomChangeGuard(doc, {
+            createRoomChangeGuard(doc, {
               schema,
               permissions: (actor, capabilities) =>
                 options.resolvePermissions?.(actor, capabilities) ?? options.granted ?? permissions,

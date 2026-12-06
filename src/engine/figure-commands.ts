@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { keepNodeSelected } from './caption-editing.js';
-import { laidOutFigureSize } from './figure-measure.js';
+import { measureFigureSize } from './figure-measure.js';
 import { nodeAtSelection, storedLayout } from './object-commands.js';
 import { laidOutColumnWidths } from './table-laid-out.js';
 import { writeColumnWidths } from './table-resize.js';
@@ -41,7 +41,7 @@ function keepFittedSize(
     if (widths) writeColumnWidths(tr, found.pos, widths);
     return;
   }
-  const size = laidOutFigureSize(view, found.pos);
+  const size = measureFigureSize(view, found.pos);
   if (size) tr.setNodeMarkup(found.pos, undefined, { ...tr.doc.nodeAt(found.pos)?.attrs, ...size });
 }
 

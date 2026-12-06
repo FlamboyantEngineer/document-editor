@@ -6,7 +6,7 @@ import { SaveStatus } from '@flamboyantengineer/ui-components/save-status';
 import type { EditorState } from 'prosemirror-state';
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from 'react';
 import { undoKeptCount } from '../../collab/undo-kept.js';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import type {
   EditorCapabilities,
   FeedbackAdapter,
@@ -153,12 +153,12 @@ export function useSaveShortcut(
     state: EditorState;
   },
 ) {
-  const shortcuts = shortcutsOf(state);
+  const shortcuts = getShortcuts(state);
   useEffect(() => {
     const element = root.current;
     if (!element) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!matchesShortcut(shortcuts, 'save', event)) return;
+      if (!isShortcutPress(shortcuts, 'save', event)) return;
       event.preventDefault();
       if (session) requestSave(session);
       else onSave?.();

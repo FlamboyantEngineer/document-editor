@@ -11,7 +11,7 @@ import {
 } from '../../test/suggesting.js';
 import { keepOthersSuggestions } from './others-suggestion-edits.js';
 import { listSuggestions } from './suggestion-decisions.js';
-import { suggestionRefusalOf } from './suggestion-refusal.js';
+import { getSuggestionRefusal } from './suggestion-refusal.js';
 import { markRemote } from './transaction-kind.js';
 
 // Ada's suggested "NEW " before "desk", and Grace's suggested bold on "Reports".
@@ -57,7 +57,7 @@ describe('editing another writer’s pending suggestion without the right to dec
       const command = name === 'deleting' ? deleting : name === 'bolding' ? bold : typing('X');
       const after = edit(state, command);
       expect(after.doc.eq(start.doc), name).toBe(true);
-      expect(suggestionRefusalOf(after)?.reason, name).toBe('othersSuggestion');
+      expect(getSuggestionRefusal(after)?.reason, name).toBe('othersSuggestion');
     }
     expect(listSuggestions(start.doc).map((each) => each.author)).toEqual(['grace', 'ada']);
   });
@@ -66,7 +66,7 @@ describe('editing another writer’s pending suggestion without the right to dec
     const start = pending();
     const beside = edit(select(start, positionOf(start.doc, 'NEW')), typing('X'));
     expect(textOf(beside)).toBe('Reports go to the XNEW desk.');
-    expect(suggestionRefusalOf(beside)).toBeNull();
+    expect(getSuggestionRefusal(beside)).toBeNull();
     const own = edit(select(start, positionOf(start.doc, 'NEW') + 1), typing('X'), 'ada');
     expect(textOf(own)).toBe('Reports go to the NXEW desk.');
     let remote = start;

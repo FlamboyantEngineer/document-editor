@@ -10,7 +10,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
-import { viewOnlyNode } from '../utils/view-only-decorations.js';
+import { createViewOnlyNode } from '../utils/view-only-decorations.js';
 import { bodyAtomAfterRedo } from './body-atom-caret.js';
 import { isBodySelection, replaceBodyWithBreak } from './body-selection.js';
 import { createSectionTextSelection, isSectionTextSelection } from './section-text-selection.js';
@@ -72,7 +72,10 @@ export function bodySelectionView(): Plugin {
         const { selection } = state;
         if (!isBodySelection(selection)) return null;
         const bodies = selection.ranges.map(({ $from, $to }) =>
-          viewOnlyNode({ from: $from.pos - 1, to: $to.pos + 1 }, { 'data-body-selected': 'true' }),
+          createViewOnlyNode(
+            { from: $from.pos - 1, to: $to.pos + 1 },
+            { 'data-body-selected': 'true' },
+          ),
         );
         return DecorationSet.create(state.doc, bodies);
       },

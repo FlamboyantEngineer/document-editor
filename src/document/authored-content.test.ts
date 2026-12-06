@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { readRegressionDocument } from '../../test/stored-fixtures.js';
 import type { DocumentFile, StoredNode } from '../model/index.js';
-import { authoredContent } from './authored-content.js';
+import { getAuthoredContent } from './authored-content.js';
 import { updateStoredThreads } from './stored-threads.js';
 
 const text = (value: string, marks?: StoredNode['marks']): StoredNode =>
@@ -38,7 +38,7 @@ const withRegions = (content: StoredNode[]): DocumentFile => ({
   sections: [{ content: [], header: { content }, footer: { content, height: '12pt' } }],
 });
 
-describe('authoredContent', () => {
+describe('getAuthoredContent', () => {
   it('DOCE-FORMAT-9.12 is the same when only discussion and authorship change', () => {
     expect('document' in globalThis).toBe(false);
     const plain = fileOf(paragraph('a0000001', [text('A commented phrase.')]));
@@ -53,18 +53,18 @@ describe('authoredContent', () => {
         { author: 'person-01', aiSession: 'session-01' },
       ),
     );
-    expect(authoredContent(discussed)).toEqual(authoredContent(plain));
-    expect(authoredContent(plain).content).not.toBe(
-      authoredContent(fileOf(paragraph('a0000001', [text('Another phrase.')]))).content,
+    expect(getAuthoredContent(discussed)).toEqual(getAuthoredContent(plain));
+    expect(getAuthoredContent(plain).content).not.toBe(
+      getAuthoredContent(fileOf(paragraph('a0000001', [text('Another phrase.')]))).content,
     );
   });
 
   it('DOCE-FORMAT-9.12 keeps suggestions as content but not the thread discussing them', () => {
     const suggest = (thread: string) =>
       fileOf(paragraph('a0000001', [text('Added', [{ type: 'insertion', attrs: { thread } }])]));
-    expect(authoredContent(suggest('t-1'))).toEqual(authoredContent(suggest('t-2')));
-    expect(authoredContent(suggest('t-1'))).not.toEqual(
-      authoredContent(fileOf(paragraph('a0000001', [text('Added')]))),
+    expect(getAuthoredContent(suggest('t-1'))).toEqual(getAuthoredContent(suggest('t-2')));
+    expect(getAuthoredContent(suggest('t-1'))).not.toEqual(
+      getAuthoredContent(fileOf(paragraph('a0000001', [text('Added')]))),
     );
   });
 
@@ -74,7 +74,7 @@ describe('authoredContent', () => {
       schema,
       changes: { 'thread-01': 'resolved' },
     });
-    expect(authoredContent(resolved).content).toBe(authoredContent(file).content);
+    expect(getAuthoredContent(resolved).content).toBe(getAuthoredContent(file).content);
   });
 
   it('DOCE-FORMAT-9.12 reads the spans of the given headings and names those not found', () => {
@@ -86,17 +86,17 @@ describe('authoredContent', () => {
       heading('a0000005', 1, 'Two'),
       paragraph('a0000006', [text('In two.')]),
     );
-    const one = authoredContent(file, { headings: ['a0000001', 'ffffffff'] });
+    const one = getAuthoredContent(file, { headings: ['a0000001', 'ffffffff'] });
     expect(one.missing).toEqual(['ffffffff']);
     expect(one.content).toContain('Still in one.');
     expect(one.content).not.toContain('In two.');
-    const both = authoredContent(file, { headings: ['a0000003', 'a0000001', 'ffffffff'] });
+    const both = getAuthoredContent(file, { headings: ['a0000003', 'a0000001', 'ffffffff'] });
     expect(both).toEqual(one);
     const changedTwo = fileOf(
       ...(file.sections[0]?.content.slice(0, 5) ?? []),
       paragraph('a0000006', [text('Changed.')]),
     );
-    expect(authoredContent(changedTwo, { headings: ['a0000001'] }).content).toBe(one.content);
+    expect(getAuthoredContent(changedTwo, { headings: ['a0000001'] }).content).toBe(one.content);
   });
 
   it('DOCE-FORMAT-9.12 ignores discussion changes in section headers and footers', () => {
@@ -108,10 +108,10 @@ describe('authoredContent', () => {
         { author: 'Ada' },
       ),
     ]);
-    expect(authoredContent(reviewed)).toEqual(authoredContent(original));
-    expect(authoredContent(withRegions([paragraph('a0000001', [text('South gate')])]))).not.toEqual(
-      authoredContent(original),
-    );
+    expect(getAuthoredContent(reviewed)).toEqual(getAuthoredContent(original));
+    expect(
+      getAuthoredContent(withRegions([paragraph('a0000001', [text('South gate')])])),
+    ).not.toEqual(getAuthoredContent(original));
   });
 
   it('DOCE-FORMAT-9.12 leaves out the attributes and script output it is told to', () => {
@@ -119,11 +119,11 @@ describe('authoredContent', () => {
       attrs: ['state'],
       leaveOutput: (source: string) => source === 'signatures()',
     };
-    expect(authoredContent(script('Signed by one.', 'draft'), options)).toEqual(
-      authoredContent(script('Signed by two.', 'approved'), options),
+    expect(getAuthoredContent(script('Signed by one.', 'draft'), options)).toEqual(
+      getAuthoredContent(script('Signed by two.', 'approved'), options),
     );
-    expect(authoredContent(script('Signed by one.', 'draft')).content).not.toBe(
-      authoredContent(script('Signed by two.', 'draft')).content,
+    expect(getAuthoredContent(script('Signed by one.', 'draft')).content).not.toBe(
+      getAuthoredContent(script('Signed by two.', 'draft')).content,
     );
   });
 });

@@ -32,7 +32,7 @@ import { paintCodeHighlights } from './code-highlighting.js';
 import { drawLinkedCode } from './linked-code.js';
 
 /** The line numbers of a code text, from its first line's number, one per line. */
-export function lineNumbers(code: string, first = 1): string {
+export function formatLineNumbers(code: string, first = 1): string {
   const count = code.split('\n').length;
   return Array.from({ length: count }, (_, index) => String(first + index)).join('\n');
 }

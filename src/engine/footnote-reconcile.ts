@@ -6,7 +6,7 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
-import { regionKind } from '../model/index.js';
+import { getRegionKind } from '../model/index.js';
 import { footnoteAreaAt, idOf, isFootnoteMarker, listFootnotes } from './footnote-model.js';
 
 /** What a reconcile reads besides the document. */
@@ -40,7 +40,7 @@ function scan(doc: ProseMirrorNode): Scan {
   let section = 0;
   doc.descendants((node, pos, parent) => {
     if (parent === doc) section = pos;
-    if (regionKind(node) === 'footnotes') found.areas.push({ pos, node });
+    if (getRegionKind(node) === 'footnotes') found.areas.push({ pos, node });
     const id = idOf(node);
     if (isFootnoteMarker(node) && id) found.markers.push({ id, pos, node, section });
     if (node.type.name === 'footnote_entry' && id)

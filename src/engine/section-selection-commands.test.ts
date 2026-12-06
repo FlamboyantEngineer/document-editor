@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
-import { documentRegions } from '../model/index.js';
+import { listDocumentRegions } from '../model/index.js';
 import { isActive } from './active.js';
-import { selectedText } from './comments.js';
-import { documentStatistics } from './document-statistics.js';
+import { getSelectedText } from './comments.js';
+import { getDocumentStatistics } from './document-statistics.js';
 import { createEditLock } from './edit-lock.js';
 import { insertFootnote } from './footnotes.js';
 import { insertCharacter, insertMath, setLink } from './object-commands.js';
@@ -19,8 +19,8 @@ function selected(reverse = false) {
   const start = EditorState.create({
     doc: documentWithRegions('keep alpha', 'center', 'omega safe'),
   });
-  const [area] = documentRegions(start.doc, new Set(['footnotes']));
-  const [body] = documentRegions(start.doc, new Set(['content']));
+  const [area] = listDocumentRegions(start.doc, new Set(['footnotes']));
+  const [body] = listDocumentRegions(start.doc, new Set(['content']));
   if (!area || !body) throw new Error('Missing body or notes');
   const note = { footnoteId: 'note0001' };
   const doc = start.tr
@@ -29,7 +29,7 @@ function selected(reverse = false) {
       documentSchema.node('footnote_entry', note, documentSchema.text('Page note')),
     )
     .insert(body.pos + 2, documentSchema.node('footnote_reference', note)).doc;
-  const ranges = documentRegions(doc, new Set(['content']));
+  const ranges = listDocumentRegions(doc, new Set(['content']));
   const first = ranges[0];
   const last = ranges.at(-1);
   if (!first || !last) throw new Error('Missing body');
@@ -41,9 +41,11 @@ function selected(reverse = false) {
 }
 
 const bodies = (state: EditorState) =>
-  documentRegions(state.doc, new Set(['content'])).map(({ node }) => node.firstChild);
+  listDocumentRegions(state.doc, new Set(['content'])).map(({ node }) => node.firstChild);
 const chrome = (state: EditorState) =>
-  documentRegions(state.doc, new Set(['header', 'footer', 'footnotes'])).map(({ node }) => node);
+  listDocumentRegions(state.doc, new Set(['header', 'footer', 'footnotes'])).map(
+    ({ node }) => node,
+  );
 const textMarks = (state: EditorState, name: string) =>
   bodies(state).flatMap(
     (block) =>
@@ -73,8 +75,8 @@ describe('DOCE-EDITING-2.6 manual cross-section selection', () => {
         expect(textMarks(state, name)).toEqual(['alpha', 'center', 'omega']);
         expect(isActive(state, name)).toBe(true);
       }
-      expect(documentStatistics(state).selectedWords).toBe(3);
-      expect(selectedText(state)).toBe('alpha center omega');
+      expect(getDocumentStatistics(state).selectedWords).toBe(3);
+      expect(getSelectedText(state)).toBe('alpha center omega');
       expect(chrome(state)).toEqual(chrome(start));
     },
   );
@@ -130,7 +132,7 @@ describe('DOCE-EDITING-2.6 manual cross-section selection', () => {
     const first = bodies(state)[0];
     expect(first?.firstChild?.attrs.footnoteId).toBe('note0001');
     expect(first?.lastChild?.attrs.footnoteId).toBe('note0002');
-    const entries = documentRegions(state.doc, new Set(['footnotes']))[0]?.node;
+    const entries = listDocumentRegions(state.doc, new Set(['footnotes']))[0]?.node;
     expect(
       entries?.content.content.map((entry) => ({ ...entry.attrs, text: entry.textContent })),
     ).toMatchObject([
@@ -142,13 +144,13 @@ describe('DOCE-EDITING-2.6 manual cross-section selection', () => {
 
   it('honors a lock in a selected passage and permits replacement across skipped locked chrome', () => {
     const start = selected();
-    const [body] = documentRegions(start.doc, new Set(['content']));
+    const [body] = listDocumentRegions(start.doc, new Set(['content']));
     if (!body) throw new Error('Missing body');
     const locked = start.reconfigure({
       plugins: [createEditLock({ isLocked: (_doc, pos) => pos === body.pos + 8 })],
     });
     expect(run(locked, insertCharacter('Z')).doc).toBe(start.doc);
-    const [footer] = documentRegions(start.doc, new Set(['footer']));
+    const [footer] = listDocumentRegions(start.doc, new Set(['footer']));
     if (!footer) throw new Error('Missing footer');
     const allowed = start.reconfigure({
       plugins: [createEditLock({ isLocked: (_doc, pos) => pos === footer.pos + 3 })],

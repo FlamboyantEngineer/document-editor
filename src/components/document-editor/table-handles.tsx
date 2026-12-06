@@ -23,7 +23,7 @@ import {
   useState,
 } from 'react';
 import {
-  inEmbeddedTable,
+  isInEmbeddedTable,
   isPositionLocked,
   selectTableLine,
   type TableAxis,
@@ -193,7 +193,7 @@ export const TableHandles = memo(function TableHandles({ view, labels }: TableHa
   const target = useMemo(() => {
     const found = hovered && state && resolveTarget(state.doc, hovered);
     if (!found || isPositionLocked(state, found.table + 1)) return null;
-    return inEmbeddedTable(state.doc.resolve(found.table + 1)) ? null : found;
+    return isInEmbeddedTable(state.doc.resolve(found.table + 1)) ? null : found;
   }, [hovered, state]);
   const table = target && state ? state.doc.nodeAt(target.table) : null;
   const geometry = useTableGeometry(view, { layer, target, table });

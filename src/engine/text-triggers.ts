@@ -38,7 +38,7 @@ function patternOf({ char, allowSpaces = false }: TextTrigger): RegExp {
  * code, the trigger starts the block or follows a space, and its query is at most 40 characters;
  * null otherwise.
  */
-export function triggerAt(state: EditorState, trigger: TextTrigger): TriggerMatch | null {
+export function findTriggerAt(state: EditorState, trigger: TextTrigger): TriggerMatch | null {
   const { selection } = state;
   if (!selection.empty) return null;
   const { $from } = selection;

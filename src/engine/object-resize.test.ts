@@ -12,7 +12,7 @@ import { sectionContentWidth } from '../pagination/content-width.js';
 import { objectBoxAt } from '../pagination/object-boxes.js';
 import type { PagesTextEngine } from '../pagination/text-engine-types.js';
 import { setObjectLayout } from './figure-commands.js';
-import { laidOutFigureSize } from './figure-measure.js';
+import { measureFigureSize } from './figure-measure.js';
 import { distributeRows } from './table-format.js';
 import { createColumnResize } from './table-resize.js';
 import { createRowResize } from './table-row-resize.js';
@@ -102,7 +102,7 @@ describe('resizing from the layout engine', () => {
   it('DOCE-PAGINATION-10.12 DOCE-OBJECTS-1.11 keeps the image box a figure was fitted at when it leaves the fit', () => {
     let state = stateOf([FIGURE], [engineHeld(engine)]);
     const pos = positionOf(state, 'figure');
-    expect(laidOutFigureSize(new EditorView(null, { state }), pos)).toEqual(FITTED);
+    expect(measureFigureSize(new EditorView(null, { state }), pos)).toEqual(FITTED);
     state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
     const view = new EditorView(null, { state });
     setObjectLayout('left')(state, (tr) => (state = state.apply(tr)), view);
@@ -114,7 +114,7 @@ describe('resizing from the layout engine', () => {
 
   it('DOCE-PAGINATION-10.12 gives a figure its stored size where the engine does not lay it out', () => {
     const state = stateOf([FIGURE], []);
-    expect(laidOutFigureSize(new EditorView(null, { state }), positionOf(state, 'figure'))).toEqual(
+    expect(measureFigureSize(new EditorView(null, { state }), positionOf(state, 'figure'))).toEqual(
       {
         width: 300,
         height: 150,

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
-import { openRoomChangeGuard } from '../collab/room-change-guard.js';
+import { createRoomChangeGuard } from '../collab/room-change-guard.js';
 import {
   acceptSuggestion,
   listSuggestions,
@@ -56,7 +56,7 @@ function guardedRoom() {
     documents: [{ id: 'doc', content: DOCUMENT }],
     rules: {
       openGuard: (shadow) =>
-        openRoomChangeGuard(shadow, {
+        createRoomChangeGuard(shadow, {
           schema: documentSchema,
           permissions: (actor) => (actor.id === 'grace' ? SUGGESTER : EDITOR),
         }),

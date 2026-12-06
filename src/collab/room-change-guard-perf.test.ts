@@ -15,7 +15,7 @@ import type { DocumentFile } from '../model/index.js';
 import { writeRoomDocument } from './convert.js';
 import { readContent } from './delta.js';
 import { diffNodes } from './diff.js';
-import { openRoomChangeGuard } from './room-change-guard.js';
+import { createRoomChangeGuard } from './room-change-guard.js';
 
 function seedDocument(file: DocumentFile, proposals: number): Uint8Array {
   const doc = new Doc();
@@ -119,7 +119,7 @@ it.for([
         permissions: {
           rulesFor: () => ({
             openGuard: (shadow) => {
-              const guard = openRoomChangeGuard(shadow, {
+              const guard = createRoomChangeGuard(shadow, {
                 schema,
                 permissions: () => ({ edit: true, suggest: false, comment: false, decide: false }),
               });

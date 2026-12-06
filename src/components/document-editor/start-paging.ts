@@ -12,15 +12,15 @@ import type { SuggestionMarkup } from '../../layout-engine/hidden-suggestions.js
 import type { MathLayouter } from '../../layout-engine/math-atoms.js';
 import {
   createLayoutRules,
-  documentLanguage,
   findTemplateSection,
   FRAGMENT_RULES,
   type FragmentRules,
+  getDocumentLanguage,
+  getTemplatePageMetrics,
   LAYOUT_RULES,
   type LayoutRule,
   type LayoutRules,
   type TemplateFile,
-  templatePageMetrics,
 } from '../../model/index.js';
 import {
   createPagedProjection,
@@ -62,7 +62,7 @@ function sectionNameOf(section: ProseMirrorNode): string | null {
 // The height inside the page margins of a section's template scope.
 function bodyHeight(template: TemplateFile, section: ProseMirrorNode): number {
   const scope = findTemplateSection(template, sectionNameOf(section));
-  const { height, margins } = templatePageMetrics(template, scope);
+  const { height, margins } = getTemplatePageMetrics(template, scope);
   return height - margins.top - margins.bottom;
 }
 
@@ -203,7 +203,7 @@ function textLayoutOf(
     layoutRules: engineRules(() => latest.current.layoutRules),
     markup,
     // The document's own language, else its template's (DOCE-PAGINATION-9.16).
-    language: () => documentLanguage(latest.current.state.doc, latest.current.template),
+    language: () => getDocumentLanguage(latest.current.state.doc, latest.current.template),
     mathLayouter: import('../../layout-engine/math/mathjax-layouter.js')
       // MathJax itself loads with the first equation (DOCE-PAGINATION-12.12).
       .then(

@@ -13,7 +13,7 @@ import {
   Transform,
 } from 'prosemirror-transform';
 import { createElementId, ELEMENT_ID_PATTERN } from '../model/element-id.js';
-import { isStructureNode, regionKind } from '../model/index.js';
+import { getRegionKind, isStructureNode } from '../model/index.js';
 import { clearIdentityAttrs } from '../model/schema/element-attributes.js';
 import {
   changesTableParts,
@@ -43,7 +43,7 @@ interface ElementIdsOptions {
 // The regions the pagination draws from the template and the footnotes, which hold no stored
 // elements; sections, pages and the content are structure around the elements.
 const isDrawnRegion = (node: ProseMirrorNode) => {
-  const kind = regionKind(node);
+  const kind = getRegionKind(node);
   return kind !== null && kind !== 'content';
 };
 

@@ -5,9 +5,9 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import {
+  findSectionAt,
   findTemplateSection,
   lengthToCssPx,
-  sectionAt,
   type TemplateFile,
 } from '../model/index.js';
 import { templateScopeStyles } from '../model/templates/template-properties.js';
@@ -22,7 +22,7 @@ const figureDefaultsKey = new PluginKey<() => TemplateFile>('figureDefaults');
 
 // The default width of a section's new figures, in pixels; null when the template sets none.
 function defaultWidth(template: TemplateFile, doc: ProseMirrorNode, pos: number): number | null {
-  const section = sectionAt(doc.resolve(pos));
+  const section = findSectionAt(doc.resolve(pos));
   const styles = templateScopeStyles(template, findTemplateSection(template, section?.name));
   const width = Number.parseFloat(lengthToCssPx(styles.figure?.defaultWidth) ?? '');
   return width > 0 ? width : null;

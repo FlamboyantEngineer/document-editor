@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { readRegressionDocument } from '../../test/stored-fixtures.js';
-import { threadAnchors } from './stored-elements.js';
+import { listStoredThreadAnchors } from './stored-elements.js';
 import { updateStoredThreads } from './stored-threads.js';
 
-const states = (file: Parameters<typeof threadAnchors>[0]) =>
-  threadAnchors(file).map(({ thread, state }) => [thread, state]);
+const states = (file: Parameters<typeof listStoredThreadAnchors>[0]) =>
+  listStoredThreadAnchors(file).map(({ thread, state }) => [thread, state]);
 
 describe('updateStoredThreads', () => {
   it('DOCE-FORMAT-9.11 resolves and reopens threads in a stored document', () => {
@@ -31,7 +31,7 @@ describe('updateStoredThreads', () => {
       changes: { 'thread-05': 'removed' },
     });
     expect(ids).toEqual(['thread-05']);
-    const threads = threadAnchors(changed).map(({ thread }) => thread);
+    const threads = listStoredThreadAnchors(changed).map(({ thread }) => thread);
     expect(threads).not.toContain('thread-05');
     expect(threads).toContain('thread-06');
     expect(JSON.stringify(changed)).toContain('Overlapping');

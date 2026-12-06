@@ -1,7 +1,7 @@
 import { BASE_TEMPLATE } from '../../../../src/model/templates/base-template.js';
 import { lengthToCssPx } from '../../../../src/model/templates/template-css-values.js';
 import {
-  templatePageMetrics,
+  getTemplatePageMetrics,
   templateScopeStyles,
 } from '../../../../src/model/templates/template-properties.js';
 import { textStyleProperties } from '../../../../src/model/templates/template-text-properties.js';
@@ -74,7 +74,7 @@ export const codePadding = 8;
 export const inlineMath = { width: 76, height: 14 };
 export const displayMath = { width: 200, height: 40 };
 export const pageGap = 16;
-const { width, height, margins } = templatePageMetrics(BASE_TEMPLATE);
+const { width, height, margins } = getTemplatePageMetrics(BASE_TEMPLATE);
 export const contentHeight = Math.floor(height - margins.top - margins.bottom);
 // Preserve the template's fractional width in the CSS layout units used by Chromium.
 const layoutUnitsPerPixel = 64;

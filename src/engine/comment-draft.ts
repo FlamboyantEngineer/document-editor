@@ -18,10 +18,10 @@ import {
   anchorCommentRanges,
   type AnchorOptions,
   type CommentRange,
+  getSelectionRanges,
   holdsCommentable,
   isCommentableObject,
   outOfHistory,
-  selectionRanges,
 } from './comments.js';
 
 /** An inline object a comment is about on its own: what kind it is, and its label. */
@@ -86,7 +86,7 @@ const isDraftMeta = (value: unknown): value is DraftMeta =>
 // The ranges a comment starts on: the selected text, or the caret's text block.
 function draftRanges(state: EditorState): CommentRange[] {
   const { empty, $from } = state.selection;
-  if (!empty) return selectionRanges(state);
+  if (!empty) return getSelectionRanges(state);
   const block = { from: $from.start(), to: $from.end() };
   if (!$from.parent.isTextblock || !holdsCommentable(state.doc, block)) return [];
   return [block];
@@ -168,7 +168,7 @@ function apply(tr: Transaction, draft: CommentDraft | null): CommentDraft | null
  * object selected alone, such as an equation, a picture or a mention, quoted by `quote`, by its
  * label by default (DOCE-COMMENTS-2.47).
  */
-export function draftQuote(
+export function formatDraftQuote(
   doc: ProseMirrorNode,
   draft: CommentDraft,
   quote: (object: QuotedObject) => string = quoteByLabel,

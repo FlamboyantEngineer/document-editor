@@ -16,15 +16,20 @@ import { ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { hostResult, UNAVAILABLE } from '../host/host-result.js';
 import type { ReferenceSourceAdapter } from '../host/index.js';
-import { type ReferenceBaseline, referenceBaselineOf, type TemplateFile } from '../model/index.js';
+import { getReferenceBaseline, type ReferenceBaseline, type TemplateFile } from '../model/index.js';
 import {
   createHostStatus,
   type HostStatusState,
   recordHostStatus,
   refreshHostStatus,
 } from './host-status.js';
-import { citationText, rewriteReference } from './reference-text.js';
-import { internalTargetId, listReferences, type ReferenceAt, referenceAt } from './references.js';
+import { formatCitation, rewriteReference } from './reference-text.js';
+import {
+  findReferenceAt,
+  internalTargetId,
+  listReferences,
+  type ReferenceAt,
+} from './references.js';
 
 /** Where an external reference stands against its document as it is now. */
 export type ReferenceStatus = 'current' | 'update' | 'unavailable' | 'broken' | 'no-access';
@@ -68,7 +73,7 @@ const citationOf = (
   mark: Mark,
 ): { key: string; citation: CitationKey; baseline: ReferenceBaseline } | null => {
   if (internalTargetId(mark)) return null;
-  const baseline = referenceBaselineOf(mark);
+  const baseline = getReferenceBaseline(mark);
   if (!baseline) return null;
   const citation = { documentId: baseline.documentId, targetId: baseline.target?.id ?? null };
   return { key: keyOf(citation), citation, baseline };
@@ -116,8 +121,8 @@ function statusOf(cited: ReferenceBaseline, now: Resolved): ReferenceStatus {
 }
 
 /** The status of the external reference holding the selection, or null. */
-export function referenceStatusAt(state: EditorState): ReferenceStatus | null {
-  const reference = referenceAt(state);
+export function findReferenceStatusAt(state: EditorState): ReferenceStatus | null {
+  const reference = findReferenceAt(state);
   const cited = reference ? citationOf(reference.mark) : null;
   const resolved = statusKey.getState(state)?.resolved;
   if (!cited || !resolved?.has(cited.key)) return null;
@@ -148,7 +153,7 @@ type StatusHints = Readonly<Record<Exclude<ReferenceStatus, 'current'>, string>>
 
 // The external reference holding the selection and its citation as it is now, when it changed.
 function updateAt(state: EditorState): { reference: ReferenceAt; now: ReferenceBaseline } | null {
-  const reference = referenceAt(state);
+  const reference = findReferenceAt(state);
   const cited = reference ? citationOf(reference.mark) : null;
   const now = cited ? statusKey.getState(state)?.resolved.get(cited.key) : null;
   if (!reference || !cited || !now || now === 'no-access' || now === 'broken') return null;
@@ -159,12 +164,12 @@ function updateAt(state: EditorState): { reference: ReferenceAt; now: ReferenceB
  * The text the external reference holding the selection reads once its update is taken, as the
  * template formats its citation as it is now, or null when it has none to take.
  */
-export function referenceUpdateText(state: EditorState, template: TemplateFile): string | null {
+export function getReferenceUpdateText(state: EditorState, template: TemplateFile): string | null {
   const found = updateAt(state);
   if (!found) return null;
   const { attrs } = found.reference.mark;
   const citation = { refType: String(attrs.refType), baseline: found.now };
-  return citationText({ ...citation, includeRevision: attrs.includeRevision === true }, template);
+  return formatCitation({ ...citation, includeRevision: attrs.includeRevision === true }, template);
 }
 
 /**
@@ -175,7 +180,7 @@ export function referenceUpdateText(state: EditorState, template: TemplateFile):
 export function updateReference(template: TemplateFile): Command {
   return (state, dispatch) => {
     const found = updateAt(state);
-    const text = referenceUpdateText(state, template);
+    const text = getReferenceUpdateText(state, template);
     if (!found || !text) return false;
     const { reference, now } = found;
     if (dispatch) {

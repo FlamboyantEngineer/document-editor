@@ -4,7 +4,7 @@ import { parseMarkup } from '../../../test/document-markup.js';
 import { documentWithRegions } from '../../../test/pages-fixtures.js';
 import { setTextblockType } from '../../engine/block-type.js';
 import { createSectionTextSelection } from '../../engine/section-text-selection.js';
-import { documentRegions } from '../../model/index.js';
+import { listDocumentRegions } from '../../model/index.js';
 import { blockStyle } from './block-styles.js';
 
 const selected = (markup: string, from: number, to: number) => {
@@ -15,7 +15,7 @@ const selected = (markup: string, from: number, to: number) => {
 describe('the text style shown', () => {
   it('DOCE-EDITOR-4.1 reads a common heading style across bodies with paragraph headers and footers', () => {
     const doc = documentWithRegions('First', 'Last');
-    const [first, last] = documentRegions(doc, new Set(['content']));
+    const [first, last] = listDocumentRegions(doc, new Set(['content']));
     if (!first || !last) throw new Error('Missing body');
     const selection = createSectionTextSelection(
       doc.resolve(first.pos + 3),

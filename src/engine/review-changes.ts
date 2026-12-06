@@ -47,7 +47,7 @@ const idOf = <V>(value: V): string[] => (isString(value) && value ? [value] : []
  * a suggestion's mark, and the content with anchors and the threads suggestions name set aside is
  * the same before and after. Null for any other change, or none.
  */
-export function reviewChangeOf(tr: Transaction): ReviewChange | null {
+export function getReviewChange(tr: Transaction): ReviewChange | null {
   if (!tr.docChanged) return null;
   const threads = new Set<string>();
   const suggestions = new Set<string>();
@@ -72,5 +72,5 @@ export function reviewChangeOf(tr: Transaction): ReviewChange | null {
   return { threads: [...threads].sort(), suggestions: [...suggestions].sort() };
 }
 
-/** Whether a change is review-only (`reviewChangeOf`). */
-export const isReviewOnlyChange = (tr: Transaction): boolean => reviewChangeOf(tr) !== null;
+/** Whether a change is review-only (`getReviewChange`). */
+export const isReviewOnlyChange = (tr: Transaction): boolean => getReviewChange(tr) !== null;

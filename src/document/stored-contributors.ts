@@ -6,7 +6,7 @@ import { sameStored } from '../session/stored-equality.js';
 import { isString } from '../utils/value-guards.js';
 import { storedElementId, walkStoredFile } from './stored-walk.js';
 
-/** Which contributors `storedContributors` lists. */
+/** Which contributors `listStoredContributors` lists. */
 export interface StoredContributorsOptions {
   /**
    * An earlier version: only the writers of what changed since it are listed, an element's author
@@ -36,7 +36,7 @@ function elementsById(file: DocumentFile): Map<string, StoredNode> {
  * each element records and the writer each mark on its inline content records, such as a
  * contributor mark or a suggestion.
  */
-export function storedContributors(
+export function listStoredContributors(
   file: DocumentFile,
   { since }: StoredContributorsOptions = {},
 ): string[] {

@@ -6,10 +6,10 @@ import { documentSchema } from '../../test/document-markup.js';
 import { buildScriptTable } from '../document/index.js';
 import type { ScriptRunnerAdapter, ScriptRunRequest } from '../host/index.js';
 import {
+  createTemplatePreview,
   readDocumentFile,
   readStoredContent,
   type TemplateFile,
-  templatePreviewDocument,
   writeStoredContent,
 } from '../model/index.js';
 import { createDocumentFile } from '../model/templates/template-sections.js';
@@ -52,7 +52,7 @@ function runner() {
 
 function show(host: ScriptRunnerAdapter, enabled = true) {
   const doc = readDocumentFile(
-    templatePreviewDocument(TEMPLATE, undefined, { parts: true }),
+    createTemplatePreview(TEMPLATE, undefined, { parts: true }),
     documentSchema,
   ).doc;
   const plugins = [createTemplateScriptPreviews({ runner: () => host, enabled: () => enabled })];

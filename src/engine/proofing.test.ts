@@ -9,20 +9,20 @@ import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/i
 import { createEditLock } from './edit-lock.js';
 import {
   createProofing,
+  getProofingUpdate,
   isProofingPending,
   proofingKey,
-  proofingUpdate,
   type SourcedIssue,
 } from './proofing.js';
 import {
   addProofingWord,
   countAlikeIssues,
   disableProofingRule,
+  findProofingIssueAt,
   ignoreProofingIssue,
   ignoreProofingOnce,
   listProofingIssues,
   PROOFING_FLASH,
-  proofingIssueAt,
   recheckProofing,
   replaceAllProofingIssues,
   replaceProofingIssue,
@@ -30,7 +30,7 @@ import {
   selectNextProofingIssue,
   setProofingLanguage,
 } from './proofing-commands.js';
-import { proofingTextKey, segmentsOf } from './proofing-text.js';
+import { proofingTextKey, splitTextSegments } from './proofing-text.js';
 
 const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
   const node: StoredNode = { type: 'text', text: value };
@@ -103,7 +103,7 @@ describe('proofing', () => {
     const first = listProofingIssues(state)[0];
     expect(first?.suggestions).toEqual(['The']);
     expect(state.doc.textBetween(first?.from ?? 0, first?.to ?? 0)).toBe('Teh');
-    const grammar = proofingIssueAt(state, (listProofingIssues(state)[2]?.from ?? 0) + 1);
+    const grammar = findProofingIssueAt(state, (listProofingIssues(state)[2]?.from ?? 0) + 1);
     expect(grammar?.message).toBe('Use an before a vowel.');
   });
 
@@ -114,7 +114,7 @@ describe('proofing', () => {
     const last = listProofingIssues(state).at(-1);
     if (!last) throw new Error('The last issue is marked');
     const reads = vi.spyOn(Node.prototype, 'textBetween');
-    expect(proofingIssueAt(state, last.to)?.key).toBe(last.key);
+    expect(findProofingIssueAt(state, last.to)?.key).toBe(last.key);
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
@@ -263,11 +263,11 @@ describe('proofing', () => {
     ]);
     const late = state.tr.setMeta(proofingKey, { results, status: 'ready' });
     const typed = state.apply(state.tr.insertText('!', state.doc.content.size - 2));
-    const update = proofingUpdate(late);
+    const update = getProofingUpdate(late);
     if (!update) throw new Error('A proofing transaction has an update');
     const next = update(typed);
     expect(next.doc.textBetween(0, next.doc.content.size)).toContain('!');
-    expect(proofingUpdate(stale.insertText('x', 4))).toBeNull();
+    expect(getProofingUpdate(stale.insertText('x', 4))).toBeNull();
   });
 
   it('DOCE-PROOFING-1.4 commits results held for a press once a native drag ends it', async () => {
@@ -424,14 +424,14 @@ describe('proofing', () => {
   });
 
   it('DOCE-PROOFING-1.5 cuts a long text into segments of whole words', () => {
-    const segments = segmentsOf('One two. Three four five. Six', 12);
+    const segments = splitTextSegments('One two. Three four five. Six', 12);
     expect(segments.map((segment) => segment.text)).toEqual([
       'One two. ',
       'Three four ',
       'five. Six',
     ]);
     expect(segments.map((segment) => segment.offset)).toEqual([0, 9, 20]);
-    expect(segmentsOf('Short', 12)).toEqual([{ text: 'Short', offset: 0 }]);
+    expect(splitTextSegments('Short', 12)).toEqual([{ text: 'Short', offset: 0 }]);
   });
 
   it('DOCE-PROOFING-1.6 keeps whether the proofers answered', () => {

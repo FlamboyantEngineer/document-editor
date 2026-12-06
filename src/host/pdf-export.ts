@@ -36,7 +36,7 @@ export interface PdfExportOptions {
  * saves the PDF it answers, failing, and saving nothing, when printing fails or the editor
  * unmounts first.
  */
-export function pdfExport(options: PdfExportOptions): DocumentExport {
+export function createPdfExport(options: PdfExportOptions): DocumentExport {
   return {
     id: options.id ?? 'pdf',
     label: options.label ?? 'PDF',

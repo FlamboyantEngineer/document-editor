@@ -138,7 +138,7 @@ export interface PagedProjectionOptions {
   readonly schedule?: ((run: () => void) => () => void) | undefined;
   /**
    * Called after each layout with the projection transaction that moved onto the new pages,
-   * marked as a layout's (`isPaginationTransaction`, `layoutStats`).
+   * marked as a layout's (`isPaginationTransaction`, `getLayoutStats`).
    */
   readonly onLayout?: ((tr: Transaction) => void) | undefined;
   /** Tells of each change of the layout state (`PagedProjection.layoutState`). */
@@ -193,7 +193,7 @@ export interface PagedProjection {
   /** Takes a transaction of the canonical state as it stands, and shows it on the pages at once. */
   dispatch(tr: Transaction): void;
   /**
-   * A view that renders the projection, as a view of the canonical state (`canonicalView`), the
+   * A view that renders the projection, as a view of the canonical state (`createCanonicalView`), the
    * same one the canonical plugins run on.
    */
   canonicalView(view: EditorView): EditorView;

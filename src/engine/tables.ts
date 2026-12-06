@@ -19,7 +19,7 @@ import { Mapping } from 'prosemirror-transform';
 import { TABLE_BORDER_1PX_CLASS } from '../model/index.js';
 import { createTableFigure } from '../model/schema/caption-content.js';
 import { isNumber } from '../utils/value-guards.js';
-import { newBlockRange } from './block-place.js';
+import { findNewBlockRange } from './block-place.js';
 import { createCellPaste } from './cell-paste.js';
 import type { KeyCommands } from './key-commands.js';
 import { lineSelection, moveLines, tableAt } from './table-line-moves.js';
@@ -30,7 +30,7 @@ import { createRowResize } from './table-row-resize.js';
 import { isRemoteTransaction } from './transaction-kind.js';
 
 // Where a new block goes, which the table commands share with every block command.
-export { newBlockRange } from './block-place.js';
+export { findNewBlockRange } from './block-place.js';
 
 /** A table's rows or its columns. */
 export type TableAxis = 'row' | 'column';
@@ -158,7 +158,7 @@ export function insertTable({ rows, columns }: { rows: number; columns: number }
     rows * columns <= 0xff_ff_ff_ff;
   return (state, dispatch) => {
     const { table, table_row: row, table_cell: cell, table_header: header } = state.schema.nodes;
-    const range = newBlockRange(state);
+    const range = findNewBlockRange(state);
     if (!table || !row || !cell || !header || !range || !valid) return false;
     if (!dispatch)
       return Boolean(state.schema.nodes.table_caption && state.schema.nodes.table_figure);

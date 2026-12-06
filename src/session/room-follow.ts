@@ -1,7 +1,7 @@
 // What a room-mode session follows on its connection: the room's status as the session's, and the
 // connection's phase and gate, which narrow what the reader may do (DOCE-SESSION-3.3, 3.4, 3.8).
 
-import { connectionGate, connectionPhase } from '../collab/connection.js';
+import { createConnectionGate, getConnectionPhase } from '../collab/connection.js';
 import type { HostError } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
 import type { RoomConnection } from '../host/session-adapters.js';
@@ -31,8 +31,8 @@ export function readConnection(
   connection: RoomConnection,
   { cached, hasSynced }: { cached: boolean; hasSynced: boolean },
 ): SessionConnection {
-  const phase = connectionPhase(connection.getState());
-  return { phase, gate: connectionGate(phase, { cached, hasSynced }) };
+  const phase = getConnectionPhase(connection.getState());
+  return { phase, gate: createConnectionGate(phase, { cached, hasSynced }) };
 }
 
 /**

@@ -13,7 +13,7 @@ import {
 } from '../engine/print-allow-list.js';
 import type { ResolveImage } from '../engine/print-images.js';
 import { PRINT_MARKER_RULES } from '../engine/print-view.js';
-import { signatureSvgMarkup, type TemplateFile, templateProperties } from '../model/index.js';
+import { formatSignatureSvg, getTemplateProperties, type TemplateFile } from '../model/index.js';
 import { type CitationHref, referencePrintHref } from '../model/schema/reference-mark.js';
 import { signatureVectorOf } from '../model/signature-vector.js';
 import { isString } from '../utils/value-guards.js';
@@ -49,7 +49,7 @@ export function drawNode(node: ProseMirrorNode, drawn: PrintTree[]): PrintTree[]
   if (node.type.name !== 'signature') return drawn;
   const [element] = drawn;
   const vector = signatureVectorOf(node);
-  const svg = vector && signatureSvgMarkup(vector, String(node.attrs.displayName ?? ''));
+  const svg = vector && formatSignatureSvg(vector, String(node.attrs.displayName ?? ''));
   if (!element || !isPrintElement(element)) return drawn;
   element.attrs.delete('data-signature-vector');
   const name = printElement('span', { class: 'de-signature__name' }, [
@@ -306,7 +306,7 @@ interface StandalonePage {
 
 /** A static render's root as a standalone HTML page, in the template's properties. */
 export function standalonePage(root: PrintElement, page: StandalonePage): string {
-  const properties = Object.entries(templateProperties(page.template))
+  const properties = Object.entries(getTemplateProperties(page.template))
     .map(([name, value]) => `${name}: ${value};`)
     .join(' ');
   const links = (page.stylesheets ?? [])

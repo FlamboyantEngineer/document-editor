@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import {
-  activeLayoutPreset,
   createLayoutSections,
+  getActiveLayoutPreset,
   insertLayoutSectionBelow,
   moveLayoutSection,
   removeLayoutSection,
@@ -65,7 +65,7 @@ describe('layout section commands', () => {
   it('DOCE-LAYOUT-2.1 inserts a section of a preset below a block, or in place of an empty paragraph', () => {
     let state = run(stateAt(read(paragraph('Lead')), 'Lead'), setLayoutPreset('halves'));
     expect(outline(state)).toEqual(['Lead', 'halves[|]']);
-    expect(activeLayoutPreset(state)).toBe('halves');
+    expect(getActiveLayoutPreset(state)).toBe('halves');
     state = run(stateAt(read(paragraph('')), null), setLayoutPreset('thirds'));
     expect(outline(state)).toEqual(['thirds[||]']);
     expect(setLayoutPreset('unknown')(state)).toBe(false);

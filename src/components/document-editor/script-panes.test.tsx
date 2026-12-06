@@ -9,7 +9,7 @@ import { dynamicTemplatesKey } from '../../engine/dynamic-templates.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import type { ScriptRunnerAdapter } from '../../host/index.js';
 import {
-  numberingCounterValues,
+  formatNumberingCounters,
   readDocumentFile,
   type StoredContent,
   type TemplateFile,
@@ -190,7 +190,7 @@ describe('previewScript', () => {
     const slot = document.querySelector<HTMLElement>('.de-script-editor__preview');
     expect(slot?.style.getPropertyValue('--de-script-editor-counters')).toBe('');
     expect(
-      numberingCounterValues({
+      formatNumberingCounters({
         headings: [3, 0, 0, 0, 0, 0],
         objects: { figure: 2, table: 1, codeBlock: 0, equation: 4 },
       }),

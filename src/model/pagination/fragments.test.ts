@@ -2,7 +2,7 @@ import { Fragment, type Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { type Fields, isString } from '../../utils/value-guards.js';
-import { continuesFragment, FRAGMENT_RULES, isFragment, joinFragments } from '../index.js';
+import { FRAGMENT_RULES, isContinuedFragment, isFragment, joinFragments } from '../index.js';
 import { splitContents } from './contents-split.js';
 
 type Attrs = Fields;
@@ -60,7 +60,7 @@ describe('split block fragments', () => {
     expect(joinFragments(unnamed).map((block) => block.textContent)).toEqual(['AB']);
     const twins = [paragraph({ dataId: 'p2' }, 'One'), paragraph({ dataId: 'p2' }, 'Two')];
     expect(joinFragments(twins)).toHaveLength(2);
-    expect(continuesFragment(head, node('heading', { dataId: 'p1' }, 'Other'))).toBe(false);
+    expect(isContinuedFragment(head, node('heading', { dataId: 'p1' }, 'Other'))).toBe(false);
   });
 
   it('DOCE-PAGINATION-1.3 puts back the line break a code block was split at', () => {

@@ -1,10 +1,10 @@
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
-import { completionStatus, createInlineCompletion } from '../../engine/inline-completion.js';
+import { createInlineCompletion, getCompletionStatus } from '../../engine/inline-completion.js';
 import type { CompletionAdapter, CompletionAvailability } from '../../host/index.js';
 import type { Writable } from '../../utils/writable.js';
-import { inlineCompletionItem } from './completion-item.js';
+import { createInlineCompletionItem } from './completion-item.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { disabledReasonOf, isItemEnabled } from './toolbar-items.js';
@@ -39,7 +39,7 @@ function stateWith(availability?: CompletionAvailability) {
 }
 
 describe('inline completion toggle', () => {
-  const item = inlineCompletionItem();
+  const item = createInlineCompletionItem();
 
   it('DOCE-AUTOMATION-3.9 shows only where the document runs completion, pressed while it is on', () => {
     expect(item).toMatchObject({ id: 'inline-completion', label: 'Inline completion' });
@@ -48,10 +48,10 @@ describe('inline completion toggle', () => {
     expect(item.isVisible?.(contextOf(state))).toBe(true);
     expect(item.isPressed?.(contextOf(state))).toBe(true);
     item.run(contextOf(state, (next) => (state = next)));
-    expect(completionStatus(state)?.enabled).toBe(false);
+    expect(getCompletionStatus(state)?.enabled).toBe(false);
     expect(item.isPressed?.(contextOf(state))).toBe(false);
     item.run(contextOf(state, (next) => (state = next)));
-    expect(completionStatus(state)?.enabled).toBe(true);
+    expect(getCompletionStatus(state)?.enabled).toBe(true);
   });
 
   it('DOCE-AUTOMATION-3.9 is unavailable, with the provider’s reason, while it cannot be asked', () => {

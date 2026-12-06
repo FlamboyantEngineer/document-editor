@@ -12,17 +12,17 @@ import {
   advanceParagraphCounters,
   findTemplateSection,
   formatCounterValue,
-  headingNumberText,
+  formatHeadingNumber,
+  formatParagraphNumberingIndent,
+  hasNumberingRestart,
+  hasParagraphNumbers,
   isDeletedCopy,
   type NumberingAffixes,
   type NumberingStyleConfig,
-  numbersParagraphs,
   type ParagraphLevelStyle,
-  paragraphNumberingIndentationStyle,
   type ResolvedNumbering,
   resolveParagraphLevelStyle,
   resolveParagraphNumberingConfig,
-  sectionRestartsNumbering,
   type TemplateFile,
 } from '../model/index.js';
 import { hasParagraphNumberingContent } from '../model/numbering/paragraph-numbering.js';
@@ -51,7 +51,7 @@ interface ParagraphNumberOptions extends NumberingAffixes {
  * each of its counters in its level's format character, joined by the levels' separators, with the
  * format's trailing separator and the style's prefix and suffix.
  */
-export function paragraphNumberText(
+export function formatParagraphNumber(
   styleConfig: NumberingStyleConfig,
   parts: readonly number[],
   { prefix = '', suffix = '', context = '', contextSeparated = false }: ParagraphNumberOptions = {},
@@ -114,9 +114,9 @@ function sectionNumbering(template: TemplateFile, section: ProseMirrorNode) {
   const styles = templateScopeStyles(template, scope);
   const config = resolveParagraphNumberingConfig(styles.paragraph);
   return {
-    config: numbersParagraphs(config) ? config : null,
+    config: hasParagraphNumbers(config) ? config : null,
     headings: resolveHeadingNumbering(styles),
-    restarts: sectionRestartsNumbering(scope),
+    restarts: hasNumberingRestart(scope),
   };
 }
 
@@ -137,15 +137,15 @@ function countHeading(
   const numbering = headings[level - 1];
   if (!numbering) return '';
   const counters = counting.headings.slice(0, level);
-  const text = headingNumberText(numbering.config, counters);
+  const text = formatHeadingNumber(numbering.config, counters);
   counting.context = { text, separated: numbering.config.hasTrailingSeparator };
-  const shown = text && headingNumberText(numbering.config, counters, numbering);
+  const shown = text && formatHeadingNumber(numbering.config, counters, numbering);
   return shown ? `${shown} ` : '';
 }
 
 /**
  * Every numbered heading of the body, in order, with the number the stylesheet shows before it
- * and the space after it; counted as `numberedParagraphs` counts them.
+ * and the space after it; counted as `listNumberedParagraphs` counts them.
  */
 export function numberedHeadings(doc: ProseMirrorNode, template: TemplateFile): NumberedHeading[] {
   const found: NumberedHeading[] = [];
@@ -186,7 +186,7 @@ function numberedParts(section: ProseMirrorNode): ReadonlyMap<number, number> {
  * text, in sections whose template numbers paragraphs, each after the number of the heading it is
  * under.
  */
-export function numberedParagraphs(
+export function listNumberedParagraphs(
   doc: ProseMirrorNode,
   template: TemplateFile,
 ): NumberedParagraph[] {
@@ -218,14 +218,14 @@ export function numberedParagraphs(
       const parts = advanceParagraphCounters(counting.counters, level);
       const { context } = counting;
       const text = levelStyle.styleConfig
-        ? paragraphNumberText(levelStyle.styleConfig, parts, {
+        ? formatParagraphNumber(levelStyle.styleConfig, parts, {
             ...config,
             context: context.text,
             contextSeparated: context.separated,
           })
         : '';
       if (text) {
-        const style = paragraphNumberingIndentationStyle(levelStyle, { level, label: text });
+        const style = formatParagraphNumberingIndent(levelStyle, { level, label: text });
         const numbered = { pos, level, text, style, levelStyle };
         found.push(numbered);
         if (head !== undefined) byHead.set(head, numbered);
@@ -255,7 +255,7 @@ export function paragraphNumberHooks({
 }
 
 function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
-  const decorations = numberedParagraphs(doc, template).map((number) => {
+  const decorations = listNumberedParagraphs(doc, template).map((number) => {
     const { pos, text, continued } = number;
     const node = doc.nodeAt(pos);
     // A state that numbers its own split parts gives a tail an empty label. The paged projection
@@ -291,7 +291,7 @@ export interface ParagraphNumberingOptions {
 }
 
 /**
- * Numbers the paragraphs where the template numbers them (`numberedParagraphs`), in every view it
+ * Numbers the paragraphs where the template numbers them (`listNumberedParagraphs`), in every view it
  * runs in, so the pages measure the numbers too; again after a change of the document, or of the
  * template, which restyles the sections. Typing that leaves every block earning a number as before
  * keeps the numbers (`keepsNumbering`).

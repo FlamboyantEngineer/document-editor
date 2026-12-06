@@ -14,7 +14,7 @@ import {
   setSearch,
 } from './search.js';
 import { MARKED_ALL_LIMIT, markedSpan } from './search-drawn.js';
-import { matchAt, NO_MATCHES } from './search-matches.js';
+import { getMatchAt, NO_MATCHES } from './search-matches.js';
 
 // Paragraphs of `words` words, every one of them a match of `ab`.
 function stateOf(paragraphs: number, words: number) {
@@ -54,7 +54,7 @@ function expectedMarks(state: EditorState) {
   if (search.current >= 0) indexes.add(search.current);
   return [...indexes]
     .sort((one, other) => one - other)
-    .map((index) => ({ ...matchAt(search.list, index), current: index === search.current }));
+    .map((index) => ({ ...getMatchAt(search.list, index), current: index === search.current }));
 }
 
 // The matches a new search of the same query finds in the same document.
@@ -102,7 +102,7 @@ describe('search with many matches', () => {
     ];
     for (const edit of edits) {
       const before = searchState(state);
-      const was = before ? matchAt(before.list, before.current) : undefined;
+      const was = before ? getMatchAt(before.list, before.current) : undefined;
       const tr = edit(state);
       state = commit(state, tr);
       const after = searchState(state);
@@ -130,7 +130,7 @@ describe('search with many matches', () => {
     // A current match outside the drawn range is marked too, and stays marked as typing follows.
     state = run(state, revealMatchAt(count - 1));
     expect(marks(state).filter((mark) => mark.current)).toEqual([
-      { ...matchAt(searchState(state)?.list ?? NO_MATCHES, count - 1), current: true },
+      { ...getMatchAt(searchState(state)?.list ?? NO_MATCHES, count - 1), current: true },
     ]);
     state = commit(state, state.tr.insertText('ab ', paragraphStart(state, 11)));
     state = commit(state, state.tr.insertText('ab ', paragraphStart(state, 1)));

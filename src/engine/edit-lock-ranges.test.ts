@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../model/index.js';
-import { anyLock, createEditLock, isEditRangeLocked } from './edit-lock.js';
-import { lockedTemplateSections } from './template-sync.js';
+import { combineLocks, createEditLock, isEditRangeLocked } from './edit-lock.js';
+import { createTemplateSectionLock } from './template-sync.js';
 
 type Lock = (doc: Node, pos: number) => boolean;
 
@@ -87,11 +87,11 @@ const lockedBlock: Lock = (doc, pos) => {
 };
 
 describe('edit lock over a range', () => {
-  const sections = lockedTemplateSections(() => TEMPLATE);
+  const sections = createTemplateSectionLock(() => TEMPLATE);
   const locks = new Map<string, Lock>([
     ['sections', sections],
-    ['sections and letters', anyLock(sections, lockedLetter)],
-    ['blocks and sections', anyLock(lockedBlock, sections)],
+    ['sections and letters', combineLocks(sections, lockedLetter)],
+    ['blocks and sections', combineLocks(lockedBlock, sections)],
     ['letters', lockedLetter],
   ]);
 

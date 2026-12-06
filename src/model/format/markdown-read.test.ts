@@ -5,7 +5,7 @@ import { TableMap } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { findNode } from '../../../test/document-markup.js';
 import { readRegressionDocument } from '../../../test/stored-fixtures.js';
-import { importWarningGroup } from '../../import/import-warnings.js';
+import { getImportWarningGroup } from '../../import/import-warnings.js';
 import { storedCaption } from '../schema/caption-content.js';
 import { createDocumentSchema } from '../schema/document-schema.js';
 import type { StoredNode } from './document-format.js';
@@ -17,7 +17,7 @@ const warning = (code: string, detail: string, count: number) => ({
   code,
   detail,
   count,
-  group: importWarningGroup(code),
+  group: getImportWarningGroup(code),
 });
 
 const documents = join(import.meta.dirname, '../../../test/fixtures/documents');

@@ -8,7 +8,7 @@ import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popov
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { Shortcut } from '@flamboyantengineer/ui-components/shortcut';
 import { type CSSProperties, memo, type ReactNode, useCallback, useMemo } from 'react';
-import { customStyleAt, insertTable } from '../../engine/index.js';
+import { findCustomStyleAt, insertTable } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { customPropertiesStyle, type MeasuredStyle } from '../measured-style.js';
 import { blockStyle, blockStyles } from './block-styles.js';
@@ -40,7 +40,7 @@ interface StyleShown {
 }
 
 function styleShown(context: EditorContext): StyleShown {
-  const custom = customStyleAt(context.state);
+  const custom = findCustomStyleAt(context.state);
   return {
     value: custom ? `custom:${custom}` : blockStyle(context.state),
     isCustom: Boolean(custom),

@@ -107,7 +107,7 @@ export function insertFootnote(options: { readonly newId?: () => string } = {}):
 }
 
 /** The footnote whose marker is selected or whose entry holds the selection, or null. */
-export function footnoteAt(state: EditorState): FootnoteAt | null {
+export function findFootnoteAt(state: EditorState): FootnoteAt | null {
   const { selection } = state;
   const node = state.doc.nodeAt(selection.from);
   let id = node?.type.name === 'footnote_reference' ? idOf(node) : null;

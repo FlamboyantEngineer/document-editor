@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { openSections } from '../../../test/property-sections.js';
 import type { TemplateFile } from '../../model/index.js';
-import { TemplateEditor, type TemplateEditorProps, templateIdOf } from './template-editor.js';
+import { formatTemplateId, TemplateEditor, type TemplateEditorProps } from './template-editor.js';
 import type { TemplateScope } from './template-scope-state.js';
 
 // The whole editor renders in each test, which takes seconds on a shared CI runner.
@@ -267,8 +267,8 @@ describe('identity', () => {
       await user.type(id, '42{Enter}');
       expect(id).toHaveAccessibleDescription('An id needs a letter or a digit.');
       expect(log.templates.at(-1)?.id).toBe('');
-      expect(templateIdOf(`a${'b'.repeat(80)}`)).toHaveLength(64);
-      expect(templateIdOf('42')).toBe('');
+      expect(formatTemplateId(`a${'b'.repeat(80)}`)).toHaveLength(64);
+      expect(formatTemplateId('42')).toBe('');
       unmount();
       render(<TemplateEditor template={TEMPLATE} onChange={() => {}} />);
       expect(screen.getByRole('textbox', { name: 'Id' })).toHaveAttribute('readonly');

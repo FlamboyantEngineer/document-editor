@@ -8,17 +8,17 @@ export type {
   ChangeLineKind,
   ChangeLines,
 } from './change-lines.js';
-export { createChangeLines, setChangeLines, strongerChange } from './change-lines.js';
+export { createChangeLines, pickStrongerChange, setChangeLines } from './change-lines.js';
 export { toggleChecklist, toggleItemChecked } from './checklists.js';
 export type { ClipboardOptions, PasteFilter } from './clipboard.js';
 export { createClipboard } from './clipboard.js';
 export { insertCodeBlock } from './code-commands.js';
 export type { ContentsGroup, ContentsLabels, ContentsOptions, ContentsState } from './contents.js';
-export { contentsGroupsAt, createContents } from './contents.js';
+export { createContents, listContentsGroupsAt } from './contents.js';
 export { setContentsDepth, setContentsGroups } from './contents-commands.js';
-export { anyLock } from './edit-lock.js';
+export { combineLocks } from './edit-lock.js';
 export {
-  inEmbeddedTable,
+  isInEmbeddedTable,
   isPresentationStep,
   keepEmbeddedPresentation,
 } from './embed-presentation.js';
@@ -26,9 +26,9 @@ export type { EmbedStatus, EmbedStatusOptions, EmbedUpdateOptions } from './embe
 export {
   applyEmbedUpdate,
   createEmbedStatus,
-  embedSourceKey,
-  embedStatus,
-  embedStatusAt,
+  findEmbedStatusAt,
+  getEmbedSourceKey,
+  getEmbedStatus,
   pasteEmbedsOfKinds,
   refreshEmbedStatus,
   resolveEmbeds,
@@ -39,17 +39,17 @@ export type { EmbedAt, EmbedOptions } from './embeds.js';
 export {
   createEmbedNode,
   createEmbeds,
-  embedAt,
-  embeddedText,
   embedsKey,
+  findEmbedAt,
+  getEmbeddedText,
   insertEmbed,
   isAnyEmbed,
+  isEmbedChange,
   listEmbeds,
-  touchesEmbed,
   unwrapPastedEmbeds,
 } from './embeds.js';
 export { pinFigureSnapshot, setFigureSize, setObjectLayout } from './figure-commands.js';
-export { laidOutFigureSize } from './figure-measure.js';
+export { measureFigureSize } from './figure-measure.js';
 export {
   convertMath,
   insertCharacter,
@@ -64,10 +64,10 @@ export {
   setMathSource,
 } from './object-commands.js';
 export type { LineNumbers, ObjectViewsOptions } from './object-views.js';
-export { createObjectViews, lineNumbers } from './object-views.js';
+export { createObjectViews, formatLineNumbers } from './object-views.js';
 export type { Peer, PlacedPeer, PresenceActivity, PresenceState } from './presence.js';
 export {
-  byName,
+  comparePeersByName,
   createPresence,
   listPeers,
   placePeers,
@@ -80,9 +80,9 @@ export * from './proofing-features.js';
 export type { CitationKey, ReferenceStatus, ReferenceStatusOptions } from './reference-status.js';
 export {
   createReferenceStatus,
+  findReferenceStatusAt,
+  getReferenceUpdateText,
   REFERENCE_STATUS_HINTS,
-  referenceStatusAt,
-  referenceUpdateText,
   updateReference,
 } from './reference-status.js';
 export type {
@@ -94,10 +94,10 @@ export type {
 export {
   canInsertReference,
   createReferences,
+  findReferenceAt,
+  formatInternalReference,
   insertReference,
-  internalReferenceText,
   listReferences,
-  referenceAt,
   removeReference,
 } from './references.js';
 export type {
@@ -106,65 +106,65 @@ export type {
   RegionEditingOptions,
   RegionEdits,
 } from './region-editing.js';
-export { createRegionEditing, regionEdits } from './region-editing.js';
+export { createRegionEditing, getRegionEdits } from './region-editing.js';
 export type { RevealOptions } from './reveal.js';
 export { revealElement } from './reveal.js';
 export type { ScriptBlockAt } from './script-output.js';
 export { listScriptBlocks } from './script-output.js';
 export { findStaleScripts } from './script-staleness.js';
 export type { ScriptBlockState, ScriptBlockStatus } from './script-state.js';
-export { scriptBlockStates, scriptsState } from './script-state.js';
+export { getScriptsState, listScriptBlockStates } from './script-state.js';
 export type { ScriptRunOptions, ScriptsBusyError } from './scripts.js';
 export {
   checkStaleScripts,
+  findScriptBlockAt,
   insertScriptBlock,
   isScriptsBusyError,
   runScripts,
-  scriptBlockAt,
   setScriptSource,
 } from './scripts.js';
 export type { SearchMatch, SearchOptions, SearchScope, SearchState } from './search.js';
 export {
   createSearch,
+  getSearchSeed,
   isMatchReplaceable,
   leaveSearch,
   replaceAllMatches,
   replaceMatch,
   revealMatchAt,
-  searchSeed,
   selectNextMatch,
   selectPreviousMatch,
   setSearch,
 } from './search.js';
 export { createDocumentHistory } from './search-history.js';
 export type { MatchList } from './search-matches.js';
-export { matchAt } from './search-matches.js';
+export { getMatchAt } from './search-matches.js';
 export type { SearchResult, SearchResultsOptions } from './search-results.js';
-export { searchResults } from './search-results.js';
+export { listSearchResults } from './search-results.js';
 export type {
   SelectionActionFailure,
   SelectionActionOptions,
   SelectionActionResult,
 } from './selection-actions.js';
 export {
+  createSelectionActionEdits,
+  listSelectionPassages,
   runSelectionAction,
-  selectionActionEdits,
-  selectionPassages,
 } from './selection-actions.js';
-export { documentSnapshot, type SnapshotOptions } from './snapshot.js';
+export { createDocumentSnapshot, type SnapshotOptions } from './snapshot.js';
 export type { DependentSuggestion, SuggestionDecisionReport } from './suggestion-decisions.js';
 export {
   acceptAllSuggestions,
   acceptSuggestion,
+  findSuggestionAuthor,
+  getSuggestionDecision,
   rejectAllSuggestions,
   rejectSuggestion,
-  suggestionAuthor,
-  suggestionDecisionOf,
 } from './suggestion-decisions.js';
 export type { SuggestionPermissions, SuggestionPolicy } from './suggestion-policy.js';
-export { decideWithPolicy, suggestionPermissions } from './suggestion-policy.js';
+export { decideWithPolicy, getSuggestionPermissions } from './suggestion-policy.js';
 export type { SuggestionRefusal, SuggestionRefusalReason } from './suggestion-refusal.js';
-export { markSuggestionRefused, suggestionRefusalOf } from './suggestion-refusal.js';
+export { getSuggestionRefusal, markSuggestionRefused } from './suggestion-refusal.js';
 export type { SuggestOptions } from './suggestions.js';
 export { suggestTransaction } from './suggestions.js';
 export type { CellTextAlign, CellVerticalAlign } from './table-format.js';
@@ -176,16 +176,16 @@ export {
   createTableEditing,
   DEFAULT_TABLE_CELL_MIN_WIDTH,
   deleteTableWithCaption,
+  findNewBlockRange,
   insertTable,
   moveTableLine,
-  newBlockRange,
   selectTableLine,
   withTableLine,
 } from './tables.js';
 export type { SectionDrift } from './template-sync.js';
-export { lockedTemplateSections, templateSectionDrift } from './template-sync.js';
+export { createTemplateSectionLock, listTemplateSectionDrift } from './template-sync.js';
 export type { TextTrigger, TriggerMatch } from './text-triggers.js';
-export { replaceTrigger, triggerAt } from './text-triggers.js';
+export { findTriggerAt, replaceTrigger } from './text-triggers.js';
 export {
   includeAppended,
   isDerivedTransaction,
@@ -198,7 +198,7 @@ export {
   markRemote,
   markSystemChange,
 } from './transaction-kind.js';
-export { typedAsWritten } from './typed-as-written.js';
+export { createTypedAsWritten } from './typed-as-written.js';
 export {
   createTypingRules,
   typingRulesKey,
@@ -207,13 +207,17 @@ export {
   undoTypingRule,
 } from './typing-rules.js';
 export type { VersionChangesOptions } from './version-changes.js';
-export { createVersionChanges, refreshVersionChanges, versionChanges } from './version-changes.js';
+export {
+  createVersionChanges,
+  listVersionChanges,
+  refreshVersionChanges,
+} from './version-changes.js';
 export type { ChangeLineMark, VersionChangeDisplay } from './version-decorations.js';
-export { changeLineMarks, versionChangeDecorations } from './version-decorations.js';
+export { createVersionChangeDecorations, listChangeLineMarks } from './version-decorations.js';
 export type { ContentLimit, DocumentCounts, WritingHelperOptions } from './writing-helpers.js';
 export {
-  contentLimitOf,
+  countDocument,
   createContentLimit,
   createTrailingParagraph,
-  documentCounts,
+  getContentLimit,
 } from './writing-helpers.js';

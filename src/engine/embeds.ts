@@ -26,7 +26,7 @@ import { isEmbed } from '../model/schema/embed-nodes.js';
 import { isWritersChange } from './edit-lock.js';
 import { isPresentationStep } from './embed-presentation.js';
 import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
-import { newBlockRange } from './tables.js';
+import { findNewBlockRange } from './tables.js';
 
 /** An embed of a document and where it starts. */
 export interface EmbedAt {
@@ -50,7 +50,7 @@ export function listEmbeds(doc: ProseMirrorNode): EmbedAt[] {
 }
 
 /** The embed selected or holding the selection, or null. */
-export function embedAt(state: EditorState): EmbedAt | null {
+export function findEmbedAt(state: EditorState): EmbedAt | null {
   const { selection } = state;
   if (selection instanceof NodeSelection && isAnyEmbed(selection.node)) {
     return { node: selection.node, pos: selection.from };
@@ -69,7 +69,7 @@ export interface EmbedOptions {
 }
 
 /** The text of loaded content, as an inline embed shows it: its blocks' text, a space apart. */
-export function embeddedText(content: Fragment): string {
+export function getEmbeddedText(content: Fragment): string {
   const parts: string[] = [];
   content.descendants((node) => {
     if (!node.isTextblock) return true;
@@ -90,7 +90,7 @@ export function createEmbedNode(
   const content = Fragment.from(readStoredContent(embed.content, state.schema));
   const attrs = { kind: embed.kind, source: embed.source, snapshot: embed.snapshot, pinned };
   if (inline)
-    return type.createChecked({ ...attrs, label: embed.label, text: embeddedText(content) });
+    return type.createChecked({ ...attrs, label: embed.label, text: getEmbeddedText(content) });
   return type.createChecked({ ...attrs, label: embed.label }, content);
 }
 
@@ -105,7 +105,7 @@ export function insertEmbed(
   return (state, dispatch) => {
     if (options.inline)
       return insertInline(state, createEmbedNode(state, embed, options), dispatch);
-    const range = newBlockRange(state);
+    const range = findNewBlockRange(state);
     const node = range ? createEmbedNode(state, embed, options) : null;
     if (!range || !node) return false;
     if (dispatch) {
@@ -195,7 +195,7 @@ function embedBetween(doc: ProseMirrorNode, { from, to }: Range): boolean {
  * unless the step marks the range: a mark set or taken off from the text before an embed to the
  * text after it, as one taken off a selection of them all is, changes the embed's text too.
  */
-export function touchesEmbed(tr: Transaction): boolean {
+export function isEmbedChange(tr: Transaction): boolean {
   return tr.steps.some((step, index) => {
     const doc = tr.docs[index];
     if (!doc || isPresentationStep(step, doc)) return false;
@@ -285,6 +285,6 @@ export function createEmbeds(): Plugin {
     filterTransaction: (tr) =>
       !isWritersChange(tr) ||
       Boolean(tr.getMeta(embedsKey) || tr.getMeta('history$')) ||
-      !touchesEmbed(tr),
+      !isEmbedChange(tr),
   });
 }

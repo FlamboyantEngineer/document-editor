@@ -14,7 +14,7 @@ import {
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { requireDefined } from '../utils/value-guards.js';
-import { footnoteAreaHeight, footnoteAreaOf } from './footnote-area.js';
+import { footnoteAreaOf, measureFootnoteArea } from './footnote-area.js';
 import type { ServedFonts } from './served-fonts.js';
 import { aliasTemplateFonts } from './served-template.js';
 import { createPagesTextEngine } from './text-engine.js';
@@ -449,9 +449,9 @@ describe('the engine on page regions', () => {
     expect(measured.entries.get('a')).toBeCloseTo(second.top - first.top);
     expect(measured.last?.get('b')).toBeCloseTo(second.bottom - second.top);
     expect(measured.overhead).toBeCloseTo(room.height - (second.bottom - first.top));
-    expect(footnoteAreaHeight(measured, ['a', 'b'])).toBeCloseTo(room.height);
-    expect(footnoteAreaHeight(measured, ['b', 'a'])).toBeCloseTo(room.height);
-    expect(footnoteAreaHeight(measured, ['b'])).toBeCloseTo(
+    expect(measureFootnoteArea(measured, ['a', 'b'])).toBeCloseTo(room.height);
+    expect(measureFootnoteArea(measured, ['b', 'a'])).toBeCloseTo(room.height);
+    expect(measureFootnoteArea(measured, ['b'])).toBeCloseTo(
       measured.overhead + second.bottom - second.top,
     );
     pages.destroy();

@@ -12,9 +12,9 @@ import type {
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import {
+  createSelectionActionEdits,
+  listSelectionPassages,
   runSelectionAction,
-  selectionActionEdits,
-  selectionPassages,
 } from './selection-actions.js';
 import { acceptAllSuggestions, listSuggestions } from './suggestion-decisions.js';
 
@@ -103,7 +103,7 @@ describe('actions on the selected text', () => {
       doc,
       selection: CellSelection.create(doc, positions[0] ?? -1, positions[3] ?? -1),
     });
-    expect(selectionPassages(state).map((passage) => passage.text)).toEqual([
+    expect(listSelectionPassages(state).map((passage) => passage.text)).toEqual([
       'Cell A',
       'Cell B',
       'Cell C',
@@ -113,14 +113,14 @@ describe('actions on the selected text', () => {
 
   it('DOCE-AUTOMATION-5.1 reads the selection as passages of element text', () => {
     const view = viewOf(4, 3);
-    expect(selectionPassages(view.state)).toEqual([
+    expect(listSelectionPassages(view.state)).toEqual([
       { elementId: 'a1a1a1a1', from: 4, to: 7, text: 'two', blockType: 'paragraph' },
       { elementId: 'b2b2b2b2', from: 0, to: 3, text: 'Thr', blockType: 'paragraph' },
     ]);
     const caret = view.state.apply(
       view.state.tr.setSelection(TextSelection.atStart(view.state.doc)),
     );
-    expect(selectionPassages(caret)).toEqual([
+    expect(listSelectionPassages(caret)).toEqual([
       { elementId: 'a1a1a1a1', from: 0, to: 7, text: 'One two', blockType: 'paragraph' },
     ]);
   });
@@ -211,7 +211,7 @@ describe('actions on the selected text', () => {
   });
 
   it('DOCE-AUTOMATION-5.3 refuses changes outside the passages, a failed provider and an abort', async () => {
-    const outside = selectionActionEdits(
+    const outside = createSelectionActionEdits(
       [{ elementId: 'a1a1a1a1', from: 4, to: 7, text: 'two', blockType: 'paragraph' }],
       { replacements: [{ elementId: 'a1a1a1a1', from: 0, to: 3, text: 'Uno' }] },
     );

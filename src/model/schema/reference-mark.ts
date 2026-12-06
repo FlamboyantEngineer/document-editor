@@ -7,10 +7,10 @@ import type { Mark, MarkSpec } from 'prosemirror-model';
 import { type Fields, isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
 import {
+  getReferenceBaseline,
+  listReferenceFormatKeys,
   type ReferenceBaseline,
-  referenceBaselineOf,
   referenceFormatKeyForMark,
-  referenceFormatKeys,
 } from '../reference-format.js';
 import type { DomAttributes } from './dom-attributes.js';
 import type { ResolvedSchemaOptions } from './schema-options.js';
@@ -52,7 +52,7 @@ export function referencePrintHref(attrs: Fields, href?: CitationHref): string |
   if (refType.startsWith('internal-')) {
     return isString(attrs.targetId) && attrs.targetId ? `#${attrs.targetId}` : null;
   }
-  const baseline = referenceBaselineOf({ attrs });
+  const baseline = getReferenceBaseline({ attrs });
   return baseline && href ? href({ refType, baseline }) : null;
 }
 
@@ -69,7 +69,7 @@ export function readReferenceAttrs(dom: Element): Fields {
 
 /** The reference mark, which writes each saved reference's format key for templates to style. */
 export function createReferenceMark(options: ResolvedSchemaOptions): MarkSpec {
-  const keys: ReadonlySet<string> = new Set(referenceFormatKeys(options.referenceTypes));
+  const keys: ReadonlySet<string> = new Set(listReferenceFormatKeys(options.referenceTypes));
   return {
     // In the order stored documents list them.
     attrs: {

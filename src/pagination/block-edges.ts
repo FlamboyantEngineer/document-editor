@@ -1,7 +1,7 @@
 // The blocks whose margin meets an edge the layout engine lays out without it (DOCE-PAGINATION-2.2):
 // a page's first and last block, every block of a header or footer, a column's first and last
 // block, and inside each of them the blocks whose margin passes through to that edge, at any depth.
-// The engine counts none of those margins (`stackedHeight`, `layRegionBlock`, `layColumn`), so the
+// The engine counts none of those margins (`measureStackedHeight`, `layRegionBlock`, `layColumn`), so the
 // pages draw each such block marked with its edges (`data-edge`: `start`, `end` or both), which a
 // stylesheet zeroes whatever other rule gives the block a margin. The pages' view, the viewer and
 // print draw the same marks, from the pages' document.

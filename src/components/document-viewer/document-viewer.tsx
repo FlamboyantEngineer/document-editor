@@ -14,7 +14,7 @@ import {
 } from '../../document/print-pages.js';
 import { printElement, printHtml } from '../../document/print-tree.js';
 import type { EditorHost, LinkAdapter } from '../../host/index.js';
-import { type TemplateFile, templateProperties } from '../../model/index.js';
+import { getTemplateProperties, type TemplateFile } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isElement } from '../../utils/is-element.js';
 import { followLinkClick } from '../../utils/link-opening.js';
@@ -296,7 +296,7 @@ export function DocumentViewer(props: DocumentViewerProps) {
     [layout, drawnTemplate, options],
   );
   const style = useMemo(
-    () => customPropertiesStyle(templateProperties(drawing.template)),
+    () => customPropertiesStyle(getTemplateProperties(drawing.template)),
     [drawing],
   );
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isNumber } from '../../utils/value-guards.js';
 import type { DocumentFile, StoredNode, TemplateFile } from '../index.js';
-import { templatePageMetrics } from './template-properties.js';
+import { getTemplatePageMetrics } from './template-properties.js';
 import { composeDocumentFile, findAppendixSection } from './template-sections.js';
 
 const paragraph = (text: string): StoredNode => ({
@@ -109,7 +109,7 @@ describe('composing imported documents', () => {
 
   it('DOCE-IMPORT-3.3 fills the content width with each table in proportion, less an inset', () => {
     const template = TEMPLATE([]);
-    const { width, margins } = templatePageMetrics(template, null);
+    const { width, margins } = getTemplatePageMetrics(template, null);
     const usable = width - margins.left - margins.right;
     const file = composeDocumentFile([table(100, 300), table(1000, 1000, 1001)], {
       template,

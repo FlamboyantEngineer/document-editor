@@ -4,7 +4,7 @@
 
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
-import { captionedAt, editCaption, toggleCaption } from '../../engine/index.js';
+import { editCaption, findCaptionedAt, toggleCaption } from '../../engine/index.js';
 import { titleOf } from './dialog-parts.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -18,7 +18,7 @@ interface CaptionEntriesOptions {
 
 /** The caption entries for the captioned object at the selection; none without one. */
 export function captionEntries(view: EditorView, options: CaptionEntriesOptions): MenuEntry[] {
-  const captioned = captionedAt(view.state);
+  const captioned = findCaptionedAt(view.state);
   if (!captioned) return [];
   const { labels, openDialog } = options;
   const hidden = captioned.node.attrs.captionEnabled === false;

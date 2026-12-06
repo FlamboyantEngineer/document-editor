@@ -9,16 +9,16 @@ import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
 import { isFields, isString } from '../utils/value-guards.js';
 import { stringOrNull } from './attr-values.js';
-import { documentKeys } from './document-editing.js';
+import { createDocumentKeys } from './document-editing.js';
 import {
   acceptAllSuggestions,
   acceptSuggestion,
   decideSuggestions,
+  findSuggestionAuthor,
+  getSuggestionDecision,
   listSuggestions,
   rejectAllSuggestions,
   rejectSuggestion,
-  suggestionAuthor,
-  suggestionDecisionOf,
 } from './suggestion-decisions.js';
 import { suggestTransaction } from './suggestions.js';
 import { markSystemChange } from './transaction-kind.js';
@@ -172,7 +172,7 @@ describe('suggest mode', () => {
     const level = read({ ...paragraph('Alpha blue'), attrs: { level: 2 } });
     const enter = suggest(
       select(EditorState.create({ doc: level }), positionOf(level, ' blue')),
-      expectPresent(documentKeys(documentSchema).Enter),
+      expectPresent(createDocumentKeys(documentSchema).Enter),
     );
     expect(enter && markup(enter.doc)).toEqual(['Alpha', '¶+: blue']);
     expect(enter?.selection.$from.parent.attrs.paragraphLevel).toBe(2);
@@ -793,7 +793,7 @@ describe('suggestion parts', () => {
   it('DOCE-SUGGESTIONS-2.5 falls back to the thread’s writer for an unattributed suggestion', () => {
     const doc = runs({ text: 'one', kind: 'insertion', id: 'i1', thread: 't1' });
     const [suggestion] = listSuggestions(doc);
-    expect(suggestion && suggestionAuthor(suggestion, threadAuthor)).toBe('opener');
+    expect(suggestion && findSuggestionAuthor(suggestion, threadAuthor)).toBe('opener');
     const tr = EditorState.create({ doc }).tr;
     decideSuggestions(tr, 'accept', { threadAuthor });
     expect(textNode(tr.doc, 'one')?.marks.map((mark) => mark.attrs)).toEqual([
@@ -818,7 +818,7 @@ describe('suggestion parts', () => {
         { suggestion: expect.objectContaining({ id: inner?.id }), dependsOn: outer?.id },
       ],
     });
-    expect(tr && suggestionDecisionOf(tr)).toBe(report);
+    expect(tr && getSuggestionDecision(tr)).toBe(report);
     expect(tr && markup(tr.doc)).toEqual(['Alpha']);
   });
 

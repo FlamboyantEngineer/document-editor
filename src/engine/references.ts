@@ -20,21 +20,21 @@ import { inlineCommandSelection, inlineCommandTransaction } from './inline-comma
 import { followsLink } from './link-follow.js';
 import { isReferencePlace, repairMovedReferences } from './reference-places.js';
 import {
+  formatInternalReference,
   internalBaseline,
-  internalReferenceText,
+  listReferenceTargets,
   type ReferenceTarget,
-  referenceTargets,
 } from './reference-targets.js';
 import { renderCitations, renderPastedCitations, rewriteReference } from './reference-text.js';
-import { touchesReferences } from './reference-updates.js';
+import { isReferenceChange } from './reference-updates.js';
 import { revealElement } from './reveal.js';
 import { isRemoteTransaction } from './transaction-kind.js';
 
 export type { ReferenceAt } from '../model/citation-identifiers.js';
 export { internalTargetId } from '../model/citation-identifiers.js';
-export { referenceBaselineOf } from '../model/reference-format.js';
+export { getReferenceBaseline } from '../model/reference-format.js';
 export type { ReferenceTarget } from './reference-targets.js';
-export { internalReferenceText, referenceTargets } from './reference-targets.js';
+export { formatInternalReference, listReferenceTargets } from './reference-targets.js';
 
 /** Every reference of a document, in reading order. */
 export function listReferences(doc: ProseMirrorNode): ReferenceAt[] {
@@ -48,7 +48,7 @@ export function listReferences(doc: ProseMirrorNode): ReferenceAt[] {
 }
 
 /** The reference holding the selection, or the caret at its edge, or null. */
-export function referenceAt(state: EditorState): ReferenceAt | null {
+export function findReferenceAt(state: EditorState): ReferenceAt | null {
   const { $from, from, to } = inlineCommandSelection(state.selection);
   if (!$from.parent.isTextblock) return null;
   return (
@@ -68,7 +68,7 @@ export function canInsertReference(state: EditorState): boolean {
   const type = state.schema.marks.reference;
   const { $from, $to } = inlineCommandSelection(state.selection);
   if (!type || !$from.sameParent($to)) return false;
-  if (referenceAt(state)) return true;
+  if (findReferenceAt(state)) return true;
   return isReferencePlace($from) && $from.parent.type.allowsMarkType(type);
 }
 
@@ -130,7 +130,7 @@ function referenceAttrs(source: ReferenceSource): Attrs {
 export function insertReference(source: ReferenceSource): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.reference;
-    const current = referenceAt(state);
+    const current = findReferenceAt(state);
     if (!type || !source.text || !canInsertReference(state)) return false;
     if (dispatch) {
       const selection = inlineCommandSelection(state.selection);
@@ -153,7 +153,7 @@ export function insertReference(source: ReferenceSource): Command {
 
 /** Removes the reference holding the selection, keeping its text. */
 export const removeReference: Command = (state, dispatch) => {
-  const reference = referenceAt(state);
+  const reference = findReferenceAt(state);
   const type = state.schema.marks.reference;
   if (!reference || !type) return false;
   dispatch?.(state.tr.removeMark(reference.from, reference.to, type));
@@ -194,12 +194,12 @@ export function updateReferences(
       !isScriptOutputAt(tr.doc, each.from),
   );
   if (references.length === 0) return false;
-  const targets = new Map(referenceTargets(tr.doc, template).map((each) => [each.id, each]));
+  const targets = new Map(listReferenceTargets(tr.doc, template).map((each) => [each.id, each]));
   let changed = false;
   for (const reference of references.reverse()) {
     const target = targets.get(internalTargetId(reference.mark) ?? '');
     const current = tr.doc.textBetween(reference.from, reference.to);
-    const text = target ? internalReferenceText(target, template) : current;
+    const text = target ? formatInternalReference(target, template) : current;
     const mark = currentMark(reference, target);
     if (mark.eq(reference.mark) && text === current) continue;
     if (mark.attrs.broken && !reference.mark.attrs.broken)
@@ -244,7 +244,7 @@ export interface ReferencesOptions {
 
 /**
  * Keeps internal references up to date after each local change that may change one
- * (`touchesReferences`), out of the undo history, and follows one to its target on a click in a
+ * (`isReferenceChange`), out of the undo history, and follows one to its target on a click in a
  * read document, or a Ctrl or Cmd click in an edited one.
  */
 export function createReferences({
@@ -257,7 +257,7 @@ export function createReferences({
     key: referencesKey,
     appendTransaction(transactions, before, after) {
       const local = transactions.filter((tr) => !isRemote(tr) && !isReferenceUpdate(tr));
-      if (!local.some(touchesReferences)) return null;
+      if (!local.some(isReferenceChange)) return null;
       const tr = after.tr;
       const moved = repairMovedReferences(tr, { before, transactions: local });
       const pasted = renderPastedCitations(tr, { template: template(), transactions });

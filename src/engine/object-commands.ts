@@ -1,6 +1,6 @@
 // Inserting and changing the document's objects: code blocks and linked code, inline and display
 // math, figures, lists of contents and special characters. A new block goes in place of the empty
-// paragraph holding the caret, or after the top-level block holding it (`newBlockRange`).
+// paragraph holding the caret, or after the top-level block holding it (`findNewBlockRange`).
 
 import type { Node as ProseMirrorNode, NodeType } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
@@ -12,12 +12,12 @@ import { isBodySelection } from './body-selection.js';
 import { keepNodeSelected } from './caption-editing.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
 import { visitSelectedNodes } from './selected-nodes.js';
-import { newBlockRange } from './tables.js';
+import { findNewBlockRange } from './tables.js';
 
 // Inserts a block where a new block goes, then places the caret as `caret` asks.
 function insertBlock(node: ProseMirrorNode, caret: 'inside' | 'select' = 'inside'): Command {
   return (state, dispatch) => {
-    const range = newBlockRange(state);
+    const range = findNewBlockRange(state);
     if (!range) return false;
     if (dispatch) {
       const tr = state.tr.replaceWith(range.from, range.to, node);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/format/document-format.js';
-import { browserPrint } from './browser-print.js';
+import { createBrowserPrintExport } from './browser-print.js';
 import type { ExportRequest } from './export-adapters.js';
 
 const CONTENT: DocumentFile = { formatVersion: 1, sections: [] };
@@ -65,7 +65,7 @@ async function printWithoutEnd() {
   const framed = new Promise<HTMLIFrameElement>((resolve) => {
     watching.stop = watchFrames(resolve, vi.fn());
   });
-  const run = browserPrint().run(request());
+  const run = createBrowserPrintExport().run(request());
   const frame = await framed;
   frame.dispatchEvent(new Event('load'));
   await run;
@@ -80,7 +80,9 @@ afterEach(() => {
 describe('the browser print', () => {
   it('DOCE-HOST-1.28 prints the snapshot in a hidden frame and removes the frame after', async () => {
     const frames = blockingPrints();
-    const entry = browserPrint({ snapshot: { title: 'Notes', stylesheets: ['pages.css'] } });
+    const entry = createBrowserPrintExport({
+      snapshot: { title: 'Notes', stylesheets: ['pages.css'] },
+    });
     expect([entry.id, entry.label]).toEqual(['print', 'Print']);
     expect(await entry.run(request())).toEqual({ ok: true, value: undefined });
     frames.stop();
@@ -92,7 +94,7 @@ describe('the browser print', () => {
     const added: HTMLIFrameElement[] = [];
     const print = vi.fn();
     const stop = watchFrames((frame) => added.push(frame), print);
-    await browserPrint().run(request());
+    await createBrowserPrintExport().run(request());
     stop();
     expect(print).toHaveBeenCalledTimes(1);
     const [frame] = added;
@@ -134,7 +136,7 @@ describe('the browser print', () => {
     const frames = blockingPrints();
     const controller = new AbortController();
     controller.abort();
-    const result = await browserPrint().run(request(), { signal: controller.signal });
+    const result = await createBrowserPrintExport().run(request(), { signal: controller.signal });
     frames.stop();
     expect(result.ok).toBe(false);
     expect(frames.printed).toEqual([]);

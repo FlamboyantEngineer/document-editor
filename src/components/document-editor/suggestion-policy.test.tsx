@@ -12,7 +12,7 @@ installEditorDom();
 // Ada, the reader the comment fixtures' host knows.
 const { identity } = host();
 
-describe('suggestionAuthor', () => {
+describe('findSuggestionAuthor', () => {
   it('DOCE-SUGGESTIONS-1.10 is the editor’s author, else the reader the comments know', () => {
     expect(suggestionAuthor({ author: 'grace', host: { identity } })).toBe('grace');
     expect(suggestionAuthor({ host: { identity } })).toBe('ada');

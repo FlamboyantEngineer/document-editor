@@ -5,7 +5,7 @@
 // not all open one there: a thread on a footnote's text is around the footnote's reference.
 
 import type { StoredNode } from '../document-format.js';
-import { keptContent, type SuggestionsMode } from '../left-out.js';
+import { keepAcceptedContent, type SuggestionsMode } from '../left-out.js';
 import { escapeXml, WORD_NAMESPACES, XML_DECLARATION } from './word-xml.js';
 
 /** One comment of a thread, as the host's comment store keeps it. */
@@ -68,7 +68,7 @@ function visit(
   suggestions: SuggestionsMode,
   found: (node: StoredNode) => void,
 ) {
-  for (const node of keptContent(content, suggestions)) {
+  for (const node of keepAcceptedContent(content, suggestions)) {
     found(node);
     if (node.type !== 'footnote') visit(node.content, suggestions, found);
   }
@@ -78,7 +78,7 @@ function visit(
 function noteThreads(note: StoredNode, suggestions: SuggestionsMode): string[] {
   const threads: string[] = [];
   const collect = (content: readonly StoredNode[] | undefined) => {
-    for (const node of keptContent(content, suggestions)) {
+    for (const node of keepAcceptedContent(content, suggestions)) {
       threads.push(...markedThreads(node));
       collect(node.content);
     }

@@ -5,13 +5,13 @@
 // writer's pending suggestion (DOCE-SUGGESTIONS-1.15), which the room would refuse.
 
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { automationActor } from './automation.js';
+import { getAutomationActor } from './automation.js';
 import { suggestedInPlace } from './delete-in-place.js';
 import { keepOthersSuggestions } from './others-suggestion-edits.js';
 import { isReviewOnlyChange } from './review-changes.js';
 import { keepStruckBlocks, markSuggestionRefused } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
-import { typedAsWritten } from './typed-as-written.js';
+import { createTypedAsWritten } from './typed-as-written.js';
 
 /** How a writer's changes are made. */
 interface WriterChangeOptions {
@@ -31,7 +31,7 @@ export function writerChange(
 ): Transaction {
   // An automation change is direct or a suggestion as its caller chose, and a review-only change,
   // such as anchoring a comment, is never a suggestion.
-  const writers = !automationActor(tr) && !isReviewOnlyChange(tr);
+  const writers = !getAutomationActor(tr) && !isReviewOnlyChange(tr);
   if (!writers) return tr;
   if (suggesting) {
     const suggest = (change: Transaction) => suggestTransaction(change, state, { author });
@@ -39,7 +39,7 @@ export function writerChange(
     const made = suggestedInPlace(tr, state);
     // A typing shortcut a suggestion cannot record suggests the text as it was typed instead.
     const typed = () => {
-      const written = typedAsWritten(made, state);
+      const written = createTypedAsWritten(made, state);
       return written && suggest(written);
     };
     // A change a suggestion cannot record is not made: the editor tells the writer why instead.

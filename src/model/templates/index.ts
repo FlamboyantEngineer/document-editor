@@ -5,10 +5,10 @@ export { setPageRegions } from './page-regions.js';
 export type { TemplateContentOptions, TemplateImageRef } from './template-content.js';
 export {
   CONTENTS_TOKENS,
+  expandContentsTokens,
+  listTemplateImageErrors,
+  listTemplateImageRefs,
   readTemplateContent,
-  storedContentsTokens,
-  templateImageErrors,
-  templateImageRefs,
 } from './template-content.js';
 export { lengthToCssPx, PAGE_SIZE_DIMENSIONS, resolveFontStack } from './template-css-values.js';
 export type {
@@ -25,9 +25,9 @@ export type {
   TemplatePreviewText,
 } from './template-preview.js';
 export {
-  templatePartSections,
-  templatePreviewDocument,
-  templatePreviewPrevious,
+  createPreviousTemplatePreview,
+  createTemplatePreview,
+  listTemplatePartSections,
 } from './template-preview.js';
 export type {
   ContentsListProperties,
@@ -37,23 +37,23 @@ export type {
   TemplatePropertiesOptions,
 } from './template-properties.js';
 export {
-  contentsListProperties,
-  customStyleProperties,
-  templatePageMetrics,
-  templateProperties,
+  getContentsListProperties,
+  getCustomStyleProperties,
+  getTemplatePageMetrics,
+  getTemplateProperties,
 } from './template-properties.js';
 export type { ResolvedFootnoteSettings } from './template-scopes.js';
 export {
   buildCaptionCssVarEntries,
   buildFootnoteCssVarEntries,
+  hasNumberingRestart,
   resolveFootnoteSettings,
   resolveRegionSpacing,
-  sectionRestartsNumbering,
 } from './template-scopes.js';
-export { findTemplateSection, requiredTemplateSections } from './template-sections.js';
+export { findTemplateSection, listRequiredTemplateSections } from './template-sections.js';
 export type { ResolvedContentsLevel, ResolvedContentsList } from './template-settings.js';
 export {
-  extensionRecord,
-  missingTemplateSettings,
+  getExtensionRecord,
+  listMissingTemplateSettings,
   resolveContentsList,
 } from './template-settings.js';

@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
-import { documentRegions, type RegionKind } from '../model/index.js';
+import { listDocumentRegions, type RegionKind } from '../model/index.js';
 import { finishBodyReplacement } from './body-atom-caret.js';
 import { recordBodyReplacement, replaceBodyRange } from './body-replacement.js';
 import { isSectionTextSelection } from './section-text-selection.js';
@@ -97,7 +97,7 @@ function replaceBodies(ranges: readonly SelectionRange[], tr: Transaction, slice
 
 /** Selects the complete body of each page, or returns null for a document without page bodies. */
 export function createBodySelection(doc: Node): BodySelection | null {
-  const ranges = documentRegions(doc, BODY).map(
+  const ranges = listDocumentRegions(doc, BODY).map(
     ({ node, pos }) =>
       new SelectionRange(doc.resolve(pos + 1), doc.resolve(pos + node.nodeSize - 1)),
   );

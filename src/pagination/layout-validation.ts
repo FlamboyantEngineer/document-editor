@@ -9,8 +9,8 @@ import { isElement, isHTMLElement } from '../utils/is-element.js';
 import { scrollerOf } from '../utils/scroll-frame.js';
 import { keepCaretInPlace } from './caret.js';
 import { forcedLinesKey } from './forced-lines.js';
-import { isPaginationTransaction, pageMetrics } from './layout-marks.js';
-import { pageElements } from './page-geometry.js';
+import { getPageMetrics, isPaginationTransaction } from './layout-marks.js';
+import { listPageElements } from './page-geometry.js';
 
 /** A page drawn taller than it is. */
 export interface PageOverflow {
@@ -66,7 +66,7 @@ export function findPageOverflow(
 ): PageOverflow[] {
   const ratio = scale > 0 ? scale : 1;
   const found: PageOverflow[] = [];
-  pageElements(view).forEach((page, index) => {
+  listPageElements(view).forEach((page, index) => {
     if (!page || (pages && !pages(index))) return;
     const { by, blocks } = reach(page);
     if (blocks > 1 && by / ratio > 1) found.push({ index, by: by / ratio });
@@ -99,7 +99,7 @@ function nearFrame(view: EditorView, caret: number): PageFilter {
       ? { top: 0, bottom: window?.innerHeight ?? 0 }
       : scroller.getBoundingClientRect();
   const margin = (frame.bottom - frame.top) / 2;
-  const pages = pageElements(view);
+  const pages = listPageElements(view);
   return (index) => {
     if (index === caret) return true;
     const box = pages[index]?.getBoundingClientRect();
@@ -145,7 +145,7 @@ export function checkDrawnPages(
   const key = new PluginKey<number>('drawn-pages');
   const check = (view: EditorView) => {
     const caret = caretBefore(view.state.doc);
-    if (pageMetrics(view.state)) draws().drawn(view, caret);
+    if (getPageMetrics(view.state)) draws().drawn(view, caret);
   };
   return new Plugin({
     key,

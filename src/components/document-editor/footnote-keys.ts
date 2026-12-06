@@ -3,7 +3,7 @@
 
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { matchesShortcut, type ShortcutId, shortcutsOf } from '../../engine/index.js';
+import { getShortcuts, isShortcutPress, type ShortcutId } from '../../engine/index.js';
 import type { FeedbackAdapter } from '../../host/index.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 
@@ -37,8 +37,8 @@ export function refuseInFootnote(
   { labels, feedback }: { labels: DocumentEditorLabels; feedback: FeedbackAdapter | undefined },
 ): boolean {
   if (!inFootnote(view.state)) return false;
-  const table = shortcutsOf(view.state);
-  if (!BLOCK_INSERTS.some((id) => matchesShortcut(table, id, event))) return false;
+  const table = getShortcuts(view.state);
+  if (!BLOCK_INSERTS.some((id) => isShortcutPress(table, id, event))) return false;
   event.preventDefault();
   feedback?.notify({ tone: 'warning', text: labels.reasonFootnote });
   return true;

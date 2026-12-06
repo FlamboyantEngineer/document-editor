@@ -6,10 +6,10 @@
 import { PageBreakGlyph, RedoGlyph, UndoGlyph } from '@flamboyantengineer/ui-components/core';
 import type { Schema } from 'prosemirror-model';
 import {
+  formatShortcutLabel,
+  getPlatformShortcuts,
   insertPageBreak,
-  platformShortcuts,
   redoCommand,
-  shortcutLabel,
   type ShortcutTable,
   undoCommand,
 } from '../../engine/index.js';
@@ -54,11 +54,21 @@ const editingOnly = (item: ToolbarItem): ToolbarItem => ({
 // Undo and redo.
 const historyItems = (labels: DocumentEditorLabels, shortcuts: ShortcutTable): ToolbarItem[] => [
   commandItem(
-    { id: 'undo', label: labels.undo, icon: UndoGlyph, shortcut: shortcutLabel(shortcuts, 'undo') },
+    {
+      id: 'undo',
+      label: labels.undo,
+      icon: UndoGlyph,
+      shortcut: formatShortcutLabel(shortcuts, 'undo'),
+    },
     undoCommand,
   ),
   commandItem(
-    { id: 'redo', label: labels.redo, icon: RedoGlyph, shortcut: shortcutLabel(shortcuts, 'redo') },
+    {
+      id: 'redo',
+      label: labels.redo,
+      icon: RedoGlyph,
+      shortcut: formatShortcutLabel(shortcuts, 'redo'),
+    },
     redoCommand,
   ),
 ];
@@ -92,7 +102,7 @@ function itemsByGroup(
   labels: DocumentEditorLabels,
   options: BuiltInGroupsOptions,
 ): Record<keyof typeof TOOLBAR_GROUPS, ToolbarItem[]> {
-  const { templateStyle, shortcuts = platformShortcuts(), shell = {}, optional = [] } = options;
+  const { templateStyle, shortcuts = getPlatformShortcuts(), shell = {}, optional = [] } = options;
   const features = options.features ?? {
     linkedCode: false,
     symbols: DEFAULT_SYMBOLS,
@@ -106,7 +116,7 @@ function itemsByGroup(
       documentMenuItem(labels, options.documentMenu ?? {}),
       ...saveItem(labels, {
         save: options.documentMenu?.save,
-        shortcut: shortcutLabel(shortcuts, 'save'),
+        shortcut: formatShortcutLabel(shortcuts, 'save'),
       }),
     ],
     history: historyItems(labels, shortcuts),
@@ -134,7 +144,7 @@ function itemsByGroup(
           id: 'page-break',
           label: labels.pageBreak,
           icon: PageBreakGlyph,
-          shortcut: shortcutLabel(shortcuts, 'page-break'),
+          shortcut: formatShortcutLabel(shortcuts, 'page-break'),
         },
         insertPageBreak,
       ),

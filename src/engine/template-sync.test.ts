@@ -11,13 +11,13 @@ import {
 } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { createDocumentEditing } from './document-editing.js';
-import { anyLock, createEditLock } from './edit-lock.js';
+import { combineLocks, createEditLock } from './edit-lock.js';
 import { listSuggestions } from './suggestion-decisions.js';
 import { suggestTransaction } from './suggestions.js';
 import {
-  lockedTemplateSections,
+  createTemplateSectionLock,
+  listTemplateSectionDrift,
   syncTemplateSections,
-  templateSectionDrift,
 } from './template-sync.js';
 import { isSystemChange } from './transaction-kind.js';
 
@@ -74,7 +74,9 @@ describe('template sections', () => {
       ],
     };
     const noteEdit = read({ name: 'notes', content: [note('Changed body only')] });
-    expect(templateSectionDrift(noteEdit, template)).toEqual([{ kind: 'stale', name: 'notes' }]);
+    expect(listTemplateSectionDrift(noteEdit, template)).toEqual([
+      { kind: 'stale', name: 'notes' },
+    ]);
     const body = { name: 'body', content: [note('Existing note')] };
     for (const doc of [read(body), read(body, { name: 'notes', content: [note('Stale note')] })]) {
       const state = run(EditorState.create({ doc }), syncTemplateSections(template));
@@ -86,7 +88,7 @@ describe('template sections', () => {
         'Fixed note',
       ]);
       expect(notes[0]?.attrs?.id).not.toBe(notes[1]?.attrs?.id);
-      expect(templateSectionDrift(state.doc, template)).toEqual([]);
+      expect(listTemplateSectionDrift(state.doc, template)).toEqual([]);
     }
   });
 
@@ -96,7 +98,7 @@ describe('template sections', () => {
       { name: null, content: [paragraph('Body')] },
       { name: 'annex', content: [paragraph('Old annex')] },
     );
-    expect(templateSectionDrift(doc, TEMPLATE)).toEqual([
+    expect(listTemplateSectionDrift(doc, TEMPLATE)).toEqual([
       { kind: 'missing', name: 'signatures' },
       { kind: 'stale', name: 'cover' },
       { kind: 'unexpected', name: 'annex' },
@@ -105,7 +107,7 @@ describe('template sections', () => {
       { name: 'cover', content: [paragraph('Cover text')] },
       { name: 'signatures', content: [paragraph('Signed')] },
     );
-    expect(templateSectionDrift(kept, TEMPLATE)).toEqual([]);
+    expect(listTemplateSectionDrift(kept, TEMPLATE)).toEqual([]);
   });
 
   it('DOCE-SECTIONS-4.2 brings the sections back in line with the template', () => {
@@ -159,7 +161,7 @@ describe('template sections', () => {
       { name: 'appendix', content: [paragraph('More')] },
       { name: 'cover', content: [paragraph('Cover text')] },
     );
-    expect(templateSectionDrift(doc, TEMPLATE)).toEqual([
+    expect(listTemplateSectionDrift(doc, TEMPLATE)).toEqual([
       { kind: 'misplaced', name: 'appendix' },
       { kind: 'misplaced', name: 'cover' },
     ]);
@@ -170,7 +172,7 @@ describe('template sections', () => {
       'signatures:Signed',
       '-:Body',
     ]);
-    expect(templateSectionDrift(state.doc, TEMPLATE)).toEqual([]);
+    expect(listTemplateSectionDrift(state.doc, TEMPLATE)).toEqual([]);
   });
 
   it('DOCE-SECTIONS-4.2 DOCE-EDITING-3.2 brings a locked section back in line as a system change outside the history', () => {
@@ -215,8 +217,8 @@ describe('template sections', () => {
       { name: 'cover', content: [paragraph('Cover text')] },
       { name: null, content: [paragraph('Body')] },
     );
-    const isLocked = anyLock(
-      lockedTemplateSections(() => TEMPLATE),
+    const isLocked = combineLocks(
+      createTemplateSectionLock(() => TEMPLATE),
       () => false,
     );
     const state = EditorState.create({ doc, plugins: [createEditLock({ isLocked })] });
@@ -237,7 +239,7 @@ describe('template sections', () => {
       { name: 'appendix', editable: false, content: [paragraph('Extra')] },
       { name: 'annex', editable: false, content: [paragraph('Old annex')] },
     );
-    const isLocked = lockedTemplateSections(() => TEMPLATE);
+    const isLocked = createTemplateSectionLock(() => TEMPLATE);
     const at = (value: string) => {
       let found = -1;
       doc.descendants((node, pos) => {
@@ -279,12 +281,12 @@ describe('template sections', () => {
         },
       ],
     });
-    expect(templateSectionDrift(ran, template)).toEqual([]);
+    expect(listTemplateSectionDrift(ran, template)).toEqual([]);
     const changed = read({
       name: 'cover',
       content: [paragraph('Cover text'), script('return other();', paragraph('Row one'))],
     });
-    expect(templateSectionDrift(changed, template)).toEqual([{ kind: 'stale', name: 'cover' }]);
+    expect(listTemplateSectionDrift(changed, template)).toEqual([{ kind: 'stale', name: 'cover' }]);
     const restyled = read({
       name: 'cover',
       content: [
@@ -292,7 +294,9 @@ describe('template sections', () => {
         script('return rows();'),
       ],
     });
-    expect(templateSectionDrift(restyled, template)).toEqual([{ kind: 'stale', name: 'cover' }]);
+    expect(listTemplateSectionDrift(restyled, template)).toEqual([
+      { kind: 'stale', name: 'cover' },
+    ]);
   });
 
   it('DOCE-SECTIONS-4.2 keeps the output and run record of each script the template still has', () => {
@@ -322,7 +326,7 @@ describe('template sections', () => {
       ran,
       { type: 'script', attrs: { source: 'return totals();' } },
     ]);
-    expect(templateSectionDrift(state.doc, template)).toEqual([]);
+    expect(listTemplateSectionDrift(state.doc, template)).toEqual([]);
   });
 
   it('DOCE-SECTIONS-4.2 gives the content it brings back element ids', () => {

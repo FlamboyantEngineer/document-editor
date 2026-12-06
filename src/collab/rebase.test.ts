@@ -10,7 +10,7 @@ import {
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
-import { suggestionRefusalOf } from '../engine/suggestion-refusal.js';
+import { getSuggestionRefusal } from '../engine/suggestion-refusal.js';
 import { rebaseSteps } from './rebase.js';
 
 const SENTENCE = 'one two three four five six';
@@ -276,7 +276,7 @@ describe('local changes made while another writer’s change waits', () => {
     expect(firstParagraph(doc).textBetween(0, firstParagraph(doc).content.size)).toBe(
       'one NEW five six',
     );
-    expect(suggestionRefusalOf(held)).toBeNull();
+    expect(getSuggestionRefusal(held)).toBeNull();
   });
 
   it('DOCE-COLLAB-4.13 deletes the writer’s own typing with the words after it another writer deleted meanwhile', () => {
@@ -321,7 +321,7 @@ describe('local changes made while another writer’s change waits', () => {
       },
     );
     expect(doc.textBetween(0, doc.content.size)).toBe(SENTENCE);
-    expect(suggestionRefusalOf(held)?.reason).toBe('merge');
+    expect(getSuggestionRefusal(held)?.reason).toBe('merge');
   });
 
   it('DOCE-COLLAB-4.13 keeps text another writer typed in nested list items a deletion from a heading takes meanwhile', () => {
@@ -339,7 +339,7 @@ describe('local changes made while another writer’s change waits', () => {
       nested,
     );
     expect(doc.firstChild?.firstChild?.child(1).firstChild?.textContent).toBe('TNEW MORE rth');
-    expect(suggestionRefusalOf(held)).toBeNull();
+    expect(getSuggestionRefusal(held)).toBeNull();
   });
   it('DOCE-COLLAB-4.13 keeps text another writer typed in a list item joined to the one before it, which a deletion from a heading takes meanwhile', () => {
     const { held, doc } = heldWhileAdaEdits(
@@ -356,7 +356,7 @@ describe('local changes made while another writer’s change waits', () => {
       nested,
     );
     expect(doc.firstChild?.firstChild?.child(1).firstChild?.textContent).toBe('TNEW rth');
-    expect(suggestionRefusalOf(held)).toBeNull();
+    expect(getSuggestionRefusal(held)).toBeNull();
   });
   it('DOCE-COLLAB-4.13 lets text another writer typed in a figure’s caption go with the figure a deletion from a heading takes whole meanwhile', () => {
     const base = figured();

@@ -18,7 +18,7 @@ import {
   Transform,
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
-import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
+import { addMarkInOrder, isSelfOverlapping } from '../model/schema/mark-order.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
 import { besideById } from './rebase-beside.js';
 import {
@@ -82,7 +82,7 @@ function outside(range: Span, spans: readonly Span[]): Span[] {
 // A step as applied to `doc`: a mark of a type that overlaps itself added in canonical order
 // (DOCE-SCHEMA-5.1), as the shared document's reader orders it, and any other step as it is.
 function inOrder(doc: Node, step: Step): Step[] {
-  if (!(step instanceof AddMarkStep) || !overlapsItself(step.mark.type)) return [step];
+  if (!(step instanceof AddMarkStep) || !isSelfOverlapping(step.mark.type)) return [step];
   return addMarkInOrder(new Transform(doc), step, step.mark).steps;
 }
 

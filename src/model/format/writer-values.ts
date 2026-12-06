@@ -26,7 +26,7 @@ const text = <V>(value: V): string => (isString(value) ? value : '');
  * A stored variable's value: the host's, else the text the document stored when its variables were
  * last refreshed (`values`, DOCE-FORMAT-1.7), a key of its own only; null when neither has one.
  */
-export function variableValue(
+export function getVariableValue(
   node: StoredNode,
   values: WriterValues = {},
   stored: DocumentValues = {},
@@ -37,19 +37,19 @@ export function variableValue(
 }
 
 /** A stored variable's text: its value, or its key in double braces when it has none. */
-export function variableText(
+export function getVariableText(
   node: StoredNode,
   values: WriterValues = {},
   stored: DocumentValues = {},
 ): string {
-  return variableValue(node, values, stored) ?? `{{${text(node.attrs?.key)}}}`;
+  return getVariableValue(node, values, stored) ?? `{{${text(node.attrs?.key)}}}`;
 }
 
 /**
  * The address of a stored figure's or image's picture: its asset's, when it names one the host
  * resolves, else its own `src`; empty for none.
  */
-export function assetAddress(node: StoredNode, values: WriterValues = {}): string {
+export function getAssetAddress(node: StoredNode, values: WriterValues = {}): string {
   const id = text(node.attrs?.assetId);
   const revision = text(node.attrs?.assetRevision) || undefined;
   const resolved = id ? values.asset?.({ id, revision }) : null;

@@ -17,24 +17,24 @@ import { ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
   type DocumentSection,
-  documentSections,
+  findRegionAt,
   findTemplateSection,
+  getRegionKind,
+  getTemplateProperties,
+  hasNumberingRestart,
   isStructureNode,
+  listDocumentSections,
+  listSectionRegions,
   readStoredContent,
-  regionAt,
   type RegionKind,
-  regionKind,
-  sectionRegions,
-  sectionRestartsNumbering,
   setPageRegions,
   type TemplateFile,
-  templateProperties,
   type TemplateSection,
 } from '../model/index.js';
 import type { DomAttributes } from '../model/schema/dom-attributes.js';
-import { viewOnlyWidget } from '../utils/view-only-decorations.js';
+import { createViewOnlyWidget } from '../utils/view-only-decorations.js';
 import { citedEntries } from './footnote-model.js';
-import { editsRegions, regionEdits } from './region-editing.js';
+import { editsRegions, getRegionEdits } from './region-editing.js';
 import { startingContent } from './template-section-content.js';
 import { isInlineTextOnly, isRemoteTransaction } from './transaction-kind.js';
 
@@ -55,11 +55,11 @@ const HEADER_FOOTER: ReadonlySet<RegionKind | null> = new Set(['header', 'footer
 
 // The attributes a section's element takes from its template section.
 function sectionAttrs(template: TemplateFile, section: TemplateSection): DomAttributes {
-  const properties = Object.entries(templateProperties(template, { section }));
+  const properties = Object.entries(getTemplateProperties(template, { section }));
   const attrs: DomAttributes = {
     style: properties.map(([name, value]) => `${name}: ${value}`).join('; '),
   };
-  if (sectionRestartsNumbering(section)) attrs['data-numbering'] = 'restart';
+  if (hasNumberingRestart(section)) attrs['data-numbering'] = 'restart';
   if (section.editable === false) attrs.contenteditable = 'false';
   return attrs;
 }
@@ -67,7 +67,7 @@ function sectionAttrs(template: TemplateFile, section: TemplateSection): DomAttr
 function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
   const known = new Map<string, Record<string, string>>();
   const decorations: Decoration[] = [];
-  for (const each of documentSections(doc)) {
+  for (const each of listDocumentSections(doc)) {
     const { node, pos, name } = each;
     const section = findTemplateSection(template, name);
     if (!name || !section) continue;
@@ -83,7 +83,7 @@ function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
 // The text of a section's placeholder, drawn in its first block while the section is empty: one
 // content region holding one empty text block.
 function placeholderOf(section: DocumentSection, template: TemplateSection): Decoration | null {
-  const contents = sectionRegions(section, CONTENT);
+  const contents = listSectionRegions(section, CONTENT);
   const content = contents.length === 1 ? contents[0] : null;
   const block = content?.node.childCount === 1 ? content.node.firstChild : null;
   if (!content || !template.placeholder?.length || !block?.isTextblock || block.content.size > 0)
@@ -93,7 +93,7 @@ function placeholderOf(section: DocumentSection, template: TemplateSection): Dec
     .join(' ');
   const at = content.pos + 2;
   const { pos } = section;
-  return viewOnlyWidget(
+  return createViewOnlyWidget(
     at,
     (view) => {
       const hint = view.dom.ownerDocument.createElement('span');
@@ -109,7 +109,7 @@ function placeholderOf(section: DocumentSection, template: TemplateSection): Dec
 // A section of the template's that stored a lock when it was made, but that the template now lets
 // the writer edit, drops its lock: the template's sections follow the template as it is now.
 function followTemplateLocks(tr: Transaction, template: TemplateFile) {
-  for (const { node, pos, name } of documentSections(tr.doc)) {
+  for (const { node, pos, name } of listDocumentSections(tr.doc)) {
     const section = findTemplateSection(template, name);
     if (section && section.editable !== false && node.attrs.editable === false)
       tr.setNodeMarkup(pos, undefined, { ...node.attrs, editable: true });
@@ -128,7 +128,7 @@ function isBodyTyping(tr: Transaction): boolean {
     if (!doc || !(step instanceof ReplaceStep)) return false;
     const $from = doc.resolve(step.from);
     for (let depth = $from.depth; depth > 0; depth -= 1)
-      if (HEADER_FOOTER.has(regionKind($from.node(depth)))) return false;
+      if (HEADER_FOOTER.has(getRegionKind($from.node(depth)))) return false;
     const before = $from.parent.content.size;
     const after = before - (step.to - step.from) + step.slice.size;
     return before > 0 && after > 0;
@@ -162,7 +162,7 @@ export function createDocumentSections({
       if (!transactions.some(asked)) return null;
       const tr = setPageRegions(after.tr, template(), {
         editable: editsRegions(after),
-        edits: regionEdits(after),
+        edits: getRegionEdits(after),
       });
       followTemplateLocks(tr, template());
       return tr.docChanged ? tr.setMeta('addToHistory', false) : null;
@@ -175,18 +175,18 @@ export function createDocumentSections({
 // there.
 function contentAt(doc: ProseMirrorNode, pos: number) {
   const $pos = doc.resolve(pos);
-  const region = regionAt($pos);
+  const region = findRegionAt($pos);
   if (region?.kind !== 'content' || $pos.depth <= region.depth) return null;
   return { region, section: region.section, block: $pos.index(region.depth) };
 }
 
 // The content of a whole section: its one content region.
 const contentOf = (section: DocumentSection | undefined) =>
-  section ? (sectionRegions(section, CONTENT)[0]?.node.content ?? null) : null;
+  section ? (listSectionRegions(section, CONTENT)[0]?.node.content ?? null) : null;
 
 // The footnote entries of a whole section, from each of its footnote areas.
 export const footnotesOf = (section: DocumentSection) =>
-  sectionRegions(section, FOOTNOTES).reduce(
+  listSectionRegions(section, FOOTNOTES).reduce(
     (entries, area) => entries.append(area.node.content),
     Fragment.empty,
   );
@@ -195,7 +195,7 @@ export const footnotesOf = (section: DocumentSection) =>
 export function contentStart(section: ProseMirrorNode, pos: number): number {
   let start = pos + 1;
   section.descendants((node, offset) => {
-    if (regionKind(node) === 'content') start = pos + offset + 2;
+    if (getRegionKind(node) === 'content') start = pos + offset + 2;
     return start === pos + 1 && isStructureNode(node);
   });
   return start;
@@ -218,7 +218,7 @@ export function sectionOf(like: ProseMirrorNode, parts: SectionParts): ProseMirr
   const { attrs, content } = parts;
   const cited = citedEntries(parts.footnotes ?? Fragment.empty, content);
   const regionOf = (region: ProseMirrorNode) => {
-    const kind = regionKind(region);
+    const kind = getRegionKind(region);
     if (kind === 'content') return region.type.create(region.attrs, content);
     if (kind === 'footnotes') return region.type.create(region.attrs, cited);
     return region.type.createAndFill() ?? region.type.create();
@@ -229,7 +229,7 @@ export function sectionOf(like: ProseMirrorNode, parts: SectionParts): ProseMirr
     return regions;
   };
   const first = like.firstChild;
-  const paged = first !== null && isStructureNode(first) && regionKind(first) === null;
+  const paged = first !== null && isStructureNode(first) && getRegionKind(first) === null;
   if (!first) return like.type.create(attrs);
   return like.type.create(attrs, paged ? first.type.create(first.attrs, fill(first)) : fill(like));
 }
@@ -284,7 +284,7 @@ export function joinDocumentSectionBackward(template: TemplateFile): Command {
     const at = contentAt(tr.doc, state.selection.from)?.section;
     if (!at || at.index === 0) return false;
     if (findTemplateSection(template, at.name)?.required === true) return false;
-    const sections = documentSections(tr.doc);
+    const sections = listDocumentSections(tr.doc);
     const previous = sections[at.index - 1];
     const earlier = contentOf(previous);
     const later = contentOf(sections[at.index]);

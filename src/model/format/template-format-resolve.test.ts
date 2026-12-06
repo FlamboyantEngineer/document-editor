@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_TEMPLATE,
-  extensionRecord,
+  getExtensionRecord,
   hasTemplateParentCycle,
+  listMissingTemplateSettings,
   mergeTemplateFiles,
-  missingTemplateSettings,
   resolveSectionRegion,
   resolveTemplateFile,
   resolveTemplateFileAsync,
@@ -86,7 +86,7 @@ describe('template inheritance', () => {
         },
       },
     });
-    expect(extensionRecord(mergeTemplateFiles(parent, child), 'fields')).toEqual({
+    expect(getExtensionRecord(mergeTemplateFiles(parent, child), 'fields')).toEqual({
       header: { label: 'New', inherit: true },
       levels: ['Only'],
       constructor: 'Kept',
@@ -237,12 +237,14 @@ describe('template extensions and missing settings', () => {
     const child = template('child', {
       extensions: { fields: { owner: null, stage: false, review: { label: 'Review' } } },
     });
-    expect(extensionRecord(mergeTemplateFiles(parent, child), 'fields')).toEqual({
+    expect(getExtensionRecord(mergeTemplateFiles(parent, child), 'fields')).toEqual({
       owner: { label: 'Owner' },
       review: { label: 'Review' },
     });
-    expect(extensionRecord(child, 'unknown')).toEqual({});
-    expect(extensionRecord(template('t', { extensions: { fields: [1] } }), 'fields')).toEqual({});
+    expect(getExtensionRecord(child, 'unknown')).toEqual({});
+    expect(getExtensionRecord(template('t', { extensions: { fields: [1] } }), 'fields')).toEqual(
+      {},
+    );
   });
 
   it('DOCE-TEMPLATES-10.7 lists the settings a template leaves unset that the base sets', () => {
@@ -251,16 +253,18 @@ describe('template extensions and missing settings', () => {
       loadTemplate: (id) => store.get(id),
       baseTemplateId: BASE_TEMPLATE.id,
     });
-    expect(missingTemplateSettings(resolved)).toEqual([]);
+    expect(listMissingTemplateSettings(resolved)).toEqual([]);
     const root = template('root', {
       page: { size: 'A4', orientation: 'portrait' },
       styles: { heading1: { size: '20pt' } },
     });
-    const missing = missingTemplateSettings(root);
+    const missing = listMissingTemplateSettings(root);
     expect(missing).toContain('page.margins');
     expect(missing).toContain('styles.heading1.font');
     expect(missing).not.toContain('styles.heading1.size');
     expect(missing).not.toContain('page.size');
-    expect(missingTemplateSettings(root, template('host', { page: { size: 'A5' } }))).toEqual([]);
+    expect(listMissingTemplateSettings(root, template('host', { page: { size: 'A5' } }))).toEqual(
+      [],
+    );
   });
 });

@@ -9,12 +9,12 @@ import {
   type ContainerMeasurement,
   createLayoutRules,
   FRAGMENT_RULES,
+  hasSameStructure,
   joinDocumentPages,
   type LayoutBlock,
   layoutPages,
   projectDocument,
   repaginate,
-  sameStructure,
   type TextMeasurement,
 } from '../model/index.js';
 import { splitTableFigureWith } from '../model/pagination/table-split.js';
@@ -648,7 +648,7 @@ describe('projection map', { timeout: 30_000 }, () => {
     const whole = create('doc', null, [create('page_section', null, [page])]);
     const projected = projectDocument(whole, [[[first.head.node], [tail.node]]]);
     const map = createProjectionMap(projected);
-    expect(sameStructure(map.canonical, whole)).toBe(true);
+    expect(hasSameStructure(map.canonical, whole)).toBe(true);
     expectExact(map, projected, map.canonical);
 
     const at = positionOf(map.canonical, 'H1');
@@ -712,7 +712,7 @@ describe('projection map', { timeout: 30_000 }, () => {
         const projection = project(rng, generated);
         const map = createProjectionMap(projection);
         const whole = map.canonical;
-        expect(sameStructure(whole, generated.whole), `seed ${String(seed)}`).toBe(true);
+        expect(hasSameStructure(whole, generated.whole), `seed ${String(seed)}`).toBe(true);
         expectExact(map, projection, whole);
       }
     },
@@ -739,7 +739,7 @@ describe('projection map', { timeout: 30_000 }, () => {
           edits += 1;
           const joined = joinDocumentPages(pair.projection).doc;
           expect(
-            sameStructure(joined, pair.canonical),
+            hasSameStructure(joined, pair.canonical),
             `seed ${String(seed)} edit ${String(step)}`,
           ).toBe(true);
         }

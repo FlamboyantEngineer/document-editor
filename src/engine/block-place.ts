@@ -5,7 +5,7 @@
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { isStructureNode, regionAt, regionKind } from '../model/index.js';
+import { findRegionAt, getRegionKind, isStructureNode } from '../model/index.js';
 import { isSectionNode } from '../model/schema/document-structure.js';
 
 // Whether a node holds pages or regions rather than blocks.
@@ -15,11 +15,11 @@ const holdsStructure = (node: ProseMirrorNode) =>
 /** Whether a node holds the body's top-level blocks: a page's content, or an unpaged section. */
 export const isBodyParent = (parent: ProseMirrorNode | null): boolean =>
   parent !== null &&
-  (regionKind(parent) === 'content' || (isSectionNode(parent) && !holdsStructure(parent)));
+  (getRegionKind(parent) === 'content' || (isSectionNode(parent) && !holdsStructure(parent)));
 
 /** Whether a position is in a page header, footer or footnote area. */
 export function isInPageRegion($pos: ResolvedPos): boolean {
-  const kind = regionAt($pos)?.kind;
+  const kind = findRegionAt($pos)?.kind;
   return kind !== undefined && kind !== 'content';
 }
 
@@ -48,7 +48,7 @@ export function topLevelBlockEnd($pos: ResolvedPos): number | null {
  * top-level block of the body holding it; null outside a page's content, such as in a page
  * header, footer or footnote area.
  */
-export function newBlockRange(state: EditorState): { from: number; to: number } | null {
+export function findNewBlockRange(state: EditorState): { from: number; to: number } | null {
   const { $from } = state.selection;
   if (isInPageRegion($from)) return null;
   const parent = $from.parent;
@@ -60,7 +60,7 @@ export function newBlockRange(state: EditorState): { from: number; to: number } 
 }
 
 /** Whether a block can be added where the selection is, as the block commands add one. */
-export const canInsertBlock = (state: EditorState): boolean => newBlockRange(state) !== null;
+export const canInsertBlock = (state: EditorState): boolean => findNewBlockRange(state) !== null;
 
 /**
  * Puts a block at a position in a text block: in place of the text block when it is empty, before

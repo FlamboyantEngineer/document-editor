@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findReferenceFormatError,
   formatReference,
+  getReferenceBaseline,
+  listReferenceFormatKeys,
   readReferenceBaseline,
   type ReferenceBaseline,
-  referenceBaselineOf,
-  referenceFormatError,
-  referenceFormatKeys,
 } from './index.js';
 import { normalizeStructuredRevision, referenceFormatKeyForMark } from './reference-format.js';
 
@@ -36,7 +36,7 @@ const mark = (refType: string, referenceBaseline: ReferenceBaseline | null) => (
 
 describe('reference formats', () => {
   it('DOCE-SCHEMA-4.1 lists the internal keys and each external type with its target kinds', () => {
-    const keys = referenceFormatKeys(['catalogue']);
+    const keys = listReferenceFormatKeys(['catalogue']);
     expect(keys.slice(0, 5)).toEqual([
       'internal-heading',
       'internal-figure',
@@ -51,7 +51,7 @@ describe('reference formats', () => {
   });
 
   it('DOCE-SCHEMA-4.1 refines an external reference by its target and falls back to its type', () => {
-    const keys = new Set(referenceFormatKeys());
+    const keys = new Set(listReferenceFormatKeys());
     expect(referenceFormatKeyForMark(mark('external-document', BASELINE), keys)).toBe(
       'external-document-figure',
     );
@@ -71,10 +71,10 @@ describe('reference formats', () => {
     expect(readReferenceBaseline({ ...BASELINE, version: 2 })).toBeNull();
     expect(readReferenceBaseline({ ...BASELINE, target: { id: 'x' } })).toBeNull();
     expect(readReferenceBaseline('{not json')).toBeNull();
-    expect(referenceBaselineOf({ attrs: { referenceBaseline: { ...BASELINE } } })).toEqual(
+    expect(getReferenceBaseline({ attrs: { referenceBaseline: { ...BASELINE } } })).toEqual(
       BASELINE,
     );
-    expect(referenceBaselineOf({ attrs: { referenceBaseline: 3 } })).toBeNull();
+    expect(getReferenceBaseline({ attrs: { referenceBaseline: 3 } })).toBeNull();
     expect(normalizeStructuredRevision({ majorRevision: ' C ', minorRevision: '' })).toEqual({
       majorRevision: 'C',
       minorRevision: null,
@@ -95,7 +95,7 @@ describe('reference formats', () => {
 
   it('DOCE-SCHEMA-4.3 uses the fallback for an unconfigured host reference type', () => {
     const refType = 'toString';
-    expect(referenceFormatKeys([refType])).toContain(refType);
+    expect(listReferenceFormatKeys([refType])).toContain(refType);
     expect(formatReference({ refType, baseline: BASELINE, formats: {}, wholeDocument: true })).toBe(
       BASELINE.defaultLabel,
     );
@@ -127,9 +127,9 @@ describe('reference formats', () => {
   });
 
   it('DOCE-SCHEMA-4.3 falls back to the default label when a format is missing or invalid', () => {
-    expect(referenceFormatError('{{ref.title}}')).toBeNull();
-    expect(referenceFormatError('{{ref.owner}}')).toMatch(/Use only/);
-    expect(referenceFormatError('x'.repeat(2001))).toMatch(/2,000/);
+    expect(findReferenceFormatError('{{ref.title}}')).toBeNull();
+    expect(findReferenceFormatError('{{ref.owner}}')).toMatch(/Use only/);
+    expect(findReferenceFormatError('x'.repeat(2001))).toMatch(/2,000/);
     const invalid = { 'external-document-figure': '{{ref.owner}}' };
     expect(
       formatReference({ refType: 'external-document', baseline: BASELINE, formats: invalid }),

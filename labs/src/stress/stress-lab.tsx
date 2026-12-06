@@ -7,12 +7,12 @@ import { EditorState, type Plugin, type Transaction } from 'prosemirror-state';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  createInlineCompletionItem,
   DocumentEditor,
   type DocumentEditorHandle,
   type DocumentEditorProps,
   type DocumentLayout,
   DocumentSidePanel,
-  inlineCompletionItem,
 } from '../../../src/components/index.js';
 import { withElementIds } from '../../../src/document/index.js';
 import {
@@ -56,7 +56,7 @@ const COMPLETER: CompletionAdapter = {
 };
 
 // The editor's toolbar with the completion toggle a host that completes adds.
-const TOOLBAR = { items: [inlineCompletionItem()] };
+const TOOLBAR = { items: [createInlineCompletionItem()] };
 
 /** A stress lab's document, by the size the reader picks. */
 export interface StressLabOptions {

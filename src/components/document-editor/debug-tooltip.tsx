@@ -4,7 +4,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { memo, useEffect, useState } from 'react';
-import { debugLength } from '../../pagination/index.js';
+import { formatDebugLength } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isElement, nodeOf } from '../../utils/is-element.js';
 import type { MeasuredStyle } from '../measured-style.js';
@@ -23,7 +23,8 @@ interface DebugTip {
   readonly y: number;
 }
 
-const size = (width: number, height: number) => `${debugLength(width)} × ${debugLength(height)}`;
+const size = (width: number, height: number) =>
+  `${formatDebugLength(width)} × ${formatDebugLength(height)}`;
 
 // What the tooltip of a marked element tells, its lengths unscaled from the zoom.
 function measureTip(element: HTMLElement, scale: number): DebugTip | null {
@@ -43,7 +44,7 @@ function measureTip(element: HTMLElement, scale: number): DebugTip | null {
       width + margin('left') + margin('right'),
       height + margin('top') + margin('bottom'),
     ),
-    place: `${debugLength((box.left - at.left) / scale)}, ${debugLength((box.top - at.top) / scale)}`,
+    place: `${formatDebugLength((box.left - at.left) / scale)}, ${formatDebugLength((box.top - at.top) / scale)}`,
     x: box.right - frame.left,
     y: box.top - frame.top,
   };

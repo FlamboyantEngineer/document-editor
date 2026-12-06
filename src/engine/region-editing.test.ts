@@ -12,8 +12,8 @@ import {
 import { createDocumentSections, documentSectionsKey } from './document-sections.js';
 import {
   createRegionEditing,
+  getRegionEdits,
   type RegionChange,
-  regionEdits,
   regionKey,
 } from './region-editing.js';
 
@@ -74,7 +74,7 @@ describe('editing regions in place', () => {
     // Once the template holds the edit, the template stands again.
     template = { ...template, header: { content: text('Old and new') } };
     view.dispatch(view.state.tr.setMeta(documentSectionsKey, true));
-    expect(regionEdits(view.state).has(regionKey(null, 'header'))).toBe(false);
+    expect(getRegionEdits(view.state).has(regionKey(null, 'header'))).toBe(false);
     view.destroy();
   });
 
@@ -228,7 +228,7 @@ describe('editing regions in place', () => {
       return node.type.name !== 'page_footer';
     });
     expect(footers).toEqual(['Page', 'Page']);
-    expect(regionEdits(state).size).toBe(0);
+    expect(getRegionEdits(state).size).toBe(0);
     expect(changes).toEqual([]);
   });
 });

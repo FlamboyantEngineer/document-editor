@@ -6,9 +6,9 @@ import { expectInstance, expectPresent } from '../../../test/narrowing.js';
 import {
   addMarkInOrder,
   compareMarks,
+  isSelfOverlapping,
   orderDocumentMarks,
   orderMarks,
-  overlapsItself,
 } from './mark-order.js';
 
 const { marks, nodes } = documentSchema;
@@ -60,10 +60,10 @@ const copied = (count: number) => {
 
 describe('mark order', () => {
   it('DOCE-SCHEMA-5.1 tells the mark types that overlap themselves', () => {
-    expect(marks.comment_highlight && overlapsItself(marks.comment_highlight)).toBe(true);
-    expect(marks.insertion && overlapsItself(marks.insertion)).toBe(true);
-    expect(marks.deletion && overlapsItself(marks.deletion)).toBe(true);
-    expect(marks.strong && overlapsItself(marks.strong)).toBe(false);
+    expect(marks.comment_highlight && isSelfOverlapping(marks.comment_highlight)).toBe(true);
+    expect(marks.insertion && isSelfOverlapping(marks.insertion)).toBe(true);
+    expect(marks.deletion && isSelfOverlapping(marks.deletion)).toBe(true);
+    expect(marks.strong && isSelfOverlapping(marks.strong)).toBe(false);
   });
 
   it('DOCE-SCHEMA-5.1 orders marks of one type by id, then by their other attributes', () => {

@@ -98,11 +98,11 @@ export function relinkAbbreviation(entry: AbbreviationEntry): Command {
  * The other glossary entries the document cites that read the same abbreviation as the one
  * selected, ignoring case, which a duplicate may cite instead.
  */
-export function abbreviationAlternatives(state: EditorState): AbbreviationEntry[] {
+export function listAbbreviationAlternatives(state: EditorState): AbbreviationEntry[] {
   const found = abbreviationAt(state);
   if (!found) return [];
   const key = String(found.node.attrs.abbr).trim().toLowerCase();
-  return documentAbbreviations(state.doc).filter(
+  return listDocumentAbbreviations(state.doc).filter(
     (entry) =>
       entry.id !== found.node.attrs.entryId && entry.abbreviation.trim().toLowerCase() === key,
   );
@@ -166,7 +166,7 @@ export function refreshAbbreviations(
 }
 
 /** Every reading of an abbreviation in the document: its entry's id, abbreviation and expansion. */
-export function abbreviationReadings(doc: ProseMirrorNode): AbbreviationEntry[] {
+export function listAbbreviationReadings(doc: ProseMirrorNode): AbbreviationEntry[] {
   const found = new Map<string, AbbreviationEntry>();
   doc.descendants((node) => {
     if (node.type.name !== 'abbreviation_reference') return true;
@@ -182,7 +182,7 @@ export function abbreviationReadings(doc: ProseMirrorNode): AbbreviationEntry[] 
 }
 
 /** The glossary entries the document's abbreviations cite, by id, as they last read. */
-export function documentAbbreviations(doc: ProseMirrorNode): AbbreviationEntry[] {
+export function listDocumentAbbreviations(doc: ProseMirrorNode): AbbreviationEntry[] {
   const found = new Map<string, AbbreviationEntry>();
   doc.descendants((node) => {
     if (node.type.name !== 'abbreviation_reference') return true;

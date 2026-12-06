@@ -254,7 +254,7 @@ function listOf(value: AnchorsState): CommentAnchor[] {
  * `listCommentAnchors` gives them, with the placed anchors: from the index when the editor keeps
  * one, else by walking the document.
  */
-export function commentAnchors(state: EditorState): CommentAnchor[] {
+export function getCommentAnchors(state: EditorState): CommentAnchor[] {
   const value = anchorsKey.getState(state);
   return value ? listOf(value) : listCommentAnchors(state.doc);
 }
@@ -334,12 +334,12 @@ function anchorsAround(
  * The thread whose anchor holds the caret, the innermost when anchors nest, or null; at an edge,
  * an anchor holds the caret only from inside.
  */
-export function activeCommentThread(state: EditorState): string | null {
+export function getActiveCommentThread(state: EditorState): string | null {
   const { head } = state.selection;
   const value = anchorsKey.getState(state);
   const anchors = value
     ? anchorsAround(value, state.doc.resolve(head))
-    : new Map(commentAnchors(state).map((anchor) => [anchor.thread, anchor.ranges]));
+    : new Map(getCommentAnchors(state).map((anchor) => [anchor.thread, anchor.ranges]));
   let active: { thread: string; size: number } | null = null;
   for (const [thread, ranges] of anchors) {
     const range = ranges.find(({ from, to }) => from <= head && head <= to);
@@ -368,7 +368,7 @@ export function createCommentAnchors(): Plugin<AnchorsState> {
       handleTextInput: (...input) => keepCommentsTyped(input),
       decorations(state) {
         const value = anchorsKey.getState(state);
-        const thread = activeCommentThread(state);
+        const thread = getActiveCommentThread(state);
         const anchor = thread === null ? null : commentAnchorByThread(state, thread);
         const active = (anchor?.ranges ?? []).map(({ from, to }) =>
           Decoration.inline(from, to, { 'data-comment-active': 'true' }),

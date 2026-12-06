@@ -10,7 +10,7 @@ import type { EditorView } from 'prosemirror-view';
 import { hostResult } from '../host/host-result.js';
 import type { GlossaryAdapter } from '../host/index.js';
 import { ABBREVIATION_CACHE_REFRESH_META } from '../model/index.js';
-import { abbreviationReadings, refreshAbbreviations } from './abbreviations.js';
+import { listAbbreviationReadings, refreshAbbreviations } from './abbreviations.js';
 import { isLocalEdit } from './transaction-kind.js';
 
 /** How abbreviations the writer adds are refreshed. */
@@ -41,7 +41,7 @@ async function refresh(
   glossary: Pick<GlossaryAdapter, 'resolve'>,
   { ids, enabled }: { ids: string[]; enabled: () => boolean },
 ) {
-  const asRead = abbreviationReadings(view.state.doc).filter((each) => ids.includes(each.id));
+  const asRead = listAbbreviationReadings(view.state.doc).filter((each) => ids.includes(each.id));
   const result = await hostResult(() => glossary.resolve(ids));
   if (view.isDestroyed || !result.ok || !view.editable || !enabled()) return;
   refreshAbbreviations(result.value, asRead)(view.state, (tr) =>

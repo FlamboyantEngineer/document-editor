@@ -9,7 +9,7 @@ import { positionOf } from '../../test/projection-fixtures.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { documentToYjs } from '../collab/convert.js';
 import { readContent, writeContent } from '../collab/delta.js';
-import { openRoomChangeGuard } from '../collab/room-change-guard.js';
+import { createRoomChangeGuard } from '../collab/room-change-guard.js';
 import { createRoomScope } from '../collab/room-scope.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
@@ -111,7 +111,7 @@ function guardedRooms(content: DocumentFile = DOCUMENT) {
     documents: [{ id: 'doc', content }],
     rules: {
       openGuard: (shadow) =>
-        openRoomChangeGuard(shadow, { schema: documentSchema, permissions: () => EDIT }),
+        createRoomChangeGuard(shadow, { schema: documentSchema, permissions: () => EDIT }),
     },
   });
   return rooms;

@@ -4,7 +4,7 @@ import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import {
-  documentRegions,
+  listDocumentRegions,
   readDocumentFile,
   type StoredNode,
   writeDocumentFile,
@@ -69,7 +69,7 @@ function select(doc: Node, backward = false) {
 }
 
 function texts(doc: Node) {
-  return documentRegions(doc, new Set(['content'])).map((r) => r.node.textContent);
+  return listDocumentRegions(doc, new Set(['content'])).map((r) => r.node.textContent);
 }
 
 const table = (row: StoredNode[]): StoredNode => ({
@@ -207,7 +207,7 @@ describe('DOCE-EDITING-2.6 partial body selections spanning sections', () => {
       expect(reapplied.doc.toJSON()).toEqual(next.doc.toJSON());
       expect(reapplied.selection.toJSON()).toEqual(next.selection.toJSON());
       const typed = reapplied.apply(reapplied.tr.insertText('next'));
-      const [first] = documentRegions(typed.doc, new Set(['content']));
+      const [first] = listDocumentRegions(typed.doc, new Set(['content']));
       const blocks = first?.node.children ?? [];
       const index = blocks.findIndex((n) => n.type === atom.type);
       expect(index).toBeGreaterThanOrEqual(0);
@@ -225,7 +225,7 @@ describe('DOCE-EDITING-2.6 partial body selections spanning sections', () => {
     });
     const state = select(hostSchema.nodeFromJSON(example().toJSON()));
     const next = state.apply(state.tr.replaceSelectionWith(hostSchema.node('horizontal_rule')));
-    const [first] = documentRegions(next.doc, new Set(['content']));
+    const [first] = listDocumentRegions(next.doc, new Set(['content']));
     expect(first?.node.children.slice(-2).map((n) => n.type.name)).toEqual([
       'horizontal_rule',
       'paragraph',

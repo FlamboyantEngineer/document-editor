@@ -14,7 +14,7 @@ import {
 import type { EditorProps } from 'prosemirror-view';
 import { isCaptionNode } from '../model/schema/caption-content.js';
 import { elementOf } from '../utils/is-element.js';
-import { captionedAt, captionNodeAt } from './captions.js';
+import { findCaptionedAt, findCaptionNode } from './captions.js';
 
 type ClickOn = Parameters<NonNullable<EditorProps['handleClickOn']>>;
 
@@ -43,8 +43,8 @@ const selectCaptionText =
  * it, so the writer edits it in place.
  */
 export const editCaptionText: Command = (state, dispatch, view) => {
-  const found = captionedAt(state);
-  const caption = found ? captionNodeAt(state.doc, found) : null;
+  const found = findCaptionedAt(state);
+  const caption = found ? findCaptionNode(state.doc, found) : null;
   if (!found || !caption) return false;
   if (dispatch && found.node.attrs.captionEnabled === false) {
     const tr = state.tr.setNodeMarkup(found.pos, undefined, {

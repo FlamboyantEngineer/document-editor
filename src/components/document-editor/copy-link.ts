@@ -3,11 +3,11 @@
 
 import type { EditorState } from 'prosemirror-state';
 import type { EditAddress } from '../../engine/automation-address.js';
-import { selectionAddress } from '../../engine/index.js';
+import { getSelectionAddress } from '../../engine/index.js';
 
 /** The address a link to the selection's content names; null outside any element with an id. */
 export function contentLinkAddress(state: EditorState): EditAddress | null {
-  const address = selectionAddress(state);
+  const address = getSelectionAddress(state);
   if (!address || !state.selection.empty) return address;
   return { elementId: address.elementId };
 }

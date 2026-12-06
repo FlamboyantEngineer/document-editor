@@ -149,7 +149,7 @@ async hook. Compare it atomically before any history or label change and return
 omit it for explicitly unconditional creation, without concurrent-save protection.
 Room hosts capture from the same room state, never from an unrelated live request.
 
-`historicalEditorProps` supplies a read-only captured comment store for existing
+`getHistoricalEditorProps` supplies a read-only captured comment store for existing
 panels and providers. Content-only legacy adapters show no historical discussion
 and retain live resolution of their stored template pin; they do not guarantee
 immutable presentation. Restore applies content and the original stored template

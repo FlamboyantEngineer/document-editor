@@ -4,16 +4,16 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import {
+  createTemplatePreview,
   readDocumentFile,
   type TemplateFile,
   type TemplatePartChange,
-  templatePreviewDocument,
 } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
 import {
   createTemplateContentEditing,
   editsTemplateContent,
-  templatePreviewLock,
+  isTemplatePreviewLocked,
 } from './template-content-editing.js';
 
 const TEMPLATE: TemplateFile = {
@@ -40,7 +40,7 @@ function inside(doc: Node, text: string): number {
 function preview(enabled = true, template: TemplateFile = TEMPLATE) {
   const changes: TemplatePartChange[] = [];
   const doc = readDocumentFile(
-    templatePreviewDocument(template, undefined, { parts: true }),
+    createTemplatePreview(template, undefined, { parts: true }),
     documentSchema,
   ).doc;
   const state = EditorState.create({
@@ -50,7 +50,7 @@ function preview(enabled = true, template: TemplateFile = TEMPLATE) {
         enabled: () => enabled,
         onChange: (change) => changes.push(change),
       }),
-      createEditLock({ isLocked: templatePreviewLock }),
+      createEditLock({ isLocked: isTemplatePreviewLocked }),
     ],
   });
   const view = new EditorView(document.createElement('div'), { state });
@@ -125,8 +125,8 @@ describe('editing template content in place', () => {
     const { view, changes } = preview();
     const { doc } = view.state;
     const sample = inside(doc, 'Heading 1');
-    expect(templatePreviewLock(doc, sample)).toBe(true);
-    expect(templatePreviewLock(doc, inside(doc, 'Summarise.'))).toBe(false);
+    expect(isTemplatePreviewLocked(doc, sample)).toBe(true);
+    expect(isTemplatePreviewLocked(doc, inside(doc, 'Summarise.'))).toBe(false);
     view.dispatch(view.state.tr.insertText('x', sample));
     expect(view.state.doc).toBe(doc);
     // Joining the placeholder into the content section is refused.
