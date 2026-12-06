@@ -267,8 +267,8 @@ test.describe('the layout engine on the pages', () => {
 
   test('DOCE-PAGINATION-11.6 snapshots every page on the engine lines', async ({ page }) => {
     await open(page, 'long-mixed');
-    const counts = await page.evaluate(() => {
-      const html = window.regressionLab.snapshot() ?? '';
+    const counts = await page.evaluate(async () => {
+      const html = await window.regressionLab.snapshot();
       const snapshot = new DOMParser().parseFromString(html, 'text/html');
       const computed = window.regressionLab
         .textLines()

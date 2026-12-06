@@ -197,7 +197,7 @@ export {
   resolveShortcuts,
 } from './shortcuts.js';
 export type { ReadySnapshotOptions, ResolveImageAsync } from './snapshot-ready.js';
-export { documentSnapshotWhenReady } from './snapshot-ready.js';
+export { createDocumentSnapshot } from './snapshot-ready.js';
 export { distributeRows } from './table-format.js';
 export { toggleHeaderLines } from './table-headers.js';
 export { selectCellContent, selectWholeTable } from './table-pointer.js';

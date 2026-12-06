@@ -116,7 +116,6 @@ test('DOCE-EDITOR-1.9 without the API the pages stay editable HTML with the same
 test('DOCE-EDITOR-1.9 a snapshot copies the pages without their canvases', async ({ page }) => {
   await open(page, 'document=long-mixed');
   const markup = await page.evaluate(() => window.regressionLab.snapshot());
-  expect(markup).not.toBeNull();
   expect(markup).toContain('pm-page');
   expect(markup).not.toContain('<canvas');
   expect(markup).not.toContain('data-canvas-fallback');

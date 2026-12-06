@@ -17,7 +17,7 @@ import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import type { SessionConnection } from '../../session/document-session.js';
 import type { SessionStatus } from '../../session/status.js';
 import { createValueStore } from '../../session/value-store.js';
-import { CONNECTION_STATUS_LABELS } from './connection-status.js';
+import { DEFAULT_CONNECTION_STATUS_LABELS } from './connection-status.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { type EditorSession, useUndoKeptNotice } from './save-status-item.js';
@@ -155,7 +155,7 @@ describe('SaveStatusItem', () => {
       phase: 'offline',
       gate: { editable: true, locked: false },
     });
-    const words = { ...CONNECTION_STATUS_LABELS, offline: 'Hors ligne' };
+    const words = { ...DEFAULT_CONNECTION_STATUS_LABELS, offline: 'Hors ligne' };
     const { container } = render(
       <Harness session={{ ...session, connection }} labels={{ connectionStatus: words }} />,
     );

@@ -167,13 +167,13 @@ test.describe('print on the layout engine lines', () => {
     page,
   }) => {
     await open(page, 'heading-keep-with-next');
-    const read = await page.evaluate(() => {
+    const read = await page.evaluate(async () => {
       const shown = [...document.querySelectorAll('.pm-page-content > h2.de-forced-lines')]
         .map((heading) => heading.getAttribute('data-number'))
         .slice(0, 3);
       const options = {};
       const printed = [
-        window.regressionLab.snapshot(options) ?? '',
+        await window.regressionLab.snapshot(options),
         window.regressionLab.layoutPrint(options) ?? '',
       ].map((html) =>
         [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('h2[data-number]')]

@@ -114,7 +114,7 @@ export function HostPanel({
     const heading = describeBlocks(view.state.doc).find(
       (block) => block.type === 'heading' && block.text === title,
     );
-    if (heading) handle.current?.scrollToElement(heading.elementId);
+    if (heading) handle.current?.select({ elementId: heading.elementId, from: 0, to: 0 });
   };
   return (
     <fieldset className="lab-host">

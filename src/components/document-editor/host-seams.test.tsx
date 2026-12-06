@@ -124,7 +124,7 @@ describe('host seams', () => {
     }
     expect(view?.state.selection.$from.parent.textContent).toBe('Pumps start in order. now');
     expect(view?.state.selection.empty).toBe(true);
-    expect(handle.current?.scrollToElement('d4d4d4d4')).toBe(true);
+    expect(handle.current?.select({ elementId: 'd4d4d4d4', from: 0, to: 0 })).toBe(true);
     expect(view?.state.selection.$from.parent.attrs.dataId).toBe('d4d4d4d4');
   });
 });

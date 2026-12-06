@@ -250,7 +250,7 @@ Verification: `src/collab/connection.test.ts`, `e2e/presence.spec.ts`
 
 ### DOCE-COLLAB-5.3 - Connection status item
 
-`ConnectionStatus` shall show a phase in words (`CONNECTION_STATUS_LABELS`, each replaceable) as a polite status (`de-connection-status`), with the phase in `data-phase`, `data-locked` in a phase that locks every surface, and `data-editable` while the reader may change the document. A host places it among the status bar's items.
+`ConnectionStatus` shall show a phase in words (`DEFAULT_CONNECTION_STATUS_LABELS`, each replaceable) as a polite status (`de-connection-status`), with the phase in `data-phase`, `data-locked` in a phase that locks every surface, and `data-editable` while the reader may change the document. A host places it among the status bar's items.
 
 Implementation: `src/components/document-editor/connection-status.tsx`, `labs/reference/editor-chrome.css`
 Verification: `e2e/presence.spec.ts`

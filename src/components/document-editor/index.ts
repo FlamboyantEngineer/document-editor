@@ -3,10 +3,10 @@ export type { DocumentBanner } from './banners.js';
 export { EDITOR_BANNERS } from './banners.js';
 export { createInlineCompletionItem } from './completion-item.js';
 export {
-  CONNECTION_STATUS_LABELS,
   ConnectionStatus,
   type ConnectionStatusLabels,
   type ConnectionStatusProps,
+  DEFAULT_CONNECTION_STATUS_LABELS,
 } from './connection-status.js';
 export type { ContextMenuGroup } from './context-entries.js';
 export { CONTEXT_MENU_GROUPS } from './context-entries.js';
@@ -31,7 +31,11 @@ export { ZOOM_LEVELS } from './document-status-bar.js';
 export { STATUS_BAR_ITEMS } from './document-status-bar.js';
 export type { EditorContentsOptions } from './editor-contents.js';
 export type { EditorContext, ObjectDialog, ReferenceKind } from './editor-context.js';
-export type { DocumentEditorHandle, PagesLayoutRequest } from './editor-handle.js';
+export type {
+  DocumentEditorDebugHandle,
+  DocumentEditorHandle,
+  PagesLayoutRequest,
+} from './editor-handle.js';
 export type { DocumentEditorLabels } from './editor-labels.js';
 export type { DocumentOverviewOptions } from './editor-overview.js';
 export { OVERVIEW_LAYERS } from './editor-overview.js';

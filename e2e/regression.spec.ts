@@ -363,7 +363,7 @@ test.describe('cell colours', () => {
     expect(red).toBe('rgb(204, 0, 0)');
     expect(plain).not.toBe(red);
     const html = await page.evaluate(
-      (href) => window.regressionLab.snapshot({ stylesheets: [href] }) ?? '',
+      (href) => window.regressionLab.snapshot({ stylesheets: [href] }),
       new URL('build/reference.css', page.url()).href,
     );
     const printed = await page.context().newPage();
@@ -434,8 +434,8 @@ test.describe('figures taller than the page', () => {
     }
     const href = new URL('build/reference.css', page.url()).href;
     const prints = await page.evaluate(
-      (stylesheet) => [
-        window.regressionLab.snapshot({ stylesheets: [stylesheet] }) ?? '',
+      async (stylesheet) => [
+        await window.regressionLab.snapshot({ stylesheets: [stylesheet] }),
         window.regressionLab.layoutPrint({ stylesheets: [stylesheet] }) ?? '',
       ],
       href,
@@ -557,7 +557,7 @@ test.describe('list split stress', () => {
     expect(parts).toBeGreaterThan(1);
     expect(await page.evaluate(readNestedListStarts)).toEqual([1, 1]);
     const html = await page.evaluate(
-      (href) => window.regressionLab.snapshot({ stylesheets: [href] }) ?? '',
+      (href) => window.regressionLab.snapshot({ stylesheets: [href] }),
       new URL('build/reference.css', page.url()).href,
     );
     const printed = await page.context().newPage();
@@ -777,8 +777,8 @@ test.describe('table fragment stress', () => {
 
     const layouts = () => page.evaluate(() => window.stressLab.layoutStats()?.layouts ?? 0);
     const before = await layouts();
-    await page.evaluate(() => {
-      window.regressionLab.snapshot({ markup: 'final' });
+    await page.evaluate(async () => {
+      await window.regressionLab.snapshot({ markup: 'final' });
     });
     await settle(page);
     expect(await layouts()).toBeGreaterThan(before);

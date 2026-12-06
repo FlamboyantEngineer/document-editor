@@ -11,7 +11,7 @@ const hooks = createHooks('connection-status');
 export type ConnectionStatusLabels = Readonly<Record<ConnectionPhase, string>>;
 
 /** The default words for each phase. */
-export const CONNECTION_STATUS_LABELS: ConnectionStatusLabels = Object.freeze({
+export const DEFAULT_CONNECTION_STATUS_LABELS: ConnectionStatusLabels = Object.freeze({
   connecting: 'Connecting…',
   synced: 'Connected',
   offline: 'Offline',
@@ -40,7 +40,7 @@ export function ConnectionStatus({ phase, isEditable, labels, className }: Conne
       {...hooks.root({ className, data: { phase, locked, editable: isEditable ?? false } })}
       role="status"
     >
-      {labels?.[phase] ?? CONNECTION_STATUS_LABELS[phase]}
+      {labels?.[phase] ?? DEFAULT_CONNECTION_STATUS_LABELS[phase]}
     </span>
   );
 }

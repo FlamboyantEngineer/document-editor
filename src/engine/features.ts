@@ -150,7 +150,7 @@ export {
   listSelectionPassages,
   runSelectionAction,
 } from './selection-actions.js';
-export { createDocumentSnapshot, type SnapshotOptions } from './snapshot.js';
+export type { SnapshotOptions } from './snapshot.js';
 export type { DependentSuggestion, SuggestionDecisionReport } from './suggestion-decisions.js';
 export {
   acceptAllSuggestions,

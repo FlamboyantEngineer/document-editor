@@ -45,7 +45,7 @@ async function resolveImages(
  * The document as its pages show it once they are ready to print: after the pages settle and the
  * fonts load, with each image's address as `resolveImage` resolves it (`createDocumentSnapshot`).
  */
-export async function documentSnapshotWhenReady(
+export async function createDocumentSnapshot(
   view: EditorView,
   options: ReadySnapshotOptions,
 ): Promise<string> {
@@ -53,7 +53,7 @@ export async function documentSnapshotWhenReady(
 }
 
 /**
- * `documentSnapshotWhenReady`, its snapshot taken inside `around`, as with the pages laid out in
+ * `createDocumentSnapshot`, its snapshot taken inside `around`, as with the pages laid out in
  * the snapshot's markup for that moment.
  */
 export async function snapshotOnceReady(

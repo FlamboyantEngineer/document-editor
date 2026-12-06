@@ -546,9 +546,10 @@ function Lab() {
         <button
           type="button"
           onClick={() => {
-            const snapshot = handle.current?.exportSnapshot({ title: 'Sample document' }) ?? '';
-            const pages = (snapshot.match(/class="pm-page[ "]/g) ?? []).length;
-            setSnapshot(`${String(pages)} pages`);
+            void handle.current?.exportSnapshot({ title: 'Sample document' }).then((snapshot) => {
+              const pages = (snapshot?.match(/class="pm-page[ "]/g) ?? []).length;
+              setSnapshot(`${String(pages)} pages`);
+            });
           }}
         >
           Export a snapshot

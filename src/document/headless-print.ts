@@ -86,7 +86,7 @@ export type HeadlessPrintResult =
   { ok: true; pdf: Uint8Array; failedImages: readonly string[] } | { ok: false; reason: 'timeout' };
 
 /**
- * Prints a snapshot (`exportSnapshot`, `exportSnapshotAsync`) to PDF in a headless browser's page:
+ * Prints a snapshot (`exportSnapshot`) to PDF in a headless browser's page:
  * loads it, waits for its fonts and images, and prints each page on its section's sheet with its
  * colours and backgrounds, naming the images that failed to load, with bookmarks from its headings
  * and tags unless `outline` or `tagged` is false. Fails, printing nothing, when the page, fonts and

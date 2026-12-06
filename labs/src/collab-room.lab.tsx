@@ -185,14 +185,14 @@ const probe: CollabRoomProbe = {
     return state ? writeDocumentFile(state.doc) : null;
   },
   layout: (name) => HANDLES.get(name)?.current?.pagesLayout() ?? null,
-  textLines: (name) => HANDLES.get(name)?.current?.textLines() ?? [],
+  textLines: (name) => HANDLES.get(name)?.current?.debug.textLines() ?? [],
   settled: async () => {
     const handles = [...HANDLES.values()].map((each) => each.current);
     await Promise.all([...handles, FRESH.handle].map((handle) => handle?.whenSettled()));
   },
   drawAllLines: () => {
-    for (const handle of HANDLES.values()) handle.current?.drawAllLines(true);
-    FRESH.handle?.drawAllLines(true);
+    for (const handle of HANDLES.values()) handle.current?.debug.drawAllLines(true);
+    FRESH.handle?.debug.drawAllLines(true);
   },
   textRanges: (name) => {
     const view = viewOf(name);

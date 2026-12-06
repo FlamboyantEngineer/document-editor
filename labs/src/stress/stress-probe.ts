@@ -108,7 +108,7 @@ export function useStressProbe(
   useEffect(() => {
     const probe: StressProbe = {
       whenSettled: () => handle.current?.whenSettled() ?? Promise.resolve('pending'),
-      layoutStats: () => handle.current?.layoutStats() ?? null,
+      layoutStats: () => handle.current?.debug.layoutStats() ?? null,
       firstSettledAt,
       typeRemotely: (text) => {
         const view = handle.current?.view();

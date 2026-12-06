@@ -361,7 +361,7 @@ test.describe('cell alignment on the engine lines', () => {
 
     // And so does print.
     const html = await page.evaluate(
-      (href) => window.regressionLab.snapshot({ stylesheets: [href] }) ?? '',
+      (href) => window.regressionLab.snapshot({ stylesheets: [href] }),
       new URL('build/reference.css', page.url()).href,
     );
     const printed = await page.context().newPage();
