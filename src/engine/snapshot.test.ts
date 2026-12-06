@@ -6,6 +6,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { viewOnlyInline, viewOnlyWidget } from '../index.js';
 import {
   BASE_TEMPLATE,
+  type DocumentFile,
   readDocumentFile,
   setPageRegions,
   type StoredNode,
@@ -41,7 +42,7 @@ const template: TemplateFile = {
 
 // A view of one page with a header and footer, inside an editor root with the given hooks.
 function snapshotView(rootData: Record<string, string>) {
-  const stored = { formatVersion: 1, sections: [{ name: null, content: [] }] } as const;
+  const stored: DocumentFile = { formatVersion: 1, sections: [{ name: null, content: [] }] };
   const doc = setPageRegions(
     new Transform(readDocumentFile(stored, documentSchema).doc),
     template,
@@ -67,7 +68,7 @@ function sectionedView(rootData: Record<string, string> = {}) {
       { name: 'letter', label: 'Letter', page: { size: 'US Letter' } },
     ],
   };
-  const stored = {
+  const stored: DocumentFile = {
     formatVersion: 1,
     sections: [
       { name: null, content: [paragraph('Body')] },
@@ -75,7 +76,7 @@ function sectionedView(rootData: Record<string, string> = {}) {
       { name: null, content: [paragraph('More body')] },
       { name: 'letter', content: [paragraph('Letter')] },
     ],
-  } as const;
+  };
   const doc = readDocumentFile(stored, documentSchema).doc;
   const root = document.createElement('div');
   root.className = 'de-document-editor';

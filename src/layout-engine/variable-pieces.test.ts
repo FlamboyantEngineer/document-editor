@@ -4,6 +4,7 @@ import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { harfBuzzWasm, referenceFaces } from '../../test/font-files-node.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { replaceFonts } from '../pagination/font-settings.js';
 import { createFontFileMeasurer } from './font-files/measurer.js';
 import { lineMarks } from './line-marks.js';
 import { createLineCache, layoutLines } from './lines.js';
@@ -89,9 +90,9 @@ describe('line ends in a value', () => {
       wasm: harfBuzzWasm(),
       faces: referenceFaces(),
     });
-    const template = JSON.parse(
-      JSON.stringify(BASE_TEMPLATE).replaceAll('"Arial"', '"Lab Geist"'),
-    ) as typeof BASE_TEMPLATE;
+    const template = replaceFonts(BASE_TEMPLATE, (stack) =>
+      stack === 'Arial' ? 'Lab Geist' : stack,
+    );
     const context = () => createContext() as unknown as OffscreenCanvasRenderingContext2D;
     setEngine('blink');
     setMeasureContext(context);

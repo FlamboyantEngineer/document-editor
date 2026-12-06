@@ -3,7 +3,6 @@ import { documentSchema } from '../../test/document-markup.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import { readDocumentFile } from '../model/index.js';
 import { sameNumbers } from './forced-numbering.js';
-import type { PagesTextEngine } from './text-engine-types.js';
 
 // A map that counts how often it is walked whole.
 class CountedMap<K, V> extends Map<K, V> {
@@ -20,13 +19,16 @@ class CountedMap<K, V> extends Map<K, V> {
 
 const { doc } = readDocumentFile({ formatVersion: 1, sections: [{ content: [] }] }, documentSchema);
 
-const number = (label: string, continued?: boolean) =>
-  ({ label, level: 1, levelStyle: {}, continued }) as unknown as ParagraphNumber;
+const number = (label: string, continued?: boolean): ParagraphNumber => ({
+  label,
+  level: 1,
+  levelStyle: { styleConfig: null },
+  continued,
+});
 
 // Numbers drawn at positions 10, 20 and 30, as a builder kept them.
 function drawn(paragraphs: ReadonlyMap<number, ParagraphNumber>) {
   return {
-    engine: {} as PagesTextEngine,
     doc,
     headings: new Map([[5, '1']]),
     paragraphs,

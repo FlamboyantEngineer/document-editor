@@ -141,24 +141,38 @@ export function resolveSectionRegion(
   return mergeTemplateSettings(inherited, own);
 }
 
+/** A template a loader found by id, or nothing when there is none. */
+export type LoadedTemplate = TemplateFile | null | undefined;
+
+/** Loads a template by id; a stored one is read first (`isTemplateFile`). */
+export type TemplateLoader = (templateId: string) => LoadedTemplate;
+
+/** Loads the parent a template names, by id, or nothing when there is none. */
+export type TemplateParentLoader = (
+  templateId: string,
+) =>
+  | Pick<TemplateFile, 'parent'>
+  | null
+  | undefined
+  | Promise<Pick<TemplateFile, 'parent'> | null | undefined>;
+
+/** Loads a template by id, possibly later. */
+export type AsyncTemplateLoader = (templateId: string) => LoadedTemplate | Promise<LoadedTemplate>;
+
 /** How a template's chain is resolved. */
-export interface TemplateResolutionOptions {
-  /** Loads a template by id: the stored template, or nothing when there is none. */
-  loadTemplate: (templateId: string) => unknown;
+export interface TemplateResolutionOptions<Loader = TemplateLoader> {
+  /** Loads a template by id: the template, or nothing when there is none. */
+  loadTemplate: Loader;
   /** The template every template without a parent inherits, unless it is that template. */
   baseTemplateId?: string | null | undefined;
-}
-
-function isTemplate(value: unknown): value is TemplateFile {
-  return isRecord(value) && typeof value.id === 'string';
 }
 
 // The one resolution walk: it yields each template id it needs and is resumed with the loaded
 // template, so a synchronous and an asynchronous loader drive the same steps.
 function* resolutionWalk(
   template: TemplateFile,
-  options: TemplateResolutionOptions,
-): Generator<string, TemplateFile, unknown> {
+  options: Pick<TemplateResolutionOptions, 'baseTemplateId'>,
+): Generator<string, TemplateFile, LoadedTemplate> {
   const chain: TemplateFile[] = [template];
   const visited = new Set([template.id]);
   for (;;) {
@@ -168,7 +182,7 @@ function* resolutionWalk(
     if (!parentId || visited.has(parentId)) break;
     visited.add(parentId);
     const parent = yield parentId;
-    if (!isTemplate(parent)) break;
+    if (!parent) break;
     chain.push(parent);
   }
   return requireDefined(
@@ -198,7 +212,7 @@ export function resolveTemplateFile(
 /** `resolveTemplateFile` with an asynchronous loader. */
 export async function resolveTemplateFileAsync(
   template: TemplateFile,
-  options: TemplateResolutionOptions,
+  options: TemplateResolutionOptions<AsyncTemplateLoader>,
 ): Promise<TemplateFile> {
   const walk = resolutionWalk(template, options);
   let step = walk.next();
@@ -206,15 +220,18 @@ export async function resolveTemplateFileAsync(
   return step.value;
 }
 
-function* parentCycleWalk(templateId: string, parentId: string | null) {
+function* parentCycleWalk(
+  templateId: string,
+  parentId: string | null,
+): Generator<string, boolean, Pick<TemplateFile, 'parent'> | null | undefined> {
   const visited = new Set<string>();
   let cursor = parentId;
   while (cursor) {
     if (cursor === templateId) return true;
     if (visited.has(cursor)) return false;
     visited.add(cursor);
-    const parent: unknown = yield cursor;
-    cursor = isTemplate(parent) && parent.parent ? parent.parent : null;
+    const parent = yield cursor;
+    cursor = parent?.parent || null;
   }
   return false;
 }
@@ -223,7 +240,7 @@ function* parentCycleWalk(templateId: string, parentId: string | null) {
 export function hasTemplateParentCycle(
   templateId: string,
   parentId: string | null,
-  loadTemplate: (templateId: string) => unknown,
+  loadTemplate: (templateId: string) => Pick<TemplateFile, 'parent'> | null | undefined,
 ): boolean {
   const walk = parentCycleWalk(templateId, parentId);
   let step = walk.next();
@@ -235,7 +252,7 @@ export function hasTemplateParentCycle(
 export async function hasTemplateParentCycleAsync(
   templateId: string,
   parentId: string | null,
-  loadTemplate: (templateId: string) => unknown,
+  loadTemplate: TemplateParentLoader,
 ): Promise<boolean> {
   const walk = parentCycleWalk(templateId, parentId);
   let step = walk.next();

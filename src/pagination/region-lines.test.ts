@@ -1,11 +1,12 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import type { BlockGeometry, EntryLayout, RegionGeometry } from '../layout-engine/blocks/types.js';
+import type { BlockGeometry, RegionGeometry } from '../layout-engine/blocks/types.js';
 import { holdInsertedTexts } from './inserted-texts.js';
 import { createNestedLines } from './nested-lines.js';
 import { createLineRecording } from './numbered-text.js';
 import { createRegionLines, REGIONS_KEPT_PER_NODE, REGIONS_KEPT_PER_PAGE } from './region-lines.js';
+import type { DrawnLines } from './text-engine-types.js';
 
 // A footer node, and regions laid out for it as the engine would, counting each layout.
 function footerRegions() {
@@ -30,6 +31,9 @@ function footerRegions() {
   };
   return { lay, laidOut: () => laidOut };
 }
+
+// The lines of an entry laid out with none.
+const NO_LINES: DrawnLines = { width: 0, lines: [], height: 0, overhead: 0, justify: false };
 
 describe('the laid header and footer regions', () => {
   it('DOCE-PAGINATION-11.10 keeps a region laid out for each page number it showed', () => {
@@ -164,19 +168,19 @@ describe('a layout that throws', () => {
     const recording = createLineRecording();
     const laidEntries: ProseMirrorNode[] = [];
     // Lays each entry out as the engine does, writing down its lines.
-    const geometry = {
-      layoutRegion: (area: ProseMirrorNode, _place: unknown, entry?: EntryLayout) => {
+    const geometry: Parameters<typeof createRegionLines>[0]['geometry'] = {
+      layoutRegion: (area, _place, entry) => {
         const children: { top: number; bottom: number }[] = [];
         area.forEach((node) => {
           const laid = (entry ?? ((_node, lay) => lay()))(node, () => {
             laidEntries.push(node);
-            recording.recording()?.set(node, { lines: [], justify: false } as never);
+            recording.recording()?.set(node, NO_LINES);
             return { ok: true, block: { node, height: 10, marginTop: 0, marginBottom: 0 } };
           });
           const top = children.length * 12;
           if (laid.ok) children.push({ top, bottom: top + laid.block.height });
         });
-        return { ok: true, height: children.length * 12, gap: 0, children } as RegionGeometry;
+        return { ok: true, height: children.length * 12, gap: 0, children };
       },
     };
     const regions = createRegionLines({

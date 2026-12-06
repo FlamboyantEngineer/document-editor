@@ -7,6 +7,17 @@
 import type { FontFaceFile, FontFiles } from '../host/font-files.js';
 import { familyKey, fontFaceKey, uniqueFontFaces, unquoteFamily } from '../utils/font-keys.js';
 
+/** The faces a document draws with, as the registry adds and removes them. */
+interface FaceSet {
+  add(face: FontFace): void;
+  delete(face: FontFace): void;
+}
+
+/** What the registry reaches of a document: its faces, where the browser keeps any. */
+export interface FontsDocument {
+  readonly fonts?: FaceSet | undefined;
+}
+
 /** The faces a surface added to its document, and the family it draws each served family under. */
 export interface FaceRegistration {
   /**
@@ -41,9 +52,9 @@ interface DocumentFaces {
   lastAlias: number;
 }
 
-const held = new WeakMap<Document, DocumentFaces>();
+const held = new WeakMap<FontsDocument, DocumentFaces>();
 
-function facesOf(doc: Document): DocumentFaces {
+function facesOf(doc: FontsDocument): DocumentFaces {
   let faces = held.get(doc);
   if (!faces) {
     faces = { families: new Map(), names: new Set(), lastAlias: 0 };
@@ -64,7 +75,11 @@ function chooseName(faces: DocumentFaces, family: string, incoming: ReadonlySet<
 }
 
 // The faces of a family's files as the document draws them under `name`.
-function addFaces(doc: Document, name: string, files: readonly FontFaceFile[]): FontFace[] | null {
+function addFaces(
+  doc: FontsDocument,
+  name: string,
+  files: readonly FontFaceFile[],
+): FontFace[] | null {
   const faces: FontFace[] = [];
   try {
     for (const file of files) {
@@ -72,10 +87,10 @@ function addFaces(doc: Document, name: string, files: readonly FontFaceFile[]): 
       if (file.unicodeRange) descriptors.unicodeRange = file.unicodeRange;
       faces.push(new FontFace(name, file.bytes, descriptors));
     }
-    for (const face of faces) doc.fonts.add(face);
+    for (const face of faces) doc.fonts?.add(face);
   } catch {
     for (const face of faces) {
-      doc.fonts.delete(face);
+      doc.fonts?.delete(face);
       // A binary face can start loading in its constructor.
       void tryLoadFace(face);
     }
@@ -100,7 +115,7 @@ async function loadFaces(faces: readonly FontFace[]): Promise<boolean> {
 // The faces of one family's files: those another surface holds for the same files, or new ones,
 // under the family when no surface holds it, else under a family of the surface's own.
 function holdFamily(
-  doc: Document,
+  doc: FontsDocument,
   { family, files }: { family: string; files: readonly FontFaceFile[] },
   incoming: ReadonlySet<string>,
 ): Held | null {
@@ -131,10 +146,10 @@ function holdFamily(
   return holder;
 }
 
-function letGo(doc: Document, key: string, holder: Held): void {
+function letGo(doc: FontsDocument, key: string, holder: Held): void {
   holder.users -= 1;
   if (holder.users > 0) return;
-  for (const face of holder.faces) doc.fonts.delete(face);
+  for (const face of holder.faces) doc.fonts?.delete(face);
   const { families, names } = facesOf(doc);
   names.delete(familyKey(holder.name));
   const holders = families.get(key);
@@ -151,7 +166,7 @@ const NONE: FaceRegistration = {
 };
 
 async function refusedFamilies(
-  doc: Document,
+  doc: FontsDocument,
   holders: Map<string, Held>,
   refused: Set<string>,
 ): Promise<ReadonlySet<string>> {
@@ -170,8 +185,8 @@ async function refusedFamilies(
  * Adds a surface's served faces to its document, sharing those another surface drew from the same
  * files, until the surface releases them.
  */
-export function registerFaces(doc: Document, fonts: FontFiles | null): FaceRegistration {
-  if (!fonts?.faces.length || typeof FontFace === 'undefined' || !('fonts' in doc)) return NONE;
+export function registerFaces(doc: FontsDocument, fonts: FontFiles | null): FaceRegistration {
+  if (!fonts?.faces.length || typeof FontFace === 'undefined' || !doc.fonts) return NONE;
   const byFamily = new Map<string, { family: string; files: FontFaceFile[] }>();
   for (const face of uniqueFontFaces(fonts.faces, fontFaceKey)) {
     const key = familyKey(face.family);
@@ -201,7 +216,7 @@ export function registerFaces(doc: Document, fonts: FontFiles | null): FaceRegis
 }
 
 /** Whether a served face some surface added to the document is still loading. */
-export function isLoadingFaces(doc: Document): boolean {
+export function isLoadingFaces(doc: FontsDocument): boolean {
   for (const holders of held.get(doc)?.families.values() ?? [])
     for (const holder of holders)
       if (holder.faces.some((face) => face.status === 'loading')) return true;

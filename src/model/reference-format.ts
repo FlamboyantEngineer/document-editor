@@ -6,8 +6,8 @@
 // inside that document, which refines its format key to `<type>-<kind>`. A host adds its own external
 // types through the schema options.
 
+import type { Attrs } from 'prosemirror-model';
 import { type Fields, isBoolean, isFields, isMissing, isString } from '../utils/value-guards.js';
-import { textOf as toText } from './stored-text.js';
 
 /** The kinds of target a reference can point at. */
 export const REFERENCE_TARGET_KINDS = [
@@ -63,15 +63,20 @@ export interface ReferenceBaseline {
   bibliographyLabel?: string;
 }
 
-/** A revision tuple, or null when it has no major part. */
-export function normalizeStructuredRevision(raw: unknown): StructuredRevision | null {
-  if (!isFields(raw)) return null;
-  const source = raw;
-  const major = toText(source.majorRevision).trim();
+// A recorded field as text, the way earlier documents read it: a string as it is, any other value
+// as JavaScript writes it in a template string, and nothing as an empty string.
+function textAt(record: Fields, key: string): string {
+  const value = record[key];
+  if (isMissing(value)) return '';
+  return isString(value) ? value : String(value);
+}
+
+/** A recorded revision tuple, or null when it has no major part. */
+export function normalizeStructuredRevision(source: Fields): StructuredRevision | null {
+  const major = textAt(source, 'majorRevision').trim();
   if (!major) return null;
-  const minor = source.minorRevision;
-  const minorText = minor === null || minor === undefined ? '' : toText(minor).trim();
-  return { majorRevision: major, minorRevision: minorText || null };
+  const minor = textAt(source, 'minorRevision').trim();
+  return { majorRevision: major, minorRevision: minor || null };
 }
 
 /** The format keys of the internal types and of each external type, with its target kinds. */
@@ -88,7 +93,7 @@ function hasStringKeys(value: Fields, keys: readonly string[]): boolean {
   return keys.every((key) => isString(value[key]));
 }
 
-function isTargetBaseline(value: unknown): value is ReferenceTargetBaseline {
+function isTargetBaseline<V>(value: V): value is V & ReferenceTargetBaseline {
   return (
     isFields(value) &&
     hasStringKeys(value, ['id', 'kind', 'numbering', 'title', 'label']) &&
@@ -97,15 +102,17 @@ function isTargetBaseline(value: unknown): value is ReferenceTargetBaseline {
 }
 
 /** A citation's recorded data, from its object or JSON text, or null when it is not one. */
-export function readReferenceBaseline(value: unknown): ReferenceBaseline | null {
-  let data: unknown;
+export function readReferenceBaseline(value: string | Fields): ReferenceBaseline | null {
+  if (!isString(value)) return baselineIn(value);
   try {
-    data = isString(value) ? JSON.parse(value) : value;
+    const data: unknown = JSON.parse(value);
+    return isFields(data) ? baselineIn(data) : null;
   } catch {
     return null;
   }
-  if (!isFields(data)) return null;
-  const record = data;
+}
+
+function baselineIn(record: Fields): ReferenceBaseline | null {
   const { version, documentId, numbering, title, revisionLabel, defaultLabel, target } = record;
   if (version !== 1 || !isString(documentId)) return null;
   if (!isString(numbering) || !isString(title)) return null;
@@ -121,15 +128,23 @@ export function readReferenceBaseline(value: unknown): ReferenceBaseline | null 
     title,
     revisionLabel,
     defaultLabel,
-    revision: normalizeStructuredRevision(record.revision),
+    revision: isFields(record.revision) ? normalizeStructuredRevision(record.revision) : null,
     target: isTargetBaseline(target) ? target : null,
   };
   return baseline;
 }
 
+/**
+ * What a reference mark records of what it cites (its `referenceBaseline`), or null: a citation, or
+ * an internal target.
+ */
+export function referenceBaselineOf(mark: { readonly attrs: Attrs }): ReferenceBaseline | null {
+  const value: unknown = mark.attrs.referenceBaseline;
+  return isString(value) || isFields(value) ? readReferenceBaseline(value) : null;
+}
+
 /** Why a reference format is not valid, or null when it is. */
-export function referenceFormatError(value: unknown): string | null {
-  if (!isString(value)) return 'Reference formats must be plain text.';
+export function referenceFormatError(value: string): string | null {
   if (value.length > MAX_FORMAT_LENGTH)
     return 'Reference formats must be at most 2,000 characters.';
   const rest = value.replaceAll(FORMAT_TOKEN_PATTERN, (match, key: string) =>
@@ -149,17 +164,13 @@ export function referenceFormatKey(
 }
 
 /**
- * The format key a saved reference renders under: its type, refined by its target's kind, or its
- * type alone when the refined key is not known; null when neither is.
+ * The format key a saved reference renders under, from its mark's attributes: its type, refined by
+ * its target's kind, or its type alone when the refined key is not known; null when neither is.
  */
-export function referenceFormatKeyForMark(
-  refType: unknown,
-  baseline: unknown,
-  keys: ReadonlySet<string>,
-): string | null {
+export function referenceFormatKeyForMark(attrs: Attrs, keys: ReadonlySet<string>): string | null {
+  const refType: unknown = attrs.refType;
   const type = isString(refType) && refType ? refType : 'internal-heading';
-  const target =
-    type.startsWith('internal-') || !baseline ? null : readReferenceBaseline(baseline)?.target;
+  const target = type.startsWith('internal-') ? null : referenceBaselineOf({ attrs })?.target;
   const key = referenceFormatKey(type, target);
   if (keys.has(key)) return key;
   return keys.has(type) ? type : null;

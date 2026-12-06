@@ -2,7 +2,7 @@
 // marker, or with a table whose rows differ in length, as the change arrives from elsewhere.
 
 import type { Node } from 'prosemirror-model';
-import { TextSelection } from 'prosemirror-state';
+import { type EditorState, TextSelection } from 'prosemirror-state';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { footnoteState, note, paragraph, text, textPos } from '../../test/footnote-fixtures.js';
@@ -53,6 +53,17 @@ const notes = () =>
     paragraph(text('Beta '), note('n2', 'Second note'), text(' gamma')),
     paragraph(text('Delta')),
   ]);
+
+// The first table of a state's document, and where it starts.
+function tableIn(state: EditorState): { node: Node; pos: number } {
+  let found: { node: Node; pos: number } | null = null;
+  state.doc.descendants((node, pos) => {
+    if (!found && node.type.name === 'table') found = { node, pos };
+    return !found;
+  });
+  if (!found) throw new Error('No table');
+  return found;
+}
 
 describe('a footnote entry without its marker', () => {
   it('DOCE-PAGINATION-7.29 draws no entry for a footnote no marker cites, as a fresh layout of the document does', () => {
@@ -113,16 +124,7 @@ describe('a table that arrives uneven', () => {
       { type: 'table', content: [row('H1', 'H2', 'H3'), row('a1', 'a2', 'a3')] },
     ]);
     const rows = withPages(even, ({ projection, drain }) => {
-      const table = (state: typeof even) => {
-        let found: { node: Node; pos: number } | null = null;
-        state.doc.descendants((node, pos) => {
-          if (node.type.name === 'table') found = { node, pos };
-          return !found;
-        });
-        if (!found) throw new Error('No table');
-        return found as { node: Node; pos: number };
-      };
-      const { node, pos } = table(projection.state);
+      const { node, pos } = tableIn(projection.state);
       const extra = node
         .child(1)
         .copy(node.child(1).content.cut(0, node.child(1).child(0).nodeSize));

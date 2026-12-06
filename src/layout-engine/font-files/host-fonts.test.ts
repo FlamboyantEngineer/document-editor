@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../../test/deferred.js';
 import { harfBuzzWasm, referenceFaces } from '../../../test/font-files-node.js';
 import type { FontsAdapter, HostResult } from '../../host/adapters.js';
 import type { FontFiles, FontShaper } from '../../host/font-files.js';
@@ -12,14 +13,6 @@ const served = (): FontFiles => ({
   })),
 });
 const ok = <T>(value: T): HostResult<T> => ({ ok: true, value });
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 const adapter = (overrides: Partial<FontsAdapter>): FontsAdapter => ({
   load: () => Promise.resolve(ok([])),

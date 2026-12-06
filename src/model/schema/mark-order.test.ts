@@ -29,7 +29,7 @@ function paragraphWith(held: readonly Mark[]): Node {
 }
 
 const ids = (node: Node | null | undefined) =>
-  (node?.marks ?? []).map((mark) => mark.attrs.dataId ?? mark.attrs.commentId);
+  (node?.marks ?? []).map((mark) => String(mark.attrs.dataId ?? mark.attrs.commentId));
 
 function addAll(doc: Node, added: readonly Mark[]): Node {
   const tr = new Transform(doc);
@@ -76,7 +76,7 @@ describe('mark order', () => {
 
   it('DOCE-SCHEMA-5.1 sorts a mark set by type, then overlapping marks by id', () => {
     const set = [strong, comment('c2'), comment('c1')];
-    expect(orderMarks(set).map((mark) => mark.attrs.commentId ?? mark.type.name)).toEqual([
+    expect(orderMarks(set).map((mark) => String(mark.attrs.commentId ?? mark.type.name))).toEqual([
       'strong',
       'c1',
       'c2',

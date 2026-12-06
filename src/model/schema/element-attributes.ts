@@ -13,7 +13,7 @@ import type {
   NodeType,
   TagParseRule,
 } from 'prosemirror-model';
-import { type Fields, isFields } from '../../utils/value-guards.js';
+import { type Fields, isFields, isNumber, isString } from '../../utils/value-guards.js';
 import {
   appendContributorAttrs,
   CONTINUATION_PLACEHOLDER_ATTR,
@@ -137,9 +137,15 @@ export function clearIdentityAttrs(type: NodeType, attrs: Attrs): Attrs {
 }
 
 /** A paragraph level from 1 to the deepest; anything else reads as 1. */
-export function normalizeParagraphLevel(value: unknown): number {
+export function normalizeParagraphLevel(value: number | string | null | undefined): number {
   const level = Number(value);
   return Number.isInteger(level) ? Math.max(1, Math.min(MAX_PARAGRAPH_LEVEL, level)) : 1;
+}
+
+/** A paragraph's level (its `paragraphLevel`), from 1 to the deepest. */
+export function paragraphLevelOf(node: { readonly attrs: Attrs }): number {
+  const level: unknown = node.attrs.paragraphLevel;
+  return isNumber(level) || isString(level) ? normalizeParagraphLevel(level) : 1;
 }
 
 function elementAttrSpecs(name: string): NonNullable<NodeSpec['attrs']> {
@@ -212,11 +218,10 @@ function withElementParseRule(rule: TagParseRule, read: (dom: HTMLElement) => At
 
 /** Writes the element attributes a node holds. */
 function writeElementAttrs(node: ProseMirrorNode, attrs: DomAttributes): DomAttributes {
-  const { dataId, paragraphLevel, splitPartIndex } = node.attrs;
+  const { dataId, splitPartIndex } = node.attrs;
   if (dataId) attrs[DATA_ID_ATTR] = String(dataId);
-  if (node.type.name === 'paragraph' && normalizeParagraphLevel(paragraphLevel) > 1) {
-    attrs[PARAGRAPH_LEVEL_ATTR] = String(normalizeParagraphLevel(paragraphLevel));
-  }
+  const level = paragraphLevelOf(node);
+  if (node.type.name === 'paragraph' && level > 1) attrs[PARAGRAPH_LEVEL_ATTR] = String(level);
   appendContributorAttrs(attrs, node);
   if (Number.isInteger(splitPartIndex)) attrs[SPLIT_PART_INDEX_ATTR] = String(splitPartIndex);
   if (node.attrs.orphanedListContinuation) attrs[ORPHANED_LIST_CONTINUATION_ATTR] = 'true';

@@ -1,4 +1,5 @@
-import { type Fields, isFields, isObject, isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
+import type { DocumentFile, StoredNode } from './document-format.js';
 // Footnote ids for a stored document read into the editor. The editor keeps a footnote's marker
 // and its text together by id, so a footnote stored without one, as an import composes it, or with
 // one an earlier footnote holds, is read with an id of its own: the first free one of the element
@@ -10,27 +11,32 @@ export interface FootnoteIds {
   take(read: Fields): string;
 }
 
-const footnoteIdOf = (node: Fields): string | undefined => {
-  if (node.type !== 'footnote' || !isObject(node.attrs) || !('id' in node.attrs)) return undefined;
-  return isString(node.attrs.id) ? node.attrs.id : undefined;
+// Each stored node of some content, depth first.
+function* storedNodes(content: readonly StoredNode[]): Generator<StoredNode> {
+  for (const node of content) {
+    yield node;
+    if (node.content) yield* storedNodes(node.content);
+  }
+}
+
+const footnoteIdOf = ({ type, attrs }: StoredNode): string | undefined => {
+  const id = type === 'footnote' ? attrs?.id : undefined;
+  return isString(id) ? id : undefined;
 };
 
 /** The footnote ids of a read of the stored `file`, or of stored content. */
-export function createFootnoteIds(file: unknown, reservedIds?: Iterable<string>): FootnoteIds {
+export function createFootnoteIds(
+  file: DocumentFile | readonly StoredNode[],
+  reservedIds?: Iterable<string>,
+): FootnoteIds {
   // Every footnote id stored anywhere in `file`: in its nodes' content and a document's sections.
   const held = new Set<string>();
-  const pending: unknown[] = [file];
-  while (pending.length) {
-    const value = pending.pop();
-    if (Array.isArray(value)) {
-      const items: readonly unknown[] = value;
-      pending.push(...items);
-    } else if (isFields(value)) {
-      const id = footnoteIdOf(value);
+  const contents = 'sections' in file ? file.sections.map(({ content }) => content) : [file];
+  for (const content of contents)
+    for (const node of storedNodes(content)) {
+      const id = footnoteIdOf(node);
       if (id !== undefined) held.add(id);
-      pending.push(value.sections, value.content);
     }
-  }
   let given: Set<string>;
   let next = 0;
   const fresh = () => {

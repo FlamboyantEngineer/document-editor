@@ -41,6 +41,11 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+/** Where a test keeps the view it draws the projection in. */
+interface Renderer {
+  view: EditorView | null;
+}
+
 describe('changing the view of a projection', () => {
   it.each(['detach before the pause', 'replace during a press', 'replace during composition'])(
     'DOCE-PAGINATION-5.7 DOCE-PAGINATION-7.1 keeps the pending edit layout when asked to %s',
@@ -48,7 +53,7 @@ describe('changing the view of a projection', () => {
       vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
       stubLayout({});
       const element = appendElement(document.body, 'div');
-      const renderer: { view: EditorView | null } = { view: null };
+      const renderer: Renderer = { view: null };
       let height = 1000;
       const projection = createPagedProjection({
         element,

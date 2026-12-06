@@ -28,6 +28,8 @@ import {
   createDocumentSchema,
   type DocumentFile,
   findAppendixSection,
+  isDocumentFile,
+  isStoredFile,
   readDocumentFile,
   readHtmlContent,
   resolveTemplateFile,
@@ -41,7 +43,6 @@ import {
 } from '../../src/model/index.js';
 import { isFunction } from '../../src/utils/value-guards.js';
 import { parseJson } from '../../test/json.js';
-import { isDocumentFile } from '../../test/stored-files.js';
 import { ChoiceSelect } from './choice-select.js';
 import {
   DEFAULT_READ_OPTIONS,
@@ -337,7 +338,8 @@ function Lab() {
       );
     } else if (name.endsWith('.json')) {
       try {
-        const stored = upgradeDocumentFile(parseJson(await file.text()));
+        const parsed = parseJson(await file.text());
+        const stored = isStoredFile(parsed) ? upgradeDocumentFile(parsed) : null;
         if (!isDocumentFile(stored)) throw new TypeError(`${file.name} is not a stored document`);
         open(stored, file.name);
       } catch {

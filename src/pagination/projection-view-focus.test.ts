@@ -1,12 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectPresent } from '../../test/narrowing.js';
 import { mount } from '../../test/projection-fixtures.js';
 
 // The parts of the view that ProseMirror keeps internal and its focus handling sets.
-interface FocusedView {
-  focused: boolean;
-  readonly domObserver: { flush(): void };
-}
-
 afterEach(() => {
   vi.useRealTimers();
   document.body.replaceChildren();
@@ -17,11 +13,10 @@ describe('projection view focus', () => {
     vi.useFakeTimers();
     const { projection } = mount();
     const { view } = projection;
-    const own = view as unknown as FocusedView;
     view.dom.dispatchEvent(new FocusEvent('focus'));
-    expect(own.focused).toBe(true);
+    expect('focused' in view && view.focused).toBe(true);
     view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    const flush = vi.spyOn(own.domObserver, 'flush');
+    const flush = vi.spyOn(expectPresent(view.domObserver), 'flush');
     const focus = vi.spyOn(view, 'focus');
     vi.spyOn(view, 'hasFocus').mockReturnValue(true);
     vi.advanceTimersByTime(20);

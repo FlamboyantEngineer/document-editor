@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { mount } from '../../test/projection-fixtures.js';
-import { BASE_TEMPLATE, readDocumentFile } from '../model/index.js';
+import { BASE_TEMPLATE, type DocumentFile, readDocumentFile } from '../model/index.js';
 import { documentSnapshotWhenReady } from './snapshot-ready.js';
 const figure = (src: string) => ({
   type: 'figure',
@@ -13,10 +13,10 @@ const figure = (src: string) => ({
 
 // A page with two figures showing the same image and one showing another.
 function figuresView() {
-  const stored = {
+  const stored: DocumentFile = {
     formatVersion: 1,
     sections: [{ name: null, content: [figure('a.png'), figure('a.png'), figure('b.png')] }],
-  } as const;
+  };
   const doc = readDocumentFile(stored, documentSchema).doc;
   return new EditorView(document.createElement('div'), { state: EditorState.create({ doc }) });
 }

@@ -7,7 +7,7 @@ import { isNumber, isString } from '../../utils/value-guards.js';
 import { type DomAttributes, REQUIRED_SIZE } from './dom-attributes.js';
 import { createImageNode } from './image-node.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
-import { objectLayoutCss, parseObjectLayout } from './object-layout.js';
+import { objectLayoutCss, objectLayoutOf, parseObjectLayout } from './object-layout.js';
 import {
   type DocumentSchemaOptions,
   type ResolvedSchemaOptions,
@@ -70,7 +70,7 @@ function readFigureAttrs(dom: HTMLElement) {
  */
 function frameStyle(node: ProseMirrorNode): string {
   const { width, height } = figureSize(node);
-  const layout = parseObjectLayout(node.attrs.objectLayout);
+  const layout = objectLayoutOf(node);
   const across = layout === 'fit-page-width' ? 'width:100%' : `width:${String(width)}px`;
   const align = layout === 'fit-page-width' ? '' : objectLayoutCss(layout);
   return [
@@ -103,7 +103,7 @@ function figureAsset(node: ProseMirrorNode, options: ResolvedSchemaOptions): Fig
 
 function figureAttrs(node: ProseMirrorNode, asset: FigureAsset | null): DomAttributes {
   const { width, height } = figureSize(node);
-  const layout = parseObjectLayout(node.attrs.objectLayout);
+  const layout = objectLayoutOf(node);
   const attrs: DomAttributes = {};
   if (node.attrs.captionEnabled === false) attrs['data-caption-enabled'] = 'false';
   if (layout) attrs['data-object-layout'] = layout;

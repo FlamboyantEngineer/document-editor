@@ -6,7 +6,7 @@ import { EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import type { Fields } from '../utils/value-guards.js';
+import { decorationAttrs, decorationKind, isInlineDecoration } from './decoration-parts.js';
 import { makeSet } from './page-sets.js';
 
 const doc = documentSchema.node('doc', null, [
@@ -22,9 +22,6 @@ const doc = documentSchema.node('doc', null, [
   ]),
 ]);
 
-const parts = (decoration: Decoration) =>
-  decoration as unknown as { inline?: unknown; type?: { attrs?: unknown; toDOM?: unknown } };
-
 describe('the ProseMirror internals the pages use', () => {
   it("DOCE-PAGINATION-11.2 builds a set from local decorations and children's sets (`makeSet`)", () => {
     const inner = makeSet([Decoration.inline(0, 2, { class: 'inner' })], []);
@@ -39,22 +36,22 @@ describe('the ProseMirror internals the pages use', () => {
   });
 
   it("DOCE-PAGINATION-11.2 reads a decoration's kind and attributes, and a widget's drawing", () => {
-    const inline = parts(Decoration.inline(1, 3, { class: 'a' }));
-    const node = parts(Decoration.node(0, 4, { class: 'b' }));
-    const widget = parts(Decoration.widget(1, () => document.createElement('span')));
-    expect(inline.inline, 'Decoration.inline').toBe(true);
-    expect(node.inline, 'Decoration.inline').toBe(false);
-    expect(node.type?.attrs, 'Decoration.type.attrs').toEqual({ class: 'b' });
-    expect(typeof widget.type?.toDOM, 'WidgetType.toDOM').toBe('function');
+    const inline = Decoration.inline(1, 3, { class: 'a' });
+    const node = Decoration.node(0, 4, { class: 'b' });
+    const widget = Decoration.widget(1, () => document.createElement('span'));
+    expect(isInlineDecoration(inline), 'Decoration.inline').toBe(true);
+    expect(isInlineDecoration(node), 'Decoration.inline').toBe(false);
+    expect(decorationAttrs(node), 'Decoration.type.attrs').toEqual({ class: 'b' });
+    expect(decorationKind(widget)?.toDOM, 'WidgetType.toDOM').toBeTypeOf('function');
   });
 
   it("DOCE-PAGINATION-11.7 flushes the view's DOM reader and writes its selection", () => {
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({ doc }),
     });
-    const observer = (view as unknown as { domObserver?: Fields }).domObserver;
-    expect(typeof observer?.flush, 'EditorView.domObserver.flush').toBe('function');
-    expect(typeof observer?.setCurSelection, 'EditorView.domObserver.setCurSelection').toBe(
+    const observer = view.domObserver;
+    expect(observer?.flush, 'EditorView.domObserver.flush').toBeTypeOf('function');
+    expect(observer?.setCurSelection, 'EditorView.domObserver.setCurSelection').toBeTypeOf(
       'function',
     );
     view.destroy();

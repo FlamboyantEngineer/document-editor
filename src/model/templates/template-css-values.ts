@@ -45,7 +45,7 @@ const PX_PER_UNIT: Readonly<Record<string, number>> = Object.freeze({
  * An absolute length in non-negative CSS pixels, such as a margin; null for a relative length,
  * such as `2em`, or anything that is not a length.
  */
-export function lengthToCssPx(length: unknown): string | null {
+export function lengthToCssPx(length: string | null | undefined): string | null {
   if (!isString(length)) return null;
   const match = /^(-?\d+(?:\.\d+)?)(px|pt|pc|in|mm|cm|Q)$/.exec(length.trim());
   const unit = match?.[2];

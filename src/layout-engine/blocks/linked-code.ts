@@ -6,7 +6,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { stringOrNull } from '../../engine/attr-values.js';
 import { firstCodeLine } from '../../model/pagination/code-lines.js';
-import { deriveLinkedCodeBlockCaption } from '../../model/schema/caption-text.js';
+import { linkedCodeCaptionOf } from '../../model/schema/caption-text.js';
 
 /** Linked code as the code figure it is laid out as: its caption, then its code. */
 interface LinkedCodeFigure {
@@ -37,10 +37,7 @@ function figureOf(node: ProseMirrorNode): LinkedCodeFigure | null {
     code_block: codeType,
   } = node.type.schema.nodes;
   if (!figureType || !captionType || !codeType) return null;
-  const caption = captionType.create(
-    null,
-    withText(node, deriveLinkedCodeBlockCaption(node.attrs.url)),
-  );
+  const caption = captionType.create(null, withText(node, linkedCodeCaptionOf(node)));
   const code = codeType.create(
     {
       language: stringOrNull(node.attrs.language),

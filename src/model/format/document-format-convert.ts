@@ -3,22 +3,18 @@
 // the first problem; a lenient one drops or keeps what it cannot read and lists each problem.
 
 import type { Node as ProseMirrorNode, NodeType, Schema } from 'prosemirror-model';
-import { type Fields, isBoolean, isMissing, isString } from '../../utils/value-guards.js';
+import { type Fields, isMissing } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
-import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
+import { canonicalLanguage } from '../document-values.js';
 import { orderDocumentMarks } from '../schema/mark-order.js';
-import {
-  DOCUMENT_FORMAT_VERSION,
-  type DocumentRead,
-  type DocumentReadOptions,
+import type {
+  DocumentFile,
+  DocumentRead,
+  DocumentReadOptions,
+  StoredNode,
+  StoredSection,
 } from './document-format.js';
-import {
-  allowedChildren,
-  childrenIn,
-  isRead,
-  isRecord,
-  readContent,
-} from './document-format-nodes.js';
+import { allowedChildren, childrenIn, isRead, readContent } from './document-format-nodes.js';
 import {
   formatError,
   type Located,
@@ -31,22 +27,12 @@ export { type DocumentFormatError, isDocumentFormatError } from './document-form
 
 type Attrs = Fields;
 
-// A pin is absent, or an id with an optional revision.
-function checkTemplatePin({ template: pin }: Attrs): void {
-  if (pin === null || pin === undefined) return;
-  const valid =
-    isRecord(pin) &&
-    isString(pin.id) &&
-    (pin.revision === null || pin.revision === undefined || isString(pin.revision));
-  if (!valid) throw formatError('template', 'must be an id with an optional revision');
-}
-
 /**
  * The editor nodes of stored content outside a section, such as a template's page header. Footnotes
  * in it are read as markers without entries. Content it cannot read throws a `DocumentFormatError`.
  */
 export function readStoredContent(
-  content: unknown,
+  content: readonly StoredNode[],
   schema: Schema,
   path = 'content',
 ): ProseMirrorNode[] {
@@ -55,7 +41,7 @@ export function readStoredContent(
 
 /** Stored blocks and their footnote entries, kept together for callers building a section. */
 export function readStoredParts(
-  content: unknown,
+  content: readonly StoredNode[],
   schema: Schema,
   {
     path = 'content',
@@ -80,15 +66,11 @@ function schemaNode(schema: Schema, name: string): NodeType {
   return type;
 }
 
-// A stored section; null, reported, for a value that is not a record.
-function readSection(stored: Attrs | null, at: Located): ProseMirrorNode | null {
-  if (!stored) {
-    report(at, 'a section must be an object');
-    return null;
-  }
+// A stored section.
+function readSection(stored: StoredSection, at: Located): ProseMirrorNode {
   const context: ReadContext = { ...at.context, footnotes: [] };
   const contentAt = { context, path: `${at.path}.content` };
-  const blocks = readContent(childrenIn(stored, contentAt), contentAt, false);
+  const blocks = readContent(childrenIn({ content: stored.content }, contentAt), contentAt, false);
   const { schema } = context;
   const node = (name: string, content?: ProseMirrorNode[]) =>
     schemaNode(schema, name).create(null, content);
@@ -113,48 +95,31 @@ const FILE_KEYS = new Set([
   'sections',
 ]);
 const SECTION_KEYS = new Set(['id', 'name', 'editable', 'header', 'footer', 'content']);
-const isRegion = (value: unknown): value is Attrs =>
-  isRecord(value) && (isMissing(value.content) || Array.isArray(value.content));
-
-// A section's settings as its node's attributes; under a lenient policy, a setting of the wrong
-// kind, or one the format does not know, is left out and listed.
-function readSectionAttrs(stored: Attrs, at: Located): Attrs {
-  const setting = <T>(key: string, valid: (value: unknown) => value is T): T | null => {
-    const value = stored[key];
-    if (value === undefined || value === null) return null;
-    if (valid(value)) return value;
-    report({ ...at, path: `${at.path}.${key}` }, `${key} has the wrong kind of value`);
-    return null;
-  };
+// A section's settings as its node's attributes; under a lenient policy, a setting the format does
+// not know is left out and listed.
+function readSectionAttrs(stored: StoredSection, at: Located): Attrs {
   for (const key of Object.keys(stored))
     if (!SECTION_KEYS.has(key))
       report({ ...at, path: `${at.path}.${key}` }, `unknown setting ${key}`);
   return {
-    dataId: setting('id', isString),
-    sectionName: setting('name', isString) || null,
-    editable: setting('editable', isBoolean) ?? true,
-    pageHeader: cloneJson(setting('header', isRegion)),
-    pageFooter: cloneJson(setting('footer', isRegion)),
+    dataId: stored.id ?? null,
+    sectionName: stored.name || null,
+    editable: stored.editable ?? true,
+    pageHeader: cloneJson(stored.header ?? null),
+    pageFooter: cloneJson(stored.footer ?? null),
   };
 }
 
 // What a stored document keeps beside its content, as its top node's attributes (DOCE-FORMAT-1.7);
-// under a lenient policy, a value of the wrong kind is left out and listed.
-function readDocumentAttrs(file: Attrs, context: ReadContext): Attrs {
-  const setting = <T>(key: string, read: (fields: Attrs) => T | null) => {
-    if (isMissing(file[key])) return null;
-    const kept = read(file);
-    if (kept === null) report({ context, path: key }, `${key} has the wrong kind of value`);
-    return kept;
-  };
+// under a lenient policy, a language that is no language tag is left out and listed.
+function readDocumentAttrs(file: DocumentFile, context: ReadContext): Attrs {
+  const language = isMissing(file.language) ? null : canonicalLanguage(file.language);
+  if (language === null && !isMissing(file.language))
+    report({ context, path: 'language' }, 'language has the wrong kind of value');
   return {
-    language: setting('language', ({ language }) => canonicalLanguage(language)),
-    direction: setting('direction', ({ direction }) =>
-      isTextDirection(direction) ? direction : null,
-    ),
-    values: setting('values', ({ values }) =>
-      isDocumentValues(values) ? cloneJson(values) : null,
-    ),
+    language,
+    direction: file.direction ?? null,
+    values: file.values ? cloneJson(file.values) : null,
   };
 }
 
@@ -164,16 +129,10 @@ function readDocumentAttrs(file: Attrs, context: ReadContext): Attrs {
  * cannot read, throws a `DocumentFormatError` naming where (`isDocumentFormatError`).
  */
 export function readDocumentFile(
-  file: unknown,
+  file: DocumentFile,
   schema: Schema,
   { unknown = 'throw' }: DocumentReadOptions = {},
 ): DocumentRead {
-  if (!isRecord(file)) throw formatError('document', 'must be an object');
-  if (file.formatVersion !== DOCUMENT_FORMAT_VERSION) {
-    throw formatError('formatVersion', `must be ${String(DOCUMENT_FORMAT_VERSION)}`);
-  }
-  checkTemplatePin(file);
-  if (!Array.isArray(file.sections)) throw formatError('sections', 'must be an array');
   const context: ReadContext = {
     schema,
     policy: unknown,
@@ -183,14 +142,9 @@ export function readDocumentFile(
   };
   for (const key of Object.keys(file))
     if (!FILE_KEYS.has(key)) report({ context, path: key }, `unknown key ${key}`);
-  const sections = file.sections
-    .map((section, index) =>
-      readSection(isRecord(section) ? section : null, {
-        context,
-        path: `sections[${String(index)}]`,
-      }),
-    )
-    .filter((section): section is ProseMirrorNode => section !== null);
+  const sections = file.sections.map((section, index) =>
+    readSection(section, { context, path: `sections[${String(index)}]` }),
+  );
   // Overlapping marks of one type read in canonical order, as the editor and a shared room keep them.
   const attrs = readDocumentAttrs(file, context);
   const doc = orderDocumentMarks(schema.topNodeType.create(attrs, sections));

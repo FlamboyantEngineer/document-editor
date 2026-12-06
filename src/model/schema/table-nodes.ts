@@ -13,6 +13,7 @@ import {
   firstRowColumnWidths,
   type ObjectLayout,
   objectLayoutCss,
+  objectLayoutOf,
   parseObjectLayout,
   tableColumnTotalCss,
   tableObjectColumnWidths,
@@ -103,7 +104,7 @@ function columnSizing(layout: ObjectLayout | null, widths: readonly number[]): C
 
 function renderTable(node: ProseMirrorNode): OutputSpec {
   const attrs: DomAttributes = {};
-  const layout = parseObjectLayout(node.attrs.objectLayout);
+  const layout = objectLayoutOf(node);
   const widths = layout ? tableObjectColumnWidths(node) : firstRowColumnWidths(node);
   const sizing = columnSizing(layout, widths);
   if (layout) attrs['data-object-layout'] = layout;

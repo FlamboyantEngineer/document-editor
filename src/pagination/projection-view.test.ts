@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { heldEngine, stubEngine } from '../../test/pages-fixtures.js';
 import {
   canonicalState,
@@ -276,7 +277,7 @@ describe('projection view', () => {
     );
     // The browser holds a range the keys made after the click, which the view reads on a flush.
     const from = positionOf(view.state.doc, 'Delta');
-    const observer = (view as unknown as { domObserver: { flush(): void } }).domObserver;
+    const observer = expectPresent(view.domObserver);
     const flush = vi.spyOn(observer, 'flush').mockImplementationOnce(() => {
       view.dispatch(
         view.state.tr.setSelection(TextSelection.create(view.state.doc, from, from + 5)),
@@ -563,7 +564,7 @@ describe('projection view', () => {
     const { view } = projection;
     const at = positionOf(view.state.doc, 'Delta') + 'Delta'.length;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
-    const observer = (view as unknown as { domObserver: { flush(): void } }).domObserver;
+    const observer = expectPresent(view.domObserver);
     const flush = vi.spyOn(observer, 'flush');
     const typed = view.someProp('handleTextInput', (handle) =>
       handle(view, at, at, 'x', () => view.state.tr.insertText('x', at)),

@@ -1,6 +1,7 @@
 // The stored formats: documents and templates, their reading, writing, checking and upgrades, and
 // the formats they are exported to. The model's barrel re-exports this one whole.
 
+export * from './document-file-shape.js';
 export type {
   DocumentFile,
   DocumentRead,
@@ -53,7 +54,13 @@ export type { MarkdownRead, MarkdownReadOptions } from './markdown-read.js';
 export { readMarkdown } from './markdown-read.js';
 export type * from './template-format.js';
 export { TEMPLATE_FORMAT_VERSION } from './template-format.js';
-export type { TemplateResolutionOptions } from './template-format-resolve.js';
+export type {
+  AsyncTemplateLoader,
+  LoadedTemplate,
+  TemplateLoader,
+  TemplateParentLoader,
+  TemplateResolutionOptions,
+} from './template-format-resolve.js';
 export {
   hasTemplateParentCycle,
   hasTemplateParentCycleAsync,
@@ -66,7 +73,7 @@ export {
 export type { SettingShape } from './template-format-shape.js';
 export { TEMPLATE_SHAPE } from './template-format-shape.js';
 export type { TemplateValidationOptions } from './template-format-validate.js';
-export { validateTemplateFile } from './template-format-validate.js';
+export { isTemplateFile, validateTemplateFile } from './template-format-validate.js';
 export {
   CUSTOM_STYLE_NAME,
   isBulletKeyword,

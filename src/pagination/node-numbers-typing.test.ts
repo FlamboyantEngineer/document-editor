@@ -6,6 +6,7 @@ import { readRegressionDocument, readRegressionTemplate } from '../../test/store
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../model/index.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { isFunction } from '../utils/value-guards.js';
 import { holdNodeNumbers, type NodeNumbers } from './node-numbers.js';
 
 const schema = createDocumentSchema();
@@ -34,7 +35,10 @@ const BLOCKS_TYPED_IN = 24;
 function spread<T>(values: readonly T[], count: number): T[] {
   if (values.length <= count) return [...values];
   const step = (values.length - 1) / (count - 1);
-  return Array.from({ length: count }, (_, index) => values[Math.round(index * step)] as T);
+  return Array.from({ length: count }, (_, index) => Math.round(index * step)).flatMap((at) => {
+    const value = values[at];
+    return value === undefined ? [] : [value];
+  });
 }
 
 function documentOf(content: StoredNode[]): ProseMirrorNode {
@@ -63,19 +67,30 @@ function longDocument(blocks: number): ProseMirrorNode {
 const typeAt = (doc: ProseMirrorNode, at: number, value: string) =>
   new Transform(doc).insert(at, schema.text(value)).doc;
 
+// How to put back the fragments' methods a test counts calls of.
+const restores: (() => void)[] = [];
+
+// Counts the calls of one of the fragments' methods, public or internal, until the test ends.
+function countCalls(name: string, counted: { walks: number }): void {
+  const descriptor = Object.getOwnPropertyDescriptor(Fragment.prototype, name);
+  const original: unknown = descriptor?.value;
+  if (!descriptor || !isFunction(original)) throw new Error(`Fragment has no ${name}`);
+  Object.defineProperty(Fragment.prototype, name, {
+    ...descriptor,
+    value(this: Fragment, ...args: never[]) {
+      counted.walks += 1;
+      const result: unknown = original.apply(this, args);
+      return result;
+    },
+  });
+  restores.push(() => Object.defineProperty(Fragment.prototype, name, descriptor));
+}
+
 // How many times numbering walks a fragment's children or finds a child by position.
 function countWalks() {
   const counted = { walks: 0 };
   // `findIndex` is internal to ProseMirror's fragments, which `nodeAt` and `resolve` call.
-  const proto = Fragment.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
-  for (const name of ['nodesBetween', 'forEach', 'findIndex']) {
-    const original = proto[name];
-    if (!original) throw new Error(`Fragment has no ${name}`);
-    vi.spyOn(proto, name).mockImplementation(function (this: Fragment, ...args: unknown[]) {
-      counted.walks += 1;
-      return original.apply(this, args);
-    });
-  }
+  for (const name of ['nodesBetween', 'forEach', 'findIndex']) countCalls(name, counted);
   return counted;
 }
 
@@ -124,6 +139,7 @@ function expectNumberedAsFresh(
 
 afterEach(() => {
   vi.restoreAllMocks();
+  for (const restore of restores.splice(0)) restore();
 });
 
 describe('holdNodeNumbers while typing', () => {

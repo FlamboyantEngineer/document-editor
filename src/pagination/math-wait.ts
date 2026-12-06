@@ -24,7 +24,7 @@ const listening = new WeakMap<object, { doc: EditorState['doc']; promise: Promis
 interface Waiting {
   readonly canonical: EditorState;
   readonly owner: Document;
-  readonly engine: PagesTextEngine;
+  readonly engine: Pick<PagesTextEngine, 'mathPending'>;
   readonly readiness: object;
   /** Where the layout's trace goes, which tells of math that ran past the wait. */
   readonly trace?: LayoutTraceSink | undefined;

@@ -138,12 +138,11 @@ describe('deleted blocks laid out on the pages', () => {
     const state = comparing(older, read(code('c0000001', 'kept();'), after));
     const shown = withDeletedCopies(state);
     expect(copiesIn(shown)).toEqual(['code_figure: deleted();']);
-    let enabled: unknown = null;
+    const copies: ProseMirrorNode[] = [];
     shown.descendants((node) => {
-      if (node.type.name === 'code_block' && node.textContent === 'deleted();')
-        enabled = node.attrs.captionEnabled;
+      if (node.type.name === 'code_block' && node.textContent === 'deleted();') copies.push(node);
     });
-    expect(enabled).toBe(false);
+    expect(copies.map((copy) => copy.attrs)).toMatchObject([{ captionEnabled: false }]);
     const tr = new Transform(shown);
     dropDeletedCopies(tr);
     expect(tr.doc.eq(state.doc)).toBe(true);

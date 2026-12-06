@@ -6,7 +6,9 @@ import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pa
 import { compareVersions } from '../engine/version-compare.js';
 import { versionChangeDecorations } from '../engine/version-decorations.js';
 import { readDocumentFile } from '../model/index.js';
-import { decorationSpec } from './decoration-parts.js';
+import { isDomNode } from '../utils/is-element.js';
+import { isFunction } from '../utils/value-guards.js';
+import { decorationKind, decorationSpec } from './decoration-parts.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { drawReservedText, insertedReservedBoxes, withReservedWords } from './inserted-reserved.js';
 import { insertedTexts } from './inserted-texts.js';
@@ -44,7 +46,10 @@ const second = (() => {
 })();
 
 // The boxes are part of the widget's key: a word drawn with other boxes is drawn again.
-const key = (each: DecorationSet) => (each.find()[0]?.spec as { key?: string } | undefined)?.key;
+function key(each: DecorationSet) {
+  const [first] = each.find();
+  return first ? decorationSpec(first).key : undefined;
+}
 
 const stored = (text: string) =>
   readDocumentFile(
@@ -97,9 +102,13 @@ describe('inserted words on the pages', () => {
       .find()
       .find((each) => decorationSpec(each).insertedText === 'sn\u2603w ');
     if (!deleted) throw new Error('no deleted word');
-    const { toDOM } = (
-      deleted as unknown as { type: { toDOM: Parameters<typeof Decoration.widget>[1] } }
-    ).type;
+    const draw = decorationKind(deleted)?.toDOM;
+    if (!isFunction(draw)) throw new Error('the deleted word draws nothing');
+    const toDOM: Parameters<typeof Decoration.widget>[1] = (drawing, getPos) => {
+      const node: unknown = draw.call(undefined, drawing, getPos);
+      if (!isDomNode(node)) throw new Error('the deleted word drew no node');
+      return node;
+    };
     // Drawn on the second page, at the position the comparison is mapped to there.
     const set = DecorationSet.create(twoPages, [Decoration.widget(second, toDOM, deleted.spec)]);
     const state = pagesState(twoPages, stubEngine({ reserved: new Set(['\u2603']) }));

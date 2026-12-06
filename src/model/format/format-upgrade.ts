@@ -3,11 +3,15 @@
 // upgrade gives back the file it was given; a file of a version with no step is left for the
 // reader to refuse.
 
-import type { Fields } from '../../utils/value-guards.js';
+import { type Fields, isFields } from '../../utils/value-guards.js';
 import { DOCUMENT_FORMAT_VERSION } from './document-format.js';
 import { TEMPLATE_FORMAT_VERSION } from './template-format.js';
 
-type StoredFile = Fields;
+/** A stored file as parsed, of any format version: a record whose fields are still to be checked. */
+export type StoredFile = Fields;
+
+/** Whether a parsed value is a stored file of some format version, to upgrade next. */
+export const isStoredFile = (value: unknown): value is StoredFile => isFields(value);
 
 /** A step from one format version to the next. */
 interface FormatUpgrade {
@@ -19,9 +23,8 @@ interface FormatUpgrade {
 const DOCUMENT_UPGRADES: readonly FormatUpgrade[] = [];
 const TEMPLATE_UPGRADES: readonly FormatUpgrade[] = [];
 
-function upgrade(file: unknown, steps: readonly FormatUpgrade[], current: number): unknown {
-  if (!file || typeof file !== 'object' || Array.isArray(file)) return file;
-  let stored = file as StoredFile;
+function upgrade(file: StoredFile, steps: readonly FormatUpgrade[], current: number): StoredFile {
+  let stored = file;
   while (stored.formatVersion !== current) {
     const step = steps.find(({ from }) => from === stored.formatVersion);
     if (!step) return stored;
@@ -30,12 +33,15 @@ function upgrade(file: unknown, steps: readonly FormatUpgrade[], current: number
   return stored;
 }
 
-/** A stored document at the current format version, read next with `readDocumentFile`. */
-export function upgradeDocumentFile(file: unknown): unknown {
+/**
+ * A stored document at the current format version, checked next with `isDocumentFile` and read
+ * with `readDocumentFile`.
+ */
+export function upgradeDocumentFile(file: StoredFile): StoredFile {
   return upgrade(file, DOCUMENT_UPGRADES, DOCUMENT_FORMAT_VERSION);
 }
 
 /** A stored template at the current format version, validated next with `validateTemplateFile`. */
-export function upgradeTemplateFile(file: unknown): unknown {
+export function upgradeTemplateFile(file: StoredFile): StoredFile {
   return upgrade(file, TEMPLATE_UPGRADES, TEMPLATE_FORMAT_VERSION);
 }

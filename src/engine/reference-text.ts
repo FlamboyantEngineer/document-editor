@@ -8,8 +8,8 @@ import type { Transaction } from 'prosemirror-state';
 import {
   EXTERNAL_DOCUMENT_REFERENCE_TYPE,
   formatReference,
-  readReferenceBaseline,
   type ReferenceBaseline,
+  referenceBaselineOf,
   type TemplateFile,
 } from '../model/index.js';
 
@@ -106,7 +106,7 @@ export function renderCitations(
   for (const reference of [...references].reverse()) {
     const { attrs } = reference.mark;
     const refType = String(attrs.refType ?? '');
-    const baseline = readReferenceBaseline(attrs.referenceBaseline);
+    const baseline = referenceBaselineOf(reference.mark);
     if (refType.startsWith('internal-') || !baseline) continue;
     const text = citationText(
       { refType, baseline, includeRevision: attrs.includeRevision === true },

@@ -234,7 +234,11 @@ describe('a clipboard range with partial list and quote edges in separate sectio
           }
           pages?.drain();
           const doc = pages?.projection.state.doc ?? view.state.doc;
-          expect(doc.children.map((part) => part.attrs.sectionName)).toEqual(['A', 'B', 'C']);
+          expect(doc.children.map((part) => part.attrs)).toMatchObject([
+            { sectionName: 'A' },
+            { sectionName: 'B' },
+            { sectionName: 'C' },
+          ]);
           const [first, middle, last] = documentRegions(doc, new Set(['content'])).map(
             ({ node }) => {
               const content = document.createElement('div');

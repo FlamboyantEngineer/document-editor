@@ -13,7 +13,7 @@ import {
 import {
   ALIGNED_TABLE_COLUMN_WIDTH,
   firstRowColumnWidths,
-  parseObjectLayout,
+  objectLayoutOf,
 } from '../../model/schema/object-layout.js';
 
 /** The width of a table's lines between columns and between rows. */
@@ -54,7 +54,7 @@ export function tableColumns(
 ): TableColumns {
   const stored = firstRowColumnWidths(table);
   const own = Array.from({ length: count }, (_, index) => stored[index] ?? 0);
-  const layout = parseObjectLayout(table.attrs.objectLayout);
+  const layout = objectLayoutOf(table);
   const room = Math.max(0, available - borders.vertical);
   if (layout) {
     const widths = own.map((width) => width || ALIGNED_TABLE_COLUMN_WIDTH);

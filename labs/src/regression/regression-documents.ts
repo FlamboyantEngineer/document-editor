@@ -7,6 +7,7 @@ import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
   type DocumentFile,
+  isTemplateFile,
   resolveTemplateFile,
   type TemplateFile,
 } from '../../../src/model/index.js';
@@ -90,7 +91,7 @@ import regressionSplitCode from '../../../test/fixtures/documents/templates/regr
 import regressionTables from '../../../test/fixtures/documents/templates/regression-tables.json' with { type: 'json' };
 import regressionWideNodes from '../../../test/fixtures/documents/templates/regression-wide-nodes.json' with { type: 'json' };
 import unnamedSections from '../../../test/fixtures/documents/unnamed-sections.json' with { type: 'json' };
-import { isDocumentFile, isTemplateFile } from '../../../test/stored-files.js';
+import { isDocumentFile } from '../../../test/stored-files.js';
 
 /** The regression documents the labs show, by their name in the set. */
 export const REGRESSION_DOCUMENTS = {
@@ -165,7 +166,13 @@ export type RegressionDocumentName = keyof typeof REGRESSION_DOCUMENTS;
 export const REGRESSION_DOCUMENT_NAMES: readonly RegressionDocumentName[] =
   keysOf(REGRESSION_DOCUMENTS);
 
-const TEMPLATES = new Map<string, unknown>([
+// A regression template as the stored template it is; a broken fixture fails loudly.
+function readRegressionTemplate<V>(value: V): TemplateFile {
+  if (!isTemplateFile(value)) throw new TypeError('A regression template is not a template file');
+  return value;
+}
+
+const TEMPLATES = new Map<string, TemplateFile>([
   [BASE_TEMPLATE_ID, BASE_TEMPLATE],
   ...[
     regressionBase,
@@ -185,7 +192,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionSplitCode,
     regressionTables,
     regressionWideNodes,
-  ].map((template) => [template.id, template] as const),
+  ].map((template) => [template.id, readRegressionTemplate(template)] as const),
 ]);
 
 /** A template resolved over the regression set's templates and the base template. */

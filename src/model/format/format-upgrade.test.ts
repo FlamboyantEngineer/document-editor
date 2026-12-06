@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isString } from '../../utils/value-guards.js';
 import {
   DOCUMENT_FORMAT_VERSION,
+  isStoredFile,
   type SettingShape,
   STORED_MARK_TYPES,
   STORED_NODE_TYPES,
@@ -49,7 +50,7 @@ describe('format versions', () => {
     expect(upgradeTemplateFile(template)).toBe(template);
     const older = { formatVersion: 0, sections: [] };
     expect(upgradeDocumentFile(older)).toBe(older);
-    expect(upgradeDocumentFile('not a file')).toBe('not a file');
+    expect(isStoredFile('not a file')).toBe(false);
   });
 
   it('DOCE-FORMAT-8.2 records every stored node, mark and template setting name', () => {
