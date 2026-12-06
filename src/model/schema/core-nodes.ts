@@ -137,8 +137,8 @@ const doc: NodeSpec = {
   attrs: {
     language: {
       default: null,
-      validate: (value) => {
-        if (value !== null && canonicalLanguage(value) !== value)
+      validate: <V>(value: V) => {
+        if (value !== null && (!isString(value) || canonicalLanguage(value) !== value))
           throw new RangeError('A document language is a canonical language tag');
       },
     },

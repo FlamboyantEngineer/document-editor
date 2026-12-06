@@ -39,6 +39,12 @@ const times = (small: string, large: string) => {
   return best;
 };
 
+// Asserts a read of the large text takes not much more than sixteen times the small one's.
+function expectGrowsLinearly(label: string, small: string, large: string): void {
+  const best = times(small, large);
+  expect(best.large, label).toBeLessThan(best.small * 64 + 5);
+}
+
 describe('reading Markdown edge cases', () => {
   it('DOCE-IMPORT-4.4 reads a single paragraph with more inline runs than a call can take', () => {
     const count = 75_000;
@@ -154,14 +160,10 @@ describe('reading Markdown edge cases', () => {
   it('DOCE-IMPORT-4.4 reads unclosed emphasis, links, math, tags and variables, emphasis runs and wide tables in time that grows with the text', () => {
     // Sixteen times the text: about sixteen to twenty times the time, where rescanning to the end
     // gives 256. The wide margin keeps a slow or busy runner from failing a linear reader.
-    const grows = (label: string, small: string, large: string) => {
-      const best = times(small, large);
-      expect(best.large, label).toBeLessThan(best.small * 64 + 5);
-    };
-    grows('wide table', wideTable(500), wideTable(8000));
+    expectGrowsLinearly('wide table', wideTable(500), wideTable(8000));
     for (const unit of ['*a ', '**a*', '[a](', '$a ', '<u>a ', '{{a}} {{']) {
       expect(blocksOf(unit.repeat(10))).toHaveLength(1);
-      grows(unit, unit.repeat(500), unit.repeat(8000));
+      expectGrowsLinearly(unit, unit.repeat(500), unit.repeat(8000));
     }
   }, 30_000);
 

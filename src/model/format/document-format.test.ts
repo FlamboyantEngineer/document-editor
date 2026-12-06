@@ -5,6 +5,7 @@ import { documentSchema, findNode } from '../../../test/document-markup.js';
 import type { Fields } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
+  isDocumentFile,
   isDocumentFormatError,
   readDocumentFile,
   writeDocumentFile,
@@ -63,7 +64,7 @@ const cell = (width: number[]) => ({
   attrs: { colwidth: width },
   content: [{ type: 'paragraph' }],
 });
-const read = (file: unknown) => () => readDocumentFile(file, documentSchema).doc;
+const read = (file: DocumentFile) => () => readDocumentFile(file, documentSchema).doc;
 
 describe('stored document format', () => {
   it('DOCE-FORMAT-1.1 reads a stored document and writes it back unchanged', () => {
@@ -78,11 +79,8 @@ describe('stored document format', () => {
       revision: 'r7',
     });
     expect(writeDocumentFile(doc).template).toBeNull();
-    for (const template of ['report', { revision: 'r7' }, { id: 'report', revision: 7 }]) {
-      expect(() => readDocumentFile({ ...FILE, template }, documentSchema).doc).toThrow(
-        expect.objectContaining({ path: 'template' }),
-      );
-    }
+    for (const template of ['report', { revision: 'r7' }, { id: 'report', revision: 7 }])
+      expect(isDocumentFile({ ...FILE, template })).toBe(false);
   });
 
   it('DOCE-FORMAT-1.1 writes an empty section back empty', () => {
@@ -229,7 +227,7 @@ describe('stored document format', () => {
   });
 
   it('DOCE-FORMAT-1.4 names where a stored document cannot be read', () => {
-    expect(read({ ...FILE, formatVersion: 2 })).toThrow('formatVersion: must be 1');
+    expect(isDocumentFile({ ...FILE, formatVersion: 2 })).toBe(false);
     let failure: unknown;
     try {
       read({ formatVersion: 1, sections: [{ content: [{ type: 'poster' }] }] })();
@@ -289,31 +287,30 @@ describe('stored sections', () => {
     }
   });
 
-  it('DOCE-FORMAT-1.6 refuses a section setting of the wrong kind, or leaves it out when lenient', () => {
-    const wrong = { formatVersion: 1, sections: [{ editable: 'no', header: [], content: [] }] };
-    expect(() => readDocumentFile(wrong, documentSchema).doc).toThrow(
-      'sections[0].editable: editable has the wrong kind of value',
+  it('DOCE-FORMAT-1.6 does not take a section setting of the wrong kind for a stored document', () => {
+    expect(isDocumentFile({ formatVersion: 1, sections: [{ editable: 'no', content: [] }] })).toBe(
+      false,
     );
-    const { doc, problems } = readDocumentFile(wrong, documentSchema, { unknown: 'drop' });
-    expect(problems.map((problem) => problem.path)).toEqual([
-      'sections[0].editable',
-      'sections[0].header',
-    ]);
-    expect(writeDocumentFile(doc).sections).toEqual([{ name: null, content: [] }]);
+    expect(isDocumentFile({ formatVersion: 1, sections: [{ header: [], content: [] }] })).toBe(
+      false,
+    );
+    expect(isDocumentFile({ formatVersion: 1, sections: [{ editable: false, content: [] }] })).toBe(
+      true,
+    );
   });
 
   it('DOCE-FORMAT-1.7 keeps the document language and its variables texts beside its sections', () => {
-    const stored = {
+    const stored: DocumentFile = {
       formatVersion: 1,
       language: 'en-GB',
       values: { 'document.name': 'Interface notes', 'date.current': '26 November 2026' },
       sections: [{ name: null, content: [] }],
-    } as const;
+    };
     const { doc } = readDocumentFile(stored, documentSchema);
     expect(doc.attrs).toMatchObject({ language: 'en-GB', values: stored.values });
     expect(writeDocumentFile(doc)).toEqual({ ...stored, template: null });
     // A file stored before them reads with neither, and writes back as it was.
-    const older = {
+    const older: DocumentFile = {
       formatVersion: 1,
       template: null,
       sections: [
@@ -324,7 +321,7 @@ describe('stored sections', () => {
           ],
         },
       ],
-    } as const;
+    } satisfies DocumentFile;
     const read = readDocumentFile(older, documentSchema).doc;
     expect(read.attrs).toMatchObject({ language: null, values: null });
     expect(writeDocumentFile(read)).toEqual(older);
@@ -341,33 +338,27 @@ describe('stored sections', () => {
   });
 
   it('DOCE-FORMAT-1.7 keeps the document direction, left out when unset', () => {
-    const stored = {
+    const stored: DocumentFile = {
       formatVersion: 1,
       template: null,
       direction: 'rtl',
       sections: [{ name: null, content: [] }],
-    } as const;
+    };
     const { doc } = readDocumentFile(stored, documentSchema);
     expect(doc.attrs.direction).toBe('rtl');
     expect(writeDocumentFile(doc)).toEqual(stored);
-    const wrong = { ...stored, direction: 'auto' };
-    expect(() => readDocumentFile(wrong, documentSchema)).toThrow(
-      'direction: direction has the wrong kind of value',
-    );
-    const lenient = readDocumentFile(wrong, documentSchema, { unknown: 'drop' });
-    expect(lenient.problems.map((problem) => problem.path)).toEqual(['direction']);
-    expect(lenient.doc.attrs.direction).toBeNull();
-    expect(writeDocumentFile(lenient.doc)).not.toHaveProperty('direction');
+    expect(isDocumentFile({ ...stored, direction: 'auto' })).toBe(false);
   });
 
-  it('DOCE-FORMAT-1.7 refuses a language or values of the wrong kind, or leaves them out when lenient', () => {
+  it('DOCE-FORMAT-1.7 refuses a language that is no language tag, or leaves it out when lenient, and values that are not texts', () => {
     const sections = [{ name: null, content: [] }];
-    const wrong = { formatVersion: 1, language: 'en_GB!', values: { a: 1 }, sections };
+    const wrong: DocumentFile = { formatVersion: 1, language: 'en_GB!', sections };
     expect(() => readDocumentFile(wrong, documentSchema)).toThrow(
       'language: language has the wrong kind of value',
     );
     const { doc, problems } = readDocumentFile(wrong, documentSchema, { unknown: 'drop' });
-    expect(problems.map((problem) => problem.path)).toEqual(['language', 'values']);
+    expect(problems.map((problem) => problem.path)).toEqual(['language']);
     expect(doc.attrs).toMatchObject({ language: null, values: null });
+    expect(isDocumentFile({ formatVersion: 1, values: { a: 1 }, sections })).toBe(false);
   });
 });

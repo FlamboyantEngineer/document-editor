@@ -16,10 +16,10 @@ import {
   hasParagraphNumberingContent,
   headingNumberText,
   isDeletedCopy,
-  normalizeParagraphLevel,
   type NumberingAffixes,
   type NumberingStyleConfig,
   numbersParagraphs,
+  paragraphLevelOf,
   type ParagraphLevelStyle,
   paragraphNumberingIndentationStyle,
   type ResolvedNumbering,
@@ -213,7 +213,7 @@ export function numberedParagraphs(
         return false;
       }
       if (head === undefined && !hasParagraphNumberingContent(node)) return false;
-      const level = normalizeParagraphLevel(node.attrs.paragraphLevel);
+      const level = paragraphLevelOf(node);
       const levelStyle = resolveParagraphLevelStyle(config, level, counting.headingDepth);
       const parts = advanceParagraphCounters(counting.counters, level);
       const { context } = counting;

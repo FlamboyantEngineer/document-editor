@@ -7,7 +7,7 @@ import type { Writable } from '../../utils/writable.js';
 import { abbreviationTargetId, compareAbbreviations } from '../glossary.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../reference-format.js';
 import { captionNodeOf } from '../schema/caption-content.js';
-import { deriveLinkedCodeBlockCaption } from '../schema/caption-text.js';
+import { linkedCodeCaptionOf } from '../schema/caption-text.js';
 import {
   citedAttrs,
   citedGroup,
@@ -257,7 +257,7 @@ function currentText(node: ProseMirrorNode): string {
 // A node's caption when its type has one, as it reads now, or its text as it reads now. A table's
 // or a code block's caption is in its parent, before it; linked code's names its source.
 function defaultText(node: ProseMirrorNode, parent?: ProseMirrorNode | null): string {
-  if (node.type.name === 'linked_code_block') return deriveLinkedCodeBlockCaption(node.attrs.url);
+  if (node.type.name === 'linked_code_block') return linkedCodeCaptionOf(node);
   const caption = captionNodeOf(node, parent);
   if (caption) return currentText(caption);
   return isCaptionedType(node) ? '' : currentText(node);

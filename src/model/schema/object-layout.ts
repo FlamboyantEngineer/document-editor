@@ -1,8 +1,8 @@
 // How a figure or table sits across the content width: left, centered, right or fitted to the
 // page width, and the column widths an aligned table renders at.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { isMissing } from '../../utils/value-guards.js';
+import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isMissing, isString } from '../../utils/value-guards.js';
 import {
   TABLE_BORDER_1PX_CLASS,
   TABLE_BORDER_HORIZONTAL_CLASS,
@@ -17,8 +17,15 @@ export const OBJECT_LAYOUT_OPTIONS: readonly { value: ObjectLayout; label: strin
   { value: 'fit-page-width', label: 'Fit to page width' },
 ];
 
-export function parseObjectLayout(value: unknown): ObjectLayout | null {
+/** A stored or written object layout, or null for none or anything else. */
+export function parseObjectLayout(value: string | null | undefined): ObjectLayout | null {
   return OBJECT_LAYOUT_OPTIONS.find((option) => option.value === value)?.value ?? null;
+}
+
+/** A figure's or table's object layout (its `objectLayout`), or null for none. */
+export function objectLayoutOf(node: { readonly attrs: Attrs }): ObjectLayout | null {
+  const value: unknown = node.attrs.objectLayout;
+  return isString(value) ? parseObjectLayout(value) : null;
 }
 
 /** An aligned object's side margins, as CSS. */
@@ -27,8 +34,7 @@ interface ObjectLayoutStyle {
   marginRight?: string;
 }
 
-export function objectLayoutStyle(value: unknown): ObjectLayoutStyle {
-  const layout = parseObjectLayout(value);
+export function objectLayoutStyle(layout: ObjectLayout | null): ObjectLayoutStyle {
   if (!layout) return {};
   return {
     marginLeft: layout === 'center' || layout === 'right' ? 'auto' : '0',
@@ -37,7 +43,7 @@ export function objectLayoutStyle(value: unknown): ObjectLayoutStyle {
 }
 
 export function objectLayoutCss(value: string | null): string {
-  const style = objectLayoutStyle(value);
+  const style = objectLayoutStyle(parseObjectLayout(value));
   return isMissing(style.marginLeft)
     ? ''
     : `margin-left:${style.marginLeft};margin-right:${style.marginRight}`;
@@ -88,12 +94,13 @@ interface TableLayoutStyle extends ObjectLayoutStyle {
 }
 
 export function tableObjectLayoutStyle(node: ProseMirrorNode): TableLayoutStyle {
-  if (!parseObjectLayout(node.attrs.objectLayout)) return {};
+  const layout = objectLayoutOf(node);
+  if (!layout) return {};
   // The aligned wrapper includes the outer border so the page's content clip retains it.
   return {
-    ...objectLayoutStyle(node.attrs.objectLayout),
+    ...objectLayoutStyle(layout),
     width:
-      node.attrs.objectLayout === 'fit-page-width'
+      layout === 'fit-page-width'
         ? '100%'
         : tableColumnTotalCss(tableObjectColumnWidths(node), node),
   };
@@ -109,7 +116,7 @@ export function tableCaptionLineStyle(node: ProseMirrorNode): {
   marginLeft?: string;
   marginRight?: string;
 } {
-  if (parseObjectLayout(node.attrs.objectLayout)) return tableObjectLayoutStyle(node);
+  if (objectLayoutOf(node)) return tableObjectLayoutStyle(node);
   const widths = firstRowColumnWidths(node);
   return widths.length && widths.every((width) => width > 0)
     ? { width: tableColumnTotalCss(widths, node) }

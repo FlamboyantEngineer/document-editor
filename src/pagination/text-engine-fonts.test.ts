@@ -5,15 +5,16 @@ import { fontsourceFaces, harfBuzzWasm } from '../../test/font-files-node.js';
 import { createFontFileMeasurer } from '../layout-engine/font-files/measurer.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { replaceFonts } from './font-settings.js';
 import { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine, TextMeasureContext } from './text-engine-types.js';
 
 // Two hosts serving different bytes under one logical family: Arimo and Cousine, both as "Body".
 const FAMILY = 'Body';
 // The base template with every family it names as that one.
-const template = JSON.parse(
-  JSON.stringify(BASE_TEMPLATE).replaceAll(/"(?:Arial|Courier New)"/gu, JSON.stringify(FAMILY)),
-) as typeof BASE_TEMPLATE;
+const template = replaceFonts(BASE_TEMPLATE, (stack) =>
+  stack === 'Arial' || stack === 'Courier New' ? FAMILY : stack,
+);
 const schema = createDocumentSchema();
 const node = (name: string, content: Parameters<typeof schema.node>[2], attrs = null) =>
   schema.node(name, attrs, content);

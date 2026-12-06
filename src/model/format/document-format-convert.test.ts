@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
+import { expectDocumentFile } from '../../../test/stored-files.js';
 import { type Fields, isString } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
+  isDocumentFile,
   readDocumentFile,
   readHtml,
   type StoredNode,
@@ -59,7 +61,7 @@ describe('lenient reading', () => {
         content: [{ type: 'text', text: 'another source' }],
       },
     ]) {
-      const file = { formatVersion: 1, sections: [{ content: [math] }] };
+      const file: DocumentFile = { formatVersion: 1, sections: [{ content: [math] }] };
       expect(() => readDocumentFile(file, documentSchema)).toThrow();
       const dropped = readDocumentFile(file, documentSchema, { unknown: 'drop' });
       expect(dropped.problems).toHaveLength(1);
@@ -85,7 +87,7 @@ describe('lenient reading', () => {
       attrs: { src: 'cat.png', width: 40, height: 30 },
       content: [caption, { type: 'paragraph' }],
     };
-    const file = { formatVersion: 1, sections: [{ content: [figure] }] };
+    const file: DocumentFile = { formatVersion: 1, sections: [{ content: [figure] }] };
     expect(() => readDocumentFile(file, documentSchema)).toThrow(
       'sections[0].content[0].content[1]: figure does not allow paragraph',
     );
@@ -154,11 +156,11 @@ describe('lenient reading', () => {
   });
 
   it('DOCE-FORMAT-1.5 lists the keys and section settings the format does not know', () => {
-    const file = {
+    const file = expectDocumentFile({
       formatVersion: 1,
       sections: [{ name: 'body', columns: 2, content: [] }],
       owner: 'ada',
-    };
+    });
     expect(() => readDocumentFile(file, documentSchema)).toThrow('owner: unknown key owner');
     const { problems } = readDocumentFile(file, documentSchema, { unknown: 'keep' });
     expect(problems).toEqual([
@@ -291,9 +293,7 @@ describe('lenient reading', () => {
   });
 
   it('DOCE-FORMAT-1.5 still refuses a file that is not a stored document', () => {
-    expect(() =>
-      readDocumentFile({ formatVersion: 2, sections: [] }, documentSchema, { unknown: 'keep' }),
-    ).toThrow('formatVersion: must be 1');
+    expect(isDocumentFile({ formatVersion: 2, sections: [] })).toBe(false);
   });
 });
 

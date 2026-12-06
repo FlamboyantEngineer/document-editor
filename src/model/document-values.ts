@@ -24,8 +24,8 @@ export function isDocumentValues(value: unknown): value is DocumentValues {
 }
 
 /** A language tag in its canonical form, such as `en-GB`; null for none or one that is not a tag. */
-export function canonicalLanguage(value: unknown): string | null {
-  if (!isString(value) || !value.trim()) return null;
+export function canonicalLanguage(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
   try {
     return Intl.getCanonicalLocales(value.trim())[0] ?? null;
   } catch {
@@ -62,7 +62,8 @@ export function documentDirection(
 
 /** A document's own language, null when it names none. */
 export function ownLanguage(doc: ProseMirrorNode): string | null {
-  return canonicalLanguage(doc.attrs.language);
+  const language: unknown = doc.attrs.language;
+  return isString(language) ? canonicalLanguage(language) : null;
 }
 
 /**

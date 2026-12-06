@@ -1,9 +1,9 @@
 // Restore markers a writer's change wrote inside a run another writer removed at the same moment
 // (DOCE-COLLAB-4.14), read from two shared texts that exchange their changes in either order.
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type Transaction } from '@y/y';
-import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
+import { $textOp, create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import { describe, expect, it } from 'vitest';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import { repairRestores, staleRestores } from './stale-restores.js';
 
 type Ops = (change: DeltaBuilderAny) => void;
@@ -18,12 +18,13 @@ function peers() {
     .applyDelta(
       createDelta().insert('Report ').insert('each fault', BOLD).insert(' within.').done(),
     );
-  return [1, 2].map((client) => {
+  const peer = (client: number) => {
     const doc = new Doc();
     doc.clientID = client;
     applyUpdate(doc, encodeStateAsUpdate(seed));
     return doc;
-  }) as [Doc, Doc];
+  };
+  return [peer(1), peer(2)] as const;
 }
 
 const change = (doc: Doc, ops: Ops) => {
@@ -36,9 +37,9 @@ const change = (doc: Doc, ops: Ops) => {
 function read(doc: Doc): string {
   let text = '';
   for (let op = doc.get('text').toDelta().children.start; op !== null; op = op.next) {
-    const insert = (op as { insert?: unknown }).insert;
-    const format = (op as { format?: Record<string, unknown> | null }).format;
-    if (isString(insert)) text += format?.bold ? `[${insert}]` : insert;
+    if (!$textOp.check(op)) continue;
+    const bold: unknown = op.format?.bold;
+    text += bold ? `[${op.insert}]` : op.insert;
   }
   return text;
 }
@@ -49,9 +50,9 @@ const REMOTE = Symbol('remote');
 function links(doc: Doc): string[] {
   const runs: string[] = [];
   for (let op = doc.get('text').toDelta().children.start; op !== null; op = op.next) {
-    const insert = (op as { insert?: unknown }).insert;
-    const link = (op as { format?: { link?: { href: string } } | null }).format?.link;
-    if (isString(insert) && link) runs.push(`${insert} ${link.href}`);
+    const link: unknown = $textOp.check(op) ? op.format?.link : null;
+    if ($textOp.check(op) && isFields(link) && isString(link.href))
+      runs.push(`${op.insert} ${link.href}`);
   }
   return runs;
 }

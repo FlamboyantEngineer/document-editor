@@ -18,7 +18,6 @@ import { positionOf } from '../../test/flow-edits.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { insertTable } from '../engine/tables.js';
-import type { DocumentFile } from '../model/index.js';
 
 const paragraph = (id: string, text: string) => ({
   type: 'paragraph',
@@ -112,9 +111,9 @@ function room(start: Node = START) {
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
   const shared = expectPresent(sharedDocument(relay.room));
-  const [ada, lin] = [1, 2].map((id) =>
-    headlessEditor(shared, { doc: relay.join(id), manual: true }),
-  ) as [HeadlessEditor, HeadlessEditor];
+  const join = (id: number) => headlessEditor(shared, { doc: relay.join(id), manual: true });
+  const ada = join(1);
+  const lin = join(2);
   return { relay, ada, lin };
 }
 
@@ -148,14 +147,14 @@ function heldAfter(
 
 describe('a deletion across blocks while another writer types inside them', () => {
   for (const { name, range, typed, kept } of CASES) {
+    const deletion = (editor: HeadlessEditor) => {
+      const { from, to } = range(editor.state.doc);
+      editor.dispatch(editor.state.tr.delete(from, to));
+    };
+    const typing = (editor: HeadlessEditor) =>
+      editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, typed)));
     for (const holder of ['ada', 'lin'] as const) {
       it(`DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 ${kept ? 'keeps' : 'deletes'} typing in ${name}, the ${holder === 'lin' ? 'typing' : 'deletion'} held`, () => {
-        const deletion = (editor: HeadlessEditor) => {
-          const { from, to } = range(editor.state.doc);
-          editor.dispatch(editor.state.tr.delete(from, to));
-        };
-        const typing = (editor: HeadlessEditor) =>
-          editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, typed)));
         const edits =
           holder === 'lin' ? { first: deletion, held: typing } : { first: typing, held: deletion };
         const shared = heldAfter(room(), edits, holder);
@@ -188,13 +187,16 @@ const insertion = (editor: HeadlessEditor) => {
   });
 };
 
+const typeInLaterTable = (editor: HeadlessEditor) =>
+  editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, 'cell')));
+
 describe('a table inserted before another while a writer types in that one', () => {
   for (const holder of ['ada', 'lin'] as const) {
-    it(`DOCE-COLLAB-6.10 keeps the typing in its own table's cell, the ${holder === 'lin' ? 'typing' : 'insertion'} held`, () => {
-      const typing = (editor: HeadlessEditor) =>
-        editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, 'cell')));
+    it(`DOCE-COLLAB-6.10 keeps the typeInLaterTable in its own table's cell, the ${holder === 'lin' ? 'typeInLaterTable' : 'insertion'} held`, () => {
       const edits =
-        holder === 'lin' ? { first: insertion, held: typing } : { first: typing, held: insertion };
+        holder === 'lin'
+          ? { first: insertion, held: typeInLaterTable }
+          : { first: typeInLaterTable, held: insertion };
       const shared = heldAfter(room(), edits, holder);
       const cells: string[] = [];
       shared.descendants((node) => {
@@ -240,30 +242,35 @@ const NESTED = readFixture({
       ],
     },
   ],
-} as unknown as DocumentFile);
+});
 
-describe('a deletion into a nested list while another writer types where it starts', () => {
-  // The editor deletes from inside the first block into the nested item as a replacement around
-  // the item's text, which it lifts out of the lists.
-  const deletion = (editor: HeadlessEditor) => {
-    const { doc } = editor.state;
-    editor.dispatch(editor.state.tr.delete(positionOf(doc, 'aaaa') + 1, positionOf(doc, 'ccc')));
-  };
-  const typing = (editor: HeadlessEditor) =>
-    editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, 'aaaa') + 3));
+const typeAtNestedStart = (editor: HeadlessEditor) =>
+  editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, 'aaaa') + 3));
 
-  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 keeps the typing, the deletion held', () => {
-    const shared = heldAfter(room(NESTED), { first: typing, held: deletion }, 'ada');
+// The editor deletes from inside the first block into the nested item as a replacement around
+// the item's text, which it lifts out of the lists.
+const deleteIntoNested = (editor: HeadlessEditor) => {
+  const { doc } = editor.state;
+  editor.dispatch(editor.state.tr.delete(positionOf(doc, 'aaaa') + 1, positionOf(doc, 'ccc')));
+};
+
+describe('a deleteIntoNested into a nested list while another writer types where it starts', () => {
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 keeps the typeAtNestedStart, the deleteIntoNested held', () => {
+    const shared = heldAfter(
+      room(NESTED),
+      { first: typeAtNestedStart, held: deleteIntoNested },
+      'ada',
+    );
     expect(shared.textContent.includes('NEW')).toBe(true);
   });
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 keeps it as the text typed, which its writer then deletes', () => {
     const { relay, ada, lin } = room(NESTED);
-    typing(lin);
+    typeAtNestedStart(lin);
     lin.runScheduled();
     relay.send(lin.doc);
     ada.lagging = true;
-    deletion(ada);
+    deleteIntoNested(ada);
     relay.receive(ada.doc);
     ada.runScheduled();
     ada.lagging = false;

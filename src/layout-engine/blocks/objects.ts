@@ -6,7 +6,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { TextMeasurement } from '../../model/pagination/text-split.js';
-import { parseObjectLayout } from '../../model/schema/object-layout.js';
+import { objectLayoutOf } from '../../model/schema/object-layout.js';
 import { isNumber, isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
 import { type MathLayouts, type PlacedMath, placeMath } from '../math-atoms.js';
@@ -39,7 +39,7 @@ export function fixedImageBox(
 ): ImageBox {
   const width = sizeAttr(figure.attrs.width);
   const height = sizeAttr(figure.attrs.height);
-  const fit = parseObjectLayout(figure.attrs.objectLayout) === 'fit-page-width';
+  const fit = objectLayoutOf(figure) === 'fit-page-width';
   const shown = fit ? available : Math.min(width, available);
   const scaled = width ? (height * shown) / width : 0;
   return { width: shown, height: Math.min(scaled, Math.max(0, tallest)) };
@@ -58,7 +58,7 @@ function captionHeight(
 // The alignment a figure gives its caption, which spans the content width: the figure's own, as
 // the stylesheet draws it; none for a figure across the page width, whose caption keeps its own.
 function figureCaptionAlign(figure: ProseMirrorNode): TextAlign | undefined {
-  const layout = parseObjectLayout(figure.attrs.objectLayout);
+  const layout = objectLayoutOf(figure);
   return layout === null || layout === 'fit-page-width' ? undefined : layout;
 }
 

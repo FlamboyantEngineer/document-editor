@@ -123,9 +123,17 @@ describe('lists of contents per kind', () => {
   });
 
   it('DOCE-TEMPLATES-10.5 leaves out values that are not of their kind', () => {
-    const stored = JSON.parse(
-      '{ "leader": { "spacing": "1px;" }, "levels": [{ "indentation": "1em;", "size": "x}" }] }',
-    ) as ContentsSettings;
+    const stored: ContentsSettings = {
+      leader: {
+        spacing: '1px;',
+      },
+      levels: [
+        {
+          indentation: '1em;',
+          size: 'x}',
+        },
+      ],
+    };
     const { list, levels } = contentsListProperties(resolveContentsList(stored, 'toc'));
     for (const [name, value] of [...Object.entries(list), ...Object.entries(levels[0] ?? {})]) {
       expect(`${name}: ${value}`).not.toMatch(/[;{}]/);

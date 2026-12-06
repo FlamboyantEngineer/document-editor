@@ -9,6 +9,7 @@ import type { TextLine } from '../layout-engine/line-table.js';
 import { splitTextNode } from '../model/pagination/text-split.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { replaceFonts, replaceSettings } from './font-settings.js';
 import { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine, TextMeasureContext } from './text-engine-types.js';
 
@@ -93,9 +94,7 @@ function randomBlock(seed: number): ProseMirrorNode {
 }
 
 const aligned = (alignment: string) =>
-  JSON.parse(
-    JSON.stringify(BASE_TEMPLATE).replaceAll('"alignment":"left"', `"alignment":"${alignment}"`),
-  ) as typeof BASE_TEMPLATE;
+  replaceSettings(BASE_TEMPLATE, 'alignment', (each) => (each === 'left' ? alignment : each));
 
 const engineFor = (alignment: string) => createPagesTextEngine({ template: aligned(alignment) });
 
@@ -210,12 +209,9 @@ describe('split parts on the whole block’s lines, in a served font', () => {
   it.each(['left', 'justify'])(
     'DOCE-PAGINATION-3.7 lays each part out on the whole block’s lines, a soft hyphen counted (%s)',
     (alignment) => {
-      const template = JSON.parse(
-        JSON.stringify(aligned(alignment)).replaceAll(
-          /"(?:Arial|Courier New)"/gu,
-          JSON.stringify(FAMILY),
-        ),
-      ) as typeof BASE_TEMPLATE;
+      const template = replaceFonts(aligned(alignment), (stack) =>
+        stack === 'Arial' || stack === 'Courier New' ? FAMILY : stack,
+      );
       const engine = createPagesTextEngine({
         template,
         measureContext: context,

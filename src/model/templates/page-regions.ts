@@ -11,6 +11,7 @@ import {
 } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { isObject } from '../../utils/value-guards.js';
+import type { StoredNode } from '../format/document-format.js';
 import type { RegionSettings, TemplateFile } from '../format/template-format.js';
 import { resolveSectionRegion } from '../format/template-format-resolve.js';
 import { sectionScope } from '../pagination/document-pages.js';
@@ -37,7 +38,10 @@ function ownRegion(section: ProseMirrorNode, region: 'header' | 'footer'): Regio
 
 // A region's content as its page region holds it, or null when the region cannot hold it: content
 // that cannot be read, or that a header or footer does not allow, such as a column layout.
-function regionFragment(content: unknown, type: NodeType | undefined): Fragment | null {
+function regionFragment(
+  content: readonly StoredNode[],
+  type: NodeType | undefined,
+): Fragment | null {
   if (!type) return null;
   try {
     const fragment = Fragment.from(readTemplateContent(content, type.schema));

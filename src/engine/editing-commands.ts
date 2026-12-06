@@ -8,7 +8,7 @@ import { type Command, Selection, TextSelection, type Transaction } from 'prosem
 import {
   findTemplateSection,
   MAX_PARAGRAPH_LEVEL,
-  normalizeParagraphLevel,
+  paragraphLevelOf,
   regionAt,
   regionKind,
   resolveParagraphNumberingConfig,
@@ -73,7 +73,7 @@ export function changeParagraphLevel(direction: 1 | -1, template: () => Template
       if (node.type.name !== 'paragraph' || !isBodyParent(parent)) return true;
       if (!numbersParagraphs(resolved, state.doc.resolve(pos))) return false;
       applies = true;
-      const level = normalizeParagraphLevel(node.attrs.paragraphLevel);
+      const level = paragraphLevelOf(node);
       const next = Math.max(1, Math.min(MAX_PARAGRAPH_LEVEL, level + direction));
       if (next !== level) {
         levels.set(pos, next);

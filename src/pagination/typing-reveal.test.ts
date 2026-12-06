@@ -1,5 +1,7 @@
-import type { EditorView } from 'prosemirror-view';
+import { EditorState } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { documentSchema } from '../../test/document-markup.js';
 import { createTypingReveal } from './typing-reveal.js';
 
 // Counts the reveals, each finding the caret unless a test says otherwise.
@@ -12,7 +14,10 @@ function setup() {
   const dom = document.createElement('div');
   scroller.append(dom);
   document.body.append(scroller);
-  const view = { dom, isDestroyed: false } as unknown as EditorView;
+  const view = new EditorView(
+    { mount: dom },
+    { state: EditorState.create({ schema: documentSchema }) },
+  );
   const frames: (() => void)[] = [];
   const reveal = createTypingReveal({
     view,

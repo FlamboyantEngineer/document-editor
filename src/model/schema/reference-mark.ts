@@ -7,8 +7,8 @@ import type { Mark, MarkSpec } from 'prosemirror-model';
 import { type Fields, isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
 import {
-  readReferenceBaseline,
   type ReferenceBaseline,
+  referenceBaselineOf,
   referenceFormatKeyForMark,
   referenceFormatKeys,
 } from '../reference-format.js';
@@ -52,7 +52,7 @@ export function referencePrintHref(attrs: Fields, href?: CitationHref): string |
   if (refType.startsWith('internal-')) {
     return isString(attrs.targetId) && attrs.targetId ? `#${attrs.targetId}` : null;
   }
-  const baseline = readReferenceBaseline(attrs.referenceBaseline);
+  const baseline = referenceBaselineOf({ attrs });
   return baseline && href ? href({ refType, baseline }) : null;
 }
 
@@ -91,7 +91,7 @@ export function createReferenceMark(options: ResolvedSchemaOptions): MarkSpec {
     inclusive: false,
     parseDOM: [{ tag: 'span[data-reference="true"]', getAttrs: readReferenceAttrs }],
     toDOM(mark: Mark) {
-      const { refType, broken, includeRevision, referenceBaseline } = mark.attrs;
+      const { refType, broken, includeRevision } = mark.attrs;
       const attrs: DomAttributes = {
         'data-reference': 'true',
         'data-ref-type': String(refType || 'internal-heading'),
@@ -103,7 +103,7 @@ export function createReferenceMark(options: ResolvedSchemaOptions): MarkSpec {
       if (includeRevision) attrs['data-include-revision'] = 'true';
       if (broken) attrs['data-broken'] = 'true';
       // Derived and never parsed: a template's presentation of each reference type keys on it.
-      const formatKey = referenceFormatKeyForMark(refType, referenceBaseline, keys);
+      const formatKey = referenceFormatKeyForMark(mark.attrs, keys);
       if (formatKey) attrs['data-reference-format'] = formatKey;
       return ['span', attrs, 0];
     },

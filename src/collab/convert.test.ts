@@ -8,15 +8,16 @@ import {
   Doc,
   encodeStateAsUpdate,
   type Transaction,
-  type Type,
+  Type,
 } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { headlessEditor, readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { createDocumentSections, documentSectionsKey } from '../engine/document-sections.js';
 import { repairElementIds } from '../engine/element-ids.js';
-import type { DocumentFile } from '../model/format/document-format.js';
+import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { TemplateFile } from '../model/format/template-format.js';
@@ -60,17 +61,16 @@ const paragraph = (id: string, text: string) => ({
   attrs: { id },
   content: [{ type: 'text', text }],
 });
-const small = (content: unknown[]): DocumentFile =>
-  ({
-    formatVersion: 1,
-    template: { id: 'report', revision: '3' },
-    sections: [{ name: null, content }],
-  }) as DocumentFile;
+const small = (content: StoredNode[]): DocumentFile => ({
+  formatVersion: 1,
+  template: { id: 'report', revision: '3' },
+  sections: [{ name: null, content }],
+});
 
 describe('room conversion', () => {
   it('DOCE-COLLAB-6.2 converts without DOM globals', () => {
-    expect(typeof document).toBe('undefined');
-    expect(typeof window).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
+    expect('window' in globalThis).toBe(false);
   });
 
   it.each(documents)(
@@ -262,7 +262,10 @@ const plain = (value: string) => ({
 // the page's flow (DOCE-COLLAB-6.10).
 const placeIn = (doc: Doc, index: number, offset: number) => {
   let page: Type = doc.get('content');
-  for (const step of [0, 0, 1]) page = page.get(step) as Type;
+  for (const step of [0, 0, 1]) {
+    const child: unknown = page.get(step);
+    page = expectInstance(child, Type);
+  }
   const block = flowBlocksOf(schema, page)[index];
   if (!block) throw new Error(`No block ${String(index)}.`);
   return { type: page, index: block.start + 1 + offset };
@@ -279,8 +282,11 @@ function seeded(file: DocumentFile): Doc {
   writeRoomDocument(doc, file, { schema });
   return doc;
 }
-const file = (sections: unknown[], revision = '3'): DocumentFile =>
-  ({ formatVersion: 1, template: { id: 'report', revision }, sections }) as DocumentFile;
+const file = (sections: StoredSection[], revision = '3'): DocumentFile => ({
+  formatVersion: 1,
+  template: { id: 'report', revision },
+  sections,
+});
 
 describe('room updates', () => {
   const three = small([

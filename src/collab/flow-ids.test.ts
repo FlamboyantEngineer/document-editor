@@ -35,9 +35,9 @@ function room() {
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
   const start = expectPresent(sharedDocument(relay.room));
-  const [ada, grace] = [1, 2].map((id) =>
-    headlessEditor(start, { doc: relay.join(id), manual: true }),
-  ) as [HeadlessEditor, HeadlessEditor];
+  const join = (id: number) => headlessEditor(start, { doc: relay.join(id), manual: true });
+  const ada = join(1);
+  const grace = join(2);
   const settle = () => {
     for (let pass = 0; pass < 3; pass += 1) {
       ada.runScheduled();

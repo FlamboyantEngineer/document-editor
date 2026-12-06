@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { FontFaceFile } from '../host/font-files.js';
-import type { TemplateFile } from '../model/index.js';
+import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from '../model/index.js';
 import { renameTemplateFonts, resolveServedTemplate } from './served-template.js';
 
-const template = {
+const template: TemplateFile = {
+  formatVersion: TEMPLATE_FORMAT_VERSION,
+  id: 'served',
   styles: {
     paragraph: { font: 'Serif', size: '11pt' },
     heading1: { font: 'Arial' },
     codeBlock: { background: '#eee' },
   },
   sections: [{ name: 'notes', styles: { paragraph: { font: '"monospace"' } } }],
-} as unknown as TemplateFile;
+};
 
 const face = (family: string): FontFaceFile => ({
   family,

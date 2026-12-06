@@ -144,6 +144,7 @@ export {
   normalizeStructuredRevision,
   readReferenceBaseline,
   REFERENCE_TARGET_KINDS,
+  referenceBaselineOf,
   referenceFormatError,
   referenceFormatKey,
   referenceFormatKeyForMark,
@@ -158,6 +159,7 @@ export type { FormatCaptionLineTextOptions } from './schema/caption-text.js';
 export {
   deriveLinkedCodeBlockCaption,
   formatCaptionLineText,
+  linkedCodeCaptionOf,
   normalizeCaptionContinuedSuffix,
   normalizeCaptionText,
 } from './schema/caption-text.js';
@@ -194,6 +196,7 @@ export type { IdentityAttribute, IdentityAttributeCopy } from './schema/element-
 export {
   MAX_PARAGRAPH_LEVEL,
   normalizeParagraphLevel,
+  paragraphLevelOf,
   withElementOutput,
 } from './schema/element-attributes.js';
 export { EMBED_NODE, INLINE_EMBED_NODE, isEmbed, isInlineEmbed } from './schema/embed-nodes.js';
@@ -211,6 +214,7 @@ export type { ObjectLayout } from './schema/object-layout.js';
 export {
   OBJECT_LAYOUT_OPTIONS,
   objectLayoutCss,
+  objectLayoutOf,
   objectLayoutStyle,
   parseObjectLayout,
   tableCaptionLineStyle,
@@ -221,7 +225,6 @@ export type { DocumentSchemaOptions, ResolvedSchemaOptions } from './schema/sche
 export { resolveSchemaOptions } from './schema/schema-options.js';
 export type { ScriptProvenance, ScriptSignature } from './schema/script-nodes.js';
 export * from './signature-vector.js';
-export { storedText, textOf } from './stored-text.js';
 export { BASE_TEMPLATE, BASE_TEMPLATE_ID } from './templates/base-template.js';
 export { setPageRegions } from './templates/page-regions.js';
 export * from './templates/template-content.js';

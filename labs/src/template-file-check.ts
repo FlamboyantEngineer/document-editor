@@ -11,6 +11,8 @@ import {
   BASE_TEMPLATE_ID,
   createDocumentSchema,
   extensionRecord,
+  isStoredFile,
+  isTemplateFile,
   missingTemplateSettings,
   requiredTemplateSections,
   resolveTemplateFile,
@@ -20,7 +22,6 @@ import {
 } from '../../src/model/index.js';
 import type { JsonValue } from '../../src/utils/value-guards.js';
 import { parseJson } from '../../test/json.js';
-import { isTemplateFile } from '../../test/stored-files.js';
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
@@ -96,10 +97,10 @@ function check(source: string): TemplateCheck {
   } catch {
     return { errors: ['The template file is not JSON'] };
   }
-  const upgraded = upgradeTemplateFile(file);
-  const errors = validateTemplateFile(upgraded, { schema: SCHEMA });
-  if (errors.length || !isTemplateFile(upgraded)) return { errors };
-  const template = upgraded;
+  if (!isStoredFile(file)) return { errors: ['template must be an object'] };
+  const template = upgradeTemplateFile(file);
+  const errors = validateTemplateFile(template, { schema: SCHEMA });
+  if (errors.length || !isTemplateFile(template)) return { errors };
   return {
     errors,
     required: requiredTemplateSections(template).map((section) => section.name),
