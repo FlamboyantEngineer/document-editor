@@ -6,12 +6,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { ContentsLabels } from '../model/contents/contents-labels.js';
-import type {
-  CatalogEntry,
-  ContentsListProperties,
-  CustomProperties,
-  DomAttributes,
-} from '../model/index.js';
+import type { CatalogEntry, ContentsListProperties, CustomProperties } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { isElement } from '../utils/is-element.js';
 import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { chooseEntryWith } from './contents-keys.js';

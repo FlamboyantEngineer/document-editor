@@ -7,13 +7,8 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, type Transaction } from 'prosemirror-state';
 import { ReplaceAroundStep, ReplaceStep } from 'prosemirror-transform';
-import {
-  documentLanguage,
-  type DocumentValues,
-  LAYOUT_VARIABLES,
-  storedValues,
-  type TemplateFile,
-} from '../model/index.js';
+import { LAYOUT_VARIABLES, storedValues } from '../model/document-values.js';
+import { documentLanguage, type DocumentValues, type TemplateFile } from '../model/index.js';
 import { isFields, isString } from '../utils/value-guards.js';
 import { templateBlockKeys } from './template-block-render.js';
 

@@ -11,7 +11,6 @@ import {
   type DocumentSection,
   documentSections,
   findTemplateSection,
-  isSectionNode,
   joinDocumentPages,
   type RegionKind,
   sectionAt,
@@ -19,6 +18,7 @@ import {
   type TemplateContentOptions,
   type TemplateFile,
 } from '../model/index.js';
+import { isSectionNode } from '../model/schema/document-structure.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
 import { readTemplateParts } from '../model/templates/template-content.js';
 import { stringOrNull } from './attr-values.js';

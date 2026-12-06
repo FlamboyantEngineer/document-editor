@@ -5,8 +5,8 @@
 
 import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
-import { normalizeCaptionText } from '../model/index.js';
 import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
+import { normalizeCaptionText } from '../model/schema/caption-text.js';
 
 /** The node types that carry a caption. */
 export const CAPTIONED_TYPES: readonly string[] = ['table', 'figure', 'code_block'];

@@ -3,7 +3,7 @@
 // from text, so the numbers counted for the document before hold for it (DOCE-PAGINATION-11.14).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { hasParagraphNumberingContent } from '../model/index.js';
+import { hasParagraphNumberingContent } from '../model/numbering/paragraph-numbering.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 
 // Whether a text block holds only text from `from` to `to`, offsets in its content: an inline

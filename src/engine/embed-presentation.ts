@@ -13,7 +13,7 @@ import {
   ReplaceStep,
   type Step,
 } from 'prosemirror-transform';
-import { isEmbed } from '../model/index.js';
+import { isEmbed } from '../model/schema/embed-nodes.js';
 import { stringOrNull } from './attr-values.js';
 
 // The attributes of a table, and of its cells, that present it rather than say what it holds.

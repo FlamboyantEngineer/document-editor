@@ -9,8 +9,9 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { Mappable } from 'prosemirror-transform';
-import { isSectionNode, regionAt, regionKind } from '../model/index.js';
+import { regionAt, regionKind } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
+import { isSectionNode } from '../model/schema/document-structure.js';
 import { replaceSectionText } from './section-text-replace.js';
 
 const SECTION_TEXT = 'section-text';

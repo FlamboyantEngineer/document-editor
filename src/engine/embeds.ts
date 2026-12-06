@@ -21,7 +21,8 @@ import {
   type Step,
 } from 'prosemirror-transform';
 import type { EmbedContent, EmbedSource } from '../host/index.js';
-import { isEmbed, isInlineEmbed, readStoredContent } from '../model/index.js';
+import { isInlineEmbed, readStoredContent } from '../model/index.js';
+import { isEmbed } from '../model/schema/embed-nodes.js';
 import { isWritersChange } from './edit-lock.js';
 import { isPresentationStep } from './embed-presentation.js';
 import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';

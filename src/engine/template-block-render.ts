@@ -10,7 +10,7 @@ import {
   type Schema,
 } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
-import { storedValue } from '../model/index.js';
+import { storedValue } from '../model/document-values.js';
 import { isString } from '../utils/value-guards.js';
 import { stringOrNull } from './attr-values.js';
 import { identifyOutput, outputIds, sameOutputContent } from './script-output.js';

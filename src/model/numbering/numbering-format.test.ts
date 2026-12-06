@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  canOmitObjectContextLevel,
   DOCUMENT_COUNTER_STYLE_CSS,
   formatCounterValue,
   formatRoman,
@@ -10,13 +9,16 @@ import {
   OBJECT_CONTEXT_COUNTER_STYLE_CSS,
   parseNumberingStyle,
   parseRoman,
-  resolveCounterStyleToken,
   resolveCssCounterStyleToken,
-  resolveObjectContextCounterStyle,
-  resolveObjectContextSeparatorCounterStyle,
   ROMAN_COUNTER_STYLE_CSS,
   type TemplateStyles,
 } from '../index.js';
+import {
+  canOmitObjectContextLevel,
+  resolveCounterStyleToken,
+  resolveObjectContextCounterStyle,
+  resolveObjectContextSeparatorCounterStyle,
+} from './numbering-format.js';
 
 describe('numbering formats', () => {
   it('DOCE-NUMBERING-1.1 reads one level per character with the text after it', () => {

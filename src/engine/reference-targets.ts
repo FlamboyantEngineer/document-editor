@@ -6,10 +6,10 @@ import {
   catalogDocument,
   ELEMENT_KINDS,
   formatReference,
-  linkedCodeCaptionOf,
   type ReferenceBaseline,
   type TemplateFile,
 } from '../model/index.js';
+import { linkedCodeCaptionOf } from '../model/schema/caption-text.js';
 import { isString } from '../utils/value-guards.js';
 
 /** A target an internal reference may cite. */

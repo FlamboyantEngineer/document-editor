@@ -4,7 +4,7 @@
 
 import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
-import { abbreviationDisplayText } from '../model/index.js';
+import { abbreviationDisplayText } from '../model/glossary.js';
 import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
 
 /** A glossary entry as an abbreviation cites it. */

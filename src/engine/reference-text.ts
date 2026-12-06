@@ -6,12 +6,12 @@
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
-  EXTERNAL_DOCUMENT_REFERENCE_TYPE,
   formatReference,
   type ReferenceBaseline,
   referenceBaselineOf,
   type TemplateFile,
 } from '../model/index.js';
+import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../model/reference-format.js';
 
 /** A citation of another document, as a reference records it. */
 export interface CitationText {

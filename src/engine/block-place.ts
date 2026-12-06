@@ -5,7 +5,8 @@
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { isSectionNode, isStructureNode, regionAt, regionKind } from '../model/index.js';
+import { isStructureNode, regionAt, regionKind } from '../model/index.js';
+import { isSectionNode } from '../model/schema/document-structure.js';
 
 // Whether a node holds pages or regions rather than blocks.
 const holdsStructure = (node: ProseMirrorNode) =>

@@ -109,7 +109,7 @@ interface Activity {
 const activityKey = new PluginKey<Activity>('awareness-presence');
 
 /** The other people in the awareness, with their selections as positions in `state`'s document. */
-export function readAwarenessPeers(
+function readAwarenessPeers(
   awareness: PresenceAwareness,
   state: EditorState,
   field?: string,

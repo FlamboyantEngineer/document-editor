@@ -9,7 +9,7 @@ import {
   MATH_DRAWING_ELEMENTS,
   type PlacedMath,
 } from '../layout-engine/math-atoms.js';
-import type { DomAttributes } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { isFields, isNumber, isString } from '../utils/value-guards.js';
 import { specValueIn } from './decoration-spec.js';
 import type { MathTree } from './math-typeset.js';

@@ -43,7 +43,7 @@ Verification: `src/session/document-session.test.ts`, `src/session/store-refresh
 
 ### DOCE-SESSION-1.6 - Sessions in React
 
-`useDocumentSession(options)` shall open a session while its component is shown, and again when the host, the document id or the mode changes, closing the one before. `DocumentSessionBoundary` shall show its `fallback` while the document loads, `renderError(error)` when it cannot load, and otherwise render its children with the editor's props: the state and `onStateChange`, the template, `editable` and `suggesting` from the editing mode, the reader as `author` (`session.author`, the host's current person), so their suggestions are attributed to them, the capabilities and the session, for a host to spread onto `DocumentEditor`. `useSessionValue(store)` renders again whenever a session store changes.
+`useDocumentSession(options)` shall open a session while its component is shown, and again when the host, the document id or the mode changes, closing the one before; it gives null until the session for the current host, document id and mode is open, never the one before for a render. `DocumentSessionBoundary` shall show its `fallback` while the document loads, `renderError(error)` when it cannot load, and otherwise render its children with the editor's props: the state and `onStateChange`, the template, `editable` and `suggesting` from the editing mode, the reader as `author` (`session.author`, the host's current person), so their suggestions are attributed to them, the capabilities and the session, for a host to spread onto `DocumentEditor`. `useSessionValue(store)` renders again whenever a session store changes.
 
 Implementation: `src/components/document-session/document-session.tsx`
 Verification: `src/components/document-session/document-session.test.tsx`
@@ -306,6 +306,13 @@ If the new room generation deleted an edited block, choosing the draft's version
 
 Implementation: `src/session/room-drafts.ts`, `src/session/room-session.ts`, `src/session/room-open.ts`
 Verification: `src/session/room-drafts.test.ts`, `e2e/offline.spec.ts`
+
+### DOCE-SESSION-6.11 - Drafts that cannot be kept
+
+The session's status shall tell whether the host kept the last draft of unsaved changes, in either mode: `draft` reads `kept` once the drafts adapter keeps one, `failed` when it refuses or rejects it, and null when no draft is kept, before the first change and after a saved store-mode document's draft is removed. The first draft the host cannot keep shall be told to the reader once per session through the host's `feedback`, as a warning with the session's `labels.draftNotKept` (by default `DEFAULT_SESSION_LABELS.draftNotKept`); later failures change only the status.
+
+Implementation: `src/session/draft-report.ts`, `src/session/drafts.ts`, `src/session/room-drafts.ts`, `src/collab/offline.ts`, `src/session/status.ts`
+Verification: `src/session/draft-report.test.ts`, `e2e/session.spec.ts`
 
 ## DOCE-SESSION-7 - Refreshing from the store
 

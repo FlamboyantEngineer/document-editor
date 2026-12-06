@@ -171,7 +171,13 @@ describe('Suggestion threads kept', () => {
   });
 
   it('DOCE-COMMENTS-2.21 saves the document once a suggestion names its new thread', async () => {
-    const status: SessionStatus = { load: 'ready', save: 'idle', error: null, dirty: false };
+    const status: SessionStatus = {
+      load: 'ready',
+      save: 'idle',
+      error: null,
+      dirty: false,
+      draft: null,
+    };
     const save = vi.fn(() => Promise.resolve());
     const session = { status: { get: () => status, subscribe: () => () => undefined }, save };
     render(

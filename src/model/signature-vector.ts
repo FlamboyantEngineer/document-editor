@@ -23,11 +23,11 @@ export interface SignatureVector {
 }
 
 /** The outcome of reading an untrusted value as a signature vector. */
-export type SignatureVectorParseResult =
+type SignatureVectorParseResult =
   { ok: true; vector: SignatureVector } | { ok: false; reason: string };
 
 /** Bounds every stored signature keeps. */
-export const SIGNATURE_VECTOR_LIMITS = Object.freeze({
+const SIGNATURE_VECTOR_LIMITS = Object.freeze({
   maxPaths: 512,
   maxSinglePathLength: 16 * 1024,
   maxTotalPathLength: 64 * 1024,
@@ -53,7 +53,7 @@ function isFiniteNumber<V>(value: V): value is V & number {
 }
 
 /** Whether a value is path data: non-empty, within bounds, starting with a moveto. */
-export function validateSignaturePathData(value: unknown): value is string {
+function validateSignaturePathData(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
   return (
@@ -150,7 +150,7 @@ function readPaths({ paths: value }: Fields): SignaturePath[] | Failure {
  * Reads the fields of an untrusted object (`isFields`) as a signature vector. Any violation
  * rejects the whole value, so a caller never stores a signature it only partly understood.
  */
-export function parseSignatureVector(value: Fields): SignatureVectorParseResult {
+function parseSignatureVector(value: Fields): SignatureVectorParseResult {
   const viewBox = readViewBox(value);
   if ('ok' in viewBox) return viewBox;
   const paths = readPaths(value);

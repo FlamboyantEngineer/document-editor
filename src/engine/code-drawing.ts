@@ -4,7 +4,7 @@
 // gutter of line numbers, one line per line of code, which breaks where the code's lines wrap it.
 
 import type { LineMark } from '../layout-engine/line-marks.js';
-import type { DomAttributes } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
 import { codeTokenAttrs, highlightCode } from './code-highlighting.js';
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lengthToCssPx, MM_TO_CSS_PX, PAGE_SIZE_DIMENSIONS, resolveFontStack } from '../index.js';
+import { lengthToCssPx, PAGE_SIZE_DIMENSIONS, resolveFontStack } from '../index.js';
+import { MM_TO_CSS_PX } from './template-css-values.js';
 
 describe('template CSS values', () => {
   it('DOCE-TEMPLATES-1.1 sizes pages and reads absolute lengths in pixels', () => {

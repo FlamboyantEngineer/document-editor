@@ -86,6 +86,7 @@ describe('createDocumentSession in store mode', () => {
       save: 'idle',
       error: null,
       dirty: false,
+      draft: null,
     });
   });
 
