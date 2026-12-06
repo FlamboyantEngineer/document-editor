@@ -14,10 +14,10 @@ import {
   canStartComment,
   commentAnchors,
   createElementId,
-  listSuggestions,
   startCommentDraft,
   type SuggestionPolicy,
 } from '../../engine/index.js';
+import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { CommentThread } from '../../host/index.js';
 import {
   type EditorContext,

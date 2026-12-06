@@ -92,8 +92,6 @@ export {
 } from './object-commands.js';
 export type { LineNumbers, ObjectViewsOptions } from './object-views.js';
 export { createObjectViews, lineNumbers } from './object-views.js';
-export type { OutlineEntry } from './outline.js';
-export { documentOutline } from './outline.js';
 export type { Peer, PlacedPeer, PresenceActivity, PresenceState } from './presence.js';
 export {
   byName,
@@ -122,7 +120,6 @@ export type {
   ReferenceAt,
   ReferencesOptions,
   ReferenceSource,
-  ReferenceTarget,
 } from './references.js';
 export {
   canInsertReference,
@@ -133,10 +130,7 @@ export {
   isReferenceUpdate,
   listReferences,
   referenceAt,
-  referenceBaselineOf,
-  referenceTargets,
   removeReference,
-  updateReferences,
 } from './references.js';
 export type {
   PageRegion,
@@ -207,15 +201,11 @@ export { documentSnapshot, type SnapshotOptions } from './snapshot.js';
 export type {
   DecideOptions,
   DependentSuggestion,
-  Suggestion,
-  SuggestionDecision,
   SuggestionDecisionReport,
 } from './suggestion-decisions.js';
 export {
   acceptAllSuggestions,
   acceptSuggestion,
-  decideSuggestions,
-  listSuggestions,
   rejectAllSuggestions,
   rejectSuggestion,
   suggestionAuthor,
@@ -247,13 +237,7 @@ export {
   withTableLine,
 } from './tables.js';
 export type { SectionDrift } from './template-sync.js';
-export {
-  lockedTemplateSections,
-  syncTemplateSections,
-  templateSectionDrift,
-} from './template-sync.js';
-export type { TextSegment } from './text-diff.js';
-export { diffText } from './text-diff.js';
+export { lockedTemplateSections, templateSectionDrift } from './template-sync.js';
 export type { TextTrigger, TriggerMatch } from './text-triggers.js';
 export { replaceTrigger, triggerAt } from './text-triggers.js';
 export {
@@ -288,8 +272,6 @@ export {
 } from './version-changes.js';
 export type { VersionBlock } from './version-collect.js';
 export { collectVersionBlocks } from './version-collect.js';
-export type { CompareSuggestions, VersionChange, VersionChangeKind } from './version-compare.js';
-export { compareVersions } from './version-compare.js';
 export type { ChangeLineMark, VersionChangeDisplay } from './version-decorations.js';
 export { changeLineMarks, versionChangeDecorations } from './version-decorations.js';
 export type { ContentLimit, DocumentCounts, WritingHelperOptions } from './writing-helpers.js';

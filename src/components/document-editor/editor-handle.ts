@@ -7,14 +7,15 @@ import { type Command, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type Ref, type RefObject, useImperativeHandle, useMemo, useRef } from 'react';
 import type { PagesLayout } from '../../document/pages-layout.js';
-import { type FoundElement, textRange } from '../../engine/automation-address.js';
 import {
   applyEdits,
   type AutomationEdit,
   type AutomationOptions,
   type AutomationResult,
+} from '../../engine/automation.js';
+import { type EditAddress, type FoundElement, textRange } from '../../engine/automation-address.js';
+import {
   commentAnchors,
-  type EditAddress,
   isActive,
   type ReadySnapshotOptions,
   revealElement,

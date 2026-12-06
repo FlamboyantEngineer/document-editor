@@ -7,11 +7,11 @@
 
 import { EditorState } from 'prosemirror-state';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { withElementIds } from '../../engine/element-ids.js';
 import {
   createContents,
   createDocumentEditing,
   templatePreviewLockOf,
-  withElementIds,
 } from '../../engine/index.js';
 import type {
   AssetAdapter,

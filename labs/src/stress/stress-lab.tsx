@@ -14,12 +14,12 @@ import {
   DocumentSidePanel,
   inlineCompletionItem,
 } from '../../../src/components/index.js';
+import { withElementIds } from '../../../src/document/index.js';
 import {
   createContents,
   createDocumentEditing,
   createInlineCompletion,
   createProofing,
-  withElementIds,
 } from '../../../src/engine/index.js';
 import {
   type CommentThread,

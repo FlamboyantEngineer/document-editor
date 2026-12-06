@@ -26,7 +26,8 @@ import {
   TemplateWorkspace,
   type TemplateWorkspaceParts,
 } from '../../src/components/index.js';
-import { createContents, createDocumentEditing, withElementIds } from '../../src/engine/index.js';
+import { withElementIds } from '../../src/document/index.js';
+import { createContents, createDocumentEditing } from '../../src/engine/index.js';
 import { type AssetAdapter, createMemoryHost, type TemplateSummary } from '../../src/host/index.js';
 import {
   createDocumentSchema,

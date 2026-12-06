@@ -10,11 +10,11 @@ import { EditorState } from 'prosemirror-state';
 import { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor, type DocumentEditorHandle } from '../../src/components/index.js';
+import { withElementIds } from '../../src/document/index.js';
 import {
   createDocumentEditing,
   createProofing,
   type SnapshotOutlineEntry,
-  withElementIds,
 } from '../../src/engine/index.js';
 import { createWordListProofer } from '../../src/host/index.js';
 import {

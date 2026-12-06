@@ -15,7 +15,7 @@ import {
   EDITOR_MEASURES,
   preloadEditorSurfaces,
 } from '../../src/components/index.js';
-import { describeBlocks } from '../../src/engine/index.js';
+import { describeBlocks } from '../../src/document/index.js';
 import type { TelemetryAdapter } from '../../src/host/index.js';
 
 /** The lab's notifications and keys, and what they report, reading the editor through `handle`. */

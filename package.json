@@ -88,6 +88,7 @@
     "check:references": "ui-components-tooling check-references",
     "check:specs": "ui-components-tooling check-specs",
     "check:exports": "ui-components-tooling check-exports",
+    "check:entries": "node scripts/check-entries.mjs",
     "check:bundle-size": "node scripts/check-bundle-size.mjs",
     "check:consumer": "node scripts/check-consumer.mjs",
     "build:labs": "node scripts/build-labs.mjs",

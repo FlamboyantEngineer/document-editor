@@ -7,12 +7,11 @@ import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef } from 'react';
 import {
   changeLinesOf,
-  listSuggestions,
   setColorSlots,
   showAuthorship,
-  type Suggestion,
   versionChanges,
 } from '../../engine/index.js';
+import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import type { TemplateFile } from '../../model/index.js';
 import { isElement } from '../../utils/is-element.js';
 import { useChangeLines } from './change-lines-measure.js';

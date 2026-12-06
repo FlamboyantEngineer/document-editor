@@ -13,7 +13,6 @@ import {
   insertReference,
   internalTargetId,
   referenceAt,
-  referenceBaselineOf,
   type ReferenceSource,
 } from '../../engine/index.js';
 import type { ExternalReference, ReferenceSourceAdapter } from '../../host/index.js';
@@ -22,6 +21,7 @@ import {
   type ReferenceTargetBaseline,
   type TemplateFile,
 } from '../../model/index.js';
+import { referenceBaselineOf } from '../../model/reference-format.js';
 import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 

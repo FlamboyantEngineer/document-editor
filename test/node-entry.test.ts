@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
+import { namesWithTwoHomes, packageEntries, readEntryNames } from '../scripts/lib/entry-names.mjs';
 
 it('DOCE-ENTRY-2.7 requires the same UI commit in the peer and development manifests', () => {
   const name = '@flamboyantengineer/ui-components';
@@ -127,4 +129,31 @@ describe('server entry packages', () => {
       ).toEqual([]);
     }
   }, 30_000);
+});
+
+describe('one home per name', () => {
+  it('DOCE-ENTRY-3.1 finds a name that two entries export', () => {
+    expect(
+      namesWithTwoHomes({
+        '.': ['DocumentEditor', 'readDocumentFile'],
+        './model': ['readDocumentFile', 'DocumentFile'],
+        './host': ['DocumentFile'],
+      }),
+    ).toEqual([
+      { name: 'DocumentFile', entries: ['./model', './host'] },
+      { name: 'readDocumentFile', entries: ['.', './model'] },
+    ]);
+  });
+
+  it('DOCE-ENTRY-3.1 exports each name from one entry of the package', () => {
+    const root = fileURLToPath(new URL('../', import.meta.url));
+    expect(packageEntries(root).map(({ entry }) => entry)).toEqual(
+      expect.arrayContaining(['.', './model', './host', './document', './import', './collab']),
+    );
+    const names = readEntryNames(root);
+    expect(names['.']).toContain('DocumentEditor');
+    expect(names['.']).not.toContain('readDocumentFile');
+    expect(names['./model']).toContain('readDocumentFile');
+    expect(namesWithTwoHomes(names)).toEqual([]);
+  }, 120_000);
 });

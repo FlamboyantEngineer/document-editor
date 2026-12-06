@@ -25,12 +25,8 @@ import {
   type TemplateScope,
   withRegionChange,
 } from '../../src/components/index.js';
-import {
-  createContents,
-  createDocumentEditing,
-  createProofing,
-  withElementIds,
-} from '../../src/engine/index.js';
+import { withElementIds } from '../../src/document/index.js';
+import { createContents, createDocumentEditing, createProofing } from '../../src/engine/index.js';
 import { createWordListProofer } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,

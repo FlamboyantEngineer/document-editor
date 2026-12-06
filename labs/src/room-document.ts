@@ -6,7 +6,7 @@
 import { Doc, encodeStateAsUpdate } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { writeRoomComments, writeRoomDocument } from '../../src/collab/index.js';
-import { applyEdits } from '../../src/engine/index.js';
+import { applyEdits } from '../../src/document/index.js';
 import type { CommentThread } from '../../src/host/index.js';
 import {
   createDocumentSchema,
