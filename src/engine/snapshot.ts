@@ -212,6 +212,6 @@ export function captureDocumentSnapshot(
  * The document as its pages show it now, as a standalone HTML document: each page printed on its
  * section's sheet size, in the template's properties, styled by the host's stylesheets.
  */
-export function createDocumentSnapshot(view: EditorView, options: SnapshotOptions): string {
+export function takeDocumentSnapshot(view: EditorView, options: SnapshotOptions): string {
   return captureDocumentSnapshot(view, options).html(options.resolveImage);
 }

@@ -5,7 +5,7 @@ import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { mount } from '../../test/projection-fixtures.js';
 import { BASE_TEMPLATE, type DocumentFile, readDocumentFile } from '../model/index.js';
-import { documentSnapshotWhenReady } from './snapshot-ready.js';
+import { createDocumentSnapshot } from './snapshot-ready.js';
 const figure = (src: string) => ({
   type: 'figure',
   attrs: { src, alt: 'Chart', width: 40, height: 30 },
@@ -26,11 +26,11 @@ const sources = (html: string) =>
     image.getAttribute('src'),
   );
 
-describe('documentSnapshotWhenReady', () => {
+describe('createDocumentSnapshot', () => {
   it('DOCE-EDITOR-6.26 waits for the pages to settle, then snapshots them', async () => {
     const view = figuresView();
     const steps: string[] = [];
-    const html = await documentSnapshotWhenReady(view, {
+    const html = await createDocumentSnapshot(view, {
       template: BASE_TEMPLATE,
       whenSettled: async () => {
         steps.push('settled');
@@ -46,7 +46,7 @@ describe('documentSnapshotWhenReady', () => {
 
   it('DOCE-EDITOR-6.26 stops a snapshot that awaits the destroyed projection', async () => {
     const { projection } = mount();
-    const snapshot = documentSnapshotWhenReady(projection.view, {
+    const snapshot = createDocumentSnapshot(projection.view, {
       template: BASE_TEMPLATE,
       whenSettled: projection.whenSettled,
     });
@@ -58,7 +58,7 @@ describe('documentSnapshotWhenReady', () => {
   it('DOCE-EDITOR-6.26 resolves each image address once, answering later, or keeps it', async () => {
     const view = figuresView();
     const asked: string[] = [];
-    const html = await documentSnapshotWhenReady(view, {
+    const html = await createDocumentSnapshot(view, {
       template: BASE_TEMPLATE,
       whenSettled: () => Promise.resolve('settled'),
       resolveImage: async (src) => {
@@ -81,7 +81,7 @@ describe('documentSnapshotWhenReady', () => {
     const started = deferred<void>();
     const resolved = deferred<string>();
     const asked: string[] = [];
-    const snapshot = documentSnapshotWhenReady(view, {
+    const snapshot = createDocumentSnapshot(view, {
       template: BASE_TEMPLATE,
       whenSettled: () => Promise.resolve('settled'),
       resolveImage(src) {
@@ -109,7 +109,7 @@ describe('documentSnapshotWhenReady', () => {
     const view = figuresView();
     const started = deferred<void>();
     const resolved = deferred<string>();
-    const snapshot = documentSnapshotWhenReady(view, {
+    const snapshot = createDocumentSnapshot(view, {
       template: BASE_TEMPLATE,
       whenSettled: () => Promise.resolve('settled'),
       resolveImage() {

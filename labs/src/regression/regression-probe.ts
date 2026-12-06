@@ -53,8 +53,8 @@ export interface RegressionProbe {
    * whether the position is in a text block.
    */
   caretAtJoined(at: number): boolean;
-  /** The pages as a snapshot for printing (`exportSnapshot`), or null before the editor shows. */
-  snapshot(options?: SnapshotProbeOptions): string | null;
+  /** The pages as a snapshot for printing (`exportSnapshot`), or empty before the editor shows. */
+  snapshot(options?: SnapshotProbeOptions): Promise<string>;
   /** The lines the layout engine computed for each page's text blocks. */
   textLines(): PageTextLines[];
   /** The forced blocks the browser drew on other lines (the guard). */
@@ -295,8 +295,8 @@ export function useRegressionProbe(
         placeCaret(view, at);
         return view.state.doc.resolve(at).parent.isTextblock;
       },
-      snapshot: (options) => handle.current?.exportSnapshot(options) ?? null,
-      textLines: () => handle.current?.textLines() ?? [],
+      snapshot: async (options) => (await handle.current?.exportSnapshot(options)) ?? '',
+      textLines: () => handle.current?.debug.textLines() ?? [],
       pages: readPages,
       splitPages: readSplitPages,
       wrappedLines: () => findWrappedLines(document),
@@ -304,7 +304,7 @@ export function useRegressionProbe(
         const layout = handle.current?.pagesLayout({ markup });
         return layout ? renderLayoutPrintPage(layout, template, options) : null;
       },
-      drawAllLines: (all) => handle.current?.drawAllLines(all),
+      drawAllLines: (all) => handle.current?.debug.drawAllLines(all),
       showViewer: (overscan = Infinity, markup) => {
         const layout = handle.current?.pagesLayout({ markup });
         if (layout) showViewer(layout, overscan);

@@ -23,6 +23,7 @@ export type {
   DocumentComparison,
   DocumentContextMenuOptions,
   DocumentEditorDebug,
+  DocumentEditorDebugHandle,
   DocumentEditorHandle,
   DocumentEditorLabels,
   DocumentEditorNotifications,
@@ -85,7 +86,7 @@ export {
   DocumentWordStatus,
   STATUS_BAR_ITEMS,
 } from './document-editor/index.js';
-export { CONNECTION_STATUS_LABELS, ConnectionStatus } from './document-editor/index.js';
+export { ConnectionStatus, DEFAULT_CONNECTION_STATUS_LABELS } from './document-editor/index.js';
 export {
   CODE_LANGUAGES,
   CONTEXT_MENU_GROUPS,

@@ -15,7 +15,7 @@ import {
 } from '../model/index.js';
 import { createPageVariables } from '../pagination/index.js';
 import { createSearch, setSearch } from './search.js';
-import { createDocumentSnapshot } from './snapshot.js';
+import { takeDocumentSnapshot } from './snapshot.js';
 
 const variable = (key: string): StoredNode => ({ type: 'variable', attrs: { key } });
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
@@ -128,7 +128,7 @@ function suggestedView(rootData: Record<string, string> = {}) {
 describe('createDocumentSnapshot', () => {
   it('DOCE-EDITOR-6.9 keeps the page numbers, totals, dates and host values of every region', () => {
     const view = snapshotView({ layout: 'page' });
-    const snapshot = parse(createDocumentSnapshot(view, { template }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template }));
     expect(snapshot.body.querySelector('.pm-page-header')?.textContent).toBe('Interface notes');
     expect(snapshot.body.querySelector('.pm-page-footer')?.textContent).toBe(
       'Page 1 of 1, November 11, 2026',
@@ -139,7 +139,7 @@ describe('createDocumentSnapshot', () => {
 
   it('DOCE-EDITOR-6.9 wraps the pages in the editor root hooks, read only', () => {
     const view = snapshotView({ layout: 'page', mode: 'authoring', markup: 'all' });
-    const snapshot = parse(createDocumentSnapshot(view, { template }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template }));
     const root = snapshot.body.firstElementChild;
     expect(root).toHaveClass('de-document-editor');
     expect(root).toHaveAttribute('data-layout', 'page');
@@ -151,7 +151,7 @@ describe('createDocumentSnapshot', () => {
 
   it('DOCE-EDITOR-6.14 prints each section on its template section sheet size', () => {
     const { view, template: sectioned } = sectionedView();
-    const snapshot = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template: sectioned }));
     const sheets = [...snapshot.body.querySelectorAll('.pm-section')].map((section) =>
       section.getAttribute('data-print-sheet'),
     );
@@ -192,7 +192,7 @@ describe('createDocumentSnapshot', () => {
     );
     setSearch('body')(view.state, view.dispatch);
     expect(view.dom.querySelectorAll('[data-search-match][data-flash]')).toHaveLength(2);
-    const snapshot = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template: sectioned }));
     for (const hook of ['data-search-match', 'data-flash', 'data-de-view-only']) {
       expect(snapshot.body.querySelector(`[${hook}]`)).toBeNull();
     }
@@ -207,19 +207,17 @@ describe('createDocumentSnapshot', () => {
 
   it('DOCE-EDITOR-6.16 prints suggestions with all their markup, as if accepted or as if rejected', () => {
     const { view, template: sectioned } = suggestedView({ markup: 'all' });
-    const all = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const all = parse(takeDocumentSnapshot(view, { template: sectioned }));
     expect(all.body.firstElementChild).toHaveAttribute('data-markup', 'all');
     expect(all.body.querySelector('ins[data-id="s1"]')).toHaveTextContent('Body');
     expect(all.body.querySelector('del[data-id="s2"]')).toHaveTextContent('More');
 
-    const final = parse(createDocumentSnapshot(view, { template: sectioned, markup: 'final' }));
+    const final = parse(takeDocumentSnapshot(view, { template: sectioned, markup: 'final' }));
     expect(final.body.firstElementChild).toHaveAttribute('data-markup', 'final');
     expect(final.body.querySelector('ins, del')).toBeNull();
     expect(texts(final.body)).toEqual(['Body', 'Appendix', 'body', 'Letter']);
 
-    const original = parse(
-      createDocumentSnapshot(view, { template: sectioned, markup: 'original' }),
-    );
+    const original = parse(takeDocumentSnapshot(view, { template: sectioned, markup: 'original' }));
     expect(original.body.querySelector('ins, del')).toBeNull();
     expect(texts(original.body)).toEqual(['', 'Appendix', 'More body', 'Letter']);
     view.destroy();
@@ -240,12 +238,10 @@ describe('createDocumentSnapshot', () => {
         .addMark(bodyFrom, bodyTo, insertion.create({ commentId: 't1' }))
         .addMark(moreFrom, moreFrom + 'More '.length, deletion.create({ commentId: 't2' })),
     );
-    const final = parse(createDocumentSnapshot(view, { template: sectioned, markup: 'final' }));
+    const final = parse(takeDocumentSnapshot(view, { template: sectioned, markup: 'final' }));
     expect(final.body.querySelector('ins, del')).toBeNull();
     expect(texts(final.body)).toEqual(['Body', 'Appendix', 'body', 'Letter']);
-    const original = parse(
-      createDocumentSnapshot(view, { template: sectioned, markup: 'original' }),
-    );
+    const original = parse(takeDocumentSnapshot(view, { template: sectioned, markup: 'original' }));
     expect(original.body.querySelector('ins, del')).toBeNull();
     expect(texts(original.body)).toEqual(['', 'Appendix', 'More body', 'Letter']);
     view.destroy();
@@ -253,7 +249,7 @@ describe('createDocumentSnapshot', () => {
 
   it('DOCE-EDITOR-6.16 takes the editor markup by default, its simple markup as if accepted', () => {
     const { view, template: sectioned } = suggestedView({ markup: 'simple' });
-    const snapshot = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template: sectioned }));
     expect(snapshot.body.firstElementChild).toHaveAttribute('data-markup', 'final');
     expect(texts(snapshot.body)).toEqual(['Body', 'Appendix', 'body', 'Letter']);
     view.destroy();
@@ -272,7 +268,7 @@ describe('createDocumentSnapshot', () => {
     });
     view.updateState(view.state.reconfigure({ plugins: [widgets] }));
     expect(view.dom.querySelector('.hint')).not.toBeNull();
-    const snapshot = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template: sectioned }));
     expect(snapshot.body.querySelector('.lost-words')).toHaveTextContent('lost-words');
     expect(snapshot.body.querySelector('.hint')).toBeNull();
     view.destroy();
@@ -280,7 +276,7 @@ describe('createDocumentSnapshot', () => {
 
   it('DOCE-EDITOR-6.18 marks the snapshot as print, in the light scheme, with no sheet after the last page', () => {
     const { view, template: sectioned } = sectionedView({ print: 'false' });
-    const snapshot = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template: sectioned }));
     expect(snapshot.body.firstElementChild).toHaveAttribute('data-print', 'true');
     expect(snapshot.style).toContain(':root { color-scheme: light; }');
     expect(snapshot.style).toContain('print-color-adjust: exact');
@@ -301,7 +297,7 @@ describe('createDocumentSnapshot', () => {
     drawn.className = 'flagged';
     drawn.append(...(paragraph?.childNodes ?? []));
     paragraph?.append(drawn);
-    const snapshot = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template: sectioned }));
     expect(snapshot.body.querySelector('[data-flagged], .flagged, [data-de-view-only]')).toBeNull();
     expect(snapshot.body.querySelector('p')?.innerHTML).toBe('Body');
     view.destroy();
@@ -315,25 +311,25 @@ describe('createDocumentSnapshot', () => {
     around?.style.setProperty('font-family', 'Georgia');
     around?.style.setProperty('color', 'rgb(1, 2, 3)');
     around?.setAttribute('lang', 'fr');
-    const snapshot = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const snapshot = parse(takeDocumentSnapshot(view, { template: sectioned }));
     const root = snapshot.body.firstElementChild;
     expect(root?.getAttribute('style')).toBeNull();
     // It carries the document's language, here its template's, never the page's.
     expect(snapshot.language).toBe('en');
     view.dispatch(view.state.tr.setDocAttribute('language', 'de-CH'));
-    expect(parse(createDocumentSnapshot(view, { template: sectioned })).language).toBe('de-CH');
+    expect(parse(takeDocumentSnapshot(view, { template: sectioned })).language).toBe('de-CH');
     // And its one direction (DOCE-PAGINATION-9.12), never the page's.
     around?.setAttribute('dir', 'rtl');
     expect(snapshot.direction).toBe('ltr');
     view.dispatch(view.state.tr.setDocAttribute('direction', 'rtl'));
-    expect(parse(createDocumentSnapshot(view, { template: sectioned })).direction).toBe('rtl');
+    expect(parse(takeDocumentSnapshot(view, { template: sectioned })).direction).toBe('rtl');
     view.destroy();
     around?.remove();
   });
 
   it('DOCE-EDITOR-6.33 prints a manual page break as its place only, and cells in their place', () => {
     const { view, template: sectioned } = sectionedView();
-    const { style } = parse(createDocumentSnapshot(view, { template: sectioned }));
+    const { style } = parse(takeDocumentSnapshot(view, { template: sectioned }));
     expect(style).toContain(
       '[data-print="true"] :is(hr.manual-page-break, [data-page-break])::after { content: none !important; display: none !important; }',
     );

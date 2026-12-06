@@ -1,4 +1,4 @@
-// Shows a snapshot for printing once the pages are ready (`exportSnapshotAsync`): a document whose body sits on portrait pages
+// Shows a snapshot for printing once the pages are ready (`exportSnapshot`): a document whose body sits on portrait pages
 // and whose appendix sits on landscape pages, citing the body with a footnote, with the outline
 // its bookmarks are made from, proofed by a word-list proofer, with the layout
 // debugging and a comparison with the document as it opened on demand. The print preview shows
@@ -126,7 +126,7 @@ function Lab() {
   const handle = useRef<DocumentEditorHandle>(null);
   const preview = async () => {
     setOutline(handle.current?.listPageOutline() ?? []);
-    const html = await handle.current?.exportSnapshotAsync({
+    const html = await handle.current?.exportSnapshot({
       title: 'Print sample',
       stylesheets: [stylesheet()],
       markup: markup === 'editor' ? undefined : markup,

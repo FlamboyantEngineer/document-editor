@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { footnoteState, note, paragraph, text } from '../../test/footnote-fixtures.js';
 import { BASE_TEMPLATE, type ReferenceBaseline, type StoredNode } from '../model/index.js';
 import { addPrintLinks } from './print-links.js';
-import { createDocumentSnapshot } from './snapshot.js';
+import { takeDocumentSnapshot } from './snapshot.js';
 
 const BASELINE: ReferenceBaseline = {
   version: 1,
@@ -72,7 +72,7 @@ const notePage = (ids: readonly string[]) =>
 describe('print links', () => {
   it('DOCE-EDITOR-6.21 puts an anchor on each element with an element id, once', () => {
     const view = linkedView();
-    const printed = body(createDocumentSnapshot(view, { template: BASE_TEMPLATE }));
+    const printed = body(takeDocumentSnapshot(view, { template: BASE_TEMPLATE }));
     expect(printed.querySelector('#h-scope')).toHaveTextContent('Scope');
     expect(printed.querySelector('#p-see')).toHaveAttribute('data-id', 'p-see');
     const ids = [...printed.querySelectorAll('[id]')].map((element) => element.id);
@@ -82,7 +82,7 @@ describe('print links', () => {
 
   it('DOCE-EDITOR-6.21 links internal references to their targets and leaves broken ones', () => {
     const view = linkedView();
-    const printed = body(createDocumentSnapshot(view, { template: BASE_TEMPLATE }));
+    const printed = body(takeDocumentSnapshot(view, { template: BASE_TEMPLATE }));
     const link = printed.querySelector('a[data-print-link="reference"]');
     expect(link).toHaveAttribute('href', '#h-scope');
     expect(link).toHaveTextContent('the scope');
@@ -98,7 +98,7 @@ describe('print links', () => {
     const view = linkedView();
     const cited: string[] = [];
     const linked = body(
-      createDocumentSnapshot(view, {
+      takeDocumentSnapshot(view, {
         template: BASE_TEMPLATE,
         citationHref: ({ refType, baseline }) => {
           cited.push(`${refType} ${baseline.documentId}`);
@@ -111,14 +111,14 @@ describe('print links', () => {
       'href',
       'https://example.test/documents/doc-7',
     );
-    const unlinked = body(createDocumentSnapshot(view, { template: BASE_TEMPLATE }));
+    const unlinked = body(takeDocumentSnapshot(view, { template: BASE_TEMPLATE }));
     expect(unlinked.querySelector('a[data-print-link="citation"]')).toBeNull();
     view.destroy();
   });
 
   it('DOCE-EDITOR-6.21 links each footnote marker to its entry and the entry back', () => {
     const view = linkedView();
-    const printed = body(createDocumentSnapshot(view, { template: BASE_TEMPLATE }));
+    const printed = body(takeDocumentSnapshot(view, { template: BASE_TEMPLATE }));
     const marker = printed.querySelector('sup.footnote-reference');
     expect(marker).toHaveAttribute('id', 'fnref-n1');
     expect(marker?.querySelector('a')).toHaveAttribute('href', '#fn-n1');
@@ -145,7 +145,7 @@ describe('print links', () => {
 
   it('DOCE-EDITOR-6.22 writes each numbered heading its number as static text', () => {
     const view = linkedView();
-    const printed = body(createDocumentSnapshot(view, { template: BASE_TEMPLATE }));
+    const printed = body(takeDocumentSnapshot(view, { template: BASE_TEMPLATE }));
     expect(printed.querySelector('#h-scope')).toHaveAttribute('data-number', '1.');
     expect(printed.querySelector('#h-limits')).toHaveAttribute('data-number', '2.');
     expect(printed.querySelector('#p-see')).not.toHaveAttribute('data-number');
@@ -154,7 +154,7 @@ describe('print links', () => {
 
   it('DOCE-EDITOR-6.21 prints links as their text, without the browser link style', () => {
     const view = linkedView();
-    const html = createDocumentSnapshot(view, { template: BASE_TEMPLATE });
+    const html = takeDocumentSnapshot(view, { template: BASE_TEMPLATE });
     expect(html).toContain(
       '.de-snapshot a[data-print-link] { color: inherit; text-decoration: inherit; }',
     );

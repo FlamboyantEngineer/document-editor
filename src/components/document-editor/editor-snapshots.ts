@@ -1,13 +1,9 @@
-// The synchronous and asynchronous snapshots exposed by the editor handle.
+// The snapshots the editor handle gives, once the pages are ready to print.
 
 import type { EditorView } from 'prosemirror-view';
 import type { RefObject } from 'react';
 import { fontFaceRules } from '../../document/font-faces.js';
-import {
-  createDocumentSnapshot,
-  listPageOutline,
-  type ReadySnapshotOptions,
-} from '../../engine/index.js';
+import { listPageOutline, type ReadySnapshotOptions } from '../../engine/index.js';
 import { snapshotOnceReady } from '../../engine/snapshot-ready.js';
 import type { ReferenceSourceAdapter } from '../../host/index.js';
 import type { SuggestionMarkup } from '../../layout-engine/hidden-suggestions.js';
@@ -94,33 +90,14 @@ export function captureEditorSnapshot(
   );
 }
 
-// The handle's snapshots of the view as it shows now.
+// The handle's snapshot and the pages' outline.
 export function snapshotMethods(
   view: EditorView | null,
   source: SnapshotSource & { readonly template: TemplateFile },
-): Pick<DocumentEditorHandle, 'exportSnapshot' | 'exportSnapshotAsync' | 'listPageOutline'> {
-  const { template, references, layout } = source;
-  const citationHref = hrefOf(references);
+): Pick<DocumentEditorHandle, 'exportSnapshot' | 'listPageOutline'> {
+  const { template } = source;
   return {
-    // Every page is drawn on the layout engine's lines while the snapshot is taken.
-    // In the snapshot's markup, its pages are laid out in it while it is taken.
-    exportSnapshot: (options) =>
-      view
-        ? allLines(layout, () =>
-            inMarkupOf(layout, options?.markup, (available) =>
-              available
-                ? createDocumentSnapshot(view, {
-                    citationHref,
-                    ...options,
-                    styles: servedStyles(layout, options?.styles),
-                    template,
-                  })
-                : null,
-            ),
-          )
-        : null,
-    exportSnapshotAsync: async (options) =>
-      view ? captureEditorSnapshot(view, source, options) : null,
+    exportSnapshot: async (options) => (view ? captureEditorSnapshot(view, source, options) : null),
     listPageOutline: () => (view ? listPageOutline(view, template) : []),
   };
 }

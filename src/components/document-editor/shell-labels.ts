@@ -2,7 +2,10 @@
 // the toolbar's overflow, the reasons a control is unavailable, the Tools menu's updates, a dialog
 // that could not open, the inline completion toggle and the status bar's words for the room connection.
 
-import { CONNECTION_STATUS_LABELS, type ConnectionStatusLabels } from './connection-status.js';
+import {
+  type ConnectionStatusLabels,
+  DEFAULT_CONNECTION_STATUS_LABELS,
+} from './connection-status.js';
 
 /** The text of the editor's mode, markup and layout controls. */
 export interface ShellLabels {
@@ -65,5 +68,5 @@ export const DEFAULT_SHELL_LABELS: ShellLabels = {
   dialogUnavailable: 'The dialog could not be opened. Try again.',
   inlineCompletion: 'Inline completion',
   reasonCompletionUnavailable: 'Completion is not available now',
-  connectionStatus: CONNECTION_STATUS_LABELS,
+  connectionStatus: DEFAULT_CONNECTION_STATUS_LABELS,
 };

@@ -30,8 +30,8 @@ const lineCount = (page: Page) =>
 // The start of each face file a snapshot of the pages holds, by family, which tells the files
 // apart.
 const snapshotFiles = (page: Page) =>
-  page.evaluate(() => {
-    const html = window.regressionLab.snapshot() ?? '';
+  page.evaluate(async () => {
+    const html = await window.regressionLab.snapshot();
     const files = [
       ...html.matchAll(/font-family: "([^"]+)"; src: url\(data:[^;]+;base64,(.{64})/gu),
     ];

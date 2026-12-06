@@ -562,11 +562,11 @@ describe('DocumentEditor', () => {
     expect(handle.current?.pagesLayout()?.inputs.hostViews).not.toBe(input);
     const drawn = editor().querySelector('[data-host-view]');
     expect(drawn).toHaveTextContent('One');
-    const layouts = handle.current?.layoutStats()?.layouts;
+    const layouts = handle.current?.debug.layoutStats()?.layouts;
 
     rerender(<Shown views={{ heading: PlainHostParagraph, paragraph: PlainHostParagraph }} />);
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
-    expect(handle.current?.layoutStats()?.layouts).toBe(layouts);
+    expect(handle.current?.debug.layoutStats()?.layouts).toBe(layouts);
     expect(editor().querySelector('[data-host-view]')).toBe(drawn);
 
     rerender(<Shown />);
@@ -698,7 +698,7 @@ describe('DocumentEditor', () => {
     // The layout engine lays the block out; the regions made read-only as the editor mounts measure
     // it no more than once more.
     expect(root).toHaveAttribute('data-text-layout', 'pretext');
-    expect(handle.current?.layoutStats()?.blocksMeasured).toBeLessThanOrEqual(2);
+    expect(handle.current?.debug.layoutStats()?.blocksMeasured).toBeLessThanOrEqual(2);
   });
 
   it('DOCE-PAGINATION-11.12 DOCE-EDITOR-6.16 returns no alternate-markup layout or snapshot while composition prevents it', async () => {
@@ -709,23 +709,21 @@ describe('DocumentEditor', () => {
     if (!view) throw new Error('The test editor has no view');
     act(() => {
       expect(handle.current?.pagesLayout({ markup: 'final' })?.markup).toBe('final');
-      expect(
-        handle.current?.exportSnapshot({ markup: 'final' })?.includes('data-markup="final"'),
-      ).toBe(true);
+    });
+    await act(async () => {
+      await expect(handle.current?.exportSnapshot({ markup: 'final' })).resolves.toContain(
+        'data-markup="final"',
+      );
     });
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
     await act(async () => {
       view.dom.dispatchEvent(new CompositionEvent('compositionstart'));
       expect(view.composing).toBe(true);
       expect(handle.current?.pagesLayout()?.markup).toBe('all');
-      expect(handle.current?.exportSnapshot({ markup: 'all' })?.includes('data-markup="all"')).toBe(
-        true,
-      );
-      await expect(handle.current?.exportSnapshotAsync({ markup: 'final' })).rejects.toThrow(
+      await expect(handle.current?.exportSnapshot({ markup: 'final' })).rejects.toThrow(
         'The document layout is unavailable.',
       );
       expect(handle.current?.pagesLayout({ markup: 'final' })).toBeNull();
-      expect(handle.current?.exportSnapshot({ markup: 'final' })).toBeNull();
       view.dom.dispatchEvent(new CompositionEvent('compositionend'));
     });
   });
@@ -763,7 +761,7 @@ describe('DocumentEditor', () => {
     const styles = [...document.querySelectorAll('style')].map((style) => style.textContent);
     expect(styles.join('\n')).not.toContain('Unserved Face');
     // Nor does a print of the pages.
-    expect(handle.current?.exportSnapshot()).not.toContain('Unserved Face');
+    await expect(handle.current?.exportSnapshot()).resolves.not.toContain('Unserved Face');
   });
 
   it('DOCE-PAGINATION-12.5 DOCE-PAGINATION-13.2 DOCE-EDITOR-6.26 waits for a revisited template’s pending fonts', async () => {
@@ -805,7 +803,7 @@ describe('DocumentEditor', () => {
     rerender(shown(later));
     const drawn = () => container.querySelector('.de-document-editor')?.getAttribute('style');
     const settled = handle.current?.whenSettled();
-    const snapshot = handle.current?.exportSnapshotAsync();
+    const snapshot = handle.current?.exportSnapshot();
     const resolved = vi.fn();
     void settled?.then(resolved);
     await act(() => Promise.resolve());
@@ -847,10 +845,10 @@ describe('DocumentEditor', () => {
       'settled',
     );
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
-    expect(handle.current?.layoutStats()).toBeNull();
-    expect(
-      handle.current?.exportSnapshot({ markup: 'final' })?.includes('data-markup="final"'),
-    ).toBe(true);
+    expect(handle.current?.debug.layoutStats()).toBeNull();
+    await expect(handle.current?.exportSnapshot({ markup: 'final' })).resolves.toContain(
+      'data-markup="final"',
+    );
   });
 
   it('DOCE-PAGINATION-13.2 DOCE-EDITOR-6.26 settles and snapshots while unrelated document fonts load', async () => {
@@ -866,7 +864,7 @@ describe('DocumentEditor', () => {
     try {
       expect(handle.current?.pagesLayout()?.provisional).toBe(false);
       const printed = vi.fn();
-      void handle.current?.exportSnapshotAsync().then((html) => {
+      void handle.current?.exportSnapshot().then((html) => {
         printed(html?.includes('Hello'));
       });
       await waitFor(() => expect(printed).toHaveBeenCalledWith(true));
@@ -1206,10 +1204,10 @@ describe('DocumentEditor host layout rules', () => {
     await waitFor(() => expect(contentPages()).toHaveLength(2));
     await handle.current?.whenSettled();
     // The same rules passed inline again, as on every render, lay nothing out again.
-    const laid = handle.current?.layoutStats()?.layouts;
+    const laid = handle.current?.debug.layoutStats()?.layouts;
     rerender(<Ruled ends />);
     await handle.current?.whenSettled();
-    expect(handle.current?.layoutStats()?.layouts).toBe(laid);
+    expect(handle.current?.debug.layoutStats()?.layouts).toBe(laid);
     // The document is unchanged: only the rules are, so the section is laid out again for them.
     rerender(<Ruled ends={false} />);
     await waitFor(() => expect(contentPages()).toHaveLength(1));

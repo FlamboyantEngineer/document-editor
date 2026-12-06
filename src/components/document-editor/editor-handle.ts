@@ -24,7 +24,6 @@ import {
   runSelectionAction,
   type SelectionActionOptions,
   type SelectionActionResult,
-  type SnapshotOptions,
 } from '../../engine/index.js';
 import type { ReferenceSourceAdapter, SelectionActionsAdapter } from '../../host/index.js';
 import type { SuggestionMarkup } from '../../layout-engine/hidden-suggestions.js';
@@ -57,20 +56,37 @@ interface OpenThreadOptions {
   readonly reply?: string | undefined;
 }
 
+/** The layout's internals, for tests, labs and diagnostics rather than a host's actions. */
+export interface DocumentEditorDebugHandle {
+  /** What the page layouts have done (`PaginationStats`); null in the web layout. */
+  layoutStats(): PaginationStats | null;
+  /**
+   * The lines the layout engine computed for each page's top-level paragraphs and headings, which
+   * the pages draw them on (DOCE-PAGINATION-11.3); none in the web layout.
+   */
+  textLines(): PageTextLines[];
+  /**
+   * Draws every page on the layout engine's lines, as for checking every page, or, given false,
+   * only the pages near the screen again (DOCE-PAGINATION-11.6).
+   */
+  drawAllLines(all: boolean): void;
+}
+
 /** What a host can do with a mounted editor. */
 export interface DocumentEditorHandle {
   /** The engine's view, once it is mounted. */
-  readonly view: () => EditorView | null;
+  view(): EditorView | null;
   /** Moves focus into the document. */
   focus(): void;
-  /** Puts the caret at an element's start and scrolls it into view; false when it is not there. */
-  scrollToElement(elementId: string): boolean;
   /**
    * Takes the reader to an element: scrolls it to the top of the view, smoothly, without moving
    * the selection unless asked (`revealElement`); false when it is not there.
    */
   revealElement(elementId: string, options?: RevealOptions): boolean;
-  /** Selects a range of an element's text, or the whole element; false when it cannot. */
+  /**
+   * Selects a range of an element's text, or the whole element, and scrolls it into view; an
+   * empty range (`{ elementId, from: 0, to: 0 }`) puts the caret at its start. False when it cannot.
+   */
   select(address: EditAddress): boolean;
   /**
    * Opens a comment thread: puts the caret in its anchor and centres it, makes its card the active
@@ -92,17 +108,12 @@ export interface DocumentEditorHandle {
    */
   openFind(mode?: FindBarMode): boolean;
   /**
-   * The document as its pages show it now, as a standalone HTML document a host prints or turns
-   * into a PDF (`createDocumentSnapshot`). Returns null before the editor is mounted or if the pages
-   * cannot immediately lay out the requested alternate markup.
+   * The document as its pages show it once they are ready to print, as a standalone HTML document
+   * a host prints or turns into a PDF: laid out with no layout due, in their fonts, with each
+   * image's address as `resolveImage` resolves it, which may answer later
+   * (`createDocumentSnapshot`); null before the editor is mounted.
    */
-  exportSnapshot(options?: Omit<SnapshotOptions, 'template'>): string | null;
-  /**
-   * The document as `exportSnapshot` gives it, once the pages are ready to print: laid out with
-   * no layout due, in their fonts, with each image's address as `resolveImage` resolves it, which
-   * may answer later (`documentSnapshotWhenReady`); null before the editor is mounted.
-   */
-  exportSnapshotAsync(
+  exportSnapshot(
     options?: Omit<ReadySnapshotOptions, 'template' | 'whenSettled'>,
   ): Promise<string | null>;
   /** The headings as the pages show them now, for a printed document's bookmarks; empty unmounted. */
@@ -129,13 +140,8 @@ export interface DocumentEditorHandle {
    * drawn: with `settled`, or `failed` when they could not be laid out. At once in the web layout.
    */
   whenSettled(): Promise<LayoutState>;
-  /** What the page layouts have done (`PaginationStats`); null in the web layout. */
-  layoutStats(): PaginationStats | null;
-  /**
-   * The lines the layout engine computed for each page's top-level paragraphs and headings, which
-   * the pages draw them on (DOCE-PAGINATION-11.3); none in the web layout.
-   */
-  textLines(): PageTextLines[];
+  /** The layout's internals (`DocumentEditorDebugHandle`). */
+  readonly debug: DocumentEditorDebugHandle;
   /**
    * The pages' layout as data: the pages' document, each forced block's line marks and the
    * variables as shown, which `renderPrintPage` and a viewer draw without measuring
@@ -144,11 +150,6 @@ export interface DocumentEditorHandle {
    * if a requested change of markup cannot be laid out immediately.
    */
   pagesLayout(options?: PagesLayoutRequest): PagesLayout | null;
-  /**
-   * Draws every page on the layout engine's lines, as for printing or checking every page, or, given false, only the pages near the screen again
-   * (DOCE-PAGINATION-11.6).
-   */
-  drawAllLines(all: boolean): void;
   /** The elements with an element id on screen now, with their boxes in the window. */
   visibleElements(): readonly VisibleElement[];
   /** The pages on screen now, each with its sheet and its content's box in the window. */
@@ -247,11 +248,13 @@ function readPagesLayout(layout: LayoutProgress, markup: SuggestionMarkup | unde
 function layoutMethods(layout: LayoutProgress) {
   return {
     whenSettled: layout.whenSettled,
-    layoutStats: layout.stats,
-    textLines: layout.textLines,
     pagesLayout: (options?: { readonly markup?: SuggestionMarkup | undefined }) =>
       readPagesLayout(layout, options?.markup),
-    drawAllLines: layout.drawAllLines,
+    debug: {
+      layoutStats: layout.stats,
+      textLines: layout.textLines,
+      drawAllLines: layout.drawAllLines,
+    },
   } satisfies Partial<DocumentEditorHandle>;
 }
 
@@ -285,7 +288,6 @@ export function useEditorHandle(
     () => ({
       view: () => view,
       focus: () => view?.focus(),
-      scrollToElement: (elementId) => selectIn(view, { elementId, from: 0, to: 0 }),
       revealElement: (elementId, options) =>
         view ? revealElement(view, elementId, options) : false,
       select: (address) => selectIn(view, address),
