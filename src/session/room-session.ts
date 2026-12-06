@@ -301,7 +301,7 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     options: { ...options, schema },
     signal,
     stores,
-    drafts: createRoomDrafts({ host, documentId, schema, stores }),
+    drafts: createRoomDrafts({ host, documentId, schema, stores, labels: options.labels }),
     follow,
     showPin,
     current: { room: null, stops: [], stopPin: () => undefined },

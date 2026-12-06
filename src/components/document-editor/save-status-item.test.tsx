@@ -19,7 +19,7 @@ import { type EditorSession, useUndoKeptNotice } from './save-status-item.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
 
-const IDLE: SessionStatus = { load: 'ready', save: 'idle', error: null, dirty: false };
+const IDLE: SessionStatus = { load: 'ready', save: 'idle', error: null, dirty: false, draft: null };
 
 // A session whose status the test sets, recording each save it is asked for.
 function stubSession(save: () => Promise<void> = () => Promise.resolve()) {

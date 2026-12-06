@@ -6,6 +6,7 @@ import { applyUpdate, Doc, encodeStateAsUpdate, mergeUpdates } from '@y/y';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { createElementId } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
+import type { HostResult } from '../host/adapters.js';
 import type {
   DocumentDraft,
   DraftsAdapter,
@@ -76,6 +77,8 @@ export interface RoomDraftsOptions {
   /** How long after the last change the draft is kept, in milliseconds. Defaults to 1000. */
   delay?: number | undefined;
   now?: (() => Date) | undefined;
+  /** Told whether the adapter kept each draft. */
+  onKept?: ((result: HostResult<null>) => void) | undefined;
 }
 
 /** Keeps a room document's draft until stopped, when it keeps the one still waiting. */
@@ -140,7 +143,9 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
   const keep = () => {
     timer.cancel();
     if (stopped) return Promise.resolve();
-    return access.put(capture()).then(() => undefined);
+    return access.put(capture()).then((result) => {
+      options.onKept?.(result);
+    });
   };
   const timer = createTrailingTimer(delay, () => void keep());
   const schedule = () => {

@@ -230,6 +230,17 @@ test.describe('session lab templates and drafts', () => {
     await expect(draft).toHaveText('none');
     await expect(draft).toHaveText('kept', { timeout: 5000 });
     await page.getByRole('button', { name: 'Save now' }).click();
-    await expect(draft).toHaveText('cleared');
+    await expect(draft).toHaveText('none');
+  });
+
+  test('DOCE-SESSION-6.11 tells a draft the host cannot keep', async ({ lab, page }) => {
+    await lab.open('session');
+    await page.getByLabel('Save automatically').uncheck();
+    const draft = page.getByLabel('Draft', { exact: true });
+    await page.getByRole('button', { name: 'Fail next draft' }).click();
+    await typeAtEnd(page, ' Later.');
+    await expect(draft).toHaveText('failed', { timeout: 5000 });
+    await typeAtEnd(page, ' Again.');
+    await expect(draft).toHaveText('kept', { timeout: 5000 });
   });
 });

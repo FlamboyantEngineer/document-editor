@@ -16,7 +16,13 @@ import {
   useSessionTelemetry,
 } from './save-status.js';
 
-const LOADING: SessionStatus = { load: 'loading', save: 'idle', error: null, dirty: false };
+const LOADING: SessionStatus = {
+  load: 'loading',
+  save: 'idle',
+  error: null,
+  dirty: false,
+  draft: null,
+};
 
 // A session whose status the test sets, with a save that keeps or leaves the changes.
 function stubSession(initial: SessionStatus = LOADING, { saves = true } = {}) {
