@@ -1,7 +1,8 @@
 import { EditorState, NodeSelection } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import {
   beforeDomSelectionRead,
   drawKeepingSelection,
@@ -15,20 +16,19 @@ function watchedView({
   shown = false,
   state = EditorState.create({ doc: parseMarkup('<p>Text</p>') }),
 } = {}) {
-  const flush = vi.fn();
-  const focus = vi.fn();
-  const view = {
-    dom: document.createElement('div'),
-    composing: false,
-    isDestroyed: false,
-    focused: false,
-    hasFocus: () => true,
-    focus,
-    state,
-    domSelectionRange: () => getSelection(),
-    domObserver: { flush, stop: vi.fn(), start: vi.fn(), currentSelection: { eq: () => shown } },
-  };
-  return { view: view as unknown as EditorView, own: view, flush, focus };
+  const view = new EditorView(document.createElement('div'), { state });
+  view.focused = false;
+  vi.spyOn(view, 'hasFocus').mockReturnValue(true);
+  const focus = vi.spyOn(view, 'focus').mockImplementation(() => undefined);
+  vi.spyOn(view, 'domSelectionRange').mockImplementation(() =>
+    expectPresent(document.getSelection()),
+  );
+  const observer = expectPresent(view.domObserver);
+  const flush = vi.spyOn(observer, 'flush').mockImplementation(() => undefined);
+  vi.spyOn(observer, 'stop').mockImplementation(() => undefined);
+  vi.spyOn(observer, 'start').mockImplementation(() => undefined);
+  vi.spyOn(observer.currentSelection, 'eq').mockReturnValue(shown);
+  return { view, own: view, flush, focus };
 }
 
 describe('keepInputAfterFocus', () => {

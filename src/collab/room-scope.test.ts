@@ -108,7 +108,7 @@ it('DOCE-COLLAB-7.1 freezes the named room layout and discussion record contract
   expect(readRoomDocument(doc, { schema, scope })).toEqual(fixture.document);
   expect(await comments.list('field')).toEqual({ ok: true, value: [fixture.thread] });
   const keys: string[] = [];
-  scope.comments.forEachAttr((_value: unknown, key: string | number) => keys.push(String(key)));
+  scope.comments.forEachAttr((_value, key: string | number) => keys.push(String(key)));
   expect(keys.sort()).toEqual(fixture.commentKeys);
   doc.destroy();
 });

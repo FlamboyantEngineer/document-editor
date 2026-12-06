@@ -94,7 +94,8 @@ function typeInLastRow(reader: HeadlessEditor, column: number, text: string): vo
 // Ada and Grace change the table before either change reaches the other.
 function atOnce(ada: (reader: HeadlessEditor) => void, grace: (reader: HeadlessEditor) => void) {
   const room = editingRoom(grid(), ['ada', 'grace', 'lin']);
-  const [first, second] = room.readers as [HeadlessEditor, HeadlessEditor];
+  const first = expectPresent(room.readers[0]);
+  const second = expectPresent(room.readers[1]);
   ada(first);
   grace(second);
   room.settle();
@@ -148,7 +149,7 @@ describe('a table changed twice at once, read by column', () => {
 
   it('DOCE-TABLES-1.8 writes the empty cell a writer types into', () => {
     const room = columnAndRow();
-    const [, grace] = room.readers as [HeadlessEditor, HeadlessEditor];
+    const grace = expectPresent(room.readers[1]);
     typeInLastRow(grace, 2, 'new');
     room.settle();
     expect(outcome(room)).toEqual({
@@ -160,7 +161,8 @@ describe('a table changed twice at once, read by column', () => {
 
   it('DOCE-TABLES-1.8 reads two writers’ cells of one empty cell as one, both texts kept in one order', () => {
     const room = columnAndRow();
-    const [ada, grace] = room.readers as [HeadlessEditor, HeadlessEditor];
+    const ada = expectPresent(room.readers[0]);
+    const grace = expectPresent(room.readers[1]);
     typeInLastRow(ada, 2, 'ada');
     typeInLastRow(grace, 2, 'grace');
     room.settle();
@@ -177,7 +179,7 @@ describe('a table changed twice at once, read by column', () => {
 
   it('DOCE-TABLES-1.8 reads a row a writer’s own deletion left with two cells of a column as the room does', () => {
     const room = editingRoom(grid(), ['ada', 'grace']);
-    const [ada] = room.readers as [HeadlessEditor];
+    const ada = expectPresent(room.readers[0]);
     const from = cellPosition(ada.state.doc, 'a2') + 1;
     const to = cellPosition(ada.state.doc, 'b1') + 1;
     ada.dispatch(ada.state.tr.delete(from, to));

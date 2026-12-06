@@ -13,8 +13,7 @@ import stored from '../../test/fixtures/yjs-pending-updates.json' with { type: '
 const updates = stored.map((base64) => new Uint8Array(Buffer.from(base64, 'base64')));
 
 function hasPending(doc: Doc): boolean {
-  const store = doc.store as unknown as { pendingStructs: unknown; pendingDs: unknown };
-  return store.pendingStructs !== null || store.pendingDs !== null;
+  return doc.store.pendingStructs !== null || doc.store.pendingDs !== null;
 }
 
 describe('Yjs 14 pending updates', () => {

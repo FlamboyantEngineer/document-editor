@@ -5,11 +5,12 @@
 import { type Node, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { type Step, Transform } from 'prosemirror-transform';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
+import type { StoredNode } from '../model/index.js';
 import { keptTextStep } from './kept-text.js';
 import { rebaseSteps } from './rebase.js';
 
@@ -19,7 +20,7 @@ const paragraph = (id: string, text: string) => ({
   content: [{ type: 'text', text }],
 });
 
-const file = (quoted: object[]): Node =>
+const file = (quoted: StoredNode[]): Node =>
   readFixture({
     formatVersion: 1,
     sections: [
@@ -35,7 +36,7 @@ const file = (quoted: object[]): Node =>
         ],
       },
     ],
-  } as never);
+  });
 
 function positionOf(doc: Node, value: string): number {
   let at = -1;
@@ -78,15 +79,17 @@ function writerSteps(base: Node) {
   };
   const [from, to] = [positionOf(base, 'Title') + 2, positionOf(base, 'beta') + 2];
   state = state.apply(state.tr.setSelection(TextSelection.create(base, from, to)));
-  const view = {
-    get state() {
-      return state;
+  const view: EditorView = new EditorView(null, {
+    state,
+    dispatchTransaction: (tr) => {
+      apply(tr);
+      view.updateState(state);
     },
-    dispatch: apply,
-  } as unknown as EditorView;
+  });
   const event = new KeyboardEvent('keydown', { key: 'Backspace', cancelable: true });
   if (!state.plugins.some((plugin) => plugin.props.handleKeyDown?.call(plugin, view, event)))
     throw new Error('No key handler.');
+  view.destroy();
   return { steps, doc: state.doc };
 }
 

@@ -1,10 +1,10 @@
 // A guard checks each reading against the schema where a change made new nodes (DOCE-COLLAB-7.2):
 // a node a change leaves alone stays valid, and every node whose content changed is new, so a node
 // left behind by what changed around it is checked through its new parent.
-import { Node, type NodeType } from 'prosemirror-model';
+import { type Attrs, Node, type NodeType } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import { expectPresent } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { checkReading } from './guard-check.js';
 
 function nodeType(name: string): NodeType {
@@ -16,6 +16,13 @@ function nodeType(name: string): NodeType {
 const paragraph = (text: string): Node => nodeType('paragraph').create(null, schema.text(text));
 const cell = (text: string): Node => nodeType('table_cell').create(null, paragraph(text));
 const row = (...texts: string[]): Node => nodeType('table_row').create(null, texts.map(cell));
+
+// A copy of a node with other attributes, built with ProseMirror's own constructor, which checks
+// nothing, so it holds what the schema would refuse.
+function builtPast(node: Node, attrs: Attrs): Node {
+  const built: unknown = Reflect.construct(Node, [node.type, attrs, node.content, node.marks]);
+  return expectInstance(built, Node);
+}
 
 describe('the guard’s check of a reading', () => {
   it('DOCE-COLLAB-7.2 takes a reading that keeps nodes it found valid before', () => {
@@ -66,8 +73,7 @@ describe('the guard’s check of a reading', () => {
     const plain = paragraph('Plain text');
     checkReading(plain);
     // Built past the schema, as no change the replay reads makes it.
-    const Built = Node as unknown as new (...args: unknown[]) => Node;
-    const odd = new Built(plain.type, { ...plain.attrs, unknown: 'x' }, plain.content, plain.marks);
+    const odd = builtPast(plain, { ...plain.attrs, unknown: 'x' });
     expect(() => checkReading(odd)).toThrow(RangeError);
     expect(() => odd.check()).toThrow(RangeError);
   });
@@ -76,8 +82,7 @@ describe('the guard’s check of a reading', () => {
     const item = nodeType('list_item').create(null, paragraph('Checked item'));
     checkReading(item);
     // Built past the schema: creating the item runs the `checked` validator, which refuses it.
-    const Built = Node as unknown as new (...args: unknown[]) => Node;
-    const odd = new Built(item.type, { ...item.attrs, checked: 'yes' }, item.content, item.marks);
+    const odd = builtPast(item, { ...item.attrs, checked: 'yes' });
     expect(() => checkReading(nodeType('bullet_list').create(null, odd))).toThrow(
       /for attribute checked/,
     );

@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type YEvent } from '@y/y';
+import type { DeltaConf } from 'lib0/delta';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
@@ -15,7 +16,7 @@ import { documentSchema as schema } from '../../test/document-markup.js';
 import { afterCommand, FLOW_START as START, positionOf } from '../../test/flow-edits.js';
 import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
-import { type AnyDelta, writeContent } from './delta.js';
+import { deepChangeOf, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { replayChange } from './replay.js';
 
@@ -35,10 +36,9 @@ function replayed(a: Node, b: Node): Transform {
   applyUpdate(reader, encodeStateAsUpdate(writer));
   const tr = new Transform(a);
   const shared = reader.get('content');
-  shared.observeDeep(((event: YEvent<never>) => {
-    const change = event.deltaDeep as unknown as AnyDelta;
-    replayChange({ tr, schema, at: -1, shared }, change);
-  }) as never);
+  shared.observeDeep((event: YEvent<DeltaConf>) => {
+    replayChange({ tr, schema, at: -1, shared }, deepChangeOf(event));
+  });
   const before = encodeStateVector(writer);
   writer.transact(() => writer.get('content').applyDelta(diffNodes(a, b)));
   applyUpdate(reader, encodeStateAsUpdate(writer, before));

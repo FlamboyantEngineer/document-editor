@@ -166,7 +166,7 @@ const NOTED = readFixture({
       ],
     },
   ],
-} as unknown as DocumentFile);
+});
 
 // Where a text starts in a document, the first time.
 function positionOf(doc: Node, value: string): number {
