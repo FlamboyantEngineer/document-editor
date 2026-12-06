@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { isNumber } from '../../utils/value-guards.js';
 import {
-  composeDocumentFile,
-  createDocumentFile,
   type DocumentFile,
   findTemplateSection,
   requiredTemplateSections,
   type StoredNode,
   type TemplateFile,
 } from '../index.js';
+import { composeDocumentFile, createDocumentFile } from './template-sections.js';
 
 const TEMPLATE: Pick<TemplateFile, 'sections'> = {
   sections: [

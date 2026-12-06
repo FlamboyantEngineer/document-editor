@@ -4,7 +4,8 @@
 // when the stage scrolls sideways.
 
 import type { Annotation } from '@flamboyantengineer/ui-components/annotation-layer';
-import { useLayoutEffect, useRef, useState } from 'react';
+import type { Key } from '@flamboyantengineer/ui-components/core';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isElement } from '../../utils/is-element.js';
 import { isFunction } from '../../utils/value-guards.js';
 import {
@@ -26,6 +27,7 @@ import {
   measureLayer,
   measureSome,
 } from './anchor-rects.js';
+import type { CommentItem } from './comment-items.js';
 import { placeMarkers, scrolledSideways } from './marker-placement.js';
 
 /** What the margin is measured for. */
@@ -42,7 +44,7 @@ interface Measured {
 }
 
 /** How the margin is measured. */
-export interface MeasureOptions {
+interface MeasureOptions {
   /** The space between a page's end edge and its cards, in pixels. */
   readonly gap: number | undefined;
   /** Whether the margin shows markers, which are kept inside what the stage shows. */
@@ -159,7 +161,7 @@ function toRecord(blocks: readonly (Element | null)[]): Element[] {
  * them when `targets` change, and after each new `selection` (a new state) and each change of the
  * layer's content, only the anchors that change can have moved.
  */
-export function useAnchorRects(
+function useAnchorRects(
   layer: HTMLElement | null,
   targets: ReadonlyMap<string, AnchorTarget>,
   { gap, markers: placesMarkers, selection }: MeasureOptions & { readonly selection: unknown },
@@ -240,4 +242,31 @@ export function useAnchorRects(
     };
   }, [layer, gap, placesMarkers]);
   return measured;
+}
+
+// Each item's annotation, measured in the layer, with where its card and its marker sit.
+export function useMarginGeometry(
+  layer: HTMLElement | null,
+  items: readonly CommentItem[],
+  {
+    open,
+    ...options
+  }: MeasureOptions & { readonly open: ReadonlySet<Key>; readonly selection: unknown },
+) {
+  const targets = useMemo(() => new Map(items.map((item) => [item.key, item.target])), [items]);
+  const { annotations: measured, offsets, markers } = useAnchorRects(layer, targets, options);
+  const annotations = useMemo(
+    () => items.map((item) => measured.get(item.key) ?? { id: item.key, rects: [] }),
+    [items, measured],
+  );
+  // With markers, each marker is set beside its page and its card opens beneath it unmoved; an
+  // open card stays beside its page, where showing the card shows the page's edge too.
+  const place = (key: string) => (open.has(key) ? offsets : markers).get(key);
+  return {
+    annotations,
+    offsets: options.markers ? undefined : offsets,
+    markerOffset: options.markers
+      ? (annotation: Annotation) => place(String(annotation.id))
+      : undefined,
+  };
 }

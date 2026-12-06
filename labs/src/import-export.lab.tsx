@@ -12,11 +12,13 @@ import { EditorState } from 'prosemirror-state';
 import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
-import { createDocumentEditing, createElementId, withElementIds } from '../../src/engine/index.js';
+import { withElementIds } from '../../src/document/index.js';
+import { createDocumentEditing, createElementId } from '../../src/engine/index.js';
 import type { CommentThread } from '../../src/host/index.js';
 import {
   composeDocumentFile,
   DEFAULT_ZIP_LIMITS,
+  findAppendixSection,
   type ImportWarning,
   readDocx,
   readMarkdown,
@@ -27,7 +29,6 @@ import {
   BASE_TEMPLATE_ID,
   createDocumentSchema,
   type DocumentFile,
-  findAppendixSection,
   isDocumentFile,
   isStoredFile,
   readDocumentFile,

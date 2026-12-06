@@ -38,8 +38,9 @@ import {
   tableFromRows,
   threadAnchors,
   validateRequiredSections,
+  withElementIds,
 } from '../../src/document/index.js';
-import { createDocumentEditing, withElementIds } from '../../src/engine/index.js';
+import { createDocumentEditing } from '../../src/engine/index.js';
 import { createMemoryHost, type StoredDocument } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,

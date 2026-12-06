@@ -15,7 +15,7 @@ import {
   type EditorCapabilities,
   FULL_CAPABILITIES,
   READ_ONLY_CAPABILITIES,
-} from '../src/index.js';
+} from '../src/host/index.js';
 
 // The write-rule recipe in docs/collaboration.md, on an in-process collaboration-tools room server.
 const writeRules: RoomWriteRules = {

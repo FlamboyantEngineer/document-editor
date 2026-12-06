@@ -5,8 +5,7 @@
 
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { headingSectionSpan } from '../../src/document/index.js';
-import { documentOutline } from '../../src/engine/index.js';
+import { documentOutline, headingSectionSpan } from '../../src/document/index.js';
 import type { TemplateFile } from '../../src/model/index.js';
 
 const scopeKey = new PluginKey<ReadonlyMap<string, string>>('lab-review-scope');

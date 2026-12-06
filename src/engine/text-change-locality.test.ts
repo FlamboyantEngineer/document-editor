@@ -2,12 +2,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_TEMPLATE, createDocumentSchema, readDocumentFile } from '../model/index.js';
-import {
-  assignElementIds,
-  createContents,
-  createDocumentEditing,
-  createPresence,
-} from './index.js';
+import { assignElementIds } from './element-ids.js';
+import { createContents, createDocumentEditing, createPresence } from './index.js';
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 

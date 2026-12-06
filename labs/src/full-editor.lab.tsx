@@ -19,6 +19,7 @@ import {
   inlineCompletionItem,
   type ZoomFit,
 } from '../../src/components/index.js';
+import { withElementIds } from '../../src/document/index.js';
 import {
   createAbbreviationHealth,
   createContents,
@@ -28,7 +29,6 @@ import {
   createProofing,
   createReferences,
   createReferenceStatus,
-  withElementIds,
 } from '../../src/engine/index.js';
 import { createMemoryHost, createWordListProofer, type EditingMode } from '../../src/host/index.js';
 import {

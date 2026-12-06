@@ -12,7 +12,7 @@ import {
   InlineTextDiff,
   type InlineTextDiffSegment,
 } from '@flamboyantengineer/ui-components/text-diff';
-import type { Suggestion } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentThread as StoredThread } from '../../host/index.js';
 import { activityRows } from './comment-activity-rows.js';
 import {

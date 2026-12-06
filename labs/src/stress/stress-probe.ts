@@ -5,10 +5,10 @@
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useState } from 'react';
 import type { DocumentEditorHandle } from '../../../src/components/index.js';
+import { listSuggestions } from '../../../src/document/index.js';
 import {
   acceptAllSuggestions,
   linkSuggestionThread,
-  listSuggestions,
   suggestTransaction,
 } from '../../../src/engine/index.js';
 import type { LayoutState, PaginationStats } from '../../../src/pagination/index.js';

@@ -2,13 +2,8 @@ import { Slice } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { EditorState, Plugin, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import {
-  clearCopiedIdentity,
-  createDocumentEditing,
-  createDocumentSchema,
-  createEditLock,
-  type IdentityAttribute,
-} from '../src/index.js';
+import { clearCopiedIdentity, createDocumentEditing, createEditLock } from '../src/index.js';
+import { createDocumentSchema, type IdentityAttribute } from '../src/model/index.js';
 import { parseMarkup } from './document-markup.js';
 
 // The recipe in docs/recipes/element-lifecycle.md, built from the public entry point.

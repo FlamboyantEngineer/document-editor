@@ -39,7 +39,7 @@ Deciding on a suggestion accepts or rejects it in the content and records the de
 With a collaboration-tools room server, the rules are `required` and `otherwise` lists (COLLAB-SERVER-7.2) and the capabilities go in each admission:
 
 ```ts
-import type { EditorCapabilities } from '@flamboyantengineer/document-editor';
+import type { EditorCapabilities } from '@flamboyantengineer/document-editor/host';
 import { openRoomChangeGuard } from '@flamboyantengineer/document-editor/collab';
 import type {
   RoomPermissions,

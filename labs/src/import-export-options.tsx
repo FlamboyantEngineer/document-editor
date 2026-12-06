@@ -16,8 +16,8 @@ import {
   removeEmptyTemplateSections,
   templateSectionDrift,
 } from '../../src/engine/index.js';
+import { createDocumentFile } from '../../src/import/index.js';
 import {
-  createDocumentFile,
   type DocumentFile,
   isDocumentFile,
   isStoredFile,

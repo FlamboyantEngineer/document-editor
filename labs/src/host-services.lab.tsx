@@ -15,6 +15,7 @@ import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
+import { withElementIds } from '../../src/document/index.js';
 import {
   createDocumentEditing,
   createEmbedStatus,
@@ -25,7 +26,6 @@ import {
   refreshEmbedStatus,
   setEmbedPinned,
   updateEmbed,
-  withElementIds,
 } from '../../src/engine/index.js';
 import type {
   FeedbackAdapter,

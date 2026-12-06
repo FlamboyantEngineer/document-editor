@@ -12,6 +12,7 @@ import {
   authoredContent,
   decideStoredSuggestions,
   findStaleStoredScripts,
+  listSuggestions,
   storedContributors,
   storedEmbeds,
   storedOutline,
@@ -19,7 +20,7 @@ import {
   threadAnchors,
   updateStoredThreads,
 } from '../../src/document/index.js';
-import { createElementId, listSuggestions } from '../../src/engine/index.js';
+import { createElementId } from '../../src/engine/index.js';
 import type { ScriptRunnerAdapter, StoredDocument } from '../../src/host/index.js';
 import {
   assignStoredIds,

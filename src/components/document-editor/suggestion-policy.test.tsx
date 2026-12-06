@@ -3,7 +3,7 @@ import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Harness, host, seen } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { listSuggestions } from '../../engine/index.js';
+import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 import { editorSuggestionPolicy, suggestionAuthor } from './suggestion-policy.js';
 

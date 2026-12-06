@@ -17,17 +17,17 @@ import { deferred } from '../../../test/deferred.js';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { TEST_FONTS } from '../../../test/served-fonts.js';
+import { repairElementIds } from '../../engine/element-ids.js';
 import {
   addCommentAnchor,
   createDocumentEditing,
   ELEMENT_ID_PATTERN,
   ELEMENT_IDS_REPAIR,
   listCommentAnchors,
-  listSuggestions,
   markRemote,
-  repairElementIds,
   type ReviewChange,
 } from '../../engine/index.js';
+import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { FontsAdapter, VariablesAdapter } from '../../host/index.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';

@@ -15,7 +15,8 @@ import type { RichTextStateUpdate } from '@flamboyantengineer/ui-components/rich
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type ReactNode, type Ref, type RefObject, useMemo, useState } from 'react';
-import type { Suggestion, SuggestionPolicy } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
+import type { SuggestionPolicy } from '../../engine/suggestion-policy.js';
 import type { CommentStoreAdapter, IdentityAdapter, MentionsAdapter } from '../../host/index.js';
 import {
   type EditorContext,
@@ -49,7 +50,7 @@ import { MarginCard, useCardPolicy, useStableCallbacks } from './margin-card.js'
 import { isSameItem } from './same-items.js';
 import type { ReplyStart, ShownActivity } from './thread-card-hooks.js';
 import type { ThreadPermissionPolicy } from './thread-permissions.js';
-import { type MeasureOptions, useAnchorRects } from './use-anchor-rects.js';
+import { useMarginGeometry } from './use-anchor-rects.js';
 import { useCardContext } from './use-card-context.js';
 import {
   type CommentThreads,
@@ -267,33 +268,6 @@ const startedThen =
     setActive(key);
     reveal?.();
   };
-
-// Each item's annotation, measured in the layer, with where its card and its marker sit.
-function useMarginGeometry(
-  layer: HTMLElement | null,
-  items: readonly CommentItem[],
-  {
-    open,
-    ...options
-  }: MeasureOptions & { readonly open: ReadonlySet<Key>; readonly selection: unknown },
-) {
-  const targets = useMemo(() => new Map(items.map((item) => [item.key, item.target])), [items]);
-  const { annotations: measured, offsets, markers } = useAnchorRects(layer, targets, options);
-  const annotations = useMemo(
-    () => items.map((item) => measured.get(item.key) ?? { id: item.key, rects: [] }),
-    [items, measured],
-  );
-  // With markers, each marker is set beside its page and its card opens beneath it unmoved; an
-  // open card stays beside its page, where showing the card shows the page's edge too.
-  const place = (key: string) => (open.has(key) ? offsets : markers).get(key);
-  return {
-    annotations,
-    offsets: options.markers ? undefined : offsets,
-    markerOffset: options.markers
-      ? (annotation: Annotation) => place(String(annotation.id))
-      : undefined,
-  };
-}
 
 // What each card of the margin is given beside its item.
 interface MarginCards {

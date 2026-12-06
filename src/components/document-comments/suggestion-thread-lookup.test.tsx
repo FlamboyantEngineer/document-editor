@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Harness, seen, text } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import type { Suggestion } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import { type CommentThread, createMemoryHost } from '../../host/index.js';
 import type { StoredNode } from '../../model/index.js';
 import { findCommentItems } from './comment-items.js';
