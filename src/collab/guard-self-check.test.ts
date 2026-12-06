@@ -263,7 +263,7 @@ async function suggestedRoom() {
   );
   if (!edit.ok) throw new Error(edit.error.message);
   const shadow = new Doc();
-  applyUpdate(shadow, documentToYjs(writeDocumentFile(state.apply(edit.tr).doc), { schema }));
+  applyUpdate(shadow, documentToYjs(writeDocumentFile(state.apply(edit.value.tr).doc), { schema }));
   return shadow;
 }
 

@@ -27,7 +27,7 @@ describe('limits and refusals of the word processing reader', () => {
     const at = Buffer.from(bytes).indexOf('Report 2030');
     expect(at).toBeGreaterThan(0);
     bytes[at + 'Report 203'.length] = '1'.charCodeAt(0);
-    await expect(readDocx(bytes)).resolves.toMatchObject({ ok: false, failure: 'damaged' });
+    await expect(readDocx(bytes)).resolves.toMatchObject({ ok: false, error: { kind: 'damaged' } });
   });
 
   it('DOCE-IMPORT-2.1 reads an archive whose comment contains the directory signature', async () => {
@@ -43,7 +43,7 @@ describe('limits and refusals of the word processing reader', () => {
   });
 
   it('DOCE-IMPORT-2.14 refuses documents with macros, by part, content type or relationship', async () => {
-    const refused = { ok: false, failure: 'refused' };
+    const refused = { ok: false, error: { kind: 'refused' } };
     await expect(readDocx(pack({ 'word/vbaProject.bin': 'x' }))).resolves.toMatchObject(refused);
     await expect(
       readDocx(
@@ -67,7 +67,7 @@ describe('limits and refusals of the word processing reader', () => {
   it('DOCE-IMPORT-2.14 refuses main parts that are not where Word puts them', async () => {
     await expect(readDocx(pack({}, 'other/main.xml'))).resolves.toMatchObject({
       ok: false,
-      failure: 'refused',
+      error: { kind: 'refused' },
     });
     await expect(
       readDocx(
@@ -76,7 +76,7 @@ describe('limits and refusals of the word processing reader', () => {
           'elsewhere/styles.xml': '<w:styles xmlns:w="w"/>',
         }),
       ),
-    ).resolves.toMatchObject({ ok: false, failure: 'refused' });
+    ).resolves.toMatchObject({ ok: false, error: { kind: 'refused' } });
   });
 
   it('DOCE-IMPORT-2.14 refuses XML entity declarations', async () => {
@@ -85,22 +85,22 @@ describe('limits and refusals of the word processing reader', () => {
         'word/_rels/document.xml.rels': `<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "b">]><Relationships xmlns="${RELS}"/>`,
       }),
     );
-    expect(result).toMatchObject({ ok: false, failure: 'refused' });
+    expect(result).toMatchObject({ ok: false, error: { kind: 'refused' } });
   });
 
   it('DOCE-IMPORT-2.1 limits XML parts, their nesting and the document read', async () => {
     const big = buildDocx({ body: paragraph(run('x'.repeat(5000))) });
     await expect(readDocx(big, { limits: { xmlBytes: 1000 } })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
     await expect(readDocx(big, { limits: { outputBytes: 1000 } })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
     await expect(readDocx(big, { limits: { xmlDepth: 3 } })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
     await expect(readDocx(big)).resolves.toMatchObject({ ok: true });
   });
@@ -116,7 +116,10 @@ describe('limits and refusals of the word processing reader', () => {
     const cite = '<w:r><w:footnoteReference w:id="1"/></w:r>';
     const cited = buildDocx({ body: paragraph(cite.repeat(50_000)), footnotes: notes });
     for (const bytes of [spans, cited])
-      await expect(readDocx(bytes)).resolves.toMatchObject({ ok: false, failure: 'too-large' });
+      await expect(readDocx(bytes)).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'too-large' },
+      });
 
     // Under the limit, the same shapes read.
     const few = buildDocx({ body: paragraph(cite.repeat(20)), footnotes: notes });
@@ -132,7 +135,10 @@ describe('limits and refusals of the word processing reader', () => {
       body: section + '<w:p><w:pPr><w:sectPr/></w:pPr></w:p>'.repeat(4000),
       regions: { header1: header },
     });
-    await expect(readDocx(shared)).resolves.toMatchObject({ ok: false, failure: 'too-large' });
+    await expect(readDocx(shared)).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'too-large' },
+    });
   });
 
   it('DOCE-IMPORT-2.1 counts the root and document relationships once at the exact ZIP limit', async () => {
@@ -145,7 +151,7 @@ describe('limits and refusals of the word processing reader', () => {
     await expect(readDocx(zip, { limits: { totalBytes } })).resolves.toMatchObject({ ok: true });
     await expect(readDocx(zip, { limits: { totalBytes: totalBytes - 1 } })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
   });
 
@@ -154,12 +160,12 @@ describe('limits and refusals of the word processing reader', () => {
     const nestedRelationship = `<Relationships>${'<Relationship>'.repeat(7)}<Extra/>${'</Relationship>'.repeat(7)}</Relationships>`;
     await expect(
       readDocx(pack({ '[Content_Types].xml': largeTypes }), { limits: { xmlBytes: 500 } }),
-    ).resolves.toMatchObject({ ok: false, failure: 'too-large' });
+    ).resolves.toMatchObject({ ok: false, error: { kind: 'too-large' } });
     await expect(
       readDocx(pack({ 'word/_rels/unreferenced.xml.rels': nestedRelationship }), {
         limits: { xmlDepth: 6 },
       }),
-    ).resolves.toMatchObject({ ok: false, failure: 'too-large' });
+    ).resolves.toMatchObject({ ok: false, error: { kind: 'too-large' } });
   });
 
   it('DOCE-IMPORT-2.1 reads package metadata and document content with alternate namespace prefixes', async () => {
@@ -171,10 +177,12 @@ describe('limits and refusals of the word processing reader', () => {
     });
     await expect(readDocx(document)).resolves.toMatchObject({
       ok: true,
-      file: {
-        sections: [
-          { content: [{ content: [{ text: 'Alternate prefixes', marks: [{ type: 'bold' }] }] }] },
-        ],
+      value: {
+        file: {
+          sections: [
+            { content: [{ content: [{ text: 'Alternate prefixes', marks: [{ type: 'bold' }] }] }] },
+          ],
+        },
       },
     });
   });
@@ -194,7 +202,7 @@ describe('limits and refusals of the word processing reader', () => {
     await expect(readDocx(packDocument(utf16))).resolves.toMatchObject({ ok: true });
     await expect(readDocx(packDocument(utf16.subarray(0, -1)))).resolves.toMatchObject({
       ok: false,
-      failure: 'damaged',
+      error: { kind: 'damaged' },
     });
   });
 
@@ -207,7 +215,7 @@ describe('limits and refusals of the word processing reader', () => {
   ])('DOCE-IMPORT-2.1 refuses an invalid main document %s', async (main) => {
     await expect(readDocx(pack({ 'word/document.xml': main }))).resolves.toMatchObject({
       ok: false,
-      failure: 'damaged',
+      error: { kind: 'damaged' },
     });
   });
 });

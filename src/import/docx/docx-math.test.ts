@@ -176,8 +176,8 @@ describe('Word equations read as LaTeX', () => {
       paragraph(`<m:oMath><m:nary>${pr('naryPr', { chr: '⨁' })}${e(r('x'))}</m:nary></m:oMath>`),
     ].join('');
     const result = await readDocx(buildDocx({ body }));
-    if (!result.ok) throw new Error(result.message);
-    expect(result.file.sections[0]?.content).toEqual([
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.file.sections[0]?.content).toEqual([
       {
         type: 'paragraph',
         content: [
@@ -188,7 +188,7 @@ describe('Word equations read as LaTeX', () => {
       { type: 'mathBlock', attrs: { source: String.raw`\frac{a}{b}` } },
       { type: 'paragraph', content: [{ type: 'text', text: 'x' }] },
     ]);
-    expect(result.warnings.map(({ code, count }) => ({ code, count }))).toEqual([
+    expect(result.value.warnings.map(({ code, count }) => ({ code, count }))).toEqual([
       { code: 'equation-as-text', count: 1 },
     ]);
   });

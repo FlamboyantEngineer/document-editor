@@ -52,7 +52,7 @@ async function read(body: string[], options: DocxReadOptions = {}): Promise<Read
     }),
     { newId: counter(), ...options },
   );
-  if (!result.ok) throw new Error(result.message);
+  if (!result.ok) throw new Error(result.error.message);
   return result;
 }
 
@@ -61,7 +61,7 @@ function counter() {
   return () => (next += 1).toString(16).padStart(8, '0');
 }
 
-const blocks = (result: Read) => result.file.sections[0]?.content ?? [];
+const blocks = (result: Read) => result.value.file.sections[0]?.content ?? [];
 const textOf = (node: StoredNode | undefined): string =>
   node?.type === 'text' ? (node.text ?? '') : (node?.content ?? []).map(textOf).join('');
 const summary = (result: Read) =>
@@ -71,7 +71,7 @@ const summary = (result: Read) =>
       : `${node.type}:${textOf(node)}`,
   );
 const codes = (result: Read) =>
-  result.warnings.map(({ code, count, group }) => `${group} ${code} ${String(count)}`);
+  result.value.warnings.map(({ code, count, group }) => `${group} ${code} ${String(count)}`);
 const heading = (text: string, id = 'Heading1') => paragraph(run(text), style(id));
 
 const head = (content: string) =>
@@ -314,7 +314,7 @@ describe('reading the structure of word processing documents', () => {
     expect(storedBodyOf(cells ?? { type: 'table' })[0]?.content?.[0]?.content?.[0]?.type).toBe(
       'paragraph',
     );
-    expect(result.title).toBe('The title');
+    expect(result.value.title).toBe('The title');
     expect(codes(result)).toEqual(
       expect.arrayContaining(['not-imported heading-level-clamped 2', 'applied title-applied 1']),
     );
@@ -351,12 +351,12 @@ describe('reading the structure of word processing documents', () => {
         ),
       }),
     );
-    if (!result.ok) throw new Error(result.message);
-    expect(result.file.sections[0]?.content).toEqual([
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.file.sections[0]?.content).toEqual([
       { type: 'paragraph', content: [{ type: 'text', text: 'Keep new' }] },
     ]);
-    expect(result.comments).toEqual([]);
-    expect(result.warnings.map(({ code, detail, count }) => [code, detail, count])).toEqual([
+    expect(result.value.comments).toEqual([]);
+    expect(result.value.warnings.map(({ code, detail, count }) => [code, detail, count])).toEqual([
       ['review-left-out', 'comment', 1],
       ['review-left-out', 'tracked change', 3],
     ]);
@@ -440,8 +440,8 @@ describe('reading the structure of word processing documents', () => {
       figure,
       paragraph(`${run('Inline ')}${PICTURE}`),
     ]);
-    expect(result.counts).toEqual({ headings: 2, tables: 1, images: 2, footnotes: 0 });
-    expect(result.title).toBe('Report');
+    expect(result.value.counts).toEqual({ headings: 2, tables: 1, images: 2, footnotes: 0 });
+    expect(result.value.title).toBe('Report');
     expect(codes(result)).toEqual(['applied title-applied 1', 'applied table-style-applied 1']);
   });
 
@@ -450,21 +450,24 @@ describe('reading the structure of word processing documents', () => {
       appendixSection: 'annexes',
     });
     expect(
-      styled.file.sections.map((section) => [section.name ?? null, section.content.map(textOf)]),
+      styled.value.file.sections.map((section) => [
+        section.name ?? null,
+        section.content.map(textOf),
+      ]),
     ).toEqual([
       [null, ['Scope', 'Text']],
       ['annexes', ['Tools', 'Details', 'Annex B Extra']],
     ]);
-    expect(styled.pages).toHaveLength(2);
+    expect(styled.value.pages).toHaveLength(2);
     const labelled = await read(body(paragraph(run('Appendix A Tools'), style('Heading1'))), {
       appendixSection: 'annexes',
     });
-    expect(labelled.file.sections[1]?.content.map(textOf)).toEqual([
+    expect(labelled.value.file.sections[1]?.content.map(textOf)).toEqual([
       'Appendix A Tools',
       'Details',
       'Annex B Extra',
     ]);
     const kept = await read(body(paragraph(run('Appendix A Tools'), style('Heading1'))));
-    expect(kept.file.sections).toHaveLength(1);
+    expect(kept.value.file.sections).toHaveLength(1);
   });
 });

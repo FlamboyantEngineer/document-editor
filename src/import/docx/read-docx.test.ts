@@ -48,11 +48,11 @@ async function read(
   options?: Parameters<typeof readDocx>[1],
 ) {
   const result = await readDocx(buildDocx(fixture), options);
-  if (!result.ok) throw new Error(result.message);
+  if (!result.ok) throw new Error(result.error.message);
   return result;
 }
 
-const blocks = (result: Read, section = 0) => result.file.sections[section]?.content ?? [];
+const blocks = (result: Read, section = 0) => result.value.file.sections[section]?.content ?? [];
 const text = (value: string, ...marks: string[]): StoredNode => {
   const node: StoredNode = { type: 'text', text: value };
   if (marks.length) node.marks = marks.map((type) => ({ type }));
@@ -84,7 +84,7 @@ const tc = (merge: string, value: string) =>
 const cell = (span: string) =>
   `<w:tc><w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>${paragraph(run('x'))}</w:tc>`;
 
-const ids = (result: Read) => result.comments.map((thread) => thread.id);
+const ids = (result: Read) => result.value.comments.map((thread) => thread.id);
 
 const gridTable = (grid: string, span: string) =>
   `<w:tbl><w:tblGrid>${grid}</w:tblGrid><w:tr>${cell(span)}</w:tr></w:tbl>`;
@@ -95,25 +95,28 @@ describe('reading word processing documents', () => {
     const deflated = await read({ body: paragraph(run('Hello')) });
     const stored = await read({ body: paragraph(run('Hello')), stored: true });
     expect(blocks(deflated)).toEqual([para(text('Hello'))]);
-    expect(stored.file).toEqual(deflated.file);
-    expect(deflated.pages).toEqual([null]);
+    expect(stored.value.file).toEqual(deflated.value.file);
+    expect(deflated.value.pages).toEqual([null]);
   });
 
   it('DOCE-IMPORT-2.1 fails without throwing for files it cannot read', async () => {
     await expect(readDocx(new TextEncoder().encode('plain text'))).resolves.toMatchObject({
       ok: false,
-      failure: 'unreadable',
+      error: { kind: 'unreadable' },
     });
     const noDocument = writeZip([{ path: 'readme.txt', data: 'nothing' }]);
-    await expect(readDocx(noDocument)).resolves.toMatchObject({ ok: false, failure: 'unreadable' });
+    await expect(readDocx(noDocument)).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'unreadable' },
+    });
     const big = buildDocx({ body: paragraph(run('x'.repeat(5000))) });
     await expect(readDocx(big, { limits: { fileBytes: 1000 } })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
     await expect(readDocx(big, { limits: { files: 2 } })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
   });
 
@@ -130,7 +133,7 @@ describe('reading word processing documents', () => {
     const limits = { fileBytes: 20_000, totalBytes: 50_000 };
     await expect(readDocx(bytes, { limits })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
     await expect(
       readDocx(bytes, { limits: { ...limits, totalBytes: 80_000 } }),
@@ -138,7 +141,7 @@ describe('reading word processing documents', () => {
     const stored = buildDocx({ body: paragraph(run('Images')), media, stored: true });
     await expect(readDocx(stored, { limits })).resolves.toMatchObject({
       ok: false,
-      failure: 'too-large',
+      error: { kind: 'too-large' },
     });
   });
 
@@ -160,7 +163,10 @@ describe('reading word processing documents', () => {
     const start = at + 30 + name.length;
     const damaged = bytes.slice();
     for (let index = start + 4; index < start + 24; index += 1) damaged[index] = 0xff;
-    await expect(readDocx(damaged)).resolves.toMatchObject({ ok: false, failure: 'damaged' });
+    await expect(readDocx(damaged)).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'damaged' },
+    });
   });
 
   it('DOCE-IMPORT-2.2 reads field boundaries between children of the same run', async () => {
@@ -180,7 +186,7 @@ describe('reading word processing documents', () => {
         text(' here'),
       ),
     ]);
-    expect(result.warnings).toEqual([]);
+    expect(result.value.warnings).toEqual([]);
   });
 
   it('DOCE-IMPORT-2.2 reads a native hyperlink bookmark and gives a specified relationship precedence', async () => {
@@ -242,7 +248,7 @@ describe('reading word processing documents', () => {
       para(text('unsafe')),
     ]);
     // The start holds no bookmark named intro, so its link has nothing to answer it.
-    expect(result.warnings).toEqual([
+    expect(result.value.warnings).toEqual([
       warning('content-left-out', 'unsafe link', 1),
       warning('field-as-text', 'HYPERLINK', 1),
       warning('content-left-out', 'bookmark link', 1),
@@ -255,7 +261,7 @@ describe('reading word processing documents', () => {
       links: { rIdBad: 'javascript:alert(1)' },
     });
     expect(blocks(result)).toEqual([para(text('bad'))]);
-    expect(result.warnings).toEqual([warning('content-left-out', 'unsafe link', 1)]);
+    expect(result.value.warnings).toEqual([warning('content-left-out', 'unsafe link', 1)]);
   });
 
   it('DOCE-IMPORT-2.2 reads headings, the title, levels, custom styles, quotes and code', async () => {
@@ -273,7 +279,7 @@ describe('reading word processing documents', () => {
       { type: 'blockquote', content: [para(text('Quoted once.')), para(text('Quoted twice.'))] },
       { type: 'codeBlock', content: [text('let rows = 4;\nplant(rows);')] },
     ]);
-    expect(result.warnings).toEqual(
+    expect(result.value.warnings).toEqual(
       expect.arrayContaining([
         warning('style-left-out', 'aside', 1),
         warning('style-left-out', 'Fancy', 1),
@@ -310,14 +316,14 @@ describe('reading word processing documents', () => {
       { type: 'variable', attrs: { key: 'station.name' } },
     ]);
     expect(math).toEqual({ type: 'mathBlock', attrs: { source: 'x=2' } });
-    expect(result.warnings).toEqual(
+    expect(result.value.warnings).toEqual(
       expect.arrayContaining([
         warning('formatting-left-out', 'color', 1),
         warning('field-as-text', 'DATE', 1),
       ]),
     );
     // The equation is read as LaTeX (DOCE-IMPORT-2.2), so none is kept as text.
-    expect(result.warnings.map(({ code }) => code)).not.toContain('equation-as-text');
+    expect(result.value.warnings.map(({ code }) => code)).not.toContain('equation-as-text');
   });
 
   it('DOCE-IMPORT-2.3 reads lists, nesting, start numbers and numbered paragraphs', async () => {
@@ -399,7 +405,7 @@ describe('reading word processing documents', () => {
       para(text('c')),
       para(text('field')),
     ]);
-    expect(result.warnings).toEqual([
+    expect(result.value.warnings).toEqual([
       warning('image-left-out', 'word/media/picture.constructor', 1),
       warning('style-left-out', 'constructor', 1),
       warning('field-as-text', 'CONSTRUCTOR', 1),
@@ -435,7 +441,7 @@ describe('reading word processing documents', () => {
     expect(storedBodyOf(table ?? { type: 'table' })[0]?.content?.[0]?.attrs).toEqual({
       colwidth: [100],
     });
-    expect(() => readDocumentFile(result.file, schema)).not.toThrow();
+    expect(() => readDocumentFile(result.value.file, schema)).not.toThrow();
   });
 
   it('DOCE-IMPORT-2.3 uses the numbering format and start that an instance overrides', async () => {
@@ -493,7 +499,7 @@ describe('reading word processing documents', () => {
     expect(
       blocks(result).map((each) => storedBodyOf(each)[0]?.content?.[0]?.attrs?.colspan),
     ).toEqual([3, 1000, undefined]);
-    expect(() => readDocumentFile(result.file, schema)).not.toThrow();
+    expect(() => readDocumentFile(result.value.file, schema)).not.toThrow();
   });
 
   it('DOCE-IMPORT-2.2 reads a bottom-border paragraph as a rule and leaves out section-only paragraphs', async () => {
@@ -554,7 +560,7 @@ describe('reading word processing documents', () => {
 
   it('DOCE-IMPORT-2.5 reads sections with their names, pages, headers and footers', async () => {
     const result = await read(SECTIONS);
-    const [cover, body] = result.file.sections;
+    const [cover, body] = result.value.file.sections;
     const footer = [
       para(text('Page '), { type: 'variable', attrs: { key: 'page.current' } }, text(' of '), {
         type: 'variable',
@@ -569,11 +575,11 @@ describe('reading word processing documents', () => {
     expect(body?.name).toBeUndefined();
     expect(body?.footer).toEqual({ content: footer });
     expect(body?.content).toEqual([para(text('Body text.'))]);
-    expect(result.pages.map((page) => [page?.size, page?.orientation])).toEqual([
+    expect(result.value.pages.map((page) => [page?.size, page?.orientation])).toEqual([
       ['A5', 'portrait'],
       ['A4', 'landscape'],
     ]);
-    expect(result.pages[0]?.margins).toEqual({
+    expect(result.value.pages[0]?.margins).toEqual({
       top: '72pt',
       right: '56.7pt',
       bottom: '72pt',
@@ -623,7 +629,7 @@ describe('reading word processing documents', () => {
       change('old', 'deletion', '00000005'),
       text('.'),
     ]);
-    expect(result.comments).toEqual([
+    expect(result.value.comments).toEqual([
       {
         id: 'comment-00000001',
         state: 'resolved',
@@ -672,9 +678,9 @@ describe('reading word processing documents', () => {
       },
       { review: 'keep' },
     );
-    expect(result.comments).toHaveLength(1);
-    expect(result.comments[0]).toMatchObject({ state: 'resolved', quote: 'Quoted' });
-    expect(result.comments[0]?.entries.map((entry) => entry.text)).toEqual(
+    expect(result.value.comments).toHaveLength(1);
+    expect(result.value.comments[0]).toMatchObject({ state: 'resolved', quote: 'Quoted' });
+    expect(result.value.comments[0]?.entries.map((entry) => entry.text)).toEqual(
       ids.reverse().map(String),
     );
   });
@@ -688,7 +694,7 @@ describe('reading word processing documents', () => {
           run(' text'),
       ),
     };
-    const { file } = await read(fixture, { review: 'keep' });
+    const { file } = (await read(fixture, { review: 'keep' })).value;
     const accepted = decideStoredSuggestions(file, {
       schema: createDocumentSchema(),
       decision: 'accept',
@@ -719,7 +725,9 @@ describe('reading word processing documents', () => {
 
   it('DOCE-IMPORT-2.7 gives tracked changes as suggestions with their authors, to accept or reject', async () => {
     const schema = createDocumentSchema();
-    const { file } = await read(
+    const {
+      value: { file },
+    } = await read(
       {
         body: paragraph(
           `${run('Keep ')}<w:ins w:id="1" w:author="Ann" w:date="2026-01-02T10:00:00Z">${run('new')}</w:ins>` +
@@ -764,10 +772,10 @@ describe('reading word processing documents', () => {
       attrs: { src, alt: 'Plot plan', width: 100, height: 50 },
       content: [storedCaption('Plot plan of the beds')],
     });
-    expect(result.images.map((image) => [image.path, image.mediaType])).toEqual([
+    expect(result.value.images.map((image) => [image.path, image.mediaType])).toEqual([
       ['word/media/plot.png', 'image/png'],
     ]);
-    expect(result.warnings).toEqual([
+    expect(result.value.warnings).toEqual([
       warning('image-left-out', 'word/media/old.emf', 1),
       warning('image-left-out', 'linked image', 1),
       warning('content-left-out', 'chart', 1),
@@ -789,7 +797,7 @@ describe('reading word processing documents', () => {
       ['figure', 30, 20],
       // The paragraph that held only the picture left out goes with it.
     ]);
-    expect(result.warnings).toContainEqual(
+    expect(result.value.warnings).toContainEqual(
       warning('image-left-out', 'word/media/blank.png (no size)', 1),
     );
   });
@@ -797,7 +805,7 @@ describe('reading word processing documents', () => {
   it('DOCE-IMPORT-2.9 gives documents that read in the editor and compose into a template', async () => {
     const schema = createDocumentSchema();
     for (const fixture of [STYLES, NUMBERING, SECTIONS, NOTES, COMMENTS, TABLES, IMAGES]) {
-      const { file }: { file: DocumentFile } = await read(fixture);
+      const { file }: { file: DocumentFile } = (await read(fixture)).value;
       expect(() => readDocumentFile(file, schema)).not.toThrow();
       let next = 0;
       const composed = composeDocumentFile(file, {

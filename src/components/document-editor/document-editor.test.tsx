@@ -247,7 +247,7 @@ describe('DocumentEditor', () => {
     await act(async () => {
       answered = await handle.current?.runSelectionAction({ action: 'shorten', mode: 'direct' });
     });
-    expect(answered).toEqual({ ok: true, threads: [] });
+    expect(answered).toEqual({ ok: true, value: { threads: [] } });
     expect(run).toHaveBeenCalledTimes(1);
     expect(run.mock.calls[0]?.[0]).toMatchObject({
       action: 'shorten',

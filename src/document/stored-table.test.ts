@@ -145,7 +145,7 @@ describe('tables from rows', () => {
     );
     if (!result.ok) throw new Error(result.error.message);
 
-    const inserted = result.content.sections[0]?.content[1];
+    const inserted = result.value.content.sections[0]?.content[1];
     expect(inserted?.type).toBe('table');
     expect(inserted?.attrs?.id).toMatch(/^[0-9a-f]{8}$/);
     // The writer gives the table its caption, empty, as its first child.

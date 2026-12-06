@@ -26,7 +26,7 @@ function written(actor: Actor, mode: 'direct' | 'suggest'): EditorState {
   const state = EditorState.create({ doc });
   const result = applyEdits(state, INSERT, { actor, mode, newId: () => 's0000001' });
   if (!result.ok) throw new Error(result.error.message);
-  return state.apply(result.tr);
+  return state.apply(result.value.tr);
 }
 
 // Who the inserted text is credited to, and the session it is marked with.

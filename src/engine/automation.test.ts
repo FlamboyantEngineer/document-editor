@@ -54,7 +54,7 @@ function apply(
 ) {
   const result = applyEdits(state, ...args);
   if (!result.ok) throw new Error(result.error.message);
-  return { state: state.apply(result.tr), result };
+  return { state: state.apply(result.value.tr), result };
 }
 
 const insert = (from: number, text: string) =>
@@ -107,7 +107,7 @@ describe('automation', () => {
       AGENT,
     );
     expect(textOf(next)).toBe('fault log keeps a record.');
-    if (result.ok) expect(getAutomationActor(result.tr)?.id).toBe('agent-1');
+    if (result.ok) expect(getAutomationActor(result.value.tr)?.id).toBe('agent-1');
     // The agent's text records who wrote it.
     const written: string[] = [];
     next.doc.descendants((node) => {
@@ -240,7 +240,7 @@ describe('automation', () => {
     // Text another writer is said to have written is the actor's.
     const credited = run(marked('contributor', { author: 'someone-else' }));
     expect(credited.ok).toBe(true);
-    const next = credited.ok ? state.apply(credited.tr) : state;
+    const next = credited.ok ? state.apply(credited.value.tr) : state;
     expect(writers(next)).toEqual(['One:', 'Forged:agent-1']);
   });
 
@@ -309,7 +309,7 @@ describe('automation', () => {
       [{ op: 'comment', at: { elementId: 'a1a1a1a1', from: 11, to: 16 }, text: 'Too low?' }],
       { ...AGENT, newId: () => 'f6f6f6f6' },
     );
-    expect(result.ok && result.threads).toEqual([
+    expect(result.ok && result.value.threads).toEqual([
       { id: 'f6f6f6f6', quote: 'limit', text: 'Too low?', actor: AGENT.actor },
     ]);
     expect(listCommentAnchors(next.doc).map((anchor) => anchor.text)).toEqual(['limit']);
@@ -338,7 +338,7 @@ describe('automation', () => {
       { ...AGENT, newId },
     );
     if (!result.ok) throw new Error('The batch should apply.');
-    const [, both] = result.threads;
+    const [, both] = result.value.threads;
     expect(both).toMatchObject({ quote: 'limit this', text: 'Both?' });
     expect(
       listCommentAnchors(next.doc)
@@ -399,7 +399,7 @@ describe('automation', () => {
       AGENT,
     );
     expect(beside.ok).toBe(true);
-    expect(beside.ok && state.apply(beside.tr).doc.textContent).toContain('New');
+    expect(beside.ok && state.apply(beside.value.tr).doc.textContent).toContain('New');
   });
 
   it('DOCE-AUTOMATION-1.7 refuses an edit inside an embed or a script’s output, not one of the whole block', () => {

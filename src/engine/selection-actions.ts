@@ -54,17 +54,17 @@ export function listSelectionPassages(state: EditorState): SelectionPassage[] {
 }
 
 /** Why an action wrote nothing. */
-export type SelectionActionFailure =
-  | { readonly reason: 'empty' }
-  | { readonly reason: 'aborted' }
-  | { readonly reason: 'host'; readonly error: HostError }
-  | { readonly reason: 'outside'; readonly index: number }
-  | { readonly reason: 'refused'; readonly error: AutomationError };
+export type SelectionActionError =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'aborted' }
+  | { readonly kind: 'host'; readonly cause: HostError }
+  | { readonly kind: 'outside'; readonly index: number }
+  | { readonly kind: 'refused'; readonly cause: AutomationError };
 
 /** How an action ended: the threads its comments opened, for the host to store, or why not. */
 export type SelectionActionResult =
-  | { readonly ok: true; readonly threads: readonly CreatedThread[] }
-  | ({ readonly ok: false } & SelectionActionFailure);
+  | { readonly ok: true; readonly value: { readonly threads: readonly CreatedThread[] } }
+  | { readonly ok: false; readonly error: SelectionActionError };
 
 // The passage a change lies within, or null.
 const passageOf = (passages: readonly SelectionPassage[], change: SelectionActionChange) =>
@@ -138,17 +138,17 @@ export async function runSelectionAction(
   options: SelectionActionOptions,
 ): Promise<SelectionActionResult> {
   const { action, instruction, signal } = options;
-  if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
+  if (signal?.aborted || view.isDestroyed) return { ok: false, error: { kind: 'aborted' } };
   const passages = listSelectionPassages(view.state);
-  if (passages.length === 0) return { ok: false, reason: 'empty' };
+  if (passages.length === 0) return { ok: false, error: { kind: 'empty' } };
   const answered = await hostResult(() =>
     adapter.run({ action, instruction, passages }, { signal }),
   );
-  if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
-  if (!answered.ok) return { ok: false, reason: 'host', error: answered.error };
+  if (signal?.aborted || view.isDestroyed) return { ok: false, error: { kind: 'aborted' } };
+  if (!answered.ok) return { ok: false, error: { kind: 'host', cause: answered.error } };
   const edits = createSelectionActionEdits(passages, answered.value);
-  if (!Array.isArray(edits)) return { ok: false, reason: 'outside', index: edits.outside };
-  if (edits.length === 0) return { ok: true, threads: [] };
+  if (!Array.isArray(edits)) return { ok: false, error: { kind: 'outside', index: edits.outside } };
+  if (edits.length === 0) return { ok: true, value: { threads: [] } };
   const actor: Actor = { id: adapter.agent, kind: 'agent', session: answered.value.session };
   const applying = { actor, mode: options.mode ?? 'suggest' };
   const result = applyEdits(
@@ -156,7 +156,7 @@ export async function runSelectionAction(
     edits,
     options.newId ? { ...applying, newId: options.newId } : applying,
   );
-  if (!result.ok) return { ok: false, reason: 'refused', error: result.error };
-  view.dispatch(result.tr);
-  return { ok: true, threads: result.threads };
+  if (!result.ok) return { ok: false, error: { kind: 'refused', cause: result.error } };
+  view.dispatch(result.value.tr);
+  return { ok: true, value: { threads: result.value.threads } };
 }

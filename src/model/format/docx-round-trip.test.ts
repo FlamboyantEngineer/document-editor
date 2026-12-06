@@ -99,15 +99,15 @@ describe.each(documents)(
     it('DOCE-FORMAT-5.8 keeps its sections, blocks and footnotes', async () => {
       const template = templateOf(file);
       const read = await readDocx(writeDocx(file, { template, images }), { template });
-      if (!read.ok) throw new Error(read.message);
-      expect(read.file.sections.map((section) => section.name ?? null)).toEqual(
+      if (!read.ok) throw new Error(read.error.message);
+      expect(read.value.file.sections.map((section) => section.name ?? null)).toEqual(
         file.sections.map((section) => section.name ?? null),
       );
-      const written = read.file.sections.map((section) => shapes(section.content));
+      const written = read.value.file.sections.map((section) => shapes(section.content));
       const stored = file.sections.map((section) => shapes(section.content));
       if (GAPS.get(name)) expect(written).not.toEqual(stored);
       else expect(written).toEqual(stored);
-      read.file.sections.forEach((section, index) => {
+      read.value.file.sections.forEach((section, index) => {
         const original = file.sections[index]?.content ?? [];
         expect(count(section.content, 'footnote')).toBe(count(original, 'footnote'));
       });
@@ -146,8 +146,8 @@ describe('a caption through Word and back', () => {
       ],
     };
     const read = await readDocx(writeDocx(file, { template }), { template });
-    if (!read.ok) throw new Error(read.message);
-    const table = read.file.sections[0]?.content.find((node) => node.type === 'table');
+    if (!read.ok) throw new Error(read.error.message);
+    const table = read.value.file.sections[0]?.content.find((node) => node.type === 'table');
     const content = table?.content?.[0]?.content ?? [];
     expect(content.slice(0, 2)).toEqual(caption.content?.slice(0, 2));
     expect(content[2]?.type).toBe('footnote');
@@ -158,8 +158,8 @@ describe('a caption through Word and back', () => {
 async function roundTrip(content: StoredNode[], suggestions?: 'accepted' | 'rejected') {
   const file: DocumentFile = { formatVersion: 1, sections: [{ content }] };
   const read = await readDocx(writeDocx(file, { suggestions }));
-  if (!read.ok) throw new Error(read.message);
-  return read.file.sections[0]?.content ?? [];
+  if (!read.ok) throw new Error(read.error.message);
+  return read.value.file.sections[0]?.content ?? [];
 }
 
 const paragraphWith = (text: string): StoredNode => ({

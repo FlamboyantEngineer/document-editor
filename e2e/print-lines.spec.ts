@@ -76,12 +76,12 @@ async function printedLines(
   const printed = await page.context().newPage();
   await printed.setViewportSize(ROOMY);
   const result = await printSnapshot(printed, await printOf(page, kind));
-  if (!result.ok) throw new Error(`The print did not finish: ${result.reason}`);
+  if (!result.ok) throw new Error(`The print did not finish: ${result.error.kind}`);
   await printed.emulateMedia({ media: 'print' });
   if (restyle) await printed.addStyleTag({ content: restyle });
   const wrapped = await mismatchedLines(printed, computed, 'print');
   await printed.close();
-  const pdf = Buffer.from(result.pdf);
+  const pdf = Buffer.from(result.value.pdf);
   return { missing: missingFrom(pdf, pages, streamOrder), wrapped, fonts: pdfFontNames(pdf) };
 }
 

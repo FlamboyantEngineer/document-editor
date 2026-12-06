@@ -20,7 +20,7 @@ Verification: `src/engine/automation.test.ts`, `src/engine/accepted-credit.test.
 
 ### DOCE-AUTOMATION-1.3 - Refusing a batch
 
-A batch shall be refused whole, naming the first edit that could not be made and why: `not-found` when an element is gone, `stale` when a range no longer holds the text the caller read (`expect`), `invalid` for a non-integer offset or a range outside the text, an element without text, a block with no anchor, content the schema cannot read or an attribute that may not be set (DOCE-AUTOMATION-1.4), `locked` at a locked position (DOCE-EDITING-4.1), and `unsupported` when a suggestion cannot record the change.
+A batch shall give `{ ok: true, value: { tr, threads } }`, the result shape of every public result (TS12), or be refused whole as `{ ok: false, error }`, naming the first edit that could not be made (`error.index`) and why (`error.kind`): `not-found` when an element is gone, `stale` when a range no longer holds the text the caller read (`expect`), `invalid` for a non-integer offset or a range outside the text, an element without text, a block with no anchor, content the schema cannot read or an attribute that may not be set (DOCE-AUTOMATION-1.4), `locked` at a locked position (DOCE-EDITING-4.1), and `unsupported` when a suggestion cannot record the change.
 
 Implementation: `src/engine/automation.ts`
 Verification: `src/engine/automation.test.ts`
@@ -147,7 +147,7 @@ Verification: `src/document/automation.test.ts`
 
 ### DOCE-AUTOMATION-4.2 - Editing a stored document
 
-`applyStoredEdits({ content, revision }, edits, { schema, template, revision, actor, mode, isLocked })` shall make a batch as `applyEdits` makes it to a live document (DOCE-AUTOMATION-1), directly or as suggestions, and give back the new stored content, the revision it was made from (to save it with, `DocumentSave.baseRevision`) and the comment threads it anchored, leaving the content it was given unchanged. Elements without an id get one, attributed to the actor, as the editor gives them (DOCE-EDITING-1.1, 1.2); unknown stored content is written back as it was.
+`applyStoredEdits({ content, revision }, edits, { schema, template, revision, actor, mode, isLocked })` shall make a batch as `applyEdits` makes it to a live document (DOCE-AUTOMATION-1), directly or as suggestions, and give back (`{ ok: true, value }`) the new stored content, the revision it was made from (to save it with, `DocumentSave.baseRevision`) and the comment threads it anchored, leaving the content it was given unchanged. Elements without an id get one, attributed to the actor, as the editor gives them (DOCE-EDITING-1.1, 1.2); unknown stored content is written back as it was.
 
 Implementation: `src/document/automation.ts`
 Verification: `src/document/automation.test.ts`
@@ -193,7 +193,7 @@ Verification: `src/engine/selection-actions.test.ts`, `e2e/automation.spec.ts`
 
 ### DOCE-AUTOMATION-5.3 - Answers that do not go in
 
-An action shall write nothing, and say why, when nothing is selected (`empty`), the provider fails (`host`), the signal aborts or the editor is gone before the answer (`aborted`), a change lies outside the passages it was asked about (`outside`, `createSelectionActionEdits`), or the batch is refused (`refused`): each replacement and comment expects the text its passage held when the provider was asked, so text the writer changed meanwhile is never written over (`stale`). A rejected provider request returns an unavailable host result. An already cancelled request or a destroyed view sends no selected text to the provider.
+An action shall resolve `{ ok: true, value: { threads } }`, or write nothing and say why (`{ ok: false, error: { kind } }`, the provider's or the batch's own error as `cause`) when nothing is selected (`empty`), the provider fails (`host`), the signal aborts or the editor is gone before the answer (`aborted`), a change lies outside the passages it was asked about (`outside`, `createSelectionActionEdits`), or the batch is refused (`refused`): each replacement and comment expects the text its passage held when the provider was asked, so text the writer changed meanwhile is never written over (`stale`). A rejected provider request returns an unavailable host result. An already cancelled request or a destroyed view sends no selected text to the provider.
 
 Implementation: `src/engine/selection-actions.ts`
 Verification: `src/engine/selection-actions.test.ts`

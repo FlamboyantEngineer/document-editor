@@ -324,8 +324,8 @@ export async function expectPrintEqualsEditor(
   const printed = await context.newPage();
   // The headless print a server runs: loaded, its fonts and images ready, each page on its sheet.
   const result = await printSnapshot(printed, await snapshot());
-  if (!result.ok) throw new Error(`The snapshot did not print: ${result.reason}`);
-  const pdf = Buffer.from(result.pdf);
+  if (!result.ok) throw new Error(`The snapshot did not print: ${result.error.kind}`);
+  const pdf = Buffer.from(result.value.pdf);
   const sheets = pdfSheets(pdf);
   expect(sheets, 'one sheet per page').toHaveLength(count);
   sheets.forEach((sheet, index) => {

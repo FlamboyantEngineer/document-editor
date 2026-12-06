@@ -312,15 +312,15 @@ function Lab() {
       review: reading.keepReview ? 'keep' : 'accept',
     });
     if (!read.ok) {
-      fail(`${name} could not be read: ${read.failure} (${read.message})`);
+      fail(`${name} could not be read: ${read.error.kind} (${read.error.message})`);
       return;
     }
-    const pages = read.pages.filter(Boolean).length;
+    const pages = read.value.pages.filter(Boolean).length;
     open(
-      read.file,
-      `${name}: ${String(read.comments.length)} comment threads, ${String(read.images.length)} images, ${String(pages)} section pages`,
-      read.warnings,
-      read.comments,
+      read.value.file,
+      `${name}: ${String(read.value.comments.length)} comment threads, ${String(read.value.images.length)} images, ${String(pages)} section pages`,
+      read.value.warnings,
+      read.value.comments,
     );
   };
   const readFile = async (file: File) => {

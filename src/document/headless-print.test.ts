@@ -29,7 +29,10 @@ describe('printSnapshot', () => {
   it('DOCE-EDITOR-6.26 loads the snapshot, waits for its fonts and images, then prints it', async () => {
     const { page, calls } = fakePage(() => Promise.resolve({ failed: [] }));
     const result = await printSnapshot(page, '<p>Hi</p>');
-    expect(result).toEqual({ ok: true, pdf: new Uint8Array([37, 80, 68, 70]), failedImages: [] });
+    expect(result).toEqual({
+      ok: true,
+      value: { pdf: new Uint8Array([37, 80, 68, 70]), failedImages: [] },
+    });
     expect(calls).toEqual(['setContent <p>Hi</p> load', 'evaluate', 'pdf true true true true']);
   });
 
@@ -51,7 +54,7 @@ describe('printSnapshot', () => {
   it('DOCE-EDITOR-6.26 prints, naming the images that failed to load', async () => {
     const { page, calls } = fakePage(() => Promise.resolve({ failed: ['https://x.test/a.png'] }));
     const result = await printSnapshot(page, '<p>Hi</p>');
-    expect(result.ok && result.failedImages).toEqual(['https://x.test/a.png']);
+    expect(result.ok && result.value.failedImages).toEqual(['https://x.test/a.png']);
     expect(calls).toContain('pdf true true true true');
   });
 
@@ -64,7 +67,7 @@ describe('printSnapshot', () => {
     );
     expect(await printSnapshot(page, '<p>Hi</p>', { timeout: 10 })).toEqual({
       ok: false,
-      reason: 'timeout',
+      error: { kind: 'timeout' },
     });
     expect(calls).not.toContain('pdf true true true true');
   });
@@ -78,7 +81,7 @@ describe('printSnapshot', () => {
     );
     await expect(printSnapshot(page, '<p>Hi</p>', { timeout: 5 })).resolves.toEqual({
       ok: false,
-      reason: 'timeout',
+      error: { kind: 'timeout' },
     });
     finishLoad();
     await Promise.resolve();
@@ -100,7 +103,7 @@ describe('printSnapshot', () => {
       );
       const print = printSnapshot(page, '<p>Hi</p>', { timeout: 10 });
       await vi.advanceTimersByTimeAsync(10);
-      await expect(print).resolves.toEqual({ ok: false, reason: 'timeout' });
+      await expect(print).resolves.toEqual({ ok: false, error: { kind: 'timeout' } });
       expect(calls).toEqual(['setContent <p>Hi</p> load', 'evaluate']);
     } finally {
       vi.useRealTimers();

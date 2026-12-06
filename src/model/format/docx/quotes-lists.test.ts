@@ -128,8 +128,8 @@ describe('checklists', () => {
     const read = await readDocx(writeDocx(fileOf(struck), { template: TEMPLATE }), {
       template: TEMPLATE,
     });
-    if (!read.ok) throw new Error(read.message);
-    expect(read.file.sections[0]?.content).toEqual([struck]);
+    if (!read.ok) throw new Error(read.error.message);
+    expect(read.value.file.sections[0]?.content).toEqual([struck]);
   });
 });
 
@@ -154,8 +154,8 @@ describe('text', () => {
   it('DOCE-IMPORT-2.2 reads inline code back in a font that is not monospace', async () => {
     const file = fileOf(paragraph(text('Run '), text('make', [{ type: 'code' }])));
     const read = await readDocx(writeDocx(file, { template: TEMPLATE }), { template: TEMPLATE });
-    if (!read.ok) throw new Error(read.message);
-    expect(read.file.sections[0]?.content).toEqual(file.sections[0]?.content);
-    expect(read.warnings.map((warning) => warning.code)).not.toContain('formatting-left-out');
+    if (!read.ok) throw new Error(read.error.message);
+    expect(read.value.file.sections[0]?.content).toEqual(file.sections[0]?.content);
+    expect(read.value.warnings.map((warning) => warning.code)).not.toContain('formatting-left-out');
   });
 });

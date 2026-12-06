@@ -82,16 +82,19 @@ export interface VersionConflict {
 /** Why a batch to a stored document was refused. */
 export type StoredEditError = AutomationError | VersionConflict;
 
+/** What a batch made of a stored document. */
+export interface StoredEdit {
+  /** The new content, for the host to save. */
+  readonly content: DocumentFile;
+  /** The revision it was made from, to save it with (`DocumentSave.baseRevision`). */
+  readonly baseRevision: string;
+  /** The comment threads the batch anchored, for the host to store. */
+  readonly threads: readonly CreatedThread[];
+}
+
+/** A stored document edited, or why the batch was refused. */
 export type StoredEditResult =
-  | {
-      readonly ok: true;
-      /** The new content, for the host to save. */
-      readonly content: DocumentFile;
-      /** The revision it was made from, to save it with (`DocumentSave.baseRevision`). */
-      readonly baseRevision: string;
-      /** The comment threads the batch anchored, for the host to store. */
-      readonly threads: readonly CreatedThread[];
-    }
+  | { readonly ok: true; readonly value: StoredEdit }
   | { readonly ok: false; readonly error: StoredEditError };
 
 const NO_TEMPLATE: TemplateFile = { formatVersion: 1, id: 'none' };
@@ -162,14 +165,16 @@ export function applyStoredEdits(
   const result = applyEdits(state, edits, options);
   if (!result.ok) return result;
   // The lock drops a change the batch's own checks let through, such as one around a locked block.
-  const { state: edited, transactions } = state.applyTransaction(result.tr);
+  const { state: edited, transactions } = state.applyTransaction(result.value.tr);
   if (!transactions.length) {
     return { ok: false, error: { kind: 'locked', index: 0, message: 'The batch touches a lock' } };
   }
   return {
     ok: true,
-    content: writeDocumentFile(edited.doc, { template: stored.content.template ?? null }),
-    baseRevision: stored.revision,
-    threads: result.threads,
+    value: {
+      content: writeDocumentFile(edited.doc, { template: stored.content.template ?? null }),
+      baseRevision: stored.revision,
+      threads: result.value.threads,
+    },
   };
 }

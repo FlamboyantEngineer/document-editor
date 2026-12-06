@@ -59,7 +59,7 @@ describe('checklists in Word', () => {
   it('DOCE-FORMAT-5.5 writes a checklist item led by its box, and DOCE-IMPORT-2.3 reads it back', async () => {
     const written = writeDocx(fileOf(CHECKLIST), { template: TEMPLATE });
     const read = await readDocx(written, { template: TEMPLATE });
-    if (!read.ok) throw new Error(read.message);
-    expect(read.file.sections[0]?.content).toEqual([CHECKLIST]);
+    if (!read.ok) throw new Error(read.error.message);
+    expect(read.value.file.sections[0]?.content).toEqual([CHECKLIST]);
   });
 });

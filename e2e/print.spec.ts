@@ -71,15 +71,15 @@ test.describe('print', () => {
     };
     const printed = await printSnapshot(headless, html);
     if (!printed.ok) throw new Error('The print did not finish');
-    expect(printed.failedImages).toEqual([]);
-    const text = read(printed.pdf);
+    expect(printed.value.failedImages).toEqual([]);
+    const text = read(printed.value.pdf);
     expect(text).toContain('/Outlines');
     expect(text).toContain('/StructTreeRoot');
     expect(text).toMatch(/\/Lang \(en\)/u);
     const plain = await printSnapshot(headless, html, { outline: false, tagged: false });
     if (!plain.ok) throw new Error('The print did not finish');
-    expect(read(plain.pdf)).not.toContain('/Outlines');
-    expect(read(plain.pdf)).not.toContain('/StructTreeRoot');
+    expect(read(plain.value.pdf)).not.toContain('/Outlines');
+    expect(read(plain.value.pdf)).not.toContain('/StructTreeRoot');
   });
 
   test('DOCE-EDITOR-6.14 DOCE-EDITOR-6.15 prints each section on its sheet, without view-only decorations', async ({

@@ -59,7 +59,7 @@ export function streamText(view: EditorView, at: EditAddress, options: StreamOpt
         return false;
       }
       const before = view.state.doc;
-      view.dispatch(result.tr);
+      view.dispatch(result.value.tr);
       // A plugin may drop the change: a piece that did not go in ends the stream.
       if (
         view.state.doc === before ||
@@ -85,7 +85,7 @@ export function streamText(view: EditorView, at: EditAddress, options: StreamOpt
         ...options,
         mode: 'direct',
       });
-      if (result.ok) view.dispatch(result.tr);
+      if (result.ok) view.dispatch(result.value.tr);
     },
   };
 }
