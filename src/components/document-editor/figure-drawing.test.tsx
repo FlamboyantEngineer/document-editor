@@ -78,7 +78,8 @@ describe('DiagramDrawing', () => {
         diagrams={host.diagrams}
       />,
     );
-    expect(host.diagrams.edit).toHaveBeenCalledWith(null, expect.any(AbortSignal), {
+    expect(host.diagrams.edit).toHaveBeenCalledWith(null, {
+      signal: expect.any(AbortSignal),
       onSave: expect.any(Function),
     });
     host.save({ assetId: 'drawing', snapshotId: 'one', width: 480, height: 240 });

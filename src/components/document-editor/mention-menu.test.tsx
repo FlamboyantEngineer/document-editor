@@ -137,7 +137,9 @@ describe('the mention menu', () => {
     // People only: the document's mentions name a person.
     expect(screen.queryByRole('option', { name: 'Analysts' })).not.toBeInTheDocument();
     type('da L');
-    await waitFor(() => expect(find).toHaveBeenLastCalledWith('ada L', expect.any(AbortSignal)));
+    await waitFor(() =>
+      expect(find).toHaveBeenLastCalledWith('ada L', { signal: expect.any(AbortSignal) }),
+    );
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
     await user.keyboard('{Enter}');
     await waitFor(() => expect(menu()).toBeNull());
