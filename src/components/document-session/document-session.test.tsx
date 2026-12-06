@@ -60,7 +60,13 @@ describe('DocumentSessionBoundary', () => {
     });
     const versions = await host.versions?.list('doc');
     expect(versions?.ok && versions.value).toHaveLength(1);
-    // The pages, drawn in a view of their own once laid out (DOCE-EDITOR-1.8), take the typing.
+    // The pages, drawn in a view of their own once laid out (DOCE-EDITOR-1.8), take the typing:
+    // a click before they settle lands on the view they replace (DOCE-EDITOR-6.12).
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Report' }).closest('.de-document-editor'),
+      ).toHaveAttribute('data-layout-state', 'settled'),
+    );
     await user.click(screen.getByRole('textbox', { name: 'Report' }));
     await user.keyboard('!');
     await vi.waitFor(async () => expect(await stored(host)).toContain('!'));
