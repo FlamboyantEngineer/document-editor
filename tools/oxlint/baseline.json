@@ -516,13 +516,6 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/model/clone-json.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-structured-clone)": 1
-  },
-  "src/model/format/markdown-read.ts": {
-    "typescript(no-unsafe-argument)": 1
-  },
   "src/pagination/served-fonts.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1

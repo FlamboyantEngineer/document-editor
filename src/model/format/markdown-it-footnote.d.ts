@@ -1,7 +1,9 @@
-// markdown-it-footnote ships no types: the plugin, as markdown-it's `use` takes it.
+// markdown-it-footnote ships no types: the plugin, as markdown-it's `use` takes it. It is declared
+// as a function of markdown-it's parser, as Oxlint's type checker error-types the plugin when it
+// is declared through markdown-it's `PluginSimple` alias.
 declare module 'markdown-it-footnote' {
-  import type { PluginSimple } from 'markdown-it';
+  import type { MarkdownIt } from 'markdown-it';
 
-  const footnote: PluginSimple;
+  function footnote(md: MarkdownIt): void;
   export = footnote;
 }
