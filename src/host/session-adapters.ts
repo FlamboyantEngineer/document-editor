@@ -75,35 +75,35 @@ export interface RoomState {
 export type RoomOrigin = WeakKey | string | number | null;
 
 /**
- * A document's shared room, connected. `Doc` is a Y.Doc of `@y/y` and `Awareness` its awareness;
- * the library's `./collab` entry names them, so the host contract never loads the realtime library.
+ * A document's shared room, connected: shaped as collaboration-tools' room provider, which a
+ * collaboration adapter may return as it is. `Doc` is a Y.Doc of `@y/y` and `Awareness` its
+ * awareness; the library's `./collab` entry names them, so the host contract never loads the
+ * realtime library. The editor waits for the first sync through `getState` and `subscribe`.
  */
 export interface RoomConnection<Doc = unknown, Awareness = unknown> {
   /** The shared document; after a reload (`onReload`), the one that holds the room's content. */
   readonly doc: Doc;
   readonly awareness: Awareness;
-  state(): RoomState;
+  getState(): RoomState;
   /** Calls `onState` whenever the state changes, until the returned function is called. */
   subscribe(onState: (state: RoomState) => void): () => void;
-  /** Resolves once the connection first completes its sync, or rejects when it is refused. */
-  readonly whenSynced: Promise<void>;
   /**
    * Resolves true once the room has stored every local change made so far, or false when the
-   * connection is refused or closed first.
+   * connection is refused or destroyed first.
    */
   whenStored(): Promise<boolean>;
   /** Whether a change with this origin came from the room rather than from this editor. */
   isRemoteOrigin(origin: RoomOrigin): boolean;
   /** The local changes the room has not confirmed, one update for each, oldest first. */
-  unconfirmedUpdates(): Uint8Array[];
+  getUnconfirmedUpdates(): Uint8Array[];
   /**
    * Calls `onReload` each time the room refused a local change for its merge with the others' and
    * the connection, still open, replaced its document with one holding the room's content
    * (DOCE-COLLAB-7.4); until the returned function is called. Left out, a connection never reloads.
    */
   onReload?(onReload: (reload: RoomReload<Doc>) => void): () => void;
-  /** Ends the connection and frees what it holds. */
-  close(): void;
+  /** Ends the connection and frees what it holds; again, it does nothing. */
+  destroy(): void;
 }
 
 /**

@@ -142,10 +142,10 @@ Verification: `src/session/room-session.test.ts`
 
 ### DOCE-SESSION-3.7 - Room providers
 
-`roomConnection(provider)` (`./collab`) shall give a room provider, such as collaboration-tools', as the connection a collaboration adapter returns: its document, awareness, state, receipts, the local changes the room has not confirmed (`unconfirmedUpdates()`, one update each) and its reloads (`onReload`, DOCE-SESSION-3.11); `whenSynced` resolving at the first sync and rejecting on a refusal or a close; and `close()` destroying the provider. The provider may report its initial state during subscription. After first sync or closure its first-sync listener shall be released once. Repeated close calls shall release the provider once.
+A room connection (`RoomConnection`) shall have the shape of collaboration-tools' room provider, so a collaboration adapter returns the provider as it is, with no wrapper: its document (`doc`, the reloaded one after a reload), awareness, state (`getState()`, `subscribe`), receipts (`whenStored()`), the local changes the room has not confirmed (`getUnconfirmedUpdates()`, one update each), its reloads (`onReload`, DOCE-SESSION-3.11) and `destroy()`, which ends it and does nothing again. The session waits for the first sync through the state (`firstSync`): it ends at the first synced state, a refusal or the session's abort, the connection may report its state while subscribing, and its subscription is released once.
 
-Implementation: `src/collab/room-connection.ts`
-Verification: `src/session/room-session.test.ts`
+Implementation: `src/host/session-adapters.ts`, `src/session/room-status.ts`
+Verification: `src/session/room-session.test.ts`, `src/session/room-status.test.ts`
 
 ### DOCE-SESSION-3.8 - The connection's phase
 
@@ -178,7 +178,7 @@ A body-wide Select All (DOCE-EDITING-2.6) shall select the bodies of the replace
 
 A partial text selection between two section bodies shall keep its mapped endpoints and direction after reload. Replacing it shall affect only the selected body content.
 
-Implementation: `src/session/room-session.ts`, `src/session/room-reload.ts`, `src/session/room-refused-typing.ts`, `src/collab/refused-content.ts`, `src/session/room-selection.ts`, `src/session/room-text-map.ts`, `src/session/room-open.ts`, `src/collab/room-connection.ts`, `src/components/document-editor/save-status-item.tsx`
+Implementation: `src/session/room-session.ts`, `src/session/room-reload.ts`, `src/session/room-refused-typing.ts`, `src/collab/refused-content.ts`, `src/session/room-selection.ts`, `src/session/room-text-map.ts`, `src/session/room-open.ts`, `src/components/document-editor/save-status-item.tsx`
 Verification: `src/session/room-reload.test.ts`, `src/session/room-refused-typing.test.ts`, `src/session/room-selection.test.ts`, `src/session/room-text-map.test.ts`, `src/components/document-editor/save-status-item.test.tsx`, `e2e/session-room.spec.ts`
 
 ### DOCE-SESSION-3.12 - Rejoining after a refusal for the reader's rights

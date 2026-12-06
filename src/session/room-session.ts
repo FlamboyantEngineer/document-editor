@@ -110,7 +110,7 @@ function leaveRoom({ drafts, current }: RoomRun) {
   current.stopPin();
   const { room } = current;
   current.room = null;
-  room?.connection.close();
+  room?.connection.destroy();
 }
 
 // Publishes the room's initial state and follows that connection until it is left.
@@ -170,7 +170,7 @@ async function loadRoom(run: RoomRun, how: RoomOpening = FIRST_OPENING): Promise
     read = await readRoom(opened.value, opening);
   }
   if (signal.aborted || !opened.ok || !read.ok) {
-    if (opened.ok) opened.value.connection.close();
+    if (opened.ok) opened.value.connection.destroy();
     if (!signal.aborted) {
       status.set({ ...status.get(), load: 'failed', error: read.ok ? null : read.error });
     }
@@ -208,7 +208,7 @@ async function joinAgain(run: RoomRun, how: RoomOpening): Promise<boolean> {
 // (DOCE-SESSION-3.12). Null when the room has not refused the reader for their rights.
 function rejoinRefusedRoom(run: RoomRun): Promise<boolean> | null {
   const { stores, current, signal } = run;
-  const state = current.room?.connection.state();
+  const state = current.room?.connection.getState();
   if (!state || roomRefusal(state)?.kind !== 'denied') return null;
   const previous = stores.document.get()?.state.doc;
   leaveRoom(run);
@@ -335,7 +335,7 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     save: () => rejoinRefusedRoom(run) ?? flush(),
     flush,
     ...pause,
-    hasUnsavedChanges: () => room()?.connection.state().hasUnconfirmedChanges ?? false,
+    hasUnsavedChanges: () => room()?.connection.getState().hasUnconfirmedChanges ?? false,
     holdPendingEdits: stores.pending.hold,
     ...NO_DRAFT_OFFER,
     resolveConflict: (id, choice) => run.drafts.resolve(room(), id, choice),

@@ -31,7 +31,7 @@ export function readConnection(
   connection: RoomConnection,
   { cached, hasSynced }: { cached: boolean; hasSynced: boolean },
 ): SessionConnection {
-  const phase = connectionPhase(connection.state());
+  const phase = connectionPhase(connection.getState());
   return { phase, gate: connectionGate(phase, { cached, hasSynced }) };
 }
 
@@ -48,7 +48,7 @@ export function followConnection(
 ) {
   let hasSynced = !cached;
   const show = () => {
-    const state = connection.state();
+    const state = connection.getState();
     hasSynced ||= state.synced;
     const unread = unreadable.get();
     const error = unread ?? roomRefusal(state);
