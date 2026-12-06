@@ -57,8 +57,11 @@ function blockingPrints() {
 // Prints through a dialog that neither blocks nor says it ended, under fake timers, and answers its
 // frame.
 async function printWithoutEnd() {
-  const { promise: framed, resolve } = Promise.withResolvers<HTMLIFrameElement>();
-  const stop = watchFrames(resolve, vi.fn());
+  let resolve: (frame: HTMLIFrameElement) => void = () => undefined;
+  const framed = new Promise<HTMLIFrameElement>((done) => {
+    resolve = done;
+  });
+  const stop = watchFrames((frame) => resolve(frame), vi.fn());
   const run = browserPrint().run(request());
   const frame = await framed;
   frame.dispatchEvent(new Event('load'));
