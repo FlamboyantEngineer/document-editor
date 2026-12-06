@@ -10,6 +10,7 @@ import type {
   StoredDocument,
 } from '../host/adapters.js';
 import { type EditorCapabilities, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
+import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import {
   isDocumentFormatError,
@@ -48,7 +49,7 @@ export async function loadPinnedTemplate(
     baseTemplateId: BASE_TEMPLATE_ID,
     loadTemplate: async (id: string) => {
       if (id === BASE_TEMPLATE_ID && !source) return BASE_TEMPLATE;
-      const loaded = await source?.load(id, { signal });
+      const loaded = source && (await hostResult(() => source.load(id, { signal })));
       if (loaded?.ok) return loaded.value.template;
       return id === BASE_TEMPLATE_ID ? BASE_TEMPLATE : null;
     },
@@ -57,7 +58,9 @@ export async function loadPinnedTemplate(
     const template = await resolveTemplateFileAsync(BASE_TEMPLATE, options);
     return { ok: true, value: { template, saved: null } };
   }
-  const pinned = await source.load(pin.id, { revision: pin.revision ?? undefined, signal });
+  const pinned = await hostResult(() =>
+    source.load(pin.id, { revision: pin.revision ?? undefined, signal }),
+  );
   if (!pinned.ok) return pinned;
   const { revision, sequence } = pinned.value;
   const template = await resolveTemplateFileAsync(pinned.value.template, options);
@@ -103,7 +106,7 @@ export async function openStoredDocument(
   signal?: AbortSignal,
 ): Promise<HostResult<OpenedDocument>> {
   const [stored, capabilities] = await Promise.all([
-    host.documents.load(documentId, signal),
+    hostResult(() => host.documents.load(documentId, signal)),
     loadCapabilities(host, documentId),
   ]);
   if (!stored.ok) return stored;

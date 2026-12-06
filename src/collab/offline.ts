@@ -140,7 +140,7 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
   const keep = () => {
     timer.cancel();
     if (stopped) return Promise.resolve();
-    return access.put(capture());
+    return access.put(capture()).then(() => undefined);
   };
   const timer = createTrailingTimer(delay, () => void keep());
   const schedule = () => {

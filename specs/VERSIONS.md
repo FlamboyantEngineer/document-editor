@@ -211,10 +211,10 @@ Verification: `e2e/version-cases.spec.ts`
 
 `createDocumentVersions({ host, session })`, or `useDocumentVersions` for as long as a component shows it, shall list the open document's versions through the host's `versions` adapter, newest first, and list them again whenever the host tells of a change (`versions.subscribe`), until it is closed. If requests overlap, only the latest request may update the list. A list that fails, or a host without versions, shall be reported as failed with the host's reason. A rejected list request shall report the host as unavailable and retain the previous list for retry.
 
-A rejected host read, version creation, rename or restore, or a rejected preparation hook, shall return an unavailable result with the host's message when supplied.
+A rejected host read (the stored document a new version is checked against included), version creation, rename or restore, or a rejected preparation hook, shall return an unavailable result with the host's message when supplied.
 
 Implementation: `src/session/versions.ts`, `src/components/document-panels/document-history.tsx`
-Verification: `src/session/versions.test.ts`, `src/components/document-panels/document-history.test.tsx`
+Verification: `src/session/versions.test.ts`, `src/session/rejecting-host.test.ts`, `src/components/document-panels/document-history.test.tsx`
 
 ### DOCE-VERSIONS-4.2 - Grouped history
 

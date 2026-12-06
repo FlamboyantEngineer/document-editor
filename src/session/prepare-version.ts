@@ -1,4 +1,5 @@
 import type { HostResult } from '../host/adapters.js';
+import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { SessionDocument } from './document-session.js';
@@ -17,7 +18,7 @@ async function captureBaseline(
   content: DocumentFile,
 ): Promise<HostResult<DocumentFile>> {
   if (session.mode === 'room') return { ok: true, value: structuredClone(content) };
-  const stored = await host.documents.load(session.documentId);
+  const stored = await hostResult(() => host.documents.load(session.documentId));
   if (!stored.ok) return stored;
   const read = readStored(stored.value.content, shown.state.schema);
   if (!read.ok) return read;

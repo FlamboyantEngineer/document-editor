@@ -13,10 +13,10 @@ Verification: `src/session/document-session.test.ts`, `e2e/session.spec.ts`
 
 ### DOCE-SESSION-1.2 - A document that cannot load
 
-When the store, the template source or the stored format refuses the document, the session's status shall be `failed` with the host's error, its `document` store stays empty, and `ready` resolves false.
+When the store, the template source or the stored format refuses the document, the session's status shall be `failed` with the host's error, its `document` store stays empty, and `ready` resolves false. Every adapter the session calls may reject or throw, as a request does when the network is down: the session reads that as an `unavailable` host with the error's message, so a rejected load fails the same way, and `ready` never rejects. A store-mode draft that cannot be read is not offered; a room draft that cannot be read fails the open (DOCE-SESSION-3.10), since it may hold changes the room never had.
 
-Implementation: `src/session/store-session.ts`, `src/session/open-document.ts`
-Verification: `src/session/document-session.test.ts`
+Implementation: `src/session/store-session.ts`, `src/session/open-document.ts`, `src/session/draft-access.ts`
+Verification: `src/session/document-session.test.ts`, `src/session/rejecting-host.test.ts`
 
 ### DOCE-SESSION-1.3 - Closing
 
@@ -59,10 +59,10 @@ Verification: `src/session/dirty.test.ts`, `src/session/document-session.test.ts
 
 ### DOCE-SESSION-2.2 - Saving
 
-`save()` shall write the document in the stored format with its template pin and save it against the revision it was edited from, one save at a time, the save status going `saving` and then `saved`. A change made during a save stays to save. A refused save shall set the status to `error` with the host's error and keep the change to save again; a save refused as `conflict` is then merged (DOCE-SESSION-4). A rejected save request shall report an unavailable host and leave the original revision available for retry.
+`save()` shall write the document in the stored format with its template pin and save it against the revision it was edited from, one save at a time, the save status going `saving` and then `saved`. A change made during a save stays to save. A refused save shall set the status to `error` with the host's error and keep the change to save again; a save refused as `conflict` is then merged (DOCE-SESSION-4). A rejected save request shall report an unavailable host and leave the original revision available for retry. When the store refuses a save as `conflict` and loading the stored document then fails or rejects, the change stays to save with the status `error`. `save()` and `flush()` never reject.
 
-Implementation: `src/session/store-saving.ts`
-Verification: `src/session/document-session.test.ts`, `e2e/session.spec.ts`
+Implementation: `src/session/store-saving.ts`, `src/session/store-refresh.ts`
+Verification: `src/session/document-session.test.ts`, `src/session/rejecting-host.test.ts`, `e2e/session.spec.ts`
 
 ### DOCE-SESSION-2.3 - Automatic saves
 
