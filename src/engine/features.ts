@@ -39,7 +39,6 @@ export type { EmbedAt, EmbedOptions } from './embeds.js';
 export {
   createEmbedNode,
   createEmbeds,
-  embedsKey,
   findEmbedAt,
   getEmbeddedText,
   insertEmbed,
@@ -201,7 +200,6 @@ export {
 export { createTypedAsWritten } from './typed-as-written.js';
 export {
   createTypingRules,
-  typingRulesKey,
   type TypingRulesOptions,
   TYPOGRAPHY_RULES,
   undoTypingRule,

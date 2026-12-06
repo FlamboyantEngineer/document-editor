@@ -5,8 +5,8 @@ import type { RefObject } from 'react';
 import { fontFaceRules } from '../../document/font-faces.js';
 import {
   createDocumentSnapshot,
+  listPageOutline,
   type ReadySnapshotOptions,
-  snapshotOutline,
 } from '../../engine/index.js';
 import { snapshotOnceReady } from '../../engine/snapshot-ready.js';
 import type { ReferenceSourceAdapter } from '../../host/index.js';
@@ -98,7 +98,7 @@ export function captureEditorSnapshot(
 export function snapshotMethods(
   view: EditorView | null,
   source: SnapshotSource & { readonly template: TemplateFile },
-): Pick<DocumentEditorHandle, 'exportSnapshot' | 'exportSnapshotAsync' | 'snapshotOutline'> {
+): Pick<DocumentEditorHandle, 'exportSnapshot' | 'exportSnapshotAsync' | 'listPageOutline'> {
   const { template, references, layout } = source;
   const citationHref = hrefOf(references);
   return {
@@ -121,7 +121,7 @@ export function snapshotMethods(
         : null,
     exportSnapshotAsync: async (options) =>
       view ? captureEditorSnapshot(view, source, options) : null,
-    snapshotOutline: () => (view ? snapshotOutline(view, template) : []),
+    listPageOutline: () => (view ? listPageOutline(view, template) : []),
   };
 }
 

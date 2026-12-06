@@ -17,13 +17,20 @@ import { isSectionNode } from '../model/schema/document-structure.js';
 import { isString } from '../utils/value-guards.js';
 import { changedChildren, previousVersion } from './child-sums.js';
 
-/** A heading of the outline. */
+/**
+ * A heading of an outline, whichever it is read from: the editor's state (`listOutline`), a stored
+ * document (`listStoredOutline`) or the pages (`listPageOutline`), each adding what its input knows.
+ */
 export interface OutlineEntry {
   readonly elementId: string | null;
   readonly level: number;
   readonly text: string;
   /** Its number as the template numbers it, when the outline is given the template; else empty. */
   readonly number: string;
+}
+
+/** A heading of the editor's outline (`listOutline`). */
+export interface EditorOutlineEntry extends OutlineEntry {
   /** The position just inside the heading. */
   readonly pos: number;
   /** Whether the selection is under this heading: the last heading at or before it. */
@@ -188,7 +195,10 @@ function headingNumbers(
 }
 
 /** A heading of the outline as the document holds it, before the selection is read. */
-export type OutlineHeading = Omit<OutlineEntry, 'active' | 'highlight'>;
+export interface OutlineHeading extends OutlineEntry {
+  /** The position just inside the heading. */
+  readonly pos: number;
+}
 
 /**
  * The document's headings, in order, each with an element id once though the pages split it,
@@ -196,7 +206,7 @@ export type OutlineHeading = Omit<OutlineEntry, 'active' | 'highlight'>;
  * block and numbers them again only when what the template counts changes, so it needs no editor
  * state and is cheap on each state the editor takes (DOCE-OUTLINE-1.4).
  */
-export function outlineHeadings(
+export function listOutlineHeadings(
   doc: ProseMirrorNode,
   template?: TemplateFile,
 ): readonly OutlineHeading[] {
@@ -290,12 +300,12 @@ function findOutlineHeadings(
  * The document's headings, in order, with the one the selection is under, numbered as the template
  * numbers them when it is given.
  */
-export function documentOutline(
+export function listOutline(
   state: EditorState,
   template?: TemplateFile,
   { highlights }: OutlineOptions = {},
-): OutlineEntry[] {
-  const found = outlineHeadings(state.doc, template);
+): EditorOutlineEntry[] {
+  const found = listOutlineHeadings(state.doc, template);
   const head = state.selection.head;
   let active = -1;
   found.forEach((entry, index) => {

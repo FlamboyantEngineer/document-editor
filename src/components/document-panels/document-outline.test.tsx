@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { createDocumentEditing } from '../../engine/index.js';
-import type { OutlineEntry } from '../../engine/outline.js';
+import type { EditorOutlineEntry } from '../../engine/outline.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from '../document-editor/document-editor.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
@@ -16,7 +16,7 @@ const template: TemplateFile = { formatVersion: 1, id: 'article' };
 
 it('DOCE-OUTLINE-2.1 gives a host filter the actual current heading and keeps its results within a heading', async () => {
   const handle = createRef<DocumentEditorHandle>();
-  const include = vi.fn((entry: OutlineEntry) => entry.active);
+  const include = vi.fn((entry: EditorOutlineEntry) => entry.active);
   function Outlined() {
     const [state, setState] = useState(() =>
       EditorState.create({

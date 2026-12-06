@@ -8,6 +8,7 @@ import manifest from '../package.json' with { type: 'json' };
 import {
   namesWithTwoHomes,
   packageEntries,
+  pluginKeyExports,
   readEntryNames,
   readEntrySurface,
   readSpecWords,
@@ -203,6 +204,22 @@ describe('public names', () => {
         unnamedExports(names, words).map((name) => `${entry} ${name}`),
       ),
     ).toEqual([]);
+  }, 120_000);
+});
+
+describe('plugin keys', () => {
+  it('DOCE-ENTRY-3.3 finds the plugin keys an entry exports', () => {
+    expect(
+      pluginKeyExports({
+        thingKey: { type: false, shows: [], pluginKey: true },
+        getThingState: { type: false, shows: [], pluginKey: false },
+      }),
+    ).toEqual(['thingKey']);
+  });
+
+  it('DOCE-ENTRY-3.3 exports no plugin key from the package', () => {
+    const read = readEntrySurface(fileURLToPath(new URL('../', import.meta.url)));
+    expect(Object.values(read).flatMap((names) => pluginKeyExports(names))).toEqual([]);
   }, 120_000);
 });
 

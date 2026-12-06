@@ -2,7 +2,7 @@
 // would, without an editor: the ids checked and repaired (`checkStoredIds`, `assignStoredIds`) and
 // the document copied (`copyDocumentFile`); a thread's anchor resolved, reopened, deleted or
 // removed (`updateStoredThreads`); the embeds, the writers, the authored content and the outline
-// read (`listStoredEmbeds`, `listStoredContributors`, `getAuthoredContent`, `storedOutline`); the scripts whose
+// read (`listStoredEmbeds`, `listStoredContributors`, `getAuthoredContent`, `listStoredOutline`); the scripts whose
 // output is stale found (`findStaleStoredScripts`); and one suggestion accepted with the writer of
 // its thread credited when it records none (`threadAuthor`).
 
@@ -14,9 +14,9 @@ import {
   getAuthoredContent,
   listStoredContributors,
   listStoredEmbeds,
+  listStoredOutline,
   listStoredThreadAnchors,
   listSuggestions,
-  storedOutline,
   type StoredThreadChange,
   updateStoredThreads,
 } from '../../src/document/index.js';
@@ -193,7 +193,7 @@ export function StoredTools(props: StoredToolsProps) {
         </button>{' '}
         <button
           type="button"
-          onClick={() => read((file) => storedOutline(file, { schema, template }))}
+          onClick={() => read((file) => listStoredOutline(file, { schema, template }))}
         >
           Read the outline
         </button>

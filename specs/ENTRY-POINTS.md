@@ -6,7 +6,7 @@ The package has one entry for the browser editor, three entries a server imports
 
 ### DOCE-ENTRY-1.1 - Document operations
 
-`@flamboyantengineer/document-editor/document` shall export the operations that need no editor view: `compareVersions`, `mergeDocuments`, `diffText`, `listSuggestions`, `decideSuggestions`, `listReferenceTargets`, `updateReferences`, `documentOutline`, `findHeadingSectionSpan`, `assignElementIds`, `repairElementIds`, `applyEdits`, `describeBlocks` and `syncTemplateSections`; the operations on stored documents `applyStoredEdits`, `describeDocument` and `AUTOMATION_SCHEMAS`, `runStoredScripts` and the script builders (`buildScriptHeading`, `buildScriptList`, `buildScriptParagraph`, `buildScriptTable`, `buildScriptText`); and the stored-file readers `findStoredElement`, `listStoredCitations`, `listStoredThreadAnchors`, `decideStoredSuggestions`, `listStoredTargets`, `replaceTemplate`, `validateRequiredSections`, `getStoredText`, `listStoredEmbeds`, `listStoredContributors`, `updateStoredThreads`, `getAuthoredContent` and `storedOutline`; the table builder `createStoredTable` (DOCE-TABLES-4.1); the static renderer `writeStaticHtml` (DOCE-FORMAT-6.4); all with their types. They shall work on a document read with `./model` in a process with no DOM.
+`@flamboyantengineer/document-editor/document` shall export the operations that need no editor view: `compareVersions`, `mergeDocuments`, `diffText`, `listSuggestions`, `decideSuggestions`, `listReferenceTargets`, `updateReferences`, `listOutline`, `findHeadingSectionSpan`, `assignElementIds`, `repairElementIds`, `applyEdits`, `describeBlocks` and `syncTemplateSections`; the operations on stored documents `applyStoredEdits`, `describeDocument` and `AUTOMATION_SCHEMAS`, `runStoredScripts` and the script builders (`buildScriptHeading`, `buildScriptList`, `buildScriptParagraph`, `buildScriptTable`, `buildScriptText`); and the stored-file readers `findStoredElement`, `listStoredCitations`, `listStoredThreadAnchors`, `decideStoredSuggestions`, `listStoredTargets`, `replaceTemplate`, `validateRequiredSections`, `getStoredText`, `listStoredEmbeds`, `listStoredContributors`, `updateStoredThreads`, `getAuthoredContent` and `listStoredOutline`; the table builder `createStoredTable` (DOCE-TABLES-4.1); the static renderer `writeStaticHtml` (DOCE-FORMAT-6.4); all with their types. They shall work on a document read with `./model` in a process with no DOM.
 
 Implementation: `src/document/index.ts`, `package.json`
 Verification: `test/node-entry.test.ts`
@@ -111,4 +111,11 @@ Verification: `test/node-entry.test.ts`
 A name an entry exports shall be public: a spec names it, or it is a type that the declaration of a public name shows a caller, such as the options a public function takes or the props of a public component. Every other name is internal and no entry exports it. The barrels list the names they export; `export *` re-exports only another barrel. `npm run check:entries` shall fail on an exported name that is not public, and on an `export *` anywhere in the sources that takes all of a module that is not a barrel.
 
 Implementation: `src/index.ts`, `src/engine/index.ts`, `src/engine/features.ts`, `src/model/index.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`
+Verification: `test/node-entry.test.ts`
+
+### DOCE-ENTRY-3.3 - Plugin state is read, not keyed
+
+No entry shall export a ProseMirror plugin key. A host reads a plugin's state through its reader (`get<Thing>`, `find<Thing>At`, `list<Things>`) and changes it through the plugin's commands, so no caller writes a meta the plugin does not expect. `npm run check:entries` fails an entry that exports one.
+
+Implementation: `src/engine/index.ts`, `src/engine/features.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`
 Verification: `test/node-entry.test.ts`

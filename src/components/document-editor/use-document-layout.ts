@@ -12,8 +12,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Plugin, Transaction } from 'prosemirror-state';
 import { type ComponentType, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { contentsKey } from '../../engine/contents.js';
+import { documentSectionsKey } from '../../engine/document-sections.js';
 import {
-  documentSectionsKey,
   getUnpagedNumbering,
   refreshVersionChanges,
   type RegionChange,

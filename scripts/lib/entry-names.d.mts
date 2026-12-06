@@ -5,10 +5,14 @@ export interface PackageEntry {
   readonly source: string;
 }
 
-/** An exported name: whether it is only a type, and the types of its entry its declaration shows. */
+/**
+ * An exported name: whether it is only a type, the types of its entry its declaration shows, and
+ * whether it is a ProseMirror plugin key.
+ */
 export interface ExportedName {
   readonly type: boolean;
   readonly shows: readonly string[];
+  readonly pluginKey?: boolean;
 }
 
 export function packageEntries(root: string): PackageEntry[];
@@ -33,5 +37,7 @@ export function unnamedExports(
 ): string[];
 
 export function readSpecWords(root: string): Set<string>;
+
+export function pluginKeyExports(surface: Readonly<Record<string, ExportedName>>): string[];
 
 export function wholeModuleExports(root: string): string[];
