@@ -20,9 +20,12 @@ import { documentSchema } from '../../test/document-markup.js';
 import blockquotes from '../../test/fixtures/documents/blockquotes.json' with { type: 'json' };
 import nestedLists from '../../test/fixtures/documents/nested-lists.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
-import type { DocumentFile } from '../model/index.js';
+import { expectDocumentFile } from '../../test/stored-files.js';
 
-const DOCUMENTS = [blockquotes, nestedLists] as unknown as DocumentFile[];
+const DOCUMENTS = [
+  expectDocumentFile(blockquotes, 'blockquotes'),
+  expectDocumentFile(nestedLists, 'nestedLists'),
+];
 const SEEDS = 12;
 const ROUNDS = 60;
 const TIMEOUT = 60_000;

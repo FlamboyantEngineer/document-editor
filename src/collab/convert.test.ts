@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { headlessEditor, readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
+import { parseDocumentFile } from '../../test/stored-files.js';
 import { createDocumentSections, documentSectionsKey } from '../engine/document-sections.js';
 import { repairElementIds } from '../engine/element-ids.js';
 import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
@@ -40,7 +41,7 @@ const documents = readdirSync(fixtures)
   .sort()
   .map((file) => ({
     name: file.slice(0, -'.json'.length),
-    file: JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile,
+    file: parseDocumentFile(readFileSync(join(fixtures, file), 'utf8'), file),
   }));
 
 // The stored document as the editor opens it: an element without its own id given one

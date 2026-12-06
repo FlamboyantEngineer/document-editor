@@ -8,11 +8,11 @@ import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import footnotes from '../../test/fixtures/documents/footnotes-in-structures.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
-import type { DocumentFile } from '../model/index.js';
+import { expectDocumentFile } from '../../test/stored-files.js';
 import { rebaseSteps } from './rebase.js';
 import { entriesAsShared } from './rebase-footnotes.js';
 
-const START = readFixture(footnotes as unknown as DocumentFile);
+const START = readFixture(expectDocumentFile(footnotes, 'footnotes'));
 
 // The first footnote area, where its content starts, and its entries.
 function area(doc: Node): { start: number; node: Node } {

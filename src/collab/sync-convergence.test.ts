@@ -23,9 +23,14 @@ import footnotes from '../../test/fixtures/documents/footnotes-in-structures.jso
 import pageBreaks from '../../test/fixtures/documents/page-breaks-and-rules.json' with { type: 'json' };
 import longTable from '../../test/fixtures/documents/table-long-repeated-header.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
-import { addMarkInOrder, type DocumentFile } from '../model/index.js';
+import { expectDocumentFile } from '../../test/stored-files.js';
+import { addMarkInOrder } from '../model/index.js';
 
-const DOCUMENTS = [footnotes, pageBreaks, longTable] as unknown as DocumentFile[];
+const DOCUMENTS = [
+  expectDocumentFile(footnotes, 'footnotes'),
+  expectDocumentFile(pageBreaks, 'pageBreaks'),
+  expectDocumentFile(longTable, 'longTable'),
+];
 
 // The spike's seed count (docs/collaboration.md, "What the binding spike found"); each seed checks every step, so CI
 // gets an explicit timeout rather than fewer seeds.
