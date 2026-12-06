@@ -25,13 +25,6 @@ export type {
   ReferenceSourceAdapter,
   ResolvedCode,
   SavedState,
-  ScriptCheckContext,
-  ScriptDiagnostic,
-  ScriptRunnerAdapter,
-  ScriptRunOutput,
-  ScriptRunPurpose,
-  ScriptRunRequest,
-  ScriptVocabularyEntry,
   StoredDocument,
   StoredTemplate,
   TelemetryAdapter,
@@ -124,6 +117,15 @@ export type {
   ProofingLanguage,
   ProofingText,
 } from './proofing-adapters.js';
+export type {
+  ScriptCheckContext,
+  ScriptDiagnostic,
+  ScriptRunnerAdapter,
+  ScriptRunOutput,
+  ScriptRunPurpose,
+  ScriptRunRequest,
+  ScriptVocabularyEntry,
+} from './script-adapters.js';
 export type {
   SelectionActionAnswer,
   SelectionActionChange,

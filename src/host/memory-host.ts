@@ -5,26 +5,19 @@ import { sliceCodeLines } from '../model/linked-code.js';
 import type { ReferenceTargetBaseline } from '../model/reference-format.js';
 import type { Writable } from '../utils/writable.js';
 import type {
-  AssetAdapter,
   CodeSourceAdapter,
-  CompletionContext,
   EditorHost,
   EditorPerson,
   ExternalReference,
   GlossaryAdapter,
   IdentityAdapter,
-  ScriptCheckContext,
-  ScriptCheckOptions,
-  ScriptDiagnostic,
-  ScriptRunnerAdapter,
-  ScriptRunRequest,
-  ScriptVocabularyEntry,
-  StoredAsset,
   StoredDocument,
   TemplateStoreAdapter,
   VersionStoreAdapter,
 } from './adapters.js';
+import type { AssetAdapter, StoredAsset } from './asset-adapters.js';
 import { type EditorCapabilities, FULL_CAPABILITIES } from './capabilities.js';
+import type { CompletionContext } from './completion-adapters.js';
 import { createMemoryComments, type MemoryCommentsOptions } from './memory-comments.js';
 import { createMemoryCompletion } from './memory-completion.js';
 import {
@@ -40,6 +33,14 @@ import {
   type MemoryHostControls,
 } from './memory-session.js';
 import { createMemoryTemplates } from './memory-templates.js';
+import type {
+  ScriptCheckContext,
+  ScriptCheckOptions,
+  ScriptDiagnostic,
+  ScriptRunnerAdapter,
+  ScriptRunRequest,
+  ScriptVocabularyEntry,
+} from './script-adapters.js';
 import type { DraftsAdapter, LifecycleAdapter } from './session-adapters.js';
 
 export interface MemoryHostOptions {

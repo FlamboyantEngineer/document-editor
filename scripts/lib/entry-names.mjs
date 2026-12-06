@@ -2,7 +2,7 @@
 // are built from: the names more than one entry exports, and the names no spec makes public.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import ts from 'typescript';
 
 /** The entries of `package.json` with their types, each with the source file it is built from. */
@@ -172,4 +172,56 @@ export function readSpecWords(root) {
     }
   }
   return words;
+}
+
+/**
+ * The `export *` of the package's sources that re-export a module other than a barrel, a module
+ * made only of re-exports that name what they take, or that take all of another barrel. Such an
+ * `export *` would make public every name the module exports (DOCE-ENTRY-3.2). Each is
+ * `file: target`.
+ */
+export function wholeModuleExports(root) {
+  const files = new Map();
+  const read = (path) => {
+    if (!files.has(path)) {
+      const text = readFileSync(path, 'utf8');
+      files.set(path, ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false));
+    }
+    return files.get(path);
+  };
+  const starTargets = (path) =>
+    read(path).statements.flatMap((statement) =>
+      ts.isExportDeclaration(statement) &&
+      !statement.exportClause &&
+      statement.moduleSpecifier &&
+      ts.isStringLiteral(statement.moduleSpecifier)
+        ? [join(dirname(path), statement.moduleSpecifier.text.replace(/\.js$/u, '.ts'))]
+        : [],
+    );
+  const barrels = new Map();
+  const isBarrel = (path) => {
+    if (!barrels.has(path)) {
+      barrels.set(path, false);
+      const reexports = read(path).statements.every(
+        (statement) => ts.isExportDeclaration(statement) && statement.moduleSpecifier,
+      );
+      barrels.set(path, reexports && starTargets(path).every(isBarrel));
+    }
+    return barrels.get(path);
+  };
+  /** @type {string[]} */
+  const found = [];
+  const visit = (directory) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else if (/(?<!\.test)\.tsx?$/u.test(entry.name)) {
+        for (const target of starTargets(path)) {
+          if (!isBarrel(target)) found.push(`${relative(root, path)}: ${relative(root, target)}`);
+        }
+      }
+    }
+  };
+  visit(join(root, 'src'));
+  return found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }

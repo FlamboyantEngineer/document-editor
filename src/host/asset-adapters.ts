@@ -42,7 +42,7 @@ export interface AssetUploadOptions extends HostCallOptions {
 }
 
 /** Which page of a search to answer. */
-export interface AssetSearchOptions extends HostCallOptions {
+interface AssetSearchOptions extends HostCallOptions {
   /** The cursor of the page before, which answered it. */
   readonly cursor?: string | undefined;
 }

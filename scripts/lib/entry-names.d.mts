@@ -33,3 +33,5 @@ export function unnamedExports(
 ): string[];
 
 export function readSpecWords(root: string): Set<string>;
+
+export function wholeModuleExports(root: string): string[];
