@@ -227,7 +227,7 @@ Verification: `src/utils/link-opening.test.ts`, `src/components/document-viewer/
 
 ### DOCE-HOST-1.28 - A browser print
 
-`browserPrint({ snapshot, document, id, label })` shall make a host print (`exports.print`, `print`, labelled `Print`, by default) through the browser's print dialog: it takes the document's print snapshot once the pages are ready, with the snapshot options given, such as the stylesheets that style the pages, puts it in a hidden frame (`aria-hidden`, out of the tab order) of the host's page (`document`, the page's own by default), prints the frame once its document, stylesheets, images and fonts have loaded, so the dialog shows the pages alone, and removes the frame once the print ends. Nothing prints, and the frame goes, once the editor unmounts first.
+`browserPrint({ snapshot, document, id, label })` shall make a host print (`exports.print`, `print`, labelled `Print`, by default) through the browser's print dialog: it takes the document's print snapshot once the pages are ready, with the snapshot options given, such as the stylesheets that style the pages, puts it in a hidden frame (`aria-hidden`, out of the tab order) of the host's page (`document`, the page's own by default), prints the frame once its document, stylesheets, images and fonts have loaded, so the dialog shows the pages alone, and removes the frame once its window says the print ended (`afterprint`), however long the dialog stays open; a frame whose print never says so goes after ten minutes. Nothing prints, and the frame goes, once the editor unmounts first.
 
 Implementation: `src/host/browser-print.ts`
 Verification: `src/host/browser-print.test.ts`
