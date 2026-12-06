@@ -54,19 +54,23 @@ function blockingPrints() {
   return { printed, stop };
 }
 
+// Stops watching for frames, once watching has started.
+interface FrameWatch {
+  stop?: () => void;
+}
+
 // Prints through a dialog that neither blocks nor says it ended, under fake timers, and answers its
 // frame.
 async function printWithoutEnd() {
-  let resolve: (frame: HTMLIFrameElement) => void = () => undefined;
-  const framed = new Promise<HTMLIFrameElement>((done) => {
-    resolve = done;
+  const watching: FrameWatch = {};
+  const framed = new Promise<HTMLIFrameElement>((resolve) => {
+    watching.stop = watchFrames(resolve, vi.fn());
   });
-  const stop = watchFrames((frame) => resolve(frame), vi.fn());
   const run = browserPrint().run(request());
   const frame = await framed;
   frame.dispatchEvent(new Event('load'));
   await run;
-  stop();
+  watching.stop?.();
   return frame;
 }
 
