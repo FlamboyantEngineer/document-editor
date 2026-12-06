@@ -204,8 +204,7 @@ export default tseslint.config(
     // Host adapters are called through hostResult(), which reads a throw or a rejection as
     // `unavailable` (specs/HOST-ADAPTERS.md, DOCE-HOST-12). The host's own modules implement them.
     files: ['src/**/*.{ts,tsx}'],
-    // The session's calls move to hostResult() with the session's loading fixes (SESS-1).
-    ignores: ['src/**/*.test.{ts,tsx}', 'src/host/**', 'src/session/**'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/host/**'],
     plugins: { ui: local },
     rules: { 'ui/host-calls': 'error' },
   },

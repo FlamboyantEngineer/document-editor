@@ -72,11 +72,11 @@ export async function loadCapabilities(
   host: EditorHost,
   documentId: string,
 ): Promise<EditorCapabilities> {
-  try {
-    return await host.permissions.capabilities(documentId);
-  } catch {
-    return READ_ONLY_CAPABILITIES;
-  }
+  const result = await hostResult(async () => ({
+    ok: true as const,
+    value: await host.permissions.capabilities(documentId),
+  }));
+  return result.ok ? result.value : READ_ONLY_CAPABILITIES;
 }
 
 /** A stored document's content read for the editor, or why it cannot be. */

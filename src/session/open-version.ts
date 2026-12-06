@@ -3,6 +3,7 @@ import { EditorState } from 'prosemirror-state';
 import { createDocumentEditing } from '../engine/document-editing.js';
 import type { DocumentVersion, HostResult, VersionStoreAdapter } from '../host/adapters.js';
 import { createHistoricalComments } from '../host/historical-comments.js';
+import { hostResult } from '../host/host-result.js';
 import type { SessionStateContext } from './document-session.js';
 import { loadPinnedTemplate, readStored } from './open-document.js';
 import type { DocumentVersionsOptions, OpenedVersion } from './versions.js';
@@ -14,13 +15,14 @@ export async function openVersion(
   signal?: AbortSignal,
 ): Promise<HostResult<OpenedVersion>> {
   const { host, session, schema, store } = options;
-  const snapshot = store.loadSnapshot
-    ? await store.loadSnapshot(session.documentId, version.revision, signal)
+  const { loadSnapshot } = store;
+  const snapshot = loadSnapshot
+    ? await hostResult(() => loadSnapshot(session.documentId, version.revision, signal))
     : null;
   if (snapshot && !snapshot.ok) return snapshot;
   const loaded = snapshot
     ? { ok: true as const, value: snapshot.value.content }
-    : await store.load(session.documentId, version.revision, signal);
+    : await hostResult(() => store.load(session.documentId, version.revision, signal));
   if (!loaded.ok) return loaded;
   const threads = snapshot ? structuredClone(snapshot.value.threads) : null;
   const comments = createHistoricalComments(session.documentId, threads ?? []);
