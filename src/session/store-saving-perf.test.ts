@@ -5,8 +5,11 @@
 import type { EditorState } from 'prosemirror-state';
 import { expect, it } from 'vitest';
 import { longDocument } from '../../labs/src/stress/stress-documents.js';
+import { withElementIds } from '../engine/element-ids.js';
 import { createMemoryHost } from '../host/memory-host.js';
+import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
+import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { storedContentKey } from './dirty.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
 
@@ -34,7 +37,10 @@ const typeKey = (session: DocumentSession) =>
   });
 
 it('DOCE-SESSION-2.2 saves a long document with one written copy, and the key after a save costs what others do', async () => {
-  const host = createMemoryHost({ documents: [{ id: 'doc', content: longDocument(60) }] });
+  // With every element's id, as an editor leaves it: the repair check then walks the whole document.
+  const read = readDocumentFile(longDocument(60), createDocumentSchema());
+  const content = writeDocumentFile(withElementIds(read.doc));
+  const host = createMemoryHost({ documents: [{ id: 'doc', content }] });
   // When the host is asked and when it answers, so the session's own work on each side shows.
   const marks = { asked: 0, answered: 0 };
   const save = host.documents.save.bind(host.documents);
@@ -70,8 +76,9 @@ it('DOCE-SESSION-2.2 saves a long document with one written copy, and the key af
   const report = JSON.stringify({ written, ...times });
   // Before the host: the written copy and its key, little more.
   expect(times.before, report).toBeLessThan(written * 1.25 + 2);
-  // After the host: no copy, no key and no id walk of the whole document.
-  expect(times.after, report).toBeLessThan(written * 0.25 + 2);
+  // After the host: no copy and no key, only the repair check's walk, which stops at the first
+  // element without an id and builds nothing.
+  expect(times.after, report).toBeLessThan(written * 0.4 + 2);
   // The first key after a save measures nothing more than the next.
   expect(times.firstKey, report).toBeLessThan(times.nextKey * 3 + 1);
 });

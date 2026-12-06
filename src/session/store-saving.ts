@@ -159,8 +159,8 @@ function takeSaved(
   state.baseline = {
     key: saved.key,
     empty: isEmptyDocument(doc),
-    // Once saved repaired, the ids are never measured again.
-    repairDue: state.baseline.repairDue && hasUnidentifiedElements(doc),
+    // One early-stopping walk, after the host answered.
+    repairDue: hasUnidentifiedElements(doc),
     revision,
     sequence,
     pin,
