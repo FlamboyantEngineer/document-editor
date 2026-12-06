@@ -118,7 +118,7 @@ describe('createDocumentSession in store mode', () => {
     session.close();
     expect(await session.ready).toBe(false);
     expect(session.document.get()).toBeNull();
-    expect(read.mock.calls.every(([, options]) => options?.aborted === true)).toBe(true);
+    expect(read.mock.calls.every(([, options]) => options?.signal?.aborted === true)).toBe(true);
   });
 
   it('DOCE-SESSION-1.4 follows the capabilities the host changes', async () => {
