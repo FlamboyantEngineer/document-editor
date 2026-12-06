@@ -11,7 +11,7 @@ import {
   readDocumentFile,
   type StoredNode,
 } from '../model/index.js';
-import { documentOutline, findHeadingSectionSpan, outlineHeadings } from './outline.js';
+import { findHeadingSectionSpan, listOutline, listOutlineHeadings } from './outline.js';
 
 const heading = (id: string, level: number, value: string): StoredNode => ({
   type: 'heading',
@@ -91,15 +91,12 @@ describe('outline', () => {
       if (node.isText && node.text === 'Second') second = pos;
     });
     state = state.apply(state.tr.setSelection(TextSelection.create(doc, second)));
-    expect(documentOutline(state)).toEqual([
+    expect(listOutline(state)).toEqual([
       entry('a1a1a1a1', 1, 'Scope', false),
       entry('b2b2b2b2', 2, 'Detail', true),
     ]);
     // DOCE-OUTLINE-1.2: numbered as the template numbers the headings.
-    expect(documentOutline(state, BASE_TEMPLATE).map((each) => each.number)).toEqual([
-      '1.',
-      '1.1.',
-    ]);
+    expect(listOutline(state, BASE_TEMPLATE).map((each) => each.number)).toEqual(['1.', '1.1.']);
   });
 
   it('DOCE-OUTLINE-1.1 DOCE-CONTENTS-1.1 shows the headings the catalog numbers, and no others', () => {
@@ -126,7 +123,7 @@ describe('outline', () => {
     ).doc;
     const state = EditorState.create({ doc });
     const catalog = catalogDocument(doc, BASE_TEMPLATE).toc ?? [];
-    const outline = documentOutline(state, BASE_TEMPLATE);
+    const outline = listOutline(state, BASE_TEMPLATE);
     expect(outline.map((each) => [each.text, each.number])).toEqual([
       ['Scope', '1.'],
       ['Output', '2.'],
@@ -142,7 +139,7 @@ describe('outline', () => {
       page([part(0, 'First ')]),
       page([part(1, 'heading'), node('paragraph', null, [documentSchema.text('Body')]), next]),
     ]);
-    const outline = documentOutline(EditorState.create({ doc }));
+    const outline = listOutline(EditorState.create({ doc }));
     expect(outline.map((entry) => entry.text)).toEqual(['First heading', 'Next']);
     const [first, second] = outline;
     if (!first || !second) throw new Error('missing headings');
@@ -182,9 +179,11 @@ describe('outline', () => {
   it('DOCE-OUTLINE-1.4 gives each heading the highlight it is under', () => {
     const state = EditorState.create({ doc: sectioned() });
     const highlights = new Map([['a1a1a1a1', 'in-review']]);
-    expect(documentOutline(state, undefined, { highlights }).map((each) => each.highlight)).toEqual(
-      ['in-review', 'in-review', null],
-    );
+    expect(listOutline(state, undefined, { highlights }).map((each) => each.highlight)).toEqual([
+      'in-review',
+      'in-review',
+      null,
+    ]);
   });
 });
 
@@ -210,11 +209,11 @@ function manyBlocks() {
 describe('outline headings kept by block', () => {
   it('DOCE-OUTLINE-1.5 reads one block for a letter typed, without an editor state', () => {
     const { doc, typed } = manyBlocks();
-    expect(outlineHeadings(doc, BASE_TEMPLATE)).toHaveLength(50);
+    expect(listOutlineHeadings(doc, BASE_TEMPLATE)).toHaveLength(50);
     const walked = vi.spyOn(Node.prototype, 'forEach');
     const looked = vi.spyOn(WeakMap.prototype, 'get');
     const create = vi.spyOn(EditorState, 'create');
-    const again = outlineHeadings(typed, BASE_TEMPLATE);
+    const again = listOutlineHeadings(typed, BASE_TEMPLATE);
     // The document's sections are listed, and none of its 200 paragraphs is looked up: the one typed
     // in is only seen to be no heading, and each heading's text is the one kept for it.
     expect(walked.mock.contexts.map((node) => expectInstance(node, Node).type.name)).toEqual([
@@ -229,9 +228,7 @@ describe('outline headings kept by block', () => {
     looked.mockRestore();
     create.mockRestore();
     expect(again.map((entry) => entry.number)).toEqual(
-      documentOutline(EditorState.create({ doc: typed }), BASE_TEMPLATE).map(
-        (entry) => entry.number,
-      ),
+      listOutline(EditorState.create({ doc: typed }), BASE_TEMPLATE).map((entry) => entry.number),
     );
     expect(again[0]?.number).not.toBe('');
   });
@@ -263,7 +260,7 @@ describe('outline numbers kept by template', () => {
       const expected = (catalogDocument(doc, BASE_TEMPLATE).toc ?? []).map((entry) =>
         entry.number.trim(),
       );
-      const numbers = outlineHeadings(doc, BASE_TEMPLATE).map((entry) => entry.number);
+      const numbers = listOutlineHeadings(doc, BASE_TEMPLATE).map((entry) => entry.number);
       expect(numbers).toEqual(expected);
       seen.add(numbers.join(' '));
     }
@@ -275,10 +272,10 @@ describe('outline numbers kept by template', () => {
 const fresh = (text: string) =>
   documentSchema.node('heading', { dataId: 'n0n0n0n0', level: 1 }, documentSchema.text(text));
 
-const texts = (at: Node) => outlineHeadings(at, BASE_TEMPLATE).map((entry) => entry.text);
+const texts = (at: Node) => listOutlineHeadings(at, BASE_TEMPLATE).map((entry) => entry.text);
 
 const outlined = (at: Node) =>
-  outlineHeadings(at, BASE_TEMPLATE).map((entry) => [entry.pos, entry.number]);
+  listOutlineHeadings(at, BASE_TEMPLATE).map((entry) => [entry.pos, entry.number]);
 
 // The headings as the template's catalog finds them: where each is, and its number.
 const catalogued = (at: Node) =>
@@ -320,7 +317,9 @@ describe('outline headings from the version before', () => {
     }
     // A fresh copy, which shares no node with any document before, gives the same headings.
     const copy = Node.fromJSON(documentSchema, state.doc.toJSON());
-    expect(outlineHeadings(state.doc, BASE_TEMPLATE)).toEqual(outlineHeadings(copy, BASE_TEMPLATE));
+    expect(listOutlineHeadings(state.doc, BASE_TEMPLATE)).toEqual(
+      listOutlineHeadings(copy, BASE_TEMPLATE),
+    );
     expect(texts(state.doc)).toContain('Added');
     expect(texts(state.doc).some((text) => text.includes('x'))).toBe(true);
   });

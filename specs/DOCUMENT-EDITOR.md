@@ -642,7 +642,7 @@ Verification: `src/engine/print-allow-list.test.ts`, `src/model/signature-vector
 
 ### DOCE-EDITOR-6.24 - The print outline
 
-The handle's `snapshotOutline()` shall give the document's headings as its pages show them now, for a printed document's bookmarks (`SnapshotOutlineEntry`): each heading with an element id once, in order, with its level, text and number, the page its first part prints on, from 0, and its top from that page's top in unscaled CSS pixels; a heading not on a page is left out, and an editor not mounted gives none. The print lab lists the outline beside its print preview.
+The handle's `listPageOutline()` shall give the document's headings as its pages show them now, for a printed document's bookmarks (`PageOutlineEntry`): each heading with an element id once, in order, with its level, text and number, the page its first part prints on, from 0, and its top from that page's top in unscaled CSS pixels; a heading not on a page is left out, and an editor not mounted gives none. The print lab lists the outline beside its print preview.
 
 Implementation: `src/engine/print-outline.ts`, `src/components/document-editor/editor-handle.ts`, `labs/src/print.lab.tsx`
 Verification: `src/engine/print-outline.test.ts`, `e2e/print.spec.ts`

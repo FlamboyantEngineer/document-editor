@@ -4,7 +4,7 @@
 import type { EditorState } from 'prosemirror-state';
 import { storedValues } from '../model/document-values.js';
 import type { DocumentValues, TemplateFile } from '../model/index.js';
-import { documentOutline } from './outline.js';
+import { listOutline } from './outline.js';
 import { isMatchReplaceable, type SearchScope, searchState } from './search.js';
 import { searchedText, searchRangeReader } from './search-text.js';
 
@@ -46,7 +46,7 @@ export function listSearchResults(
   const search = searchState(state, scope);
   if (!search || search.matches.length === 0) return [];
   const values = storedValues(state.doc);
-  const headings = documentOutline(state, template);
+  const headings = listOutline(state, template);
   let next = 0;
   let heading: string | null = null;
   let block: ReturnType<typeof resultBlock> | undefined;

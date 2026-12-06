@@ -14,7 +14,7 @@ import { withElementIds } from '../../src/document/index.js';
 import {
   createDocumentEditing,
   createProofing,
-  type SnapshotOutlineEntry,
+  type PageOutlineEntry,
 } from '../../src/engine/index.js';
 import { createWordListProofer } from '../../src/host/index.js';
 import {
@@ -122,10 +122,10 @@ function Lab() {
   const [comparing, setComparing] = useState(false);
   const [markup, setMarkup] = useState<PreviewMarkup>('editor');
   const [snapshot, setSnapshot] = useState('');
-  const [outline, setOutline] = useState<readonly SnapshotOutlineEntry[]>([]);
+  const [outline, setOutline] = useState<readonly PageOutlineEntry[]>([]);
   const handle = useRef<DocumentEditorHandle>(null);
   const preview = async () => {
-    setOutline(handle.current?.snapshotOutline() ?? []);
+    setOutline(handle.current?.listPageOutline() ?? []);
     const html = await handle.current?.exportSnapshotAsync({
       title: 'Print sample',
       stylesheets: [stylesheet()],

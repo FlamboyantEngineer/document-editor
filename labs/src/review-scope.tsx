@@ -5,7 +5,7 @@
 
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { documentOutline, findHeadingSectionSpan } from '../../src/document/index.js';
+import { findHeadingSectionSpan, listOutline } from '../../src/document/index.js';
 import type { TemplateFile } from '../../src/model/index.js';
 
 const scopeKey = new PluginKey<ReadonlyMap<string, string>>('lab-review-scope');
@@ -30,7 +30,7 @@ export function createReviewScope(): Plugin<ReadonlyMap<string, string>> {
       decorations(state) {
         const highlights = scopeKey.getState(state);
         if (!highlights?.size) return null;
-        const decorations = documentOutline(state, undefined, { highlights }).flatMap((entry) => {
+        const decorations = listOutline(state, undefined, { highlights }).flatMap((entry) => {
           if (!entry.elementId || !highlights.has(entry.elementId)) return [];
           const span = findHeadingSectionSpan(state.doc, entry.pos - 1);
           return span
@@ -57,7 +57,7 @@ interface ReviewScopeProps {
 /** The chapters a review may cover, picked by the reader, and the outline under them. */
 export function ReviewScope({ state, view, template }: ReviewScopeProps) {
   const highlights = scopeKey.getState(state) ?? new Map<string, string>();
-  const outline = documentOutline(state, template, { highlights });
+  const outline = listOutline(state, template, { highlights });
   const toggle = (id: string, on: boolean) => {
     if (!view) return;
     const next = new Map(highlights);

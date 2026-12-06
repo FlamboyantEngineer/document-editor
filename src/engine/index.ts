@@ -81,7 +81,6 @@ export {
 export type { DocumentSectionsOptions } from './document-sections.js';
 export {
   createDocumentSections,
-  documentSectionsKey,
   insertDocumentSection,
   joinDocumentSectionBackward,
 } from './document-sections.js';
@@ -96,7 +95,7 @@ export {
 export type { DynamicTemplatesOptions } from './dynamic-templates.js';
 export { createDynamicTemplates } from './dynamic-templates.js';
 export type { EditLockOptions, EditLockState, HistoryDirection } from './edit-lock.js';
-export { createEditLock, editLockKey, isPositionLocked } from './edit-lock.js';
+export { createEditLock, isPositionLocked } from './edit-lock.js';
 export { clearFormatting, insertPageBreak } from './editing-commands.js';
 export { ELEMENT_IDS_REPAIR } from './element-ids.js';
 export { clearCopiedIdentity } from './element-ids.js';
@@ -156,8 +155,6 @@ export { cancelMathEditing, commitMathEditing, findMathEditingAt } from './math-
 export type { FigureSource, LinkedCode } from './object-commands.js';
 export type { EditingMathOptions } from './object-plugins.js';
 export { editCaption } from './object-views.js';
-export type { OutlineHeading } from './outline.js';
-export { outlineHeadings } from './outline.js';
 export type { NumberedParagraph, ParagraphNumberingOptions } from './paragraph-numbering.js';
 export {
   createParagraphNumbering,
@@ -171,8 +168,8 @@ export {
   type PresenceRange,
 } from './presence-address.js';
 export type { ResolveImage } from './print-images.js';
-export type { SnapshotOutlineEntry } from './print-outline.js';
-export { snapshotOutline } from './print-outline.js';
+export type { PageOutlineEntry } from './print-outline.js';
+export { listPageOutline } from './print-outline.js';
 export { isReferencePlace, repairPastedReferences } from './reference-places.js';
 export { refreshReferenceStatus } from './reference-status.js';
 export type { CitationText } from './reference-text.js';

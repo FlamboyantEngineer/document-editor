@@ -5,8 +5,12 @@
 
 import { Outline } from '@flamboyantengineer/ui-components/outline';
 import { useMemo } from 'react';
-import { type OutlineHeading, outlineHeadings, revealElement } from '../../engine/index.js';
-import type { OutlineEntry } from '../../engine/outline.js';
+import { revealElement } from '../../engine/index.js';
+import {
+  type EditorOutlineEntry,
+  listOutlineHeadings,
+  type OutlineHeading,
+} from '../../engine/outline.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
   type EditorContext,
@@ -22,7 +26,7 @@ export interface DocumentOutlineProps {
   /** The template the headings are numbered by. */
   readonly template?: TemplateFile | undefined;
   /** Whether a heading is in the outline, such as to leave out a title; every one by default. */
-  readonly include?: ((entry: OutlineEntry) => boolean) | undefined;
+  readonly include?: ((entry: EditorOutlineEntry) => boolean) | undefined;
   /** Collapses the headings below this level. */
   readonly collapseBelowLevel?: number | undefined;
   /** Names the outline. */
@@ -93,7 +97,7 @@ function outlineReader(
   };
   return ({ state, labels }: EditorContext): ShownOutline => {
     const head = state.selection.head;
-    const entries = outlineHeadings(state.doc, template);
+    const entries = listOutlineHeadings(state.doc, template);
     const { rows, at } = rowsOf(entries, head);
     let current: string | null = null;
     for (let index = rows.length - 1; index >= 0 && current === null; index -= 1) {
