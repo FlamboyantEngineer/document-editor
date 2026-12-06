@@ -61,8 +61,10 @@ Verification: `src/session/dirty.test.ts`, `src/session/document-session.test.ts
 
 `save()` shall write the document in the stored format with its template pin and save it against the revision it was edited from, one save at a time, the save status going `saving` and then `saved`. A change made during a save stays to save. A refused save shall set the status to `error` with the host's error and keep the change to save again; a save refused as `conflict` is then merged (DOCE-SESSION-4). A rejected save request shall report an unavailable host and leave the original revision available for retry. When the store refuses a save as `conflict` and loading the stored document then fails or rejects, the change stays to save with the status `error`. `save()` and `flush()` never reject.
 
-Implementation: `src/session/store-saving.ts`, `src/session/store-refresh.ts`
-Verification: `src/session/document-session.test.ts`, `src/session/rejecting-host.test.ts`, `e2e/session.spec.ts`
+A save refused as `unavailable`, or rejected, shall be tried again by itself, the status staying `error` between tries: first after 2 seconds, each later try after twice the pause before it, up to a minute; at once when the page shows again (the lifecycle's `visible`); and from the first pause again after the writer's next edit, which saves after `autosaveDelay` as usual. A save refused for another reason, such as `denied` or `not-found`, is not tried again until the writer edits or saves. Closing the session stops the tries.
+
+Implementation: `src/session/store-saving.ts`, `src/session/save-retry.ts`, `src/session/store-refresh.ts`
+Verification: `src/session/document-session.test.ts`, `src/session/rejecting-host.test.ts`, `src/session/save-retry.test.ts`, `e2e/session.spec.ts`
 
 ### DOCE-SESSION-2.3 - Automatic saves
 
