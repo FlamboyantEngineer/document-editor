@@ -2,6 +2,7 @@
 // share: a reader who edits may decide, as the host's capabilities allow, and a writer who suggests may still withdraw their own.
 
 import type { SuggestionPolicy } from '../../engine/index.js';
+import type { EditorHost } from '../../host/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { canDecideSuggestions } from './save-status-item.js';
 
@@ -11,17 +12,17 @@ import { canDecideSuggestions } from './save-status-item.js';
  */
 export function suggestionAuthor(
   props: Pick<DocumentEditorProps, 'author'> & {
-    readonly comments?: Pick<NonNullable<DocumentEditorProps['comments']>, 'identity'> | undefined;
+    readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
   },
 ): string | null {
-  return props.author ?? props.comments?.identity.currentPerson().id ?? null;
+  return props.author ?? props.host?.identity?.currentPerson().id ?? null;
 }
 
 /** The policy for deciding suggestions in an editor with these props. */
 export function editorSuggestionPolicy(
   props: Pick<DocumentEditorProps, 'editable' | 'suggesting' | 'author' | 'capabilities'> & {
-    readonly comments?:
-      Pick<NonNullable<DocumentEditorProps['comments']>, 'identity' | 'decide'> | undefined;
+    readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
+    readonly comments?: Pick<NonNullable<DocumentEditorProps['comments']>, 'decide'> | undefined;
   },
 ): SuggestionPolicy {
   const { editable = true, suggesting = false, comments } = props;

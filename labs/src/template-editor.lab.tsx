@@ -287,7 +287,6 @@ function Lab() {
         />
       </div>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         handleRef={handle}
@@ -304,6 +303,7 @@ function Lab() {
         statusBar
         className="lab-document-editor"
         aria-label="Sample document"
+        host={{ fonts: LAB_FONTS }}
       />
     </div>
   );

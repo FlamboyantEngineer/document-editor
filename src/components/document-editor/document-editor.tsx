@@ -11,22 +11,7 @@ import type {
 } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { EditorState } from 'prosemirror-state';
 import { type ComponentType, type ReactNode, type Ref, useMemo, useRef, useState } from 'react';
-import type {
-  AssetAdapter,
-  CodeSourceAdapter,
-  DiagramAdapter,
-  EditingMode,
-  EditorCapabilities,
-  ExportsAdapter,
-  FeedbackAdapter,
-  FontsAdapter,
-  GlossaryAdapter,
-  LinkAdapter,
-  ReferenceSourceAdapter,
-  ScriptRunnerAdapter,
-  TelemetryAdapter,
-  VariablesAdapter,
-} from '../../host/index.js';
+import type { EditingMode, EditorCapabilities, EditorHost } from '../../host/index.js';
 import {
   type FragmentRules,
   type LayoutRules,
@@ -216,16 +201,18 @@ export interface DocumentEditorProps
   modeReasons?: Readonly<Partial<Record<EditingMode, string>>> | undefined;
   /** The modes the mode control lists, in order. Defaults to editing, suggesting and reading. */
   modes?: readonly EditingMode[] | undefined;
-  /** The host's telemetry, which the editor reports its layout times to. */
-  telemetry?: TelemetryAdapter | undefined;
   /**
-   * The host's font faces: the pages load the families the template names through it and stay
-   * pending until they load, fail or time out (DOCE-PAGINATION-5.6). The pages are laid out with the
-   * shaper and the font files it serves (`shaper`, `files`, DOCE-HOST-1.14.1); without them the
-   * document shows in the web layout, in fallback fonts, with a banner saying why
-   * (DOCE-PAGINATION-12.5).
+   * The host's adapters, by the host's names (DOCE-HOST-1.31): `assets` stores the figures the
+   * writer uploads, pastes or drops; `diagrams` draws diagrams in the host's editor; `codeSource`
+   * resolves linked code; `references` finds citations of other documents; `glossary` gives the
+   * abbreviations; `scripts` runs the script blocks; `variables` gives the values the headers,
+   * footers and text show; `fonts` serves the faces the pages are laid out with
+   * (DOCE-PAGINATION-5.6, DOCE-PAGINATION-12.5); `feedback` tells the reader what failed; `links`
+   * opens the addresses links lead to (DOCE-HOST-1.27); `exports` fills File > Export and Print;
+   * `telemetry` receives the layout times; `selectionActions` runs the handle's selection actions.
+   * A feature whose adapter is absent stays off.
    */
-  fonts?: FontsAdapter | undefined;
+  host?: Partial<EditorHost> | undefined;
   /** How long the pages wait for the template's fonts, in milliseconds; `FONT_TIMEOUT` by default. */
   fontTimeout?: number | undefined;
   /** How the pages are painted: as HTML (`dom`), or each into a canvas (`html-canvas`, DOCE-EDITOR-1.9). */
@@ -272,23 +259,6 @@ export interface DocumentEditorProps
    */
   contextMenu?: boolean | DocumentContextMenuOptions | undefined;
   /**
-   * Stores the figures the writer uploads, pastes or drops; without it a figure is inserted by
-   * address.
-   */
-  assets?: AssetAdapter | undefined;
-  /**
-   * Draws the diagrams figures show in the host's diagram editor; without it the editor offers no
-   * diagrams.
-   */
-  diagrams?: DiagramAdapter | undefined;
-  /** Resolves the code linked code blocks show; without it the editor offers no linked code. */
-  codeSource?: CodeSourceAdapter | undefined;
-  /**
-   * Finds citations of other documents, which the reference dialog then offers; its `href` is
-   * where a list of references links each cited document.
-   */
-  referenceSource?: ReferenceSourceAdapter | undefined;
-  /**
    * The host's own reference types, which the reference menu offers after the editor's, each
    * inserted and edited through one of the host's `dialogs`.
    */
@@ -298,32 +268,11 @@ export interface DocumentEditorProps
    * contents plugin of the host's own (DOCE-CONTENTS-2.12), read when the editor mounts.
    */
   contents?: EditorContentsOptions | undefined;
-  /** The glossary abbreviations cite; without it the editor offers no abbreviations. */
-  glossary?: GlossaryAdapter | undefined;
   /**
    * Whether opening a document brings the abbreviations it cites up to date with the glossary, for
    * a writer who edits directly; off by default, when only the Tools menu does it.
    */
   refreshAbbreviationsOnOpen?: boolean | undefined;
-  /** Runs the script blocks: from their dialog and the context menu, and on opening for those that ask. */
-  scriptRunner?: ScriptRunnerAdapter | undefined;
-  /**
-   * The host's variables, such as `document.name`, shown in the headers, footers and text beside
-   * the page numbers and today's date, again whenever the adapter says they changed.
-   */
-  variables?: VariablesAdapter | undefined;
-  /** Tells the reader what failed, such as an upload. */
-  feedback?: FeedbackAdapter | undefined;
-  /**
-   * Opens the addresses the document's links lead to; without it the editor opens them in a new
-   * tab. The browser never follows a link in place of the host's page (DOCE-HOST-1.27).
-   */
-  links?: LinkAdapter | undefined;
-  /**
-   * The host's exports, offered under File > Export in the menubar: each runs at most once at a
-   * time and tells the reader through `feedback` when it starts and how it ends.
-   */
-  exports?: ExportsAdapter | undefined;
   /** The symbol picker's characters, in place of the editor's own. */
   symbols?: readonly CharacterGridCategory[] | undefined;
   /** The languages a code block's language menu offers, in place of the editor's own. */
@@ -386,7 +335,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   useRootScrollReset(root);
   useSaveShortcut(root, props);
   useDebugShortcut(root, props);
-  const { tap, ready } = useLayoutTap(props.telemetry, props.onLayoutReady);
+  const { tap, ready } = useLayoutTap(props.host?.telemetry, props.onLayoutReady);
   const engine = useEngineView(props.events, props, tap);
   const { progress, view, layoutState, surface } = useEditorLayout(props, engine, {
     root,
@@ -405,8 +354,8 @@ export function DocumentEditor(given: DocumentEditorProps) {
   // The host's props by member, so a literal written anew with each state changes nothing.
   const host = useHostProps(props);
   const labels = useMemo(() => ({ ...DEFAULT_EDITOR_LABELS, ...host.labels }), [host.labels]);
-  useRoomReloadNotice(props.session, props.feedback, labels.roomChangeRefused);
-  useUndoKeptNotice(state, props.feedback, labels.undoKeptForOthers);
+  useRoomReloadNotice(props.session, props.host?.feedback, labels.roomChangeRefused);
+  useUndoKeptNotice(state, props.host?.feedback, labels.undoKeptForOthers);
   const reach = { root, refs, progress, transactions: engine.transactions, drawn: template };
   const { find, scope, exports } = useHostReach(authored, view, reach);
   const templateStyle = useMemo(() => templateProperties(template), [template]);

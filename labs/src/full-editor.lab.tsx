@@ -559,7 +559,6 @@ function Lab() {
         </p>
       </div>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
@@ -578,7 +577,6 @@ function Lab() {
         labels={LABELS}
         referenceKinds={REFERENCE_KINDS}
         menubar={menubar}
-        exports={exports}
         contextMenu={CONTEXT_MENU}
         scrollable
         statusBar
@@ -588,21 +586,11 @@ function Lab() {
         onZoomChange={setZoom}
         zoomFit={zoomFit}
         onZoomFitChange={setZoomFit}
-        telemetry={host.telemetry}
-        assets={ASSETS}
-        diagrams={DIAGRAMS}
-        codeSource={HOST.codeSource}
-        referenceSource={HOST.references}
-        glossary={HOST.glossary}
-        scriptRunner={runner}
-        feedback={feedback}
         handleRef={handle}
         {...host.notifications}
         comments={
           comments && {
-            store: comments,
             documentId: 'full',
-            identity: HOST.identity,
             canComment: mode !== 'read',
             presentation: markers ? 'markers' : 'cards',
           }
@@ -614,6 +602,20 @@ function Lab() {
         aria-label="Sample document"
         events={{
           onMounted: setView,
+        }}
+        host={{
+          comments: comments || undefined,
+          identity: HOST.identity,
+          fonts: LAB_FONTS,
+          exports,
+          telemetry: host.telemetry,
+          assets: ASSETS,
+          diagrams: DIAGRAMS,
+          codeSource: HOST.codeSource,
+          references: HOST.references,
+          glossary: HOST.glossary,
+          scripts: runner,
+          feedback,
         }}
       ></DocumentEditor>
     </>

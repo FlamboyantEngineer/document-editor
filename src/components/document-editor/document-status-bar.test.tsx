@@ -156,8 +156,8 @@ describe('DocumentStatusBar', () => {
       <Harness
         statusBar
         layout="page"
-        fonts={TEST_FONTS}
         labels={{ pageStatus: (page, pages) => `Page ${page} / ${pages}` }}
+        host={{ fonts: TEST_FONTS }}
       />,
     );
     const bar = screen.getByRole('group', { name: 'Document status' });
@@ -172,11 +172,11 @@ describe('DocumentStatusBar', () => {
       <Harness
         statusBar
         layout="page"
-        fonts={TEST_FONTS}
         zoom={100}
         zoomFit="width"
         onZoomChange={onZoomChange}
         onZoomFitChange={onZoomFitChange}
+        host={{ fonts: TEST_FONTS }}
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Zoom presets' }));

@@ -51,9 +51,9 @@ describe('TemplateWorkspace requests', () => {
     delete store.versions;
     render(
       <TemplateWorkspace
-        store={store}
         defaultTemplateId="report"
         renderLayout={({ history }) => history}
+        host={{ templates: store }}
       />,
     );
     const history = await screen.findByRole('grid', { name: 'History' }, LOADED);
@@ -66,7 +66,13 @@ describe('TemplateWorkspace requests', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT);
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await rename(user, 'First');
       const saves = holdBack(store.save.bind(store), (call) => {
         store.save = call;
@@ -101,7 +107,13 @@ describe('TemplateWorkspace requests', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT, LETTER);
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await rename(user, 'Annual report');
       const saves = holdBack(store.save.bind(store), (call) => {
         store.save = call;
@@ -143,10 +155,10 @@ describe('TemplateWorkspace requests', () => {
       const changes: (string | null)[] = [];
       render(
         <TemplateWorkspace
-          store={store}
           defaultTemplateId="report"
           defaultPanelExpanded
           onTemplateIdChange={(id) => changes.push(id)}
+          host={{ templates: store }}
         />,
       );
       expect(await nameField()).toHaveValue('Report');
@@ -173,7 +185,13 @@ describe('TemplateWorkspace requests', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT);
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await nameField();
       await store.save('report', {
         template: { ...REPORT, name: 'Theirs' },
@@ -201,9 +219,9 @@ describe('TemplateWorkspace requests', () => {
       const user = userEvent.setup();
       render(
         <TemplateWorkspace
-          store={storeOf(REPORT, LETTER)}
           defaultTemplateId="report"
           defaultPanelExpanded
+          host={{ templates: storeOf(REPORT, LETTER) }}
         />,
       );
       await nameField();
@@ -226,7 +244,13 @@ describe('TemplateWorkspace requests', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT, { ...REPORT, name: 'Second' });
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await rename(user, 'Unsaved');
       const history = await showHistory(user);
       const rows = await within(history).findAllByRole('row', {}, LOADED);
@@ -263,7 +287,13 @@ describe('TemplateWorkspace requests', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT, { ...REPORT, name: 'Second' });
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await waitFor(() => expect(root()).not.toHaveAttribute('data-loading'), LOADED);
       const history = await showHistory(user);
       const rows = await within(history).findAllByRole('row', {}, LOADED);
@@ -289,7 +319,7 @@ describe('TemplateWorkspace requests', () => {
       const store = storeOf(REPORT, LETTER, MEMO);
       const changes: (string | null)[] = [];
       const props = {
-        store,
+        host: { templates: store },
         renderPreview: ({ template }: { template: TemplateFile }) => <p>{template.name} preview</p>,
         onTemplateIdChange: (id: string | null) => changes.push(id),
       };
@@ -321,7 +351,7 @@ describe('TemplateWorkspace requests', () => {
       const store = storeOf(REPORT, { ...REPORT, name: 'Current Report' });
       const changes: (string | null)[] = [];
       const props = {
-        store,
+        host: { templates: store },
         templateId: 'report',
         renderPreview: ({ template }: { template: TemplateFile }) => <p>{template.name} preview</p>,
         onRevisionChange: (id: string | null) => changes.push(id),
@@ -367,7 +397,7 @@ describe('TemplateWorkspace requests', () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT, LETTER);
       const props = {
-        store,
+        host: { templates: store },
         renderLayout: ({ tabs, messages, panel, properties }: TemplateWorkspaceParts) => (
           <>
             {tabs}

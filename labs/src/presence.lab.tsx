@@ -224,7 +224,6 @@ function PersonDocument(props: PersonDocumentProps) {
   const [state, setState] = useState(() => createPersonState(props));
   return (
     <DocumentEditor
-      fonts={LAB_FONTS}
       state={state}
       onStateChange={setState}
       template={TEMPLATE}
@@ -240,6 +239,7 @@ function PersonDocument(props: PersonDocumentProps) {
           { id: 'connection', side: 'end', content: props.status },
         ],
       }}
+      host={{ fonts: LAB_FONTS }}
     />
   );
 }

@@ -21,13 +21,12 @@ import type { DomAttributes } from '../../model/schema/dom-attributes.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
 import { followLinkClick } from '../../utils/link-opening.js';
-import { DocumentComments } from '../document-comments/document-comments.js';
+import { DocumentComments, useEditorComments } from '../document-comments/document-comments.js';
 import { AbbreviationTip } from './abbreviation-tip.js';
 import { useCommentedDocument, useCommentsProps } from './body-comments.js';
 import { copyContentLink } from './copy-link.js';
 import { DebugTooltip } from './debug-tooltip.js';
 import type { DocumentEditorProps } from './document-editor.js';
-import { useDocumentValues } from './document-values.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { CommentRefs } from './editor-handle.js';
 import { editorKeys, isCommentsOnly, useReadOnlyCommentKey } from './editor-keys.js';
@@ -37,11 +36,10 @@ import { figurePasteHandlers, figurePasteOptions } from './figure-paste.js';
 import { refuseInFootnote } from './footnote-keys.js';
 import { useHeldSelection } from './held-selection.js';
 import { ObjectEditors } from './object-editors.js';
-import { useOpeningAbbreviations } from './opening-abbreviations.js';
+import { useOpeningChanges } from './opening-changes.js';
 import { PagesView, useContentAttributes } from './pages-view.js';
 import { plainPaste, plainPasteCancels } from './plain-paste.js';
 import { debugParts } from './root-data.js';
-import { useStaleScripts } from './script-entries.js';
 import { suggestionAuthor } from './suggestion-policy.js';
 import { TableHandles } from './table-handles.js';
 import { type MenuKeys, menuTakesKey } from './trigger-menu.js';
@@ -76,7 +74,8 @@ const modified = (_link: Element, event: MouseEvent) => event.ctrlKey || event.m
 // thread being started away, and one on commented text goes to its thread.
 function useBodyHandlers(pointer: CommentRefs['commentPointerRef'], props: DocumentEditorProps) {
   const { held, handlers } = useHeldSelection();
-  const { editable = true, links } = props;
+  const { editable = true } = props;
+  const links = props.host?.links;
   const onLink = (event: ReactMouseEvent<HTMLElement>) =>
     followLinkClick(event.nativeEvent, {
       owner: event.currentTarget,
@@ -133,9 +132,10 @@ function useBodyViewProps({
   /** Focus is elsewhere on the page, so the editor draws the selection. */
   held: boolean;
 }) {
-  const { editable = true, assets, feedback, onCopyLink } = props;
+  const { editable = true, onCopyLink } = props;
+  const { assets, feedback } = props.host ?? {};
   const commentsOnly = isCommentsOnly(props);
-  const scripts = Boolean(props.scriptRunner);
+  const scripts = Boolean(props.host?.scripts);
   const host = useHostViewProps(props);
   const decorations = useWritingDecorations(props, labels, held);
   const [plain] = useState(plainPaste);
@@ -252,28 +252,6 @@ function useEngineProps(
   };
 }
 
-// What opening a document changes, for a writer who edits directly: the scripts that run on
-// opening, the texts of variables it stores none for, and, when the host asks, the abbreviations
-// brought up to date with the glossary; and the variables' texts, whenever the host's change.
-function useOpeningChanges(view: EditorView | null, props: EditorBodyProps['props']) {
-  const { state, editable = true, suggesting = false } = props;
-  const writes = editable && !suggesting;
-  useStaleScripts(view, { plugins: state.plugins, runner: props.scriptRunner, enabled: writes });
-  useOpeningAbbreviations(view, {
-    plugins: state.plugins,
-    doc: state.doc,
-    glossary: props.glossary,
-    enabled: writes && props.refreshAbbreviationsOnOpen === true,
-  });
-  useDocumentValues(view, {
-    plugins: state.plugins,
-    values: state.doc.attrs.values,
-    variables: props.variables,
-    template: props.template,
-    enabled: writes,
-  });
-}
-
 /** The document in its engine, with the comments margin, the caller's chrome and the table handles. */
 export function EditorBody({
   props,
@@ -287,7 +265,7 @@ export function EditorBody({
   isBlocked,
 }: EditorBodyProps) {
   const { startCommentRef, openThreadRef, commentPointerRef } = commentRefs;
-  const { onStateChange, editable = true, suggesting = false } = props;
+  const { onStateChange, editable = true } = props;
   const { held, handlers: bodyHandlers } = useBodyHandlers(commentPointerRef, props);
   const viewProps = useBodyViewProps({ props, labels, startCommentRef, onDialog, menuKeys, held });
   useReadOnlyCommentKey(view, startCommentRef, isCommentsOnly(props));
@@ -295,7 +273,8 @@ export function EditorBody({
   const attributes = useContentAttributes(props, hooks.slot('content').className);
   useOpeningChanges(view, props);
   const commentsProps = useCommentsProps(props);
-  const commented = useCommentedDocument(props.comments);
+  const comments = useEditorComments(props.comments, props.host);
+  const commented = useCommentedDocument(comments);
   // Only the document itself differs between the pages and the engine: the comments margin and the
   // host's chrome stay at their place in the tree, so they keep their state as the pages start
   // and through a switch of layout.
@@ -327,9 +306,9 @@ export function EditorBody({
       aria-busy={isBlocked || undefined}
     >
       <SelectionFirst view={engine.view} state={engineProps.drawn} />
-      {props.comments ? (
+      {comments ? (
         <DocumentComments
-          {...props.comments}
+          {...comments}
           {...commentsProps}
           onStateChange={onStateChange}
           startRef={startCommentRef}
@@ -347,11 +326,22 @@ export function EditorBody({
         scale={(props.zoom ?? 100) / 100}
         labels={labels}
       />
-      {props.glossary ? <AbbreviationTip view={view} /> : null}
+      <EditingAids view={view} labels={labels} props={props} />
+    </div>
+  );
+}
+
+// The tips and handles over the document: abbreviations beside a glossary, and, while the writer
+// edits, the table handles and the editors of objects.
+function EditingAids({ view, labels, props }: Pick<EditorBodyProps, 'view' | 'labels' | 'props'>) {
+  const { editable = true, suggesting = false, host } = props;
+  return (
+    <>
+      {host?.glossary ? <AbbreviationTip view={view} /> : null}
       {editable && !suggesting && props.tableHandles ? (
         <TableHandles view={view} labels={labels} />
       ) : null}
-      {editable ? <ObjectEditors view={view} labels={labels} feedback={props.feedback} /> : null}
-    </div>
+      {editable ? <ObjectEditors view={view} labels={labels} feedback={host?.feedback} /> : null}
+    </>
   );
 }

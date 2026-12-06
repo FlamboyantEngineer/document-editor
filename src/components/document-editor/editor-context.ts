@@ -9,6 +9,7 @@ import type { EditorView } from 'prosemirror-view';
 import { useMemo } from 'react';
 import { isActive, isPositionLocked } from '../../engine/index.js';
 import type { EditingMode } from '../../host/index.js';
+import { editorComments } from '../document-comments/document-comments.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { DocumentLayout } from './use-document-layout.js';
@@ -180,7 +181,8 @@ export function contextOptionsOf(
   { labels, openDialog }: Pick<EditorContextOptions, 'labels' | 'openDialog'>,
 ): EditorContextOptions {
   const { editable = true, suggesting, markup, layout, zoom } = props;
-  const commenting = Boolean(props.comments) && props.comments?.canComment !== false;
+  const comments = editorComments(props.comments, props.host);
+  const commenting = Boolean(comments) && comments?.canComment !== false;
   return { editable, labels, openDialog, suggesting, commenting, markup, layout, zoom };
 }
 

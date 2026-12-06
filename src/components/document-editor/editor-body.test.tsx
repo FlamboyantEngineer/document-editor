@@ -61,9 +61,8 @@ function Harness({
       onStateChange={setState}
       template={TEMPLATE}
       layout={layout}
-      fonts={TEST_FONTS}
-      assets={assets}
       aria-label="Report"
+      host={{ fonts: TEST_FONTS, assets }}
     >
       <Note onMount={onMount} />
     </DocumentEditor>

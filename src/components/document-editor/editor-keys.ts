@@ -16,6 +16,7 @@ import {
   type ShortcutId,
   shortcutsOf,
 } from '../../engine/index.js';
+import { editorComments } from '../document-comments/document-comments.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import type { ToolbarMenus } from './document-toolbar.js';
 import type { ObjectDialog } from './editor-context.js';
@@ -116,8 +117,10 @@ export function useKeyDialog(openDialog: (dialog: ObjectDialog) => void) {
 }
 
 /** Whether the reader may comment on a document they may not edit (DOCE-COMMENTS-2.6). */
-export const isCommentsOnly = ({ editable = true, comments }: DocumentEditorProps) =>
-  !editable && comments !== undefined && comments.canComment !== false;
+export function isCommentsOnly({ editable = true, comments, host }: DocumentEditorProps) {
+  const shown = editorComments(comments, host);
+  return !editable && shown !== undefined && shown.canComment !== false;
+}
 
 /**
  * The comment key on a document the reader may not edit, whose keys the engine does not hear: it

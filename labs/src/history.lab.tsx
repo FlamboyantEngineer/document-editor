@@ -198,7 +198,6 @@ function History({
         <output aria-label="Branched from">{branched ?? 'No branch'}</output>
         <DocumentHistoryBanner versions={versions} onReturn={setSettings} />
         <DocumentEditor
-          fonts={LAB_FONTS}
           {...(shown ?? {
             state: document.state,
             onStateChange: session.update,
@@ -207,6 +206,7 @@ function History({
           })}
           markup={view ? 'final' : settings.markup}
           aria-label="Sample document"
+          host={{ fonts: LAB_FONTS }}
         />
       </div>
       <aside>
@@ -215,7 +215,6 @@ function History({
           capabilities={FULL_CAPABILITIES}
           returnTo={settings}
           onReturn={setSettings}
-          identity={HOST.identity}
           viewOnPick={host.options.viewOnPick}
           versionActions={({ version }) => [
             {
@@ -224,6 +223,7 @@ function History({
               onAction: () => setBranched(version.revision),
             },
           ]}
+          host={{ identity: HOST.identity }}
         />
       </aside>
     </div>

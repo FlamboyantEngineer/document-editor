@@ -89,16 +89,18 @@ function Harness({
         onStateChange={setState}
         template={template}
         layout={layout}
-        fonts={layout === 'page' ? TEST_FONTS : undefined}
         handleRef={handleRef}
         menubar
-        exports={{ entries, print }}
         templatePin={templatePin}
-        feedback={{
-          notify: ({ tone, text }: { tone: FeedbackTone; text: string }) =>
-            setTold((current) => [...current, `${tone}: ${text}`]),
-        }}
         aria-label="Report"
+        host={{
+          fonts: layout === 'page' ? TEST_FONTS : undefined,
+          exports: { entries, print },
+          feedback: {
+            notify: ({ tone, text }: { tone: FeedbackTone; text: string }) =>
+              setTold((current) => [...current, `${tone}: ${text}`]),
+          },
+        }}
       />
       <ul aria-label="Told">
         {told.map((text) => (

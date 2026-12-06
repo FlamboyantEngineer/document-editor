@@ -3,13 +3,7 @@
 import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
 import type { ReactNode } from 'react';
 import type { RegionChange } from '../../engine/index.js';
-import type {
-  FontsAdapter,
-  ScriptRunnerAdapter,
-  TemplateStoreAdapter,
-  VariablesAdapter,
-} from '../../host/adapters.js';
-import type { AssetAdapter } from '../../host/asset-adapters.js';
+import type { EditorHost, TemplateStoreAdapter } from '../../host/adapters.js';
 import type { TemplateFile, TemplatePartChange } from '../../model/index.js';
 import type { DocumentLayout } from '../document-editor/document-editor.js';
 import type { TemplateEditorProps, TemplateScope } from '../template-editor/template-editor.js';
@@ -63,10 +57,21 @@ export interface TemplateWorkspaceParts {
   readonly history: ReactNode;
 }
 
+/**
+ * The host's adapters the template workspace takes (DOCE-HOST-1.31): where the templates are
+ * stored (`templates`, a store), and for its own preview the images its toolbar places
+ * (`assets`), the fonts its pages are laid out with (`fonts`, DOCE-HOST-1.14.1; without them the
+ * preview shows without pages, in fallback fonts), the variables its variable menu lists
+ * (`variables`) and the runner of a template script's preview (`scripts`, DOCE-TEMPLATES-8.9).
+ */
+export type TemplateWorkspaceHost = Partial<EditorHost> & {
+  readonly templates: TemplateStoreAdapter;
+};
+
 /** What the template workspace edits, and through which store. */
 export interface TemplateWorkspaceProps {
-  /** Where the templates are stored. */
-  readonly store: TemplateStoreAdapter;
+  /** The host's adapters, by the host's names; `templates` is required. */
+  readonly host: TemplateWorkspaceHost;
   /** The template open at first, by id. */
   readonly defaultTemplateId?: string | null | undefined;
   /** The saved version of it shown at first, by revision. */
@@ -97,20 +102,6 @@ export interface TemplateWorkspaceProps {
    * such as a document editor with the template's preview document.
    */
   readonly renderPreview?: ((preview: TemplatePreview) => ReactNode) | undefined;
-  /** The host's images, which the own preview's toolbar places in the template's content. */
-  readonly assets?: AssetAdapter | undefined;
-  /**
-   * The host's fonts the own preview's pages are laid out with (DOCE-HOST-1.14.1); without them
-   * the preview shows without pages, in fallback fonts.
-   */
-  readonly pageFonts?: FontsAdapter | undefined;
-  /** The host's variables, which the own preview's variable menu lists. */
-  readonly variables?: VariablesAdapter | undefined;
-  /**
-   * The host's script runner, which the own preview runs a template script with, for its preview
-   * beside the script (DOCE-TEMPLATES-8.9).
-   */
-  readonly scriptRunner?: ScriptRunnerAdapter | undefined;
   /** How the open dialog lists the templates: their folders, icons and the pinned ones. */
   readonly catalog?: TemplateCatalog | undefined;
   /** The host's own fields in the save-as dialog, such as the copy's folder. */
@@ -127,8 +118,8 @@ export interface TemplateWorkspaceProps {
   readonly renderLayout?: ((parts: TemplateWorkspaceParts) => ReactNode) | undefined;
   /** The host's own settings, kept in a template's `extensions` (DOCE-TEMPLATE-EDITOR-2.2). */
   readonly extensions?: TemplateEditorProps['extensions'];
-  /** The fonts the font fields suggest. */
-  readonly fonts?: readonly string[] | undefined;
+  /** The font families the font fields suggest. */
+  readonly fontFamilies?: readonly string[] | undefined;
   /** The host's reference types besides other documents, for the references settings. */
   readonly referenceTypes?: TemplateEditorProps['referenceTypes'];
   readonly labels?: Partial<TemplateWorkspaceLabels> | undefined;

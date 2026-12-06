@@ -243,7 +243,6 @@ function Lab() {
     audience: audience ? onlyMine : undefined,
     mentionCard: plainChips ? null : undefined,
     placement: pane ? ('pane' as const) : ('margin' as const),
-    mentions: groups ? MENTIONS : undefined,
     commentActions: actions ? linkAction : undefined,
     threadPermissions: othersReadOnly || MODERATOR ? threadPolicy(othersReadOnly) : undefined,
     decide: ownRejects ? rejectOnlyOwn : undefined,
@@ -441,7 +440,6 @@ function Lab() {
         />
       ) : null}
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
@@ -457,9 +455,7 @@ function Lab() {
         aria-label="Sample document"
         comments={
           comments && {
-            store: comments,
             documentId: 'lab',
-            identity: HOST.identity,
             canComment: !reading,
             ...review,
             filter,
@@ -474,20 +470,25 @@ function Lab() {
             document.documentElement.dataset.labCaret = `${String(selection.from)}-${String(selection.to)}`;
           },
         }}
+        host={{
+          fonts: LAB_FONTS,
+          comments: comments || undefined,
+          identity: HOST.identity,
+          mentions: groups ? MENTIONS : undefined,
+        }}
       >
         {host.collaborators ? <LabPresence personCards={host.personCards} /> : null}
         {(panel || pane) && comments ? (
           <aside className="lab-panels">
             <DocumentCommentsPanel
-              store={comments}
               documentId="lab"
-              identity={HOST.identity}
               canComment={!reading}
               canDecide={!reading}
               defaultFilter={resolved ? 'all' : 'open'}
               onFilterChange={setPanelFilter}
               anchoredAs={panelCards ? 'cards' : undefined}
               {...review}
+              host={{ comments, identity: HOST.identity, mentions: groups ? MENTIONS : undefined }}
             />
             <output aria-label="Panel filter">{panelFilter}</output>
           </aside>

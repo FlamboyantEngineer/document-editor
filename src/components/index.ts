@@ -1,6 +1,10 @@
 // The editor's components, built on the base component library.
 
-export type { DocumentCommentsLabels, DocumentCommentsOptions } from './document-comments/index.js';
+export type {
+  CommentsHost,
+  DocumentCommentsLabels,
+  DocumentCommentsOptions,
+} from './document-comments/index.js';
 export type { CommentsFilter, DocumentCommentsPanelProps } from './document-comments/index.js';
 export type {
   CommentActionTarget,
@@ -206,6 +210,7 @@ export type {
   TemplatePickerProps,
   TemplatePreview,
   TemplatePreviewEditorProps,
+  TemplateWorkspaceHost,
   TemplateWorkspaceLabels,
   TemplateWorkspaceParts,
   TemplateWorkspaceProps,

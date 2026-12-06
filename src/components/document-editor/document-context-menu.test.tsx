@@ -257,7 +257,7 @@ describe('DocumentContextMenu', () => {
   it('DOCE-EDITOR-4.8 offers no run of a script block while the writer suggests', async () => {
     const user = userEvent.setup();
     const handleRef = createRef<DocumentEditorHandle>();
-    render(<Harness suggesting scriptRunner={{ run: vi.fn() }} handleRef={handleRef} />);
+    render(<Harness suggesting handleRef={handleRef} host={{ scripts: { run: vi.fn() } }} />);
     await user.click(screen.getByRole('textbox', { name: 'Report' }));
     act(() => {
       handleRef.current?.run((state, dispatch) => {

@@ -117,7 +117,7 @@ export function Harness(props: {
   useEffect(() => {
     seen.state = state;
   }, [state]);
-  const { comments, identity } = props.host;
+  const { comments } = props.host;
   const panelOptions = props.panel instanceof Object ? props.panel : undefined;
   return (
     <DocumentEditor
@@ -130,12 +130,11 @@ export function Harness(props: {
       aria-label="Report"
       handleRef={props.handleRef}
       session={props.session}
+      host={props.host}
       comments={
         comments
           ? {
-              store: comments,
               documentId: 'doc',
-              identity,
               canComment: props.canComment,
               decide: props.decide,
               // A card for each thread, unless a test asks for markers, whose cards open on request.
@@ -147,12 +146,11 @@ export function Harness(props: {
     >
       {props.panel && comments ? (
         <DocumentCommentsPanel
-          store={comments}
           documentId="doc"
-          identity={identity}
           // Full cards, unless a test asks for the rows of the threads the margin shows.
           anchoredAs="cards"
           {...panelOptions}
+          host={{ ...props.host, comments }}
         />
       ) : null}
     </DocumentEditor>

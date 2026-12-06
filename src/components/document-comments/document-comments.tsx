@@ -17,7 +17,7 @@ import type { EditorView } from 'prosemirror-view';
 import { memo, type ReactNode, type Ref, type RefObject, useMemo, useState } from 'react';
 import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import type { SuggestionPolicy } from '../../engine/suggestion-policy.js';
-import type { CommentStoreAdapter, IdentityAdapter, MentionsAdapter } from '../../host/index.js';
+import type { CommentStoreAdapter, EditorHost, IdentityAdapter } from '../../host/index.js';
 import {
   type EditorContext,
   useEditorPart,
@@ -46,6 +46,7 @@ import {
 import { useCommentPointer } from './comment-pointer-controls.js';
 import { WithCommentThreads } from './comment-threads-provider.js';
 import type { CommentPointer } from './document-pointer.js';
+import type { EditorComments } from './editor-comments.js';
 import { MarginCard, useCardPolicy, useStableCallbacks } from './margin-card.js';
 import { isSameItem } from './same-items.js';
 import type { ReplyStart, ShownActivity } from './thread-card-hooks.js';
@@ -70,17 +71,24 @@ export type {
 export { EditorCommentThreads } from './comment-threads-provider.js';
 export { DocumentCommentsPanel } from './comments-panel.js';
 export type { CommentPointer } from './document-pointer.js';
+export { type EditorComments, editorComments, useEditorComments } from './editor-comments.js';
 export type { ThreadPermissionPolicy, ThreadPermissions } from './thread-permissions.js';
 export { SharedCommentThreadsContext } from './use-comment-threads.js';
 
-/** Where a document's comments are kept and what the reader may do with them. */
+/**
+ * The host's adapters comments take, by the host's names (DOCE-HOST-1.31): the comment store
+ * (`comments`), who the reader is and the names of the people who wrote comments (`identity`), and
+ * optionally what comments may mention (`mentions`).
+ */
+export type CommentsHost = Partial<EditorHost> & {
+  readonly comments: CommentStoreAdapter;
+  readonly identity: IdentityAdapter;
+};
+
+/** A document's comments and what the reader may do with them; the adapters come from the host. */
 export interface DocumentCommentsOptions {
-  /** The host's comment store. */
-  store: CommentStoreAdapter;
   /** The document the threads belong to. */
   documentId: string;
-  /** Who the reader is, and the names of the people who wrote comments. */
-  identity: IdentityAdapter;
   /** Whether the reader may start and answer threads. Defaults to true. */
   canComment?: boolean | undefined;
   /**
@@ -95,11 +103,6 @@ export interface DocumentCommentsOptions {
    * read or reopen, or the reader's own open ones, which they wrote or which mention them.
    */
   filter?: CommentsFilter | undefined;
-  /**
-   * What comments may mention: people, groups and assistants, in the host's token format. Without
-   * it, comments mention the people `identity` finds.
-   */
-  mentions?: MentionsAdapter | undefined;
   /** Whether the reader is among the people a thread is for; threads they are not are hidden. */
   audience?: CommentsAudience | undefined;
   /** How comments read: as plain text (the default) or as inline Markdown (`markdown-inline`). */
@@ -169,7 +172,7 @@ export interface DocumentCommentsOptions {
     | undefined;
 }
 
-interface DocumentCommentsProps extends DocumentCommentsOptions {
+interface DocumentCommentsProps extends EditorComments {
   onStateChange: (update: RichTextStateUpdate) => void;
   /** Whether the reader may accept and reject suggestions. */
   suggestionPolicy: SuggestionPolicy;

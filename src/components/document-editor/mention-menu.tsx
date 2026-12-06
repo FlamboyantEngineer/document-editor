@@ -18,12 +18,10 @@ import { type MenuKeys, TriggerMenu, useTriggerMatch } from './trigger-menu.js';
 const hooks = createHooks('document-editor', ['mention-menu']);
 
 /**
- * How the editor finds the people a writer mentions: the host's mentions adapter (DOCE-HOST-1.21),
- * whose people the document's text can mention, and what it tells the host.
+ * What the mention menu tells the host; the people come from the host's `mentions` adapter
+ * (DOCE-HOST-1.21), whose people the document's text can mention.
  */
 export interface MentionOptions {
-  /** The targets matching the query; the menu offers its people. */
-  readonly find: MentionsAdapter['find'];
   /** Told of each person the writer mentions, once the mention is in the document. */
   readonly onMention?: ((person: MentionTarget) => void) | undefined;
 }
@@ -34,27 +32,27 @@ const AT = { char: '@', allowSpaces: true } as const;
 const QUERY_DELAY = 120;
 
 // The people the host finds for the query, the last ones found while the next are on their way.
-function usePeople(find: MentionOptions['find'], query: string | null) {
+function usePeople(adapter: MentionsAdapter, query: string | null) {
   const [found, setFound] = useState<{
-    find: MentionOptions['find'];
+    adapter: MentionsAdapter;
     people: readonly MentionTarget[];
   } | null>(null);
   useEffect(() => {
     if (query === null) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void hostResult(() => find(query, { signal: controller.signal })).then((targets) => {
+      void hostResult(() => adapter.find(query, { signal: controller.signal })).then((targets) => {
         if (!targets.ok || controller.signal.aborted) return;
         const people = targets.value.filter((target) => target.kind === 'person');
-        setFound({ find, people });
+        setFound({ adapter, people });
       });
     }, QUERY_DELAY);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [find, query]);
-  return query !== null && found?.find === find ? found : null;
+  }, [adapter, query]);
+  return query !== null && found?.adapter === adapter ? found : null;
 }
 
 // The mention of a person in place of the typed text, and a space after it.
@@ -79,7 +77,10 @@ interface DocumentMentionMenuProps {
   context: EditorContext;
   view: EditorView | null;
   menuKeys: MenuKeys;
-  options: MentionOptions;
+  /** The host's mentions adapter, which finds the people. */
+  adapter: MentionsAdapter;
+  /** The editor's `mentions` prop: `true` for the menu without options. */
+  options: boolean | MentionOptions;
 }
 
 /**
@@ -91,6 +92,7 @@ export function DocumentMentionMenu({
   context,
   view,
   menuKeys,
+  adapter,
   options,
 }: DocumentMentionMenuProps) {
   const isEnabled =
@@ -99,7 +101,7 @@ export function DocumentMentionMenu({
     view !== null &&
     Boolean(context.state.schema.nodes.mention);
   const { match, dismiss } = useTriggerMatch(context.state, AT, isEnabled);
-  const found = usePeople(options.find, match ? match.query.trim() : null);
+  const found = usePeople(adapter, match ? match.query.trim() : null);
   const people = found?.people;
   const items = useMemo(
     () =>
@@ -125,7 +127,7 @@ export function DocumentMentionMenu({
     const person = found.people.find((each) => each.id === key);
     if (!person) return;
     context.run(mentionPerson(at, person));
-    options.onMention?.(person);
+    if (options !== true && options !== false) options.onMention?.(person);
   };
   return (
     <TriggerMenu

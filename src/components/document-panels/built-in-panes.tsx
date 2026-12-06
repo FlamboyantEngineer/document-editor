@@ -9,10 +9,10 @@ import {
   UsersGlyph,
 } from '@flamboyantengineer/ui-components/core';
 import { EmptyState } from '@flamboyantengineer/ui-components/empty-state';
-import type { ContextType } from 'react';
+import { type ContextType, useMemo } from 'react';
 import {
-  type DocumentCommentsOptions,
   DocumentCommentsPanel,
+  type EditorComments,
   type SharedCommentThreadsContext,
 } from '../document-comments/document-comments.js';
 import { DocumentContributors } from './document-contributors.js';
@@ -27,7 +27,7 @@ interface BuiltInSources {
   readonly props: DocumentSidePanelProps;
   readonly labels: DocumentPanelsLabels;
   /** The editor's comments, without which there is no comments pane. */
-  readonly comments: DocumentCommentsOptions | undefined;
+  readonly comments: EditorComments | undefined;
   /** The thread state the editor shares, which the comments pane counts. */
   readonly threads: ContextType<typeof SharedCommentThreadsContext>;
 }
@@ -46,9 +46,13 @@ function openThreads({ comments, threads }: BuiltInSources): number | null {
 
 // The comments panel of the editor's comments. The margin's `filter` is where the pane's starts:
 // given as the pane's own, it would hold the pane's choices to it.
-function CommentsPane({ comments }: { comments: DocumentCommentsOptions }) {
-  const { filter, ...shared } = comments;
-  return <DocumentCommentsPanel {...shared} defaultFilter={filter} />;
+function CommentsPane({ comments }: { comments: EditorComments }) {
+  const { filter, store, identity, mentions, ...shared } = comments;
+  const host = useMemo(
+    () => ({ comments: store, identity, mentions }),
+    [store, identity, mentions],
+  );
+  return <DocumentCommentsPanel {...shared} host={host} defaultFilter={filter} />;
 }
 
 /** A built-in pane as a host pane. */
@@ -104,7 +108,7 @@ export function builtInPane(id: BuiltInPane, sources: BuiltInSources): DocumentP
         icon: UsersGlyph,
         render: () => (
           <DocumentContributors
-            identity={props.identity ?? comments?.identity}
+            host={{ identity: props.host?.identity ?? comments?.identity }}
             onAuthorshipChange={props.onAuthorshipChange}
             labels={labels}
           />

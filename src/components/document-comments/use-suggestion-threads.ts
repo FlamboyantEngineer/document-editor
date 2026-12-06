@@ -9,7 +9,7 @@ import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisi
 import type { CommentChange, CommentThread } from '../../host/index.js';
 import { createElementId } from '../../model/element-id.js';
 import type { EditorContext, ShownStore } from '../document-editor/document-editor.js';
-import type { DocumentCommentsOptions } from './document-comments.js';
+import type { EditorComments } from './editor-comments.js';
 import { followPauses } from './editor-pauses.js';
 import { suggestionThreadOf } from './suggestion-thread-lookup.js';
 import type { CommentThreads } from './use-comment-threads.js';
@@ -175,10 +175,7 @@ export function useSuggestionThreads({
   editor: ShownStore<EditorContext> | null;
   comments: CommentThreads;
   run: (command: Command) => void;
-  options: Pick<
-    DocumentCommentsOptions,
-    'suggestionThreads' | 'identity' | 'documentId' | 'store'
-  > & {
+  options: Pick<EditorComments, 'suggestionThreads' | 'identity' | 'documentId' | 'store'> & {
     onSuggestionLinked?: (() => void) | undefined;
   };
   editable: boolean;

@@ -29,6 +29,7 @@ import { WorkspaceLayout } from './workspace-layout.js';
 
 export type {
   TemplatePreview,
+  TemplateWorkspaceHost,
   TemplateWorkspaceParts,
   TemplateWorkspaceProps,
 } from './template-workspace-types.js';
@@ -37,6 +38,7 @@ export type {
 function useWorkspaceState(props: TemplateWorkspaceProps) {
   return useTemplateWorkspace({
     ...props,
+    store: props.host.templates,
     defaultTemplateId: props.defaultTemplateId ?? props.templateId,
     defaultRevision: props.defaultRevision ?? props.revision,
   });

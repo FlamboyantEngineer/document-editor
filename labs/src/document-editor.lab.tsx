@@ -27,7 +27,7 @@ import {
   createPresence,
   createProofing,
 } from '../../src/engine/index.js';
-import { createWordListProofer } from '../../src/host/index.js';
+import { createWordListProofer, type MentionsAdapter } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
@@ -147,7 +147,7 @@ const LAB_PEOPLE = [
   { kind: 'person', id: 'alan', name: 'Alan Turing', description: 'Computability' },
 ];
 
-const LAB_MENTIONS = {
+const LAB_MENTIONS: MentionsAdapter = {
   find: (query: string) =>
     Promise.resolve({
       ok: true as const,
@@ -178,7 +178,7 @@ function Lab() {
   // The last person the writer mentioned, as the host hears of it (`onMention`).
   const [mentioned, setMentioned] = useState('');
   const mentionOptions = useMemo(
-    () => ({ ...LAB_MENTIONS, onMention: (person: { name: string }) => setMentioned(person.name) }),
+    () => ({ onMention: (person: { name: string }) => setMentioned(person.name) }),
     [],
   );
   const [formattingMarks, setFormattingMarks] = useState(false);
@@ -416,7 +416,6 @@ function Lab() {
         <HostPanel report={host.report} handle={handle} />
       </div>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
@@ -446,7 +445,6 @@ function Lab() {
         zoom={zoom}
         onZoomChange={setZoom}
         markup={markup}
-        telemetry={host.telemetry}
         contextMenu={hostItems ? HOST_CONTEXT_MENU : true}
         className="lab-document-editor"
         aria-label="Sample document"
@@ -455,6 +453,7 @@ function Lab() {
         events={{
           onMounted: setView,
         }}
+        host={{ fonts: LAB_FONTS, telemetry: host.telemetry, mentions: LAB_MENTIONS }}
       />
       {tracing ? <pre ref={traceOutput} className="lab-trace" aria-label="Layout trace" /> : null}
     </>

@@ -98,10 +98,7 @@ export function workspacePartsOf(assembly: WorkspaceAssembly): TemplateWorkspace
         scope={scope}
         layout={layout}
         renderPreview={props.renderPreview}
-        assets={props.assets}
-        pageFonts={props.pageFonts}
-        variables={props.variables}
-        scriptRunner={props.scriptRunner}
+        host={props.host}
       />
     ),
     panel: (content: ReactNode) => (
@@ -117,7 +114,7 @@ export function workspacePartsOf(assembly: WorkspaceAssembly): TemplateWorkspace
         onScopeChange={assembly.onScopeChange}
         layout={layout}
         extensions={props.extensions}
-        fonts={props.fonts}
+        fonts={props.fontFamilies}
         referenceTypes={props.referenceTypes}
         saveError={assembly.saveError}
         onDraftsChange={assembly.drafts.onChange}
@@ -131,7 +128,7 @@ export function workspacePartsOf(assembly: WorkspaceAssembly): TemplateWorkspace
     history: (
       <TemplateHistory
         key={`history-${workspace.generation}`}
-        store={workspace.open?.store ?? props.store}
+        store={workspace.open?.store ?? props.host.templates}
         {...parts}
         personOf={props.personOf}
         onRestore={assembly.onRestore}

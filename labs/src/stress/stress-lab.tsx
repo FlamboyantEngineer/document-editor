@@ -222,15 +222,7 @@ function StressLab({
     onTransaction: (tr: Transaction) => latestTransaction.current(tr),
   }));
   const comments = useMemo(
-    () =>
-      review?.comments
-        ? {
-            store: review.comments,
-            documentId: 'scale',
-            identity: review.identity,
-            presentation: 'cards' as const,
-          }
-        : undefined,
+    () => (review?.comments ? { documentId: 'scale', presentation: 'cards' as const } : undefined),
     [review],
   );
   const blocks = useMemo(() => {
@@ -299,7 +291,6 @@ function StressLab({
         onStateChange={setState}
         template={TEMPLATE}
         layout={layout}
-        fonts={LAB_FONTS}
         rendering={RENDERING}
         toolbar={completion ? TOOLBAR : undefined}
         scrollable
@@ -314,6 +305,7 @@ function StressLab({
         events={events}
         compare={COMPARE}
         comments={comments}
+        host={{ fonts: LAB_FONTS, comments: review?.comments, identity: review?.identity }}
       />
     </>
   );

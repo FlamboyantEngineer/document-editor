@@ -282,13 +282,46 @@ describe('DocumentCommentsPanel', () => {
     render(
       <DocumentCommentsPanel
         context={context}
-        store={comments}
         documentId="doc"
-        identity={identity}
         anchoredAs="cards"
+        host={{ comments, identity }}
       />,
     );
     expect(await screen.findByText('Is blue right?')).toBeVisible();
+    view.destroy();
+  });
+
+  it('DOCE-HOST-1.31 takes the host in one prop and draws nothing again for a new object holding the same adapters', async () => {
+    const state = initial();
+    const view = new EditorView(document.createElement('div'), { state });
+    const context = createEditorContext(view, state, {
+      editable: true,
+      labels: DEFAULT_EDITOR_LABELS,
+    });
+    const { comments, identity } = host();
+    if (!comments) throw new Error('The host keeps no comments.');
+    const shown = (adapters: { comments: typeof comments; identity: typeof identity }) => (
+      <DocumentCommentsPanel
+        context={context}
+        documentId="doc"
+        anchoredAs="cards"
+        host={adapters}
+      />
+    );
+    const { rerender } = render(shown({ comments, identity }));
+    expect(await screen.findByText('Is blue right?')).toBeVisible();
+    const again = await countCommits(() => {
+      rerender(shown({ comments, identity }));
+    });
+    expect(again.drawn['CommentsPanelList'] ?? 0).toBe(0);
+    // Another comment store is another host: the panel lists its threads.
+    const other = createMemoryHost({
+      person: { id: 'ada', name: 'Ada Lovelace' },
+      comments: { threads: { doc: [thread('other', 'open', 'Is green right?')] } },
+    });
+    if (!other.comments) throw new Error('The host keeps no comments.');
+    rerender(shown({ comments: other.comments, identity }));
+    expect(await screen.findByText('Is green right?')).toBeVisible();
     view.destroy();
   });
 });

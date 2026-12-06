@@ -67,9 +67,8 @@ describe('the workspace’s own preview', () => {
       const user = userEvent.setup();
       render(
         <TemplateWorkspace
-          store={storeOf(REPORT)}
           defaultTemplateId="report"
-          pageFonts={TEST_FONTS}
+          host={{ templates: storeOf(REPORT), fonts: TEST_FONTS }}
         />,
       );
       const preview = await screen.findByRole('region', { name: 'Template preview' }, LOADED);
@@ -114,12 +113,12 @@ describe('the workspace’s own preview', () => {
       const seen: TemplatePreview[] = [];
       render(
         <TemplateWorkspace
-          store={store}
           defaultTemplateId="report"
           renderPreview={(preview) => {
             seen.push(preview);
             return null;
           }}
+          host={{ templates: store }}
         />,
       );
       await waitFor(() => expect(seen).not.toHaveLength(0), LOADED);
@@ -159,15 +158,14 @@ function Content({ onLayoutChange }: { onLayoutChange?: () => void }) {
       onStateChange={setState}
       template={REPORT}
       layout="page"
-      fonts={TEST_FONTS}
       onLayoutChange={onLayoutChange}
       onZoomChange={() => undefined}
       zoomLevels={TEMPLATE_PREVIEW_ZOOM_LEVELS}
       onTemplatePartChange={() => undefined}
-      assets={ASSETS}
       toolbar={TEMPLATE_PREVIEW_TOOLBAR}
       statusBar={TEMPLATE_PREVIEW_STATUS_BAR}
       aria-label="Cover"
+      host={{ fonts: TEST_FONTS, assets: ASSETS }}
     />
   );
 }
@@ -240,9 +238,8 @@ describe('the preview’s toolbar and status bar', () => {
       };
       render(
         <TemplateWorkspace
-          store={storeOf(signed)}
           defaultTemplateId="report"
-          scriptRunner={runner}
+          host={{ templates: storeOf(signed), scripts: runner }}
         />,
       );
       const document = await screen.findByRole(

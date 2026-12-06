@@ -120,16 +120,16 @@ function Lab() {
         </label>
       </fieldset>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={BASE_TEMPLATE}
         colorSlots={slots}
         authorship
         aria-label="Sample document"
+        host={{ fonts: LAB_FONTS }}
       >
         <aside className="lab-panels" aria-label="Contributors">
-          <DocumentContributors identity={IDENTITY} />
+          <DocumentContributors host={{ identity: IDENTITY }} />
         </aside>
       </DocumentEditor>
     </div>

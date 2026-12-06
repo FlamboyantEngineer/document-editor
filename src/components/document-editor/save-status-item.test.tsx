@@ -7,7 +7,12 @@ import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { collabUndoKey } from '../../collab/undo-kept.js';
 import { createDocumentEditing, type ShortcutOverrides } from '../../engine/index.js';
-import { createMemoryHost, type EditorCapabilities, FULL_CAPABILITIES } from '../../host/index.js';
+import {
+  createMemoryHost,
+  type EditorCapabilities,
+  type FeedbackAdapter,
+  FULL_CAPABILITIES,
+} from '../../host/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import type { SessionConnection } from '../../session/document-session.js';
 import type { SessionStatus } from '../../session/status.js';
@@ -81,7 +86,7 @@ function Harness({
   feedback,
 }: {
   onSave?: () => void;
-  feedback?: DocumentEditorProps['feedback'];
+  feedback?: FeedbackAdapter;
   session?: EditorSession;
   capabilities?: EditorCapabilities;
   shortcuts?: ShortcutOverrides;
@@ -101,17 +106,8 @@ function Harness({
       onSave={onSave}
       capabilities={capabilities}
       labels={labels}
-      feedback={feedback}
-      comments={
-        host.comments
-          ? {
-              store: host.comments,
-              documentId: 'doc',
-              identity: host.identity,
-              presentation: 'cards',
-            }
-          : undefined
-      }
+      comments={{ documentId: 'doc', presentation: 'cards' }}
+      host={{ ...host, feedback }}
     />
   );
 }

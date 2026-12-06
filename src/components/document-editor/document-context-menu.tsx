@@ -12,6 +12,7 @@ import { type EditorState, NodeSelection, TextSelection } from 'prosemirror-stat
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { PROOFING_ISSUE_ATTR } from '../../engine/proofing.js';
+import type { EditorHost } from '../../host/index.js';
 import { isFocusLost } from '../../utils/composed-focus.js';
 import { showViewSelection } from '../../utils/dom-selection.js';
 import { isElement, nodeOf } from '../../utils/is-element.js';
@@ -39,9 +40,9 @@ interface DocumentContextMenuProps extends Omit<ContextEntriesOptions, 'startCom
 }
 
 /** What the host provides that the context menu offers: linked code and abbreviations. */
-export const contextFeatures = (props: { codeSource?: unknown; glossary?: unknown }) => ({
-  linkedCode: Boolean(props.codeSource),
-  glossary: Boolean(props.glossary),
+export const contextFeatures = (host: Partial<EditorHost> | undefined) => ({
+  linkedCode: Boolean(host?.codeSource),
+  glossary: Boolean(host?.glossary),
 });
 
 // Whether a document position is inside the selection, a selected cell included.

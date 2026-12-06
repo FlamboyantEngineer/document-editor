@@ -102,8 +102,8 @@ function PagedHarness({ template }: { template: TemplateFile }) {
       onStateChange={setState}
       template={template}
       layout="page"
-      fonts={TEST_FONTS}
       aria-label="Report"
+      host={{ fonts: TEST_FONTS }}
     />
   );
 }

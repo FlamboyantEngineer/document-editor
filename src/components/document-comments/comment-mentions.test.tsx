@@ -65,7 +65,7 @@ describe('Comment mentions', () => {
   it('DOCE-COMMENTS-4.10 DOCE-HOST-1.21 mentions a group in the host’s token format, shown as its chip', async () => {
     const user = userEvent.setup();
     const host = store();
-    render(<Harness host={host} options={{ mentions }} />);
+    render(<Harness host={{ ...host, mentions }} />);
     const margin = screen.getByRole('list', { name: 'Comments' });
     expect(await within(margin).findByText('Reviewers')).toBeInTheDocument();
     expect(within(margin).queryByText(/<group:/)).not.toBeInTheDocument();
@@ -85,7 +85,7 @@ describe('Comment mentions', () => {
     const user = userEvent.setup();
     const rejections = trackUnhandledRejections();
     const failing: MentionsAdapter = { ...mentions, find: () => Promise.reject(new Error('down')) };
-    render(<Harness host={store()} options={{ mentions: failing }} />);
+    render(<Harness host={{ ...store(), mentions: failing }} />);
     const margin = screen.getByRole('list', { name: 'Comments' });
     const card = (await within(margin).findByText(/Over to/)).closest('[role="group"]');
     if (!(card instanceof HTMLElement)) throw new Error('The thread should show.');
@@ -104,7 +104,7 @@ describe('Comment mentions', () => {
   });
 
   it('DOCE-COMMENTS-4.10 counts a thread mentioning a group that includes the reader as theirs', async () => {
-    render(<Harness host={store()} options={{ mentions }} panel={{ mentions }} />);
+    render(<Harness host={{ ...store(), mentions }} panel />);
     const panel = screen.getByRole('region', { name: 'All comments' });
     await within(panel).findByText('Reviewers');
     // The thread that mentions the reader's group, and her own suggestion.
@@ -129,7 +129,7 @@ describe('Comment mentions', () => {
             ]
           : null,
     };
-    render(<Harness host={host} options={{ mentions: pasting }} />);
+    render(<Harness host={{ ...host, mentions: pasting }} />);
     const margin = screen.getByRole('list', { name: 'Comments' });
     const card = (await within(margin).findByText(/Over to/)).closest('[role="group"]');
     if (!(card instanceof HTMLElement)) throw new Error('The thread should show.');

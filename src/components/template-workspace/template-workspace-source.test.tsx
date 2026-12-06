@@ -28,11 +28,11 @@ describe('Template workspace source changes', () => {
       const route =
         mode === 'controlled' ? { templateId: 'report' } : { defaultTemplateId: 'report' };
       const { rerender } = render(
-        <TemplateWorkspace store={first} renderLayout={editor} {...route} />,
+        <TemplateWorkspace renderLayout={editor} {...route} host={{ templates: first }} />,
       );
       const user = userEvent.setup();
       await rename(user, 'Revised report');
-      rerender(<TemplateWorkspace store={second} renderLayout={editor} {...route} />);
+      rerender(<TemplateWorkspace renderLayout={editor} {...route} host={{ templates: second }} />);
       const confirm = await screen.findByRole('alertdialog');
       await user.click(within(confirm).getByRole('button', { name: /^Save/ }));
       await waitFor(() =>
@@ -79,7 +79,7 @@ describe('Template workspace source changes', () => {
     'DOCE-TEMPLATE-EDITOR-3.9 closes %s for the previous template after a route change',
     async (label) => {
       const store = storeOf(report, letter);
-      const props = { store, canDelete: true, renderLayout: editor };
+      const props = { host: { templates: store }, canDelete: true, renderLayout: editor };
       const { rerender } = render(<TemplateWorkspace {...props} templateId="report" />);
       await nameField();
       const user = userEvent.setup();
@@ -103,7 +103,7 @@ describe('Template workspace source changes', () => {
             release = () => resolve({ ok: true, value: [] });
           });
     const props = {
-      store,
+      host: { templates: store },
       renderLayout: ({ history, preview }: TemplateWorkspaceParts) => (
         <>
           {history}

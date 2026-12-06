@@ -13,12 +13,7 @@ import {
   createDocumentEditing,
   templatePreviewLockOf,
 } from '../../engine/index.js';
-import type {
-  AssetAdapter,
-  FontsAdapter,
-  ScriptRunnerAdapter,
-  VariablesAdapter,
-} from '../../host/index.js';
+import type { EditorHost } from '../../host/index.js';
 import {
   createDocumentSchema,
   readDocumentFile,
@@ -69,14 +64,13 @@ export const TEMPLATE_PREVIEW_ZOOM_LEVELS: readonly number[] = [50, 75, 100, 125
 /** What the workspace's own preview draws with, besides the preview the workspace hands it. */
 export interface TemplatePreviewEditorProps {
   readonly preview: TemplatePreview;
-  /** The host's images, which the toolbar's image button places. */
-  readonly assets?: AssetAdapter | undefined;
-  /** The host's fonts the pages are laid out with (DOCE-HOST-1.14.1). */
-  readonly fonts?: FontsAdapter | undefined;
-  /** The host's variables, which the variable menu lists after the editor's own. */
-  readonly variables?: VariablesAdapter | undefined;
-  /** The host's script runner, which previews each template script beside it. */
-  readonly scriptRunner?: ScriptRunnerAdapter | undefined;
+  /**
+   * The host's adapters (DOCE-HOST-1.31): the images the toolbar's image button places
+   * (`assets`), the fonts the pages are laid out with (`fonts`, DOCE-HOST-1.14.1), the variables
+   * the variable menu lists after the editor's own (`variables`) and the runner that previews
+   * each template script beside it (`scripts`).
+   */
+  readonly host?: Partial<EditorHost> | undefined;
   readonly 'aria-label'?: string | undefined;
 }
 
@@ -119,14 +113,7 @@ function useLatestTemplate(template: TemplateFile, own: TemplateFile | undefined
  * The template's preview for the tab shown, edited in place. The workspace draws it again for
  * another template, tab or layout.
  */
-export function TemplatePreviewEditor({
-  preview,
-  assets,
-  fonts,
-  variables,
-  scriptRunner,
-  ...rest
-}: TemplatePreviewEditorProps) {
+export function TemplatePreviewEditor({ preview, host, ...rest }: TemplatePreviewEditorProps) {
   const { template, scope } = preview;
   const read = useLatestTemplate(template, preview.own);
   const [state, setState] = useState(() => previewState(template, scope, read));
@@ -154,10 +141,7 @@ export function TemplatePreviewEditor({
       editable={editable}
       onRegionChange={preview.onRegionChange}
       onTemplatePartChange={preview.onTemplatePartChange}
-      assets={assets}
-      fonts={fonts}
-      variables={variables}
-      scriptRunner={scriptRunner}
+      host={host}
       toolbar={editable ? TEMPLATE_PREVIEW_TOOLBAR : false}
       statusBar={TEMPLATE_PREVIEW_STATUS_BAR}
       scrollable

@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { FontsAdapter } from '../../host/adapters.js';
+import type { EditorHost, FontsAdapter } from '../../host/adapters.js';
 import type { FontFiles } from '../../host/font-files.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
@@ -288,12 +288,17 @@ function usePagesFonts(
  * web layout when the pages cannot be laid out without the fonts the host serves; the host's fonts,
  * reported as they load; and the pages' text layout.
  */
-export function useShownFonts<Props extends PagesFontsProps & { fontTimeout?: number | undefined }>(
+export function useShownFonts<
+  Props extends Omit<PagesFontsProps, 'fonts'> & {
+    readonly host?: Pick<Partial<EditorHost>, 'fonts'> | undefined;
+    readonly fontTimeout?: number | undefined;
+  },
+>(
   props: Props,
   measureIn: RefObject<HTMLElement | null>,
   loadFonts: LoadPagesFonts = loadPagesFonts,
 ) {
-  const reported = useReportedFonts(props.fonts, props.fontTimeout);
+  const reported = useReportedFonts(props.host?.fonts, props.fontTimeout);
   const { text, template } = usePagesFonts(
     { ...props, fonts: reported.fonts },
     measureIn,

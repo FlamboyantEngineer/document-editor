@@ -50,10 +50,10 @@ describe('TemplateWorkspace', () => {
       const onTemplateIdChange = vi.fn();
       render(
         <TemplateWorkspace
-          store={storeOf(REPORT, LETTER)}
           defaultTemplateId="report"
           onTemplateIdChange={onTemplateIdChange}
           defaultPanelExpanded
+          host={{ templates: storeOf(REPORT, LETTER) }}
         />,
       );
       expect(await nameField()).toHaveValue('Report');
@@ -78,7 +78,13 @@ describe('TemplateWorkspace', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT);
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await rename(user, 'Annual report');
       const save = saveButton();
       // The label lasts two seconds. Observe the button before pressing it so the preview's
@@ -136,7 +142,6 @@ describe('TemplateWorkspace', () => {
       const store = storeOf(REPORT);
       render(
         <TemplateWorkspace
-          store={store}
           saveAsFields={(copy, onChange) => (
             <button
               type="button"
@@ -145,6 +150,7 @@ describe('TemplateWorkspace', () => {
               In Letters
             </button>
           )}
+          host={{ templates: store }}
         />,
       );
       await user.click(screen.getByRole('button', { name: 'New template' }));
@@ -207,11 +213,15 @@ describe('TemplateWorkspace', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT, LETTER);
-      const { rerender } = render(<TemplateWorkspace store={store} defaultTemplateId="report" />);
+      const { rerender } = render(
+        <TemplateWorkspace defaultTemplateId="report" host={{ templates: store }} />,
+      );
       await waitFor(() => expect(root()).not.toHaveAttribute('data-loading'), LOADED);
       // Delete is the host's to offer.
       expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-      rerender(<TemplateWorkspace store={store} defaultTemplateId="report" canDelete />);
+      rerender(
+        <TemplateWorkspace defaultTemplateId="report" canDelete host={{ templates: store }} />,
+      );
       await user.click(screen.getByRole('button', { name: 'Delete' }));
       const confirm = await screen.findByRole('alertdialog', {}, LOADED);
       await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
@@ -228,10 +238,10 @@ describe('TemplateWorkspace', () => {
       const store = storeOf(REPORT, { ...REPORT, name: 'Second' });
       render(
         <TemplateWorkspace
-          store={store}
           defaultTemplateId="report"
           defaultPanelExpanded
           personOf={(author) => ({ name: `Person ${author}` })}
+          host={{ templates: store }}
         />,
       );
       await nameField();
@@ -269,7 +279,6 @@ describe('TemplateWorkspace', () => {
       const previews: TemplatePreview[] = [];
       render(
         <TemplateWorkspace
-          store={storeOf(REPORT, ARTICLE)}
           defaultTemplateId="article"
           defaultPanelExpanded
           layoutOf={(template) => (template.extensions?.layout === 'web' ? 'web' : 'page')}
@@ -277,6 +286,7 @@ describe('TemplateWorkspace', () => {
             previews.push(preview);
             return <p>Preview of {preview.template.name}</p>;
           }}
+          host={{ templates: storeOf(REPORT, ARTICLE) }}
         />,
       );
       expect(await screen.findByText('Preview of Article', {}, LOADED)).toBeInTheDocument();
@@ -317,7 +327,6 @@ describe('TemplateWorkspace', () => {
       const previews: TemplatePreview[] = [];
       render(
         <TemplateWorkspace
-          store={store}
           defaultTemplateId="article"
           defaultPanelExpanded
           layoutOf={(template) => (template.extensions?.layout === 'web' ? 'web' : 'page')}
@@ -327,6 +336,7 @@ describe('TemplateWorkspace', () => {
             previews.push(preview);
             return null;
           }}
+          host={{ templates: store }}
         />,
       );
       const settings = await screen.findByRole('region', { name: 'Document settings' }, LOADED);
@@ -370,7 +380,13 @@ describe('TemplateWorkspace', () => {
         name: 'Sections',
         sections: [{ name: 'cover' }, { name: 'body' }],
       });
-      render(<TemplateWorkspace store={store} defaultTemplateId="sections" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="sections"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       const topOf = async (tab: string, value: string) => {
         await user.click(await screen.findByRole('tab', { name: tab }, LOADED));
         const settings = await screen.findByRole('region', { name: 'Section settings' }, LOADED);
@@ -401,9 +417,9 @@ describe('TemplateWorkspace', () => {
       const user = userEvent.setup();
       render(
         <TemplateWorkspace
-          store={storeOf(SECTIONS)}
           defaultTemplateId="sections"
           defaultPanelExpanded
+          host={{ templates: storeOf(SECTIONS) }}
         />,
       );
       for (const [tab, value] of [
@@ -436,7 +452,11 @@ describe('TemplateWorkspace', () => {
         parent: 'house',
       });
       const view = render(
-        <TemplateWorkspace store={store} defaultTemplateId="child" defaultPanelExpanded />,
+        <TemplateWorkspace
+          defaultTemplateId="child"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
       );
       await screen.findByRole('region', { name: 'Document settings' }, LOADED);
       await openSections(user, 'Custom styles');
@@ -457,7 +477,13 @@ describe('TemplateWorkspace', () => {
       }, LOADED);
       await expect(store.load('house')).resolves.toMatchObject({ value: { template: house } });
       view.unmount();
-      render(<TemplateWorkspace store={store} defaultTemplateId="child" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="child"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await screen.findByRole('region', { name: 'Document settings' }, LOADED);
       await openSections(user, 'Custom styles');
       const own = screen.getByRole('button', { name: /^lead\b/ });
@@ -475,9 +501,9 @@ describe('TemplateWorkspace', () => {
       const user = userEvent.setup();
       render(
         <TemplateWorkspace
-          store={storeOf(REPORT, LETTER)}
           defaultTemplateId="report"
           defaultPanelExpanded
+          host={{ templates: storeOf(REPORT, LETTER) }}
         />,
       );
       await rename(user, 'Unsaved');

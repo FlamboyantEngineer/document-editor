@@ -14,10 +14,10 @@ const { identity } = host();
 
 describe('suggestionAuthor', () => {
   it('DOCE-SUGGESTIONS-1.10 is the editor’s author, else the reader the comments know', () => {
-    expect(suggestionAuthor({ author: 'grace', comments: { identity } })).toBe('grace');
-    expect(suggestionAuthor({ comments: { identity } })).toBe('ada');
+    expect(suggestionAuthor({ author: 'grace', host: { identity } })).toBe('grace');
+    expect(suggestionAuthor({ host: { identity } })).toBe('ada');
     expect(suggestionAuthor({})).toBeNull();
-    expect(editorSuggestionPolicy({ comments: { identity } }).me).toBe('ada');
+    expect(editorSuggestionPolicy({ host: { identity } }).me).toBe('ada');
   });
 
   it('DOCE-SUGGESTIONS-1.10 attributes a suggestion to the comments’ reader when the editor names no author', () => {

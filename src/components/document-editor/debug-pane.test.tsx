@@ -52,11 +52,11 @@ function Harness({
       onStateChange={setState}
       template={TEMPLATE}
       layout={layout}
-      fonts={TEST_FONTS}
       aria-label="Report"
       debug={debug}
       onDebugChange={onDebugChange}
       panels={{ end: <aside aria-label="Details">Details</aside> }}
+      host={{ fonts: TEST_FONTS }}
     />
   );
 }

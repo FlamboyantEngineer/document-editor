@@ -34,7 +34,8 @@ const find = vi.fn((query: string) =>
   }),
 );
 const onMention = vi.fn();
-const MENTIONS = { find, onMention };
+const MENTIONS = { onMention };
+const HOST = { mentions: { find } };
 
 const initial = () =>
   EditorState.create({
@@ -70,6 +71,7 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
         layout="web"
         aria-label="Report"
         mentions={MENTIONS}
+        host={HOST}
         {...current}
       />
     );
@@ -125,7 +127,7 @@ describe('the mention menu', () => {
     const { type, update } = await setup();
     type('@a');
     await findPerson(/Ada Lovelace/);
-    update({ mentions: { find: async () => ({ ok: true, value: [] }) } });
+    update({ host: { mentions: { find: async () => ({ ok: true, value: [] }) } } });
     expect(screen.queryByRole('option', { name: /Ada Lovelace/ })).not.toBeInTheDocument();
     expect(await screen.findByText('No people found')).toBeInTheDocument();
   });

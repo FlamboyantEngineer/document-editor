@@ -11,6 +11,7 @@ export {
 } from './template-preview-editor.js';
 export type {
   TemplatePreview,
+  TemplateWorkspaceHost,
   TemplateWorkspaceParts,
   TemplateWorkspaceProps,
 } from './template-workspace.js';

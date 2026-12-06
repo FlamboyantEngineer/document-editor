@@ -31,7 +31,7 @@ export function FloatingChrome({ props, view, startCommentRef }: FloatingChromeP
           options={selectionToolbar === true ? NO_SELECTION_OPTIONS : selectionToolbar}
         />
       ) : null}
-      {editable && linkCard ? <DocumentLinkCard view={view} links={props.links} /> : null}
+      {editable && linkCard ? <DocumentLinkCard view={view} links={props.host?.links} /> : null}
     </>
   );
 }

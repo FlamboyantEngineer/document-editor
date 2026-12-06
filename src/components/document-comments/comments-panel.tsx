@@ -37,7 +37,8 @@ import {
   DocumentDraftItem,
   useDocumentDraft,
 } from './document-comment-draft.js';
-import type { DocumentCommentsOptions } from './document-comments.js';
+import type { CommentsHost, DocumentCommentsOptions } from './document-comments.js';
+import type { EditorComments } from './editor-comments.js';
 import { useStableCallbacks } from './margin-card.js';
 import { PanelCard, type ShowOptions, UnanchoredCard } from './panel-card.js';
 import { InDocumentRows, isBesideText, type RowItem } from './panel-rows.js';
@@ -50,8 +51,8 @@ import {
 
 export type { CommentsFilter } from './comment-filters.js';
 
-/** What the comments panel lists and how. */
-export interface DocumentCommentsPanelProps extends DocumentCommentsOptions {
+/** How the comments panel lists the threads, besides the comments' options. */
+interface PanelOptions {
   /** The editor whose document anchors the threads; the editor holding the panel by default. */
   readonly context?: EditorContext | null | undefined;
   /** Which threads it lists, controlled. */
@@ -69,6 +70,15 @@ export interface DocumentCommentsPanelProps extends DocumentCommentsOptions {
   readonly canDecide?: boolean | undefined;
   readonly className?: string | undefined;
 }
+
+/** What the comments panel lists and how, with the host's adapters (DOCE-HOST-1.31). */
+export interface DocumentCommentsPanelProps
+  extends Omit<DocumentCommentsOptions, 'filter'>, PanelOptions {
+  readonly host: CommentsHost;
+}
+
+// The panel's props with the host's adapters its parts read.
+interface PanelProps extends Omit<EditorComments, 'filter'>, PanelOptions {}
 
 // Where an item's text starts in the document as the view now has it, which a card drawn for an
 // earlier state does not know.
@@ -96,9 +106,12 @@ function showIn(view: EditorView, target: AnchorTarget, { focus = true }: ShowOp
  * It reads the editor it is inside, or the `context` given, as parts of it, so it draws again only
  * when what it lists changes, or a prop does (DOCE-COMMENTS-3.7).
  */
-export const DocumentCommentsPanel = memo(function DocumentCommentsPanel(
-  props: DocumentCommentsPanelProps,
-) {
+export const DocumentCommentsPanel = memo(function DocumentCommentsPanel({
+  host,
+  ...options
+}: DocumentCommentsPanelProps) {
+  const { comments: store, identity, mentions } = host;
+  const props: PanelProps = { ...options, store, identity, mentions };
   const failed = props.labels?.failed ?? DEFAULT_COMMENTS_LABELS.failed;
   const list = <CommentsPanelList {...props} />;
   return (
@@ -110,10 +123,31 @@ export const DocumentCommentsPanel = memo(function DocumentCommentsPanel(
       )}
     </WithCommentThreads>
   );
-});
+}, samePanelProps);
+
+// Whether the panel's props are those it drew with: each the same, the host's adapters compared one
+// by one, as a host may write its host object anew on each render.
+function samePanelProps(was: DocumentCommentsPanelProps, is: DocumentCommentsPanelProps): boolean {
+  const before = new Map<string, unknown>(Object.entries(was));
+  const now = Object.entries(is);
+  return (
+    now.length === before.size &&
+    now.every(([name, value]) =>
+      name === 'host' ? sameAdapters(was.host, is.host) : Object.is(before.get(name), value),
+    )
+  );
+}
+
+function sameAdapters(was: CommentsHost, is: CommentsHost): boolean {
+  const before = new Map<string, unknown>(Object.entries(was));
+  const now = Object.entries(is);
+  return (
+    now.length === before.size && now.every(([name, value]) => Object.is(before.get(name), value))
+  );
+}
 
 // The filter, controlled or the panel's own.
-function usePanelFilter(props: DocumentCommentsPanelProps) {
+function usePanelFilter(props: PanelProps) {
   const [own, setOwn] = useState<CommentsFilter>(props.defaultFilter ?? 'open');
   const choose = (next: Key | null) => {
     if (next !== 'open' && next !== 'all' && next !== 'mine') return;
@@ -153,10 +187,7 @@ const modeOf = ({ editable, suggesting }: EditorContext) => ({ editable, suggest
 const isSameMode = (a: ReturnType<typeof modeOf>, b: ReturnType<typeof modeOf>) =>
   a.editable === b.editable && a.suggesting === b.suggesting;
 
-function usePanelPolicy(
-  props: DocumentCommentsPanelProps,
-  { threads }: CommentThreads,
-): SuggestionPolicy {
+function usePanelPolicy(props: PanelProps, { threads }: CommentThreads): SuggestionPolicy {
   const me = props.identity.currentPerson().id;
   const mode = useEditorPart(modeOf, isSameMode);
   const editable = mode?.editable ?? false;
@@ -199,7 +230,7 @@ function usePanelActive(caret: Key | null, opened: OpenedComment | null) {
  * its text, which the document scrolls into view.
  */
 function useInDocumentRows(
-  props: DocumentCommentsPanelProps,
+  props: PanelProps,
   items: readonly CommentItem[],
   view: EditorView | null,
 ) {
@@ -246,7 +277,7 @@ function useShownLists(
   return useEditorPart(select, isSamePanelLists) ?? NO_LISTS;
 }
 
-function CommentsPanelList(props: DocumentCommentsPanelProps) {
+function CommentsPanelList(props: PanelProps) {
   const view = useEditorPart(viewOf) ?? null;
   // The writers of suggestions are named on their cards, as in the margin.
   const authors = useSuggestionAuthors();

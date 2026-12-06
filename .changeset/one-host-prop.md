@@ -1,0 +1,5 @@
+---
+'@flamboyantengineer/document-editor': minor
+---
+
+Components take the host's adapters in one `host` prop, by the names `EditorHost` gives them (DOCE-HOST-1.31). `DocumentEditor` drops `telemetry`, `fonts`, `assets`, `diagrams`, `codeSource`, `referenceSource`, `glossary`, `scriptRunner`, `variables`, `feedback`, `links` and `exports` for `host?: Partial<EditorHost>` (with `references` and `scripts` for the renamed two), and `DocumentViewer` takes `host.links` instead of `links`; the editor's comments read `host.comments` and `host.identity` instead of `comments.store` and `comments.identity`, and its mention menu reads `host.mentions`, `mentions` keeping only `onMention`. `EditorHost` gains `selectionActions` and `mentions`, and the handle's `runSelectionAction` asks `host.selectionActions`. `DocumentCommentsPanel` takes a `CommentsHost`; `DocumentContributors`, `DocumentSidePanel` and `DocumentHistory` take `host` instead of `identity`. `TemplateWorkspace` takes a `TemplateWorkspaceHost` (`host.templates` instead of `store`, and the host's `assets`, `fonts`, `variables` and `scripts` instead of their props) and names its font list `fontFamilies`.

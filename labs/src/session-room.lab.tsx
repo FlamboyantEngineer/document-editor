@@ -227,13 +227,13 @@ function ReaderEditor({ person, props, moderates, follows }: ReaderEditorProps) 
       canComment={props.capabilities.comment}
       documentId={DOCUMENT_ID}
     >
-      {(comments) => (
+      {(comments, commentsHost) => (
         <DocumentEditor
-          fonts={LAB_FONTS}
           {...props}
           comments={comments}
           statusBar
           aria-label={`${person.name}'s document`}
+          host={{ ...commentsHost, fonts: LAB_FONTS }}
         />
       )}
     </RoomComments>

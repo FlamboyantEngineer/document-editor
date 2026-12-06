@@ -271,9 +271,9 @@ function FreshPane() {
           )
         }
         template={template}
-        fonts={FONTS}
         aria-label="Fresh document"
         handleRef={keepFreshHandle}
+        host={{ fonts: FONTS }}
       />
     </section>
   );
@@ -332,8 +332,8 @@ function WriterPane({ person }: { person: Writer }) {
               onZoomChange={setZoom}
               layout={web ? 'web' : 'page'}
               suggesting={suggesting}
-              fonts={FONTS}
               handleRef={handle}
+              host={{ fonts: FONTS }}
             />
           </>
         )}

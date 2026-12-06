@@ -44,7 +44,6 @@ function HostWithFields() {
   const [isFields, setFields] = useState(false);
   return (
     <TemplateWorkspace
-      store={storeOf(LETTER)}
       defaultTemplateId="letter"
       renderPreview={() => <p>Pages</p>}
       renderLayout={(parts) => (
@@ -71,6 +70,7 @@ function HostWithFields() {
           )}
         </>
       )}
+      host={{ templates: storeOf(LETTER) }}
     />
   );
 }
@@ -83,10 +83,10 @@ describe('TemplateWorkspace layout', () => {
       const onTemplateIdChange = vi.fn();
       render(
         <TemplateWorkspace
-          store={storeOf(REPORT)}
           defaultTemplateId="report"
           defaultPanelExpanded
           onTemplateIdChange={onTemplateIdChange}
+          host={{ templates: storeOf(REPORT) }}
         />,
       );
       await nameField();
@@ -167,7 +167,7 @@ describe('TemplateWorkspace layout', () => {
       const storage = createMemoryStorage();
       const workspace = (
         <UiProvider storage={storage}>
-          <TemplateWorkspace store={storeOf(REPORT)} defaultTemplateId="report" />
+          <TemplateWorkspace defaultTemplateId="report" host={{ templates: storeOf(REPORT) }} />
         </UiProvider>
       );
       const { unmount } = render(workspace);
@@ -209,7 +209,6 @@ describe('TemplateWorkspace layout', () => {
         }, []);
         return (
           <TemplateWorkspace
-            store={store}
             templateId={at.id}
             revision={at.revision}
             defaultPanelExpanded
@@ -218,6 +217,7 @@ describe('TemplateWorkspace layout', () => {
               setAt((now) => ({ ...now, id }));
             }}
             onRevisionChange={(revision) => setAt((now) => ({ ...now, revision }))}
+            host={{ templates: store }}
           />
         );
       }
@@ -264,10 +264,10 @@ describe('TemplateWorkspace layout', () => {
       const user = userEvent.setup();
       render(
         <TemplateWorkspace
-          store={storeOf(LETTER)}
           defaultTemplateId="letter"
           defaultPanelExpanded
           renderPreview={() => <p>Pages</p>}
+          host={{ templates: storeOf(LETTER) }}
         />,
       );
       expect(await screen.findByText('Pages', {}, LOADED)).toBeInTheDocument();
@@ -287,12 +287,12 @@ describe('TemplateWorkspace layout', () => {
       const onTemplateIdChange = vi.fn();
       render(
         <TemplateWorkspace
-          store={storeOf(REPORT, LETTER, MEMO)}
           onTemplateIdChange={onTemplateIdChange}
           catalog={{
             pathOf: (template) => (template.id === 'letter' ? ['Outgoing', 'Mail'] : []),
             pinned: ['memo'],
           }}
+          host={{ templates: storeOf(REPORT, LETTER, MEMO) }}
         />,
       );
       await user.click(screen.getByRole('button', { name: 'Open' }));
@@ -320,7 +320,6 @@ describe('TemplateWorkspace layout', () => {
     async () => {
       render(
         <TemplateWorkspace
-          store={storeOf(LETTER)}
           defaultTemplateId="letter"
           renderPreview={() => <p>Pages</p>}
           renderLayout={(parts) => (
@@ -338,6 +337,7 @@ describe('TemplateWorkspace layout', () => {
               )}
             </>
           )}
+          host={{ templates: storeOf(LETTER) }}
         />,
       );
       // The tabs' panel takes the parts once the template, and with it the tabs, shows.

@@ -62,7 +62,7 @@ function exportRequest(
   signal: AbortSignal,
   drawing: RefObject<SnapshotDrawing | null>,
 ): ExportRequest {
-  const references = props.referenceSource;
+  const references = props.host?.references;
   return {
     content: writeDocumentFile(props.state.doc, { template: props.templatePin ?? null }),
     snapshot: (options) =>
@@ -137,7 +137,7 @@ export function useDocumentExports(
       for (const controller of controllers) controller.abort();
     };
   }, []);
-  const exports = props.exports;
+  const exports = props.host?.exports;
   return useMemo(() => {
     const done = (key: RunKey, controller: AbortController) => {
       if (started.current.get(key) !== controller) return;
@@ -149,7 +149,7 @@ export function useDocumentExports(
       if (started.current.has(key)) return;
       const controller = new AbortController();
       const request = exportRequest(sources.current, controller.signal, drawing);
-      const feedback = sources.current.props.feedback;
+      const feedback = sources.current.props.host?.feedback;
       started.current.set(key, controller);
       setRunning((current) => new Set([...current, key]));
       const finish = () => done(key, controller);

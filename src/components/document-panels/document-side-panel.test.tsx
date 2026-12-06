@@ -84,6 +84,7 @@ function Harness({
   const [memory] = useState(host);
   return (
     <DocumentEditor
+      host={memory}
       state={state}
       onStateChange={setState}
       template={TEMPLATE}
@@ -93,9 +94,7 @@ function Harness({
       comments={
         comments && memory.comments
           ? {
-              store: memory.comments,
               documentId: 'doc',
-              identity: memory.identity,
               placement,
               ...options,
             }

@@ -341,11 +341,11 @@ function OpenDocument(props: Omit<ControlsProps, 'session'>) {
       >
         {(props) => (
           <DocumentEditor
-            fonts={LAB_FONTS}
             {...props}
             loadProgress={progress}
             statusBar
             aria-label="Sample document"
+            host={{ fonts: LAB_FONTS }}
           />
         )}
       </DocumentSessionBoundary>

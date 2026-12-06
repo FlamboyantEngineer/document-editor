@@ -74,7 +74,6 @@ function Lab() {
           .join(', ')}`}
       </output>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
@@ -88,6 +87,7 @@ function Lab() {
         }
         layout={params.get('layout') === 'web' ? 'web' : 'page'}
         aria-label="Compared document"
+        host={{ fonts: LAB_FONTS }}
       />
     </div>
   );

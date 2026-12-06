@@ -18,7 +18,11 @@ describe('TemplateWorkspace drafts', () => {
         { formatVersion: 1, id: 'report', name: 'Report' },
         { formatVersion: 1, id: 'letter', name: 'Letter' },
       );
-      const props = { store, defaultPanelExpanded: true, renderPreview: () => null };
+      const props = {
+        host: { templates: store },
+        defaultPanelExpanded: true,
+        renderPreview: () => null,
+      };
       const { rerender } = render(<TemplateWorkspace {...props} templateId="report" />);
       const user = userEvent.setup();
       await nameField();
@@ -39,7 +43,7 @@ describe('TemplateWorkspace drafts', () => {
         { formatVersion: 1, id: 'letter', name: 'Letter' },
       );
       const props = {
-        store,
+        host: { templates: store },
         renderLayout: ({ tabs, panel, properties }: TemplateWorkspaceParts) => (
           <>
             {tabs}
@@ -74,7 +78,11 @@ describe('TemplateWorkspace drafts', () => {
         { formatVersion: 1, id: 'report', name: 'Report' },
         { formatVersion: 1, id: 'letter', name: 'Letter' },
       );
-      const props = { store, defaultPanelExpanded: true, renderPreview: () => null };
+      const props = {
+        host: { templates: store },
+        defaultPanelExpanded: true,
+        renderPreview: () => null,
+      };
       const { rerender } = render(<TemplateWorkspace {...props} templateId="report" />);
       const user = userEvent.setup();
       await nameField();
@@ -102,7 +110,13 @@ describe('TemplateWorkspace drafts', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf({ formatVersion: 1, id: 'report', name: 'Report' });
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+        />,
+      );
       await nameField();
       const settings = screen.getByRole('region', { name: 'Document settings' });
       await openSections(user, 'Page');
@@ -128,7 +142,7 @@ describe('TemplateWorkspace drafts', () => {
     async () => {
       const user = userEvent.setup();
       const store = storeOf({ formatVersion: 1, id: 'report', name: 'Report' });
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" />);
+      render(<TemplateWorkspace defaultTemplateId="report" host={{ templates: store }} />);
       await waitFor(() => expect(saveButton()).toBeDisabled(), LOADED);
       expect(screen.queryByText(/marked as not valid/)).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Expand Template panel' }));
@@ -165,7 +179,7 @@ describe('TemplateWorkspace drafts', () => {
         name: 'Report',
         styles: { paragraph: { lineHeight: 40 } },
       });
-      render(<TemplateWorkspace store={store} defaultTemplateId="report" />);
+      render(<TemplateWorkspace defaultTemplateId="report" host={{ templates: store }} />);
       await user.click(await screen.findByRole('button', { name: 'Show the settings' }, LOADED));
       const settings = await screen.findByRole('region', { name: 'Document settings' });
       expect(

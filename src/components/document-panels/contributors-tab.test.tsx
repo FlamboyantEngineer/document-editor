@@ -63,11 +63,8 @@ function Host() {
       layout="web"
       aria-label="Report"
       authorship={pane === 'contributors' && expanded}
-      comments={
-        memory.comments
-          ? { store: memory.comments, documentId: 'doc', identity: memory.identity }
-          : undefined
-      }
+      host={memory}
+      comments={{ documentId: 'doc' }}
       panels={{
         end: (
           <DocumentSidePanel

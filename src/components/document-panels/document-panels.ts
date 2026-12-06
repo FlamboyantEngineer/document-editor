@@ -11,7 +11,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import type { DocumentCommentsOptions } from '../document-comments/document-comments.js';
+import type { EditorComments } from '../document-comments/document-comments.js';
 
 /** How a pane is revealed. */
 export interface RevealPaneOptions {
@@ -45,7 +45,7 @@ export interface EditorPanes {
    */
   focusSearch(box: SearchPaneBox): boolean;
   /** The editor's comments, for the built-in comments pane. */
-  readonly comments: DocumentCommentsOptions | undefined;
+  readonly comments: EditorComments | undefined;
 }
 
 export const EditorPanesContext = createContext<EditorPanes | null>(null);
@@ -103,10 +103,7 @@ function createPanes() {
 
 // Whether two comments options say the same, member by member, as a host writing them inline
 // gives a new object with the same members on each render.
-function sameComments(
-  a: DocumentCommentsOptions | undefined,
-  b: DocumentCommentsOptions | undefined,
-): boolean {
+function sameComments(a: EditorComments | undefined, b: EditorComments | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   const given = Object.entries(a);
@@ -120,7 +117,7 @@ function sameComments(
  * One editor's side panels, the same object while its comments say the same, member by member,
  * so the panels' context changes only when the comments do.
  */
-export function useEditorPanes(comments: DocumentCommentsOptions | undefined): EditorPanes {
+export function useEditorPanes(comments: EditorComments | undefined): EditorPanes {
   const [panes] = useState(createPanes);
   const [kept, keep] = useState(comments);
   const same = sameComments(kept, comments);

@@ -7,13 +7,13 @@ import type { CardContext } from './comment-cards.js';
 import type { ThreadFilter } from './comment-filters.js';
 import { type OpenedComment, useCommentFocus } from './comment-focus.js';
 import { useCommentMentions } from './comment-mentions.js';
-import type { DocumentCommentsOptions } from './document-comments.js';
+import type { EditorComments } from './editor-comments.js';
 
 /** What decides which threads show, whichever of them a filter then keeps. */
 export type ListedThreads = Omit<ThreadFilter, 'filter'>;
 
 type CardOptions = Pick<
-  DocumentCommentsOptions,
+  EditorComments,
   | 'identity'
   | 'documentId'
   | 'mentions'
