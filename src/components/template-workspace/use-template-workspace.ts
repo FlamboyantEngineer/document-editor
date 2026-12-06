@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TemplateStoreAdapter, TemplateSummary } from '../../host/adapters.js';
+import { UNAVAILABLE } from '../../host/host-result.js';
 import {
   hasTemplateParentCycle,
   mergeTemplateFiles,
@@ -73,10 +74,9 @@ function useInherited(store: TemplateStoreAdapter, shown: TemplateFile | null, i
 
 // The saved version of a template at a revision, as the store lists it.
 async function versionAt(store: TemplateStoreAdapter, id: string, revision: string) {
-  const listed = store.versions?.(id);
-  return listed
-    ? (await valueOf(listed)).find((version) => version.revision === revision)
-    : undefined;
+  if (!store.versions) return undefined;
+  const listed = await valueOf(async () => (await store.versions?.(id)) ?? UNAVAILABLE);
+  return listed.find((version) => version.revision === revision);
 }
 
 type RequestCore = Omit<WorkspaceCore, 'request'> & { setLoading: (loading: boolean) => void };
@@ -113,7 +113,11 @@ async function loadRequestedTemplate(
 ) {
   core.setLoading(true);
   try {
-    const { template, revision: latestRevision, sequence } = await valueOf(core.store.load(id));
+    const {
+      template,
+      revision: latestRevision,
+      sequence,
+    } = await valueOf(() => core.store.load(id));
     if (!isCurrent()) return;
     core.setLoading(false);
     core.opened.replace({

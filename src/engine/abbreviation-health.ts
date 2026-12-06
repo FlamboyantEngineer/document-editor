@@ -6,6 +6,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import type { GlossaryAdapter } from '../host/index.js';
 import type { GlossaryEntry } from '../model/index.js';
 import { abbreviationAt } from './abbreviations.js';
@@ -169,11 +170,11 @@ export function createAbbreviationHealth({
         const forget = () => {
           asked = new Set([...asked].filter((id) => !missing.includes(id)));
         };
-        glossary.resolve(missing).then((result) => {
+        void hostResult(() => glossary.resolve(missing)).then((result) => {
           if (!result.ok) forget();
           if (view.isDestroyed || !result.ok) return;
           recordGlossaryEntries(missing, result.value)(view.state, view.dispatch);
-        }, forget);
+        });
       };
       const schedule = () => {
         owner?.clearTimeout(timer);

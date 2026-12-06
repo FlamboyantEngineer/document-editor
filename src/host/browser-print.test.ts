@@ -11,7 +11,10 @@ function request(signal = new AbortController().signal): ExportRequest {
   return {
     content: CONTENT,
     snapshot: (options) =>
-      Promise.resolve(`<title>${options?.title ?? ''}</title>${String(options?.stylesheets)}`),
+      Promise.resolve({
+        ok: true,
+        value: `<title>${options?.title ?? ''}</title>${String(options?.stylesheets)}`,
+      }),
     signal,
   };
 }

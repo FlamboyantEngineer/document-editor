@@ -6,6 +6,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
 import {
   createWordListProofer,
+  type HostResult,
   type ProoferAdapter,
   type ProofingIssue,
   type ProofingText,
@@ -55,7 +56,7 @@ function recordingProofer(find: (text: string) => ProofingIssue[]) {
   const proofer: ProoferAdapter = {
     check: (texts) => {
       checks.push(texts);
-      return Promise.resolve(texts.map(({ text: value }) => find(value)));
+      return Promise.resolve({ ok: true, value: texts.map(({ text: value }) => find(value)) });
     },
   };
   return { proofer, checks };
@@ -213,7 +214,8 @@ describe('proofing options', () => {
       check: (texts, { signal }) => {
         signals.push(signal);
         return new Promise((resolve) => {
-          setTimeout(() => resolve(texts.map(() => wordsIn({ teh: {} })('teh'))), 300);
+          const value = texts.map(() => wordsIn({ teh: {} })('teh'));
+          setTimeout(() => resolve({ ok: true, value }), 300);
         });
       },
     };
@@ -324,7 +326,8 @@ describe('proofing options', () => {
     await vi.waitFor(() => expect(proofingKey.getState(view.state)?.status).toBe('unavailable'));
     // A proofer saying why it did not answer, such as a timeout, is heard.
     const late: ProoferAdapter = {
-      check: () => Promise.reject(Object.assign(new Error('Too slow.'), { reason: 'timeout' })),
+      check: () =>
+        Promise.resolve({ ok: false, error: { kind: 'unavailable', message: 'timeout' } }),
     };
     const timed = viewOf(docOf(paragraph(text('A teh report.'))), { proofer: late });
     await vi.waitFor(() => expect(proofingKey.getState(timed.state)?.reason).toBe('timeout'));
@@ -393,9 +396,12 @@ describe('proofing options', () => {
     const proofer: ProoferAdapter = {
       check: (texts) => {
         requests.push(...texts);
-        return Promise.resolve(
-          texts.map(({ language }) => (language === 'en' ? wordsIn({ teh: {} })('teh.') : [])),
-        );
+        return Promise.resolve({
+          ok: true,
+          value: texts.map(({ language }) =>
+            language === 'en' ? wordsIn({ teh: {} })('teh.') : [],
+          ),
+        });
       },
     };
     const doc = state.tr
@@ -413,7 +419,7 @@ describe('proofing options', () => {
   });
 
   it('DOCE-PROOFING-1.2 drops the late answer of a check the document outran', async () => {
-    const answers: ((issues: ProofingIssue[][]) => void)[] = [];
+    const answers: ((issues: HostResult<ProofingIssue[][]>) => void)[] = [];
     const proofer: ProoferAdapter = {
       check: (texts) =>
         new Promise((resolve) => {
@@ -424,7 +430,7 @@ describe('proofing options', () => {
     const view = viewOf(docOf(paragraph(text('teh'))), { proofer });
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     view.dispatch(view.state.tr.insertText('x', 1));
-    answers[0]?.([[{ from: 0, to: 3, kind: 'spelling', suggestions: [] }]]);
+    answers[0]?.({ ok: true, value: [[{ from: 0, to: 3, kind: 'spelling', suggestions: [] }]] });
     await new Promise((resolve) => {
       setTimeout(resolve, 10);
     });

@@ -7,6 +7,7 @@
 import { DOMSerializer, Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import type { ScriptRunnerAdapter } from '../host/index.js';
 import { readStoredContent, templatePartSections, writeDocumentFile } from '../model/index.js';
 
@@ -83,8 +84,8 @@ function runMissing(view: EditorView, runner: ScriptRunnerAdapter, asked: Set<st
     asked.add(source);
     const blockId = String(node.attrs.dataId ?? 'preview');
     const request = { purpose: 'preview' as const, blockId, source };
-    void runner
-      .run({ ...request, document: writeDocumentFile(view.state.doc) })
+    const document = writeDocumentFile(view.state.doc);
+    void hostResult(() => runner.run({ ...request, document }))
       .then((result) => {
         let content: Fragment | null = null;
         if (result.ok && result.value.content.length > 0) {
@@ -92,6 +93,7 @@ function runMissing(view: EditorView, runner: ScriptRunnerAdapter, asked: Set<st
         }
         kept.set(source, content);
       })
+      // Content the schema cannot read shows no preview.
       .catch(() => kept.set(source, null))
       .finally(() => {
         asked.delete(source);

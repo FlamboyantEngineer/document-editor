@@ -84,20 +84,23 @@ export function createWordListProofer(options: WordListProoferOptions): ProoferA
   const kind = options.kind ?? 'spelling';
   return {
     check: (texts) =>
-      Promise.resolve(
-        texts.map(({ text, language }) => {
+      Promise.resolve({
+        ok: true,
+        value: texts.map(({ text, language }) => {
           const corrections = (language && options.byLanguage?.[language]) || options.corrections;
           return [
             ...spelling(text, corrections, { added, kind }),
             ...grammar(text, options.grammar ?? {}, disabled),
           ].sort((left, right) => left.from - right.from);
         }),
-      ),
+      }),
     addWord: (word) => {
       added.add(word.toLowerCase());
+      return Promise.resolve({ ok: true, value: undefined });
     },
     ignoreRule: (rule) => {
       disabled.add(rule);
+      return Promise.resolve({ ok: true, value: undefined });
     },
     languages: options.languages,
   };

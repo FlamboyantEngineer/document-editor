@@ -153,14 +153,15 @@ function initialState(): EditorState {
 // The people, a group and an assistant comments may mention, in the default token format.
 const MENTIONS: MentionsAdapter = {
   find: (query) =>
-    Promise.resolve(
-      [
+    Promise.resolve({
+      ok: true,
+      value: [
         { kind: 'person', id: 'grace', name: 'Grace Hopper' },
         { kind: 'person', id: 'ada', name: 'Ada Lovelace' },
         { kind: 'group', id: 'reviewers', name: 'Reviewers', count: 2 },
         { kind: 'assistant', id: 'helper', name: 'Helper', description: 'Answers questions' },
       ].filter((each) => each.name.toLowerCase().includes(query.toLowerCase())),
-    ),
+    }),
   includes: (target) => target.kind === 'group' && target.id === 'reviewers',
 };
 

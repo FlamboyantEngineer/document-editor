@@ -3,12 +3,8 @@
 // remove, show a saved version and stage one as the draft. A save the store refuses as a conflict
 // leaves the draft for the reader to reload or keep.
 
-import type {
-  HostResult,
-  SavedState,
-  TemplateStoreAdapter,
-  TemplateVersion,
-} from '../../host/adapters.js';
+import type { SavedState, TemplateStoreAdapter, TemplateVersion } from '../../host/adapters.js';
+import type { HostCall } from '../../host/host-result.js';
 import type { TemplateFile } from '../../model/index.js';
 import { isFailure, valueOf } from './template-requests.js';
 import type { OpenTemplateActions } from './use-open-template.js';
@@ -81,7 +77,7 @@ export function report<E>(core: Pick<WorkspaceCore, 'setProblem'>, error: E) {
 // the reader moved on.
 async function versionTemplate<T>(
   core: WorkspaceCore,
-  request: Promise<HostResult<{ template: T }>>,
+  request: HostCall<{ template: T }>,
   isCurrent: () => boolean,
 ): Promise<T | null> {
   try {
@@ -95,7 +91,7 @@ async function versionTemplate<T>(
 // The value of a store request; a failure is reported while its template is open, and rethrown.
 async function reported<T>(
   core: WorkspaceCore,
-  request: Promise<HostResult<T>>,
+  request: HostCall<T>,
   isCurrent = core.opened.tag(),
 ) {
   try {
@@ -114,7 +110,7 @@ async function create(core: WorkspaceCore, draft: TemplateFile, { copy }: { copy
   const isCurrent = () => !navigation?.aborted && sameTemplate();
   const before = core.opened.current()?.draft;
   try {
-    const state = await valueOf(core.store.create(draft));
+    const state = await valueOf(() => core.store.create(draft));
     if (copy) {
       core.relist();
       if (!isCurrent()) return;
@@ -138,7 +134,7 @@ async function saveOn(core: WorkspaceCore, draft: TemplateFile, baseRevision: st
   const isCurrent = core.opened.tag();
   const before = core.opened.current()?.draft;
   try {
-    const state = await valueOf(core.store.save(draft.id, { template: draft, baseRevision }));
+    const state = await valueOf(() => core.store.save(draft.id, { template: draft, baseRevision }));
     settle(core, { state, stored: draft, before }, isCurrent);
   } catch (error) {
     if (isCurrent() && isFailure(error, 'conflict')) core.setConflict(true);
@@ -165,7 +161,7 @@ export async function showVersion(
   const sameTemplate = core.opened.tag();
   const canShow = () => isCurrent() && sameTemplate();
   try {
-    const { template } = await valueOf(
+    const { template } = await valueOf(() =>
       core.store.load(open.draft.id, { revision: version.revision }),
     );
     if (!canShow()) return;
@@ -200,7 +196,7 @@ export function workspaceRequests(core: WorkspaceCore) {
       const navigation = core.beginNavigation();
       const sameTemplate = opened.tag();
       const isCurrent = () => !navigation.aborted && sameTemplate();
-      const removed = await reported(core, store.remove(open.draft.id), isCurrent).then(
+      const removed = await reported(core, () => store.remove(open.draft.id), isCurrent).then(
         () => true,
         () => false,
       );
@@ -225,7 +221,7 @@ export function workspaceRequests(core: WorkspaceCore) {
       const navigation = core.beginNavigation();
       const sameTemplate = opened.tag();
       const isCurrent = () => !navigation.aborted && sameTemplate();
-      const template = await versionTemplate(core, store.load(id, { revision }), isCurrent);
+      const template = await versionTemplate(core, () => store.load(id, { revision }), isCurrent);
       if (!template || !isCurrent()) return;
       opened.update((open) => open && { ...open, draft: { ...template, id } });
       clear(core);
@@ -238,7 +234,7 @@ export function workspaceRequests(core: WorkspaceCore) {
       const id = opened.current()?.draft.id;
       if (id === undefined) return;
       const isCurrent = opened.tag();
-      const latest = await reported(core, store.load(id));
+      const latest = await reported(core, () => store.load(id));
       const draft = opened.current()?.draft;
       if (isCurrent() && draft) await saveOn(core, draft, latest.revision);
     },

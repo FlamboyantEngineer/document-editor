@@ -141,8 +141,12 @@ const PEOPLE: readonly EditorPerson[] = WRITERS.map(([id, name]) => ({ id, name 
 const IDENTITY: IdentityAdapter = {
   currentPerson: () => ({ id: 'reader', name: 'Reader' }),
   findPeople: (query) =>
-    Promise.resolve(PEOPLE.filter((person) => person.name.toLowerCase().includes(query))),
-  resolvePeople: (ids) => Promise.resolve(PEOPLE.filter((person) => ids.includes(person.id))),
+    Promise.resolve({
+      ok: true,
+      value: PEOPLE.filter((person) => person.name.toLowerCase().includes(query)),
+    }),
+  resolvePeople: (ids) =>
+    Promise.resolve({ ok: true, value: PEOPLE.filter((person) => ids.includes(person.id)) }),
 };
 
 const container = document.querySelector('#lab-editor');

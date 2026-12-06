@@ -7,12 +7,12 @@
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type {
   DocumentExport,
   ExportRequest,
   FeedbackAdapter,
   HostError,
-  HostResult,
 } from '../../host/index.js';
 import { writeDocumentFile } from '../../model/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
@@ -65,14 +65,16 @@ function exportRequest(
   const references = props.referenceSource;
   return {
     content: writeDocumentFile(props.state.doc, { template: props.templatePin ?? null }),
-    snapshot: async (options) => {
-      if (!view) throw new Error('The editor is not mounted');
-      return captureEditorSnapshot(
-        view,
-        { drawing, layout: progress, references, signal },
-        options,
-      );
-    },
+    snapshot: (options) =>
+      hostResult(async () => {
+        if (!view) return { ok: false, error: { kind: 'unavailable' } };
+        const html = await captureEditorSnapshot(
+          view,
+          { drawing, layout: progress, references, signal },
+          options,
+        );
+        return { ok: true, value: html };
+      }),
     signal,
   };
 }
@@ -91,12 +93,7 @@ async function runExport(
   { feedback, notices }: { feedback: FeedbackAdapter | undefined; notices: RunNotices },
 ) {
   if (notices.started) feedback?.notify({ tone: 'info', text: notices.started });
-  let result: HostResult<void>;
-  try {
-    result = await entry.run(request);
-  } catch (error) {
-    result = { ok: false, error: { kind: 'unavailable', message: String(error) } };
-  }
+  const result = await hostResult(() => entry.run(request));
   if (request.signal.aborted) return;
   if (!result.ok) feedback?.notify({ tone: 'error', text: notices.failed(result.error) });
   else if (notices.done) feedback?.notify({ tone: 'success', text: notices.done });

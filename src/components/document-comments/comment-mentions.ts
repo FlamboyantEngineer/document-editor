@@ -4,8 +4,13 @@
 import type { CommentMentions } from '@flamboyantengineer/ui-components/comment-composer';
 import { createCommentMentions } from '@flamboyantengineer/ui-components/comment-composer/rich';
 import { useEffect, useMemo, useRef } from 'react';
-import type { IdentityAdapter, MentionsAdapter } from '../../host/index.js';
+import { hostResult } from '../../host/host-result.js';
+import type { HostResult, IdentityAdapter, MentionsAdapter } from '../../host/index.js';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
+
+// What a search found; none when the host could not search.
+const valuesOf = <T>(result: HostResult<readonly T[]>): readonly T[] =>
+  result.ok ? result.value : [];
 
 /**
  * The comments' mentions: the people, groups and assistants the host's `mentions` finds, written
@@ -19,7 +24,7 @@ export function useCommentMentions(
     if (!mentions) {
       return createCommentMentions({
         search: async (query, signal) =>
-          (await identity.findPeople(query, signal)).map((person) => ({
+          valuesOf(await hostResult(() => identity.findPeople(query, signal))).map((person) => ({
             id: person.id,
             name: person.name,
             avatar: person.avatarUrl,
@@ -29,7 +34,7 @@ export function useCommentMentions(
     const { serialize, parse, resolvePaste } = mentions;
     return createCommentMentions({
       search: async (query, signal) =>
-        (await mentions.find(query, signal)).map((target) => ({
+        valuesOf(await hostResult(() => mentions.find(query, signal))).map((target) => ({
           kind: target.kind,
           id: target.id,
           name: target.name,

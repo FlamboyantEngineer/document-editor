@@ -13,7 +13,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-1.2 - Results instead of exceptions
 
-Adapter requests that can fail for an expected reason shall resolve to a `HostResult`: `{ ok: true, value }` or `{ ok: false, error }`, where `error.kind` is `not-found`, `denied`, `conflict` or `unavailable` and `error.message` is optional text for the reader.
+Every asynchronous adapter method shall resolve to a `HostResult`: `{ ok: true, value }` or `{ ok: false, error }`, where `error.kind` is `not-found`, `denied`, `conflict` or `unavailable` and `error.message` is optional text for the reader. That includes the people the identity adapter finds and resolves, the targets of `mentions.find`, the proofer's `check`, `addWord` and `ignoreRule`, and the print snapshot the editor gives an export (`ExportRequest.snapshot`), which answers `unavailable` when the editor cannot make it.
 
 Implementation: `src/host/adapters.ts`, `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -231,6 +231,13 @@ Verification: `src/utils/link-opening.test.ts`, `src/components/document-viewer/
 
 Implementation: `src/host/browser-print.ts`
 Verification: `src/host/browser-print.test.ts`
+
+### DOCE-HOST-1.29 - One way to ask an adapter
+
+An adapter may throw or reject instead of answering. The editor shall ask every asynchronous adapter method through `hostResult()` (`src/host/host-result.ts`), which reads a throw or a rejection as `unavailable`, with the message of the error thrown. The `ui/host-calls` lint rule shall refuse an asynchronous adapter call made anywhere else in library source: the call is written inside a function typed `HostCall`, which only `hostResult()` calls. An adapter method that hands its call on to an adapter it wraps passes the rule to its own caller. The host's own modules (`src/host/`) implement adapters and are not checked.
+
+Implementation: `src/host/host-result.ts`, `eslint-rules/host-calls.js`, `eslint.config.js`
+Verification: `test/host-calls-rule.test.ts`, `src/components/document-comments/comment-mentions.test.tsx`, `src/engine/proofing-options.test.ts`
 
 ## DOCE-HOST-2 - Capabilities
 

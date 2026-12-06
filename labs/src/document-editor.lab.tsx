@@ -149,9 +149,10 @@ const LAB_PEOPLE = [
 
 const LAB_MENTIONS = {
   find: (query: string) =>
-    Promise.resolve(
-      LAB_PEOPLE.filter((person) => person.name.toLowerCase().includes(query.toLowerCase())),
-    ),
+    Promise.resolve({
+      ok: true as const,
+      value: LAB_PEOPLE.filter((person) => person.name.toLowerCase().includes(query.toLowerCase())),
+    }),
 };
 
 function Lab() {

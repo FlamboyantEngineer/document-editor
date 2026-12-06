@@ -7,6 +7,7 @@ import { FileUpload } from '@flamboyantengineer/ui-components/file-upload';
 import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popover';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { hostResult } from '../../host/host-result.js';
 import type {
   AssetAdapter,
   DiagramAdapter,
@@ -96,13 +97,7 @@ export function useFigureUpload(
         failed(labels.imageUnreadable(file.name));
         return;
       }
-      let result: Awaited<ReturnType<AssetAdapter['upload']>>;
-      try {
-        result = await assets.upload(file, controller.signal, options);
-      } catch (error) {
-        failed(error);
-        return;
-      }
+      const result = await hostResult(() => assets.upload(file, controller.signal, options));
       if (controller.signal.aborted) return;
       if (!result.ok) {
         failed(result.error.message);
@@ -242,13 +237,7 @@ export async function editHostedDiagram(
   const save = (stored: StoredDiagram) => {
     if (!signal.aborted) onSave(stored);
   };
-  let result: Awaited<ReturnType<DiagramAdapter['edit']>>;
-  try {
-    result = await diagrams.edit(current, signal, { onSave: save });
-  } catch (error) {
-    failed(error);
-    return;
-  }
+  const result = await hostResult(() => diagrams.edit(current, signal, { onSave: save }));
   if (signal.aborted) return;
   if (result.ok) onFinish(result.value);
   else failed(result.error.message);
