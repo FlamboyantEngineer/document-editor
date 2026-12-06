@@ -105,9 +105,9 @@ describe('EditorSurface', () => {
     const { container } = render(
       <Harness
         template={{ ...TEMPLATE, styles: { paragraph: { font: 'Serif Pro' } } }}
-        fonts={fonts}
         loadProgress={loadProgress}
         onLayoutFailed={onLayoutFailed}
+        host={{ fonts }}
       />,
     );
     await waitFor(() => expect(loadProgress.get()).toMatchObject({ status: 'ready' }));
@@ -127,9 +127,9 @@ describe('EditorSurface', () => {
     render(
       <Harness
         template={{ ...TEMPLATE, styles: { paragraph: { font: 'Serif Pro' } } }}
-        fonts={fonts}
         loadProgress={loadProgress}
         onLayoutFailed={onLayoutFailed}
+        host={{ fonts }}
       />,
     );
     await waitFor(() => expect(loadProgress.get()).toMatchObject({ status: 'ready' }));

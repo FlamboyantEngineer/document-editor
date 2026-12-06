@@ -67,7 +67,7 @@ function renderFonts(initialProps = template) {
   const measureIn = { current: element };
   return renderHook(
     (shown: TemplateFile) =>
-      useShownFonts({ template: shown, fonts: adapter, layout: PAGE }, measureIn, load),
+      useShownFonts({ template: shown, host: { fonts: adapter }, layout: PAGE }, measureIn, load),
     { initialProps },
   );
 }

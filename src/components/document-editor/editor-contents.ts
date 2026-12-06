@@ -5,7 +5,7 @@
 import type { EditorState, Plugin } from 'prosemirror-state';
 import { contentsKey } from '../../engine/contents.js';
 import { type ContentsOptions, createContents } from '../../engine/index.js';
-import type { ReferenceSourceAdapter } from '../../host/index.js';
+import type { EditorHost } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
 
 /** The kinds of list and the labels a document editor's lists of contents take from its host. */
@@ -15,7 +15,7 @@ export type EditorContentsOptions = Pick<ContentsOptions, 'kinds' | 'labels'>;
 interface ContentsSource {
   readonly template: TemplateFile;
   readonly contents?: EditorContentsOptions | undefined;
-  readonly referenceSource?: ReferenceSourceAdapter | undefined;
+  readonly host?: Pick<Partial<EditorHost>, 'references'> | undefined;
 }
 
 /** The editor's contents plugin, reading the template and the references adapter as they are. */
@@ -25,7 +25,7 @@ export function editorContents(latest: { readonly current: ContentsSource }): Pl
     template: () => latest.current.template,
     kinds: contents?.kinds,
     labels: contents?.labels,
-    citationHref: (citation) => latest.current.referenceSource?.href?.(citation) ?? null,
+    citationHref: (citation) => latest.current.host?.references?.href?.(citation) ?? null,
   });
 }
 

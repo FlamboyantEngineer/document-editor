@@ -4,6 +4,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import type { TemplateFile } from '../../model/index.js';
+import { useEditorComments } from '../document-comments/document-comments.js';
 import { useEditorPanes } from '../document-panels/document-panels.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { useFindBar } from './document-find-bar.js';
@@ -36,7 +37,8 @@ export function useHostReach(
   view: EditorView | null,
   { root, refs, progress, transactions, drawn }: HostReachOptions,
 ) {
-  const panes = useEditorPanes(props.comments);
+  const comments = useEditorComments(props.comments, props.host);
+  const panes = useEditorPanes(comments);
   const find = useFindBar(root, view, { find: props.find, panes });
   const drawing = useRef<SnapshotDrawing | null>(null);
   useLayoutEffect(() => {
@@ -52,9 +54,10 @@ export function useHostReach(
     layout: progress,
     openFind: find.open,
     panes,
-    references: props.referenceSource,
+    references: props.host?.references,
+    selectionActions: props.host?.selectionActions,
   });
   const exports = useDocumentExports(props, view, { progress, drawing });
   usePrintShortcut(root, exports.print, props);
-  return { find, scope: { comments: props.comments, transactions, panes }, exports };
+  return { find, scope: { comments, transactions, panes }, exports };
 }

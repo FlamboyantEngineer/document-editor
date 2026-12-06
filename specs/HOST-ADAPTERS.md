@@ -220,7 +220,7 @@ Verification: `src/host/pdf-export.test.ts`
 
 ### DOCE-HOST-1.27 - Opening links
 
-A host that opens the addresses of the document's links itself shall pass a links adapter (`LinkAdapter`, the `links` prop of the editor and of the viewer): `open(address, event)` receives each web, mail or telephone address (`http`, `https`, `mailto` or `tel`) a reader opens, trimmed, with the click that asked for it, or null for the context menu's Open link, and opens it as the host chooses, such as in a new tab or in its own view of an address it serves. Without one, the editor and the viewer open the address in a new tab with no opener and no referrer (`openLink`). A fragment, a relative address or another scheme opens nothing. The browser never follows a link of the document in place of the host's page.
+A host that opens the addresses of the document's links itself shall pass a links adapter (`LinkAdapter`, `host.links` of the editor and of the viewer): `open(address, event)` receives each web, mail or telephone address (`http`, `https`, `mailto` or `tel`) a reader opens, trimmed, with the click that asked for it, or null for the context menu's Open link, and opens it as the host chooses, such as in a new tab or in its own view of an address it serves. Without one, the editor and the viewer open the address in a new tab with no opener and no referrer (`openLink`). A fragment, a relative address or another scheme opens nothing. The browser never follows a link of the document in place of the host's page.
 
 Implementation: `src/host/adapters.ts`, `src/utils/link-opening.ts`, `src/components/document-viewer/document-viewer.tsx`
 Verification: `src/utils/link-opening.test.ts`, `src/components/document-viewer/document-viewer.test.tsx`
@@ -245,6 +245,13 @@ Every asynchronous adapter method shall take its abort signal, when it takes one
 
 Implementation: `src/host/adapters.ts`, `src/host/asset-adapters.ts`, `src/host/completion-adapters.ts`, `src/host/selection-action-adapters.ts`, `src/host/export-adapters.ts`
 Verification: `src/components/document-editor/figure-drawing.test.tsx`, `src/components/document-editor/script-dialog.test.tsx`, `src/components/document-editor/use-document-exports.test.tsx`, `src/engine/inline-completion.test.ts`, `src/engine/selection-actions.test.ts`
+
+### DOCE-HOST-1.31 - One host prop
+
+A component that reaches the host shall take its adapters in one `host` prop, by the names `EditorHost` gives them, and never as props of their own: `DocumentEditor` takes `host?: Partial<EditorHost>` (its `telemetry`, `fonts`, `assets`, `diagrams`, `codeSource`, `references`, `glossary`, `scripts`, `variables`, `feedback`, `links`, `exports`, `selectionActions` and `mentions`, and, beside the `comments` options, its `comments` store and `identity`); `DocumentViewer` reads the host's `links`; `DocumentCommentsPanel` takes a `CommentsHost` (`comments` and `identity` required); `DocumentContributors`, `DocumentSidePanel` and `DocumentHistory` read the host's `identity`; and `TemplateWorkspace` takes a `TemplateWorkspaceHost` (`templates` required, its template store), with the font families its pickers offer as `fontFamilies`. An editor's comments shall show only with both the `comments` options and the host's `comments` and `identity`; its mention menu only with `mentions` set and the host's `mentions`, `mentions` holding only what the editor does with a mention (`onMention`); and its handle's `runSelectionAction` asks the host's `selectionActions`, answering null without them. A `host` whose adapters are the same objects as before shall draw nothing again, even when the object holding them is new.
+
+Implementation: `src/host/adapters.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-comments/document-comments.tsx`, `src/components/document-comments/comments-panel.tsx`, `src/components/template-workspace/template-workspace-types.ts`
+Verification: `src/components/document-editor/document-editor.test.tsx`, `src/components/document-comments/comments-panel.test.tsx`
 
 ## DOCE-HOST-2 - Capabilities
 

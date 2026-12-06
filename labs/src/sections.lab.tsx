@@ -117,13 +117,13 @@ function Lab() {
         ))}
       </fieldset>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
         toolbar
         statusBar
         aria-label="Sample document"
+        host={{ fonts: LAB_FONTS }}
       />
     </>
   );

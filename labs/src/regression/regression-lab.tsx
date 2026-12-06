@@ -204,18 +204,17 @@ function RegressionLab() {
         layout={LAYOUT}
         markup={MARKUP}
         zoom={zoom}
-        fonts={ADAPTERS[fonts]}
         rendering={RENDERING}
         compare={COMPARE}
         debug={DEBUG}
         nodeViews={HOST ? HOST_VIEWS : undefined}
         layoutRules={HOST ? HOST_RULES : undefined}
-        codeSource={REGRESSION_CODE}
         scrollable
         statusBar
         className="lab-document-editor"
         aria-label="Regression document"
         handleRef={handle}
+        host={{ fonts: ADAPTERS[fonts], codeSource: REGRESSION_CODE }}
       />
       {viewers.map((viewer, index) => (
         <section

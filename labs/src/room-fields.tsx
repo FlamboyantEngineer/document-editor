@@ -121,11 +121,11 @@ function Field({
     <DocumentSessionBoundary session={session} fallback={<p>Opening the field…</p>}>
       {(props) => (
         <DocumentEditor
-          fonts={LAB_FONTS}
           {...props}
           layout="web"
           toolbar={false}
           aria-label={`${name}'s ${field.name}`}
+          host={{ fonts: LAB_FONTS }}
         />
       )}
     </DocumentSessionBoundary>

@@ -221,6 +221,14 @@ export function writingDecorations(
   };
 }
 
+function hasEmptyLineButton(
+  slashMenu: boolean | { readonly emptyLineButton?: boolean | undefined } | undefined,
+): boolean {
+  return slashMenu !== undefined && slashMenu !== true && slashMenu !== false
+    ? slashMenu.emptyLineButton === true
+    : false;
+}
+
 /** The view's decorations for the editor's props, the same while those props and labels are. */
 export function useWritingDecorations(
   props: {
@@ -231,8 +239,8 @@ export function useWritingDecorations(
     readonly editable?: boolean | undefined;
     readonly suggesting?: boolean | undefined;
     readonly template?: TemplateFile | undefined;
-    /** Runs the document's scripts; script blocks say they produced nothing only beside one. */
-    readonly scriptRunner?: object | undefined;
+    /** The host's adapters: script blocks say they produced nothing only beside its `scripts`. */
+    readonly host?: { readonly scripts?: object | undefined } | undefined;
     /**
      * Edits a template's content in place, where a script block keeps no output and shows its
      * preview instead (`createTemplateScriptPreviews`), so none says it produced nothing.
@@ -249,17 +257,12 @@ export function useWritingDecorations(
   const { placeholderText: placeholder, formattingMarks, caretBlock, editable = true } = props;
   const document = isString(placeholder) ? placeholder : placeholder?.document;
   const emptyLine = isString(placeholder) ? undefined : placeholder?.emptyLine;
-  const insert =
-    editable &&
-    props.slashMenu !== undefined &&
-    props.slashMenu !== true &&
-    props.slashMenu !== false &&
-    props.slashMenu.emptyLineButton === true;
+  const insert = editable && hasEmptyLineButton(props.slashMenu);
   // Sections are added only while the writer edits the document, not while suggesting.
   const template = editable && !props.suggesting ? props.template : undefined;
   const { insertBlock, addSection } = labels;
   const empty =
-    editable && props.scriptRunner && !props.onTemplatePartChange ? labels.scriptEmpty : null;
+    editable && props.host?.scripts && !props.onTemplatePartChange ? labels.scriptEmpty : null;
   return useMemo(
     () =>
       writingDecorations({

@@ -824,7 +824,12 @@ describe('DocumentViewer', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     const open = vi.fn<LinkAdapter['open']>();
     const { container } = render(
-      <DocumentViewer layout={tenPages()} template={BASE_TEMPLATE} overscan={0} links={{ open }} />,
+      <DocumentViewer
+        layout={tenPages()}
+        template={BASE_TEMPLATE}
+        overscan={0}
+        host={{ links: { open } }}
+      />,
     );
     showInView([0]);
     const addresses = ['https://example.org/a', 'mailto:someone@example.org', 'page.html'];

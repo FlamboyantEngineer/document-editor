@@ -21,14 +21,7 @@ import {
   type VersionChangeDisplay,
 } from '../../engine/index.js';
 import type { CompareSuggestions } from '../../engine/version-blocks.js';
-import type {
-  FontsAdapter,
-  GlossaryAdapter,
-  ReferenceSourceAdapter,
-  ScriptRunnerAdapter,
-  TelemetryAdapter,
-  VariablesAdapter,
-} from '../../host/index.js';
+import type { EditorHost, FontsAdapter } from '../../host/index.js';
 import {
   type FragmentRules,
   joinDocumentPages,
@@ -135,15 +128,8 @@ export interface DocumentLayoutOptions {
   readonly onRegionChange?: ((change: RegionChange) => void) | undefined;
   /** Edits a template's section content and placeholders in place, handing each edit here. */
   readonly onTemplatePartChange?: ((change: TemplatePartChange) => void) | undefined;
-  /** Runs the previews of the template's script blocks while its content is edited in place. */
-  readonly scriptRunner?: ScriptRunnerAdapter | undefined;
-  /**
-   * The host's variables, whose texts the document stores for the variables a writer adds
-   * (`createDocumentValues`).
-   */
-  readonly variables?: VariablesAdapter | undefined;
-  /** The host's telemetry, told of a template block two editors render otherwise. */
-  readonly telemetry?: TelemetryAdapter | undefined;
+  /** The host's adapters the editor reads (DOCE-HOST-1.31). */
+  readonly host?: Partial<EditorHost> | undefined;
   /**
    * The host's React node views, whose nodes the layout engine sizes by the host's rules, never as
    * text. Adding or removing a node type lays the pages out again.
@@ -159,10 +145,6 @@ export interface DocumentLayoutOptions {
   readonly onLayout?: ((tr: Transaction) => void) | undefined;
   /** The kinds of list and labels of the lists of contents the editor draws, when it draws them. */
   readonly contents?: EditorContentsOptions | undefined;
-  /** Where a list of references links each cited document. */
-  readonly referenceSource?: ReferenceSourceAdapter | undefined;
-  /** The glossary the abbreviations a writer adds are refreshed from. */
-  readonly glossary?: Pick<GlossaryAdapter, 'resolve'> | undefined;
   /** Whether the writer edits, and edits directly rather than suggesting. */
   readonly editable?: boolean | undefined;
   readonly suggesting?: boolean | undefined;

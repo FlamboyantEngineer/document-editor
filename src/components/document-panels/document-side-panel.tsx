@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { IdentityAdapter } from '../../host/index.js';
+import type { EditorHost } from '../../host/index.js';
 import { type TemplateFile, templatePageMetrics } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { sameFields } from '../../utils/same-fields.js';
@@ -63,8 +63,8 @@ export interface DocumentSidePanelProps {
   readonly template?: TemplateFile | undefined;
   /** The properties pane's sections and the host's additions to them. */
   readonly properties?: Pick<DocumentPropertiesProps, 'sections' | 'extend'> | undefined;
-  /** Names the contributors; the editor's comment identity by default. */
-  readonly identity?: IdentityAdapter | undefined;
+  /** The host's adapters: `identity` names the contributors; the editor's comment identity by default. */
+  readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
   /** Shows or hides authorship from the contributors pane (the editor's `authorship`). */
   readonly onAuthorshipChange?: ((shown: boolean) => void) | undefined;
   /** Names the panel; the panels' labels by default. */

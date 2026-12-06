@@ -155,9 +155,9 @@ const report = () => screen.getByRole('textbox', { name: 'Report' });
 describe('a document as it opens', () => {
   it('DOCE-EDITOR-4.8 DOCE-OBJECTS-4.2 runs no script, its stored policy of running on opening aside, through each switch of layout', async () => {
     const scriptRunner = counting();
-    const { rerender } = render(<Harness scriptRunner={scriptRunner} />);
+    const { rerender } = render(<Harness host={{ scripts: scriptRunner }} />);
     const paged = await screen.findByRole('textbox', { name: 'Report' });
-    rerender(<Harness scriptRunner={scriptRunner} layout="web" />);
+    rerender(<Harness layout="web" host={{ scripts: scriptRunner }} />);
     await waitFor(() => expect(report()).not.toBe(paged));
     await new Promise((resolve) => {
       setTimeout(resolve, 50);
@@ -171,11 +171,11 @@ describe('a document as it opens', () => {
     const scriptRunner = keyed();
     const pin = { id: 'article', revision: 'r2' };
     const { rerender } = render(
-      <Harness scriptRunner={scriptRunner} templatePin={pin} layout="web" />,
+      <Harness templatePin={pin} layout="web" host={{ scripts: scriptRunner }} />,
     );
     await waitFor(() => expect(scriptRunner.inputsKey).toHaveBeenCalledTimes(1));
     expect(scriptRunner.inputsKey.mock.calls[0]?.[0].document.template).toEqual(pin);
-    rerender(<Harness scriptRunner={scriptRunner} templatePin={pin} layout="page" />);
+    rerender(<Harness templatePin={pin} layout="page" host={{ scripts: scriptRunner }} />);
     await screen.findByRole('textbox', { name: 'Report' });
     await user.click(screen.getByRole('button', { name: 'Open another' }));
     await waitFor(() => expect(scriptRunner.inputsKey).toHaveBeenCalledTimes(2));
@@ -189,10 +189,12 @@ describe('a document as it opens', () => {
     'DOCE-EDITOR-4.8 DOCE-OBJECTS-4.7 checks nothing for %s, until they edit directly',
     async (_, mode) => {
       const scriptRunner = keyed();
-      const { rerender } = render(<Harness scriptRunner={scriptRunner} layout="web" {...mode} />);
+      const { rerender } = render(
+        <Harness layout="web" {...mode} host={{ scripts: scriptRunner }} />,
+      );
       await screen.findByRole('textbox', { name: 'Report' });
       expect(scriptRunner.inputsKey).not.toHaveBeenCalled();
-      rerender(<Harness scriptRunner={scriptRunner} layout="web" />);
+      rerender(<Harness layout="web" host={{ scripts: scriptRunner }} />);
       await waitFor(() => expect(scriptRunner.inputsKey).toHaveBeenCalledTimes(1));
     },
   );
@@ -200,7 +202,7 @@ describe('a document as it opens', () => {
   it('DOCE-OBJECTS-4.7 marks the outputs whose inputs changed stale', async () => {
     const scriptRunner = keyed();
     const old: TestScript = { id: 'a0000002', source: 'other()' };
-    render(<Harness scripts={[OPENING, old]} scriptRunner={scriptRunner} layout="web" />);
+    render(<Harness scripts={[OPENING, old]} layout="web" host={{ scripts: scriptRunner }} />);
     await waitFor(() =>
       expect(document.querySelectorAll('[data-script-state="stale"]')).toHaveLength(2),
     );
@@ -252,6 +254,7 @@ describe('a run of the scripts in the editor', () => {
         ? { ok: false, error: { kind: 'unavailable', message: 'count is not defined' } }
         : { ok: true, value: { content: [] } };
     });
+    const host = { scripts: { run } };
     render(
       <Harness
         scripts={[
@@ -259,9 +262,9 @@ describe('a run of the scripts in the editor', () => {
           { id: 'a0000002', source: 'none()' },
           { id: 'a0000003', source: 'none()' },
         ]}
-        scriptRunner={{ run }}
         layout="web"
         handleRef={handle}
+        host={host}
       />,
     );
     const report = await screen.findByRole('textbox', { name: 'Report' });

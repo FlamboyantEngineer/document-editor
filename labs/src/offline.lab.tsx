@@ -266,7 +266,9 @@ function RoomLab() {
           <p role="alert">{`The document did not open: ${error?.kind ?? 'unknown'}`}</p>
         )}
       >
-        {(props) => <DocumentEditor fonts={LAB_FONTS} {...props} aria-label="Room document" />}
+        {(props) => (
+          <DocumentEditor {...props} aria-label="Room document" host={{ fonts: LAB_FONTS }} />
+        )}
       </DocumentSessionBoundary>
     </section>
   );
@@ -331,7 +333,9 @@ function StoreLab({ lateDrafts }: { lateDrafts: boolean }) {
           <p role="alert">{`The document did not open: ${error?.kind ?? 'unknown'}`}</p>
         )}
       >
-        {(props) => <DocumentEditor fonts={LAB_FONTS} {...props} aria-label="Sample document" />}
+        {(props) => (
+          <DocumentEditor {...props} aria-label="Sample document" host={{ fonts: LAB_FONTS }} />
+        )}
       </DocumentSessionBoundary>
     </>
   );

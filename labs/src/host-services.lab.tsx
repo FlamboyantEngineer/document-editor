@@ -458,17 +458,14 @@ function Lab() {
         zoom={zoom}
         onZoomChange={setZoom}
         zoomLevels={ZOOM_LEVELS}
-        fonts={fonts}
         fontTimeout={fontTimeout}
         onLayoutFailed={() => record('layout failed: the pages are not shown')}
-        variables={VARIABLES.adapter}
-        telemetry={telemetry}
-        feedback={feedback}
         symbols={SYMBOLS}
         codeLanguages={CODE_LANGUAGES}
         aria-label="Sample document"
         events={{ onMounted: setView }}
         key={opening}
+        host={{ fonts, variables: VARIABLES.adapter, telemetry, feedback }}
       />
     </>
   );

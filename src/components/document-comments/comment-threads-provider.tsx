@@ -6,7 +6,7 @@ import { type ReactNode, useMemo } from 'react';
 import type { CommentStoreAdapter, IdentityAdapter } from '../../host/index.js';
 import { CommentFocusProvider } from './comment-focus.js';
 import { DEFAULT_COMMENTS_LABELS } from './comments-labels.js';
-import type { DocumentCommentsOptions } from './document-comments.js';
+import type { EditorComments } from './editor-comments.js';
 import {
   SharedCommentThreadsContext,
   useCommentThreads,
@@ -75,7 +75,7 @@ export function EditorCommentThreads({
   transactions,
   children,
 }: {
-  readonly comments: DocumentCommentsOptions | undefined;
+  readonly comments: EditorComments | undefined;
   readonly transactions: TransactionSource;
   readonly children: ReactNode;
 }) {

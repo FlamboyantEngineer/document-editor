@@ -12,12 +12,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { useEffect, useRef, useState } from 'react';
 import type { VersionChangeDisplay } from '../../engine/version-changes.js';
-import type {
-  DocumentVersion,
-  EditorPerson,
-  HostResult,
-  IdentityAdapter,
-} from '../../host/adapters.js';
+import type { DocumentVersion, EditorHost, EditorPerson, HostResult } from '../../host/adapters.js';
 import { type EditorCapabilities, READ_ONLY_CAPABILITIES } from '../../host/capabilities.js';
 import type { TemplateFile } from '../../model/format/template-format.js';
 import type { DocumentSession, SessionStateUpdate } from '../../session/document-session.js';
@@ -29,7 +24,10 @@ import {
   type HistoricalView,
 } from '../../session/versions.js';
 import { usePeople } from '../../utils/use-people.js';
-import type { DocumentCommentsOptions } from '../document-comments/document-comments.js';
+import type {
+  CommentsHost,
+  DocumentCommentsOptions,
+} from '../document-comments/document-comments.js';
 import { useSessionValue } from '../document-session/document-session.js';
 import { DEFAULT_HISTORY_LABELS, type DocumentHistoryLabels } from './history-labels.js';
 import { REVISION_NAME_MAX_LENGTH, type RevisionItem, revisionTime } from './revision-item.js';
@@ -49,8 +47,8 @@ export interface DocumentHistoryProps<R> {
   readonly returnTo: R;
   /** Called with what the reader had before a historical view, once it ends. */
   readonly onReturn: (returnTo: R) => void;
-  /** Names the people who saved versions. */
-  readonly identity?: IdentityAdapter | undefined;
+  /** The host's adapters: `identity` names the people who saved versions. */
+  readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
   readonly labels?: Partial<DocumentHistoryLabels> | undefined;
   /**
    * Views a version as soon as the reader picks its row. By default picking a row only marks it,
@@ -76,6 +74,11 @@ export interface DocumentHistoryBannerProps<R> {
 export interface HistoricalEditorProps {
   /** Captured discussion replaces any live comment provider. */
   comments: DocumentCommentsOptions;
+  /**
+   * The version's comment store and the reader's identity, which the host puts over its own
+   * adapters in the editor's `host` (`{ ...host, ...props.host }`).
+   */
+  host: CommentsHost;
   state: EditorState;
   onStateChange: (update: SessionStateUpdate) => void;
   /** The template the version pins. */
@@ -204,7 +207,7 @@ function SessionHistory<R>(props: DocumentHistoryProps<R>) {
   const list = useSessionValue(versions.list);
   const view = useSessionValue(versions.view);
   const people = usePeople(
-    props.identity,
+    props.host?.identity,
     list.versions.flatMap((version) => version.author ?? []),
   );
   const [error, setError] = useState<string | null>(null);
@@ -278,12 +281,8 @@ export function historicalEditorProps<R>(
   { view, display }: { view: HistoricalView<R>; display?: VersionChangeDisplay | undefined },
 ): HistoricalEditorProps {
   return {
-    comments: {
-      store: view.version.comments,
-      documentId: versions.session.documentId,
-      identity: versions.identity,
-      canComment: false,
-    },
+    comments: { documentId: versions.session.documentId, canComment: false },
+    host: { comments: view.version.comments, identity: versions.identity },
     state: view.version.state,
     onStateChange: versions.updateView,
     template: view.version.template,

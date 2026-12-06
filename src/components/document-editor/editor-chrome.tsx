@@ -117,7 +117,8 @@ function TopChrome({
 }: TopChromeProps) {
   const features = useInsertFeatures(props);
   const shell = useShellFeatures(props);
-  const { template, scriptRunner, session, onSave, glossary, variables, assets, feedback } = props;
+  const { template, session, onSave } = props;
+  const { scripts: scriptRunner, glossary, variables, assets, feedback } = props.host ?? {};
   const menubar = Boolean(props.menubar);
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
@@ -234,14 +235,14 @@ export function EditorContextMenu({
       suggestionPolicy={editorSuggestionPolicy(props)}
       startCommentRef={startCommentRef}
       copyLink={props.onCopyLink}
-      links={props.links}
+      links={props.host?.links}
       openDialog={openDialog}
-      {...contextFeatures(props)}
+      {...contextFeatures(props.host)}
       referenceKinds={props.referenceKinds}
       codeLanguages={props.codeLanguages}
-      scriptRunner={props.scriptRunner}
+      scriptRunner={props.host?.scripts}
       suggesting={editable && (props.suggesting ?? false)}
-      images={figurePasteOptions(props, labels)}
+      images={figurePasteOptions(props.host ?? {}, labels)}
       options={
         props.contextMenu && props.contextMenu !== true ? props.contextMenu : NO_MENU_OPTIONS
       }
@@ -255,7 +256,9 @@ export function EditorContextMenu({
  * rest of the chrome: the keys typed next act on them (DOCE-EDITOR-1.7).
  */
 export function EditorTypedMenus({ props, view, menuKeys, templateStyle }: ChromeProps) {
-  const { slashMenu, mentions } = props;
+  const { slashMenu } = props;
+  const adapter = props.mentions ? props.host?.mentions : undefined;
+  const mentions = Boolean(adapter);
   // Nothing while no trigger is typed, so a closed menu draws nothing on a key; while one is, each
   // state at once.
   const typed = useCallback(
@@ -278,12 +281,13 @@ export function EditorTypedMenus({ props, view, menuKeys, templateStyle }: Chrom
           templateStyle={templateStyle}
         />
       ) : null}
-      {props.mentions ? (
+      {adapter ? (
         <DocumentMentionMenu
           context={context}
           view={view}
           menuKeys={menuKeys}
-          options={props.mentions}
+          adapter={adapter}
+          options={props.mentions ?? false}
         />
       ) : null}
     </>

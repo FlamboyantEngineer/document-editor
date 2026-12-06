@@ -594,7 +594,6 @@ function Lab() {
         </fieldset>
       </div>
       <DocumentEditor
-        fonts={LAB_FONTS}
         key={opened.revision}
         state={opened.state}
         onStateChange={(update) =>
@@ -606,9 +605,8 @@ function Lab() {
         template={TEMPLATE}
         author="ada"
         toolbar
-        exports={exports}
-        feedback={feedback}
         aria-label="Imported document"
+        host={{ fonts: LAB_FONTS, exports, feedback }}
       />
     </>
   );

@@ -47,10 +47,10 @@ function Editor({
       state={state}
       onStateChange={setState}
       template={TEMPLATE}
-      variables={variables}
       editable={editable}
       toolbar
       aria-label="Report"
+      host={{ variables }}
     />
   );
 }

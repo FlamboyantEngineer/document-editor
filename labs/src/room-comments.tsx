@@ -11,7 +11,7 @@ import {
   readRoomComments,
   type RoomPermissions,
 } from '../../src/collab/index.js';
-import type { DocumentCommentsOptions } from '../../src/components/index.js';
+import type { CommentsHost, DocumentCommentsOptions } from '../../src/components/index.js';
 import type { CommentThread, IdentityAdapter } from '../../src/host/index.js';
 
 interface RoomCommentsProps {
@@ -26,7 +26,8 @@ interface RoomCommentsProps {
    * guard would refuse (DOCE-COMMENTS-2.39); left out, the store sends whatever the reader does.
    */
   permissions?: (() => RoomPermissions) | undefined;
-  children: (comments: DocumentCommentsOptions) => ReactNode;
+  /** Draws the editor with the comments' options and the room's comment store and identity. */
+  children: (comments: DocumentCommentsOptions, host: CommentsHost) => ReactNode;
 }
 
 const MODERATOR = () => ({ moderate: true });
@@ -87,14 +88,15 @@ export function RoomComments(props: RoomCommentsProps) {
         </button>{' '}
         <ThreadExport doc={doc} name={name} />
       </p>
-      {props.children({
-        store,
-        documentId: props.documentId,
-        identity,
-        canComment: props.canComment,
-        threadPermissions: moderates ? MODERATOR : undefined,
-        presentation: 'cards',
-      })}
+      {props.children(
+        {
+          documentId: props.documentId,
+          canComment: props.canComment,
+          threadPermissions: moderates ? MODERATOR : undefined,
+          presentation: 'cards',
+        },
+        { comments: store, identity },
+      )}
     </>
   );
 }

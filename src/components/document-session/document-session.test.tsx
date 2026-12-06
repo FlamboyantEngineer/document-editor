@@ -106,7 +106,7 @@ describe('DocumentSessionBoundary', () => {
       if (!session) return null;
       return (
         <DocumentSessionBoundary session={session}>
-          {(props) => <DocumentEditor {...props} variables={variables} aria-label="Report" />}
+          {(props) => <DocumentEditor {...props} aria-label="Report" host={{ variables }} />}
         </DocumentSessionBoundary>
       );
     }

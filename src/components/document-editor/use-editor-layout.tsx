@@ -97,7 +97,7 @@ export function useEditorLayout(
   useEffect(() => {
     if (view && (props.layout ?? 'page') === 'web') ready.signal();
   }, [view, props.layout, ready]);
-  useMountTelemetry(props.telemetry, engine.view, Boolean(progress.paged?.projection));
+  useMountTelemetry(props.host?.telemetry, engine.view, Boolean(progress.paged?.projection));
   useVisibleElementsFeed(view, props.onVisibleElementsChange);
   useLayoutPlace(view, { root, layout: props.layout ?? 'page', pages: progress.paged?.projection });
   // Fonts the host could not load only warn: the pages draw the served files (DOCE-PAGINATION-5.6).

@@ -108,13 +108,13 @@ export function PresenceByAddress() {
                 : 'none'}
             </output>
             <DocumentEditor
-              fonts={LAB_FONTS}
               state={states[person]}
               onStateChange={change(person)}
               template={TEMPLATE}
               layout="web"
               toolbar={false}
               aria-label={`${PEOPLE[person]}’s copy`}
+              host={{ fonts: LAB_FONTS }}
             />
           </div>
         ))}

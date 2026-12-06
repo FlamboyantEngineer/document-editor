@@ -19,10 +19,9 @@ import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { insertMath } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
-import type { AssetAdapter, FeedbackAdapter } from '../../host/index.js';
+import type { AssetAdapter, EditorHost, FeedbackAdapter } from '../../host/index.js';
 import { createFigure } from '../../model/schema/caption-content.js';
 import type { ImageSize } from '../../model/schema/image-size.js';
-import type { DocumentEditorProps } from './document-editor.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { newFigureBox } from './figure-size.js';
 import { fileImageSize } from './natural-size.js';
@@ -58,7 +57,7 @@ export interface FigurePasteOptions {
  * web addresses are still sized and pasted; images whose bytes come with the paste are not taken.
  */
 export function figurePasteOptions(
-  { assets, feedback }: Pick<DocumentEditorProps, 'assets' | 'feedback'>,
+  { assets, feedback }: Pick<Partial<EditorHost>, 'assets' | 'feedback'>,
   labels: DocumentEditorLabels,
 ): FigurePasteOptions {
   return {

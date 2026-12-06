@@ -5,8 +5,7 @@ import { Banner } from '@flamboyantengineer/ui-components/banner';
 import { Button } from '@flamboyantengineer/ui-components/button';
 import { TabsContent } from '@flamboyantengineer/ui-components/tabs';
 import { lazy, type ReactNode, type Ref, Suspense } from 'react';
-import type { FontsAdapter, ScriptRunnerAdapter, VariablesAdapter } from '../../host/adapters.js';
-import type { AssetAdapter } from '../../host/asset-adapters.js';
+import type { EditorHost } from '../../host/adapters.js';
 import { withTemplatePart } from '../../model/index.js';
 import type { DocumentLayout } from '../document-editor/document-editor.js';
 import {
@@ -167,10 +166,7 @@ interface PreviewProps extends PartProps {
   readonly scope: TemplateScope;
   readonly layout: DocumentLayout;
   readonly renderPreview?: ((preview: TemplatePreview) => ReactNode) | undefined;
-  readonly assets?: AssetAdapter | undefined;
-  readonly pageFonts?: FontsAdapter | undefined;
-  readonly variables?: VariablesAdapter | undefined;
-  readonly scriptRunner?: ScriptRunnerAdapter | undefined;
+  readonly host?: Partial<EditorHost> | undefined;
 }
 
 /**
@@ -203,10 +199,7 @@ export function WorkspacePreview({ workspace, labels, scope, layout, ...props }:
             // A template, tab, layout or version of its own starts its preview afresh.
             key={[resolved.id, scope ?? '', layout, viewing?.version.revision ?? ''].join('\n')}
             preview={preview}
-            assets={props.assets}
-            fonts={props.pageFonts}
-            variables={props.variables}
-            scriptRunner={props.scriptRunner}
+            host={props.host}
             aria-label={labels.previewDocument}
           />
         </Suspense>

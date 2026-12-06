@@ -261,7 +261,8 @@ describe('the editor state for a host component', () => {
           template={TEMPLATE}
           layout="web"
           aria-label="Report"
-          comments={comments ? { store: comments, documentId: 'doc', identity } : undefined}
+          comments={{ documentId: 'doc' }}
+          host={{ comments, identity }}
         >
           {children}
         </DocumentEditor>

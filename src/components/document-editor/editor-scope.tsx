@@ -4,7 +4,7 @@
 
 import type { ComponentProps, ReactNode } from 'react';
 import {
-  type DocumentCommentsOptions,
+  type EditorComments,
   EditorCommentThreads,
 } from '../document-comments/document-comments.js';
 import { type EditorPanes, EditorPanesContext } from '../document-panels/document-panels.js';
@@ -28,7 +28,7 @@ export function EditorScope({
   readonly context: EditorContext;
   /** The store of the pages' state, for the chrome that follows the pages (`useEditorPages`). */
   readonly pages: ComponentProps<typeof EditorPagesStoreContext>['value'];
-  readonly comments: DocumentCommentsOptions | undefined;
+  readonly comments: EditorComments | undefined;
   readonly panes: EditorPanes;
   readonly transactions: TransactionFeed;
   readonly children: ReactNode;

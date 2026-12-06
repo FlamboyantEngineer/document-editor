@@ -9,15 +9,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type ComponentType, memo, Suspense, useCallback, useState } from 'react';
 import { captionedAt, captionNodeAt, setCaption } from '../../engine/index.js';
-import type {
-  AssetAdapter,
-  CodeSourceAdapter,
-  DiagramAdapter,
-  FeedbackAdapter,
-  GlossaryAdapter,
-  ReferenceSourceAdapter,
-  ScriptRunnerAdapter,
-} from '../../host/index.js';
+import type { EditorHost } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
   applying,
@@ -41,18 +33,8 @@ interface ObjectDialogsProps {
   readonly dialog: ObjectDialog | null;
   readonly view: EditorView | null;
   readonly labels: DocumentEditorLabels;
-  /** Stores uploaded figures; without it a figure is inserted by address. */
-  readonly assets?: AssetAdapter | undefined;
-  /** Draws the diagrams figures show; without it there are no diagrams. */
-  readonly diagrams?: DiagramAdapter | undefined;
-  /** Resolves linked code; without it there is no linked code dialog. */
-  readonly codeSource?: CodeSourceAdapter | undefined;
-  /** Finds citations of other documents for the reference dialog. */
-  readonly referenceSource?: ReferenceSourceAdapter | undefined;
-  /** The glossary the abbreviation dialog finds and adds entries in. */
-  readonly glossary?: GlossaryAdapter | undefined;
-  /** Runs the script blocks; without it the editor offers no scripts. */
-  readonly scriptRunner?: ScriptRunnerAdapter | undefined;
+  /** The host's adapters the editor reads (DOCE-HOST-1.31). */
+  readonly host?: Partial<EditorHost> | undefined;
   /** The template references are formatted by. */
   readonly template: TemplateFile;
   /** The host's node views, which the script preview draws as the editor does. */
@@ -62,8 +44,6 @@ interface ObjectDialogsProps {
   /** The host's own dialogs by name, which `openDialog({ kind: 'host', name })` opens. */
   readonly dialogs?: Readonly<Record<string, ComponentType<HostDialogProps>>> | undefined;
   readonly onClose: () => void;
-  /** Tells the writer a dialog could not open. */
-  readonly feedback?: FeedbackAdapter | undefined;
 }
 
 const ignore = () => undefined;
@@ -146,9 +126,9 @@ function CaptionDialog({ view, labels, onClose }: DialogProps) {
   );
 }
 
-type HostedKind = 'abbreviation' | 'script' | 'linked-code' | 'symbol' | 'host';
+type HostedKind = 'diagram' | 'abbreviation' | 'script' | 'linked-code' | 'symbol' | 'host';
 
-// The dialogs that need what the host provides: its glossary, its script runner, its code source,
+// The dialogs that need what the host provides: its diagram editor, its glossary, its script runner, its code source,
 // its symbols or its own registered dialogs. None while the host does not provide it, but the
 // symbols, which default to the editor's.
 function HostedDialog({
@@ -158,10 +138,14 @@ function HostedDialog({
 }: {
   dialog: Extract<ObjectDialog, { kind: HostedKind }>;
   shared: DialogProps;
-  hosted: Omit<ObjectDialogsProps, 'dialog' | 'view' | 'labels' | 'assets' | 'onClose'>;
+  hosted: Omit<ObjectDialogsProps, 'dialog' | 'view' | 'labels' | 'onClose'>;
 }) {
-  const { glossary, scriptRunner, codeSource } = hosted;
+  const { glossary, scripts: scriptRunner, codeSource, diagrams, feedback } = hosted.host ?? {};
   switch (dialog.kind) {
+    case 'diagram':
+      return diagrams ? (
+        <DiagramDrawing {...shared} diagrams={diagrams} feedback={feedback} />
+      ) : null;
     case 'abbreviation':
       return glossary ? <AbbreviationDialog {...shared} glossary={glossary} /> : null;
     case 'script':
@@ -188,10 +172,10 @@ function OpenDialog({
   dialog,
   view,
   labels,
-  assets,
   onClose,
   ...hosted
 }: ObjectDialogsProps & { dialog: ObjectDialog; view: EditorView }) {
+  const { assets, diagrams, references } = hosted.host ?? {};
   const shared = { view, labels, onClose };
   switch (dialog.kind) {
     case 'math':
@@ -201,16 +185,12 @@ function OpenDialog({
         <FigureDialog
           {...shared}
           assets={assets}
-          diagrams={hosted.diagrams}
+          diagrams={diagrams}
           figureType={dialog.figureType}
         />
       );
     case 'figure-size':
       return <FigureResizeDialog {...shared} />;
-    case 'diagram':
-      return hosted.diagrams ? (
-        <DiagramDrawing {...shared} diagrams={hosted.diagrams} feedback={hosted.feedback} />
-      ) : null;
     case 'link':
       return <LinkDialog {...shared} />;
     case 'reference':
@@ -218,7 +198,7 @@ function OpenDialog({
         <ReferenceDialog
           {...shared}
           template={hosted.template}
-          source={hosted.referenceSource}
+          source={references}
           reference={dialog.reference}
         />
       );
@@ -226,6 +206,7 @@ function OpenDialog({
       return <ReferenceUpdateDialog {...shared} template={hosted.template} />;
     case 'caption':
       return <CaptionDialog {...shared} />;
+    case 'diagram':
     case 'abbreviation':
     case 'script':
     case 'linked-code':
@@ -246,7 +227,8 @@ export const ObjectDialogs = memo(function ObjectDialogs({
   // Nothing shows while a dialog loads: the menu that opened it has closed, and the dialog takes
   // focus once it renders.
   // A dialog that fails to load closes, telling the writer, and loads again when it next opens.
-  const { feedback, labels } = props;
+  const { labels } = props;
+  const feedback = props.host?.feedback;
   const failed = () => feedback?.notify({ tone: 'error', text: labels.dialogUnavailable });
   return (
     <DialogLoadFailed value={failed}>

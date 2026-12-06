@@ -7,7 +7,7 @@ import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { checkStaleScripts, runScripts, scriptBlockAt, scriptsState } from '../../engine/index.js';
-import type { ScriptRunnerAdapter } from '../../host/index.js';
+import type { EditorHost, ScriptRunnerAdapter } from '../../host/index.js';
 import type { TemplatePin } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';
 import type { ObjectDialog } from './editor-context.js';
@@ -43,21 +43,27 @@ function pinnedRunner(runner: ScriptRunnerAdapter, template: TemplatePin): Scrip
 }
 
 /**
- * The editor's props with the host's script runner handing each script the document with the
- * template it pins (`templatePin`, DOCE-EDITOR-4.8); as they are without a runner or a pin.
+ * The editor's props with the host's script runner (`host.scripts`) handing each script the
+ * document with the template it pins (`templatePin`, DOCE-EDITOR-4.8); as they are without a
+ * runner or a pin.
  */
 export function usePinnedScripts<
   Props extends {
-    readonly scriptRunner?: ScriptRunnerAdapter | undefined;
+    readonly host?: Partial<EditorHost> | undefined;
     readonly templatePin?: TemplatePin | null | undefined;
   },
 >(props: Props): Props {
-  const { scriptRunner, templatePin } = props;
+  const { host, templatePin } = props;
+  const scripts = host?.scripts;
   const runner = useMemo(
-    () => (scriptRunner && templatePin ? pinnedRunner(scriptRunner, templatePin) : scriptRunner),
-    [scriptRunner, templatePin],
+    () => (scripts && templatePin ? pinnedRunner(scripts, templatePin) : scripts),
+    [scripts, templatePin],
   );
-  return runner === scriptRunner ? props : { ...props, scriptRunner: runner };
+  const pinned = useMemo(
+    () => (runner === scripts ? host : { ...host, scripts: runner }),
+    [host, runner, scripts],
+  );
+  return pinned === host ? props : { ...props, host: pinned };
 }
 
 // A run nothing waits for must not end in a rejection nothing handles. Each block shows its own

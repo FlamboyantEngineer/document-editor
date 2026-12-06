@@ -18,11 +18,18 @@ const saveNow = (session: DocumentEditorProps['session']) =>
 export function useCommentsProps(props: DocumentEditorProps) {
   const { editable = true, suggesting = false, capabilities, author, session } = props;
   // The options' parts the policy reads, as a host may hand in equal options as a new object.
-  const identity = props.comments?.identity;
+  const identity = props.host?.identity;
   const decide = props.comments?.decide;
   const suggestionPolicy = useMemo(() => {
-    const comments = identity ? { identity, decide } : undefined;
-    return editorSuggestionPolicy({ editable, suggesting, capabilities, author, comments });
+    const host = { identity };
+    return editorSuggestionPolicy({
+      editable,
+      suggesting,
+      capabilities,
+      author,
+      host,
+      comments: { decide },
+    });
   }, [editable, suggesting, capabilities, author, identity, decide]);
   // With the comments in a pane, a thread started or opened shows that pane; focus stays put.
   const panes = useEditorPanesContext();

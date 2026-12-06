@@ -133,7 +133,6 @@ function Lab() {
           ))}
         </fieldset>
         <DocumentEditor
-          fonts={LAB_FONTS}
           state={state}
           onStateChange={setState}
           template={TEMPLATE}
@@ -146,6 +145,7 @@ function Lab() {
               document.documentElement.dataset.labCaret = String(selection.from);
             },
           }}
+          host={{ fonts: LAB_FONTS }}
         />
       </div>
       <aside className="lab-suggestions" aria-label="Suggestions">

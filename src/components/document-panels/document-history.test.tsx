@@ -86,7 +86,7 @@ async function viewRow(user: ReturnType<typeof userEvent.setup>, element: HTMLEl
 describe('DocumentHistory', () => {
   it('DOCE-VERSIONS-4.6 lists named versions with the automatic ones folded under them', async () => {
     const { host, versions } = await openHistory();
-    render(<Host versions={versions} identity={host.identity} />);
+    render(<Host versions={versions} host={{ identity: host.identity }} />);
     expect(await row(/Draft/)).toBeVisible();
     expect(screen.getAllByRole('row')).toHaveLength(2);
     await userEvent

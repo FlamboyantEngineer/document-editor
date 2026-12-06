@@ -161,12 +161,9 @@ function Lab() {
         <pre aria-label="Template JSON">{JSON.stringify(own, null, 2)}</pre>
       </div>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={editable}
-        variables={VARIABLES}
-        scriptRunner={SCRIPTS}
         onRegionChange={(change) => setOwn((template) => withRegionChange(template, change))}
         onTemplatePartChange={(change) =>
           setOwn((template) => withTemplatePart(template, change, resolve(template)))
@@ -175,6 +172,7 @@ function Lab() {
         scrollable
         className="lab-document-editor"
         aria-label="Template preview"
+        host={{ fonts: LAB_FONTS, variables: VARIABLES, scripts: SCRIPTS }}
       />
     </div>
   );

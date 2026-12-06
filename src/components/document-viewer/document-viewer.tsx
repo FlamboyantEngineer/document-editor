@@ -13,7 +13,7 @@ import {
   VIEW_CLASSES,
 } from '../../document/print-pages.js';
 import { printElement, printHtml } from '../../document/print-tree.js';
-import type { LinkAdapter } from '../../host/index.js';
+import type { EditorHost, LinkAdapter } from '../../host/index.js';
 import { type TemplateFile, templateProperties } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isElement } from '../../utils/is-element.js';
@@ -40,10 +40,11 @@ export interface DocumentViewerProps {
   /** The viewer's accessible name. */
   label?: string | undefined;
   /**
-   * Opens the addresses the pages' links lead to; without it the viewer opens them in a new tab.
-   * The browser never follows a link in place of the host's page (DOCE-HOST-1.27).
+   * The host's adapters (DOCE-HOST-1.31): `links` opens the addresses the pages' links lead to;
+   * without it the viewer opens them in a new tab. The browser never follows a link in place of
+   * the host's page (DOCE-HOST-1.27).
    */
-  links?: LinkAdapter | undefined;
+  host?: Pick<Partial<EditorHost>, 'links'> | undefined;
   className?: string | undefined;
 }
 
@@ -302,7 +303,7 @@ export function DocumentViewer(props: DocumentViewerProps) {
     const element = content.current;
     return element ? mountViewerPages(element, drawing, overscan) : undefined;
   }, [drawing, overscan]);
-  useAddressClicks(content, props.links);
+  useAddressClicks(content, props.host?.links);
   return (
     <div
       {...hooks.root({

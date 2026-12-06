@@ -117,8 +117,8 @@ export function LabSidePanel({
           icon: UsersGlyph,
           render: () => (
             <DocumentContributors
-              identity={identity}
               renderCard={personCards ? personCard : undefined}
+              host={{ identity }}
             />
           ),
         },

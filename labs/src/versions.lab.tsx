@@ -254,7 +254,6 @@ function Lab({ versions }: { versions: readonly DocumentVersion[] }) {
           <output aria-label="Bars reported">{`${String(bars.length)} bars`}</output>
         </fieldset>
         <DocumentEditor
-          fonts={LAB_FONTS}
           state={state}
           onStateChange={
             pair
@@ -273,6 +272,7 @@ function Lab({ versions }: { versions: readonly DocumentVersion[] }) {
           scrollable
           overview
           aria-label="Sample document"
+          host={{ fonts: LAB_FONTS }}
         />
       </div>
       <aside>

@@ -14,7 +14,7 @@ import {
   hasUnattributedText,
   isAuthorshipShown,
 } from '../../engine/index.js';
-import type { EditorPerson, IdentityAdapter } from '../../host/index.js';
+import type { EditorHost, EditorPerson } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { usePeople } from '../../utils/use-people.js';
 import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
@@ -25,8 +25,8 @@ import { DEFAULT_PANELS_LABELS, type DocumentPanelsLabels } from './panel-labels
 export interface DocumentContributorsProps {
   /** The editor whose writers are listed; the editor holding the pane by default. */
   readonly context?: EditorContext | null | undefined;
-  /** Names the writers by their ids; without it, each is shown by their id. */
-  readonly identity?: IdentityAdapter | undefined;
+  /** The host's adapters: `identity` names the writers by their ids; without it, each is shown by their id. */
+  readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
   /** Whether authorship shows; read from the editor's state by default. */
   readonly authorship?: boolean | undefined;
   /** Asks the host to show or hide authorship (the editor's `authorship`); no switch without it. */
@@ -151,7 +151,7 @@ export function DocumentContributors(props: DocumentContributorsProps) {
 
 function ContributorsOfEditor(props: DocumentContributorsProps) {
   const writers = useEditorPart(selectWriters, sameWriters);
-  const people = usePeople(props.identity, writers?.authors.map((author) => author.id) ?? []);
+  const people = usePeople(props.host?.identity, writers?.authors.map((author) => author.id) ?? []);
   if (!writers) return null;
   const { slots, authors, unknown } = writers;
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };

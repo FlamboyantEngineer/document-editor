@@ -315,10 +315,8 @@ function Lab() {
         toolbar
         menubar
         statusBar={STATUS_BAR}
-        fonts={LAB_FONTS}
         layoutRules={wholeTables ? WHOLE_TABLES : undefined}
         repairIds={repairIds ? { author: 'system' } : false}
-        feedback={feedback}
         aria-label="Sample document"
         events={{ onMounted: setView }}
         // A host shows the document as of another time in a view of its own, its images drawn anew.
@@ -326,6 +324,7 @@ function Lab() {
         onContentChange={(tr) => {
           if (tr.getMeta(ELEMENT_IDS_REPAIR) === true) record('ids repaired on opening');
         }}
+        host={{ fonts: LAB_FONTS, feedback }}
       />
     </>
   );

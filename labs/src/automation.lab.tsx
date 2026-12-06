@@ -677,13 +677,13 @@ function Lab() {
       </div>
       {stored && view ? (
         <DocumentEditor
-          fonts={LAB_FONTS}
           key={stored.revision}
           state={view}
           onStateChange={() => undefined}
           template={stored.content.template?.id === STRICT_TEMPLATE.id ? STRICT_TEMPLATE : TEMPLATE}
           editable={false}
           aria-label="Stored document"
+          host={{ fonts: LAB_FONTS }}
         />
       ) : null}
     </>

@@ -162,7 +162,6 @@ function Lab() {
         </button>
       </fieldset>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
@@ -172,6 +171,7 @@ function Lab() {
         compare={comparing ? { previous: opened } : null}
         handleRef={handle}
         aria-label="Sample document"
+        host={{ fonts: LAB_FONTS }}
       />
       {snapshot ? <iframe title="Print preview" srcDoc={snapshot} /> : null}
       {outline.length > 0 ? (

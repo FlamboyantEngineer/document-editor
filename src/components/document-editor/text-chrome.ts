@@ -28,9 +28,10 @@ export interface TextChromeProps {
   slashMenu?: boolean | SlashMenuOptions | undefined;
   /**
    * Opens a menu of the people whose names match what the writer types after `@`, as the host's
-   * mentions adapter finds them, and inserts the person chosen as a mention.
+   * `mentions` adapter finds them, and inserts the person chosen as a mention; options say what
+   * the host is told. Needs the host's `mentions`. Defaults to false.
    */
-  mentions?: MentionOptions | undefined;
+  mentions?: boolean | MentionOptions | undefined;
   /**
    * A hint shown in an empty document, or, given as options, also on the empty line holding the
    * caret while the document has focus (`placeholder` is what shows before the first layout).

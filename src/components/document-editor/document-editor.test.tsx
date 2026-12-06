@@ -27,7 +27,7 @@ import {
   type ReviewChange,
 } from '../../engine/index.js';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
-import type { FontsAdapter, VariablesAdapter } from '../../host/index.js';
+import type { FontsAdapter, SelectionActionsAdapter, VariablesAdapter } from '../../host/index.js';
 import { ELEMENT_ID_PATTERN } from '../../model/element-id.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
@@ -59,6 +59,13 @@ const initial = () =>
     ).doc,
     plugins: createDocumentEditing(documentSchema),
   });
+
+// The document with its paragraph's id, as selection actions name their passages' elements.
+function withIds() {
+  const state = initial();
+  const repair = repairElementIds(state);
+  return repair ? state.apply(repair) : state;
+}
 
 // Where the document's first text starts.
 function textStart(state: EditorState): number {
@@ -95,7 +102,7 @@ function Harness({
       editable={editable}
       aria-label="Report"
       handleRef={handleRef}
-      fonts={TEST_FONTS}
+      host={{ fonts: TEST_FONTS }}
     />
   );
 }
@@ -206,6 +213,48 @@ const section = (...ids: string[]) => ({
 });
 
 describe('DocumentEditor', () => {
+  it('DOCE-HOST-1.31 asks the selection actions of its host, and none without them', async () => {
+    const run = vi.fn<SelectionActionsAdapter['run']>(async () => ({ ok: true, value: {} }));
+    const handle = createRef<DocumentEditorHandle>();
+    const Shown = ({ host }: { host: DocumentEditorProps['host'] }) => {
+      const [state, setState] = useState(withIds);
+      return (
+        <DocumentEditor
+          state={state}
+          onStateChange={setState}
+          template={TEMPLATE}
+          layout="web"
+          editable
+          aria-label="Report"
+          handleRef={handle}
+          host={host}
+        />
+      );
+    };
+    const { rerender } = render(<Shown host={{ fonts: TEST_FONTS }} />);
+    await waitFor(() => expect(handle.current).not.toBeNull());
+    act(() => {
+      handle.current?.run(selectHello);
+    });
+    await expect(
+      handle.current?.runSelectionAction({ action: 'shorten', mode: 'direct' }),
+    ).resolves.toBeNull();
+    rerender(<Shown host={{ fonts: TEST_FONTS, selectionActions: { agent: 'helper', run } }} />);
+    act(() => {
+      handle.current?.run(selectHello);
+    });
+    let answered: unknown;
+    await act(async () => {
+      answered = await handle.current?.runSelectionAction({ action: 'shorten', mode: 'direct' });
+    });
+    expect(answered).toEqual({ ok: true, threads: [] });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0]?.[0]).toMatchObject({
+      action: 'shorten',
+      passages: [expect.objectContaining({ text: 'Hello' })],
+    });
+  });
+
   it('DOCE-EDITOR-1.1 shows the document with its layout, mode and template values', () => {
     const { container } = render(<Harness editable layout="web" />);
     const document = screen.getByRole('textbox', { name: 'Report' });
@@ -458,8 +507,8 @@ describe('DocumentEditor', () => {
             onStateChange={setState}
             template={TEMPLATE}
             nodeViews={views}
-            fonts={TEST_FONTS}
             aria-label="Report"
+            host={{ fonts: TEST_FONTS }}
           />
         </>
       );
@@ -494,9 +543,9 @@ describe('DocumentEditor', () => {
           onStateChange={setState}
           template={template}
           nodeViews={views}
-          fonts={TEST_FONTS}
           aria-label="Report"
           handleRef={handle}
+          host={{ fonts: TEST_FONTS }}
         />
       );
     }
@@ -536,9 +585,9 @@ describe('DocumentEditor', () => {
         onStateChange={() => undefined}
         template={TEMPLATE}
         nodeViews={views}
-        fonts={TEST_FONTS}
         aria-label="Report"
         handleRef={handle}
+        host={{ fonts: TEST_FONTS }}
       />,
     );
     await handle.current?.whenSettled();
@@ -574,9 +623,9 @@ describe('DocumentEditor', () => {
           state={state}
           onStateChange={setState}
           template={TEMPLATE}
-          fonts={TEST_FONTS}
           aria-label="Report"
           handleRef={handle}
+          host={{ fonts: TEST_FONTS }}
         />
       );
     }
@@ -606,11 +655,11 @@ describe('DocumentEditor', () => {
           state={state}
           onStateChange={setState}
           template={TEMPLATE}
-          fonts={TEST_FONTS}
           suggesting
           author="writer"
           aria-label="Report"
           handleRef={handle}
+          host={{ fonts: TEST_FONTS }}
         />
       );
     }
@@ -703,7 +752,7 @@ describe('DocumentEditor', () => {
         layout="page"
         aria-label="Report"
         handleRef={handle}
-        fonts={fonts}
+        host={{ fonts }}
       />,
     );
     await expect(handle.current?.whenSettled()).resolves.toBe('settled');
@@ -742,7 +791,7 @@ describe('DocumentEditor', () => {
         layout="page"
         aria-label="Report"
         handleRef={handle}
-        fonts={fonts}
+        host={{ fonts }}
       />
     );
     const { container, rerender } = render(shown(TEMPLATE));
@@ -978,9 +1027,9 @@ describe('DocumentEditor', () => {
           state={state}
           onStateChange={setState}
           template={template}
-          variables={variables}
           editable={editable}
           aria-label="Report"
+          host={{ variables }}
         />
       );
     }
@@ -1038,8 +1087,8 @@ describe('DocumentEditor', () => {
           state={state}
           onStateChange={setState}
           template={template}
-          variables={variables}
           aria-label="Report"
+          host={{ variables }}
         />
       );
     }
@@ -1115,10 +1164,10 @@ describe('DocumentEditor host layout rules', () => {
           onStateChange={setCurrent}
           template={TEMPLATE}
           layout="page"
-          fonts={TEST_FONTS}
           aria-label="Report"
           handleRef={handle}
           layoutRules={{ paragraph: { endsPage: true } }}
+          host={{ fonts: TEST_FONTS }}
         />
       );
     }
@@ -1146,10 +1195,10 @@ describe('DocumentEditor host layout rules', () => {
           onStateChange={setCurrent}
           template={TEMPLATE}
           layout="page"
-          fonts={TEST_FONTS}
           aria-label="Report"
           handleRef={handle}
           layoutRules={{ paragraph: { endsPage: ends } }}
+          host={{ fonts: TEST_FONTS }}
         />
       );
     }

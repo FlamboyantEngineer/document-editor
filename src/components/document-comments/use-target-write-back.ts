@@ -10,7 +10,7 @@ import { lostCommentThreads } from '../../engine/comment-anchors.js';
 import { describeCommentTarget } from '../../engine/index.js';
 import type { CommentTarget, CommentThread } from '../../host/index.js';
 import type { EditorContext, ShownStore } from '../document-editor/document-editor.js';
-import type { DocumentCommentsOptions } from './document-comments.js';
+import type { EditorComments } from './editor-comments.js';
 import { followPauses } from './editor-pauses.js';
 import type { CommentThreads } from './use-comment-threads.js';
 
@@ -68,7 +68,7 @@ export function useTargetWriteBack({
   editor: ShownStore<EditorContext> | null;
   comments: CommentThreads;
   editable: boolean;
-  source: Pick<DocumentCommentsOptions, 'store' | 'documentId'>;
+  source: Pick<EditorComments, 'store' | 'documentId'>;
 }): void {
   const latest = useRef(comments);
   useLayoutEffect(() => {

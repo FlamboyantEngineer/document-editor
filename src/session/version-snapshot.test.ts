@@ -150,7 +150,8 @@ describe('revision discussion snapshots', () => {
     const historical = opened.value.version;
     expect(historical.threads?.[0]?.entries.map(({ text }) => text)).toEqual(['Original']);
     const props = historicalEditorProps(versions, { view: opened.value });
-    expect(props.comments).toMatchObject({ store: historical.comments, canComment: false });
+    expect(props.comments).toMatchObject({ canComment: false });
+    expect(props.host).toMatchObject({ comments: historical.comments });
     const listed = await historical.comments.list('doc');
     if (!listed.ok) throw new Error('No historical discussion.');
     listed.value[0]?.entries.splice(0);

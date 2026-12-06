@@ -114,7 +114,7 @@ describe('the link card', () => {
 
   it('DOCE-EDITOR-4.33 opens the address through the host, and removes the link leaving its text', async () => {
     const open = vi.fn();
-    const { user, view, select } = await setup({ links: { open } });
+    const { user, view, select } = await setup({ host: { links: { open } } });
     select(IN_LINK);
     await waitFor(() => expect(card()).toBeInTheDocument());
     await user.click(button('Open link'));

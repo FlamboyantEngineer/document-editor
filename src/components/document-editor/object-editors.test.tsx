@@ -60,8 +60,8 @@ function Harness({ handleRef, notify }: HarnessProps) {
       template={TEMPLATE}
       layout="web"
       handleRef={handleRef}
-      feedback={notify ? { notify } : undefined}
       aria-label="Report"
+      host={{ feedback: notify ? { notify } : undefined }}
     />
   );
 }

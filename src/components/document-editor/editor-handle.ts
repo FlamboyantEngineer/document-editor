@@ -119,13 +119,11 @@ export interface DocumentEditorHandle {
   /** Applies a batch of automation edits (DOCE-AUTOMATION) and dispatches it when it is accepted. */
   applyEdits(edits: readonly AutomationEdit[], options: AutomationOptions): AutomationResult | null;
   /**
-   * Asks the host's provider to act on the selected text and records its answer as the agent's
-   * suggestions and comment threads (`runSelectionAction`); null before the editor is mounted.
+   * Asks the host's `selectionActions` provider to act on the selected text and records its answer
+   * as the agent's suggestions and comment threads (`runSelectionAction`); null before the editor
+   * is mounted or without the provider.
    */
-  runSelectionAction(
-    adapter: SelectionActionsAdapter,
-    options: SelectionActionOptions,
-  ): Promise<SelectionActionResult | null>;
+  runSelectionAction(options: SelectionActionOptions): Promise<SelectionActionResult | null>;
   /**
    * Resolves once the pages are laid out with no layout due and the views that follow them have
    * drawn: with `settled`, or `failed` when they could not be laid out. At once in the web layout.
@@ -245,6 +243,18 @@ function readPagesLayout(layout: LayoutProgress, markup: SuggestionMarkup | unde
     : layout.pagesLayout();
 }
 
+// The handle's ways to wait for the layout and read it.
+function layoutMethods(layout: LayoutProgress) {
+  return {
+    whenSettled: layout.whenSettled,
+    layoutStats: layout.stats,
+    textLines: layout.textLines,
+    pagesLayout: (options?: { readonly markup?: SuggestionMarkup | undefined }) =>
+      readPagesLayout(layout, options?.markup),
+    drawAllLines: layout.drawAllLines,
+  } satisfies Partial<DocumentEditorHandle>;
+}
+
 /** Gives the host a handle on the editor through its `handleRef`. */
 export function useEditorHandle(
   ref: Ref<DocumentEditorHandle> | undefined,
@@ -258,10 +268,12 @@ export function useEditorHandle(
     panes,
     openFind,
     references,
+    selectionActions,
   }: CommentRefs & {
     template: TemplateFile;
     drawing: RefObject<SnapshotDrawing | null>;
     references: ReferenceSourceAdapter | undefined;
+    selectionActions: SelectionActionsAdapter | undefined;
     layout: LayoutProgress;
     panes: EditorPanes;
     openFind: ((mode?: FindBarMode) => boolean) | null;
@@ -303,17 +315,24 @@ export function useEditorHandle(
         if (result.ok) view.dispatch(result.tr);
         return result;
       },
-      runSelectionAction: async (adapter, options) =>
-        view ? runSelectionAction(view, adapter, options) : null,
-      whenSettled: layout.whenSettled,
-      layoutStats: layout.stats,
-      textLines: layout.textLines,
-      pagesLayout: (options) => readPagesLayout(layout, options?.markup),
-      drawAllLines: layout.drawAllLines,
+      runSelectionAction: async (options) =>
+        view && selectionActions ? runSelectionAction(view, selectionActions, options) : null,
+      ...layoutMethods(layout),
       visibleElements: () => (view ? measureVisibleElements(view) : []),
       visiblePages: () => (view ? measureVisiblePages(view) : []),
       revealPane: (paneId, options) => panes.reveal(paneId, options),
     }),
-    [view, startCommentRef, openThreadRef, template, drawing, layout, openFind, panes, references],
+    [
+      view,
+      startCommentRef,
+      openThreadRef,
+      template,
+      drawing,
+      layout,
+      openFind,
+      panes,
+      references,
+      selectionActions,
+    ],
   );
 }

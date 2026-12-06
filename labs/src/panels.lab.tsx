@@ -183,7 +183,6 @@ function Lab() {
         </fieldset>
       </div>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={BASE_TEMPLATE}
@@ -191,6 +190,7 @@ function Lab() {
         find={findInPane ? 'pane' : true}
         panels={{ start: panel }}
         aria-label="Sample document"
+        host={{ fonts: LAB_FONTS }}
       >
         <aside className="lab-panels" aria-label="Panes on their own">
           <DocumentOutline

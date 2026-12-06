@@ -157,7 +157,6 @@ function HostPreview({ preview }: { preview: TemplatePreview }) {
         </output>
       </p>
       <DocumentEditor
-        fonts={LAB_FONTS}
         state={state}
         onStateChange={setState}
         template={preview.template}
@@ -166,6 +165,7 @@ function HostPreview({ preview }: { preview: TemplatePreview }) {
         onRegionChange={preview.onRegionChange}
         scrollable
         aria-label="Host preview document"
+        host={{ fonts: LAB_FONTS }}
       />
     </section>
   );
@@ -348,8 +348,7 @@ function Lab() {
       </p>
       <TemplateWorkspace
         key={mount}
-        store={store}
-        pageFonts={LAB_FONTS}
+        host={{ templates: store, fonts: LAB_FONTS, assets }}
         {...(options.route
           ? { templateId: route.id, revision: route.revision }
           : {
@@ -403,7 +402,6 @@ function Lab() {
         )}
         canDelete
         personOf={(author) => ({ name: author === 'me' ? 'You' : author })}
-        assets={assets}
         extensions={{
           rows: {
             identity: [

@@ -8,16 +8,22 @@ import { DEFAULT_SYMBOLS } from './symbols.js';
 
 /** What the insert items offer, kept while the host's features stay the same. */
 export function useInsertFeatures(props: Omit<DocumentEditorProps, 'state'>): InsertFeatures {
-  const linkedCode = Boolean(props.codeSource);
-  const glossary = Boolean(props.glossary);
-  const scripts = Boolean(props.scriptRunner);
-  const references = Boolean(props.referenceSource);
-  const diagrams = Boolean(props.diagrams);
-  const { assets } = props;
+  const {
+    codeSource,
+    glossary: terms,
+    scripts: runner,
+    references: cited,
+    assets,
+  } = props.host ?? {};
+  const linkedCode = Boolean(codeSource);
+  const glossary = Boolean(terms);
+  const scripts = Boolean(runner);
+  const references = Boolean(cited);
+  const diagrams = Boolean(props.host?.diagrams);
   const imageSearch = useMemo(() => assets?.search?.bind(assets), [assets]);
   const symbols = props.symbols ?? DEFAULT_SYMBOLS;
   const custom = customStyleNames(props.template).join('\n');
-  const { variables } = props;
+  const variables = props.host?.variables;
   const templateContent = Boolean(props.onRegionChange ?? props.onTemplatePartChange);
   return useMemo<InsertFeatures>(
     () => ({

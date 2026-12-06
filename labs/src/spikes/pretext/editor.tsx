@@ -53,7 +53,6 @@ function FixtureEditor({ draft, ready }: { draft: Draft; ready: () => void }) {
       state={state}
       onStateChange={setState}
       template={BASE_TEMPLATE}
-      fonts={LAB_FONTS}
       author={identity.currentPerson().id}
       editable={mode === 'edit' || mode === 'suggest'}
       suggesting={mode === 'suggest'}
@@ -64,8 +63,6 @@ function FixtureEditor({ draft, ready }: { draft: Draft; ready: () => void }) {
       onZoomChange={setZoom}
       comments={
         comments && {
-          store: comments,
-          identity,
           documentId: draft.name,
           presentation: 'cards',
           canComment: mode !== 'read',
@@ -79,6 +76,7 @@ function FixtureEditor({ draft, ready }: { draft: Draft; ready: () => void }) {
       find
       scrollable
       aria-label="Fixture editor"
+      host={{ fonts: LAB_FONTS, comments: comments || undefined, identity }}
     />
   );
 }

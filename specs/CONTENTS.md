@@ -148,7 +148,7 @@ Verification: `src/engine/contents.test.ts`, `e2e/contents.spec.ts`
 
 ### DOCE-CONTENTS-2.12 - Lists a document editor draws
 
-A document editor (`DocumentEditor`) shall draw the lists of contents of a document whose state holds no contents plugin of the host's own, under its template and with the kinds and labels of its `contents` prop, a list of references linking where its `referenceSource` adapter's `href` says, and draw them again when its template changes. A contents plugin the host installs shall be kept in its place.
+A document editor (`DocumentEditor`) shall draw the lists of contents of a document whose state holds no contents plugin of the host's own, under its template and with the kinds and labels of its `contents` prop, a list of references linking where its host's `references` adapter's `href` says, and draw them again when its template changes. A contents plugin the host installs shall be kept in its place.
 
 Implementation: `src/components/document-editor/editor-contents.ts`, `src/components/document-editor/layout-own-plugins.ts`, `src/components/document-editor/use-document-layout.ts`
 Verification: `src/components/document-editor/editor-contents.test.tsx`
