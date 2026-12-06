@@ -42,6 +42,7 @@ export type {
 } from './adapters.js';
 export type {
   AssetAdapter,
+  AssetSearchOptions,
   AssetSearchPage,
   AssetUploadOptions,
   DiagramAdapter,
