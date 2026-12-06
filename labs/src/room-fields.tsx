@@ -77,20 +77,17 @@ function leasedAdapter(rooms: SessionRooms, person: string): CollaborationAdapte
         get awareness() {
           return shared.awareness;
         },
-        get whenSynced() {
-          return shared.whenSynced;
-        },
-        state: () => shared.state(),
+        getState: () => shared.getState(),
         subscribe: (onState) => shared.subscribe(onState),
         whenStored: () => shared.whenStored(),
         isRemoteOrigin: (origin) => shared.isRemoteOrigin(origin),
-        unconfirmedUpdates: () => shared.unconfirmedUpdates(),
-        close: () => {
+        getUnconfirmedUpdates: () => shared.getUnconfirmedUpdates(),
+        destroy: () => {
           if (closed) return;
           closed = true;
           held.count -= 1;
           if (held.count > 0) return;
-          shared.close();
+          shared.destroy();
           if (lease === held) lease = null;
         },
       };

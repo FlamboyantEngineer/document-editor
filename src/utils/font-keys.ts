@@ -1,4 +1,4 @@
-import type { FontFaceFile } from '../host/font-files.js';
+import type { FontFaceFile } from '../host/font-adapters.js';
 import { bytesHash } from './bytes-hash.js';
 
 const genericFamilies = new Set([

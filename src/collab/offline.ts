@@ -103,8 +103,8 @@ export function captureRoomDraft(
 ): RoomDraft {
   const { doc } = connection;
   const state = encodeStateAsUpdate(doc);
-  const unconfirmed = connection.unconfirmedUpdates().map((update) => new Uint8Array(update));
-  const settled = unconfirmed.length === 0 && !connection.state().hasUnconfirmedChanges;
+  const unconfirmed = connection.getUnconfirmedUpdates().map((update) => new Uint8Array(update));
+  const settled = unconfirmed.length === 0 && !connection.getState().hasUnconfirmedChanges;
   return {
     mode: 'room',
     generation: readRoomGeneration(doc),
@@ -130,8 +130,8 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
   let confirmed: Uint8Array | null = options.restored?.confirmed
     ? new Uint8Array(options.restored.confirmed)
     : null;
-  let unconfirmedBefore = connection.state().hasUnconfirmedChanges;
-  let connectedBefore = connection.state().status === 'connected';
+  let unconfirmedBefore = connection.getState().hasUnconfirmedChanges;
+  let connectedBefore = connection.getState().status === 'connected';
   let stopped = false;
 
   const capture = (): RoomDraft => {

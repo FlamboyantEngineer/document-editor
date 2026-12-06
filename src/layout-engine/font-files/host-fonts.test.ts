@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
 import { harfBuzzWasm, referenceFaces } from '../../../test/font-files-node.js';
 import type { FontsAdapter, HostResult } from '../../host/adapters.js';
-import type { FontFiles, FontShaper } from '../../host/font-files.js';
+import type { FontFiles, FontShaper } from '../../host/font-adapters.js';
 import { loadHostFonts, PENDING_FONTS } from './host-fonts.js';
 
 const served = (): FontFiles => ({

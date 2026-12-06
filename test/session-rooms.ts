@@ -22,7 +22,6 @@ import {
 import { Doc } from '@y/y';
 import { documentToYjs } from '../src/collab/convert.js';
 import { restoreRoomDraft } from '../src/collab/offline.js';
-import { roomConnection } from '../src/collab/room-connection.js';
 import type { CollaborationAdapter } from '../src/host/session-adapters.js';
 import type { DocumentFile } from '../src/model/index.js';
 import { isFunction } from '../src/utils/value-guards.js';
@@ -155,7 +154,7 @@ export function createSessionRooms({ documents, ...options }: SessionRoomsOption
           down = false;
           providers.push(provider);
           opened.set(person, provider);
-          return Promise.resolve({ ok: true, value: roomConnection(provider) });
+          return Promise.resolve({ ok: true, value: provider });
         },
       };
     },

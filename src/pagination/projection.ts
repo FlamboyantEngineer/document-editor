@@ -21,7 +21,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { PagesLayout } from '../document/pages-layout.js';
 import { bodySelectionView } from '../engine/body-selection-view.js';
 import { withFootnoteNumbers } from '../engine/footnote-numbers.js';
-import type { FontFiles } from '../host/font-files.js';
+import type { FontFiles } from '../host/font-adapters.js';
 import {
   FRAGMENT_RULES,
   type FragmentRules,

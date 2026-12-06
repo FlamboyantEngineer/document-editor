@@ -13,7 +13,7 @@ import type { DocumentDraft, RoomConnection, RoomState } from '../host/session-a
 import { accessDrafts } from './draft-access.js';
 import { failure, loadCapabilities } from './open-document.js';
 import type { RoomBinding, SharedConnection } from './room-binding.js';
-import { roomRefusal } from './room-status.js';
+import { firstSync } from './room-status.js';
 import { createValueStore, type WritableStore } from './value-store.js';
 
 /** A room-mode draft as the drafts adapter keeps it. */
@@ -77,24 +77,6 @@ async function roomDraft(
   return { ok: true, value: kept.value?.mode === 'room' ? kept.value : undefined };
 }
 
-// Waits for the connection's first sync: null once it synced, or why it did not.
-async function firstSync(connection: RoomConnection, signal: AbortSignal) {
-  if (signal.aborted) return ABORTED;
-  let abort = doNothing;
-  const aborted = new Promise<void>((resolve) => {
-    abort = resolve;
-    signal.addEventListener('abort', abort, { once: true });
-  });
-  try {
-    await Promise.race([connection.whenSynced, aborted]);
-  } catch {
-    return roomRefusal(connection.state()) ?? failure('denied', 'The room refused the connection.');
-  } finally {
-    signal.removeEventListener('abort', abort);
-  }
-  return signal.aborted ? ABORTED : null;
-}
-
 /**
  * Connects the document's room and binds its shared document once it synced, or at once when the
  * reader has a room draft to start from, unless `skipDraft`. `onConnected` runs when the connection
@@ -136,14 +118,14 @@ export async function openRoom(
   if (!connected.ok) return connected;
   const connection = connected.value;
   if (!isSharedConnection(connection)) {
-    connection.close();
+    connection.destroy();
     return { ok: false, error: failure('unavailable', 'The room holds no shared document.') };
   }
   let error: HostError | null = signal.aborted ? ABORTED : null;
   if (!error) onConnected();
-  if (!error && !draft) error = await firstSync(connection, signal);
+  if (!error && !draft) error = await firstSync(connection, signal, ABORTED);
   if (error) {
-    connection.close();
+    connection.destroy();
     return { ok: false, error };
   }
   const unreadable = createValueStore<HostError | null>(null);
@@ -176,7 +158,7 @@ export async function openRoom(
  * lost or closed first, whether the room had confirmed them all.
  */
 export async function whenKept(connection: RoomConnection): Promise<boolean> {
-  const now = connection.state();
+  const now = connection.getState();
   if (now.status === 'disconnected') return !now.hasUnconfirmedChanges;
   let stop = doNothing;
   const disconnected = new Promise<boolean>((resolve) => {

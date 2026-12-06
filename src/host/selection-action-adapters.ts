@@ -50,8 +50,8 @@ export interface SelectionActionAnswer {
 export interface SelectionActionsAdapter {
   /** The agent its suggestions and comments are attributed to (its contributor id). */
   readonly agent: string;
-  run(
+  run: (
     request: SelectionActionRequest,
     options?: HostCallOptions,
-  ): Promise<HostResult<SelectionActionAnswer>>;
+  ) => Promise<HostResult<SelectionActionAnswer>>;
 }

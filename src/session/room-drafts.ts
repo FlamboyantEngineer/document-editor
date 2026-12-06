@@ -173,7 +173,7 @@ export function createRoomDrafts(context: RoomDraftsContext) {
       };
       // The room may have refused it before the session follows.
       const stop = room.connection.subscribe(check);
-      queueMicrotask(() => check(room.connection.state()));
+      queueMicrotask(() => check(room.connection.getState()));
       return stop;
     },
     /** Settles a leftover: the reader's version, the room's, or both; then keeps the draft. */

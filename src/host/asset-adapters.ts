@@ -48,7 +48,7 @@ export interface AssetSearchOptions extends HostCallOptions {
 }
 
 export interface AssetAdapter {
-  upload(file: File, options?: AssetUploadOptions): Promise<HostResult<StoredAsset>>;
+  upload: (file: File, options?: AssetUploadOptions) => Promise<HostResult<StoredAsset>>;
   /**
    * The largest file an upload takes, in bytes. The editor names it before a file is chosen and
    * refuses a larger file without calling `upload`.
@@ -59,13 +59,17 @@ export interface AssetAdapter {
    * `cursor` the page after the one that returned it. Without it the editor offers no asset
    * browser, only uploads and addresses.
    */
-  search?(query: string, options?: AssetSearchOptions): Promise<HostResult<AssetSearchPage>>;
+  search?: (query: string, options?: AssetSearchOptions) => Promise<HostResult<AssetSearchPage>>;
   /**
    * URL for an asset id stored in a document, at the snapshot it names when given, as of the time
    * the document shows its assets as of (`asOf`, null or absent for now), such as an earlier
    * version's.
    */
-  resolveUrl(assetId: string, snapshotId?: string, at?: { readonly asOf: string | null }): string;
+  resolveUrl: (
+    assetId: string,
+    snapshotId?: string,
+    at?: { readonly asOf: string | null },
+  ) => string;
 }
 
 /** The diagram a figure shows: the stored asset holding its drawing and source. */
@@ -97,8 +101,8 @@ export interface DiagramAdapter {
    * `onSave`, which the editor applies to the figure at once. The editor aborts `signal` when its
    * dialog closes.
    */
-  edit(
+  edit: (
     diagram: DiagramRef | null,
     options?: DiagramEditOptions,
-  ): Promise<HostResult<StoredDiagram | null>>;
+  ) => Promise<HostResult<StoredDiagram | null>>;
 }

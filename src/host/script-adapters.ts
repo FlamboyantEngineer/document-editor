@@ -63,7 +63,10 @@ export interface ScriptCheckOptions extends HostCallOptions {
 /** Runs a document's scripts, producing the content each script block shows. */
 export interface ScriptRunnerAdapter {
   /** What a script produces, run against the document as it is; the signal stops it. */
-  run(request: ScriptRunRequest, options?: HostCallOptions): Promise<HostResult<ScriptRunOutput>>;
+  run: (
+    request: ScriptRunRequest,
+    options?: HostCallOptions,
+  ) => Promise<HostResult<ScriptRunOutput>>;
   /**
    * The key of what a script would read now. An output whose provenance records another key is
    * stale; without it, no output is.

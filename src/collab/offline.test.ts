@@ -13,8 +13,9 @@ import { applyUpdate, Doc, encodeStateVector, mergeUpdates } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import stored from '../../test/fixtures/yjs-pending-updates.json' with { type: 'json' };
+import { roomSynced } from '../../test/room-synced.js';
 import { createMemoryDrafts } from '../host/memory-session.js';
-import type { LifecycleEvent, RoomConnection } from '../host/session-adapters.js';
+import type { LifecycleEvent } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
@@ -75,32 +76,6 @@ function openProvider(
   return provider;
 }
 
-// A provider as the host's room connection.
-function asConnection(provider: RoomProvider): RoomConnection<Doc> {
-  const state = () => {
-    const { status, access, synced, hasUnconfirmedChanges, refusal, roomGeneration, saveStatus } =
-      provider.getState();
-    return { status, access, synced, hasUnconfirmedChanges, refusal, roomGeneration, saveStatus };
-  };
-  return {
-    doc: provider.doc,
-    awareness: provider.awareness,
-    state,
-    subscribe: (onState) => provider.subscribe(() => onState(state())),
-    whenSynced: new Promise<void>((resolve) => {
-      const stop = provider.subscribe((next) => {
-        if (!next.synced) return;
-        stop();
-        resolve();
-      });
-    }),
-    whenStored: () => provider.whenStored(),
-    isRemoteOrigin: (origin) => provider.isRemoteOrigin(origin),
-    unconfirmedUpdates: () => provider.getUnconfirmedUpdates(),
-    close: () => provider.destroy(),
-  };
-}
-
 const textOf = (doc: Doc) => String(doc.get('content').toString());
 
 const write = (doc: Doc, at: number, text: string) => {
@@ -116,8 +91,8 @@ async function readDraft(drafts: ReturnType<typeof createMemoryDrafts>): Promise
 describe('room-mode drafts', () => {
   it('DOCE-SESSION-6.7 keeps the latest state after a lifecycle save and a slow preceding write', async () => {
     const provider = openProvider(startServer(), new Doc());
-    const connection = asConnection(provider);
-    await connection.whenSynced;
+    const connection = provider;
+    await roomSynced(connection);
     provider.disconnect();
     const drafts = createMemoryDrafts();
     const put = drafts.put.bind(drafts);
@@ -167,9 +142,9 @@ describe('room-mode drafts', () => {
 
   it('DOCE-SESSION-6.7 keeps its restored baseline independent of the opened draft', async () => {
     const provider = openProvider(startServer(), new Doc());
-    const connection = asConnection(provider);
-    await connection.whenSynced;
-    connection.unconfirmedUpdates = () => [new Uint8Array([1])];
+    const connection = provider;
+    await roomSynced(connection);
+    connection.getUnconfirmedUpdates = () => [new Uint8Array([1])];
     const restored = captureRoomDraft(connection, { confirmed: new Uint8Array([7, 8]) });
     const keeping = keepRoomDrafts({
       documentId: 'doc',
@@ -188,12 +163,12 @@ describe('room-mode drafts', () => {
 
   it('DOCE-SESSION-6.7 captures unconfirmed bytes independently of the provider queue', async () => {
     const provider = openProvider(startServer(), new Doc());
-    const connection = asConnection(provider);
-    await connection.whenSynced;
+    const connection = provider;
+    await roomSynced(connection);
     const update = new Uint8Array([1, 2, 3]);
     const queued = [update];
     const previous = new Uint8Array([7, 8]);
-    connection.unconfirmedUpdates = () => queued;
+    connection.getUnconfirmedUpdates = () => queued;
     const captured = captureRoomDraft(connection, { confirmed: previous });
     update.fill(0);
     queued.length = 0;
@@ -206,8 +181,8 @@ describe('room-mode drafts', () => {
     const createSocket = startServer();
     const drafts = createMemoryDrafts();
     const provider = openProvider(createSocket, new Doc());
-    const connection = asConnection(provider);
-    await connection.whenSynced;
+    const connection = provider;
+    await roomSynced(connection);
     const kept = keepRoomDrafts({ documentId: 'doc', drafts, connection, delay: 10 });
     write(provider.doc, 0, 'Hello');
     expect(await connection.whenStored()).toBe(true);
@@ -233,12 +208,12 @@ describe('room-mode drafts', () => {
     const createSocket = startServer();
     const drafts = createMemoryDrafts();
     const provider = openProvider(createSocket, new Doc());
-    const connection = asConnection(provider);
-    await connection.whenSynced;
+    const connection = provider;
+    await roomSynced(connection);
     const kept = keepRoomDrafts({ documentId: 'doc', drafts, connection, delay: 1e6 });
     write(provider.doc, 0, 'Hello');
     expect(await connection.whenStored()).toBe(true);
-    await vi.waitFor(() => expect(connection.state().hasUnconfirmedChanges).toBe(false));
+    await vi.waitFor(() => expect(connection.getState().hasUnconfirmedChanges).toBe(false));
     provider.disconnect();
     write(provider.doc, 5, ' offline');
     await kept.flush();
@@ -252,8 +227,8 @@ describe('room-mode drafts', () => {
     const createSocket = startServer();
     const drafts = createMemoryDrafts();
     const provider = openProvider(createSocket, new Doc());
-    const connection = asConnection(provider);
-    await connection.whenSynced;
+    const connection = provider;
+    await roomSynced(connection);
     const listeners: ((event: LifecycleEvent) => void)[] = [];
     const lifecycle = {
       subscribe: (listener: (event: LifecycleEvent) => void) => {
@@ -275,8 +250,8 @@ describe('room-mode drafts', () => {
     const createSocket = startServer();
     const drafts = createMemoryDrafts();
     const provider = openProvider(createSocket, new Doc());
-    const connection = asConnection(provider);
-    await connection.whenSynced;
+    const connection = provider;
+    await roomSynced(connection);
     const kept = keepRoomDrafts({ documentId: 'doc', drafts, connection, delay: 1e6 });
     provider.disconnect();
     write(provider.doc, 0, 'Hello');
@@ -296,8 +271,8 @@ describe('room-mode drafts', () => {
     const createSocket = startServer();
     const drafts = createMemoryDrafts();
     const first = openProvider(createSocket, new Doc());
-    const firstConnection = asConnection(first);
-    await firstConnection.whenSynced;
+    const firstConnection = first;
+    await roomSynced(firstConnection);
     const kept = keepRoomDrafts({ documentId: 'doc', drafts, connection: firstConnection });
     write(first.doc, 0, 'Hello');
     expect(await firstConnection.whenStored()).toBe(true);
@@ -313,7 +288,7 @@ describe('room-mode drafts', () => {
     expect(restoreRoomDraft(doc, draft)).toBe(true);
     expect(textOf(doc)).toBe('Hello offline');
     const second = openProvider(createSocket, doc, draft.unconfirmed);
-    expect(await asConnection(second).whenStored()).toBe(true);
+    expect(await second.whenStored()).toBe(true);
 
     const reader = openProvider(createSocket, new Doc());
     await vi.waitFor(() => expect(textOf(reader.doc)).toBe('Hello offline'));

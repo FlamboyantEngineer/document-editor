@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { referenceFaces } from '../../../test/font-files-node.js';
-import type { FontFaceFile } from '../../host/font-files.js';
+import type { FontFaceFile } from '../../host/font-adapters.js';
 import { readHostFaces } from './host-faces.js';
 import { readWoff } from './woff.js';
 

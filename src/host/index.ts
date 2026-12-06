@@ -1,6 +1,7 @@
 export type {
   CodeSourceAdapter,
   DocumentSave,
+  DocumentSaveError,
   DocumentStoreAdapter,
   DocumentVersion,
   DocumentVersionSnapshot,
@@ -43,6 +44,7 @@ export type {
   UnservedCharacters,
   VariableEntry,
   VariablesAdapter,
+  VersionCreate,
   VersionStoreAdapter,
 } from './adapters.js';
 export type {
@@ -96,7 +98,7 @@ export type {
   ExportsAdapter,
   ExportSnapshotOptions,
 } from './export-adapters.js';
-export type { FontFaceFile, FontFiles, FontShaper } from './font-files.js';
+export type { FontFaceFile, FontFiles, FontShaper } from './font-adapters.js';
 export type {
   LinkedSpreadsheetCapture,
   LinkedSpreadsheetCell,

@@ -65,7 +65,7 @@ function useCitationTargets(
 ): readonly ReferenceTargetBaseline[] {
   const [loaded, setLoaded] = useState<{
     documentId: string;
-    targets: ReferenceTargetBaseline[];
+    targets: readonly ReferenceTargetBaseline[];
   }>();
   useEffect(() => {
     if (!documentId || !source.targets) return undefined;

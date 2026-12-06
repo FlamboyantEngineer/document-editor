@@ -41,10 +41,10 @@ export interface ProofingText {
  * document changed, marks nothing.
  */
 export interface ProoferAdapter {
-  check(
+  check: (
     texts: readonly ProofingText[],
     options?: HostCallOptions,
-  ): Promise<HostResult<readonly (readonly ProofingIssue[])[]>>;
+  ) => Promise<HostResult<readonly (readonly ProofingIssue[])[]>>;
   /** Adds a word to the reader's dictionary, when the proofer keeps one. */
   addWord?: ((word: string, options?: HostCallOptions) => Promise<HostResult<void>>) | undefined;
   /** Turns a rule off for the reader, when the proofer keeps their choice. */

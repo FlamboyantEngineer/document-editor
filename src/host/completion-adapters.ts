@@ -31,12 +31,12 @@ export type CompletionAvailability = { available: true } | { available: false; r
 export interface CompletionAdapter {
   /** The agent a taken completion is attributed to (its contributor id). */
   readonly agent: string;
-  complete(
+  complete: (
     request: CompletionContext,
     options?: HostCallOptions,
-  ): Promise<HostResult<CompletionAnswer>>;
+  ) => Promise<HostResult<CompletionAnswer>>;
   /** Whether completion can be asked now; always available when not given. */
-  availability?(): CompletionAvailability;
+  availability?: () => CompletionAvailability;
   /** Calls back whenever availability changes; gives the unsubscribe. */
-  subscribe?(listener: () => void): () => void;
+  subscribe?: (listener: () => void) => () => void;
 }

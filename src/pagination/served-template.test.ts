@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FontFaceFile } from '../host/font-files.js';
+import type { FontFaceFile } from '../host/font-adapters.js';
 import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from '../model/index.js';
 import { renameTemplateFonts, resolveServedTemplate } from './served-template.js';
 

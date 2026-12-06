@@ -8,6 +8,7 @@ import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { positionOf } from '../../test/projection-fixtures.js';
+import { roomSynced } from '../../test/room-synced.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
 import { createRoomScope } from '../collab/room-scope.js';
@@ -194,11 +195,11 @@ describe('createDocumentSession in room mode', () => {
       connect: async (documentId, options) => {
         const connected = await rooms.connect(documentId, options);
         if (!connected.ok) return connected;
-        const close = () => {
+        const destroy = () => {
           closed = true;
-          connected.value.close();
+          connected.value.destroy();
         };
-        return { ok: true, value: { ...connected.value, doc: { content: [] }, close } };
+        return { ok: true, value: { ...connected.value, doc: { content: [] }, destroy } };
       },
     };
     const session = createDocumentSession({
@@ -618,10 +619,10 @@ describe('createDocumentSession in room mode', () => {
     const connected = await room.adapter('ada').connect('doc');
     if (!connected.ok) throw new Error('The rooms did not connect.');
     const connection = connected.value;
-    await connection.whenSynced;
-    expect(connection.state()).toMatchObject({ status: 'connected', access: 'read-write' });
-    expect(connection.unconfirmedUpdates()).toEqual([]);
-    connection.close();
+    await roomSynced(connection);
+    expect(connection.getState()).toMatchObject({ status: 'connected', access: 'read-write' });
+    expect(connection.getUnconfirmedUpdates()).toEqual([]);
+    connection.destroy();
     expect(room.sockets.at(-1)?.closedByClient).toBe(true);
   });
 

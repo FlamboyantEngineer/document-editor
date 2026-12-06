@@ -103,7 +103,7 @@ describe('createRoomCommentStore', () => {
     const join = openRoom();
     const editor = await join('editor');
     const commenter = await join('commenter');
-    const told: CommentThread[][] = [];
+    const told: (readonly CommentThread[])[] = [];
     const stop = editor.store.subscribe?.('doc', (threads) => told.push(threads));
     await commenter.store.create('doc', { id: 't1', quote: 'blue', text: 'Why blue?' });
     await commenter.store.reply('doc', { threadId: 't1', text: 'Still asking' });
@@ -272,7 +272,7 @@ function attributeNames(doc: Doc): string[] {
 describe('readRoomThreads', () => {
   it('DOCE-COMMENTS-2.20 leaves out what is not a thread or a comment, keeping the rest', async () => {
     const { first, second, exchange, ada } = writers();
-    const told: CommentThread[][] = [];
+    const told: (readonly CommentThread[])[] = [];
     ada.subscribe?.('doc', (threads) => told.push(threads));
     await ada.create('doc', { id: 't1', quote: 'blue', text: 'First' });
     exchange();

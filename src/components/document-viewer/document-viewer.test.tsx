@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../../test/pages-fixtures.js';
-import type { FontFaceFile } from '../../host/font-files.js';
+import type { FontFaceFile } from '../../host/font-adapters.js';
 import type { LinkAdapter } from '../../host/index.js';
 import { BASE_TEMPLATE } from '../../model/index.js';
 import { engineNumbers } from '../../pagination/engine-numbers.js';
