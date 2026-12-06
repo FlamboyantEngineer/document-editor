@@ -48,24 +48,33 @@ export function useSessionValue<T>(store: ValueStore<T>): T {
 
 /**
  * Opens a document session while the component is shown, and again whenever the host, the
- * document or the mode changes; null until the first one opens. The other options are read when a
+ * document or the mode changes; null until the first one opens, and while the one for a new host,
+ * document or mode opens, never the previous one (DOCE-SESSION-1.6). The other options are read when a
  * session opens.
  */
 export function useDocumentSession(options: DocumentSessionOptions): DocumentSession | null {
-  const [session, setSession] = useState<DocumentSession | null>(null);
+  // The session with what it was opened for: one opened for another host, document or mode is
+  // closed, and is never given out while its replacement opens.
+  const [opened, setOpened] = useState<{
+    session: DocumentSession;
+    host: DocumentSessionOptions['host'];
+  } | null>(null);
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
   }, [options]);
   const { host, documentId, mode } = options;
   useEffect(() => {
-    const opened = createDocumentSession({ ...latest.current, host, documentId, mode });
+    const session = createDocumentSession({ ...latest.current, host, documentId, mode });
     // The session is opened outside React, by this effect, and closes with it.
 
-    setSession(opened);
-    return () => opened.close();
+    setOpened({ session, host });
+    return () => session.close();
   }, [host, documentId, mode]);
-  return session;
+  const session = opened?.session;
+  const current =
+    session?.documentId === documentId && session.mode === mode && opened?.host === host;
+  return current ? session : null;
 }
 
 /** Shows the editor a session's document once it loads, and a fallback until then. */
