@@ -3,7 +3,7 @@
 // pages are not laid out and the phase says why. No fallback font is ever measured.
 
 import type { FontsAdapter } from '../../host/adapters.js';
-import type { FontFiles } from '../../host/font-files.js';
+import type { FontFiles } from '../../host/font-adapters.js';
 import { hostResult } from '../../host/host-result.js';
 import { askBefore } from '../../utils/ask-before.js';
 import { type ReadFace, readHostFaces } from './host-faces.js';

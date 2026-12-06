@@ -4,7 +4,7 @@
 // harfbuzzjs's wasm build needs five imports from its Emscripten runtime; they are given here, so
 // its JavaScript glue (which fetches the wasm from its own URL) is not loaded.
 
-import type { FontShaper } from '../../host/font-files.js';
+import type { FontShaper } from '../../host/font-adapters.js';
 import { type Exports, nativeExports, type Pointer } from './harfbuzz-exports.js';
 
 /** A shaped run: per glyph, its id, its cluster (offset into the text) and its advance in font units. */

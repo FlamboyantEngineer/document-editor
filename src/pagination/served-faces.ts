@@ -6,7 +6,7 @@ import {
   type FontsDocument,
   registerFaces,
 } from '../document/font-registry.js';
-import type { FontFaceFile, FontFiles } from '../host/font-files.js';
+import type { FontFaceFile, FontFiles } from '../host/font-adapters.js';
 import type { ReadFace } from '../layout-engine/font-files/host-faces.js';
 import type { FontFileMeasurer } from '../layout-engine/font-files/measurer.js';
 import { addFontGenerics, familyKey, uniqueFontFaces } from '../utils/font-keys.js';

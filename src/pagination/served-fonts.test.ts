@@ -6,7 +6,7 @@ import { harfBuzzWasm, referenceFaces, scriptFaces } from '../../test/font-files
 import { expectInstance } from '../../test/narrowing.js';
 import { type FontsDocument, registerFaces } from '../document/font-registry.js';
 import type { FontsAdapter, HostResult, UnservedCharacters } from '../host/adapters.js';
-import type { FontFaceFile, FontFiles, FontShaper } from '../host/font-files.js';
+import type { FontFaceFile, FontFiles, FontShaper } from '../host/font-adapters.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { replaceFonts } from './font-settings.js';

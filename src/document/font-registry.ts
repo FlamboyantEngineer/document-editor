@@ -4,7 +4,7 @@
 // surface holds draws them under a family of its own, so two surfaces never draw each other's
 // glyphs. A face goes from the document once no surface draws it.
 
-import type { FontFaceFile, FontFiles } from '../host/font-files.js';
+import type { FontFaceFile, FontFiles } from '../host/font-adapters.js';
 import { familyKey, fontFaceKey, uniqueFontFaces, unquoteFamily } from '../utils/font-keys.js';
 
 /** The faces a document draws with, as the registry adds and removes them. */

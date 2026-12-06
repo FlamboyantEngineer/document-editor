@@ -157,26 +157,29 @@ export interface CommentActivity {
  * and returns the thread as it is after the change.
  */
 export interface CommentStoreAdapter {
-  list(documentId: string, options?: HostCallOptions): Promise<HostResult<CommentThread[]>>;
-  create(documentId: string, thread: NewCommentThread): Promise<HostResult<CommentThread>>;
+  list: (
+    documentId: string,
+    options?: HostCallOptions,
+  ) => Promise<HostResult<readonly CommentThread[]>>;
+  create: (documentId: string, thread: NewCommentThread) => Promise<HostResult<CommentThread>>;
   /**
    * Adds a reply. Its `id`, when given, is chosen by the editor once for a reply and kept for each
    * retry of it, so a store that already holds a reply by that id returns the thread unchanged.
    */
-  reply(
+  reply: (
     documentId: string,
     reply: { threadId: string; text: string; id?: string | undefined },
-  ): Promise<HostResult<CommentThread>>;
-  setState(
+  ) => Promise<HostResult<CommentThread>>;
+  setState: (
     documentId: string,
     threadId: string,
     state: CommentThreadState,
-  ): Promise<HostResult<CommentThread>>;
+  ) => Promise<HostResult<CommentThread>>;
   /**
    * Deletes a thread: keeps it, deleted by the reader and now, with its comments, and changes it no
    * more. The editor keeps its anchor too, marked deleted.
    */
-  remove(documentId: string, threadId: string): Promise<HostResult<null>>;
+  remove: (documentId: string, threadId: string) => Promise<HostResult<null>>;
   /** Changes the text of the reader's own comment. */
   edit?: (
     documentId: string,
@@ -220,13 +223,16 @@ export interface CommentStoreAdapter {
   /** Tells others the reader is writing in a thread, or has stopped. */
   setTyping?: (documentId: string, threadId: string, isTyping: boolean) => void;
   /** Calls `onActivity` with what others are doing in a document's threads, until unsubscribed. */
-  subscribeActivity?(
+  subscribeActivity?: (
     documentId: string,
-    onActivity: (activity: CommentActivity[]) => void,
-  ): () => void;
+    onActivity: (activity: readonly CommentActivity[]) => void,
+  ) => () => void;
   /**
-   * Calls `onThreads` with a document's threads whenever they change, by the reader or anyone
+   * Calls `listener` with a document's threads whenever they change, by the reader or anyone
    * else, until the returned function is called.
    */
-  subscribe?(documentId: string, onThreads: (threads: CommentThread[]) => void): () => void;
+  subscribe?: (
+    documentId: string,
+    listener: (threads: readonly CommentThread[]) => void,
+  ) => () => void;
 }

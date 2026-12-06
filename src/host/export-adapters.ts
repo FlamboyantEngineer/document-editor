@@ -36,7 +36,7 @@ export interface DocumentExport {
    * Makes the export; the editor tells the reader it started, and how it ended, and aborts the
    * signal when it unmounts or a React Activity hides it.
    */
-  run(request: ExportRequest, options?: HostCallOptions): Promise<HostResult<void>>;
+  run: (request: ExportRequest, options?: HostCallOptions) => Promise<HostResult<void>>;
 }
 
 /** The exports File > Export offers, and the host's print. */

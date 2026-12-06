@@ -1,7 +1,7 @@
 // The pages' recorded layout inputs besides the document, as one key (DOCE-PAGINATION-13.12).
 // Each input is named, so a difference says which input it is.
 
-import type { FontFaceFile, FontFiles } from '../host/font-files.js';
+import type { FontFaceFile, FontFiles } from '../host/font-adapters.js';
 import {
   documentLanguage,
   LAYOUT_RULES,

@@ -7,7 +7,7 @@
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { PrintedContents } from '../engine/contents.js';
 import type { TypesetMath } from '../engine/math-typeset.js';
-import type { FontFiles } from '../host/font-files.js';
+import type { FontFiles } from '../host/font-adapters.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import type { LabelPart, LineMark } from '../layout-engine/line-marks.js';
 import type { PlacedMath } from '../layout-engine/math-atoms.js';

@@ -2,7 +2,7 @@
 // bytes, with a style other than normal or italic, with a weight outside 1 to 1000, or in a format
 // the measurer does not read (WOFF2, a collection) is left out with a problem, and nothing throws.
 
-import type { FontFaceFile, FontFiles } from '../../host/font-files.js';
+import type { FontFaceFile, FontFiles } from '../../host/font-adapters.js';
 import { fontFaceKey } from '../../utils/font-keys.js';
 import type { Writable } from '../../utils/writable.js';
 import type { ServedFace } from './faces.js';

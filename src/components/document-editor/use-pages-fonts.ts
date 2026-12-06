@@ -14,7 +14,7 @@ import {
   useState,
 } from 'react';
 import type { EditorHost, FontsAdapter } from '../../host/adapters.js';
-import type { FontFiles } from '../../host/font-files.js';
+import type { FontFiles } from '../../host/font-adapters.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
   type BrowserLayoutReason,

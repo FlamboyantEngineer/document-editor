@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useMemo, useState } from 'react';
 import { type FaceRegistration, registerFaces } from '../../document/font-registry.js';
-import type { FontFiles } from '../../host/font-files.js';
+import type { FontFiles } from '../../host/font-adapters.js';
 import type { TemplateFile } from '../../model/index.js';
 import { aliasTemplateFonts, resolveServedTemplate } from '../../pagination/served-template.js';
 

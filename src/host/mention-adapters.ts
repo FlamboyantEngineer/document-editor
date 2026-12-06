@@ -25,7 +25,7 @@ export type MentionTextRun =
 /** What comments may mention, and how mentions are written into a comment's text. */
 export interface MentionsAdapter {
   /** The people, groups and assistants matching what the reader typed after `@`. */
-  find(query: string, options?: HostCallOptions): Promise<HostResult<readonly MentionTarget[]>>;
+  find: (query: string, options?: HostCallOptions) => Promise<HostResult<readonly MentionTarget[]>>;
   /**
    * Writes a target into the text. Defaults to `@[Name](id)` for a person and `@kind[Name](id)`
    * for another kind.
@@ -42,5 +42,5 @@ export interface MentionsAdapter {
    * Whether a group, or another target that stands for people, includes a person, so a thread
    * that mentions it counts as theirs.
    */
-  includes?(target: { kind: string; id: string }, personId: string): boolean;
+  includes?: (target: { kind: string; id: string }, personId: string) => boolean;
 }

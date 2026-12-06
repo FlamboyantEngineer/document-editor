@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { fontsourceFaces, harfBuzzWasm } from '../../test/font-files-node.js';
 import { pagesState, stubEngine } from '../../test/pages-fixtures.js';
-import type { FontFiles } from '../host/font-files.js';
+import type { FontFiles } from '../host/font-adapters.js';
 import { createHostMeasurer } from '../layout-engine/font-files/measurer.js';
 import { BASE_TEMPLATE, type LayoutRule } from '../model/index.js';
 import { isFields, isString } from '../utils/value-guards.js';

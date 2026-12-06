@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import type { FontFaceFile } from '../host/font-files.js';
+import type { FontFaceFile } from '../host/font-adapters.js';
 import type { JsonValue } from '../utils/value-guards.js';
 import { type FontsDocument, registerFaces } from './font-registry.js';
 

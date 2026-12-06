@@ -3,7 +3,7 @@
 
 import { type RefObject, useMemo } from 'react';
 import type { PagesLayout } from '../../document/pages-layout.js';
-import type { FontFiles } from '../../host/font-files.js';
+import type { FontFiles } from '../../host/font-adapters.js';
 import type { SuggestionMarkup } from '../../layout-engine/hidden-suggestions.js';
 import type { LayoutState, PageTextLines, PaginationStats } from '../../pagination/index.js';
 import { createAllLines } from './all-lines.js';

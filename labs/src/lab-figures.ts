@@ -2,12 +2,7 @@
 // the in-memory host's uploads, and a diagram editor that draws a small diagram at once, as a host's
 // own editor would store one.
 
-import type {
-  AssetAdapter,
-  DiagramAdapter,
-  FoundAsset,
-  StoredDiagram,
-} from '../../src/host/index.js';
+import type { AssetAdapter, DiagramAdapter, DiagramRef, FoundAsset } from '../../src/host/index.js';
 
 const svg = (width: number, height: number, fill: string, label: string) =>
   'data:image/svg+xml;charset=utf-8,' +
@@ -62,7 +57,7 @@ const diagramFile = (revision: number) =>
 export function labDiagrams(assets: AssetAdapter): DiagramAdapter {
   let revisions = 0;
   return {
-    edit: async (diagram: StoredDiagram | null) => {
+    edit: async (diagram: DiagramRef | null) => {
       revisions += 1;
       const stored = await assets.upload(diagramFile(revisions));
       if (!stored.ok) return stored;

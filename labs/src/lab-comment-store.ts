@@ -49,7 +49,7 @@ export function createLabCommentStore(
   onTyping: (threadId: string, isTyping: boolean) => void,
 ): LabCommentStore {
   const answers: Answers = new Map();
-  const latest = new Map<string, CommentThread[]>();
+  const latest = new Map<string, readonly CommentThread[]>();
   const listeners = new Map<string, Set<(threads: CommentThread[]) => void>>();
   const typing = new Map<string, readonly CommentActivity[]>();
   const typingListeners = new Map<string, Set<(activity: CommentActivity[]) => void>>();

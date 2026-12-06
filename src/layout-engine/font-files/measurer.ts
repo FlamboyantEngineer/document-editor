@@ -2,7 +2,7 @@
 // files, and a factory of Canvas-shaped contexts for Pretext's `setMeasureContext`. Everything
 // reaches it as bytes, so it runs the same in a page, a worker or Node, and fetches nothing.
 
-import type { FontFiles, FontShaper } from '../../host/font-files.js';
+import type { FontFiles, FontShaper } from '../../host/font-adapters.js';
 import { uniqueFontFaces } from '../../utils/font-keys.js';
 import type { ReserveCluster } from '../reserved-boxes.js';
 import { reserveUnserved } from './cluster-faces.js';

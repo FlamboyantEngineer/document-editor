@@ -108,7 +108,7 @@ The document editor's pages are always laid out with Pretext, and every text wid
 
 An editor shall identify families case-insensitively and without surrounding quotes. Each family has one pending request at a time, shared by all callers waiting for it. Failed requests may be retried after a delay. The editor treats a synchronous throw from `shaper()` or `files()` like a rejected request. When a later request fails or adds no face or generic mapping, the existing fonts stay available without rebuilding the text engine for that request.
 
-Implementation: `src/host/adapters.ts`, `src/host/font-files.ts`, `src/layout-engine/font-files/host-fonts.ts`, `src/layout-engine/font-files/measurer.ts`, `src/pagination/served-fonts.ts`
+Implementation: `src/host/adapters.ts`, `src/host/font-adapters.ts`, `src/layout-engine/font-files/host-fonts.ts`, `src/layout-engine/font-files/measurer.ts`, `src/pagination/served-fonts.ts`
 Verification: `src/layout-engine/font-files/measurer.test.ts`, `src/pagination/served-fonts.test.ts`, `src/pagination/text-engine.test.ts`, `e2e/text-layout.spec.ts`
 
 #### DOCE-HOST-1.14.2 - Checking the served faces
@@ -150,7 +150,7 @@ Verification: `src/host/memory-host.test.ts`, `e2e/session-room.spec.ts`
 
 ### DOCE-HOST-1.17 - Conflicts with the stored document
 
-A document save refused as `conflict` may carry the document as it is stored now (`error.current`), which the editor merges its changes into without loading it again.
+A document save refused as `conflict` may carry the document as it is stored now (`error.current`, the save's own failure type `DocumentSaveError`; no other method's error has it), which the editor merges its changes into without loading it again.
 
 Implementation: `src/host/adapters.ts`, `src/host/memory-documents.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -252,6 +252,13 @@ A component that reaches the host shall take its adapters in one `host` prop, by
 
 Implementation: `src/host/adapters.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-comments/document-comments.tsx`, `src/components/document-comments/comments-panel.tsx`, `src/components/template-workspace/template-workspace-types.ts`
 Verification: `src/components/document-editor/document-editor.test.tsx`, `src/components/document-comments/comments-panel.test.tsx`
+
+### DOCE-HOST-1.32 - One adapter shape
+
+Every member of an adapter shall be declared as a property holding a function (`load: (id, options) => …`), never in method syntax, so a host may pass an adapter's functions on without binding them; every list an adapter answers or hands a listener shall be `readonly`; every `subscribe` shall name its callback `listener`; a method's input shall be a named type (`DocumentSave`, `VersionCreate`); and the files that declare adapters shall end in `-adapters.ts`. The room connection keeps the room provider's own names (DOCE-SESSION-3.7).
+
+Implementation: `src/host/adapters.ts`, `src/host/comment-adapters.ts`, `src/host/session-adapters.ts`, `src/host/font-adapters.ts`
+Verification: `src/host/memory-host.test.ts`
 
 ## DOCE-HOST-2 - Capabilities
 

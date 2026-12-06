@@ -5,7 +5,7 @@ import type { MeasureContext, MeasuredText } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { TypesetMath } from '../engine/math-typeset.js';
-import type { FontFiles } from '../host/font-files.js';
+import type { FontFiles } from '../host/font-adapters.js';
 import type { ContentsDrawn, ObjectBox } from '../layout-engine/blocks/types.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import type { InsertedText } from '../layout-engine/inserted-text.js';

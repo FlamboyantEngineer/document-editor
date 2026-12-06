@@ -3,7 +3,13 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { hasUnidentifiedElements } from '../engine/unidentified-elements.js';
-import type { EditorHost, HostError, SavedState, StoredDocument } from '../host/adapters.js';
+import type {
+  DocumentSaveError,
+  EditorHost,
+  HostError,
+  SavedState,
+  StoredDocument,
+} from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
@@ -114,6 +120,10 @@ const changedSince = (
 const wouldEmpty = (baseline: StoreBaseline, doc: ProseMirrorNode) =>
   !baseline.empty && isEmptyDocument(doc);
 
+// The document as the store holds it now, which a refused save may carry; a thrown one carries none.
+const storedNow = (error: HostError | DocumentSaveError): StoredDocument | null =>
+  ('current' in error && error.current) || null;
+
 // One save of what the document holds now; a change made meanwhile stays to save.
 // It answers why the store refused it, or null.
 async function saveOnce(saver: Saver, automatic: boolean): Promise<HostError | null> {
@@ -141,7 +151,7 @@ async function saveOnce(saver: Saver, automatic: boolean): Promise<HostError | n
   if (state.closed) return null;
   if (!result.ok) {
     patchStatus(context, { save: 'error', error: result.error });
-    if (result.error.kind === 'conflict') await context.onConflict(result.error.current ?? null);
+    if (result.error.kind === 'conflict') await context.onConflict(storedNow(result.error));
     return result.error;
   }
   takeSaved(saver, { doc, pin, content, key }, result.value);

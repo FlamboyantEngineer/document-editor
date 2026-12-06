@@ -42,6 +42,25 @@ describe('createMemoryHost', () => {
     });
   });
 
+  it('DOCE-HOST-1.32 passes its functions on unbound, and a refused save carries the stored document', async () => {
+    const { documents, versions } = createMemoryHost({
+      documents: [{ id: 'a', content: CONTENT }],
+    });
+    // Each member is a function of its own: taken off the adapter, it still works.
+    const { load, save } = documents;
+    expect(await save('a', { content: CONTENT, baseRevision: 'rev-1' })).toMatchObject({
+      ok: true,
+    });
+    const stale = await save('a', { content: CONTENT, baseRevision: 'rev-1' });
+    expect(stale).toMatchObject({
+      ok: false,
+      error: { kind: 'conflict', current: { revision: 'rev-2', content: CONTENT } },
+    });
+    expect(await load('a')).toMatchObject({ ok: true, value: { revision: 'rev-2' } });
+    const list = versions?.list;
+    expect(await list?.('a')).toMatchObject({ ok: true });
+  });
+
   it('DOCE-HOST-3.2 returns copies and shares nothing between hosts', async () => {
     const options = { documents: [{ id: 'a', content: CONTENT }] };
     const host = createMemoryHost(options);

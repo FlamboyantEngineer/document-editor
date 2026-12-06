@@ -3,7 +3,7 @@
 // names, so a print or a PDF draws its text in the faces its lines were broken in and never in a
 // local font of that name (DOCE-PAGINATION-13.8).
 
-import type { FontFaceFile, FontFiles } from '../host/font-files.js';
+import type { FontFaceFile, FontFiles } from '../host/font-adapters.js';
 import { encodeBase64 } from '../utils/base64.js';
 
 // A value as a CSS string.

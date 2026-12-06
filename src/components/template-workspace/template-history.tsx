@@ -38,7 +38,7 @@ function useVersions(store: TemplateStoreAdapter, templateId: string, revision: 
     if (!revision || !store.versions) return;
     const controller = new AbortController();
     const request = { store, templateId, revision };
-    const listing = async (loading: HostCall<TemplateVersion[]>) => {
+    const listing = async (loading: HostCall<readonly TemplateVersion[]>) => {
       try {
         const versions = await valueOf(loading);
         if (!controller.signal.aborted) setListed({ ...request, versions });

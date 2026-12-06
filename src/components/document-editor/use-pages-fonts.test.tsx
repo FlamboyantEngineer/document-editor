@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
 import { expectPresent } from '../../../test/narrowing.js';
 import type { FontsAdapter } from '../../host/adapters.js';
-import type { FontFaceFile, FontFiles } from '../../host/font-files.js';
+import type { FontFaceFile, FontFiles } from '../../host/font-adapters.js';
 import type { TemplateFile } from '../../model/index.js';
 import type { PagesFonts, ServedFonts } from '../../pagination/served-fonts.js';
 import { type LoadPagesFonts, useShownFonts } from './use-pages-fonts.js';

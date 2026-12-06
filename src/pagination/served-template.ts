@@ -1,7 +1,7 @@
 // The portable font choices in the template the engine lays pages out with and every surface
 // draws them with (DOCE-PAGINATION-12.5). A surface applies its own registered aliases afterward.
 
-import type { FontFiles } from '../host/font-files.js';
+import type { FontFiles } from '../host/font-adapters.js';
 import type { TemplateFile } from '../model/index.js';
 import { firstFamily, splitFontFamilies } from '../model/templates/template-css-values.js';
 import { familyKey, isGenericFamily } from '../utils/font-keys.js';

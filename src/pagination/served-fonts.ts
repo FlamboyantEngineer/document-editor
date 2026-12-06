@@ -5,7 +5,7 @@
 
 import type { FontsDocument } from '../document/font-registry.js';
 import type { FontsAdapter } from '../host/adapters.js';
-import type { FontFiles } from '../host/font-files.js';
+import type { FontFiles } from '../host/font-adapters.js';
 import type { FontFileMeasurer } from '../layout-engine/font-files/measurer.js';
 import type { ReserveCluster } from '../layout-engine/reserved-boxes.js';
 import { askBefore } from '../utils/ask-before.js';

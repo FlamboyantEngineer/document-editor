@@ -41,10 +41,13 @@ export type DocumentDraft =
  * touches itself. A document has at most one draft per mode.
  */
 export interface DraftsAdapter {
-  get(documentId: string, mode: DocumentDraft['mode']): Promise<HostResult<DocumentDraft | null>>;
+  get: (
+    documentId: string,
+    mode: DocumentDraft['mode'],
+  ) => Promise<HostResult<DocumentDraft | null>>;
   /** Keeps a draft, in place of the document's earlier draft in the same mode. */
   put: (documentId: string, draft: DocumentDraft) => Promise<HostResult<null>>;
-  clear(documentId: string, mode: DocumentDraft['mode']): Promise<HostResult<null>>;
+  clear: (documentId: string, mode: DocumentDraft['mode']) => Promise<HostResult<null>>;
 }
 
 /**
@@ -84,26 +87,26 @@ export interface RoomConnection<Doc = unknown, Awareness = unknown> {
   /** The shared document; after a reload (`onReload`), the one that holds the room's content. */
   readonly doc: Doc;
   readonly awareness: Awareness;
-  getState(): RoomState;
-  /** Calls `onState` whenever the state changes, until the returned function is called. */
-  subscribe(onState: (state: RoomState) => void): () => void;
+  getState: () => RoomState;
+  /** Calls `listener` whenever the state changes, until the returned function is called. */
+  subscribe: (listener: (state: RoomState) => void) => () => void;
   /**
    * Resolves true once the room has stored every local change made so far, or false when the
    * connection is refused or destroyed first.
    */
-  whenStored(): Promise<boolean>;
+  whenStored: () => Promise<boolean>;
   /** Whether a change with this origin came from the room rather than from this editor. */
-  isRemoteOrigin(origin: RoomOrigin): boolean;
+  isRemoteOrigin: (origin: RoomOrigin) => boolean;
   /** The local changes the room has not confirmed, one update for each, oldest first. */
-  getUnconfirmedUpdates(): Uint8Array[];
+  getUnconfirmedUpdates: () => Uint8Array[];
   /**
    * Calls `onReload` each time the room refused a local change for its merge with the others' and
    * the connection, still open, replaced its document with one holding the room's content
    * (DOCE-COLLAB-7.4); until the returned function is called. Left out, a connection never reloads.
    */
-  onReload?(onReload: (reload: RoomReload<Doc>) => void): () => void;
+  onReload?: (onReload: (reload: RoomReload<Doc>) => void) => () => void;
   /** Ends the connection and frees what it holds; again, it does nothing. */
-  destroy(): void;
+  destroy: () => void;
 }
 
 /**
@@ -133,10 +136,10 @@ export interface RoomConnectOptions extends HostCallOptions {
 
 /** Connects documents to their shared rooms, for room mode. */
 export interface CollaborationAdapter<Doc = unknown, Awareness = unknown> {
-  connect(
+  connect: (
     documentId: string,
     options?: RoomConnectOptions,
-  ): Promise<HostResult<RoomConnection<Doc, Awareness>>>;
+  ) => Promise<HostResult<RoomConnection<Doc, Awareness>>>;
 }
 
 /** A change in the page's lifecycle that the editor saves or pauses on. */
@@ -144,6 +147,6 @@ export type LifecycleEvent = 'hidden' | 'visible' | 'leaving';
 
 /** The page's lifecycle, such as the document's visibility and its `pagehide` event. */
 export interface LifecycleAdapter {
-  /** Calls `onEvent` with each lifecycle change, until the returned function is called. */
-  subscribe(onEvent: (event: LifecycleEvent) => void): () => void;
+  /** Calls `listener` with each lifecycle change, until the returned function is called. */
+  subscribe: (listener: (event: LifecycleEvent) => void) => () => void;
 }
