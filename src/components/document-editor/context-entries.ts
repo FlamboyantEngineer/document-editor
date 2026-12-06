@@ -9,19 +9,19 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import { findTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
+import type { EditAddress } from '../../engine/automation-address.js';
 import {
   canStartComment,
   clearFormatting,
   decideWithPolicy,
-  type EditAddress,
   insertAbbreviation,
-  listSuggestions,
   objectBlockAt,
   shortcutLabel,
   shortcutsOf,
   suggestionPermissions,
   type SuggestionPolicy,
 } from '../../engine/index.js';
+import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { LinkAdapter, ScriptRunnerAdapter } from '../../host/index.js';
 import { clipboardEntries } from './clipboard-entries.js';
 import type { ContextTarget } from './context-target.js';

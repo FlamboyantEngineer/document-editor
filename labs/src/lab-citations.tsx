@@ -9,12 +9,13 @@ import {
   type HostDialogProps,
   type ReferenceKind,
 } from '../../src/components/index.js';
-import { insertReference, referenceAt, referenceBaselineOf } from '../../src/engine/index.js';
+import { insertReference, referenceAt } from '../../src/engine/index.js';
 import type { ExternalReference } from '../../src/host/index.js';
-import type {
-  ReferenceBaseline,
-  ReferenceTargetBaseline,
-  StoredNode,
+import {
+  type ReferenceBaseline,
+  referenceBaselineOf,
+  type ReferenceTargetBaseline,
+  type StoredNode,
 } from '../../src/model/index.js';
 import { isString } from '../../src/utils/value-guards.js';
 

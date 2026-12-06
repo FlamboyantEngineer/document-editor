@@ -5,12 +5,8 @@
 
 import { Outline } from '@flamboyantengineer/ui-components/outline';
 import { useMemo } from 'react';
-import {
-  type OutlineEntry,
-  type OutlineHeading,
-  outlineHeadings,
-  revealElement,
-} from '../../engine/index.js';
+import { type OutlineHeading, outlineHeadings, revealElement } from '../../engine/index.js';
+import type { OutlineEntry } from '../../engine/outline.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
   type EditorContext,

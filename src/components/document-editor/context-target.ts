@@ -6,12 +6,11 @@ import type { EditorState } from 'prosemirror-state';
 import {
   isAnyEmbed,
   isPositionLocked,
-  listSuggestions,
   objectBlockAt,
   type ProofingIssueAt,
   proofingIssueAt,
-  type Suggestion,
 } from '../../engine/index.js';
+import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import { isString } from '../../utils/value-guards.js';
 
 /** The kinds of place the editor tells apart; a host's own node types are named by their type. */

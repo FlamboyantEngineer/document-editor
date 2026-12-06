@@ -6,7 +6,7 @@
 import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { createContext, useCallback, useContext, useMemo } from 'react';
-import { listSuggestions } from '../../engine/index.js';
+import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type {
   CommentStoreAdapter,
   CommentThread,

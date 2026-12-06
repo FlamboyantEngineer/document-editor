@@ -16,6 +16,7 @@ const STAGES = [
     'check:references',
     'check:specs',
     'check:exports',
+    'check:entries',
     'build',
     'build:labs',
   ],

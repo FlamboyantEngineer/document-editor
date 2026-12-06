@@ -18,13 +18,13 @@ import {
   type DocumentStatusBarOptions,
   useDocumentEditorState,
 } from '../../src/components/index.js';
+import { withElementIds } from '../../src/document/index.js';
 import {
   type ContentLimit,
   createDocumentEditing,
   documentCounts,
   ELEMENT_IDS_REPAIR,
   markRemote,
-  withElementIds,
 } from '../../src/engine/index.js';
 import type { FeedbackAdapter } from '../../src/host/index.js';
 import {

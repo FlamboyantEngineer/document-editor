@@ -20,12 +20,12 @@ import {
   type DocumentMarkup,
   type DocumentStatusBarOptions,
 } from '../../src/components/index.js';
+import { withElementIds } from '../../src/document/index.js';
 import {
   createContents,
   createDocumentEditing,
   createPresence,
   createProofing,
-  withElementIds,
 } from '../../src/engine/index.js';
 import { createWordListProofer } from '../../src/host/index.js';
 import {

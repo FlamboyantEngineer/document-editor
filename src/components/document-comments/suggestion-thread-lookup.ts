@@ -3,7 +3,7 @@
 // name the thread too (`commentId`), but only text marks can, and only a reader who may change the
 // document writes them. So the store's record comes first and the marks second.
 
-import type { Suggestion } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentThread } from '../../host/index.js';
 
 /** The threads that name a suggestion, by the suggestion's id; a deleted thread names none. */

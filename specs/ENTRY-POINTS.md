@@ -96,3 +96,12 @@ The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the
 
 Implementation: `src/index.ts`, `package.json`, `scripts/check-consumer.mjs`
 Verification: `test/node-entry.test.ts`
+
+## DOCE-ENTRY-3 - One home per name
+
+### DOCE-ENTRY-3.1 - No name in two entries
+
+Each exported name, value or type, shall have one home: the entry it belongs to. `.` is the browser editor: the components, the editing runtime, the pages and the session. `./model` holds the document model and the stored format, `./host` the host contracts, `./document` the operations on whole documents, `./import` the readers of other formats and composing into templates, and `./collab` the shared room. No entry re-exports another's names, so `.` exports none of `./model`, `./host`, `./document`, `./import` or `./collab`, and a host imports each name from its home. `npm run check:entries` shall read every name of every entry from its source and fail when a name is exported by more than one; `npm run check` runs it.
+
+Implementation: `src/index.ts`, `src/engine/index.ts`, `src/session/index.ts`, `src/model/index.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`, `scripts/check.mjs`
+Verification: `test/node-entry.test.ts`

@@ -25,8 +25,8 @@ import {
   DocumentEditor,
   type DocumentEditorHandle,
 } from '../../src/components/index.js';
-import type { Suggestion } from '../../src/document/index.js';
-import { createDocumentEditing, createPresence, withElementIds } from '../../src/engine/index.js';
+import { type Suggestion, withElementIds } from '../../src/document/index.js';
+import { createDocumentEditing, createPresence } from '../../src/engine/index.js';
 import { createMemoryHost, type MentionsAdapter } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,

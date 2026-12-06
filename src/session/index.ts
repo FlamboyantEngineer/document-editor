@@ -1,7 +1,6 @@
 // The document session: opening a document by id in room or store mode, keeping its changes and
 // reporting its status, with no framework.
 
-export type { ConnectionGate, ConnectionPhase } from '../collab/connection.js';
 export type {
   DocumentSession,
   DocumentSessionOptions,
@@ -20,8 +19,6 @@ export type {
   LoadWeights,
 } from './load-progress.js';
 export { createLoadProgress, DEFAULT_LOAD_WEIGHTS, LOAD_PHASES } from './load-progress.js';
-export type { DocumentMerge, MergeConflict, MergeInput } from './merge.js';
-export { mergeDocuments } from './merge.js';
 export type { MergeChoice } from './merge-conflicts.js';
 export { canKeepBoth, resolveMergeConflict } from './merge-conflicts.js';
 export type {

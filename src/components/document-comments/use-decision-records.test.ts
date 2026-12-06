@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Suggestion } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import { threadDecisions } from './use-decision-records.js';
 
 const suggestion = (id: string, thread: string | null): Suggestion => ({

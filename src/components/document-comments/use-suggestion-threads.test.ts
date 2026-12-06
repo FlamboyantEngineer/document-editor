@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Suggestion } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentThread } from '../../host/index.js';
 import { planSuggestionThreads } from './use-suggestion-threads.js';
 

@@ -1,7 +1,7 @@
 // The automation lab's batch as the writer typed it: JSON read into automation edits, field by
 // field, before the lab hands it to `applyStoredEdits`.
 
-import type { AutomationEdit, EditAddress } from '../../src/engine/index.js';
+import type { AutomationEdit, EditAddress } from '../../src/document/index.js';
 import type { StoredMark, StoredNode } from '../../src/model/index.js';
 import { type Fields, isFields, isNumber, isString } from '../../src/utils/value-guards.js';
 

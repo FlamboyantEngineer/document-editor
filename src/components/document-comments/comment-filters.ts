@@ -2,7 +2,7 @@
 // the open ones, all of them, or the reader's own, which counts the threads that mention them.
 
 import type { CommentTextSegment } from '@flamboyantengineer/ui-components/comment-composer';
-import type { Suggestion } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentThread } from '../../host/index.js';
 
 /** Which threads are shown: the open ones, all of them, or the reader's own. */

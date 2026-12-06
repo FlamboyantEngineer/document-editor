@@ -12,10 +12,10 @@ import {
   internalTargetId,
   referenceAt,
   type ReferenceSource,
-  referenceTargets,
   referenceUpdateText,
   updateReference,
 } from '../../engine/index.js';
+import { referenceTargets } from '../../engine/reference-targets.js';
 import type { ReferenceSourceAdapter } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';

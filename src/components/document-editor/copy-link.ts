@@ -2,7 +2,8 @@
 // text's offsets in it when text is selected, handed to the host, which makes the link.
 
 import type { EditorState } from 'prosemirror-state';
-import { type EditAddress, selectionAddress } from '../../engine/index.js';
+import type { EditAddress } from '../../engine/automation-address.js';
+import { selectionAddress } from '../../engine/index.js';
 
 /** The address a link to the selection's content names; null outside any element with an id. */
 export function contentLinkAddress(state: EditorState): EditAddress | null {
