@@ -100,7 +100,7 @@ describe('a session over a host whose adapters reject', () => {
       typeText(session, 'Oh ');
       await vi.advanceTimersByTimeAsync(1500);
       vi.useRealTimers();
-      await expect(session.save()).resolves.toBeUndefined();
+      await expect(session.save()).resolves.toBe(false);
       await expect(session.flush()).resolves.toBe(false);
     });
     expect(unhandled).toBe(0);

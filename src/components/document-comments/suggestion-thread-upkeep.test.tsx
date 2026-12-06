@@ -178,7 +178,7 @@ describe('Suggestion threads kept', () => {
       dirty: false,
       draft: null,
     };
-    const save = vi.fn(() => Promise.resolve());
+    const save = vi.fn(() => Promise.resolve(true));
     const session = { status: { get: () => status, subscribe: () => () => undefined }, save };
     render(
       <Harness host={host()} session={session} options={{ suggestionThreads: { delay: 0 } }} />,

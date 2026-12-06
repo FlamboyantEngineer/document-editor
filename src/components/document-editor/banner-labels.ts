@@ -28,6 +28,8 @@ export interface BannerLabels {
   readonly templateUpdated: string;
   /** Moves the document to the newer template revision. */
   readonly updateTemplate: string;
+  /** Moving the document to the newer template revision failed. */
+  readonly templateUpdateFailed: string;
   /** A page header or footer is taller than a third of its page, which cuts it off. */
   readonly regionsClipped: string;
   /** Which regions, and what the writer can do. */
@@ -93,6 +95,7 @@ export const DEFAULT_BANNER_LABELS: BannerLabels = {
   updateFromTemplate: 'Update from template',
   templateUpdated: 'The template has a newer version',
   updateTemplate: 'Use the newer version',
+  templateUpdateFailed: 'The newer version could not be loaded. Try again.',
   regionsClipped: 'A page header or footer is cut off',
   regionsClippedDetail: (regions) =>
     `The ${list.format(regions)} ${regions.length === 1 ? 'is' : 'are'} taller than a third of the page between its margins, so what is below that does not show. Shorten ${regions.length === 1 ? 'it' : 'them'} in the template.`,

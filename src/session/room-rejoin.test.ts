@@ -58,9 +58,11 @@ function openRefusable(notices: RoomReloadNotice[]) {
     host: { ...host, collaboration: opened.adapter('grace') },
     documentId: 'doc',
     mode: 'room',
-    onRoomReload: (notice) => notices.push(notice),
   });
   sessions.push(session);
+  session.lastReload.subscribe((notice) => {
+    if (notice) notices.push(notice);
+  });
   return { rooms: opened, session };
 }
 
@@ -109,6 +111,6 @@ describe('DOCE-SESSION-3.12 a room session after a refusal for the reader’s ri
     expect(notices).toHaveLength(1);
     expect(notices[0]?.reason).toBe('unauthorized-write');
     expect(notices[0]?.previous.textContent).toBe('Plain Intro');
-    expect(session.reloads.get()?.previous.textContent).toBe('Plain Intro');
+    expect(session.lastReload.get()?.previous.textContent).toBe('Plain Intro');
   });
 });

@@ -11,7 +11,7 @@ import { editorSuggestionPolicy } from './suggestion-policy.js';
 // Saves the session now, as when a suggestion names its new thread, so a reload keeps both; a
 // failure shows in the session's status.
 const saveNow = (session: DocumentEditorProps['session']) =>
-  session ? () => void session.save().catch(() => undefined) : undefined;
+  session ? () => void session.save() : undefined;
 
 // What the comments take from the editor besides the host's options: the same values from one
 // state to the next, so the comments draw nothing for a key (DOCE-COMMENTS-3.7).

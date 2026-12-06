@@ -90,7 +90,7 @@ export function createSessionStores(
   const document = createValueStore<SessionDocument | null>(null);
   const conflicts = createValueStore<readonly MergeConflict[]>([]);
   const connection = createValueStore<SessionConnection | null>(null);
-  const reloads = createValueStore<RoomReloadNotice | null>(null);
+  const lastReload = createValueStore<RoomReloadNotice | null>(null);
   // The template a state is made in reads the loaded one until the document shows.
   let loaded: TemplateFile | null = null;
   const context: SessionStateContext = {
@@ -122,7 +122,7 @@ export function createSessionStores(
     document,
     conflicts,
     connection,
-    reloads,
+    lastReload,
     context,
     current,
     withTemplate,
@@ -172,8 +172,8 @@ function sessionParts(
         stores,
         pin,
       );
-      if (!changed) return false;
-      parts.followTemplate(pin, changed.saved);
+      if (!changed.ok) return false;
+      parts.followTemplate(pin, changed.value.saved);
       return true;
     },
     saving,
@@ -265,19 +265,15 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
   });
   const follow = followSession({ host, documentId, document, onLeave: () => void saving?.flush() });
 
-  const stopRefresh = options.signal?.aborted ? () => undefined : refresh.follow();
+  const stopRefresh = refresh.follow();
 
   const close = () => {
-    options.signal?.removeEventListener('abort', close);
     drafts.close();
     controller.abort();
     stopRefresh();
     saving?.close();
     follow.stop();
   };
-  // A signal aborted before the session was made closes it at once, before it opens anything.
-  if (options.signal?.aborted) close();
-  else options.signal?.addEventListener('abort', close, { once: true });
 
   const session: DocumentSession = {
     documentId,
@@ -289,7 +285,7 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
     document,
     conflicts,
     connection: stores.connection,
-    reloads: stores.reloads,
+    lastReload: stores.lastReload,
     ready: controller.signal.aborted
       ? Promise.resolve(false)
       : loadStore({ ...options, schema }, stores, {
@@ -304,13 +300,13 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
     update: (update) => commitState({ document, saving }, update),
     setTemplate: async (pin) => {
       const changed = await changeTemplate({ host, signal: controller.signal }, stores, pin);
-      if (!changed) return false;
-      follow.followTemplate(pin, changed.saved);
+      if (!changed.ok) return changed;
+      follow.followTemplate(pin, changed.value.saved);
       saving?.changed();
-      return true;
+      return { ok: true, value: null };
     },
     ...drafts.members,
-    save: () => saving?.save() ?? Promise.resolve(),
+    save: () => saving?.save() ?? Promise.resolve(true),
     flush: () => saving?.flush() ?? Promise.resolve(true),
     ...storePause(() => session, controller.signal),
     resolveConflict: (id, choice) => Promise.resolve(refresh.resolve(id, choice)),

@@ -55,6 +55,8 @@ export function useTemplateUpdateBanner({
   const store = session?.document ?? NO_DOCUMENT;
   const document = useSyncExternalStore(store.subscribe, store.get, store.get);
   const [moving, setMoving] = useState(false);
+  // The revision a move to failed, which the banner then says until the reader tries again.
+  const [failed, setFailed] = useState<string | null>(null);
   const syncNext = useSyncOnNextTemplate(view, template);
   const update = document?.templateUpdate;
   const pin = document?.pin;
@@ -62,15 +64,20 @@ export function useTemplateUpdateBanner({
   if (!editable || !update || !pin || !setTemplate) return null;
   const move = () => {
     setMoving(true);
+    setFailed(null);
     syncNext(template);
-    setTemplate({ id: pin.id, revision: update.revision })
-      .catch(() => false)
-      .finally(() => setMoving(false));
+    const { revision } = update;
+    void setTemplate({ id: pin.id, revision }).then((moved) => {
+      setMoving(false);
+      // A move another change replaced is no failure of this one.
+      if (!moved.ok && moved.error.kind !== 'conflict') setFailed(revision);
+    });
   };
   return {
     id: 'template-update',
     tone: 'info',
     title: labels.templateUpdated,
+    description: failed === update.revision ? labels.templateUpdateFailed : undefined,
     actions: (
       <Button size="sm" isDisabled={!view || moving} onPress={move}>
         {labels.updateTemplate}

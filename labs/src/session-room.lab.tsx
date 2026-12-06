@@ -206,7 +206,7 @@ interface ReaderEditorProps {
 }
 
 function ReaderEditor({ person, props, moderates, follows }: ReaderEditorProps) {
-  const reload = useSessionValue(props.session.reloads);
+  const reload = useSessionValue(props.session.lastReload);
   // The comment store asks the guard's rule before each change while the editor follows the
   // rights (DOCE-COMMENTS-2.39); otherwise it sends what the reader does, and the guard refuses it.
   const permissions = useMemo(
@@ -246,15 +246,21 @@ function ReaderPane({ person, rightsProps }: { person: Reader; rightsProps: Righ
     host: host ?? hostOf(person),
     documentId: DOCUMENT_ID,
     mode: 'room',
-    // A change the room refused for its merge (DOCE-SESSION-3.11), or a room opened again after a
-    // refusal for the reader's rights (DOCE-SESSION-3.12).
-    onRoomReload: (notice) =>
-      LOG.add(
-        notice.reason === 'conflict'
-          ? `${person.name}'s change was refused for its merge (conflict): the editor reloaded.`
-          : `${person.name} opened the room again after a refusal (${notice.reason}): the editor reloaded.`,
-      ),
   });
+  // A change the room refused for its merge (DOCE-SESSION-3.11), or a room opened again after a
+  // refusal for the reader's rights (DOCE-SESSION-3.12).
+  useEffect(
+    () =>
+      session?.lastReload.subscribe((notice) => {
+        if (!notice) return;
+        LOG.add(
+          notice.reason === 'conflict'
+            ? `${person.name}'s change was refused for its merge (conflict): the editor reloaded.`
+            : `${person.name} opened the room again after a refusal (${notice.reason}): the editor reloaded.`,
+        );
+      }),
+    [session, person.name],
+  );
   useEffect(() => {
     if (!session) return undefined;
     SESSIONS.set(person.id, session);

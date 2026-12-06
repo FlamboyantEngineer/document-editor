@@ -232,7 +232,7 @@ Verification: `src/session/versions.test.ts`, `src/components/document-panels/do
 
 ### DOCE-VERSIONS-4.4 - Renaming
 
-`rename(revision, label)` shall name a version, or take its name away with null, and list the versions again.
+`renameVersion(revision, label)` shall name a version, or take its name away with null, and list the versions again.
 
 The pane shall edit the name in a modal. Saving trims it; an empty name removes it. A name holds at most 255 characters (`REVISION_NAME_MAX_LENGTH`), in the rename dialog and when saving a version. A pending save holds the draft, and a failure keeps that draft with its error for retry.
 
@@ -241,7 +241,7 @@ Verification: `src/components/document-panels/revision-list.test.tsx`, `src/sess
 
 ### DOCE-VERSIONS-4.5 - Restoring
 
-`restore(revision)` shall make a version's content and the template it pins the document's. In store mode, with a host that restores versions (`versions.restore`) and tells of saves (`documents.subscribe`), it shall first keep the reader's changes, then have the host save the version as a new state, which the session takes in like another writer's save (DOCE-SESSION-7). In a shared room with `versions.restore`, it shall first flush pending room changes, then invoke the authoritative host service, which authorizes and publishes restored content and template through the room. It shall not write a client replacement when that route exists, including when the service refuses or is unavailable; the host error shall be returned. Failed flush shall invoke neither the service nor a fallback edit. Without that route, or in store mode without save subscriptions, it shall restore the version’s blocks, document language, direction and stored variable texts as one change the reader may undo that is neither a suggestion nor refused by locked content (`markSystemChange`), and save it.
+`restoreVersion(revision)` shall make a version's content and the template it pins the document's. In store mode, with a host that restores versions (`versions.restore`) and tells of saves (`documents.subscribe`), it shall first keep the reader's changes, then have the host save the version as a new state, which the session takes in like another writer's save (DOCE-SESSION-7). In a shared room with `versions.restore`, it shall first flush pending room changes, then invoke the authoritative host service, which authorizes and publishes restored content and template through the room. It shall not write a client replacement when that route exists, including when the service refuses or is unavailable; the host error shall be returned. Failed flush shall invoke neither the service nor a fallback edit. Without that route, or in store mode without save subscriptions, it shall restore the version’s blocks, document language, direction and stored variable texts as one change the reader may undo that is neither a suggestion nor refused by locked content (`markSystemChange`), and save it.
 
 A fallback restore shall report failure when the editor filters its replacement or the room cannot confirm it. A disconnected room shall retain the pending edit for normal synchronization.
 

@@ -47,7 +47,7 @@ function stubSession(initial: SessionStatus = LOADING, { saves = true } = {}) {
         status = { ...status, dirty: false, save: 'saved' };
         for (const listener of listeners) listener(status);
       }
-      return Promise.resolve();
+      return Promise.resolve(!status.dirty);
     }),
     hasUnsavedChanges: () => status.dirty,
   };

@@ -164,7 +164,7 @@ describe('revision discussion snapshots', () => {
     });
     versions.updateView((state) => state.apply(state.tr.insertText('Forbidden', 2)));
     expect(versions.view.get()?.version.state.doc.textContent).toBe('First');
-    await versions.restore(saved.value.revision);
+    await versions.restoreVersion(saved.value.revision);
     expect(await comments.list('doc')).toMatchObject({
       value: [{ entries: [{ text: 'Original' }, { text: 'Later' }] }],
     });
@@ -211,7 +211,7 @@ describe('revision discussion snapshots', () => {
     if (!host.versions) throw new Error('No versions.');
     const { loadSnapshot: _, ...store } = host.versions;
     const versions = createDocumentVersions({ host: { ...host, versions: store }, session });
-    await versions.refresh();
+    await versions.refreshVersions();
     const view = await versions.viewVersion('rev-1', { returnTo: null });
     if (!view.ok) throw new Error('No view.');
     expect(view.value.version.threads).toBeNull();
@@ -222,7 +222,7 @@ describe('revision discussion snapshots', () => {
   it('DOCE-VERSIONS-5.5 fails an unavailable snapshot without reading current discussion', async () => {
     const { host, session } = await open();
     const versions = createDocumentVersions({ host, session });
-    await versions.refresh();
+    await versions.refreshVersions();
     host.memory.failNext('versions.load', { kind: 'unavailable', message: 'Snapshot unavailable' });
     await expect(versions.viewVersion('rev-1', { returnTo: null })).resolves.toMatchObject({
       error: { kind: 'unavailable' },
@@ -252,7 +252,7 @@ describe('revision discussion snapshots', () => {
         return request;
       },
     });
-    await versions.refresh();
+    await versions.refreshVersions();
     await expect(versions.saveVersion('Stale capture')).resolves.toMatchObject({
       error: { kind: 'conflict' },
     });
@@ -291,7 +291,7 @@ describe('revision discussion snapshots', () => {
     const session = createDocumentSession({ host, documentId: 'doc', mode: 'store' });
     await session.ready;
     const versions = createDocumentVersions({ host, session });
-    await versions.refresh();
+    await versions.refreshVersions();
     const viewed = await versions.viewVersion('rev-1', { returnTo: null });
     if (!viewed.ok) throw new Error('No historical view.');
     expect(
@@ -326,7 +326,7 @@ describe('revision discussion snapshots', () => {
       },
       session,
     });
-    await versions.refresh();
+    await versions.refreshVersions();
     const viewed = await versions.viewVersion(fixture.version.revision, { returnTo: null });
     if (!viewed.ok) throw new Error('No frozen revision.');
     expect(viewed.value.version.pin).toEqual({ id: 'report', revision: 'rev-1' });
