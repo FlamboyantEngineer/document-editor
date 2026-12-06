@@ -29,6 +29,8 @@ import {
 } from '../../../src/pagination/index.js';
 import { isString } from '../../../src/utils/value-guards.js';
 import { cousineFiles, LAB_FONT_REQUESTS, LAB_UNSERVED } from '../served-fonts.js';
+import { type PageRead, readPages } from './regression-pages.js';
+import { readSplitPages, type SplitPageRead } from './split-pages.js';
 
 /** Where a caret goes at a fragment boundary: the head fragment's end or its continuation's start. */
 export type FragmentEdge = 'head-end' | 'continuation-start';
@@ -37,6 +39,10 @@ export type FragmentEdge = 'head-end' | 'continuation-start';
 export interface RegressionProbe {
   /** The document as the writer stores it, its split blocks joined whole. */
   stored(): DocumentFile | null;
+  /** Every page as a reader sees it: its blocks, numbers, header and footer. */
+  pages(): PageRead[];
+  /** Every page's paragraph parts and the room left below its last block. */
+  splitPages(): SplitPageRead[];
   /**
    * Puts the caret, focused, at the first boundary between two fragments of a split block of a
    * type, inside the boundary's text blocks; null when no block of the type is split.
@@ -291,6 +297,8 @@ export function useRegressionProbe(
       },
       snapshot: (options) => handle.current?.exportSnapshot(options) ?? null,
       textLines: () => handle.current?.textLines() ?? [],
+      pages: readPages,
+      splitPages: readSplitPages,
       wrappedLines: () => findWrappedLines(document),
       layoutPrint: ({ markup, ...options } = {}) => {
         const layout = handle.current?.pagesLayout({ markup });

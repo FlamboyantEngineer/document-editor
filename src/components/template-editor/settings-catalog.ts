@@ -204,7 +204,7 @@ export const TEMPLATE_SECTIONS: readonly TemplateSettingSection[] = [
         ...setting('language', 'Language', text),
         hint: 'A language tag, such as en, en-GB or fr; documents in another language name their own',
         check: (value: JsonValue) =>
-          value === '' || value === null || canonicalLanguage(value)
+          value === '' || value === null || (isString(value) && canonicalLanguage(value))
             ? null
             : 'Type a language tag, such as en-GB.',
       },

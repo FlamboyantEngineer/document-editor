@@ -47,7 +47,7 @@ interface PendingPrediction {
   readonly reject: (error: Error) => void;
 }
 
-const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
+const asError = <E>(error: E) => (error instanceof Error ? error : new Error(String(error)));
 
 export class PredictionWorker {
   private readonly worker = new Worker(
@@ -75,13 +75,7 @@ export class PredictionWorker {
       this.stop(new Error('Cannot read the prediction worker’s reply'));
     });
     // Font setup is sent before any request. The worker waits for the fonts before predicting.
-    this.fonts = servesFonts
-      ? loadFontSetup()
-          .then((setup) => {
-            if (!this.failure) this.send({ setup });
-          })
-          .catch((error: unknown) => this.stop(asError(error)))
-      : Promise.resolve();
+    this.fonts = servesFonts ? this.setUpFonts() : Promise.resolve();
   }
 
   request(request: LayoutRequest): Promise<LayoutResult> {
@@ -103,6 +97,15 @@ export class PredictionWorker {
 
   close() {
     this.stop(new Error('Prediction worker closed'));
+  }
+
+  private async setUpFonts() {
+    try {
+      const setup = await loadFontSetup();
+      if (!this.failure) this.send({ setup });
+    } catch (error) {
+      this.stop(asError(error));
+    }
   }
 
   private send(message: PredictionMessage) {

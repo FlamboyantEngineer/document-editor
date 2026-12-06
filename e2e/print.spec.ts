@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { REGRESSION_DOCUMENTS } from '../labs/src/regression/regression-documents.js';
-import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import { printSnapshot } from '../src/document/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
 import { expectPrintEqualsEditor } from './print-fidelity.js';
@@ -260,7 +259,7 @@ test.describe('print equals the editor', () => {
         const stylesheet = new URL('build/reference.css', page.url()).href;
         const html = await page.evaluate(
           (href) =>
-            (window as unknown as { regressionLab: RegressionProbe }).regressionLab.snapshot({
+            window.regressionLab.snapshot({
               stylesheets: [href],
             }),
           stylesheet,

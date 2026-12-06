@@ -37,7 +37,7 @@ function sectionsOf(doc: ProseMirrorNode) {
   return doc.children.map((part) => {
     const page = part.child(0);
     return [
-      part.attrs.sectionName,
+      String(part.attrs.sectionName),
       page.child(0).textContent,
       part.children.map((shown) => shown.child(1).textContent).join(''),
       page.lastChild?.textContent,

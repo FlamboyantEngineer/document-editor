@@ -1,6 +1,5 @@
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
-import type { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { holdCellSelection } from './cell-drag.js';
@@ -41,7 +40,7 @@ function dragOn() {
   const { state, cells } = tableState();
   const selected: Transaction[] = [];
   const hold = holdCellSelection();
-  const view = { dom: document.body } as unknown as EditorView;
+  const view = { dom: document.body };
   hold.drag(view, new MouseEvent('mousedown', { detail: 0, button: 0 }), {
     cellAt: (event) => cells[event.detail] ?? null,
     canonical: () => state,

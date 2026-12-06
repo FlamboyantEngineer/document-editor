@@ -1,5 +1,5 @@
 import type { EditorState } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { parseMarkup } from '../../test/document-markup.js';
@@ -100,7 +100,7 @@ describe('objectBoxOf', () => {
   it("DOCE-PAGINATION-10.12 finds a box through the pages a view stands in for, as the projection's view does for the canonical state", () => {
     const pages = pagesState(`<p>Pump</p>${FIGURE}`);
     const canonical = pagesState(FIGURE, false);
-    const view = { state: canonical } as EditorView;
+    const view = new EditorView(null, { state: canonical });
     const offset = positionOf(pages, 'figure') - positionOf(canonical, 'figure');
     const unbind = bindViewPages(view, {
       state: () => pages,
@@ -115,7 +115,7 @@ describe('objectBoxOf', () => {
 
   it("DOCE-PAGINATION-10.12 gives a cell's row height in its table, with what its cells take beyond it", () => {
     const state = pagesState(TABLE);
-    const view = { state } as EditorView;
+    const view = new EditorView(null, { state });
     const box = objectBoxAt(state, positionOf(state, 'table'));
     if (box?.kind !== 'table') throw new Error('no table box');
     let second = -1;

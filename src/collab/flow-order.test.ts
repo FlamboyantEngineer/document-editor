@@ -110,9 +110,9 @@ function together(edits: [string, string], order: { ids: [number, number]; adaFi
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
   const start = expectPresent(sharedDocument(relay.room));
-  const [ada, grace] = order.ids.map((id) =>
-    headlessEditor(start, { doc: relay.join(id), manual: true }),
-  ) as [HeadlessEditor, HeadlessEditor];
+  const join = (id: number) => headlessEditor(start, { doc: relay.join(id), manual: true });
+  const ada = join(order.ids[0]);
+  const grace = join(order.ids[1]);
   EDITS.get(edits[0])?.(ada);
   EDITS.get(edits[1])?.(grace);
   ada.runScheduled();

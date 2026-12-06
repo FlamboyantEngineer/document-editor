@@ -31,13 +31,18 @@ export interface RenderToolsProps {
   /** The address a print server reaches for each image the document shows, or null to keep it. */
   readonly printImage: (src: string) => string | null;
   /** Shows what a tool read. */
-  show: (output: unknown) => void;
+  show: <V>(output: V) => void;
 }
 
 type Markup = 'all' | 'final' | 'original';
 
+// What a check that throws showed instead of its result.
+interface Refusal {
+  readonly refused: string;
+}
+
 // Runs a check that throws on what it refuses, showing the refusal as its result.
-function checked(run: () => unknown): unknown {
+function checked<V>(run: () => V): V | Refusal {
   try {
     return run();
   } catch (error) {
@@ -54,7 +59,7 @@ export function RenderTools({ stored, schema, template, printImage, show }: Rend
   const [abbreviation, setAbbreviation] = useState(' PSU ');
   const [expansion, setExpansion] = useState('Power supply unit');
   const [caption, setCaption] = useState('Limits  at   sea level');
-  const read = (reader: (file: DocumentFile) => unknown) => {
+  const read = <V,>(reader: (file: DocumentFile) => V) => {
     if (stored) show(reader(stored.content));
   };
   const docOf = (file: DocumentFile) => readDocumentFile(file, schema, { unknown: 'keep' }).doc;
@@ -70,13 +75,13 @@ export function RenderTools({ stored, schema, template, printImage, show }: Rend
   };
   const counters = (file: DocumentFile) => {
     const doc = docOf(file);
-    const at: Record<string, unknown> = {};
+    const at: [string, ReturnType<typeof numberingCountersAt>][] = [];
     doc.descendants((node, pos) => {
       if (node.type.name === 'heading')
-        at[node.textContent] = numberingCountersAt(doc, template, pos);
+        at.push([node.textContent, numberingCountersAt(doc, template, pos)]);
       return !node.isTextblock;
     });
-    return at;
+    return Object.fromEntries(at);
   };
   const captionLines = (file: DocumentFile) => {
     const lines: unknown[] = [];

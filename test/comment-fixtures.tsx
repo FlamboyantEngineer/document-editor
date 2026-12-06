@@ -88,7 +88,11 @@ export const host = () =>
   });
 
 // The state the harness last committed, which the tests read the document from.
-export const seen: { state: EditorState | null } = { state: null };
+export interface SeenState {
+  state: EditorState | null;
+}
+
+export const seen: SeenState = { state: null };
 
 export function Harness(props: {
   host: EditorHost;
@@ -114,6 +118,7 @@ export function Harness(props: {
     seen.state = state;
   }, [state]);
   const { comments, identity } = props.host;
+  const panelOptions = props.panel instanceof Object ? props.panel : undefined;
   return (
     <DocumentEditor
       state={state}
@@ -147,7 +152,7 @@ export function Harness(props: {
           identity={identity}
           // Full cards, unless a test asks for the rows of the threads the margin shows.
           anchoredAs="cards"
-          {...(typeof props.panel === 'object' ? props.panel : {})}
+          {...panelOptions}
         />
       ) : null}
     </DocumentEditor>

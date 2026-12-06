@@ -5,9 +5,10 @@
 // a loss, or that the reader does not yet read back, is listed with the gap: it keeps its sections
 // and footnotes, and its blocks must still differ, so a fixed gap fails until it leaves the list.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readDocumentFixture, readTemplateFixture } from '../../../test/stored-file-fixtures.js';
 import { readDocx } from '../../import/index.js';
 import type { Fields } from '../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from './document-format.js';
@@ -15,13 +16,11 @@ import { writeDocx } from './docx.js';
 import { keptContent } from './left-out.js';
 import type { TemplateFile } from './template-format.js';
 import { resolveTemplateFile } from './template-format-resolve.js';
-
 const root = join(import.meta.dirname, '../../../test/fixtures/documents');
-const readJson = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
 const templates = new Map(
   readdirSync(join(root, 'templates')).map((file) => [
     file.replace(/\.json$/, ''),
-    readJson<TemplateFile>(join(root, 'templates', file)),
+    readTemplateFixture(join(root, 'templates', file)),
   ]),
 );
 const documents = readdirSync(root)
@@ -29,7 +28,7 @@ const documents = readdirSync(root)
   .sort()
   .map((file) => ({
     name: file.replace(/\.json$/, ''),
-    file: readJson<DocumentFile>(join(root, file)),
+    file: readDocumentFixture(join(root, file)),
   }));
 
 /** The documents that do not round-trip block for block, and why. */

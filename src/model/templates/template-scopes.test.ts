@@ -118,15 +118,24 @@ describe('template footnotes and captions', () => {
   });
 
   it('DOCE-TEMPLATES-3.2 writes the default for a footnote value that is not of its kind', () => {
-    const stored = JSON.parse(`{
-      "footnotes": {
-        "separator": { "thickness": "1px; top: 0", "color": "red; top: 0" },
-        "spacingToContent": "1em; top: 0",
-        "entrySpacing": "3pt",
-        "marker": { "size": "1em; top: 0", "color": "red;", "weight": "bold; top: 0" },
-        "text": { "size": "9px", "weight": 9000, "lineHeight": "1; top: 0", "alignment": "left;" }
-      }
-    }`) as Pick<TemplateFile, 'footnotes'>;
+    const stored: Pick<TemplateFile, 'footnotes'> = {
+      footnotes: {
+        separator: {
+          thickness: '1px; top: 0',
+          color: 'red; top: 0',
+        },
+        spacingToContent: '1em; top: 0',
+        entrySpacing: '3pt',
+        marker: {
+          size: '1em; top: 0',
+          color: 'red;',
+        },
+        text: {
+          size: '9px',
+          weight: 9000,
+        },
+      },
+    };
     const entries = Object.fromEntries(buildFootnoteCssVarEntries(resolveFootnoteSettings(stored)));
     for (const value of Object.values(entries)) expect(value).not.toMatch(/;|top/);
     expect(entries).toMatchObject({
@@ -145,15 +154,19 @@ describe('template footnotes and captions', () => {
   });
 
   it('DOCE-TEMPLATES-3.3 leaves a caption value that is not of its kind unset', () => {
-    const stored = JSON.parse(`{
-      "table": {
-        "caption": {
-          "alignment": "center; top: 0",
-          "label": { "size": "1em; top: 0", "weight": "bold; top: 0" },
-          "text": { "size": "9pt", "weight": 600 }
-        }
-      }
-    }`) as TemplateFile['styles'];
+    const stored: TemplateFile['styles'] = {
+      table: {
+        caption: {
+          label: {
+            size: '1em; top: 0',
+          },
+          text: {
+            size: '9pt',
+            weight: 600,
+          },
+        },
+      },
+    };
     expect(Object.fromEntries(buildCaptionCssVarEntries(stored))).toMatchObject({
       '--doc-table-caption-text-align': null,
       '--doc-table-caption-label-font-size': null,

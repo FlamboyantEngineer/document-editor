@@ -31,7 +31,8 @@ async function selectWords(page: Page, wanted: string) {
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const at = node.textContent?.indexOf(text) ?? -1;
         if (at < 0) continue;
-        (node.parentElement?.closest('[contenteditable="true"]') as HTMLElement | null)?.focus();
+        const editable = node.parentElement?.closest('[contenteditable="true"]');
+        if (editable instanceof HTMLElement) editable.focus();
         const selection = document.getSelection();
         // The editor reads the selection on this event, before this listener, which was added
         // after its own. Selecting the text that is selected already changes nothing: no event.

@@ -211,7 +211,12 @@ describe('text splits', () => {
       'three\nfour',
       'five',
     ]);
-    expect(parts.map((part) => part.node.attrs.codeLineStart)).toEqual([1, 2, 4, 6]);
+    expect(parts.map((part) => part.node.attrs)).toMatchObject([
+      { codeLineStart: 1 },
+      { codeLineStart: 2 },
+      { codeLineStart: 4 },
+      { codeLineStart: 6 },
+    ]);
     const [joined] = joinFragments(parts.map((part) => part.node));
     expect(joined?.textContent).toBe(source);
   });
@@ -310,7 +315,7 @@ describe('text splits', () => {
       const pages = layoutPages([block], { pageHeight: 22 });
       expect(pages.map((page) => page.map((part) => part.height))).toEqual([[10], [20]]);
       const parts = pages.flat().map((part) => part.node);
-      expect(parts.map((part) => (linked ? part.attrs.code : part.textContent))).toEqual([
+      expect(parts.map((part) => (linked ? String(part.attrs.code) : part.textContent))).toEqual([
         'A',
         'B\n',
       ]);

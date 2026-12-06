@@ -173,7 +173,11 @@ const PIXEL =
 /** Draws from one seed's numbers, in the order the document is built. */
 function drawer(next: Next) {
   let ids = 0;
-  const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)] as T;
+  const pick = <const T>(list: readonly T[]): T => {
+    const item = list[Math.floor(next() * list.length)];
+    if (item === undefined) throw new RangeError('Nothing to pick from an empty list');
+    return item;
+  };
   const between = (low: number, high: number) => low + Math.floor(next() * (high - low + 1));
   const chance = (share: number) => next() < share;
   const words = (count: number, rare: number) =>
@@ -263,8 +267,15 @@ const full = (profile: Profile, footnotes = profile.footnotes): Inline => ({
   footnotes,
 });
 
+// A type, not an interface, so that it fits the stored node's open attributes.
+type ParagraphAttrs = {
+  id: string;
+  style?: string;
+  level?: number;
+};
+
 function paragraph(draw: Draw, profile: Profile, longest = 140, footnotes = true): StoredNode {
-  const attrs: Record<string, unknown> = { id: draw.id() };
+  const attrs: ParagraphAttrs = { id: draw.id() };
   const styled = draw.chance(0.45);
   const style = draw.pick(STYLES);
   if (styled) attrs.style = style;
@@ -365,10 +376,11 @@ function figure(draw: Draw, profile: Profile): StoredNode {
 }
 
 function columnsBlock(draw: Draw, profile: Profile): StoredNode {
-  const preset = draw.pick([undefined, 'thirds', 'third_two_thirds', 'two_thirds_third']);
+  const preset = draw.pick(['equal', 'thirds', 'third_two_thirds', 'two_thirds_third']);
   const count = preset === 'thirds' ? 3 : 2;
   const attrs: StoredAttrs = { id: draw.id() };
-  if (preset) attrs.preset = preset;
+  // Equal halves are the default, stored without a preset.
+  if (preset !== 'equal') attrs.preset = preset;
   const column = (): StoredNode => {
     const columnAttrs = { id: draw.id() };
     const content = Array.from({ length: draw.between(1, 3) }, () =>
@@ -523,8 +535,16 @@ function randomTemplate(draw: Draw): TemplateFile {
     separator: { enabled: draw.chance(0.8), thickness: draw.pick(['0.5pt', '1px', '2px']) },
     text: { ...textStyle(draw), size: draw.pick(['8pt', '9pt', '7.5pt']) },
   };
-  const template = { formatVersion: 1, id: TEMPLATE_ID, parent: 'regression-base', page, styles };
-  return { ...template, header, footer, footnotes } as TemplateFile;
+  return {
+    formatVersion: 1,
+    id: TEMPLATE_ID,
+    parent: 'regression-base',
+    page,
+    styles,
+    header,
+    footer,
+    footnotes,
+  };
 }
 
 // A block of a header or footer: a few words with the page number, in a heading, a custom style,
@@ -656,8 +676,17 @@ function sectionsTemplate(draw: Draw): TemplateFile {
   const footnotes = { numbering: draw.pick(['document', 'page']), ...randomFootnotes(draw) };
   const count = draw.between(2, 3);
   const sections = SECTION_NAMES.slice(0, count).map((name) => templateSection(draw, name));
-  const template = { formatVersion: 1, id: TEMPLATE_ID, parent: 'regression-base', page, styles };
-  return { ...template, header, footer, footnotes, sections } as TemplateFile;
+  return {
+    formatVersion: 1,
+    id: TEMPLATE_ID,
+    parent: 'regression-base',
+    page,
+    styles,
+    header,
+    footer,
+    footnotes,
+    sections,
+  };
 }
 
 const TEMPLATE_ID = 'random-document';

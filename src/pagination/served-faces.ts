@@ -1,7 +1,11 @@
 // The changing set of faces an editor draws with. A registration holds a whole family so the
 // editor can update its faces without disturbing a viewer sharing the previous version.
 
-import { type FaceRegistration, registerFaces } from '../document/font-registry.js';
+import {
+  type FaceRegistration,
+  type FontsDocument,
+  registerFaces,
+} from '../document/font-registry.js';
 import type { FontFaceFile, FontFiles } from '../host/font-files.js';
 import type { ReadFace } from '../layout-engine/font-files/host-faces.js';
 import type { FontFileMeasurer } from '../layout-engine/font-files/measurer.js';
@@ -48,7 +52,7 @@ function collectAdditions(faces: readonly ReadFace[], kept: ReadonlySet<string>)
 }
 
 function registerFamily(
-  doc: Document,
+  doc: FontsDocument,
   previous: RegisteredFamily | undefined,
   incoming: AddedFamily,
 ): RegisteredFamily {
@@ -116,7 +120,7 @@ function captureDrawing(
 
 /** Holds current and still-drawn registrations for the life of the editor (DOCE-PAGINATION-12.8). */
 export function createServedFaces(
-  doc: Document,
+  doc: FontsDocument,
   measurer: FontFileMeasurer,
   signal?: AbortSignal,
 ): ServedFaces {

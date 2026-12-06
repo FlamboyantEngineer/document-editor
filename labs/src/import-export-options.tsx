@@ -19,6 +19,8 @@ import {
 import {
   createDocumentFile,
   type DocumentFile,
+  isDocumentFile,
+  isStoredFile,
   readDocumentFile,
   readHtml,
   type TemplateFile,
@@ -128,7 +130,9 @@ export function TemplateTools(props: TemplateToolsProps) {
   const [stored, setStored] = useState(OLD_FILE);
   const readStored = () => {
     try {
-      const upgraded = upgradeDocumentFile(JSON.parse(stored));
+      const parsed: unknown = JSON.parse(stored);
+      const upgraded = isStoredFile(parsed) ? upgradeDocumentFile(parsed) : null;
+      if (!isDocumentFile(upgraded)) throw new Error('it is not a stored document');
       const { doc } = readDocumentFile(upgraded, schema);
       onOpen(writeDocumentFile(doc, { template }), 'The stored file, upgraded');
     } catch (error) {

@@ -322,7 +322,10 @@ test.describe('template editor lab', () => {
         return [computed.marginTop, computed.marginBottom];
       });
     const css = (locator: ReturnType<typeof content>, name: string) =>
-      locator.evaluate((element, property) => getComputedStyle(element)[property], name as 'color');
+      locator.evaluate(
+        (element, property) => getComputedStyle(element).getPropertyValue(property),
+        name,
+      );
     // The pages may still be drawn again as they settle, which replaces their blocks, so each
     // reading is polled: a block read while it is replaced has no computed style.
     // The base template's spacing, in CSS pixels: a heading 2 at 14pt and 7pt, a paragraph at 0pt
@@ -333,9 +336,9 @@ test.describe('template editor lab', () => {
     const list = content(page).locator('.pm-page-content > ul').first();
     await expect.poll(() => margins(list)).toEqual(['0px', '8px']);
     // Its typography and list metrics: a heading 2 of 20px, text of 12px, a list indented 24pt.
-    await expect.poll(() => css(heading, 'fontSize')).toBe('20px');
-    await expect.poll(() => css(paragraph, 'fontSize')).toBe('12px');
-    await expect.poll(() => css(list, 'paddingLeft')).toBe('32px');
+    await expect.poll(() => css(heading, 'font-size')).toBe('20px');
+    await expect.poll(() => css(paragraph, 'font-size')).toBe('12px');
+    await expect.poll(() => css(list, 'padding-left')).toBe('32px');
   });
 
   test('DOCE-TEMPLATE-EDITOR-2.1 DOCE-TEMPLATE-EDITOR-2.3 DOCE-TEMPLATE-EDITOR-2.4 renames, moves and deletes a section, the scope following it by name', async ({

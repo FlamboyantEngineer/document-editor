@@ -1,7 +1,9 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { readDocumentFixture } from '../../../test/stored-file-fixtures.js';
+import { expectDocumentFile } from '../../../test/stored-files.js';
 import type { Fields } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
@@ -24,7 +26,7 @@ const fixtures = readdirSync(FIXTURES)
   .sort()
   .map((name) => ({
     name,
-    file: JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf8')) as DocumentFile,
+    file: readDocumentFixture(new URL(name, FIXTURES)),
   }));
 
 /** Every stored node in the golden files, and the marks on their text. */
@@ -98,7 +100,10 @@ describe('stored-format golden files', () => {
     const paragraph = fixtures.find(({ name }) => name === 'paragraph.json');
     if (!paragraph) throw new Error('no paragraph golden file');
     const golden = JSON.stringify(paragraph.file);
-    const renamed = (from: string, to: string) => JSON.parse(golden.replace(from, to)) as unknown;
+    const renamed = (from: string, to: string) => {
+      const parsed: unknown = JSON.parse(golden.replace(from, to));
+      return expectDocumentFile(parsed);
+    };
     expect(
       () => readDocumentFile(renamed('"type":"paragraph"', '"type":"para"'), documentSchema).doc,
     ).toThrow(/unknown node para/);

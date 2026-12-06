@@ -4,9 +4,9 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   catalogDocument,
-  deriveLinkedCodeBlockCaption,
   ELEMENT_KINDS,
   formatReference,
+  linkedCodeCaptionOf,
   type ReferenceBaseline,
   type TemplateFile,
 } from '../model/index.js';
@@ -39,7 +39,7 @@ const CATALOG_KINDS = {
 // A target's title: an equation has none, its number names it; linked code is named by its source.
 function titleOf(node: ProseMirrorNode, text: string): string {
   if (node.type.name === 'math_display') return '';
-  if (node.type.name === 'linked_code_block') return deriveLinkedCodeBlockCaption(node.attrs.url);
+  if (node.type.name === 'linked_code_block') return linkedCodeCaptionOf(node);
   return text;
 }
 

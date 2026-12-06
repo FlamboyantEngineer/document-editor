@@ -3,6 +3,7 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pages-fixtures.js';
+import { rectList } from '../../test/rect-lists.js';
 import { readDocumentFile } from '../model/index.js';
 import { checkDraws, findPageOverflow, findWrappedLines } from './layout-validation.js';
 
@@ -35,7 +36,7 @@ function drawPages(foot: number, top = 0) {
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return (hidden(this) ? [] : [rect(this)]) as unknown as DOMRectList;
+    return hidden(this) ? rectList() : rectList(rect(this));
   });
 }
 
@@ -90,7 +91,7 @@ function drawPagesApart() {
     this: HTMLElement,
   ) {
     read.push(this);
-    return [pageRect(this)] as unknown as DOMRectList;
+    return rectList(pageRect(this));
   });
   return read;
 }
@@ -129,16 +130,16 @@ describe('checkDraws', () => {
 
 const lineBreak = (top: number) => {
   const element = document.createElement('br');
-  element.getClientRects = () => [new DOMRect(50, top, 0, 16)] as unknown as DOMRectList;
+  element.getClientRects = () => rectList(new DOMRect(50, top, 0, 16));
   return element;
 };
 
 const atom = (top: number, height: number) => {
   const element = document.createElement('span');
   element.contentEditable = 'false';
-  element.getClientRects = () => [new DOMRect(60, top, 120, height)] as unknown as DOMRectList;
+  element.getClientRects = () => rectList(new DOMRect(60, top, 120, height));
   const part = document.createElement('span');
-  part.getClientRects = () => [new DOMRect(60, 0, 10, 8)] as unknown as DOMRectList;
+  part.getClientRects = () => rectList(new DOMRect(60, 0, 10, 8));
   element.append(part);
   return element;
 };
@@ -192,7 +193,7 @@ describe('findWrappedLines', () => {
     const caption = document.createElement('span');
     caption.style.display = 'block';
     caption.contentEditable = 'false';
-    caption.getClientRects = () => [new DOMRect(0, -30, 100, 18)] as unknown as DOMRectList;
+    caption.getClientRects = () => rectList(new DOMRect(0, -30, 100, 18));
     block.prepend(caption);
     const root = document.createElement('div');
     root.append(block);

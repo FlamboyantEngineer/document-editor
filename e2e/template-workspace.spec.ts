@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import type { JsonValue } from '../src/utils/value-guards.js';
+import { isJsonRecord, jsonAt, type JsonRecord, jsonRecordAt, parseJson } from '../test/json.js';
 import { expect, test } from './fixtures.js';
 import {
   closeCard,
@@ -40,6 +42,19 @@ const rgbOf = (hex: string) => {
   return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
 };
 const pixels = (points: number) => Math.round(((points * 4) / 3) * 10) / 10;
+// A template's settings a writer writes field by field: without the keys left out and the
+// regions' content, which are set elsewhere.
+function writtenSettings(template: JsonValue, leftOut: readonly string[]): JsonRecord {
+  return Object.fromEntries(
+    Object.entries(jsonRecordAt(template)).flatMap(([key, value]) => {
+      if (leftOut.includes(key)) return [];
+      if ((key !== 'header' && key !== 'footer') || !isJsonRecord(value)) return [[key, value]];
+      const { content: _content, ...region } = value;
+      return [[key, region]];
+    }),
+  );
+}
+
 const saveButton = (page: Page) =>
   toolbar(page).getByRole('button', { name: /^(Save|Saved|Not saved: .*)$/ });
 
@@ -191,37 +206,39 @@ test.describe('template workspace lab', () => {
     test.setTimeout(900_000);
     // An emptied field inherits, so a template written field by field holds no empty text, and
     // none of the settings the editor offers no field for.
-    const fixture = offeredOnly(
-      withoutEmptyText(
-        JSON.parse(
-          readFileSync(
-            new URL('../test/fixtures/templates/field-report.json', import.meta.url),
-            'utf8',
+    const fixture = jsonRecordAt(
+      offeredOnly(
+        withoutEmptyText(
+          parseJson(
+            readFileSync(
+              new URL('../test/fixtures/templates/field-report.json', import.meta.url),
+              'utf8',
+            ),
           ),
         ),
       ),
-    ) as Record<string, Record<string, Record<string, unknown>>>;
+    );
     const leftOut = ['formatVersion', 'id', 'parent', 'sections', 'extensions'];
     await lab.open('template-workspace');
     await showPane(page, 'Properties');
     await writeFields(settings(page), fixture, leftOut);
     // The preview shows the settings before anything is saved.
-    const { paragraph, heading1, title } = fixture.styles ?? {};
+    const { paragraph, heading1, title } = jsonRecordAt(fixture, 'styles');
     await expect
       .poll(() =>
         previewBlock(page, 'p').evaluate((element) => getComputedStyle(element).fontFamily),
       )
-      .toContain(String(paragraph?.font));
+      .toContain(String(jsonAt(paragraph, 'font')));
     await expect
       .poll(() => fontSizeOf(page, 'h1[data-doc-title]'))
-      .toBe(pixels(Number.parseFloat(String(title?.size))));
+      .toBe(pixels(Number.parseFloat(String(jsonAt(title, 'size')))));
     await expect
       .poll(() =>
         previewBlock(page, 'h1:not([data-doc-title])').evaluate(
           (element) => getComputedStyle(element).color,
         ),
       )
-      .toBe(rgbOf(String(heading1?.color)));
+      .toBe(rgbOf(String(jsonAt(heading1, 'color'))));
     await saveButton(page).click();
     await expect(workspace(page)).not.toHaveAttribute('data-dirty', 'true');
     // Opened again from the store, the template is stored as written, with none of the preview's
@@ -235,17 +252,7 @@ test.describe('template workspace lab', () => {
     for (const sample of ['First item', 'Heading 2', 'Each requirement']) {
       expect(text).not.toContain(sample);
     }
-    const written = JSON.parse(text) as Record<string, unknown>;
-    const expected = structuredClone(fixture) as Record<string, unknown>;
-    for (const key of leftOut) {
-      delete written[key];
-      delete expected[key];
-    }
-    for (const region of ['header', 'footer'] as const) {
-      delete (expected[region] as Record<string, unknown> | undefined)?.content;
-      delete (written[region] as Record<string, unknown> | undefined)?.content;
-    }
-    expect(written).toEqual(expected);
+    expect(writtenSettings(parseJson(text), leftOut)).toEqual(writtenSettings(fixture, leftOut));
   });
 
   test('DOCE-TEMPLATE-EDITOR-3.6 DOCE-TEMPLATE-EDITOR-3.7 guards changes and previews a web-layout template', async ({
@@ -368,7 +375,7 @@ test.describe('template workspace lab', () => {
         .evaluate(
           (element, [names, at]) => {
             const style = getComputedStyle(element, at);
-            return (names as string[]).map((name) => style.getPropertyValue(name));
+            return names.map((name) => style.getPropertyValue(name));
           },
           [properties, pseudo] as const,
         );
@@ -481,12 +488,13 @@ test.describe('template workspace lab', () => {
         const found: string[] = [];
         const box = root.getBoundingClientRect();
         if (root.scrollWidth > root.clientWidth + 1) {
-          const wide = [...root.querySelectorAll<HTMLElement>('*')]
-            .filter((element) => element.getBoundingClientRect().right > box.right + 1)
-            .map(
-              (element) =>
-                `${element.closest('.ui-property-row')?.textContent?.slice(0, 40) ?? element.className}`,
-            );
+          const wide = [...root.querySelectorAll<HTMLElement>('*')].flatMap((element) =>
+            element.getBoundingClientRect().right > box.right + 1
+              ? [
+                  `${element.closest('.ui-property-row')?.textContent?.slice(0, 40) ?? element.className}`,
+                ]
+              : [],
+          );
           found.push(`the settings scroll sideways: ${wide.slice(0, 3).join(', ')}`);
         }
         for (const row of root.querySelectorAll<HTMLElement>('.ui-property-row')) {

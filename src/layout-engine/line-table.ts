@@ -97,7 +97,7 @@ export interface LineTable {
 }
 
 /** Whether a value is a line table, as a decoration hands one to a block's view. */
-export const isLineTable = (value: unknown): value is LineTable =>
+export const isLineTable = <V>(value: V): value is V & LineTable =>
   isFields(value) && Array.isArray(value.lines) && isNumber(value.width);
 
 /** A value row with an unserved cluster, drawn as one box with the explicit break outside it. */

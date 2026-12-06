@@ -14,6 +14,9 @@ const schema = createDocumentSchema();
 beforeEach(installFakeCanvas);
 const size = (input: SizeInput) => ({ height: input.markup === 'all' ? 20 : 200 });
 
+// A host rule size of 50px for any block.
+const fiftyHigh = () => ({ height: 50 });
+
 describe('the pages’ layout rules', () => {
   it('DOCE-PAGINATION-14.1 measures a sized block again in another markup without a suggestion', () => {
     let markup: SuggestionMarkup = 'all';
@@ -111,10 +114,9 @@ describe('the pages’ layout rules', () => {
     const contents = findNode(doc, 'toc_block');
     const text = findNode(doc, 'paragraph');
     if (!contents || !text) throw new Error('no contents or paragraph');
-    const size = () => ({ height: 50 });
     const engine = createPagesTextEngine({
       template: BASE_TEMPLATE,
-      layoutRules: () => ({ paragraph: { size }, toc_block: { size } }),
+      layoutRules: () => ({ paragraph: { size: fiftyHigh }, toc_block: { size: fiftyHigh } }),
     });
     try {
       engine.number(doc);

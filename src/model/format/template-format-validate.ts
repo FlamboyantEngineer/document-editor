@@ -3,11 +3,13 @@
 // such as a header, is checked against the schema when one is given.
 
 import type { ContentMatch, Schema } from 'prosemirror-model';
-import { type Fields, isBoolean, isString } from '../../utils/value-guards.js';
+import { type Fields, isBoolean, isFields, isString } from '../../utils/value-guards.js';
 import { referenceFormatError, referenceFormatKeys } from '../reference-format.js';
 import { templateImageErrors } from '../templates/template-content.js';
-import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES } from './document-format.js';
+import { isStoredContent } from './document-file-shape.js';
+import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES, type StoredNode } from './document-format.js';
 import { readDocumentFile, readStoredContent } from './document-format-convert.js';
+import { isStoredFile, type StoredFile } from './format-upgrade.js';
 import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from './template-format.js';
 import { pageRoomErrors } from './template-format-room.js';
 import { type SettingShape, TEMPLATE_SHAPE } from './template-format-shape.js';
@@ -51,9 +53,9 @@ interface Walk {
 
 const at = (walk: Walk, path: string): Walk => ({ ...walk, path });
 
-function isRecord(value: unknown): value is LooseRecord {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
+const isRecord = <V>(value: V): value is V & LooseRecord => isFields(value);
+
+const isList = <V>(value: V): value is V & readonly unknown[] => Array.isArray(value);
 
 const LEAF_CHECKS = {
   length: [isTemplateLength, 'must be a length with a unit, such as 12pt'],
@@ -73,11 +75,11 @@ const LEAF_CHECKS = {
   bullet: [isTemplateBullet, 'must be disc, circle, square, none or up to 8 characters of text'],
   weight: [isTemplateWeight, 'must be a font weight from 1 to 1000'],
   any: [() => true, ''],
-} satisfies Readonly<Record<string, [(value: unknown) => boolean, string]>>;
+} satisfies Readonly<Record<string, [<V>(value: V) => boolean, string]>>;
 
 // The first node of a region's content that a page header or footer does not allow, such as a
 // column layout, which only a section's content holds; null when the region can hold them all.
-function unheldByRegion(content: readonly unknown[], schema: Schema): string | null {
+function unheldByRegion(content: readonly StoredNode[], schema: Schema): string | null {
   let match: ContentMatch | null | undefined = schema.nodes.page_header?.contentMatch;
   for (const [index, node] of readStoredContent(content, schema).entries()) {
     match = match?.matchType(node.type);
@@ -89,9 +91,9 @@ function unheldByRegion(content: readonly unknown[], schema: Schema): string | n
   return null;
 }
 
-function checkContent(value: unknown, walk: Walk, region = false): void {
+function checkContent<V>(value: V, walk: Walk, region = false): void {
   const { path } = walk;
-  if (!Array.isArray(value)) {
+  if (!isStoredContent(value)) {
     walk.errors.push(`${path} must be a list of content`);
     return;
   }
@@ -109,7 +111,7 @@ function checkContent(value: unknown, walk: Walk, region = false): void {
   }
 }
 
-function checkObject(fields: Readonly<Record<string, SettingShape>>, value: unknown, walk: Walk) {
+function checkObject<V>(fields: Readonly<Record<string, SettingShape>>, value: V, walk: Walk) {
   const { path } = walk;
   if (!isRecord(value)) {
     walk.errors.push(`${path} must be an object`);
@@ -123,7 +125,7 @@ function checkObject(fields: Readonly<Record<string, SettingShape>>, value: unkn
   }
 }
 
-function checkValue(shape: SettingShape, value: unknown, walk: Walk): void {
+function checkValue<V>(shape: SettingShape, value: V, walk: Walk): void {
   if (value === null || value === undefined) return;
   const { path } = walk;
   if (isString(shape)) {
@@ -136,13 +138,13 @@ function checkValue(shape: SettingShape, value: unknown, walk: Walk): void {
     return;
   }
   if ('oneOf' in shape) {
-    if (!shape.oneOf.includes(value as string)) {
+    if (!shape.oneOf.some((option) => option === value)) {
       walk.errors.push(`${path} must be one of ${shape.oneOf.join(', ')}`);
     }
   } else if ('object' in shape) {
     checkObject(shape.object, value, walk);
   } else if ('list' in shape) {
-    if (!Array.isArray(value)) walk.errors.push(`${path} must be a list`);
+    if (!isList(value)) walk.errors.push(`${path} must be a list`);
     else
       value.forEach((entry, index) => {
         checkValue(shape.list, entry, at(walk, `${path}[${String(index)}]`));
@@ -189,7 +191,7 @@ function referenceErrors(template: LooseRecord, referenceTypes: readonly string[
 }
 
 // The names of the custom styles of a scope's styles.
-function customStyleErrors(styles: unknown, at: string): string[] {
+function customStyleErrors<V>(styles: V, at: string): string[] {
   const custom = isRecord(styles) && isRecord(styles.custom) ? styles.custom : {};
   return Object.keys(custom)
     .filter((name) => !CUSTOM_STYLE_NAME.test(name))
@@ -200,10 +202,10 @@ function customStyleErrors(styles: unknown, at: string): string[] {
 }
 
 function sectionErrors(template: LooseRecord): string[] {
-  const sections = Array.isArray(template.sections) ? template.sections : [];
+  const sections = isList(template.sections) ? template.sections : [];
   const names = new Set<string>();
   const errors: string[] = [];
-  sections.forEach((section: unknown, index) => {
+  sections.forEach((section, index) => {
     const at = `template.sections[${String(index)}]`;
     const name = isRecord(section) ? section.name : undefined;
     if (!isString(name) || !SECTION_NAME.test(name)) {
@@ -218,12 +220,21 @@ function sectionErrors(template: LooseRecord): string[] {
   return errors;
 }
 
-/** The errors of a stored template, each naming its setting; none when it is valid. */
+// Whether a stored template the walk found no error in is of the template's shape.
+const isWalkedTemplate = (
+  template: StoredFile,
+  errors: readonly string[],
+): template is StoredFile & TemplateFile => errors.length === 0;
+
+/**
+ * The errors of a stored template, each naming its setting; none when it is valid. Parse and
+ * upgrade it first (`isStoredFile`, `upgradeTemplateFile`).
+ */
 export function validateTemplateFile(
-  template: unknown,
+  stored: StoredFile | TemplateFile,
   options: TemplateValidationOptions = {},
 ): string[] {
-  if (!isRecord(template)) return ['template must be an object'];
+  const template: StoredFile = { ...stored };
   if (template.formatVersion !== TEMPLATE_FORMAT_VERSION) {
     return [`template.formatVersion must be ${String(TEMPLATE_FORMAT_VERSION)}`];
   }
@@ -237,10 +248,16 @@ export function validateTemplateFile(
     ...customStyleErrors(template.styles, 'template'),
     // Images and the room a page leaves are looked for only in settings of the right shape, which
     // the walk has checked.
-    ...(walk.errors.length ? [] : templateImageErrors(template as unknown as TemplateFile)),
-    ...(walk.errors.length
-      ? []
-      : pageRoomErrors(template as unknown as TemplateFile, options.parent)),
+    ...(isWalkedTemplate(template, walk.errors)
+      ? [...templateImageErrors(template), ...pageRoomErrors(template, options.parent)]
+      : []),
     ...sectionErrors(template),
   ];
 }
+
+/**
+ * Whether a parsed value is a valid stored template of the current format version
+ * (`validateTemplateFile` finds no error in it, its content checked for its shape alone).
+ */
+export const isTemplateFile = (value: unknown): value is TemplateFile =>
+  isStoredFile(value) && validateTemplateFile(value).length === 0;

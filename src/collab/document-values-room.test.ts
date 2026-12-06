@@ -5,6 +5,7 @@
 // texts of the keys the document shows and stores none for.
 
 import type { Doc } from '@y/y';
+import type { Node } from 'prosemirror-model';
 import { Plugin, type PluginView } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import {
@@ -17,12 +18,21 @@ import {
 } from '../../test/collab-fixtures.js';
 import { createDocumentValues, refreshDocumentValues } from '../engine/index.js';
 import type { DocumentFile } from '../model/index.js';
+import { type Fields, isFields } from '../utils/value-guards.js';
 
-const TEXTS: Readonly<Record<string, string>> = {
+const TEXTS = {
   'document.name': 'Interface notes',
   'document.owner': 'Ada',
 };
-const source = { value: (key: string) => TEXTS[key] };
+const TEXT_BY_KEY = new Map(Object.entries(TEXTS));
+const source = { value: (key: string) => TEXT_BY_KEY.get(key) };
+
+// The texts a document stores for its values, as stored.
+function valuesOf(doc: Node | null | undefined): Fields {
+  const values: unknown = doc?.attrs.values;
+  if (!isFields(values)) throw new Error('The document stores no values.');
+  return values;
+}
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -160,7 +170,7 @@ describe('undo of variable texts in a room', () => {
       setName(ada, 'Notes');
       setName(grace, 'Minutes');
       await deliver();
-      const kept = sharedDocument(relay.room)?.attrs.values as Record<string, string>;
+      const kept = valuesOf(sharedDocument(relay.room));
       expect(['Notes', 'Minutes']).toContain(kept['document.name']);
       expect(kept.other).toBe('Kept');
       const winner = kept['document.name'] === 'Notes' ? 0 : 1;
@@ -168,7 +178,7 @@ describe('undo of variable texts in a room', () => {
       await deliver();
       // Yjs never brings back a text another writer's change replaced, so the name the undo took
       // back stores none, for the editor to refill; every other text stays.
-      for (const values of [ada, grace].map((editor) => editor.state.doc.attrs.values))
+      for (const values of [ada, grace].map((editor) => valuesOf(editor.state.doc)))
         expect(values).toEqual({ other: 'Kept' });
       expect(sharedDocument(relay.room)?.attrs.values).toEqual({ other: 'Kept' });
     });
@@ -229,14 +239,12 @@ describe('undo of variable texts in a room', () => {
 
   it('DOCE-COLLAB-6.9 reads back any key, one named as an object property too', async () => {
     const { relay, ada, grace, deliver } = storedRoom([1, 2]);
-    const values = JSON.parse('{"__proto__":"Odd","constructor":"Also","a.b":"Dotted"}') as Record<
-      string,
-      string
-    >;
+    const values: unknown = JSON.parse('{"__proto__":"Odd","constructor":"Also","a.b":"Dotted"}');
+    if (!isFields(values)) throw new Error('Not a record.');
     ada.dispatch(ada.state.tr.setDocAttribute('values', values));
     await deliver();
     for (const held of [sharedDocument(relay.room), grace.state.doc]) {
-      expect(Object.entries(held?.attrs.values as object)).toEqual(Object.entries(values));
+      expect(Object.entries(valuesOf(held))).toEqual(Object.entries(values));
     }
   });
 

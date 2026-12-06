@@ -24,37 +24,42 @@ import {
 // that ends inside inline code. Drawn alone, that piece closes the code at the line's end, so Chrome
 // adds the code's end padding there and wraps one more line. Forced-line rendering draws the
 // engine's lines and does not.
-const budgets: Record<string, Record<string, Counts>> = {
-  chromium: {
-    plain: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    kerning: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    bold: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    italic: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    code: { starts: 0, lines: 0, boundaries: 0, overflow: 1 },
-    link: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    mixed: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-  },
-  'chromium-dpr-1.25': {
-    plain: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    kerning: { starts: 1, lines: 0, boundaries: 0, overflow: 0 },
-    bold: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    italic: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    code: { starts: 0, lines: 0, boundaries: 0, overflow: 1 },
-    link: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    mixed: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-  },
-  'chromium-dpr-2': {
-    plain: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    kerning: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    bold: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    italic: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    code: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    link: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-    mixed: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
-  },
-};
+const budgets = new Map<string, ReadonlyMap<string, Counts>>(
+  Object.entries({
+    chromium: {
+      plain: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      kerning: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      bold: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      italic: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      code: { starts: 0, lines: 0, boundaries: 0, overflow: 1 },
+      link: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      mixed: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+    },
+    'chromium-dpr-1.25': {
+      plain: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      kerning: { starts: 1, lines: 0, boundaries: 0, overflow: 0 },
+      bold: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      italic: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      code: { starts: 0, lines: 0, boundaries: 0, overflow: 1 },
+      link: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      mixed: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+    },
+    'chromium-dpr-2': {
+      plain: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      kerning: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      bold: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      italic: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      code: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      link: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+      mixed: { starts: 0, lines: 0, boundaries: 0, overflow: 0 },
+    },
+  } satisfies Record<string, Record<string, Counts>>).map(([project, byKind]) => [
+    project,
+    new Map(Object.entries(byKind)),
+  ]),
+);
 
-for (const [name, kind] of Object.entries(kinds)) {
+for (const [name, kind] of kinds) {
   test(`DOCE-LABS-5.6 counts ${name} paragraphs whose lines differ from Chromium's`, async ({
     page,
   }, info) => {
@@ -69,7 +74,7 @@ for (const [name, kind] of Object.entries(kinds)) {
     });
     expect(blocks).toBe(seeds.length * widths.length * paragraphs);
     expect(counts, 'today’s counts; lower the budget when a fix improves them').toEqual(
-      budgets[info.project.name]?.[name],
+      budgets.get(info.project.name)?.get(name),
     );
   });
 }
@@ -78,7 +83,10 @@ for (const [name, kind] of Object.entries(kinds)) {
 // in the browser and in the prediction. Each finding's cases are expected misses until it is fixed;
 // the plain cases are the control.
 const text = (value: string): Run => ({ type: 'text', text: value });
-const styled = (value: string, style: string): Run => ({ ...text(value), marks: styles[style] });
+const styled = (value: string, style: string): Run => ({
+  ...text(value),
+  marks: styles.get(style),
+});
 const lead = 'on the ridge on ';
 const lineEnd = (word: string) => [text(`${lead}${word} zz zz`)];
 
@@ -137,15 +145,15 @@ const fitCases: readonly FitCase[] = [
 
 test('DOCE-LABS-5.6 finds the same line-fit thresholds as Chromium', async ({ page }, info) => {
   await page.goto('/pretext-pagination.html?measure');
-  const files = fitCases.map(({ runs, at }) => ({
-    file: {
+  const files = fitCases.map(({ runs, at }) => {
+    const file: DocumentFile = {
       formatVersion: 1,
       sections: [
-        { name: null, content: [{ type: 'paragraph', attrs: { id: 'case' }, content: runs }] },
+        { name: null, content: [{ type: 'paragraph', attrs: { id: 'case' }, content: [...runs] }] },
       ],
-    } as unknown as DocumentFile,
-    at: at ?? runs.reduce((length, run) => length + run.text.length, 0) - 1,
-  }));
+    };
+    return { file, at: at ?? runs.reduce((length, run) => length + run.text.length, 0) - 1 };
+  });
   const thresholds = await page.evaluate(
     (cases) => window.pretextPagination.lineFitThresholds(cases),
     files,

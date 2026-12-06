@@ -37,7 +37,7 @@ export function holdCellSelection() {
      * press ends when its button is released, or no longer down as the pointer moves, or when it
      * turns into a native drag, which fires no mouseup.
      */
-    drag(view: EditorView, event: MouseEvent, drag: CellDrag): void {
+    drag(view: Pick<EditorView, 'dom'>, event: MouseEvent, drag: CellDrag): void {
       const anchor = drag.cellAt(event);
       if (anchor === null || event.button !== 0) return;
       stop();

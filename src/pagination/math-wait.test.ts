@@ -23,7 +23,7 @@ describe('mathReadiness', () => {
         new Promise<void>(() => {
           // Never settles.
         }),
-    } as unknown as PagesTextEngine;
+    } satisfies Pick<PagesTextEngine, 'mathPending'>;
     const waiting = {
       ...lateWaiting(engine),
       trace: () => (line: LayoutTrace) => lines.push(line),
@@ -45,7 +45,7 @@ describe('mathReadiness', () => {
         new Promise<void>((resolve) => {
           ready = resolve;
         }),
-    } as unknown as PagesTextEngine;
+    } satisfies Pick<PagesTextEngine, 'mathPending'>;
     const waiting = lateWaiting(engine);
     const resume = vi.fn();
     expect(mathReadiness(waiting, resume)).toBe('pending');
@@ -60,7 +60,7 @@ describe('mathReadiness', () => {
     });
     const engine = {
       mathPending: () => pending,
-    } as unknown as PagesTextEngine;
+    } satisfies Pick<PagesTextEngine, 'mathPending'>;
     const waiting = lateWaiting(engine);
     const resume = vi.fn();
     expect(mathReadiness(waiting, resume)).toBe('pending');
@@ -79,7 +79,7 @@ describe('mathReadiness', () => {
     let pending: Promise<void> | null = new Promise<void>((resolve) => {
       settles.push(resolve);
     });
-    const engine = { mathPending: () => pending } as unknown as PagesTextEngine;
+    const engine = { mathPending: () => pending } satisfies Pick<PagesTextEngine, 'mathPending'>;
     const waiting = lateWaiting(engine);
     const resume = vi.fn();
     expect(mathReadiness(waiting, resume)).toBe('pending');
@@ -104,7 +104,7 @@ describe('mathReadiness', () => {
 });
 
 // What a layout waits with, its math pending on `engine`.
-function lateWaiting(engine: PagesTextEngine) {
+function lateWaiting(engine: Pick<PagesTextEngine, 'mathPending'>) {
   return {
     canonical: EditorState.create({ doc: parseMarkup('<p>x</p>') }),
     owner: document,

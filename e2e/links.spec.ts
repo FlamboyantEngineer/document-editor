@@ -55,7 +55,7 @@ test.describe('links', () => {
     const tab = await opened;
     await expect.poll(() => tab.url()).toBe(ADDRESS);
     // The tab knows nothing of the page that opened it.
-    expect(await tab.evaluate(() => window.opener)).toBeNull();
+    expect(await tab.evaluate(() => window.opener === null)).toBe(true);
     expect(page.url()).toBe(before);
     await expect(content(page)).toContainText('See the datasheet');
   });

@@ -1,16 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FontsAdapter } from '../host/index.js';
-import type { TemplateFile } from '../model/index.js';
+import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from '../model/index.js';
 import { FONT_TIMEOUT, loadTemplateFonts, templateFontFamilies } from './fonts.js';
 
-const template = {
-  textStyles: {
-    paragraph: { font: 'Sample Serif', fontSize: '11pt' },
+const template: TemplateFile = {
+  formatVersion: TEMPLATE_FORMAT_VERSION,
+  id: 'fonts',
+  styles: {
+    paragraph: { font: 'Sample Serif', size: '11pt' },
     heading1: { font: '"Sample Sans", serif' },
     heading2: { font: 'Sample Serif' },
   },
-  sections: [{ name: 'Annex', textStyles: { codeBlock: { font: 'Sample Mono' } } }],
-} as unknown as TemplateFile;
+  sections: [{ name: 'Annex', styles: { codeBlock: { font: 'Sample Mono' } } }],
+};
+
+// A template that sets no font.
+const plain: TemplateFile = { formatVersion: TEMPLATE_FORMAT_VERSION, id: 'plain' };
 
 describe('template fonts', () => {
   it('DOCE-PAGINATION-5.6 names each font family a template uses once', () => {
@@ -20,7 +25,7 @@ describe('template fonts', () => {
       'serif',
       'Sample Mono',
     ]);
-    expect(templateFontFamilies({} as TemplateFile)).toEqual([]);
+    expect(templateFontFamilies(plain)).toEqual([]);
   });
 
   it('DOCE-PAGINATION-5.6 DOCE-HOST-1.14 asks the host to load them, within the timeout', async () => {
@@ -30,6 +35,6 @@ describe('template fonts', () => {
       timeout: FONT_TIMEOUT,
     });
     expect(loadTemplateFonts(undefined, template)).toBeUndefined();
-    expect(loadTemplateFonts({ load }, {} as TemplateFile)).toBeUndefined();
+    expect(loadTemplateFonts({ load }, plain)).toBeUndefined();
   });
 });

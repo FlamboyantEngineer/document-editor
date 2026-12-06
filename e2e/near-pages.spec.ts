@@ -57,8 +57,6 @@ const pagesState = (page: Page): Promise<PagesState> =>
       frame = frame.parentElement;
     if (!frame) throw new Error('no scrolling frame around the pages');
     const box = frame.getBoundingClientRect();
-    const id = (element: HTMLElement) =>
-      `${element.dataset.id ?? element.className}#${element.dataset.splitPartIndex ?? '0'}`;
     return {
       scrollTop: frame.scrollTop,
       maxScroll: frame.scrollHeight - frame.clientHeight,
@@ -75,7 +73,8 @@ const pagesState = (page: Page): Promise<PagesState> =>
           blocks: [...sheet.querySelectorAll<HTMLElement>(':scope > .pm-page-content > *')].map(
             (block) => {
               const drawn = block.getBoundingClientRect();
-              return `${id(block)}:${(drawn.top - at.top).toFixed(3)}+${drawn.height.toFixed(3)}`;
+              const id = `${block.dataset.id ?? block.className}#${block.dataset.splitPartIndex ?? '0'}`;
+              return `${id}:${(drawn.top - at.top).toFixed(3)}+${drawn.height.toFixed(3)}`;
             },
           ),
         };
@@ -98,7 +97,7 @@ async function scrollTo(page: Page, top: number) {
  * more than a pixel beyond, which shall keep the browser's. A page within a pixel of the edge may be
  * either.
  */
-function pagesBy(state: PagesState): { near: number[]; far: number[] } {
+function pagesBy(state: PagesState) {
   const reach = state.frameHeight / 2;
   const from = state.scrollTop - reach;
   const to = state.scrollTop + state.frameHeight + reach;

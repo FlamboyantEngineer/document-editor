@@ -5,6 +5,7 @@
 // Lengths are unscaled CSS pixels, so the zoom does not matter.
 
 import type { Page } from '@playwright/test';
+import { GEOMETRY_TOLERANCE } from './block-geometry.js';
 
 /** A page region the engine plans a room for. */
 export type RegionKind = 'header' | 'footer' | 'footnotes';
@@ -20,10 +21,10 @@ export interface RegionMismatch {
 
 /** Every page's header, footer and footnote area against their planned rooms. It runs in the page. */
 export function readRegionGeometry(page: Page): Promise<RegionMismatch[]> {
-  return page.evaluate(() => {
-    // Half a pixel, and one layout unit (1/64 px) for every 20 px, as block geometry allows.
-    const allowed = (length: number) => 0.5 + Math.abs(length) / 1280;
-    const round = (value: number) => Math.round(value * 100) / 100;
+  // Half a pixel, and one layout unit (1/64 px) for every 20 px, as block geometry allows.
+  return page.evaluate(({ slack, pixelsPerUnit, hundredths }) => {
+    const allowed = (length: number) => slack + Math.abs(length) / pixelsPerUnit;
+    const round = (value: number) => Math.round(value * hundredths) / hundredths;
     const found: RegionMismatch[] = [];
     const pages = document.querySelectorAll<HTMLElement>(
       ':not(.de-document-viewer) > .de-document-editor__content .pm-page',
@@ -64,5 +65,5 @@ export function readRegionGeometry(page: Page): Promise<RegionMismatch[]> {
       }
     });
     return found;
-  });
+  }, GEOMETRY_TOLERANCE);
 }

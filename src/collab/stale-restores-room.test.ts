@@ -4,7 +4,7 @@
 // And a writer's format changes one after another keep the values the writer gave each, as does
 // a run the writer keeps while deleting the text around it.
 import { toggleMark } from 'prosemirror-commands';
-import type { Mark, Node } from 'prosemirror-model';
+import type { Attrs, Mark, Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -18,7 +18,7 @@ const SUGGESTING: WriterRights = { ...EDITOR, decide: false, suggesting: true };
 const SENTENCE = 'The system shall report each fault within one second.';
 const ORDERS = ['paste', 'removal'] as const;
 
-function mark(name: string, attrs?: Record<string, unknown>): Mark {
+function mark(name: string, attrs?: Attrs): Mark {
   const type = documentSchema.marks[name];
   if (!type) throw new Error(`No ${name} mark in the schema.`);
   return type.create(attrs);
@@ -224,11 +224,17 @@ const give = (
   reader: { state: { doc: Node; tr: Transaction }; dispatch(tr: Transaction): void },
   word: string,
   name: string,
-  attrs: Record<string, unknown>,
+  attrs: Attrs,
 ) => {
   const from = textAt(reader.state.doc, word);
   reader.dispatch(reader.state.tr.addMark(from, from + word.length, mark(name, attrs)));
 };
+
+const twoParagraphs = () =>
+  documentSchema.node('doc', null, [
+    documentSchema.node('paragraph', null, [documentSchema.text('one two three')]),
+    documentSchema.node('paragraph', null, [documentSchema.text('alpha beta gamma')]),
+  ]);
 
 describe("a writer's format changes one after another", () => {
   const MARKS = [
@@ -245,16 +251,11 @@ describe("a writer's format changes one after another", () => {
     ['three', 'in the same paragraph'],
     ['beta', 'in the next paragraph'],
   ] as const;
-  const start = () =>
-    documentSchema.node('doc', null, [
-      documentSchema.node('paragraph', null, [documentSchema.text('one two three')]),
-      documentSchema.node('paragraph', null, [documentSchema.text('alpha beta gamma')]),
-    ]);
 
   for (const [name, first, second] of MARKS)
     for (const [word, place] of PLACES)
       it(`DOCE-COLLAB-4.14 keeps both ${name} marks a writer gives ${place}, each sent on its own`, () => {
-        const room = editingRoom(start(), ['ada', 'linus']);
+        const room = editingRoom(twoParagraphs(), ['ada', 'linus']);
         const [ada] = room.readers;
         if (!ada) throw new Error('The room has no readers.');
         give(ada, 'two', name, first);

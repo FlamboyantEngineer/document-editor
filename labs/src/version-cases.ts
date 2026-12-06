@@ -83,8 +83,7 @@ export interface VersionCase {
   readonly suggestions?: 'accepted' | 'rejected';
 }
 
-/** The cases by name, in the order the lab lists them. */
-export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
+const CASES = {
   footnote: {
     older: file(h('h1', 'Scope'), noted('The note about apples.'), p('a2', 'Another paragraph.')),
     newer: file(
@@ -249,4 +248,7 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
     newer: file(h('h1', 'Scope'), p('a1', 'The paragraph kept after them.')),
   },
   ...VERSION_DRAWING_CASES,
-};
+} satisfies Readonly<Record<string, VersionCase>>;
+
+/** The cases by name, in the order the lab lists them. */
+export const VERSION_CASES: ReadonlyMap<string, VersionCase> = new Map(Object.entries(CASES));

@@ -13,16 +13,18 @@ async function pageSummaries(page: Page) {
       const blocks = [...(each.querySelector('.pm-page-content')?.children ?? [])];
       const first = blocks[0]?.getBoundingClientRect();
       const last = blocks.at(-1)?.getBoundingClientRect();
-      const style = (block: Element | undefined) => (block ? getComputedStyle(block) : null);
       return {
         height: first && last ? last.bottom - first.top : 0,
-        blocks: blocks.map((block) => ({
-          tag: block.tagName.toLowerCase(),
-          text: block.textContent ?? '',
-          height: block.getBoundingClientRect().height,
-          marginTop: Number.parseFloat(style(block)?.marginTop ?? '0'),
-          lineHeight: Number.parseFloat(style(block)?.lineHeight ?? '0'),
-        })),
+        blocks: blocks.map((block) => {
+          const style = getComputedStyle(block);
+          return {
+            tag: block.tagName.toLowerCase(),
+            text: block.textContent ?? '',
+            height: block.getBoundingClientRect().height,
+            marginTop: Number.parseFloat(style.marginTop),
+            lineHeight: Number.parseFloat(style.lineHeight),
+          };
+        }),
       };
     }),
   );

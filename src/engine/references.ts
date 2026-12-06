@@ -14,11 +14,7 @@ import {
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { internalTargetId, type ReferenceAt, referencesIn } from '../model/citation-identifiers.js';
-import {
-  readReferenceBaseline,
-  type ReferenceBaseline,
-  type TemplateFile,
-} from '../model/index.js';
+import type { ReferenceBaseline, TemplateFile } from '../model/index.js';
 import { isScriptOutputAt } from './host-content.js';
 import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
 import { followsLink } from './link-follow.js';
@@ -36,6 +32,7 @@ import { isRemoteTransaction } from './transaction-kind.js';
 
 export type { ReferenceAt } from '../model/citation-identifiers.js';
 export { internalTargetId } from '../model/citation-identifiers.js';
+export { referenceBaselineOf } from '../model/reference-format.js';
 export type { ReferenceTarget } from './reference-targets.js';
 export { internalReferenceText, referenceTargets } from './reference-targets.js';
 
@@ -162,11 +159,6 @@ export const removeReference: Command = (state, dispatch) => {
   dispatch?.(state.tr.removeMark(reference.from, reference.to, type));
   return true;
 };
-
-/** What a reference records of what it cites, or null: a citation, or an internal target. */
-export function referenceBaselineOf(mark: Mark): ReferenceBaseline | null {
-  return readReferenceBaseline(mark.attrs.referenceBaseline);
-}
 
 const referencesKey = new PluginKey('references');
 

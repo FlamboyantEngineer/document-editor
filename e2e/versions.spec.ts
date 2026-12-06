@@ -139,11 +139,10 @@ test.describe('versions lab', () => {
     await lab.open('versions');
     // The overview the frame paints beside its scrollbar, as the region publishes it.
     const painted = () =>
-      page
-        .locator('.de-document-editor .ui-scroll-region')
-        .evaluate((element) =>
-          (element as HTMLElement).style.getPropertyValue('--ui-scroll-region-overview-image'),
-        );
+      page.locator('.de-document-editor .ui-scroll-region').evaluate((element) => {
+        if (!(element instanceof HTMLElement)) throw new TypeError('The region is no HTML element');
+        return element.style.getPropertyValue('--ui-scroll-region-overview-image');
+      });
     // A frame shorter than the document, so its overview has a track to mark.
     await page
       .locator('.de-document-editor')

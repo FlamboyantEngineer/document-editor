@@ -7,6 +7,7 @@ import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
   type DocumentFile,
+  isTemplateFile,
   resolveTemplateFile,
   type TemplateFile,
 } from '../../../src/model/index.js';
@@ -90,6 +91,7 @@ import regressionSplitCode from '../../../test/fixtures/documents/templates/regr
 import regressionTables from '../../../test/fixtures/documents/templates/regression-tables.json' with { type: 'json' };
 import regressionWideNodes from '../../../test/fixtures/documents/templates/regression-wide-nodes.json' with { type: 'json' };
 import unnamedSections from '../../../test/fixtures/documents/unnamed-sections.json' with { type: 'json' };
+import { isDocumentFile } from '../../../test/stored-files.js';
 
 /** The regression documents the labs show, by their name in the set. */
 export const REGRESSION_DOCUMENTS = {
@@ -155,7 +157,7 @@ export const REGRESSION_DOCUMENTS = {
   'table-wide': tableWide,
   'template-blocks-and-variables': templateBlocksAndVariables,
   'unnamed-sections': unnamedSections,
-} as const satisfies Record<string, unknown>;
+} as const;
 
 /** A regression document's name in the set. */
 export type RegressionDocumentName = keyof typeof REGRESSION_DOCUMENTS;
@@ -164,7 +166,13 @@ export type RegressionDocumentName = keyof typeof REGRESSION_DOCUMENTS;
 export const REGRESSION_DOCUMENT_NAMES: readonly RegressionDocumentName[] =
   keysOf(REGRESSION_DOCUMENTS);
 
-const TEMPLATES = new Map<string, unknown>([
+// A regression template as the stored template it is; a broken fixture fails loudly.
+function readRegressionTemplate<V>(value: V): TemplateFile {
+  if (!isTemplateFile(value)) throw new TypeError('A regression template is not a template file');
+  return value;
+}
+
+const TEMPLATES = new Map<string, TemplateFile>([
   [BASE_TEMPLATE_ID, BASE_TEMPLATE],
   ...[
     regressionBase,
@@ -184,7 +192,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionSplitCode,
     regressionTables,
     regressionWideNodes,
-  ].map((template) => [template.id, template] as const),
+  ].map((template) => [template.id, readRegressionTemplate(template)] as const),
 ]);
 
 /** A template resolved over the regression set's templates and the base template. */
@@ -196,12 +204,18 @@ export function resolveRegressionTemplate(own: TemplateFile): TemplateFile {
 }
 
 /** A regression document and its resolved template. */
-export function regressionDocument(name: RegressionDocumentName): {
-  file: DocumentFile;
-  template: TemplateFile;
-} {
-  const file = REGRESSION_DOCUMENTS[name] as unknown as DocumentFile;
+export interface RegressionDocument {
+  readonly file: DocumentFile;
+  readonly template: TemplateFile;
+}
+
+/** A regression document, by its name, and its resolved template. */
+export function regressionDocument(name: RegressionDocumentName): RegressionDocument {
+  const file = REGRESSION_DOCUMENTS[name];
+  if (!isDocumentFile(file)) throw new TypeError(`${name} is not a stored document.`);
   const pin = file.template;
   const id = (isString(pin) ? pin : pin?.id) ?? BASE_TEMPLATE_ID;
-  return { file, template: resolveRegressionTemplate(TEMPLATES.get(id) as TemplateFile) };
+  const own = TEMPLATES.get(id);
+  if (!isTemplateFile(own)) throw new TypeError(`${id} is not a stored template.`);
+  return { file, template: resolveRegressionTemplate(own) };
 }

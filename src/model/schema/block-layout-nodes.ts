@@ -3,6 +3,7 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import type { DomAttributes } from './dom-attributes.js';
 import { normalizeDocumentLayoutPresetId } from './layout-presets.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
@@ -27,14 +28,17 @@ const layoutSection: NodeSpec = {
       }),
     },
   ],
-  toDOM: (node) => [
-    'div',
-    {
-      class: 'doc-layout-section',
-      'data-layout-preset': normalizeDocumentLayoutPresetId(node.attrs.preset),
-    },
-    0,
-  ],
+  toDOM: (node) => {
+    const preset: unknown = node.attrs.preset;
+    return [
+      'div',
+      {
+        class: 'doc-layout-section',
+        'data-layout-preset': normalizeDocumentLayoutPresetId(isString(preset) ? preset : null),
+      },
+      0,
+    ];
+  },
 };
 
 const layoutColumn: NodeSpec = {

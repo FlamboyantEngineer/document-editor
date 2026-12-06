@@ -1,4 +1,4 @@
-import type { Node } from 'prosemirror-model';
+import { Fragment, type Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { type Fields, isString } from '../../utils/value-guards.js';
@@ -138,7 +138,7 @@ describe('split block fragments', () => {
         codeLineContinued: true,
       }),
     ]);
-    expect(linked.map((block) => block.attrs.code)).toEqual(['ab']);
+    expect(linked.map((block) => block.attrs)).toMatchObject([{ code: 'ab' }]);
   });
 
   it('DOCE-PAGINATION-1.4 keeps a split table header once', () => {
@@ -232,18 +232,16 @@ describe('split block fragments', () => {
         if (!split) throw new Error('contents did not split');
         return [split.head.node, ...split.tail.map((part) => part.node)];
       });
-      expect(joinFragments(parts).map((list) => list.toJSON())).toEqual(
-        lists.map((list) => list.toJSON()),
-      );
+      expect(Fragment.from(joinFragments(parts)).eq(Fragment.from(lists))).toBe(true);
     },
   );
 
   it('DOCE-PAGINATION-1.6 keeps a continuation with a different contents id apart', () => {
     const first = node('toc_block', { dataId: 'first', entryEnd: 2 });
     const second = node('toc_block', { dataId: 'second', entryStart: 2, showTitle: false });
-    expect(joinFragments([first, second]).map((list) => list.attrs.dataId)).toEqual([
-      'first',
-      'second',
+    expect(joinFragments([first, second]).map((list) => list.attrs)).toMatchObject([
+      { dataId: 'first' },
+      { dataId: 'second' },
     ]);
   });
 

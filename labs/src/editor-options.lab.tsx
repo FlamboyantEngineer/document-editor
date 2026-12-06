@@ -11,7 +11,7 @@
 
 import { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   DocumentEditor,
@@ -122,12 +122,12 @@ const WHOLE_TABLES: LayoutRules = {
 };
 
 // A status item of the host's that draws only when the block at the caret changes type, and
-// counts how often it drew.
+// counts how often it drew: each commit that drew it writes the count before the browser paints.
 const CaretBlock = memo(function CaretBlock() {
   const block = useDocumentEditorState((editor) => editor.state.selection.$from.parent.type.name);
   const draws = useRef(0);
   const count = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     draws.current += 1;
     if (count.current) count.current.textContent = String(draws.current);
   });

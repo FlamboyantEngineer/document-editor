@@ -8,6 +8,11 @@
 // work of the keys before it still owed. Proofing, completion and the comments still run: before
 // and after the count, as they do whenever the writer pauses.
 
+// What a timer passes its callback: any value.
+type TimerArguments = readonly (
+  string | number | boolean | bigint | symbol | object | null | undefined
+)[];
+
 /** The pause timers, on the page's global object. */
 export interface CountedPauses {
   /** Pause timers set and not yet run or cleared. */
@@ -44,15 +49,15 @@ export function holdPausesWhileCounting(): void {
       return heldCount;
     },
   };
-  owner.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
-    if (typeof handler !== 'function' || (delay ?? 0) < PAUSE_MS) {
+  const hold = (handler: TimerHandler, delay?: number, ...args: TimerArguments) => {
+    if (!(handler instanceof Function) || (delay ?? 0) < PAUSE_MS) {
       return set(handler, delay, ...args);
     }
     const id = set(() => {
       const run = () => {
         held.delete(id);
         pending.delete(id);
-        (handler as (...given: unknown[]) => void)(...args);
+        handler.call(undefined, ...args);
       };
       if (!counting) return run();
       heldCount += 1;
@@ -60,14 +65,15 @@ export function holdPausesWhileCounting(): void {
     }, delay);
     pending.add(id);
     return id;
-  }) as typeof owner.setTimeout;
-  owner.clearTimeout = ((id?: number) => {
+  };
+  const release = (id?: number) => {
     if (id !== undefined) {
       held.delete(id);
       pending.delete(id);
     }
     clear(id);
-  }) as typeof owner.clearTimeout;
+  };
+  Object.assign(owner, { setTimeout: hold, clearTimeout: release });
   const { start, stop } = counter;
   owner.commitCounter = {
     start() {

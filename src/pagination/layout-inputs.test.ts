@@ -6,7 +6,8 @@ import { fontsourceFaces, harfBuzzWasm } from '../../test/font-files-node.js';
 import { pagesState, stubEngine } from '../../test/pages-fixtures.js';
 import type { FontFiles } from '../host/font-files.js';
 import { createHostMeasurer } from '../layout-engine/font-files/measurer.js';
-import { BASE_TEMPLATE } from '../model/index.js';
+import { BASE_TEMPLATE, type LayoutRule } from '../model/index.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import {
   HARFBUZZJS_RELEASE,
   layoutInputs,
@@ -31,13 +32,17 @@ const base = {
   math: 'mathjax-4',
 };
 
-const installed = (name: string) =>
-  (JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')) as { version: string })
-    .version;
+function installed(name: string): string | undefined {
+  const manifest: unknown = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8'));
+  return isFields(manifest) && isString(manifest.version) ? manifest.version : undefined;
+}
 
 const views = (hostViews: string[]) => layoutInputs({ ...base, hostViews }).hostViews;
 
-const rules = (rule: object) => layoutInputs({ ...base, rules: { note: rule } }).rules;
+// Another rule that splits nothing, by another function.
+const neverSplit = () => null;
+
+const rules = (rule: LayoutRule) => layoutInputs({ ...base, rules: { note: rule } }).rules;
 
 const fontsOf = (faces: FontFiles['faces'], generics?: FontFiles['generics']) =>
   layoutInputs({ ...base, fonts: { faces, generics } });
@@ -161,8 +166,9 @@ describe('layout inputs', () => {
     for (const [name, changed] of Object.entries(changes)) {
       const inputs = layoutInputs(changed);
       const before = layoutInputs(base);
-      const differing = Object.keys(inputs).filter(
-        (each) => inputs[each as keyof typeof inputs] !== before[each as keyof typeof before],
+      const was = new Map(Object.entries(before));
+      const differing = Object.entries(inputs).flatMap(([each, value]) =>
+        value === was.get(each) ? [] : [each],
       );
       expect(differing).toEqual([name]);
       expect(layoutInputsKey(inputs)).not.toBe(key);
@@ -180,7 +186,7 @@ describe('layout inputs', () => {
     expect(rules({ keepsWithHeading: true })).not.toBe(rules({}));
     expect(rules({ endsPage: true })).not.toBe(rules({}));
     expect(rules({ split: () => null })).not.toBe(rules({}));
-    expect(rules({ split: () => null })).toBe(rules({ split: () => ({}) }));
+    expect(rules({ split: () => null })).toBe(rules({ split: neverSplit }));
     expect(views(['a', 'b'])).toBe(views(['b', 'a']));
   });
 

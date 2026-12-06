@@ -2,7 +2,7 @@
 // lines break at the width, and each kind of text block has its own line height and margins, so
 // a test can work out every height by hand.
 
-import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import type { Attrs, Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { type AtomMeasurer, createAtomCache } from '../src/layout-engine/atoms.js';
 import { createBlockLayout } from '../src/layout-engine/blocks/block-layout.js';
 import { PAGE_DIGITS } from '../src/layout-engine/blocks/contents.js';
@@ -16,21 +16,27 @@ import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
 /** Each character's width in the stand-in. */
 export const CHARACTER_WIDTH = 6;
 
+/** The stand-in's line height and margins for a text block type. */
+export interface StandInStyle {
+  readonly line: number;
+  readonly marginTop: number;
+  readonly marginBottom: number;
+  readonly padding?: number;
+}
+
 /** The stand-in's line height and margins for each text block type. */
-export const TEXT_STYLES: Readonly<
-  Record<string, { line: number; marginTop: number; marginBottom: number; padding?: number }>
-> = {
-  paragraph: { line: 18, marginTop: 0, marginBottom: 8 },
-  heading: { line: 26, marginTop: 20, marginBottom: 10 },
-  code_block: { line: 15, marginTop: 10, marginBottom: 10, padding: 8 },
-  table_caption: { line: 16, marginTop: 0, marginBottom: 0 },
-  figure_caption: { line: 16, marginTop: 0, marginBottom: 0 },
-  code_caption: { line: 16, marginTop: 0, marginBottom: 0 },
-  footnote_entry: { line: 14, marginTop: 0, marginBottom: 0 },
-};
+export const TEXT_STYLES: ReadonlyMap<string, StandInStyle> = new Map([
+  ['paragraph', { line: 18, marginTop: 0, marginBottom: 8 }],
+  ['heading', { line: 26, marginTop: 20, marginBottom: 10 }],
+  ['code_block', { line: 15, marginTop: 10, marginBottom: 10, padding: 8 }],
+  ['table_caption', { line: 16, marginTop: 0, marginBottom: 0 }],
+  ['figure_caption', { line: 16, marginTop: 0, marginBottom: 0 }],
+  ['code_caption', { line: 16, marginTop: 0, marginBottom: 0 }],
+  ['footnote_entry', { line: 14, marginTop: 0, marginBottom: 0 }],
+]);
 
 function styleOf(node: ProseMirrorNode) {
-  const style = TEXT_STYLES[node.type.name];
+  const style = TEXT_STYLES.get(node.type.name);
   if (!style) throw new Error(`no stand-in style for ${node.type.name}`);
   return style;
 }
@@ -145,24 +151,20 @@ export function standInBlockLayout({
 /** Builds nodes of the document schema for block geometry tests. */
 export function blockBuilders(schema: Schema) {
   const text = (length: number, character = 'a') => schema.text(character.repeat(length));
-  const node = (
-    type: string,
-    attrs: Record<string, unknown> | null,
-    content: ProseMirrorNode[] = [],
-  ) => schema.node(type, attrs, content);
+  const node = (type: string, attrs: Attrs | null, content: ProseMirrorNode[] = []) =>
+    schema.node(type, attrs, content);
   return {
     node,
     paragraph: (length: number) => node('paragraph', null, length ? [text(length)] : []),
     heading: (length: number, level = 1) => node('heading', { level }, [text(length)]),
-    code: (length: number, attrs: Record<string, unknown> | null = null) =>
+    code: (length: number, attrs: Attrs | null = null) =>
       node('code_block', attrs, [text(length, 'x')]),
     item: (...content: ProseMirrorNode[]) => node('list_item', null, content),
     list: (...items: ProseMirrorNode[]) => node('bullet_list', null, items),
-    cell: (length: number, attrs: Record<string, unknown> | null = null) =>
+    cell: (length: number, attrs: Attrs | null = null) =>
       node('table_cell', attrs, [node('paragraph', null, [text(length)])]),
     row: (...cells: ProseMirrorNode[]) => node('table_row', null, cells),
-    table: (attrs: Record<string, unknown> | null, ...rows: ProseMirrorNode[]) =>
-      node('table', attrs, rows),
+    table: (attrs: Attrs | null, ...rows: ProseMirrorNode[]) => node('table', attrs, rows),
     caption: (type: string, length: number) => node(type, null, length ? [text(length, 'c')] : []),
   };
 }

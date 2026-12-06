@@ -141,21 +141,23 @@ test('DOCE-LABS-2.8 holds the pause timers that fall due in a count until it sto
   await openCounted(lab, page, SIZE.pages5);
   const ran = await page.evaluate(async () => {
     const order: string[] = [];
-    const wait = (ms: number) =>
-      new Promise((resolve) => {
-        setTimeout(resolve, ms);
-      });
     window.commitCounter?.start();
     setTimeout(() => order.push('pause'), 500);
     const dropped = setTimeout(() => order.push('dropped'), 500);
     setTimeout(() => order.push('short'), 100);
     // Waits in steps shorter than a pause, which the hold leaves alone.
-    for (let step = 0; step < 7; step += 1) await wait(100);
+    for (let step = 0; step < 7; step += 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+    }
     // Due, but held: a timer cleared while it waits never runs.
     clearTimeout(dropped);
     order.push('stop');
     window.commitCounter?.stop();
-    await wait(50);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     return order;
   });
   expect(ran).toEqual(['short', 'stop', 'pause']);
@@ -238,7 +240,8 @@ test("DOCE-EDITOR-1.10 reads none of the document's nodes in a commit while the 
       configurable: true,
       get(this: Node) {
         counted.reads += 1;
-        return read?.call(this) as ChildNode | null;
+        const child: unknown = read?.call(this);
+        return child instanceof Node ? child : null;
       },
     });
     Object.assign(window, { firstChildReads: counted });

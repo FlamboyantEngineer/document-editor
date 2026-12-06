@@ -38,7 +38,8 @@ function firstLineHolds(element: HTMLElement, at: number) {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   let offset = 0;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node as Text;
+    if (!(node instanceof Text)) continue;
+    const text = node;
     if (at < offset + text.length) {
       const range = document.createRange();
       range.setStart(text, at - offset);

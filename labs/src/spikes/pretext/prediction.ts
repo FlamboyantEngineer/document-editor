@@ -335,6 +335,16 @@ type MeasuredFragment = LayoutBlock & {
   };
 };
 
+// Whether a laid-out block is one of the fragments this predictor measured.
+const isMeasuredFragment = (block: LayoutBlock): block is MeasuredFragment => 'fragment' in block;
+
+// The fragment a laid-out block is, as `piece` made it.
+function measuredFragment(block: LayoutBlock): MeasuredFragment {
+  if (!isMeasuredFragment(block))
+    throw new TypeError('The layout holds a block it did not measure');
+  return block;
+}
+
 // The height of a block's lines from `first` up to `end`: from its line table, or at its leading.
 function linesHeight(block: Block, first: number, end: number): number {
   const lines = block.table?.lines;
@@ -366,7 +376,7 @@ const rules: LayoutRules = {
   paragraph: {
     keepsWithHeading: true,
     split(item, available) {
-      const { block, from, to, firstLine, lastLine } = (item as MeasuredFragment).fragment;
+      const { block, from, to, firstLine, lastLine } = measuredFragment(item).fragment;
       if (!block.lines) return null;
       let count = 0;
       while (
@@ -413,7 +423,7 @@ export function indexPages(
       let bottom = 0;
       let previous: LayoutBlock | undefined;
       return page.map((layout) => {
-        const item = layout as MeasuredFragment;
+        const item = measuredFragment(layout);
         const top = previous ? bottom + Math.max(previous.marginBottom, item.marginTop, 0) : 0;
         previous = item;
         bottom = top + item.height;

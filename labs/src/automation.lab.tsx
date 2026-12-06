@@ -51,7 +51,9 @@ import {
   type TemplateFile,
   writeDocumentFile,
 } from '../../src/model/index.js';
-import { isString } from '../../src/utils/value-guards.js';
+import { isString, type JsonValue } from '../../src/utils/value-guards.js';
+import { parseJson } from '../../test/json.js';
+import { isAutomationBatch } from './automation-batch.js';
 import { RenderTools } from './automation-render.js';
 import { StoredTools } from './automation-stored.js';
 import { ChoiceSelect } from './choice-select.js';
@@ -110,7 +112,7 @@ const PRINT_IMAGE = svg('#16a34a');
 const printImage = (src: string) => (src === SHOWN_IMAGE ? PRINT_IMAGE : null);
 
 // Who opened each thread a suggestion recording no writer is discussed in.
-const THREAD_WRITERS: Readonly<Record<string, string>> = { c0ffee02: 'grace' };
+const THREAD_WRITERS = { c0ffee02: 'grace' };
 
 const read = (file: DocumentFile) => readDocumentFile(file, SCHEMA, { unknown: 'keep' }).doc;
 
@@ -187,7 +189,7 @@ const ACTORS: Record<Actor['kind'], Actor> = {
 };
 
 // The example batches, made from the description the agent read.
-const EXAMPLES: Record<string, (description: DocumentDescription) => AutomationEdit[]> = {
+const EXAMPLE_BATCHES = {
   'Reword the first paragraph': ({ blocks }) => {
     const first = blocks.find((block) => block.type === 'paragraph' && block.section === 1);
     return first
@@ -275,9 +277,12 @@ const EXAMPLES: Record<string, (description: DocumentDescription) => AutomationE
       ? [{ op: 'deleteText', at: { elementId: first.elementId, from: 0, to: 4, expect: 'Nope' } }]
       : [];
   },
-};
+} satisfies Readonly<Record<string, (description: DocumentDescription) => AutomationEdit[]>>;
 
-type ExampleName = keyof typeof EXAMPLES;
+const EXAMPLES: ReadonlyMap<string, (description: DocumentDescription) => AutomationEdit[]> =
+  new Map(Object.entries(EXAMPLE_BATCHES));
+
+type ExampleName = string;
 
 function Lab() {
   const [stored, setStored] = useState<StoredDocument | null>(null);
@@ -329,16 +334,20 @@ function Lab() {
     if (!stored) return;
     const described = describeDocument(stored, { schema: SCHEMA, template: TEMPLATE });
     setDescription(described);
-    setBatch(JSON.stringify(EXAMPLES[example]?.(described) ?? [], null, 2));
+    setBatch(JSON.stringify(EXAMPLES.get(example)?.(described) ?? [], null, 2));
   };
   const apply = async () => {
     const current = await reload();
     if (!current || !description) return;
-    let edits: AutomationEdit[];
+    let edits: JsonValue;
     try {
-      edits = JSON.parse(batch) as AutomationEdit[];
+      edits = parseJson(batch);
     } catch {
       setResult('The batch is not JSON');
+      return;
+    }
+    if (!isAutomationBatch(edits)) {
+      setResult('The batch is not a list of automation edits');
       return;
     }
     const applied = applyStoredEdits(current, edits, {
@@ -399,7 +408,7 @@ function Lab() {
     if (changed) await save(current, changed, what);
     else setResult(`${what}: nothing to change`);
   };
-  const show = (output: unknown) =>
+  const show = <V,>(output: V) =>
     setReaderOutput(isString(output) ? output : JSON.stringify(output, null, 2));
   const runScripts = async () => {
     const current = await reload();
@@ -436,7 +445,7 @@ function Lab() {
   };
 
   // The readers, run on the stored file as a server would, without an editor.
-  const readStored = (reader: (file: DocumentFile) => unknown) => {
+  const readStored = <V,>(reader: (file: DocumentFile) => V) => {
     if (stored) setReaderOutput(JSON.stringify(reader(stored.content), null, 2));
   };
   const findElement = () =>
@@ -515,7 +524,7 @@ function Lab() {
           <label>
             Example batch{' '}
             <select value={example} onChange={(event) => setExample(event.currentTarget.value)}>
-              {Object.keys(EXAMPLES).map((name) => (
+              {[...EXAMPLES.keys()].map((name) => (
                 <option key={name}>{name}</option>
               ))}
             </select>

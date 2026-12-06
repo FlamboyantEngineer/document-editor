@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { RegressionDocumentName } from '../labs/src/regression/regression-documents.js';
+import type { PartRead, SplitPageRead } from '../labs/src/regression/split-pages.js';
 import type { DocumentFile, StoredNode } from '../src/model/index.js';
 import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
 import { expect, test, waitForLab } from './fixtures.js';
@@ -21,52 +22,7 @@ const settle = (page: Page) =>
     return window.stressLab.whenSettled();
   });
 
-/** A part of a split paragraph on a page. */
-interface PartRead {
-  readonly id: string;
-  readonly part: number;
-  readonly lines: number;
-  readonly text: string;
-}
-
-/** A page: its paragraph parts, and the room left below its last block and that block's line. */
-interface PageRead {
-  readonly parts: readonly PartRead[];
-  readonly lastPart: PartRead | null;
-  readonly spare: number;
-  readonly lastLine: number;
-  readonly overflows: boolean;
-}
-
-// Reads every page. It runs in the page, so it holds everything it uses.
-function readPages(): PageRead[] {
-  const lineHeight = (element: Element) => Number.parseFloat(getComputedStyle(element).lineHeight);
-  const partOf = (block: Element) => ({
-    id: block.getAttribute('data-id') ?? '',
-    part: Number(block.getAttribute('data-split-part-index')),
-    lines: Math.round(block.getBoundingClientRect().height / lineHeight(block)),
-    text: block.textContent ?? '',
-  });
-  const isPart = (block: Element) =>
-    block.tagName === 'P' && block.hasAttribute('data-split-part-index');
-  const pages = document.querySelectorAll('.de-document-editor__content .pm-page');
-  return [...pages].map((page) => {
-    const body = page.querySelector<HTMLElement>('.pm-page-content');
-    const blocks = [...(body?.children ?? [])];
-    const last = blocks.at(-1) ?? null;
-    const bottom = body?.getBoundingClientRect().bottom ?? 0;
-    const spare = last ? bottom - last.getBoundingClientRect().bottom : 0;
-    return {
-      parts: blocks.filter(isPart).map(partOf),
-      lastPart: last && isPart(last) ? partOf(last) : null,
-      spare,
-      lastLine: last ? lineHeight(last) : 0,
-      overflows: body ? body.scrollHeight > body.clientHeight + 1 : false,
-    };
-  });
-}
-
-const pagesOf = (page: Page) => page.evaluate(readPages);
+const pagesOf = (page: Page) => page.evaluate(() => window.regressionLab.splitPages());
 
 function storedText(nodes: readonly StoredNode[]): string {
   return nodes.map((node) => (node.text ?? '') + storedText(node.content ?? [])).join('');
@@ -74,7 +30,8 @@ function storedText(nodes: readonly StoredNode[]): string {
 
 // Each stored paragraph's id and text, in order.
 async function storedParagraphs(page: Page): Promise<{ id: string; text: string }[]> {
-  const file = (await page.evaluate(() => window.regressionLab.stored())) as DocumentFile;
+  const file = await page.evaluate(() => window.regressionLab.stored());
+  if (!file) throw new Error('The regression lab shows no editor.');
   const found: { id: string; text: string }[] = [];
   const walk = (nodes: readonly StoredNode[]) => {
     for (const node of nodes) {
@@ -88,7 +45,7 @@ async function storedParagraphs(page: Page): Promise<{ id: string; text: string 
 }
 
 // Where a part's text starts in its paragraph's: after the text of the parts before it.
-const partStart = (pages: readonly PageRead[], part: PartRead) =>
+const partStart = (pages: readonly SplitPageRead[], part: PartRead) =>
   pages
     .flatMap((each) => each.parts)
     .filter((each) => each.id === part.id && each.part < part.part)
@@ -101,7 +58,7 @@ const textOf = async (page: Page, id: string) =>
 // one paragraph, and a page whose last block is a part continued on the next page has less room
 // left than one more of its lines, unless that line would leave the next part a single line: the
 // planner fits a line into all the room left (DOCE-PAGINATION-2.1).
-function expectSplitsFill(pages: readonly PageRead[]) {
+function expectSplitsFill(pages: readonly SplitPageRead[]) {
   expect(pages.filter((each) => each.overflows)).toEqual([]);
   for (const [index, each] of pages.entries()) {
     for (const part of each.parts)
@@ -126,10 +83,11 @@ async function selectText(
 ) {
   await page.evaluate(
     ([start, end]) => {
+      const content = document.querySelector('.de-document-editor__content');
       const pointIn = ({ id, part, offset }: { id: string; part: number; offset: number }) => {
-        const element = [
-          ...document.querySelectorAll(`.de-document-editor__content p[data-id="${id}"]`),
-        ].find((each) => Number(each.getAttribute('data-split-part-index') ?? 0) === part);
+        const element = [...(content?.querySelectorAll(`p[data-id="${id}"]`) ?? [])].find(
+          (each) => Number(each.getAttribute('data-split-part-index') ?? 0) === part,
+        );
         const walker = document.createTreeWalker(element ?? document.body, NodeFilter.SHOW_TEXT);
         let left = offset;
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -178,7 +136,7 @@ function codeSplitDocument(lines: number): DocumentFile {
         ],
       },
     ],
-  } as unknown as DocumentFile;
+  };
 }
 
 // Opens a document in the regression lab, every page drawn on its lines.
@@ -310,8 +268,12 @@ test.describe('split paragraphs', () => {
         const blocks = [...body.children];
         for (const [index, block] of blocks.entries()) {
           const next = blocks[index + 1];
-          const long = (each: Element | undefined) => (each?.textContent?.length ?? 0) > 40;
-          if (block.tagName === 'P' && next?.tagName === 'P' && long(block) && long(next))
+          if (
+            block.tagName === 'P' &&
+            next?.tagName === 'P' &&
+            (block.textContent?.length ?? 0) > 40 &&
+            (next.textContent?.length ?? 0) > 40
+          )
             return [block.getAttribute('data-id'), next.getAttribute('data-id')];
         }
       }

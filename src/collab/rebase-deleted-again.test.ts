@@ -5,21 +5,26 @@
 import { type Node, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { type Step, Transform } from 'prosemirror-transform';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
+import type { StoredNode } from '../model/index.js';
 import { keptTextStep } from './kept-text.js';
 import { rebaseSteps } from './rebase.js';
 
-const paragraph = (id: string, text: string) => ({
+const paragraph = (id: string, text: string): StoredNode => ({
   type: 'paragraph',
   attrs: { id },
   content: text ? [{ type: 'text', text }] : [],
 });
 
-const cell = (id: string, ...content: object[]) => ({ type: 'tableCell', attrs: { id }, content });
+const cell = (id: string, ...content: StoredNode[]): StoredNode => ({
+  type: 'tableCell',
+  attrs: { id },
+  content,
+});
 
 // A table whose second row's last cell holds three paragraphs, a page break and a paragraph, and a
 // second table with a caption. In `after`, another writer deleted from inside that cell into the
@@ -32,7 +37,7 @@ function file(after: { kept: string } | null): Node {
         paragraph('a0000018', 'hangs'),
         paragraph('a0000019', 'beside'),
       ];
-  const rows = [
+  const allRows: [string, ...StoredNode[]][] = [
     [
       'a0000003',
       cell('a0000004', paragraph('a0000005', 'Day')),
@@ -44,7 +49,8 @@ function file(after: { kept: string } | null): Node {
       cell('a0000021', paragraph('a0000022', 'Four')),
       cell('a0000025', paragraph('a0000026', 'Fog')),
     ],
-  ].slice(0, after ? 2 : 3);
+  ];
+  const rows = allRows.slice(0, after ? 2 : 3);
   return readFixture({
     formatVersion: 1,
     sections: [
@@ -82,7 +88,7 @@ function file(after: { kept: string } | null): Node {
         ],
       },
     ],
-  } as never);
+  });
 }
 
 function positionOf(doc: Node, value: string): number {
@@ -127,15 +133,17 @@ function writerSteps(base: Node) {
   apply(state.tr.insertText('NEW ', positionOf(base, 'beside') + 2));
   const [from, to] = [positionOf(state.doc, 'Weekly') + 2, positionOf(state.doc, 'Second') + 2];
   apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-  const view = {
-    get state() {
-      return state;
+  const view: EditorView = new EditorView(null, {
+    state,
+    dispatchTransaction: (tr) => {
+      apply(tr);
+      view.updateState(state);
     },
-    dispatch: apply,
-  } as unknown as EditorView;
+  });
   const event = new KeyboardEvent('keydown', { key: 'Backspace', cancelable: true });
   if (!state.plugins.some((plugin) => plugin.props.handleKeyDown?.call(plugin, view, event)))
     throw new Error('No key handler.');
+  view.destroy();
   return { steps, doc: state.doc };
 }
 

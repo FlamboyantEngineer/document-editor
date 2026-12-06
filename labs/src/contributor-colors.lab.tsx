@@ -21,6 +21,7 @@ import {
   type DocumentFile,
   readDocumentFile,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { heading, text } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -63,8 +64,8 @@ const DOCUMENT: DocumentFile = {
 function peersOf(state: EditorState): Peer[] {
   const starts = new Map<string, number>();
   state.doc.descendants((node, pos) => {
-    const author = node.attrs.dataAuthor as string | null | undefined;
-    if (node.type.name === 'paragraph' && author) starts.set(author, pos + 1);
+    const author: unknown = node.attrs.dataAuthor;
+    if (node.type.name === 'paragraph' && isString(author) && author) starts.set(author, pos + 1);
     return !node.isTextblock;
   });
   return WRITERS.map(([id, name]) => ({ id, name, head: starts.get(id), anchor: starts.get(id) }));

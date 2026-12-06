@@ -1,4 +1,3 @@
-import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { appendElement } from '../../test/elements.js';
 import { awaitReady, frameIn, settleEdits } from './layout-triggers.js';
@@ -51,7 +50,7 @@ describe('settling edits', () => {
         const element = appendElement(document.body, 'div');
         const edits = settleEdits({ element, settle }, request);
         const dom = appendElement(document.body, 'div');
-        const stop = edits.watch({ dom } as unknown as EditorView);
+        const stop = edits.watch({ dom });
         dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         edits.request();
         expect(edits.waiting()).toBe(true);

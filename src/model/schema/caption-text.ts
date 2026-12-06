@@ -1,8 +1,12 @@
 // Caption text helpers shared by the schema (reading and writing caption attributes), the caption
 // widgets, the table of contents and the reference collectors. Pure string functions.
 
-export function normalizeCaptionText(value: unknown): string {
-  return String(value ?? '')
+import type { Attrs } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
+
+/** Caption text on one line, with runs of white space as one space. */
+export function normalizeCaptionText(value: string | null | undefined): string {
+  return (value ?? '')
     .replaceAll(/[\r\n\t]+/g, ' ')
     .replaceAll(/\s+/g, ' ')
     .trim();
@@ -35,7 +39,7 @@ export function formatCaptionLineText({
   return `${label} - ${captionWithSuffix}`;
 }
 
-export function deriveLinkedCodeBlockCaption(url: unknown): string {
+export function deriveLinkedCodeBlockCaption(url: string | null | undefined): string {
   const rawUrl = normalizeCaptionText(url);
   if (!rawUrl) return 'linked source';
 
@@ -53,4 +57,10 @@ export function deriveLinkedCodeBlockCaption(url: unknown): string {
   } catch {
     return normalizeCaptionText(candidate) || 'linked source';
   }
+}
+
+/** A linked code block's caption, from the address it links (its `url`). */
+export function linkedCodeCaptionOf(node: { readonly attrs: Attrs }): string {
+  const url: unknown = node.attrs.url;
+  return deriveLinkedCodeBlockCaption(isString(url) ? url : null);
 }

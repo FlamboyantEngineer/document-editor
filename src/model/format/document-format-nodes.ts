@@ -48,7 +48,7 @@ const SCHEMA_MARK_NAMES = new Map(
   Object.entries(STORED_MARK_TYPES).map(([name, mapping]) => [mapping.type, name]),
 );
 
-export const isRecord = isFields;
+const isRecord = isFields;
 
 interface ReadTarget {
   type: { name: string; spec: StoredTypeSpec };

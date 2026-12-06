@@ -90,8 +90,15 @@ const PEOPLE = {
   grace: { id: 'grace', name: 'Grace Hopper' },
 } as const;
 
+const PEOPLE_BY_ID: ReadonlyMap<string, (typeof PEOPLE)[keyof typeof PEOPLE]> = new Map(
+  Object.values(PEOPLE).map((person) => [person.id, person]),
+);
+
 // Grace's access, read by the server when she connects.
-const access: Record<string, Access> = { ada: 'read-write', grace: 'read-write' };
+const access = new Map<string, Access>([
+  ['ada', 'read-write'],
+  ['grace', 'read-write'],
+]);
 
 function createServer(): RoomServer {
   return createRoomServer({
@@ -100,12 +107,12 @@ function createServer(): RoomServer {
       auth: {
         admit: ({ token }) => {
           const id = token ?? 'guest';
-          const given = access[id] ?? 'read-write';
+          const given = access.get(id) ?? 'read-write';
           return Promise.resolve(
             given === 'refused'
               ? { ok: false, reason: 'forbidden' }
               : // The server publishes the admitted actor as each person's presence user.
-                { ok: true, actor: PEOPLE[id as keyof typeof PEOPLE] ?? { id }, access: given },
+                { ok: true, actor: PEOPLE_BY_ID.get(id) ?? { id }, access: given },
           );
         },
       },
@@ -271,7 +278,7 @@ function Lab() {
                 ['refused', 'Refused'],
               ]}
               onChange={(value) => {
-                access.grace = value;
+                access.set('grace', value);
                 setGraceAccess(value);
                 reopen();
               }}

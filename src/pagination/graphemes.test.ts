@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { isString } from '../utils/value-guards.js';
 import { characterWidth } from './graphemes.js';
 import { deleteCharacter } from './projection-input.js';
 
@@ -17,7 +18,7 @@ function caretIn(content: string | readonly ProseMirrorNode[], at: number) {
   const paragraph = documentSchema.node(
     'paragraph',
     null,
-    typeof content === 'string' ? documentSchema.text(content) : content,
+    isString(content) ? documentSchema.text(content) : content,
   );
   const doc = documentSchema.node('doc', null, [
     documentSchema.node('page_section', null, [

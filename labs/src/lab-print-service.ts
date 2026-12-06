@@ -43,25 +43,36 @@ function blankPdf(pages: number): Uint8Array {
   return new TextEncoder().encode(body);
 }
 
+let runs = 0;
+
 // The frame as a headless browser's page: the run handed to `evaluate` is put in the frame as a
-// script, so it reads the frame's document, fonts and images.
+// script, so it reads the frame's document, fonts and images; the script hands its result back to
+// this page's settling functions for that run.
 function framePage(frame: HTMLIFrameElement): HeadlessPage {
-  const view = () => frame.contentWindow as (Window & { labRun?: () => Promise<unknown> }) | null;
   return {
     setContent: (html) =>
       new Promise((resolve) => {
         frame.addEventListener('load', () => resolve(undefined), { once: true });
         frame.srcdoc = html;
       }),
-    evaluate: <T>(run: () => Promise<T>) => {
-      const owner = frame.contentDocument;
-      const script = owner?.createElement('script');
-      if (!owner || !script) return Promise.reject(new Error('The frame has no page'));
-      script.textContent = `window.labRun = ${run.toString()};`;
-      owner.body.append(script);
-      return (view()?.labRun?.() ??
-        Promise.reject(new Error('The run did not load'))) as Promise<T>;
-    },
+    evaluate: <T>(run: () => Promise<T>) =>
+      new Promise<T>((resolve, reject) => {
+        const owner = frame.contentDocument;
+        const script = owner?.createElement('script');
+        if (!owner || !script) {
+          reject(new Error('The frame has no page'));
+          return;
+        }
+        runs += 1;
+        const settle = `labSettle${String(runs)}`;
+        Object.assign(window, { [settle]: { resolve, reject } });
+        script.textContent = `{
+          const { resolve, reject } = window.parent.${settle};
+          delete window.parent.${settle};
+          try { (${run.toString()})().then(resolve, reject); } catch (error) { reject(error); }
+        }`;
+        owner.body.append(script);
+      }),
     pdf: () =>
       Promise.resolve(blankPdf(frame.contentDocument?.querySelectorAll('.pm-page').length ?? 0)),
   };

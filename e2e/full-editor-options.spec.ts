@@ -115,7 +115,8 @@ test.describe('full editor lab host options', () => {
     // Each frame's print records what it would print; the lab's own page records that it printed.
     await page.addInitScript(() => {
       window.print = () => {
-        const record = window.top as unknown as { printed?: string[] };
+        const record = window.top;
+        if (!record) return;
         record.printed ??= [];
         record.printed.push(
           window === window.top

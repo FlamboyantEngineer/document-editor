@@ -223,7 +223,8 @@ test.describe('objects', () => {
     await expect(marker).toHaveCount(1);
     const index = await marker.evaluate((element) => {
       const all = [...document.querySelectorAll('.de-document-editor__content .pm-page')];
-      return all.indexOf(element.closest('.pm-page') as Element);
+      const sheet = element.closest('.pm-page');
+      return sheet ? all.indexOf(sheet) : -1;
     });
     expect(index).toBe(full + 1);
     const cited = pages.nth(index).locator('.pm-page-footnotes');
@@ -428,9 +429,10 @@ test.describe('objects', () => {
     await item(page, 'Align').click();
     await choice(page, 'Left').click();
     await expect(figure).toHaveAttribute('data-object-layout', 'left');
-    const scale = await content(page).evaluate(
-      (element) => element.getBoundingClientRect().width / (element as HTMLElement).offsetWidth,
-    );
+    const scale = await content(page).evaluate((element) => {
+      if (!(element instanceof HTMLElement)) throw new TypeError('The content is no HTML element');
+      return element.getBoundingClientRect().width / element.offsetWidth;
+    });
     // The engine's box in whole pixels no wider than it, the size the figure still fits its place
     // at (DOCE-PAGINATION-10.12).
     await expect(figure).toHaveAttribute(
@@ -622,15 +624,20 @@ test.describe('objects', () => {
     const rows = block.locator('.de-code-gutter__line');
     await expect(rows.locator('.de-code-gutter__number')).toHaveText(['1', '2']);
     const geometry = await block.evaluate((pre) => {
-      const code = pre.querySelector('code') as HTMLElement;
+      const code = pre.querySelector('code');
+      if (!code) throw new Error('The block shows no code.');
       const [first, second] = [...pre.querySelectorAll('.de-code-gutter__line')].map((row) =>
         row.getBoundingClientRect(),
       );
       const height = Number.parseFloat(getComputedStyle(code).lineHeight);
       // On the engine's lines the code holds a text node a line.
       const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-      let text = walker.nextNode() as Text | null;
-      while (text && !text.data.includes('next();')) text = walker.nextNode() as Text | null;
+      const nextText = () => {
+        const node = walker.nextNode();
+        return node instanceof Text ? node : null;
+      };
+      let text = nextText();
+      while (text && !text.data.includes('next();')) text = nextText();
       if (!text) throw new Error('No second line');
       const range = document.createRange();
       const at = text.data.indexOf('next();');

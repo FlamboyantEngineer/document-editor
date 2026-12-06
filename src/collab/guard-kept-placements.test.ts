@@ -54,12 +54,10 @@ function room(): Doc {
 function typeAtStart(doc: Doc, text: string): Transaction {
   const before = held(doc);
   const after = EditorState.create({ doc: before }).tr.insertText(text, firstText(before)).doc;
-  let captured: Transaction | null = null;
-  doc.transact((transaction) => {
-    captured = transaction;
+  return doc.transact((transaction: Transaction) => {
     doc.get('content').applyDelta(diffNodes(before, after));
+    return transaction;
   });
-  return captured as unknown as Transaction;
 }
 
 function firstText(doc: Node): number {
@@ -81,19 +79,16 @@ describe('the anchors a guard keeps', () => {
     const vector = encodeStateVector(writer);
     typeAtStart(writer, 'X');
     const update = encodeStateAsUpdate(writer, vector);
-    let first: Transaction | null = null;
-    shadow.transact((transaction) => {
-      first = transaction;
-      applyUpdate(shadow, update);
-    });
-    let again: Transaction | null = null;
-    shadow.transact((transaction) => {
-      again = transaction;
-      applyUpdate(shadow, update);
-    });
+    const apply = () =>
+      shadow.transact((transaction: Transaction) => {
+        applyUpdate(shadow, update);
+        return transaction;
+      });
+    const first = apply();
+    const again = apply();
     const next = typeAtStart(shadow, 'Y');
     const [placed, kept, after] = [first, again, next].map(
-      (transaction) => snapshots.before(transaction as unknown as Transaction)?.[0]?.anchors,
+      (transaction) => snapshots.before(transaction)?.[0]?.anchors,
     );
     expect(placed).toHaveLength(1);
     // The same reading of the same shadow content: the capture is the one before.

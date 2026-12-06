@@ -7,14 +7,13 @@ import {
   Doc,
   encodeStateAsUpdate,
   findRootTypeKey,
-  type Item,
+  Item,
   relativePositionToJSON,
   Type,
 } from '@y/y';
 import { expect, it } from 'vitest';
+import { expectInstance } from '../../test/narrowing.js';
 import { indexItems } from './guard-items.js';
-
-const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 // A root type and a nested one, each with live, deleted and embedded items from two writers.
 function sharedTypes() {
@@ -47,14 +46,15 @@ it('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 names every index of a long shared type as 
           createRelativePositionFromTypeIndex(type, index, assoc),
         );
         const relative = items.toRelativeJSON(index, assoc);
-        expect(plain(relative)).toEqual(plain(expected));
+        expect(relative).toEqual(expected);
         const absolute = createAbsolutePositionFromRelativePosition(
           createRelativePositionFromJSON(relative),
           doc,
         );
-        const id = (relative as { item?: { client: number; clock: number } }).item;
+        const id = relative.item;
         if (!id) continue;
-        const item = doc.store.getItem(createID(id.client, id.clock)) as Item;
+        const found: unknown = doc.store.getItem(createID(id.client, id.clock));
+        const item = expectInstance(found, Item);
         expect(items.indexOf(item, id.clock - item.id.clock, assoc)).toBe(absolute?.index);
       }
     }

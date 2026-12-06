@@ -5,7 +5,7 @@
 // sides and in the room, whichever change the room takes first (DOCE-COLLAB-4.8, 4.9, 4.10).
 
 import { Doc, type Transaction } from '@y/y';
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { liftListItem } from 'prosemirror-schema-list';
 import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -19,7 +19,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import { type DocumentFile, readDocumentFile } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isObject, isString } from '../utils/value-guards.js';
 import { CONTENT_TYPE, readContent, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
@@ -127,7 +127,7 @@ const split = (editor: HeadlessEditor, word: string, id: string) =>
 const join = (editor: HeadlessEditor, word: string) =>
   apply(editor, (doc) => editor.state.tr.join(blockAt(doc, at(doc, word)).start));
 
-const retype = (editor: HeadlessEditor, word: string, name: string, attrs: object) =>
+const retype = (editor: HeadlessEditor, word: string, name: string, attrs: Attrs) =>
   apply(editor, (doc) => {
     const { node, start } = blockAt(doc, at(doc, word));
     return editor.state.tr.setNodeMarkup(start, nodeType(name), {
@@ -602,7 +602,9 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
     });
     const refused: string[] = [];
     relay.room.on('afterTransaction', (transaction: Transaction) => {
-      const from = (transaction.origin as { doc?: Doc } | null)?.doc;
+      const origin: unknown = transaction.origin;
+      const from =
+        isObject(origin) && 'doc' in origin && origin.doc instanceof Doc ? origin.doc : null;
       if (!from) return;
       const id = String(from.clientID);
       const answer = guard.check({ actor: { id }, capabilities: new Set(), transaction });
@@ -620,7 +622,7 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
     };
     const editors = { ada: join(1), grace: join(2), carol: join(3) };
     let sent = 0;
-    editors.carol.doc.on('update', (_update: Uint8Array, origin: unknown) => {
+    editors.carol.doc.on('update', (_update: Uint8Array, origin) => {
       if (origin !== 'network') sent += 1;
     });
     const settleAll = () => {

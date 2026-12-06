@@ -2,10 +2,11 @@
 // Every document of the regression set, exported to a word processing document with its template:
 // the structure of the parts it writes, checked against the stored document and its template.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { countMatches, readZipParts } from '../../../test/docx-parts.js';
+import { readDocumentFixture, readTemplateFixture } from '../../../test/stored-file-fixtures.js';
 import { wordSchemaErrors } from '../../../test/word-schema.js';
 import { resolveParagraphNumberingConfig } from '../numbering/document-numbering.js';
 import { numbersParagraphs } from '../numbering/paragraph-numbering.js';
@@ -17,13 +18,11 @@ import { writeDocx } from './docx.js';
 import { keptContent } from './left-out.js';
 import type { TemplateFile } from './template-format.js';
 import { mergeTemplateFiles, resolveTemplateFile } from './template-format-resolve.js';
-
 const root = join(import.meta.dirname, '../../../test/fixtures/documents');
-const readJson = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
 const templates = new Map(
   readdirSync(join(root, 'templates')).map((file) => [
     file.replace(/\.json$/, ''),
-    readJson<TemplateFile>(join(root, 'templates', file)),
+    readTemplateFixture(join(root, 'templates', file)),
   ]),
 );
 const documents = readdirSync(root)
@@ -31,7 +30,7 @@ const documents = readdirSync(root)
   .sort()
   .map((file) => ({
     name: file.replace(/\.json$/, ''),
-    file: readJson<DocumentFile>(join(root, file)),
+    file: readDocumentFixture(join(root, file)),
   }));
 
 function templateOf(file: DocumentFile): TemplateFile {

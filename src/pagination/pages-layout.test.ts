@@ -163,7 +163,10 @@ describe('pagesLayout', () => {
     expect(layout?.variables.map((each) => each.text)).toEqual(['1', 'Interface notes']);
     const first = layout?.variables[0]?.pos ?? 0;
     expect(doc.nodeAt(first - 1)?.type.name).toBe('template_variable');
-    expect(JSON.parse(JSON.stringify(layout))).toEqual(layout);
+    // Stored as JSON and read back, it is the same layout.
+    const stored = JSON.stringify(layout);
+    const read: unknown = JSON.parse(stored);
+    expect(read).toEqual(layout);
   });
 
   it('DOCE-PAGINATION-12.11 carries each equation where the engine placed it as it laid the pages out', () => {
@@ -218,14 +221,14 @@ describe('layoutSettled', () => {
       }
     }
     vi.stubGlobal('FontFace', LoadingFace);
-    const faces = new Set<unknown>();
+    const faces = new Set<FontFace>();
     // The host page loads an icon font of its own meanwhile.
     Object.defineProperty(document, 'fonts', {
       configurable: true,
       value: {
         status: 'loading',
-        add: (face: unknown) => faces.add(face),
-        delete: (face: unknown) => faces.delete(face),
+        add: (face: FontFace) => faces.add(face),
+        delete: (face: FontFace) => faces.delete(face),
       },
     });
     const root = document.createElement('div');

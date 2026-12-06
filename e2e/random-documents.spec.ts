@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
+import { keysOf } from '../src/components/keys-of.js';
 import { readBlockGeometry } from './block-geometry.js';
 import { mismatchedLines, readDrawnPages } from './drawn-lines.js';
 import { expect, test, waitForLab } from './fixtures.js';
@@ -128,7 +129,7 @@ async function differences(page: Page) {
 const NONE = { pages: 0, forced: [], lines: [], wrapped: [], geometry: [], regions: [], ends: [] };
 
 test.describe('DOCE-LABS-8.14 random documents are drawn as planned', () => {
-  for (const profile of Object.keys(PROFILES) as ProfileName[]) {
+  for (const profile of keysOf(PROFILES)) {
     for (const kind of KINDS) {
       for (const seed of seedsOf(profile, kind)) {
         for (const zoom of ZOOMS) {
