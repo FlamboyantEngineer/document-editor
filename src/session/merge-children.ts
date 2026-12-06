@@ -1,4 +1,4 @@
-import type { StoredNode, StoredSection } from '../model/format/document-format.js';
+import type { StoredNode } from '../model/format/document-format.js';
 
 const emptyBlockContainers = new Set([
   'blockquote',
@@ -9,12 +9,11 @@ const emptyBlockContainers = new Set([
 ]);
 const textblockContainers = new Set(['column', 'tableCell', 'tableHeader']);
 
-/** Rebuilds a container after merging its children, keeping the required document structure. */
+/** Rebuilds a block container after merging its children, keeping the required document structure. */
 export function withMergedChildren(
-  value: StoredNode | Omit<StoredNode, 'content'> | Omit<StoredSection, 'content'>,
+  value: StoredNode | Omit<StoredNode, 'content'>,
   children: StoredNode[],
-): StoredNode | StoredSection | null {
-  if (!('type' in value)) return { ...value, content: children };
+): StoredNode | null {
   const { type } = value;
   if (!children.length && emptyBlockContainers.has(type)) return null;
   if (type === 'table' && !children.some((node) => node.type === 'tableRow')) return null;

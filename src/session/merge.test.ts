@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import type { DocumentFile, StoredNode } from '../model/format/document-format.js';
+import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { isString } from '../utils/value-guards.js';
 import { mergeDocuments } from './merge.js';
@@ -90,6 +90,20 @@ describe('mergeDocuments', () => {
       { path: 'sections[0].content[1]', message: 'figure has no width or height', kept: true },
     ]);
     expect(read.doc.firstChild?.firstChild?.child(1)?.child(1)?.type.name).toBe('kept_block');
+  });
+
+  it('DOCE-SESSION-4.1 keeps a section that carries a stray type key, with its content', () => {
+    // A stored section with a setting the format does not know, which the reader reports.
+    const stray = { id: 's0000001', type: 'unknown setting', content: [ONE, TWO, THREE] };
+    const section: StoredSection = stray;
+    const base: DocumentFile = { formatVersion: 1, sections: [section] };
+    const mine: DocumentFile = {
+      formatVersion: 1,
+      sections: [{ ...section, content: [paragraph('a0000001', 'One, mine'), TWO, THREE] }],
+    };
+    const merge = mergeDocuments({ base, mine, theirs: base });
+    expect(merge.conflicts).toEqual([]);
+    expect(merge.content.sections).toEqual(mine.sections);
   });
 
   it('DOCE-SESSION-4.1 keeps blocks either side inserted, each after the block before it', () => {

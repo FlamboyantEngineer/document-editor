@@ -9,6 +9,7 @@ import type { HostResult } from '../host/adapters.js';
 import { resolveEditingMode } from '../host/capabilities.js';
 import type { TemplateFile } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
+import { isFunction } from '../utils/value-guards.js';
 import type {
   DocumentSession,
   DocumentSessionOptions,
@@ -195,7 +196,7 @@ function commitState(
 ) {
   const shown = document.get();
   if (!shown) return;
-  const state = update instanceof EditorState ? update : update(shown.state);
+  const state = isFunction(update) ? update(shown.state) : update;
   if (state === shown.state) return;
   document.set({ ...shown, state });
   if (state.doc !== shown.state.doc) saving?.changed(state.doc, shown.pin);
