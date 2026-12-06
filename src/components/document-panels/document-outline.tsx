@@ -22,16 +22,16 @@ import { GivenEditor } from './given-editor.js';
 /** What the outline shows. */
 export interface DocumentOutlineProps {
   /** The editor outlined; the editor holding the outline by default. */
-  readonly context?: EditorContext | null | undefined;
+  context?: EditorContext | null | undefined;
   /** The template the headings are numbered by. */
-  readonly template?: TemplateFile | undefined;
+  template?: TemplateFile | undefined;
   /** Whether a heading is in the outline, such as to leave out a title; every one by default. */
-  readonly include?: ((entry: EditorOutlineEntry) => boolean) | undefined;
+  include?: ((entry: EditorOutlineEntry) => boolean) | undefined;
   /** Collapses the headings below this level. */
-  readonly collapseBelowLevel?: number | undefined;
+  collapseBelowLevel?: number | undefined;
   /** Names the outline. */
-  readonly 'aria-label'?: string | undefined;
-  readonly className?: string | undefined;
+  'aria-label'?: string | undefined;
+  className?: string | undefined;
 }
 
 interface ShownHeading {

@@ -64,24 +64,24 @@ export interface TemplateParentOption {
 
 /** What the identity rows read and change. */
 interface TemplateIdentityProps {
-  readonly template: TemplateFile;
-  readonly onChange: (template: TemplateFile) => void;
+  template: TemplateFile;
+  onChange: (template: TemplateFile) => void;
   /** The parents to pick among; without them the parent has no row. */
-  readonly parentOptions?: readonly TemplateParentOption[] | undefined;
+  parentOptions?: readonly TemplateParentOption[] | undefined;
   /** Why the parent could not be loaded, shown under its field. */
-  readonly parentError?: string | undefined;
+  parentError?: string | undefined;
   /** Whether the host has never saved the template, so its id may still change. */
-  readonly isNew?: boolean | undefined;
+  isNew?: boolean | undefined;
   /** Why the id cannot be saved, such as a save asked for while it is empty. */
-  readonly idError?: string | undefined;
+  idError?: string | undefined;
   /** The id field's input, which a host focuses, such as when a save needs an id. */
-  readonly idInputRef?: Ref<HTMLInputElement> | undefined;
+  idInputRef?: Ref<HTMLInputElement> | undefined;
   /** Whether the name is shown and not edited. */
-  readonly isNameReadOnly?: boolean | undefined;
-  readonly isDisabled?: boolean | undefined;
-  readonly labels: TemplateIdentityLabels;
+  isNameReadOnly?: boolean | undefined;
+  isDisabled?: boolean | undefined;
+  labels: TemplateIdentityLabels;
   /** Rows after the identity rows, such as a host's own. */
-  readonly children?: ReactNode;
+  children?: ReactNode;
 }
 
 /**

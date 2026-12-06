@@ -274,7 +274,7 @@ describe('DocumentCommentsPanel', () => {
     const state = initial();
     const view = new EditorView(document.createElement('div'), { state });
     const context = createEditorContext(view, state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const { comments, identity } = host();
@@ -295,7 +295,7 @@ describe('DocumentCommentsPanel', () => {
     const state = initial();
     const view = new EditorView(document.createElement('div'), { state });
     const context = createEditorContext(view, state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const { comments, identity } = host();

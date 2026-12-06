@@ -44,7 +44,7 @@ import {
 /** What the context menu may offer. */
 export interface ContextEntriesOptions {
   readonly labels: DocumentEditorLabels;
-  readonly editable: boolean;
+  readonly isEditable: boolean;
   /** Who may accept and reject suggestions (`editorSuggestionPolicy`). */
   readonly suggestionPolicy: SuggestionPolicy;
   /** Starts a comment thread on the selected text, when the reader may comment. */
@@ -69,7 +69,7 @@ export interface ContextEntriesOptions {
   /** Runs the script blocks, which the menu then offers to edit and run. */
   readonly scriptRunner?: ScriptRunnerAdapter | null | undefined;
   /** Whether the writer's changes are recorded as suggestions. Defaults to false. */
-  readonly suggesting?: boolean | undefined;
+  readonly isSuggesting?: boolean | undefined;
   /** Uploads the images Paste finds on the clipboard, while the host stores assets. */
   readonly images?: FigurePasteOptions | null | undefined;
   /** The host's links adapter, which Open link hands a link's address to. */
@@ -113,9 +113,9 @@ const PROBE = { id: '', abbreviation: '', expansion: '' };
 
 // Making the selected words an abbreviation of a glossary entry, through the abbreviation dialog.
 function abbreviationEntry(view: EditorView, options: ContextEntriesOptions): MenuEntry[] {
-  const { labels, editable, glossary, openDialog } = options;
+  const { labels, isEditable, glossary, openDialog } = options;
   const { selection } = view.state;
-  if (!editable || !glossary || !openDialog || !(selection instanceof TextSelection)) return [];
+  if (!isEditable || !glossary || !openDialog || !(selection instanceof TextSelection)) return [];
   if (selection.empty || !selection.$from.sameParent(selection.$to)) return [];
   if (!insertAbbreviation(PROBE)(view.state)) return [];
   return [
@@ -129,7 +129,7 @@ function abbreviationEntry(view: EditorView, options: ContextEntriesOptions): Me
 }
 
 function editingEntries(view: EditorView, options: ContextEntriesOptions): MenuEntry[] {
-  const { labels, editable, startComment, copyLink } = options;
+  const { labels, isEditable, startComment, copyLink } = options;
   const entries: MenuEntry[] = [...abbreviationEntry(view, options)];
   if (startComment) {
     entries.push({
@@ -149,7 +149,7 @@ function editingEntries(view: EditorView, options: ContextEntriesOptions): MenuE
       onAction: () => copyLink(address),
     });
   }
-  if (editable) {
+  if (isEditable) {
     entries.push(
       commandEntry(
         view,
@@ -165,8 +165,8 @@ function editingEntries(view: EditorView, options: ContextEntriesOptions): MenuE
   return entries;
 }
 
-function objectGroups(view: EditorView, { labels, editable }: ContextEntriesOptions) {
-  const object = editable ? objectBlockAt(view.state.selection) : null;
+function objectGroups(view: EditorView, { labels, isEditable }: ContextEntriesOptions) {
+  const object = isEditable ? objectBlockAt(view.state.selection) : null;
   if (object === null) return { table: [], object: [], paragraphs: [] };
   const table = findTable(view.state.selection.$from);
   const align =
@@ -220,7 +220,7 @@ export function contextGroups(
   const options = target.locked
     ? {
         ...given,
-        editable: false,
+        isEditable: false,
         suggestionPolicy: { ...given.suggestionPolicy, canDecide: false, canWithdraw: false },
       }
     : given;
@@ -238,7 +238,7 @@ export function contextGroups(
     { id: 'editing', entries: editingEntries(view, options) },
     {
       id: 'element',
-      entries: options.editable
+      entries: options.isEditable
         ? elementEntries(view, {
             labels: options.labels,
             openDialog: options.openDialog ?? null,

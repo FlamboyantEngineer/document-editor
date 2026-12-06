@@ -67,7 +67,7 @@ function mentionPerson(match: TriggerMatch, person: MentionTarget): Command {
 
 /** Whether the writer has typed an `@` the menu may open at. */
 export const isMentionTyped = (context: EditorContext): boolean =>
-  context.editable &&
+  context.isEditable &&
   !context.locked &&
   Boolean(context.state.schema.nodes.mention) &&
   findTriggerAt(context.state, AT) !== null;
@@ -96,7 +96,7 @@ export function DocumentMentionMenu({
   options,
 }: DocumentMentionMenuProps) {
   const isEnabled =
-    context.editable &&
+    context.isEditable &&
     !context.locked &&
     view !== null &&
     Boolean(context.state.schema.nodes.mention);

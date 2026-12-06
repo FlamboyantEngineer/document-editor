@@ -132,7 +132,7 @@ function fileEntries(context: EditorContext, exports: DocumentExports | undefine
 function editEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels, view } = context;
   const shortcuts = getShortcuts(context.state);
-  const editable = context.editable && !context.locked;
+  const editable = context.isEditable && !context.locked;
   const finding = (id: 'find' | 'replace', label: string, open: (() => void) | null | undefined) =>
     open ? [{ id, label, shortcut: formatShortcutLabel(shortcuts, id), onAction: open }] : [];
   return [
@@ -140,7 +140,7 @@ function editEntries(context: EditorContext, features: MenubarFeatures): MenuEnt
     ...(view
       ? [
           separator('edit-clipboard'),
-          ...clipboardEntries(view, { labels, editable, images: features.images }),
+          ...clipboardEntries(view, { labels, isEditable: editable, images: features.images }),
         ]
       : []),
     separator('edit-select'),
@@ -242,7 +242,7 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
     {
       id: 'text-style',
       label: labels.blockType,
-      ...unavailable(context, !context.editable || context.locked),
+      ...unavailable(context, !context.isEditable || context.locked),
       items: styles,
     },
     separator('format-lists'),
@@ -284,7 +284,7 @@ const insertEntries = (context: EditorContext, features: MenubarFeatures): MenuE
 const editingOnly =
   (build: (context: EditorContext, features: MenubarFeatures) => MenuEntry[]) =>
   (context: EditorContext, features: MenubarFeatures): MenuEntry[] =>
-    context.editable ? build(context, features) : [];
+    context.isEditable ? build(context, features) : [];
 
 // The menus' entries, by the menu's id, as a state and the features build them.
 const BUILT_IN_MENUS = {

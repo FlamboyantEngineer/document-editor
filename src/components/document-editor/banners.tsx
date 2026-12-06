@@ -200,21 +200,21 @@ export function useReportedFonts(fonts: FontsAdapter | undefined, timeout?: numb
 }
 
 interface DocumentBannersProps {
-  readonly root: RefObject<HTMLElement | null>;
-  readonly view: EditorView | null;
-  readonly template: TemplateFile;
-  readonly editable: boolean;
-  readonly labels: DocumentEditorLabels;
+  root: RefObject<HTMLElement | null>;
+  view: EditorView | null;
+  template: TemplateFile;
+  editable: boolean;
+  labels: DocumentEditorLabels;
   /** The host's banners, before the editor's. */
-  readonly banners: readonly DocumentBanner[] | undefined;
+  banners: readonly DocumentBanner[] | undefined;
   /** The template's font families that did not load. */
-  readonly missingFonts: readonly string[];
+  missingFonts: readonly string[];
   /** Why the pages cannot be laid out, so the document shows unpaged; null while they can. */
-  readonly pagesUnavailable?: BrowserLayoutReason | null | undefined;
+  pagesUnavailable?: BrowserLayoutReason | null | undefined;
   /** The page headers and footers the latest layout cut off (DOCE-PAGINATION-11.10). */
-  readonly clippedRegions?: readonly PageRegionName[] | undefined;
+  clippedRegions?: readonly PageRegionName[] | undefined;
   /** The document's session, whose newer template revision the editor offers. */
-  readonly session?: EditorSession | undefined;
+  session?: EditorSession | undefined;
 }
 
 // Pages that cannot be laid out, as without the fonts the host serves (DOCE-HOST-1.14.1): an error

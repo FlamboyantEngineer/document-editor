@@ -25,7 +25,7 @@ export type {
   DocumentMarkup,
 } from './document-editor.js';
 export { DocumentEditor } from './document-editor.js';
-export type { FindBarMode } from './document-find-bar.js';
+export type { DocumentFindMode, FindBarMode } from './document-find-bar.js';
 export type { DocumentStatusBarOptions, StatusBarItem } from './document-status-bar.js';
 export { ZOOM_LEVELS } from './document-status-bar.js';
 export { STATUS_BAR_ITEMS } from './document-status-bar.js';

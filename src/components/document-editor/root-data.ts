@@ -31,20 +31,20 @@ export function rootData(
   layoutState: LayoutState,
   text: Pick<PagesFontsState, 'reason'>,
 ) {
-  const { layout = 'page', editable = true, suggesting = false, compare } = props;
+  const { layout = 'page', isEditable = true, isSuggesting = false, compare } = props;
   return {
     markup: props.markup ?? 'all',
     layout,
     textLayout: textLayoutOf(layout, text.reason),
     textLayoutReason: text.reason ?? undefined,
     webWidth: props.webWidth ?? 'fill',
-    mode: editable ? 'authoring' : 'reading',
-    suggesting: editable && suggesting,
+    mode: isEditable ? 'authoring' : 'reading',
+    suggesting: isEditable && isSuggesting,
     comparing: compare ? (compare.display ?? 'markup') : undefined,
-    scrollable: props.scrollable ?? false,
-    authorship: props.authorship ?? false,
+    scrollable: props.isScrollable ?? false,
+    authorship: props.showAuthorship ?? false,
     ...debugData(props),
-    formattingMarks: props.formattingMarks ?? false,
+    formattingMarks: props.showFormattingMarks ?? false,
     layoutState,
   };
 }

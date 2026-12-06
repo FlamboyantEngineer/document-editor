@@ -77,7 +77,7 @@ function Harness({
       onStateChange={setState}
       template={TEMPLATE}
       layout="web"
-      editable={editable}
+      isEditable={editable}
       dialogs={DIALOGS}
       labels={labels}
       aria-label="Report"

@@ -13,7 +13,7 @@ export interface TextChromeProps {
    * document: its address, with Open, Edit and Remove. Alt+F10 moves focus into it. Defaults to
    * true.
    */
-  linkCard?: boolean | undefined;
+  showLinkCard?: boolean | undefined;
   /**
    * Shows a toolbar floating over selected text, with the character formats, the link and a
    * comment, and the host's items when given as options. Alt+F10 moves focus into it. Defaults to
@@ -43,10 +43,10 @@ export interface TextChromeProps {
    * root, which the host's stylesheet draws) and the spaces and no-break spaces of the text.
    * Defaults to false.
    */
-  formattingMarks?: boolean | undefined;
+  showFormattingMarks?: boolean | undefined;
   /**
    * Marks the text block holding the caret (`data-caret-block`), so the host's stylesheet can set
    * it apart, such as by fading the others for focus. Defaults to false.
    */
-  caretBlock?: boolean | undefined;
+  showCaretBlock?: boolean | undefined;
 }

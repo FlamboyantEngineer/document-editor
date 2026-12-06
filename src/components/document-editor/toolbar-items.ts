@@ -139,7 +139,7 @@ export interface DocumentToolbarOptions {
 
 /** Whether an item can be used, by its `isEnabled` or, by default, while the writer can edit. */
 export const isItemEnabled = (item: ToolbarButtonItem | ToolbarMenuItem, context: EditorContext) =>
-  item.isEnabled ? item.isEnabled(context) : context.editable && !context.locked;
+  item.isEnabled ? item.isEnabled(context) : context.isEditable && !context.locked;
 
 /** Whether an item can be used and, while it cannot, why. */
 export interface ItemAvailability {

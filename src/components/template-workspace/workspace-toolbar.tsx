@@ -43,18 +43,18 @@ function saveLook(feedback: SaveFeedback, labels: TemplateWorkspaceLabels) {
 }
 
 interface WorkspaceToolbarProps {
-  readonly workspace: TemplateWorkspaceState;
-  readonly labels: TemplateWorkspaceLabels;
-  readonly catalog: TemplateCatalog;
+  workspace: TemplateWorkspaceState;
+  labels: TemplateWorkspaceLabels;
+  catalog: TemplateCatalog;
   /** Draws Delete after Save. */
-  readonly canDelete: boolean;
+  canDelete: boolean;
   /** Whether the open template may be saved: no field holds a draft it refuses. */
-  readonly canSave: boolean;
+  canSave: boolean;
   /** Whether a settings field holds a draft it has not committed yet, which a save takes along. */
-  readonly hasDraft: boolean;
+  hasDraft: boolean;
   /** Saves the open template, rejecting when it was not saved. */
-  readonly onSave: () => Promise<void>;
-  readonly saveAsFields?: SaveAsFields | undefined;
+  onSave: () => Promise<void>;
+  saveAsFields?: SaveAsFields | undefined;
 }
 
 /** The template actions. */

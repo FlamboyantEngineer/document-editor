@@ -125,8 +125,8 @@ export function Harness(props: {
       onStateChange={setState}
       template={TEMPLATE}
       layout="web"
-      editable={props.editable}
-      suggesting={props.suggesting}
+      isEditable={props.editable}
+      isSuggesting={props.suggesting}
       aria-label="Report"
       handleRef={props.handleRef}
       session={props.session}

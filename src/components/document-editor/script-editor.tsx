@@ -160,21 +160,21 @@ function ScriptSource({
 
 /** What the script editor shows and is told of. */
 export interface ScriptEditorProps {
-  readonly runner: ScriptRunnerAdapter;
-  readonly labels: DocumentEditorLabels;
+  runner: ScriptRunnerAdapter;
+  labels: DocumentEditorLabels;
   /** The template the preview is drawn and numbered in. */
-  readonly template: TemplateFile;
-  readonly script: string;
-  readonly onScriptChange: (script: string) => void;
+  template: TemplateFile;
+  script: string;
+  onScriptChange: (script: string) => void;
   /** The problems found in the script, as `useScriptCheck` gives them. */
-  readonly diagnostics: readonly CodeDiagnostic[];
+  diagnostics: readonly CodeDiagnostic[];
   /** Whether the check failed, as `useScriptCheck` gives it: shown under the script. */
-  readonly isCheckUnavailable?: boolean | undefined;
+  isCheckUnavailable?: boolean | undefined;
   /** Where the preview is, which the owner runs on `onRefreshPreview`. */
-  readonly preview: ScriptPreviewState;
-  readonly onRefreshPreview: () => void;
+  preview: ScriptPreviewState;
+  onRefreshPreview: () => void;
   /** What draws the preview as the editor draws the document. */
-  readonly previewViews?: ScriptPreviewViews | undefined;
+  previewViews?: ScriptPreviewViews | undefined;
 }
 
 /**

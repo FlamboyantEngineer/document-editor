@@ -423,16 +423,16 @@ function Lab() {
         webWidth={webWidth}
         webMaxWidth={webMaxWidth || undefined}
         onLayoutChange={setLayout}
-        editable={editable}
+        isEditable={editable}
         toolbar={toolbar && (hostItems ? HOST_TOOLBAR : true)}
-        scrollable={scrollable}
+        isScrollable={scrollable}
         selectionToolbar={selectionToolbar}
-        slashMenu={slashMenu && { emptyLineButton: true }}
+        slashMenu={slashMenu && { showEmptyLineButton: true }}
         mentions={mentions ? mentionOptions : undefined}
         placeholderText={slashMenu ? { emptyLine: 'Type / to insert a block' } : undefined}
-        formattingMarks={formattingMarks}
-        caretBlock={caretBlock}
-        tableHandles={tableHandles}
+        showFormattingMarks={formattingMarks}
+        showCaretBlock={caretBlock}
+        showTableHandles={tableHandles}
         debug={shownDebug}
         onDebugChange={setDebug}
         statusBar={statusBar && (hostItems ? HOST_STATUS_BAR : true)}
@@ -440,7 +440,7 @@ function Lab() {
         placeholder={<p>Laying out the pages…</p>}
         overview
         banners={banners}
-        find
+        find="bar"
         repairIds
         zoom={zoom}
         onZoomChange={setZoom}

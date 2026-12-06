@@ -166,7 +166,7 @@ function Lab() {
         onStateChange={setState}
         template={TEMPLATE}
         toolbar
-        find
+        find="bar"
         debug={debug}
         compare={comparing ? { previous: opened } : null}
         handleRef={handle}

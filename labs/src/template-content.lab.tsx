@@ -169,7 +169,7 @@ function Lab() {
           setOwn((template) => withTemplatePart(template, change, resolve(template)))
         }
         toolbar
-        scrollable
+        isScrollable
         className="lab-document-editor"
         aria-label="Template preview"
         host={{ fonts: LAB_FONTS, variables: VARIABLES, scripts: SCRIPTS }}

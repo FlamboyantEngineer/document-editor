@@ -65,7 +65,7 @@ export interface SlashMenuOptions {
   /** Reorders, drops or adds options once the host's joined the editor's. */
   readonly arrange?: ((items: readonly SlashMenuItem[]) => readonly SlashMenuItem[]) | undefined;
   /** Shows a button on the empty line the caret is on that opens the menu. Defaults to false. */
-  readonly emptyLineButton?: boolean | undefined;
+  readonly showEmptyLineButton?: boolean | undefined;
 }
 
 // The text styles with a glyph of their own; the others draw the text style glyph.
@@ -190,7 +190,7 @@ const SLASH = { char: '/' } as const;
 
 /** Whether the writer has typed a slash the menu may open at. */
 export const isSlashTyped = (context: EditorContext): boolean =>
-  context.editable && !context.locked && findTriggerAt(context.state, SLASH) !== null;
+  context.isEditable && !context.locked && findTriggerAt(context.state, SLASH) !== null;
 
 /** What the slash menu reads. */
 interface DocumentSlashMenuProps {
@@ -239,7 +239,7 @@ function useSlashItems(
  */
 export function DocumentSlashMenu(props: DocumentSlashMenuProps) {
   const { context, view, menuKeys } = props;
-  const isEnabled = context.editable && !context.locked && view !== null;
+  const isEnabled = context.isEditable && !context.locked && view !== null;
   const { match, dismiss } = useTriggerMatch(context.state, SLASH, isEnabled);
   const { items, withIcons } = useSlashItems(props, match);
   // The options draw their icons only while every option has one, so the labels line up.

@@ -53,7 +53,7 @@ function shape(entries: readonly MenuEntry[]): unknown[] {
   });
 }
 
-const options = { labels: DEFAULT_EDITOR_LABELS, editable: true };
+const options = { labels: DEFAULT_EDITOR_LABELS, isEditable: true };
 
 describe('proofing entries', () => {
   it('DOCE-PROOFING-3.2 holds an issue entries in a Spelling submenu, disabling what does not apply', async () => {
@@ -102,7 +102,7 @@ describe('proofing entries', () => {
       proofingEntries(
         view,
         { proofingIssue: issue ?? null, proofingMark: true },
-        { ...options, editable: false },
+        { ...options, isEditable: false },
       ),
     ).toEqual([]);
     expect(
@@ -128,7 +128,7 @@ describe('proofing entries', () => {
     const [menu] = proofingEntries(
       view,
       { proofingIssue: issue ?? null, proofingMark: true },
-      { labels, editable: true },
+      { labels, isEditable: true },
     );
     expect(menu?.type !== 'section' && menu?.type !== 'separator' && menu?.label).toBe('Writing');
     expect(JSON.stringify(shape([expectPresent(menu)]))).toContain('Skip');
@@ -145,7 +145,7 @@ describe('proofing entries', () => {
           { proofingIssue: issue ?? null, proofingMark: true },
           {
             labels,
-            editable: true,
+            isEditable: true,
           },
         ),
       ),
@@ -201,7 +201,7 @@ describe('proofing entries', () => {
     const target = resolveContextTarget(view.state, (issue?.from ?? 0) + 1, true);
     const groups = contextGroups(view, target, {
       labels: DEFAULT_EDITOR_LABELS,
-      editable: true,
+      isEditable: true,
       suggestionPolicy: { me: null, canDecide: true, canWithdraw: true },
       startComment: null,
     }).filter((group) => group.entries.length > 0);

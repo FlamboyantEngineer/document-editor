@@ -29,6 +29,7 @@ import { useChromeRegions } from './chrome-regions.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
 import { useDebugShortcut } from './debug-modes.js';
 import type { HostDialogProps } from './dialog-parts.js';
+import type { DocumentFindMode } from './document-find-bar.js';
 import { useDocumentPlace } from './document-place.js';
 import type { DocumentStatusBarOptions } from './document-status-bar.js';
 import type { ToolbarMenus } from './document-toolbar.js';
@@ -130,20 +131,20 @@ export interface DocumentEditorProps
    */
   webMaxWidth?: string | undefined;
   /** Whether the writer can edit; a read document keeps its state and selection. Defaults to true. */
-  editable?: boolean | undefined;
+  isEditable?: boolean | undefined;
   /**
    * Whether the editor is shown. A hidden editor, such as one in a background tab, keeps showing
    * the state it last showed, so it lays out, measures and proofs nothing, and shows the latest
    * state once it is active again. Defaults to true.
    */
-  active?: boolean | undefined;
+  isActive?: boolean | undefined;
   /** Whether an editable document takes changes as suggestions (`suggestTransaction`). */
-  suggesting?: boolean | undefined;
+  isSuggesting?: boolean | undefined;
   /**
    * Shows the grips beside the table cell under the pointer, which drag and open the menus of its
    * row and column (DOCE-TABLES-2.1). Defaults to false: the context menu offers the same actions.
    */
-  tableHandles?: boolean | undefined;
+  showTableHandles?: boolean | undefined;
   /** The writer suggestions are attributed to. */
   author?: string | null | undefined;
   /** Shows the document's changes from an older version (`createVersionChanges`). */
@@ -168,7 +169,7 @@ export interface DocumentEditorProps
    * Scrolls the document inside the editor, with overlay scrollbars, the toolbar staying above it;
    * the host gives the editor its height. Defaults to false.
    */
-  scrollable?: boolean | undefined;
+  isScrollable?: boolean | undefined;
   /**
    * Shows the editor's status bar below the document: the page in view, the words, and whether the
    * writer is editing, suggesting, commenting or reading, rearranged by the host when given as
@@ -233,7 +234,7 @@ export interface DocumentEditorProps
   /** Receives the next debugging mode's parts when the writer presses the `debug` shortcut. */
   onDebugChange?: ((debug: DocumentEditorDebug) => void) | undefined;
   /** Shows who wrote what: each writer's text in their colour slot (`data-author-slot`). */
-  authorship?: boolean | undefined;
+  showAuthorship?: boolean | undefined;
   /**
    * How many colour slots people are told apart by, one count for the carets, the avatars, the
    * authorship tints and the contributors pane (`data-presence-slot`, `data-author-slot`, the
@@ -248,11 +249,11 @@ export interface DocumentEditorProps
    */
   repairIds?: boolean | DocumentEditorIdRepair | undefined;
   /**
-   * Opens a find bar above the document with Mod-F, to find and replace text; `'pane'` sends the
-   * find and replace keys to the side panel's search pane instead, and to the browser while no
-   * panel holds one. Defaults to false.
+   * Where the editor finds and replaces text: `'bar'` opens a find bar above the document with
+   * Mod-F, `'pane'` sends the find and replace keys to the side panel's search pane, and to the
+   * browser while no panel holds one, and `'none'` leaves them to the browser. Defaults to `'none'`.
    */
-  find?: boolean | 'pane' | undefined;
+  find?: DocumentFindMode | undefined;
   /**
    * Whether the document opens the editor's context menu, with the host's providers and
    * arrangement when given as options. Defaults to true.
@@ -330,7 +331,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const root = useRef<HTMLDivElement>(null);
   const authored = useZoomFit(root, usePinnedScripts(useActiveProps(given)));
   const { props, ...fonts } = useShownFonts(authored, root);
-  const { state, template, editable = true, className } = props;
+  const { state, template, isEditable = true, className } = props;
   useWheelZoom(root, props);
   useRootScrollReset(root);
   useSaveShortcut(root, props);
@@ -342,7 +343,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
     fonts,
     ready,
   });
-  useElementIdRepair(editable ? view : null, state, props.repairIds);
+  useElementIdRepair(isEditable ? view : null, state, props.repairIds);
   useZoomKeys(root, view, props);
   useChromeRegions(root, view);
   useMenuFocusReturn(root, view);
@@ -359,7 +360,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const reach = { root, refs, progress, transactions: engine.transactions, drawn: template };
   const { find, scope, exports } = useHostReach(authored, view, reach);
   const templateStyle = useMemo(() => getTemplateProperties(template), [template]);
-  const { dialog, open: openDialog, close: closeDialog } = useObjectDialog(editable);
+  const { dialog, open: openDialog, close: closeDialog } = useObjectDialog(isEditable);
   const context = useShownContext(props, { view, labels, openDialog });
   const pages = usePagesStore(progress.paged);
   const { toolbarMenus, keyDialog } = useKeyDialog(openDialog);
@@ -374,7 +375,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
       paged={progress.paged}
       labels={labels}
       commentRefs={refs}
-      onDialog={editable ? keyDialog : null}
+      onDialog={isEditable ? keyDialog : null}
       menuKeys={menuKeys}
       isBlocked={surface.firstLayout !== 'shown'}
     />

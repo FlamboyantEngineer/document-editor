@@ -58,7 +58,7 @@ function Host() {
         template={TEMPLATE}
         layout="web"
         aria-label="Report"
-        authorship
+        showAuthorship
         colorSlots={slots}
       >
         <DocumentContributors />

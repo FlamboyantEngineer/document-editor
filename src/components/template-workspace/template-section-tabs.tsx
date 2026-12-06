@@ -30,13 +30,13 @@ export const scopeOf = (key: Key): TemplateScope => (key === DOCUMENT_TAB ? null
 
 interface SectionTabsProps {
   /** The template, with the sections it inherits listed (`withListedSections`). */
-  readonly template: TemplateFile;
-  readonly onChange: (template: TemplateFile) => void;
-  readonly onScopeChange: (scope: TemplateScope) => void;
+  template: TemplateFile;
+  onChange: (template: TemplateFile) => void;
+  onScopeChange: (scope: TemplateScope) => void;
   /** Receives a section's old and new name once a tab renames it. */
-  readonly onSectionRename?: ((from: string, to: string) => void) | undefined;
-  readonly labels: TemplateWorkspaceLabels;
-  readonly isDisabled: boolean;
+  onSectionRename?: ((from: string, to: string) => void) | undefined;
+  labels: TemplateWorkspaceLabels;
+  isDisabled: boolean;
 }
 
 const labelOf = (section: TemplateSection) => section.label || section.name;

@@ -54,8 +54,8 @@ function FixtureEditor({ draft, ready }: { draft: Draft; ready: () => void }) {
       onStateChange={setState}
       template={BASE_TEMPLATE}
       author={identity.currentPerson().id}
-      editable={mode === 'edit' || mode === 'suggest'}
-      suggesting={mode === 'suggest'}
+      isEditable={mode === 'edit' || mode === 'suggest'}
+      isSuggesting={mode === 'suggest'}
       onModeChange={setMode}
       markup={markup}
       onMarkupChange={setMarkup}
@@ -72,9 +72,9 @@ function FixtureEditor({ draft, ready }: { draft: Draft; ready: () => void }) {
       toolbar
       menubar
       statusBar
-      tableHandles
-      find
-      scrollable
+      showTableHandles
+      find="bar"
+      isScrollable
       aria-label="Fixture editor"
       host={{ fonts: LAB_FONTS, comments: comments || undefined, identity }}
     />

@@ -57,15 +57,15 @@ export interface PropertiesSectionExtension {
 /** What the properties pane shows. */
 export interface DocumentPropertiesProps {
   /** The editor described; the editor holding the pane by default. */
-  readonly context?: EditorContext | null | undefined;
+  context?: EditorContext | null | undefined;
   /** The template the document and its sections take their pages from. */
-  readonly template?: TemplateFile | undefined;
+  template?: TemplateFile | undefined;
   /** Its sections, in order: built-in ones by id and the host's; the three built-in ones by default. */
-  readonly sections?: readonly (PropertiesSectionId | PropertiesSection)[] | undefined;
+  sections?: readonly (PropertiesSectionId | PropertiesSection)[] | undefined;
   /** Rows and buttons a host adds to the built-in sections. */
-  readonly extend?: Partial<Record<PropertiesSectionId, PropertiesSectionExtension>> | undefined;
-  readonly labels?: Partial<DocumentPanelsLabels> | undefined;
-  readonly className?: string | undefined;
+  extend?: Partial<Record<PropertiesSectionId, PropertiesSectionExtension>> | undefined;
+  labels?: Partial<DocumentPanelsLabels> | undefined;
+  className?: string | undefined;
 }
 
 const BUILT_IN_SECTIONS: readonly PropertiesSectionId[] = ['document', 'section', 'selection'];

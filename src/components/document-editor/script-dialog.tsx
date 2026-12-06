@@ -106,10 +106,10 @@ function useScriptPreview(
 
 /** What the script dialog is given beside a dialog's props. */
 interface ScriptDialogProps extends DialogProps {
-  readonly runner: ScriptRunnerAdapter;
-  readonly template: TemplateFile;
+  runner: ScriptRunnerAdapter;
+  template: TemplateFile;
   /** The host's node views, which the preview draws as the editor does. */
-  readonly nodeViews?: ScriptPreviewViews['nodeViews'];
+  nodeViews?: ScriptPreviewViews['nodeViews'];
 }
 
 /** Edits the script of the script block selected, or inserts one, and runs it. */

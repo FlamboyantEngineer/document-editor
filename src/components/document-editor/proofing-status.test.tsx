@@ -59,7 +59,7 @@ function Harness({
       template={TEMPLATE}
       layout="web"
       aria-label="Report"
-      editable={editable}
+      isEditable={editable}
       labels={labels}
       statusBar
     />

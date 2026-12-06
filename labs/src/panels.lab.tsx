@@ -187,7 +187,7 @@ function Lab() {
         onStateChange={setState}
         template={BASE_TEMPLATE}
         author="lab"
-        find={findInPane ? 'pane' : true}
+        find={findInPane ? 'pane' : 'bar'}
         panels={{ start: panel }}
         aria-label="Sample document"
         host={{ fonts: LAB_FONTS }}

@@ -265,11 +265,11 @@ function Lab({ versions }: { versions: readonly DocumentVersion[] }) {
               : setEdited
           }
           template={TEMPLATE}
-          editable={!pair}
+          isEditable={!pair}
           compare={shown ? { previous: shown, display, scope: scope ? [scope] : undefined } : null}
           onChangeBarsChange={setBars}
           layout={web ? 'web' : 'page'}
-          scrollable
+          isScrollable
           overview
           aria-label="Sample document"
           host={{ fonts: LAB_FONTS }}

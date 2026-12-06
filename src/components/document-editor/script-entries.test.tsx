@@ -82,7 +82,7 @@ describe('scriptEntries', () => {
       labels,
       openDialog: vi.fn(),
       scriptRunner: { run },
-      suggesting: true,
+      isSuggesting: true,
     }).filter(isMenuItem);
     expect(entries.map((each) => each.id)).toEqual([
       'edit-script',
@@ -183,8 +183,8 @@ describe('a document as it opens', () => {
   });
 
   it.each([
-    ['a reader', { editable: false }],
-    ['a writer who suggests', { suggesting: true }],
+    ['a reader', { isEditable: false }],
+    ['a writer who suggests', { isSuggesting: true }],
   ])(
     'DOCE-EDITOR-4.8 DOCE-OBJECTS-4.7 checks nothing for %s, until they edit directly',
     async (_, mode) => {

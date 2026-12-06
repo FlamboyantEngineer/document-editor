@@ -209,7 +209,7 @@ function RegressionLab() {
         debug={DEBUG}
         nodeViews={HOST ? HOST_VIEWS : undefined}
         layoutRules={HOST ? HOST_RULES : undefined}
-        scrollable
+        isScrollable
         statusBar
         className="lab-document-editor"
         aria-label="Regression document"

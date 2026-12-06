@@ -109,7 +109,7 @@ export function builtInPane(id: BuiltInPane, sources: BuiltInSources): DocumentP
         render: () => (
           <DocumentContributors
             host={{ identity: props.host?.identity ?? comments?.identity }}
-            onAuthorshipChange={props.onAuthorshipChange}
+            onShowAuthorshipChange={props.onShowAuthorshipChange}
             labels={labels}
           />
         ),

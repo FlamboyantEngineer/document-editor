@@ -76,11 +76,15 @@ export function useEditorLayout(
   engine: ReturnType<typeof useEngineView>,
   { root, fonts, ready }: EditorLayoutRefs,
 ) {
-  const { state, editable = true } = props;
+  const { state, isEditable = true } = props;
   const paging = usePagedEditor({
     state,
     onStateChange: props.onStateChange,
-    body: useDispatchBody(props, editable && (props.suggesting ?? false), suggestionAuthor(props)),
+    body: useDispatchBody(
+      props,
+      isEditable && (props.isSuggesting ?? false),
+      suggestionAuthor(props),
+    ),
     events: engine.events,
   });
   const { layoutState, onLayoutStateChange } = useLayoutState(root);

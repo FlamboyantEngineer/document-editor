@@ -30,7 +30,7 @@ export interface DocumentPresenceProps {
    * The card a person's avatar opens on hover or keyboard focus, in place of the editor's: their
    * name, picture, email and what they are doing.
    */
-  readonly renderCard?: ((peer: PlacedPeer) => ReactNode) | undefined;
+  renderCard?: ((peer: PlacedPeer) => ReactNode) | undefined;
 }
 
 // What a person is doing, in words: away or idle over their latest activity.

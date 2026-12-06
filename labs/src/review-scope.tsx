@@ -49,9 +49,9 @@ export function createReviewScope(): Plugin<ReadonlyMap<string, string>> {
 }
 
 interface ReviewScopeProps {
-  readonly state: EditorState;
-  readonly view: EditorView | null;
-  readonly template: TemplateFile;
+  state: EditorState;
+  view: EditorView | null;
+  template: TemplateFile;
 }
 
 /** The chapters a review may cover, picked by the reader, and the outline under them. */

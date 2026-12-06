@@ -50,7 +50,7 @@ export function useCommandShown(command: Command): CommandShown | null {
       return {
         enabled,
         reason: enabled ? undefined : unavailableReason(context),
-        editable: context.editable,
+        editable: context.isEditable,
         labels: context.labels,
       };
     },

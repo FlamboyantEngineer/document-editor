@@ -136,7 +136,7 @@ function Lab() {
           state={state}
           onStateChange={setState}
           template={TEMPLATE}
-          suggesting={suggesting}
+          isSuggesting={suggesting}
           author={author}
           aria-label="Sample document"
           events={{

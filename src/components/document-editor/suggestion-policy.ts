@@ -20,16 +20,16 @@ export function suggestionAuthor(
 
 /** The policy for deciding suggestions in an editor with these props. */
 export function editorSuggestionPolicy(
-  props: Pick<DocumentEditorProps, 'editable' | 'suggesting' | 'author' | 'capabilities'> & {
+  props: Pick<DocumentEditorProps, 'isEditable' | 'isSuggesting' | 'author' | 'capabilities'> & {
     readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
     readonly comments?: Pick<NonNullable<DocumentEditorProps['comments']>, 'decide'> | undefined;
   },
 ): SuggestionPolicy {
-  const { editable = true, suggesting = false, comments } = props;
+  const { isEditable = true, isSuggesting = false, comments } = props;
   return {
     me: suggestionAuthor(props),
-    canDecide: canDecideSuggestions({ editable, suggesting, capabilities: props.capabilities }),
-    canWithdraw: editable,
+    canDecide: canDecideSuggestions({ isEditable, isSuggesting, capabilities: props.capabilities }),
+    canWithdraw: isEditable,
     decide: comments?.decide,
   };
 }

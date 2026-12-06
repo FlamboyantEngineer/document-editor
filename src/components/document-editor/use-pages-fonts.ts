@@ -50,9 +50,9 @@ export interface PagesFontsState {
 }
 
 interface PagesFontsProps {
-  readonly fonts?: FontsAdapter | undefined;
-  readonly template: TemplateFile;
-  readonly layout?: 'page' | 'web' | undefined;
+  fonts?: FontsAdapter | undefined;
+  template: TemplateFile;
+  layout?: 'page' | 'web' | undefined;
 }
 
 // The served faces and generic mappings adopted after loading, and the aliases for drawing them.

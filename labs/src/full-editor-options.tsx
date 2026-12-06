@@ -277,12 +277,12 @@ const describe = (decision: ProofingDecision) =>
   decision.kind === 'ignore' ? `ignore ${decision.word}` : `rule ${decision.rule} off`;
 
 interface HostOptionsPanelProps {
-  readonly options: HostOptions;
-  readonly onChange: (options: HostOptions) => void;
-  readonly view: EditorView | null;
-  readonly onOpenAgain: () => void;
+  options: HostOptions;
+  onChange: (options: HostOptions) => void;
+  view: EditorView | null;
+  onOpenAgain: () => void;
   /** The template the last script run or export was given. */
-  readonly templateGiven: string;
+  templateGiven: string;
 }
 
 /** The controls for the host's options. */

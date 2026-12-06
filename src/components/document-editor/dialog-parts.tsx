@@ -15,15 +15,15 @@ import { runCommand } from './table-actions.js';
 
 /** What each dialog is given. */
 export interface DialogProps {
-  readonly view: EditorView;
-  readonly labels: DocumentEditorLabels;
-  readonly onClose: () => void;
+  view: EditorView;
+  labels: DocumentEditorLabels;
+  onClose: () => void;
 }
 
 /** What a host's own dialog is given: the view, the editor's labels, its data and closing. */
 export interface HostDialogProps extends DialogProps {
   /** What the opener handed the dialog (`openDialog({ kind: 'host', name, data })`). */
-  readonly data?: unknown;
+  data?: unknown;
 }
 
 /** The node selected, when it is of one of the types. */

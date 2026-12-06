@@ -24,17 +24,17 @@ import { DEFAULT_PANELS_LABELS, type DocumentPanelsLabels } from './panel-labels
 /** What the contributors pane lists and how it shows authorship. */
 export interface DocumentContributorsProps {
   /** The editor whose writers are listed; the editor holding the pane by default. */
-  readonly context?: EditorContext | null | undefined;
+  context?: EditorContext | null | undefined;
   /** The host's adapters: `identity` names the writers by their ids; without it, each is shown by their id. */
-  readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
+  host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
   /** Whether authorship shows; read from the editor's state by default. */
-  readonly authorship?: boolean | undefined;
+  showAuthorship?: boolean | undefined;
   /** Asks the host to show or hide authorship (the editor's `authorship`); no switch without it. */
-  readonly onAuthorshipChange?: ((shown: boolean) => void) | undefined;
+  onShowAuthorshipChange?: ((shown: boolean) => void) | undefined;
   /** The card a named writer's row opens on hover or focus, in place of the editor's. */
-  readonly renderCard?: ((person: EditorPerson) => ReactNode) | undefined;
-  readonly labels?: Partial<DocumentPanelsLabels> | undefined;
-  readonly className?: string | undefined;
+  renderCard?: ((person: EditorPerson) => ReactNode) | undefined;
+  labels?: Partial<DocumentPanelsLabels> | undefined;
+  className?: string | undefined;
 }
 
 /** The writer whose changes the system made, not a person. */
@@ -155,16 +155,16 @@ function ContributorsOfEditor(props: DocumentContributorsProps) {
   if (!writers) return null;
   const { slots, authors, unknown } = writers;
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };
-  const shown = props.authorship ?? writers.shown;
-  const { onAuthorshipChange } = props;
+  const shown = props.showAuthorship ?? writers.shown;
+  const { onShowAuthorshipChange } = props;
   const rows = rowsOf(authors, { people, labels });
   return (
     <section
       {...hooks.root({ className: props.className, data: { authorship: shown } })}
       aria-label={labels.contributors}
     >
-      {onAuthorshipChange ? (
-        <Switch isSelected={shown} onChange={onAuthorshipChange}>
+      {onShowAuthorshipChange ? (
+        <Switch isSelected={shown} onChange={onShowAuthorshipChange}>
           {labels.showAuthorship}
         </Switch>
       ) : null}

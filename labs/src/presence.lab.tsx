@@ -184,7 +184,7 @@ function PersonEditor({ person, cached, online }: PersonProps) {
       provider={provider}
       bound={bound}
       editable={gate.editable}
-      status={<ConnectionStatus phase={phase} editable={gate.editable} />}
+      status={<ConnectionStatus phase={phase} isEditable={gate.editable} />}
     />
   );
 }
@@ -228,7 +228,7 @@ function PersonDocument(props: PersonDocumentProps) {
       onStateChange={setState}
       template={TEMPLATE}
       layout="web"
-      editable={props.editable}
+      isEditable={props.editable}
       toolbar={false}
       aria-label={`${props.person.name}’s document`}
       statusBar={{

@@ -7,7 +7,7 @@ import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import type { DocumentExports } from './use-document-exports.js';
 
 const context = createEditorContext(null, EditorState.create({ schema: documentSchema }), {
-  editable: true,
+  isEditable: true,
   labels: DEFAULT_EDITOR_LABELS,
 });
 
@@ -70,6 +70,6 @@ describe('document menu', () => {
     item?.run(context);
     expect(save).toHaveBeenCalledOnce();
     expect(item?.isEnabled?.(context)).toBe(true);
-    expect(item?.isEnabled?.({ ...context, editable: false })).toBe(false);
+    expect(item?.isEnabled?.({ ...context, isEditable: false })).toBe(false);
   });
 });

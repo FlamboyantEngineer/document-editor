@@ -226,10 +226,10 @@ export function writingDecorations(
 }
 
 function hasEmptyLineButton(
-  slashMenu: boolean | { readonly emptyLineButton?: boolean | undefined } | undefined,
+  slashMenu: boolean | { readonly showEmptyLineButton?: boolean | undefined } | undefined,
 ): boolean {
   return slashMenu !== undefined && slashMenu !== true && slashMenu !== false
-    ? slashMenu.emptyLineButton === true
+    ? slashMenu.showEmptyLineButton === true
     : false;
 }
 
@@ -237,11 +237,12 @@ function hasEmptyLineButton(
 export function useWritingDecorations(
   props: {
     readonly placeholderText?: string | PlaceholderOptions | undefined;
-    readonly formattingMarks?: boolean | undefined;
-    readonly caretBlock?: boolean | undefined;
-    readonly slashMenu?: boolean | { readonly emptyLineButton?: boolean | undefined } | undefined;
-    readonly editable?: boolean | undefined;
-    readonly suggesting?: boolean | undefined;
+    readonly showFormattingMarks?: boolean | undefined;
+    readonly showCaretBlock?: boolean | undefined;
+    readonly slashMenu?:
+      boolean | { readonly showEmptyLineButton?: boolean | undefined } | undefined;
+    readonly isEditable?: boolean | undefined;
+    readonly isSuggesting?: boolean | undefined;
     readonly template?: TemplateFile | undefined;
     /** The host's adapters: script blocks say they produced nothing only beside its `scripts`. */
     readonly host?: { readonly scripts?: object | undefined } | undefined;
@@ -258,12 +259,17 @@ export function useWritingDecorations(
   },
   held: boolean,
 ) {
-  const { placeholderText: placeholder, formattingMarks, caretBlock, editable = true } = props;
+  const {
+    placeholderText: placeholder,
+    showFormattingMarks: formattingMarks,
+    showCaretBlock: caretBlock,
+    isEditable: editable = true,
+  } = props;
   const document = isString(placeholder) ? placeholder : placeholder?.document;
   const emptyLine = isString(placeholder) ? undefined : placeholder?.emptyLine;
   const insert = editable && hasEmptyLineButton(props.slashMenu);
   // Sections are added only while the writer edits the document, not while suggesting.
-  const template = editable && !props.suggesting ? props.template : undefined;
+  const template = editable && !props.isSuggesting ? props.template : undefined;
   const { insertBlock, addSection } = labels;
   const empty =
     editable && props.host?.scripts && !props.onTemplatePartChange ? labels.scriptEmpty : null;

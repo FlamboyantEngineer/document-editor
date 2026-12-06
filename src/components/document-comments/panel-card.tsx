@@ -81,9 +81,9 @@ interface PanelCardProps extends ShownCard {
    * Takes the reader to the text the card is about, found where the document now has it, so the
    * card need not be drawn again as its text moves; none without a view to take them in.
    */
-  readonly onShow?: ((target: AnchorTarget, options?: ShowOptions) => void) | undefined;
+  onShow?: ((target: AnchorTarget, options?: ShowOptions) => void) | undefined;
   /** Makes a card the active one, by its item's key. */
-  readonly onSelect: (key: Key) => void;
+  onSelect: (key: Key) => void;
 }
 
 /** A thread or a suggestion the document anchors, with the offer to show its text. */
@@ -114,10 +114,10 @@ export const PanelCard = memo(
 );
 
 interface UnanchoredCardProps {
-  readonly thread: CommentThread;
-  readonly isActive: boolean;
-  readonly context: CardContext;
-  readonly onSelect: (key: Key) => void;
+  thread: CommentThread;
+  isActive: boolean;
+  context: CardContext;
+  onSelect: (key: Key) => void;
 }
 
 /** A thread the document no longer anchors: changed in the store alone. */

@@ -53,12 +53,12 @@ function measureTip(element: HTMLElement, scale: number): DebugTip | null {
 /** What the tooltip follows. */
 interface DebugTooltipProps {
   /** The view of the pages. */
-  readonly view: EditorView | null;
+  view: EditorView | null;
   /** Whether the debugging marks the pages' blocks, which is when the tooltip shows. */
-  readonly isShown: boolean;
+  isShown: boolean;
   /** The pages' on-screen scale, such as the zoom. */
-  readonly scale: number;
-  readonly labels: DebuggingLabels;
+  scale: number;
+  labels: DebuggingLabels;
 }
 
 /** The tooltip of the marked block or region under the pointer. */

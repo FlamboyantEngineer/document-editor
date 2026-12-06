@@ -33,12 +33,12 @@ function describe(item: RowItem, { comments, labels }: CardContext) {
 }
 
 interface RowProps {
-  readonly id: string;
-  readonly title: string;
-  readonly meta: string;
-  readonly suggestion: boolean;
-  readonly isCurrent: boolean;
-  readonly onOpen: (key: string) => void;
+  id: string;
+  title: string;
+  meta: string;
+  suggestion: boolean;
+  isCurrent: boolean;
+  onOpen: (key: string) => void;
 }
 
 // One row, drawn again only when what it says changes, not as the reader types beside it.
@@ -56,11 +56,11 @@ const Row = memo(function Row({ id, title, meta, suggestion, isCurrent, onOpen }
 });
 
 interface InDocumentRowsProps {
-  readonly items: readonly RowItem[];
-  readonly context: CardContext;
-  readonly active: Key | null;
+  items: readonly RowItem[];
+  context: CardContext;
+  active: Key | null;
   /** Opens an item's card beside its text, by its key. */
-  readonly onOpen: (key: string) => void;
+  onOpen: (key: string) => void;
 }
 
 /** The rows of the items beside the text, under their heading; nothing while there are none. */

@@ -101,7 +101,7 @@ export function saveItem(
       icon: SaveGlyph,
       shortcut,
       // A locked place in the document keeps nothing from being saved; reading does.
-      isEnabled: (context) => context.editable,
+      isEnabled: (context) => context.isEditable,
       run: save,
     },
   ];

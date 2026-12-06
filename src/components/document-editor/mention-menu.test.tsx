@@ -178,7 +178,7 @@ describe('the mention menu', () => {
   });
 
   it('DOCE-EDITOR-4.23 opens nothing while the writer cannot edit', async () => {
-    const { type } = await setup({ editable: false });
+    const { type } = await setup({ isEditable: false });
     type('@a');
     await new Promise((resolve) => {
       setTimeout(resolve, 200);

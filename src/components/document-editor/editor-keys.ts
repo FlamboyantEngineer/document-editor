@@ -117,9 +117,9 @@ export function useKeyDialog(openDialog: (dialog: ObjectDialog) => void) {
 }
 
 /** Whether the reader may comment on a document they may not edit (DOCE-COMMENTS-2.6). */
-export function isCommentsOnly({ editable = true, comments, host }: DocumentEditorProps) {
+export function isCommentsOnly({ isEditable = true, comments, host }: DocumentEditorProps) {
   const shown = editorComments(comments, host);
-  return !editable && shown !== undefined && shown.canComment !== false;
+  return !isEditable && shown !== undefined && shown.canComment !== false;
 }
 
 /**

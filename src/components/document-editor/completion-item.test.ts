@@ -15,7 +15,7 @@ function contextOf(
   editable = true,
 ) {
   const context = createEditorContext(null, state, {
-    editable,
+    isEditable: editable,
     labels: DEFAULT_EDITOR_LABELS,
   });
   return {

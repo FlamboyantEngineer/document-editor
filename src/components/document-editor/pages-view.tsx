@@ -38,15 +38,15 @@ interface PagesDrawing {
 /** What the pages view draws and tells. */
 interface PagesViewProps {
   /** The projection and the state of it to show. */
-  readonly paged: ShownPages;
+  paged: ShownPages;
   /** The engine's events, for the projection (`useProjectionEvents`). */
-  readonly events: EngineEvents;
+  events: EngineEvents;
   /** The editor's view props, their handlers on the canonical view (`canonicalViewProps`). */
-  readonly viewProps: ViewProps;
+  viewProps: ViewProps;
   /** The attributes of the document element: its hook classes, role and labels. */
-  readonly attributes: Readonly<Record<string, string>>;
+  attributes: Readonly<Record<string, string>>;
   /** How the pages are drawn: the host's React node views, and how they are painted. */
-  readonly drawing: PagesDrawing;
+  drawing: PagesDrawing;
 }
 
 // How the view's own props reach the pages: the dispatch that sends every transaction to the
@@ -124,10 +124,10 @@ function showState(
  * with the editor's hook class of it.
  */
 export function useContentAttributes(
-  props: Pick<DocumentEditorProps, 'editable' | 'aria-label' | 'aria-labelledby'>,
+  props: Pick<DocumentEditorProps, 'isEditable' | 'aria-label' | 'aria-labelledby'>,
   hook: string | undefined,
 ): Readonly<Record<string, string>> {
-  const { editable = true } = props;
+  const { isEditable = true } = props;
   const label = props['aria-label'];
   const labelledBy = props['aria-labelledby'];
   return useMemo(() => {
@@ -136,11 +136,11 @@ export function useContentAttributes(
       role: 'textbox',
       'aria-multiline': 'true',
     };
-    if (!editable) attributes['aria-readonly'] = 'true';
+    if (!isEditable) attributes['aria-readonly'] = 'true';
     if (label) attributes['aria-label'] = label;
     if (labelledBy) attributes['aria-labelledby'] = labelledBy;
     return attributes;
-  }, [editable, label, labelledBy, hook]);
+  }, [isEditable, label, labelledBy, hook]);
 }
 
 // The engine's own class on its content element, which the pages view keeps.

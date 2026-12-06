@@ -16,7 +16,10 @@ function contextFor(html: string) {
   view = new EditorView(document.createElement('div'), { state });
   const current = view;
   return () =>
-    createEditorContext(current, current.state, { editable: true, labels: DEFAULT_EDITOR_LABELS });
+    createEditorContext(current, current.state, {
+      isEditable: true,
+      labels: DEFAULT_EDITOR_LABELS,
+    });
 }
 
 const entry = menuItem;

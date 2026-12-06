@@ -30,10 +30,10 @@ export function debugPaneView(debug: DocumentEditorDebug): DebugPaneView {
 /** What the debugging pane shows and reads. */
 interface DebugPaneProps {
   /** What the pane shows (`debugPaneView`). */
-  readonly shown: DebugPaneView;
+  shown: DebugPaneView;
   /** The view of the pages, whose markup the pane prints. */
-  readonly view: EditorView | null;
-  readonly labels: DebuggingLabels;
+  view: EditorView | null;
+  labels: DebuggingLabels;
 }
 
 /**

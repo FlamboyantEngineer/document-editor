@@ -25,7 +25,7 @@ const PROOFING_SUGGESTIONS = 5;
 /** What the proofing entries are made from. */
 interface ProofingEntriesOptions {
   readonly labels: DocumentEditorLabels;
-  readonly editable: boolean;
+  readonly isEditable: boolean;
 }
 
 // The issue's suggestions under its message, or a disabled entry saying it has none.
@@ -124,10 +124,10 @@ function decisionEntries(view: EditorView, issue: ProofingIssueAt, labels: Docum
 export function proofingEntries(
   view: EditorView,
   target: Pick<ContextTarget, 'proofingIssue' | 'proofingMark'>,
-  { labels, editable }: ProofingEntriesOptions,
+  { labels, isEditable }: ProofingEntriesOptions,
 ): MenuEntry[] {
-  const issue = editable ? target.proofingIssue : null;
-  if (!editable || (!issue && !target.proofingMark)) return [];
+  const issue = isEditable ? target.proofingIssue : null;
+  if (!isEditable || (!issue && !target.proofingMark)) return [];
   const { section, offered } = suggestionSection(view, issue, labels);
   const items: MenuEntry[] = issue
     ? [

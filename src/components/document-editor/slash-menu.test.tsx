@@ -189,7 +189,7 @@ describe('the slash menu', () => {
   });
 
   it('DOCE-EDITOR-4.22 opens from the button on an empty line', async () => {
-    const { user } = await setup({ slashMenu: { emptyLineButton: true } });
+    const { user } = await setup({ slashMenu: { showEmptyLineButton: true } });
     await user.click(await screen.findByRole('button', { name: 'Insert block' }));
     expect(await screen.findByRole('listbox', { name: 'Insert' })).toBeInTheDocument();
   });

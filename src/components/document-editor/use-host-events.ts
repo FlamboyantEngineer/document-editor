@@ -89,16 +89,16 @@ export function getContentChangeCause(tr: Transaction): ContentChangeCause {
 }
 
 /**
- * The props an editor shows: while `active` is false, the state it last showed while active, so a
+ * The props an editor shows: while `isActive` is false, the state it last showed while active, so a
  * hidden editor follows no change until it is shown again.
  */
-export function useActiveProps<Props extends { state: EditorState; active?: boolean | undefined }>(
-  props: Props,
-): Props {
+export function useActiveProps<
+  Props extends { state: EditorState; isActive?: boolean | undefined },
+>(props: Props): Props {
   // Held outside React's state, so following each state does not draw the editor again, and taken
   // in the layout effect of the commit that shows it, so a render React drops never moves it.
   const [held] = useState(() => createShownState(props.state));
-  const active = props.active ?? true;
+  const active = props.isActive ?? true;
   const shown = active ? props.state : held.shown();
   useLayoutEffect(() => {
     if (active) held.show(shown);

@@ -16,21 +16,21 @@ const saveNow = (session: DocumentEditorProps['session']) =>
 // What the comments take from the editor besides the host's options: the same values from one
 // state to the next, so the comments draw nothing for a key (DOCE-COMMENTS-3.7).
 export function useCommentsProps(props: DocumentEditorProps) {
-  const { editable = true, suggesting = false, capabilities, author, session } = props;
+  const { isEditable = true, isSuggesting = false, capabilities, author, session } = props;
   // The options' parts the policy reads, as a host may hand in equal options as a new object.
   const identity = props.host?.identity;
   const decide = props.comments?.decide;
   const suggestionPolicy = useMemo(() => {
     const host = { identity };
     return editorSuggestionPolicy({
-      editable,
-      suggesting,
+      isEditable,
+      isSuggesting,
       capabilities,
       author,
       host,
       comments: { decide },
     });
-  }, [editable, suggesting, capabilities, author, identity, decide]);
+  }, [isEditable, isSuggesting, capabilities, author, identity, decide]);
   // With the comments in a pane, a thread started or opened shows that pane; focus stays put.
   const panes = useEditorPanesContext();
   const onReveal = useCallback(() => panes?.reveal('comments', { focus: false }), [panes]);

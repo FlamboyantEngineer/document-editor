@@ -37,37 +37,37 @@ import { rowActionsOf, type VersionActionTarget } from './version-actions.js';
 
 export interface DocumentHistoryProps<R> {
   /** The document's versions (`createDocumentVersions`). */
-  readonly versions: DocumentVersions<R>;
+  versions: DocumentVersions<R>;
   /**
    * What the reader may do: open the history, save and name versions, and edit to restore one.
    * Defaults to the session's live capabilities.
    */
-  readonly capabilities?: EditorCapabilities | undefined;
+  capabilities?: EditorCapabilities | undefined;
   /** What the reader has now, which a historical view keeps until the reader returns. */
-  readonly returnTo: R;
+  returnTo: R;
   /** Called with what the reader had before a historical view, once it ends. */
-  readonly onReturn: (returnTo: R) => void;
+  onReturn: (returnTo: R) => void;
   /** The host's adapters: `identity` names the people who saved versions. */
-  readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
-  readonly labels?: Partial<DocumentHistoryLabels> | undefined;
+  host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
+  labels?: Partial<DocumentHistoryLabels> | undefined;
   /**
    * Views a version as soon as the reader picks its row. By default picking a row only marks it,
    * for comparing, and its actions offer to view it (`viewRevision`).
    */
-  readonly viewOnPick?: boolean | undefined;
+  viewOnPick?: boolean | undefined;
   /**
    * The host's own entries in a version's row actions, after View, Rename and Restore, such as
    * branching a new document from that version (DOCE-VERSIONS-4.8).
    */
-  readonly versionActions?: ((target: VersionActionTarget) => readonly MenuEntry[]) | undefined;
-  readonly className?: string | undefined;
+  versionActions?: ((target: VersionActionTarget) => readonly MenuEntry[]) | undefined;
+  className?: string | undefined;
 }
 
 export interface DocumentHistoryBannerProps<R> {
-  readonly versions: DocumentVersions<R>;
-  readonly onReturn: (returnTo: R) => void;
-  readonly labels?: Partial<DocumentHistoryLabels> | undefined;
-  readonly className?: string | undefined;
+  versions: DocumentVersions<R>;
+  onReturn: (returnTo: R) => void;
+  labels?: Partial<DocumentHistoryLabels> | undefined;
+  className?: string | undefined;
 }
 
 /** The props a historical view gives the document editor in place of the document's own. */
@@ -84,7 +84,7 @@ export interface HistoricalEditorProps {
   /** The template the version pins. */
   template: TemplateFile;
   /** A historical version never accepts changes. */
-  editable: false;
+  isEditable: false;
   /** The older version compared with, or null. */
   compare: { previous: ProseMirrorNode; display?: VersionChangeDisplay | undefined } | null;
 }
@@ -286,7 +286,7 @@ export function getHistoricalEditorProps<R>(
     state: view.version.state,
     onStateChange: versions.updateView,
     template: view.version.template,
-    editable: false,
+    isEditable: false,
     compare: view.previous ? { previous: view.previous.state.doc, display } : null,
   };
 }

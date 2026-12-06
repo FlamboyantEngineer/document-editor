@@ -161,9 +161,9 @@ function HostPreview({ preview }: { preview: TemplatePreview }) {
         onStateChange={setState}
         template={preview.template}
         layout={preview.layout}
-        editable={editable}
+        isEditable={editable}
         onRegionChange={preview.onRegionChange}
-        scrollable
+        isScrollable
         aria-label="Host preview document"
         host={{ fonts: LAB_FONTS }}
       />

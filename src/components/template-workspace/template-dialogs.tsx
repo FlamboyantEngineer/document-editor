@@ -13,9 +13,9 @@ import type { TemplateWorkspaceState, WorkspaceProblem } from './use-template-wo
 import type { TemplateWorkspaceLabels } from './workspace-labels.js';
 
 interface DialogProps {
-  readonly workspace: TemplateWorkspaceState;
-  readonly labels: TemplateWorkspaceLabels;
-  readonly isDisabled: boolean;
+  workspace: TemplateWorkspaceState;
+  labels: TemplateWorkspaceLabels;
+  isDisabled: boolean;
 }
 
 /**

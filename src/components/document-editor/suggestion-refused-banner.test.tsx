@@ -31,10 +31,10 @@ const initial = (text = 'Body') =>
   });
 
 interface HarnessProps {
-  readonly handle: Ref<DocumentEditorHandle>;
-  readonly start?: EditorState;
-  readonly suggesting?: boolean;
-  readonly capabilities?: EditorCapabilities;
+  handle: Ref<DocumentEditorHandle>;
+  start?: EditorState;
+  suggesting?: boolean;
+  capabilities?: EditorCapabilities;
 }
 
 function Harness({ handle, start = initial(), suggesting = true, capabilities }: HarnessProps) {
@@ -45,7 +45,7 @@ function Harness({ handle, start = initial(), suggesting = true, capabilities }:
       onStateChange={setState}
       template={BASE_TEMPLATE}
       layout="web"
-      suggesting={suggesting}
+      isSuggesting={suggesting}
       capabilities={capabilities}
       author="writer"
       handleRef={handle}

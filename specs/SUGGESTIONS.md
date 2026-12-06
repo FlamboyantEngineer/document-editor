@@ -194,7 +194,7 @@ Verification: `src/engine/kept-typing.test.ts`, `src/collab/guard-decided-insert
 
 ### DOCE-SUGGESTIONS-3.1 - Suggesting
 
-The document editor shall, while `editable` and `suggesting`, rewrite each local change as a suggestion by its `author`, marking its root `data-suggesting`, so typed text shows as an insertion and deleted text stays, struck, attributed to the writer.
+The document editor shall, while `isEditable` and `isSuggesting`, rewrite each local change as a suggestion by its `author`, marking its root `data-suggesting`, so typed text shows as an insertion and deleted text stays, struck, attributed to the writer.
 
 Implementation: `src/components/document-editor/document-editor.tsx`, `labs/reference/document.css`, `labs/src/suggestions.lab.tsx`
 Verification: `e2e/suggestions.spec.ts`

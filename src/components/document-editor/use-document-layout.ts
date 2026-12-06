@@ -146,8 +146,8 @@ export interface DocumentLayoutOptions {
   /** The kinds of list and labels of the lists of contents the editor draws, when it draws them. */
   readonly contents?: EditorContentsOptions | undefined;
   /** Whether the writer edits, and edits directly rather than suggesting. */
-  readonly editable?: boolean | undefined;
-  readonly suggesting?: boolean | undefined;
+  readonly isEditable?: boolean | undefined;
+  readonly isSuggesting?: boolean | undefined;
 }
 
 /** An older version to show a document's changes from, as change bars or marked in place. */

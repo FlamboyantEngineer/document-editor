@@ -156,7 +156,7 @@ function PreviewDocument({
       onStateChange={setState}
       template={template}
       layout="web"
-      editable={false}
+      isEditable={false}
       nodeViews={views?.nodeViews}
       aria-label={labels.scriptPreview}
     />

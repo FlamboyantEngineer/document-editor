@@ -93,7 +93,7 @@ function setUp(text = 'Before', upload?: AssetAdapter['upload']) {
     const target = resolveContextTarget(shown.state, shown.state.selection.head, true);
     const groups = contextGroups(shown, target, {
       labels,
-      editable: true,
+      isEditable: true,
       suggestionPolicy: { me: null, canDecide: true, canWithdraw: true },
       startComment: null,
       images: {
@@ -376,7 +376,7 @@ describe('the context menu clipboard entries', () => {
     const target = resolveContextTarget(shown.state, shown.state.selection.head, true);
     const groups = contextGroups(shown, target, {
       labels,
-      editable: true,
+      isEditable: true,
       suggestionPolicy: { me: null, canDecide: true, canWithdraw: true },
       startComment: null,
     });

@@ -46,13 +46,13 @@ export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plug
     createPageVariables(),
     // A writer who reads or suggests renders nothing: the stored texts do not change either.
     createDynamicTemplates({
-      enabled: () => latest.current.editable !== false && latest.current.suggesting !== true,
+      enabled: () => latest.current.isEditable !== false && latest.current.isSuggesting !== true,
       onUnsettled: (block) =>
         latest.current.host?.telemetry?.count?.(TEMPLATE_UNSETTLED, 1, { block }),
     }),
     // A writer who reads or suggests stores no text: no suggestion records the top node's change.
     createDocumentValues(() =>
-      latest.current.editable === false || latest.current.suggesting
+      latest.current.isEditable === false || latest.current.isSuggesting
         ? null
         : {
             value: (key) => latest.current.host?.variables?.value(key),
@@ -89,7 +89,7 @@ export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plug
     createReferenceIdentifiers(),
     createAbbreviationRefresh({
       glossary: () => latest.current.host?.glossary,
-      enabled: () => latest.current.editable !== false && latest.current.suggesting !== true,
+      enabled: () => latest.current.isEditable !== false && latest.current.isSuggesting !== true,
     }),
   ];
 }

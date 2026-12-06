@@ -13,9 +13,9 @@ const FOLLOW_DELAY = 120;
 /** What the pages' markup follows. */
 interface DebugSourceProps {
   /** The view of the pages, whose element is printed. */
-  readonly view: EditorView | null;
+  view: EditorView | null;
   /** The pages shown, which the markup follows. */
-  readonly pages: EditorState | null | undefined;
+  pages: EditorState | null | undefined;
 }
 
 /** The pages' markup, printed again shortly after each change of the pages. */

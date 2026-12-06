@@ -30,20 +30,20 @@ import { DEFAULT_SYMBOLS } from './symbols.js';
 /** What the editor's dialogs need beside the view. */
 interface ObjectDialogsProps {
   /** The dialog open, or null. */
-  readonly dialog: ObjectDialog | null;
-  readonly view: EditorView | null;
-  readonly labels: DocumentEditorLabels;
+  dialog: ObjectDialog | null;
+  view: EditorView | null;
+  labels: DocumentEditorLabels;
   /** The host's adapters the editor reads (DOCE-HOST-1.31). */
-  readonly host?: Partial<EditorHost> | undefined;
+  host?: Partial<EditorHost> | undefined;
   /** The template references are formatted by. */
-  readonly template: TemplateFile;
+  template: TemplateFile;
   /** The host's node views, which the script preview draws as the editor does. */
-  readonly nodeViews?: Readonly<Record<string, ComponentType<RichTextNodeViewProps>>> | undefined;
+  nodeViews?: Readonly<Record<string, ComponentType<RichTextNodeViewProps>>> | undefined;
   /** The symbol picker's characters, as the toolbar's (`symbols`). */
-  readonly symbols?: readonly CharacterGridCategory[] | undefined;
+  symbols?: readonly CharacterGridCategory[] | undefined;
   /** The host's own dialogs by name, which `openDialog({ kind: 'host', name })` opens. */
-  readonly dialogs?: Readonly<Record<string, ComponentType<HostDialogProps>>> | undefined;
-  readonly onClose: () => void;
+  dialogs?: Readonly<Record<string, ComponentType<HostDialogProps>>> | undefined;
+  onClose: () => void;
 }
 
 const ignore = () => undefined;

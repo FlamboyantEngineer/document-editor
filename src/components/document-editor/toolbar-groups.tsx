@@ -48,7 +48,7 @@ const EDITING_GROUPS = new Set([
 // An item shown only while the writer can change the document, so reading and commenting hide it.
 const editingOnly = (item: ToolbarItem): ToolbarItem => ({
   ...item,
-  isVisible: (context) => context.editable && (item.isVisible?.(context) ?? true),
+  isVisible: (context) => context.isEditable && (item.isVisible?.(context) ?? true),
 });
 
 // Undo and redo.

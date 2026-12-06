@@ -211,7 +211,7 @@ function hostItems(
             icon: AbbreviationGlyph,
             run: (context: EditorContext) => context.openDialog({ kind: 'abbreviation' }),
             isEnabled: (context: EditorContext) =>
-              context.editable &&
+              context.isEditable &&
               !context.locked &&
               context.state.selection.$from.parent.inlineContent,
           },
@@ -250,10 +250,10 @@ export function referenceItem(
     label: labels.reference,
     icon: CrossReferenceGlyph,
     isEnabled: (context) =>
-      context.editable && !context.locked && canInsertReference(context.state),
+      context.isEditable && !context.locked && canInsertReference(context.state),
     // Where the writer can edit, a reference is refused only by the place (DOCE-EDITOR-4.3).
     disabledReason: (context) =>
-      context.editable && !context.locked
+      context.isEditable && !context.locked
         ? labels.referencesUnavailable
         : unavailableReason(context),
     entries: (context) => [

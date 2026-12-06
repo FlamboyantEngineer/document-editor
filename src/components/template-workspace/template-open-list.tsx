@@ -70,15 +70,15 @@ function catalogRows(
 }
 
 interface OpenListProps {
-  readonly templates: readonly TemplateSummary[];
-  readonly catalog: TemplateCatalog;
-  readonly labels: TemplateWorkspaceLabels;
-  readonly search: string;
-  readonly onSearchChange: (search: string) => void;
+  templates: readonly TemplateSummary[];
+  catalog: TemplateCatalog;
+  labels: TemplateWorkspaceLabels;
+  search: string;
+  onSearchChange: (search: string) => void;
   /** The template selected, by id. */
-  readonly selected: string | null;
-  readonly onSelectedChange: (templateId: string | null) => void;
-  readonly onOpen: (templateId: string) => void;
+  selected: string | null;
+  onSelectedChange: (templateId: string | null) => void;
+  onOpen: (templateId: string) => void;
 }
 
 /** The search and the tree of templates. */

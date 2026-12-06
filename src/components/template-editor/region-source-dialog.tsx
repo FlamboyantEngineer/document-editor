@@ -13,14 +13,14 @@ import {
 
 /** What the dialog shows and where its content goes. */
 interface RegionSourceDialogProps {
-  readonly title: string;
-  readonly fieldLabel: string;
-  readonly applyLabel: string;
-  readonly content: StoredContent;
+  title: string;
+  fieldLabel: string;
+  applyLabel: string;
+  content: StoredContent;
   /** The document the button is in, whose implementation parses the markup inertly. */
-  readonly owner: Document;
-  readonly onApply: (content: StoredContent) => void;
-  readonly onClose: () => void;
+  owner: Document;
+  onApply: (content: StoredContent) => void;
+  onClose: () => void;
 }
 
 /** The HTML of a region in a code editor, applied as stored content the schema reads. */

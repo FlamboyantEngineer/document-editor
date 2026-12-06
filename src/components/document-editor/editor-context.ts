@@ -63,13 +63,13 @@ export interface EditorContext {
   /** The state the editor shows. */
   readonly state: EditorState;
   /** Whether the writer can edit the document now. */
-  readonly editable: boolean;
+  readonly isEditable: boolean;
   /** Whether the selection's head is at a locked position (`createEditLock`). */
   readonly locked: boolean;
   /** How the writer works in the document now. */
   readonly mode: EditingMode;
   /** Whether an editable document takes changes as suggestions. */
-  readonly suggesting: boolean;
+  readonly isSuggesting: boolean;
   /** How suggestions show. */
   readonly markup: DocumentMarkup;
   /** On pages or in the web layout. */
@@ -92,15 +92,15 @@ export interface EditorContext {
 
 /** What the editor context says beside its view and state. */
 export interface EditorContextOptions {
-  readonly editable: boolean;
+  readonly isEditable: boolean;
   readonly labels: DocumentEditorLabels;
   readonly openDialog?: ((dialog: ObjectDialog) => void) | undefined;
   /** Runs a command on the view, the same function for every state of one view (`runOn`). */
   readonly run?: ((command: Command) => void) | undefined;
   /** Whether an editable document takes changes as suggestions. Defaults to false. */
-  readonly suggesting?: boolean | undefined;
+  readonly isSuggesting?: boolean | undefined;
   /** Whether a read document may be commented on. Defaults to false. */
-  readonly commenting?: boolean | undefined;
+  readonly isCommenting?: boolean | undefined;
   readonly markup?: DocumentMarkup | undefined;
   readonly layout?: DocumentLayout | undefined;
   readonly zoom?: number | undefined;
@@ -108,12 +108,12 @@ export interface EditorContextOptions {
 
 /** The mode the editor's props put the writer in. */
 export function editingModeOf({
-  editable,
-  suggesting = false,
-  commenting = false,
-}: Pick<EditorContextOptions, 'editable' | 'suggesting' | 'commenting'>): EditingMode {
-  if (editable) return suggesting ? 'suggest' : 'edit';
-  return commenting ? 'comment' : 'read';
+  isEditable,
+  isSuggesting = false,
+  isCommenting = false,
+}: Pick<EditorContextOptions, 'isEditable' | 'isSuggesting' | 'isCommenting'>): EditingMode {
+  if (isEditable) return isSuggesting ? 'suggest' : 'edit';
+  return isCommenting ? 'comment' : 'read';
 }
 
 /** Runs a command on the view's latest state, then returns focus to the document. */
@@ -144,14 +144,14 @@ export function createEditorContext(
   state: EditorState,
   options: EditorContextOptions,
 ): EditorContext {
-  const { openDialog = () => undefined, editable, labels, run = runOn(view) } = options;
+  const { openDialog = () => undefined, isEditable, labels, run = runOn(view) } = options;
   return {
     view,
-    ...stateParts(view, state, editable),
-    editable,
+    ...stateParts(view, state, isEditable),
+    isEditable,
     labels,
     mode: editingModeOf(options),
-    suggesting: editable && (options.suggesting ?? false),
+    isSuggesting: isEditable && (options.isSuggesting ?? false),
     markup: options.markup ?? 'all',
     layout: options.layout ?? 'page',
     zoom: options.zoom ?? 100,
@@ -163,7 +163,7 @@ export function createEditorContext(
 /** The same editor context on another state of its view, as once a command has run. */
 export const contextOnState = (context: EditorContext, state: EditorState): EditorContext => ({
   ...context,
-  ...stateParts(context.view, state, context.editable),
+  ...stateParts(context.view, state, context.isEditable),
 });
 
 /**
@@ -171,7 +171,7 @@ export const contextOnState = (context: EditorContext, state: EditorState): Edit
  * the document is read, or the position is locked; none while they can.
  */
 export function unavailableReason(context: EditorContext): string | undefined {
-  if (!context.editable) return context.labels.reasonReading;
+  if (!context.isEditable) return context.labels.reasonReading;
   return context.locked ? context.labels.reasonLocked : undefined;
 }
 
@@ -180,10 +180,10 @@ export function contextOptionsOf(
   props: Omit<DocumentEditorProps, 'state'>,
   { labels, openDialog }: Pick<EditorContextOptions, 'labels' | 'openDialog'>,
 ): EditorContextOptions {
-  const { editable = true, suggesting, markup, layout, zoom } = props;
+  const { isEditable = true, isSuggesting, markup, layout, zoom } = props;
   const comments = editorComments(props.comments, props.host);
-  const commenting = Boolean(comments) && comments?.canComment !== false;
-  return { editable, labels, openDialog, suggesting, commenting, markup, layout, zoom };
+  const isCommenting = Boolean(comments) && comments?.canComment !== false;
+  return { isEditable, labels, openDialog, isSuggesting, isCommenting, markup, layout, zoom };
 }
 
 /**
@@ -204,23 +204,35 @@ export function useShownContext(
   },
 ): EditorContext {
   const { state } = props;
-  const { editable, suggesting, commenting, markup, layout, zoom } = contextOptionsOf(props, {
+  const { isEditable, isSuggesting, isCommenting, markup, layout, zoom } = contextOptionsOf(props, {
     labels,
   });
   const run = useMemo(() => runOn(view), [view]);
   return useMemo(
     () =>
       createEditorContext(view, state, {
-        editable,
+        isEditable,
         labels,
         openDialog,
         run,
-        suggesting,
-        commenting,
+        isSuggesting,
+        isCommenting,
         markup,
         layout,
         zoom,
       }),
-    [view, state, editable, labels, openDialog, run, suggesting, commenting, markup, layout, zoom],
+    [
+      view,
+      state,
+      isEditable,
+      labels,
+      openDialog,
+      run,
+      isSuggesting,
+      isCommenting,
+      markup,
+      layout,
+      zoom,
+    ],
   );
 }

@@ -23,7 +23,7 @@ export const CONNECTION_STATUS_LABELS: ConnectionStatusLabels = Object.freeze({
 export interface ConnectionStatusProps {
   phase: ConnectionPhase;
   /** Whether the reader may change the document in this phase (`createConnectionGate`). */
-  editable?: boolean | undefined;
+  isEditable?: boolean | undefined;
   labels?: Partial<ConnectionStatusLabels> | undefined;
   className?: string | undefined;
 }
@@ -33,11 +33,11 @@ export interface ConnectionStatusProps {
  * phase in `data-phase`, `data-locked` in a phase that locks every surface, and `data-editable`
  * while the reader may change the document.
  */
-export function ConnectionStatus({ phase, editable, labels, className }: ConnectionStatusProps) {
+export function ConnectionStatus({ phase, isEditable, labels, className }: ConnectionStatusProps) {
   const locked = phase === 'refused' || phase === 'generation-mismatch';
   return (
     <span
-      {...hooks.root({ className, data: { phase, locked, editable: editable ?? false } })}
+      {...hooks.root({ className, data: { phase, locked, editable: isEditable ?? false } })}
       role="status"
     >
       {labels?.[phase] ?? CONNECTION_STATUS_LABELS[phase]}

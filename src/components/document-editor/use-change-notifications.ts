@@ -147,13 +147,13 @@ export function useReviewNotifications(
     readonly onSuggestionsChange?: ((suggestions: readonly Suggestion[]) => void) | undefined;
     readonly onChangeBarsChange?: ((bars: readonly ChangeBar[]) => void) | undefined;
     readonly onSelectionChange?: DocumentEditorNotifications['onSelectionChange'];
-    readonly authorship?: boolean | undefined;
+    readonly showAuthorship?: boolean | undefined;
     readonly colorSlots?: number | undefined;
     readonly template?: TemplateFile | undefined;
     readonly markup?: DocumentMarkup | undefined;
   },
 ) {
-  useAuthorship(view, props.state, props.authorship ?? false);
+  useAuthorship(view, props.state, props.showAuthorship ?? false);
   useColorSlots(view, props.state, props.colorSlots);
   useSelectionNotification(props.state, props.onSelectionChange);
   useSuggestionsNotification(props.state, props.onSuggestionsChange);

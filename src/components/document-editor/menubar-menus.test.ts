@@ -19,7 +19,10 @@ installEditorDom();
 function editItems(editable: boolean) {
   const state = EditorState.create({ schema: documentSchema });
   const view = new EditorView(appendElement(document.body, 'div'), { state });
-  const context = createEditorContext(view, state, { editable, labels: DEFAULT_EDITOR_LABELS });
+  const context = createEditorContext(view, state, {
+    isEditable: editable,
+    labels: DEFAULT_EDITOR_LABELS,
+  });
   const menus = createMenubarMenus(context, {
     view,
     groups: [],
@@ -39,7 +42,7 @@ const linedUp = (entries: readonly MenuEntry[]) =>
 function zoomEntries(value: number, levels: readonly number[], fit?: EditorZoom['fit']) {
   const onChange = vi.fn<(zoom: number) => void>();
   const context = createEditorContext(null, EditorState.create({ schema: documentSchema }), {
-    editable: true,
+    isEditable: true,
     labels: DEFAULT_EDITOR_LABELS,
   });
   const menus = createMenubarMenus(context, {
@@ -66,7 +69,7 @@ const icon = () => null;
 
 const entriesOf = (state: EditorState, editable: boolean) => {
   const context = createEditorContext(null, state, {
-    editable,
+    isEditable: editable,
     labels: DEFAULT_EDITOR_LABELS,
   });
   const menus = createMenubarMenus(context, {
@@ -93,7 +96,7 @@ describe('createMenubarMenus', () => {
 
   it('DOCE-EDITOR-4.10 leaves the layouts out of View, which the status bar switches', () => {
     const context = createEditorContext(null, EditorState.create({ schema: documentSchema }), {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const menus = createMenubarMenus(context, {
@@ -136,7 +139,7 @@ describe('createMenubarMenus', () => {
       });
     }
     const reading = createEditorContext(null, plain, {
-      editable: false,
+      isEditable: false,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const menus = createMenubarMenus(reading, {
@@ -182,7 +185,7 @@ describe('createMenubarMenus', () => {
   it("DOCE-EDITOR-4.10 lines up a host's menu and leaves a menu without icons as it is", () => {
     const state = EditorState.create({ schema: documentSchema });
     const context = createEditorContext(null, state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const menus = createMenubarMenus(
@@ -211,7 +214,7 @@ describe('createMenubarMenus', () => {
     const state = EditorState.create({ schema: documentSchema });
     const openDialog = vi.fn();
     const context = createEditorContext(null, state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
       openDialog,
     });

@@ -10,7 +10,7 @@ import type { ToolbarButtonItem } from './toolbar-items.js';
 
 // Whether the writer can turn completion on or off: while they can edit and the provider be asked.
 const usable = (context: EditorContext) =>
-  context.editable &&
+  context.isEditable &&
   !context.locked &&
   getCompletionStatus(context.state)?.availability.available === true;
 

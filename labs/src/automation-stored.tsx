@@ -34,14 +34,14 @@ import { ChoiceSelect } from './choice-select.js';
 
 /** What the stored-file tools work on and how they report. */
 export interface StoredToolsProps {
-  readonly stored: StoredDocument | null;
+  stored: StoredDocument | null;
   /** The content of the save before, for the writers of what changed since. */
-  readonly previous: DocumentFile | null;
-  readonly schema: Schema;
-  readonly template: TemplateFile;
-  readonly runner: ScriptRunnerAdapter;
+  previous: DocumentFile | null;
+  schema: Schema;
+  template: TemplateFile;
+  runner: ScriptRunnerAdapter;
   /** Who opened each thread, for a suggestion that records no writer. */
-  readonly threadWriters: Readonly<Record<string, string>>;
+  threadWriters: Readonly<Record<string, string>>;
   /** Saves a change of the stored document, as the host's server would. */
   save: (change: (file: DocumentFile) => DocumentFile | null, what: string) => Promise<void>;
   /** Shows what a tool read. */

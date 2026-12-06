@@ -15,7 +15,7 @@ const OMEGA = { id: 'greek', label: 'Greek', characters: [{ char: 'Ω', name: 'O
 
 const contextOf = (editable: boolean) =>
   createEditorContext(null, EditorState.create({ schema: documentSchema }), {
-    editable,
+    isEditable: editable,
     labels: DEFAULT_EDITOR_LABELS,
   });
 
@@ -47,7 +47,7 @@ describe('SymbolButton', () => {
     });
     const view = new EditorView(document.createElement('div'), { state });
     const context = createEditorContext(view, state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     render(
@@ -69,7 +69,7 @@ describe('SymbolButton', () => {
     });
     const view = new EditorView(document.createElement('div'), { state });
     const context = createEditorContext(view, state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     render(

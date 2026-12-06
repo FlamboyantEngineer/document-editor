@@ -11,12 +11,12 @@ import type { Rows } from './template-rows.js';
 import { settingAt, type TemplateSettingCard } from './template-settings.js';
 
 interface SettingCardProps {
-  readonly context: Rows;
-  readonly scope: readonly string[];
-  readonly card: TemplateSettingCard;
+  context: Rows;
+  scope: readonly string[];
+  card: TemplateSettingCard;
   /** The target's own settings at the card, and those it inherits, for `isSameRows`. */
-  readonly own: unknown;
-  readonly inherited: unknown;
+  own: unknown;
+  inherited: unknown;
 }
 
 /**
