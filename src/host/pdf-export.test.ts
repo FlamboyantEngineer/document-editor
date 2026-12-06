@@ -9,12 +9,11 @@ const PDF = new Uint8Array([37, 80, 68, 70]);
 const DONE: HostResult<void> = { ok: true, value: undefined };
 
 // An export request whose snapshot names the options it was asked with.
-function request(signal = new AbortController().signal): ExportRequest {
+function request(): ExportRequest {
   return {
     content: CONTENT,
     snapshot: (options) =>
       Promise.resolve({ ok: true, value: `<title>${options?.title ?? ''}</title>` }),
-    signal,
   };
 }
 
@@ -57,7 +56,7 @@ describe('the PDF export', () => {
       },
       save,
     });
-    expect((await unmounting.run(request(controller.signal))).ok).toBe(false);
+    expect((await unmounting.run(request(), { signal: controller.signal })).ok).toBe(false);
     expect(saved).toEqual([]);
   });
 });

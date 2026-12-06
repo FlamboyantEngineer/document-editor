@@ -31,6 +31,14 @@ export interface HostError {
 /** The outcome of a host request: a value, or the reason there is none (TS12). */
 export type HostResult<T> = { ok: true; value: T } | { ok: false; error: HostError };
 
+/**
+ * What every asynchronous adapter method takes last (DOCE-HOST-1.2): the signal the editor aborts
+ * once it no longer wants the answer, and room for a method's own options.
+ */
+export interface HostCallOptions {
+  readonly signal?: AbortSignal | undefined;
+}
+
 /** A person as the editor shows them: in comments, presence, provenance and mentions. */
 export interface EditorPerson {
   id: string;
@@ -43,14 +51,23 @@ export interface IdentityAdapter {
   /** The reader using this editor instance. */
   currentPerson(): EditorPerson;
   /** People whose names match `query`, for mentions and pickers. */
-  findPeople(query: string, signal?: AbortSignal): Promise<HostResult<readonly EditorPerson[]>>;
+  findPeople(
+    query: string,
+    options?: HostCallOptions,
+  ): Promise<HostResult<readonly EditorPerson[]>>;
   /** People by id, for names in history, comments and provenance. Unknown ids are left out. */
-  resolvePeople(ids: readonly string[]): Promise<HostResult<readonly EditorPerson[]>>;
+  resolvePeople(
+    ids: readonly string[],
+    options?: HostCallOptions,
+  ): Promise<HostResult<readonly EditorPerson[]>>;
 }
 
 export interface PermissionsAdapter {
   /** What the reader may do with the document. */
-  capabilities(documentId: string): Promise<EditorCapabilities>;
+  capabilities(
+    documentId: string,
+    options?: HostCallOptions,
+  ): Promise<HostResult<EditorCapabilities>>;
   /**
    * Calls `onCapabilities` with what the reader may do whenever that changes, such as when their
    * role changes, until the returned function is called.
@@ -83,7 +100,7 @@ export interface DocumentSave {
 }
 
 export interface DocumentStoreAdapter {
-  load: (documentId: string, signal?: AbortSignal) => Promise<HostResult<StoredDocument>>;
+  load: (documentId: string, options?: HostCallOptions) => Promise<HostResult<StoredDocument>>;
   /** Saves new content and returns the new saved state. */
   save: (documentId: string, save: DocumentSave) => Promise<HostResult<SavedState>>;
   /**
@@ -126,18 +143,18 @@ export interface DocumentVersionSnapshot {
 /** A document's saved versions, to show its history and compare one with another. */
 export interface VersionStoreAdapter {
   /** The document's versions, newest first. */
-  list: (documentId: string, signal?: AbortSignal) => Promise<HostResult<DocumentVersion[]>>;
+  list: (documentId: string, options?: HostCallOptions) => Promise<HostResult<DocumentVersion[]>>;
   /** A version's content, by its revision. */
   load: (
     documentId: string,
     revision: string,
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ) => Promise<HostResult<DocumentFile>>;
   /** Reads an immutable revision bundle; never substitutes the current discussion. */
   loadSnapshot?: (
     documentId: string,
     revision: string,
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ) => Promise<HostResult<DocumentVersionSnapshot>>;
   /**
    * Saves content and its pinned template, capturing discussion atomically when loadSnapshot is
@@ -182,10 +199,9 @@ export interface StoredTemplate extends SavedState {
 }
 
 /** Which revision of a stored template to load. */
-export interface TemplateLoadOptions {
+export interface TemplateLoadOptions extends HostCallOptions {
   /** The revision a document pins (`DocumentFile.template.revision`); without one, the latest. */
-  revision?: string | undefined;
-  signal?: AbortSignal | undefined;
+  readonly revision?: string | undefined;
 }
 
 export interface TemplateSourceAdapter {
@@ -226,7 +242,7 @@ export interface TemplateVersion extends SavedState {
  */
 export interface TemplateStoreAdapter extends TemplateSourceAdapter {
   /** The stored templates, at their latest revisions. */
-  list(signal?: AbortSignal): Promise<HostResult<TemplateSummary[]>>;
+  list(options?: HostCallOptions): Promise<HostResult<TemplateSummary[]>>;
   /** Saves new settings and returns the new saved state. */
   save(templateId: string, save: TemplateSave): Promise<HostResult<SavedState>>;
   /** Stores a new template under its own id; fails as `conflict` when the id is taken. */
@@ -234,7 +250,7 @@ export interface TemplateStoreAdapter extends TemplateSourceAdapter {
   /** Removes a template and its revisions; fails as `denied` when another template inherits it. */
   remove(templateId: string): Promise<HostResult<null>>;
   /** A template's saved revisions, newest first; without it the workspace shows no history. */
-  versions?(templateId: string, signal?: AbortSignal): Promise<HostResult<TemplateVersion[]>>;
+  versions?(templateId: string, options?: HostCallOptions): Promise<HostResult<TemplateVersion[]>>;
 }
 
 /** Font faces the host serves itself, which a template's text styles name by family. */
@@ -245,7 +261,7 @@ export interface FontsAdapter {
    */
   load(
     families: readonly string[],
-    options: { timeout: number; signal?: AbortSignal | undefined },
+    options: HostCallOptions & { readonly timeout: number },
   ): Promise<HostResult<readonly string[]>>;
   /**
    * Under Pretext layout: the faces of these families, as files, for the widths and the drawn
@@ -253,10 +269,10 @@ export interface FontsAdapter {
    */
   files?: (
     families: readonly string[],
-    options: { signal?: AbortSignal | undefined },
+    options?: HostCallOptions,
   ) => Promise<HostResult<FontFiles>>;
   /** Under Pretext layout: the shaper the widths come from, asked once per editor. */
-  shaper?: (options: { signal?: AbortSignal | undefined }) => Promise<HostResult<FontShaper>>;
+  shaper?: (options?: HostCallOptions) => Promise<HostResult<FontShaper>>;
   /**
    * Under Pretext layout: told the characters no served face draws, each once, with the scripts
    * they are written in, so the host can serve a face for them (`files` is asked again for a
@@ -286,7 +302,7 @@ export interface ResolvedCode {
 /** Where linked code comes from. */
 export interface CodeSourceAdapter {
   /** The code a URL names, such as `https://example.com/repo/main.ts#L10-L20`. */
-  resolve(url: string, signal?: AbortSignal): Promise<HostResult<ResolvedCode>>;
+  resolve(url: string, options?: HostCallOptions): Promise<HostResult<ResolvedCode>>;
 }
 
 /** A name a script can use: an object, a function, a property, or a snippet it inserts. */
@@ -340,17 +356,22 @@ export interface ScriptCheckContext {
   readonly document: DocumentFile;
 }
 
+/** How a script is checked: where it is, when the editor knows. */
+export interface ScriptCheckOptions extends HostCallOptions {
+  readonly context?: ScriptCheckContext | undefined;
+}
+
 /** Runs a document's scripts, producing the content each script block shows. */
 export interface ScriptRunnerAdapter {
   /** What a script produces, run against the document as it is; the signal stops it. */
-  run(request: ScriptRunRequest, signal?: AbortSignal): Promise<HostResult<ScriptRunOutput>>;
+  run(request: ScriptRunRequest, options?: HostCallOptions): Promise<HostResult<ScriptRunOutput>>;
   /**
    * The key of what a script would read now. An output whose provenance records another key is
    * stale; without it, no output is.
    */
   inputsKey?: (
     request: Omit<ScriptRunRequest, 'purpose'>,
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ) => Promise<HostResult<string>>;
   /** The names a script can use, which the script editor completes and documents. */
   readonly vocabulary?: readonly ScriptVocabularyEntry[] | undefined;
@@ -362,8 +383,7 @@ export interface ScriptRunnerAdapter {
   /** Checks a script without running it, where it is; an error keeps it from being applied. */
   check?: (
     source: string,
-    signal?: AbortSignal,
-    context?: ScriptCheckContext,
+    options?: ScriptCheckOptions,
   ) => Promise<HostResult<readonly ScriptDiagnostic[]>>;
 }
 
@@ -384,7 +404,7 @@ export interface ExternalReference {
 /** Where references to other documents come from. */
 export interface ReferenceSourceAdapter {
   /** The citations whose document or target matches the query. */
-  search(query: string, signal?: AbortSignal): Promise<HostResult<ExternalReference[]>>;
+  search(query: string, options?: HostCallOptions): Promise<HostResult<ExternalReference[]>>;
   /**
    * Each citation, by the document and target it names, as the host has it now, in the order
    * given; null for one whose document or target cannot be found, `broken` for one whose document
@@ -393,7 +413,7 @@ export interface ReferenceSourceAdapter {
    */
   resolve?(
     citations: readonly { documentId: string; targetId: string | null }[],
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ): Promise<HostResult<(ReferenceBaseline | null | 'broken' | 'no-access')[]>>;
   /**
    * The targets a reference may cite in a document, by the document's id: its headings, figures,
@@ -401,7 +421,7 @@ export interface ReferenceSourceAdapter {
    */
   targets?(
     documentId: string,
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ): Promise<HostResult<ReferenceTargetBaseline[]>>;
   /**
    * The address a printed citation links to, such as the cited document in the host; null leaves
@@ -441,20 +461,20 @@ export interface EmbedSourceAdapter {
    */
   resolve(
     embeds: readonly EmbedSource[],
-    signal?: AbortSignal,
+    options?: HostCallOptions,
   ): Promise<HostResult<(EmbedSnapshot | null | 'no-access')[]>>;
   /** An embed's content as it is now. */
-  load(embed: EmbedSource, signal?: AbortSignal): Promise<HostResult<EmbedContent>>;
+  load(embed: EmbedSource, options?: HostCallOptions): Promise<HostResult<EmbedContent>>;
 }
 
 /** The glossary abbreviations cite. */
 export interface GlossaryAdapter {
   /** The entries whose abbreviation or expansion matches the query. */
-  search(query: string, signal?: AbortSignal): Promise<HostResult<GlossaryEntry[]>>;
+  search(query: string, options?: HostCallOptions): Promise<HostResult<GlossaryEntry[]>>;
   /** Adds an entry, returning it with the id the host gave it. */
   create(entry: { abbreviation: string; expansion: string }): Promise<HostResult<GlossaryEntry>>;
   /** The entries with these ids as they are now, to refresh a document's abbreviations. */
-  resolve(ids: readonly string[]): Promise<HostResult<GlossaryEntry[]>>;
+  resolve(ids: readonly string[], options?: HostCallOptions): Promise<HostResult<GlossaryEntry[]>>;
 }
 
 /**

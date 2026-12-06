@@ -69,7 +69,10 @@ export function useScriptCheck(
     };
     const timer = setTimeout(() => {
       void hostResult(() =>
-        check.call(runner, script, controller.signal, contextRef.current?.()),
+        check.call(runner, script, {
+          signal: controller.signal,
+          context: contextRef.current?.(),
+        }),
       ).then((result) => answer(result.ok ? [...result.value] : null));
     }, CHECK_DELAY);
     return () => {

@@ -2,7 +2,7 @@
 // shared rooms for room mode, and the page's lifecycle.
 
 import type { DocumentFile } from '../model/format/document-format.js';
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 
 /**
  * Unsaved work the editor keeps for a document so a reload or a crash does not lose it: in store
@@ -123,8 +123,7 @@ export interface RoomReload<Doc = unknown> {
 }
 
 /** What a room connection starts from: a draft's state and unconfirmed changes. */
-export interface RoomConnectOptions {
-  signal?: AbortSignal | undefined;
+export interface RoomConnectOptions extends HostCallOptions {
   /**
    * A room-mode draft (DraftsAdapter) to start from: the host applies its state to the new
    * document and hands its unconfirmed changes to the connection to send again.

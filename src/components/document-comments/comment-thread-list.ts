@@ -90,18 +90,20 @@ export function useThreadList(
     let watching = true;
     const controller = new AbortController();
     const since = writes.count();
-    void hostResult(() => store.list(writes.documentId, controller.signal)).then((result) => {
-      if (controller.signal.aborted) return;
-      if (!result.ok) {
-        update((current) => ({ ...current, error: result.error.message ?? failed }));
-        return;
-      }
-      update((current) => ({
-        threads: mergeListed(current.threads, result.value, writes.since(since)),
-        listed: true,
-        error: null,
-      }));
-    });
+    void hostResult(() => store.list(writes.documentId, { signal: controller.signal })).then(
+      (result) => {
+        if (controller.signal.aborted) return;
+        if (!result.ok) {
+          update((current) => ({ ...current, error: result.error.message ?? failed }));
+          return;
+        }
+        update((current) => ({
+          threads: mergeListed(current.threads, result.value, writes.since(since)),
+          listed: true,
+          error: null,
+        }));
+      },
+    );
     // A store that tells of changes keeps the threads current, whoever changes them; it tells of
     // the state after every change it has taken, so only changes it has not answered are kept.
     const stop = store.subscribe?.(writes.documentId, (listed) => {

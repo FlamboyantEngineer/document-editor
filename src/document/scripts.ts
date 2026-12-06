@@ -50,7 +50,7 @@ async function produce(
   const source = String(block.node.attrs.script ?? '');
   try {
     const request = { purpose: 'stored' as const, blockId: block.id, source, document };
-    const result = await hostResult(() => runner.run(request, signal));
+    const result = await hostResult(() => runner.run(request, { signal }));
     if (!result.ok) return { ok: false, message: result.error.message ?? '' };
     const { content, provenance, signatures } = result.value;
     const read = readScriptOutput(content, block.node);

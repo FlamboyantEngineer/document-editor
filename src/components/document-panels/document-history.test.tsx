@@ -98,7 +98,7 @@ describe('DocumentHistory', () => {
 
   it('DOCE-VERSIONS-5.4 names an automatic version by its time in the provider zone', async () => {
     const { host, versions } = await openHistory();
-    const listed = await host.versions?.list('doc', new AbortController().signal);
+    const listed = await host.versions?.list('doc');
     const first = listed?.ok ? listed.value.find((each) => each.revision === 'rev-1') : undefined;
     if (!first) throw new Error('rev-1 is not listed');
     const time = new Intl.DateTimeFormat('fr-FR', {

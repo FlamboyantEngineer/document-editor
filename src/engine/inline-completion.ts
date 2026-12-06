@@ -234,7 +234,7 @@ function asker(view: EditorView, options: InlineCompletionOptions) {
     controller = current;
     const { signal } = current;
     const { provider } = options;
-    void hostResult(() => provider.complete({ ...request, signal })).then((result) => {
+    void hostResult(() => provider.complete(request, { signal })).then((result) => {
       if (signal.aborted || view.isDestroyed) return;
       controller = null;
       if (result.ok) answered(request, result.value.text, result.value.session);

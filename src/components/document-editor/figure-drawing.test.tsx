@@ -50,9 +50,9 @@ function hostEditor() {
   let options: DiagramEditOptions | undefined;
   let finish: (diagram: StoredDiagram | null) => void = notStarted;
   let signal: AbortSignal | undefined;
-  const edit = vi.fn<DiagramAdapter['edit']>((_diagram, abort, given) => {
+  const edit = vi.fn<DiagramAdapter['edit']>((_diagram, given) => {
     options = given;
-    signal = abort;
+    signal = given?.signal;
     return new Promise((resolve) => {
       finish = (diagram) => resolve({ ok: true, value: diagram });
     });
@@ -220,10 +220,11 @@ describe('Figure upload', () => {
     expect(upload).not.toHaveBeenCalled();
     await user.upload(input, pngFile('small.png'));
     await waitFor(() =>
-      expect(upload).toHaveBeenCalledWith(expect.any(File), expect.any(AbortSignal), {
+      expect(upload).toHaveBeenCalledWith(expect.any(File), {
+        signal: expect.any(AbortSignal),
         current: { assetId: 'old', snapshotId: 'old-3' },
       }),
     );
-    expect(upload.mock.calls[0]?.[1]?.aborted).toBe(false);
+    expect(upload.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
   });
 });

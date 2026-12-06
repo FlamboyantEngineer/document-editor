@@ -252,7 +252,7 @@ describe('asking the provider', () => {
     vi.useRealTimers();
   });
 
-  it('DOCE-AUTOMATION-3.3 DOCE-HOST-1.23 asks once the writer pauses and offers the answer after the caret', async () => {
+  it('DOCE-AUTOMATION-3.3 DOCE-HOST-1.23 DOCE-HOST-1.30 asks once the writer pauses and offers the answer after the caret', async () => {
     vi.useFakeTimers();
     const { view, complete, answer } = asking();
     type(view, ' one');
@@ -265,6 +265,9 @@ describe('asking the provider', () => {
       after: '',
       blockType: 'paragraph',
     });
+    // The signal comes beside the request, in the options given last.
+    expect(complete.mock.calls[0]?.[0]).not.toHaveProperty('signal');
+    expect(complete.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
     expect(completionStatus(view.state)?.phase).toBe('asking');
     await answer(' second.', 's1');
     expect(inlineCompletion(view.state)).toEqual({

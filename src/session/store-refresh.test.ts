@@ -581,7 +581,8 @@ it('DOCE-SESSION-1.5 keeps the newest template notice when older notifications a
 it('DOCE-SESSION-1.3 ignores a permission event already queued when the session closes', async () => {
   const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
   const granted = await host.permissions.capabilities('doc');
-  let deliver = (_next: typeof granted) => {};
+  if (!granted.ok) throw new Error('No capabilities.');
+  let deliver = (_next: typeof granted.value) => {};
   const session = open({
     ...host,
     permissions: {
@@ -595,6 +596,6 @@ it('DOCE-SESSION-1.3 ignores a permission event already queued when the session 
   await session.ready;
   const previous = session.document.get();
   session.close();
-  deliver({ ...granted, edit: false });
+  deliver({ ...granted.value, edit: false });
   expect(session.document.get()).toBe(previous);
 });

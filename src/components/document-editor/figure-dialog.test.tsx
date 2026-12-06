@@ -130,7 +130,7 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
         source = { fileAssetId: '', src: url };
       }
       await act(async () => older.resolve(uploadResult('older')));
-      expect(upload.mock.calls[0]?.[1]?.aborted).toBe(true);
+      expect(upload.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
       const preview = screen.getByRole('figure', { name: 'Preview' });
       expect(within(preview).getByRole('presentation')).toHaveAttribute(
         'src',

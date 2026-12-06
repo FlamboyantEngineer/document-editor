@@ -13,10 +13,10 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-1.2 - Results instead of exceptions
 
-Every asynchronous adapter method shall resolve to a `HostResult`: `{ ok: true, value }` or `{ ok: false, error }`, where `error.kind` is `not-found`, `denied`, `conflict` or `unavailable` and `error.message` is optional text for the reader. That includes the people the identity adapter finds and resolves, the targets of `mentions.find`, the proofer's `check`, `addWord` and `ignoreRule`, and the print snapshot the editor gives an export (`ExportRequest.snapshot`), which answers `unavailable` when the editor cannot make it.
+Every asynchronous adapter method shall resolve to a `HostResult`: `{ ok: true, value }` or `{ ok: false, error }`, where `error.kind` is `not-found`, `denied`, `conflict` or `unavailable` and `error.message` is optional text for the reader. That includes the people the identity adapter finds and resolves, the reader's capabilities (`permissions.capabilities`; a failure reads as read-only), the targets of `mentions.find`, the proofer's `check`, `addWord` and `ignoreRule`, and the print snapshot the editor gives an export (`ExportRequest.snapshot`), which answers `unavailable` when the editor cannot make it.
 
-Implementation: `src/host/adapters.ts`, `src/host/memory-host.ts`
-Verification: `src/host/memory-host.test.ts`
+Implementation: `src/host/adapters.ts`, `src/host/memory-host.ts`, `src/session/open-document.ts`
+Verification: `src/host/memory-host.test.ts`, `src/session/document-session.test.ts`
 
 ### DOCE-HOST-1.3 - Revisions guard saves
 
@@ -55,7 +55,7 @@ Verification: `src/engine/proofing.test.ts`
 
 ### DOCE-HOST-1.8 - Assets and linked code
 
-The host's `assets` adapter shall store an uploaded file, such as a figure's image, and give its id, the snapshot a document names with it and the URL it renders from (`resolveUrl(assetId, snapshotId, { asOf })`, as of the time the document shows its assets as of, null for now). An upload that replaces a figure's image names the figure's asset (`upload(file, signal, { current })`), so the host may store the file as a new snapshot of it. The optional `maxUploadBytes` is the largest file the host takes: the editor refuses a larger one before any request and says so. Its optional `search(query, { signal, cursor })` shall find the images among the host's assets, the empty query browsing them, a page at a time (`{ items, cursor }`), each with its name, URL and natural size in pixels (`width` and `height`, which a figure or a template image placing it takes), and, when known, a thumbnail URL and alternative text; without it the editor offers no asset browser. An upload needs no size from the host: the editor reads a file's natural size from its bytes before it uploads it (DOCE-SCHEMA-3.14). The host's `codeSource` adapter shall resolve the code a URL names, the lines its fragment names (`#L10-L20`), with its language and first line when it knows them.
+The host's `assets` adapter shall store an uploaded file, such as a figure's image, and give its id, the snapshot a document names with it and the URL it renders from (`resolveUrl(assetId, snapshotId, { asOf })`, as of the time the document shows its assets as of, null for now). An upload that replaces a figure's image names the figure's asset (`upload(file, { signal, current })`), so the host may store the file as a new snapshot of it. The optional `maxUploadBytes` is the largest file the host takes: the editor refuses a larger one before any request and says so. Its optional `search(query, { signal, cursor })` shall find the images among the host's assets, the empty query browsing them, a page at a time (`{ items, cursor }`), each with its name, URL and natural size in pixels (`width` and `height`, which a figure or a template image placing it takes), and, when known, a thumbnail URL and alternative text; without it the editor offers no asset browser. An upload needs no size from the host: the editor reads a file's natural size from its bytes before it uploads it (DOCE-SCHEMA-3.14). The host's `codeSource` adapter shall resolve the code a URL names, the lines its fragment names (`#L10-L20`), with its language and first line when it knows them.
 
 Implementation: `src/host/adapters.ts`
 Verification: `src/host/memory-host.test.ts`, `src/components/document-editor/figure-drawing.test.tsx`, `src/components/document-editor/figure-paste.test.ts`
@@ -136,7 +136,7 @@ Verification: `scripts/check-bundle-size.mjs` (`npm run check:bundle-size`, its 
 
 ### DOCE-HOST-1.15 - Diagrams
 
-The host's optional `diagrams` adapter shall open its own diagram editor on a figure's diagram (`edit(diagram, signal)`, a `DiagramRef`: the asset and snapshot the figure names), or on a new one when given null, and resolve with the diagram it stored (`StoredDiagram`): the asset holding its drawing, the snapshot the figure names and its size in pixels, which it always gives, or null when the writer cancels. Each save the host's editor makes while it stays open shall go to `options.onSave` with the diagram stored, and the editor applies it at once: a new diagram's first save inserts its figure, and a save of the same asset pins the figures showing it to the new snapshot (`pinFigureSnapshot`). The editor aborts the signal when its dialog closes or the drawing is dismissed. Without it the editor offers no diagrams (DOCE-OBJECTS-1.4).
+The host's optional `diagrams` adapter shall open its own diagram editor on a figure's diagram (`edit(diagram, { signal, onSave })`, a `DiagramRef`: the asset and snapshot the figure names), or on a new one when given null, and resolve with the diagram it stored (`StoredDiagram`): the asset holding its drawing, the snapshot the figure names and its size in pixels, which it always gives, or null when the writer cancels. Each save the host's editor makes while it stays open shall go to `onSave` with the diagram stored, and the editor applies it at once: a new diagram's first save inserts its figure, and a save of the same asset pins the figures showing it to the new snapshot (`pinFigureSnapshot`). The editor aborts the signal when its dialog closes or the drawing is dismissed. Without it the editor offers no diagrams (DOCE-OBJECTS-1.4).
 
 Implementation: `src/host/adapters.ts`
 Verification: `src/components/document-editor/figure-dialog.test.tsx`, `src/components/document-editor/figure-drawing.test.tsx`, `src/engine/figure-commands.test.ts`
@@ -178,14 +178,14 @@ Verification: `src/host/memory-host.test.ts`, `e2e/session-room.spec.ts`, `e2e/o
 
 ### DOCE-HOST-1.21 - Mentions
 
-The editor's comments may take a `mentions` adapter (`MentionsAdapter`), which shall find the people, groups, assistants and kinds of the host's own a comment can mention (`find(query, signal)`, each a `MentionTarget` with its kind, id, name and, optionally, picture, second line and group size), may write a target into a comment's text in the host's token format (`serialize`) and read it back (`parse`), may turn text pasted into a comment into text and mentions (`resolvePaste`), such as a reserved name into its token, while typed text never becomes a mention, and may say whether a group includes a person (`includes`), so a thread mentioning the group counts as theirs (DOCE-COMMENTS-4.10). Without it comments mention the people the identity adapter finds, as `@[Name](id)`. The editor's `mentions` takes the same `find` for the people the document's text mentions (DOCE-EDITOR-4.23).
+The editor's comments may take a `mentions` adapter (`MentionsAdapter`), which shall find the people, groups, assistants and kinds of the host's own a comment can mention (`find(query, { signal })`, each a `MentionTarget` with its kind, id, name and, optionally, picture, second line and group size), may write a target into a comment's text in the host's token format (`serialize`) and read it back (`parse`), may turn text pasted into a comment into text and mentions (`resolvePaste`), such as a reserved name into its token, while typed text never becomes a mention, and may say whether a group includes a person (`includes`), so a thread mentioning the group counts as theirs (DOCE-COMMENTS-4.10). Without it comments mention the people the identity adapter finds, as `@[Name](id)`. The editor's `mentions` takes the same `find` for the people the document's text mentions (DOCE-EDITOR-4.23).
 
 Implementation: `src/host/mention-adapters.ts`
 Verification: `src/components/document-comments/comment-mentions.test.tsx`
 
 ### DOCE-HOST-1.22 - Exports
 
-The host's optional `exports` adapter shall list the exports File > Export offers (`entries`: each a `DocumentExport` with its `id`, `label` and `run`), each run given the document as stored (`content`), its print snapshot once the pages are ready (`snapshot`) and a signal aborted when the editor unmounts or a React `Activity` hides it. Each run answers with a `HostResult` (DOCE-EDITOR-6.28). Its optional `print`, a `DocumentExport` run the same way, prints the document for File > Print and the `print` key (DOCE-EDITOR-6.38).
+The host's optional `exports` adapter shall list the exports File > Export offers (`entries`: each a `DocumentExport` with its `id`, `label` and `run`), each run given the document as stored (`content`), its print snapshot once the pages are ready (`snapshot`), and, in its options, a signal aborted when the editor unmounts or a React `Activity` hides it (`run(request, { signal })`). Each run answers with a `HostResult` (DOCE-EDITOR-6.28). Its optional `print`, a `DocumentExport` run the same way, prints the document for File > Print and the `print` key (DOCE-EDITOR-6.38).
 
 Implementation: `src/host/adapters.ts`, `src/host/export-adapters.ts`
 Verification: `src/components/document-editor/use-document-exports.test.tsx`
@@ -238,6 +238,13 @@ An adapter may throw or reject instead of answering. The editor shall ask every 
 
 Implementation: `src/host/host-result.ts`, `eslint-rules/host-calls.js`, `eslint.config.js`
 Verification: `test/host-calls-rule.test.ts`, `src/components/document-comments/comment-mentions.test.tsx`, `src/engine/proofing-options.test.ts`
+
+### DOCE-HOST-1.30 - One way to stop an adapter call
+
+Every asynchronous adapter method shall take its abort signal, when it takes one, in an options object given last (`HostCallOptions`: `method(subject, { signal })`), never as a positional argument or inside the request, and a method's own options shall extend it: `templates.load(id, { revision, signal })`, `assets.upload(file, { signal, current })`, `assets.search(query, { signal, cursor })`, `diagrams.edit(diagram, { signal, onSave })`, `fonts.load(families, { signal, timeout })`, `scripts.check(source, { signal, context })`. A completion, a selection action and an export get the signal beside their request (`complete(context, { signal })`, `run(request, { signal })`). The options object stays optional, so a host may ignore it.
+
+Implementation: `src/host/adapters.ts`, `src/host/asset-adapters.ts`, `src/host/completion-adapters.ts`, `src/host/selection-action-adapters.ts`, `src/host/export-adapters.ts`
+Verification: `src/components/document-editor/figure-drawing.test.tsx`, `src/components/document-editor/script-dialog.test.tsx`, `src/components/document-editor/use-document-exports.test.tsx`, `src/engine/inline-completion.test.ts`, `src/engine/selection-actions.test.ts`
 
 ## DOCE-HOST-2 - Capabilities
 

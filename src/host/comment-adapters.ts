@@ -1,7 +1,7 @@
 // The comment store the host keeps a document's threads in, and the records it keeps.
 
 import type { Fields } from '../utils/value-guards.js';
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 
 /** One comment of a thread: the opening comment or a reply. */
 export interface CommentEntry {
@@ -157,7 +157,7 @@ export interface CommentActivity {
  * and returns the thread as it is after the change.
  */
 export interface CommentStoreAdapter {
-  list(documentId: string, signal?: AbortSignal): Promise<HostResult<CommentThread[]>>;
+  list(documentId: string, options?: HostCallOptions): Promise<HostResult<CommentThread[]>>;
   create(documentId: string, thread: NewCommentThread): Promise<HostResult<CommentThread>>;
   /**
    * Adds a reply. Its `id`, when given, is chosen by the editor once for a reply and kept for each

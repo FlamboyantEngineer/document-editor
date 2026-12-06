@@ -97,7 +97,9 @@ export function useFigureUpload(
         failed(labels.imageUnreadable(file.name));
         return;
       }
-      const result = await hostResult(() => assets.upload(file, controller.signal, options));
+      const result = await hostResult(() =>
+        assets.upload(file, { signal: controller.signal, ...options }),
+      );
       if (controller.signal.aborted) return;
       if (!result.ok) {
         failed(result.error.message);
@@ -237,7 +239,7 @@ export async function editHostedDiagram(
   const save = (stored: StoredDiagram) => {
     if (!signal.aborted) onSave(stored);
   };
-  const result = await hostResult(() => diagrams.edit(current, signal, { onSave: save }));
+  const result = await hostResult(() => diagrams.edit(current, { signal, onSave: save }));
   if (signal.aborted) return;
   if (result.ok) onFinish(result.value);
   else failed(result.error.message);

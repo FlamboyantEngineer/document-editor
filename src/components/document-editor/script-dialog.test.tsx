@@ -170,8 +170,8 @@ describe('ScriptDialog', () => {
     const user = userEvent.setup();
     const signals: AbortSignal[] = [];
     const host = {
-      run: vi.fn<ScriptRunnerAdapter['run']>((_request, signal) => {
-        if (signal) signals.push(signal);
+      run: vi.fn<ScriptRunnerAdapter['run']>((_request, options) => {
+        if (options?.signal) signals.push(options.signal);
         return new Promise(() => {
           // Never settles.
         });
@@ -215,9 +215,10 @@ describe('ScriptDialog', () => {
     openDialog(host);
     await writeScript(user, 'fresh()');
     await waitFor(() => expect(host.check).toHaveBeenCalled());
-    const [source, signal, context] = host.check.mock.calls.at(-1) ?? [];
+    const [source, options] = host.check.mock.calls.at(-1) ?? [];
+    const context = options?.context;
     expect(source).toBe('fresh()');
-    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(options?.signal).toBeInstanceOf(AbortSignal);
     expect(context?.blockId).toBe('a0000001');
     expect(context?.document.sections[0]?.content?.[1]).toMatchObject({
       type: 'script',

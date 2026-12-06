@@ -95,8 +95,8 @@ describe('DOCE-HOST-1.14.1 Pretext layout waits for the host font files', () => 
     const loading = loadHostFonts(
       adapter({
         shaper: () => Promise.resolve(ok<FontShaper>(harfBuzzWasm())),
-        files: (_families, { signal }) => {
-          aborted = signal;
+        files: (_families, options) => {
+          aborted = options?.signal;
           return new Promise(() => {
             // Never settles.
           });

@@ -2,7 +2,7 @@
 // text that may follow the caret, and names the agent a completion the writer takes is
 // attributed to.
 
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 
 /** What a completion provider is asked: the text around the caret and the block it is in. */
 export interface CompletionContext {
@@ -32,7 +32,8 @@ export interface CompletionAdapter {
   /** The agent a taken completion is attributed to (its contributor id). */
   readonly agent: string;
   complete(
-    request: CompletionContext & { signal?: AbortSignal | undefined },
+    request: CompletionContext,
+    options?: HostCallOptions,
   ): Promise<HostResult<CompletionAnswer>>;
   /** Whether completion can be asked now; always available when not given. */
   availability?(): CompletionAvailability;

@@ -2,7 +2,7 @@
 // the host's, such as a PDF made from the print snapshot or a file in another format.
 
 import type { DocumentFile } from '../model/format/document-format.js';
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 
 /** What a print snapshot an export asks for holds beside the pages. */
 export interface ExportSnapshotOptions {
@@ -25,8 +25,6 @@ export interface ExportRequest {
    * `unavailable` when the editor could not make it.
    */
   snapshot: (options?: ExportSnapshotOptions) => Promise<HostResult<string>>;
-  /** Aborted when the editor unmounts or a React Activity hides it. */
-  readonly signal: AbortSignal;
 }
 
 /** One entry of File > Export. */
@@ -34,8 +32,11 @@ export interface DocumentExport {
   readonly id: string;
   /** How the menu names it, such as `PDF`. */
   readonly label: string;
-  /** Makes the export; the editor tells the reader it started, and how it ended. */
-  run(request: ExportRequest): Promise<HostResult<void>>;
+  /**
+   * Makes the export; the editor tells the reader it started, and how it ended, and aborts the
+   * signal when it unmounts or a React Activity hides it.
+   */
+  run(request: ExportRequest, options?: HostCallOptions): Promise<HostResult<void>>;
 }
 
 /** The exports File > Export offers, and the host's print. */

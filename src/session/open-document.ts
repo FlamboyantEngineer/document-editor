@@ -72,10 +72,7 @@ export async function loadCapabilities(
   host: EditorHost,
   documentId: string,
 ): Promise<EditorCapabilities> {
-  const result = await hostResult(async () => ({
-    ok: true as const,
-    value: await host.permissions.capabilities(documentId),
-  }));
+  const result = await hostResult(() => host.permissions.capabilities(documentId));
   return result.ok ? result.value : READ_ONLY_CAPABILITIES;
 }
 
@@ -106,7 +103,7 @@ export async function openStoredDocument(
   signal?: AbortSignal,
 ): Promise<HostResult<OpenedDocument>> {
   const [stored, capabilities] = await Promise.all([
-    hostResult(() => host.documents.load(documentId, signal)),
+    hostResult(() => host.documents.load(documentId, { signal })),
     loadCapabilities(host, documentId),
   ]);
   if (!stored.ok) return stored;

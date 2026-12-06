@@ -75,7 +75,6 @@ function exportRequest(
         );
         return { ok: true, value: html };
       }),
-    signal,
   };
 }
 
@@ -90,11 +89,15 @@ interface RunNotices {
 async function runExport(
   entry: DocumentExport,
   request: ExportRequest,
-  { feedback, notices }: { feedback: FeedbackAdapter | undefined; notices: RunNotices },
+  {
+    feedback,
+    notices,
+    signal,
+  }: { feedback: FeedbackAdapter | undefined; notices: RunNotices; signal: AbortSignal },
 ) {
   if (notices.started) feedback?.notify({ tone: 'info', text: notices.started });
-  const result = await hostResult(() => entry.run(request));
-  if (request.signal.aborted) return;
+  const result = await hostResult(() => entry.run(request, { signal }));
+  if (signal.aborted) return;
   if (!result.ok) feedback?.notify({ tone: 'error', text: notices.failed(result.error) });
   else if (notices.done) feedback?.notify({ tone: 'success', text: notices.done });
 }
@@ -150,7 +153,8 @@ export function useDocumentExports(
       started.current.set(key, controller);
       setRunning((current) => new Set([...current, key]));
       const finish = () => done(key, controller);
-      void runExport(entry, request, { feedback, notices }).then(finish, finish);
+      const run = { feedback, notices, signal: controller.signal };
+      void runExport(entry, request, run).then(finish, finish);
     };
     const print = exports?.print;
     return {

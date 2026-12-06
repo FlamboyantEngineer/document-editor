@@ -160,7 +160,7 @@ export function createStoreRefresh(context: StoreRefreshContext) {
     return queue;
   };
   const load = async () => {
-    const stored = await hostResult(() => host.documents.load(documentId, signal));
+    const stored = await hostResult(() => host.documents.load(documentId, { signal }));
     return stored.ok && !signal.aborted ? stored.value : null;
   };
   let latest = -Infinity;

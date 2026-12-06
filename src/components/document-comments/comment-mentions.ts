@@ -24,17 +24,19 @@ export function useCommentMentions(
     if (!mentions) {
       return createCommentMentions({
         search: async (query, signal) =>
-          valuesOf(await hostResult(() => identity.findPeople(query, signal))).map((person) => ({
-            id: person.id,
-            name: person.name,
-            avatar: person.avatarUrl,
-          })),
+          valuesOf(await hostResult(() => identity.findPeople(query, { signal }))).map(
+            (person) => ({
+              id: person.id,
+              name: person.name,
+              avatar: person.avatarUrl,
+            }),
+          ),
       });
     }
     const { serialize, parse, resolvePaste } = mentions;
     return createCommentMentions({
       search: async (query, signal) =>
-        valuesOf(await hostResult(() => mentions.find(query, signal))).map((target) => ({
+        valuesOf(await hostResult(() => mentions.find(query, { signal }))).map((target) => ({
           kind: target.kind,
           id: target.id,
           name: target.name,

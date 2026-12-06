@@ -82,8 +82,8 @@ export function createLabCommentStore(
   };
   return {
     ...inner,
-    list: async (documentId, signal) => {
-      const result = await inner.list(documentId, signal);
+    list: async (documentId, options) => {
+      const result = await inner.list(documentId, options);
       if (!result.ok) return result;
       latest.set(documentId, result.value);
       return { ok: true, value: merged(documentId) };

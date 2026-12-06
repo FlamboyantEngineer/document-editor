@@ -48,7 +48,7 @@ function useVersions(store: TemplateStoreAdapter, templateId: string, revision: 
       }
     };
     const { signal } = controller;
-    void listing(async () => (await store.versions?.(templateId, signal)) ?? UNAVAILABLE);
+    void listing(async () => (await store.versions?.(templateId, { signal })) ?? UNAVAILABLE);
     return () => controller.abort();
   }, [store, templateId, revision]);
   return listed?.store === store && listed.templateId === templateId && listed.revision === revision

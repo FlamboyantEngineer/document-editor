@@ -177,11 +177,11 @@ async function produce(
       document: stored(view.state.doc),
     };
     const { inputsKey } = runner;
-    const key = inputsKey && (await hostResult(() => inputsKey.call(runner, request, signal)));
+    const key = inputsKey && (await hostResult(() => inputsKey.call(runner, request, { signal })));
     signal?.throwIfAborted();
     if (!canRun()) return null;
     const inputs = key?.ok ? key.value : undefined;
-    const result = await hostResult(() => runner.run({ ...request, purpose }, signal));
+    const result = await hostResult(() => runner.run({ ...request, purpose }, { signal }));
     if (!result.ok) return failure(result.error.message ?? '');
     const { content, provenance, signatures } = result.value;
     const read = readScriptOutput(content, block.node);

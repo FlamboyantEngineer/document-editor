@@ -15,6 +15,7 @@ export type {
   FeedbackTone,
   FontsAdapter,
   GlossaryAdapter,
+  HostCallOptions,
   HostError,
   HostResult,
   IdentityAdapter,

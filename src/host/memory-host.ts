@@ -14,6 +14,7 @@ import type {
   GlossaryAdapter,
   IdentityAdapter,
   ScriptCheckContext,
+  ScriptCheckOptions,
   ScriptDiagnostic,
   ScriptRunnerAdapter,
   ScriptRunRequest,
@@ -204,8 +205,8 @@ function createMemoryScripts(
     run,
   };
   if (checkScript) {
-    scripts.check = (source: string, _signal?: AbortSignal, context?: ScriptCheckContext) =>
-      Promise.resolve({ ok: true, value: checkScript(source, context) });
+    scripts.check = (source: string, options?: ScriptCheckOptions) =>
+      Promise.resolve({ ok: true, value: checkScript(source, options?.context) });
   }
   if (scriptInputsKey) {
     scripts.inputsKey = (request: Omit<ScriptRunRequest, 'purpose'>) =>

@@ -36,7 +36,7 @@ export const LAB_IMAGES: readonly FoundAsset[] = [
 export function labAssets(base: AssetAdapter): AssetAdapter {
   const library = new Map(LAB_IMAGES.map((asset) => [asset.id, asset]));
   return {
-    upload: (file, signal) => base.upload(file, signal),
+    upload: (file, options) => base.upload(file, options),
     resolveUrl: (assetId, snapshotId, at) =>
       library.get(assetId)?.url ?? base.resolveUrl(assetId, snapshotId, at),
     search: (query) => {

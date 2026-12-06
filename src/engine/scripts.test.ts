@@ -6,6 +6,7 @@ import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import {
   createMemoryHost,
+  type HostCallOptions,
   type ScriptRunnerAdapter,
   type ScriptRunRequest,
 } from '../host/index.js';
@@ -562,9 +563,9 @@ describe('script blocks', () => {
     const purposes: string[] = [];
     const signals: (AbortSignal | undefined)[] = [];
     const recording = {
-      run: ({ purpose, source }: ScriptRunRequest, signal?: AbortSignal) => {
+      run: ({ purpose, source }: ScriptRunRequest, options?: HostCallOptions) => {
         purposes.push(purpose);
-        signals.push(signal);
+        signals.push(options?.signal);
         return Promise.resolve({
           ok: true as const,
           value: {

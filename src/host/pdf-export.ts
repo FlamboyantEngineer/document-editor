@@ -4,7 +4,7 @@
 // browser's download. The editor tells the reader it started, and how it ended.
 
 import type { DocumentFile } from '../model/format/document-format.js';
-import type { HostResult } from './adapters.js';
+import type { HostCallOptions, HostResult } from './adapters.js';
 import type { DocumentExport, ExportSnapshotOptions } from './export-adapters.js';
 
 /** A file an export hands the host to save. */
@@ -18,9 +18,9 @@ export interface ExportedFile {
 /** How the PDF entry prints and saves. */
 export interface PdfExportOptions {
   /** Prints a print snapshot to a PDF, such as on a server. */
-  print(html: string, signal: AbortSignal): Promise<HostResult<Uint8Array>>;
+  print(html: string, options?: HostCallOptions): Promise<HostResult<Uint8Array>>;
   /** Saves the PDF, such as by the browser's download. */
-  save(file: ExportedFile, signal: AbortSignal): Promise<HostResult<void>>;
+  save(file: ExportedFile, options?: HostCallOptions): Promise<HostResult<void>>;
   /** The entry's id; `pdf` by default. */
   readonly id?: string | undefined;
   /** How the menu names it; `PDF` by default. */
@@ -40,15 +40,16 @@ export function pdfExport(options: PdfExportOptions): DocumentExport {
   return {
     id: options.id ?? 'pdf',
     label: options.label ?? 'PDF',
-    run: async ({ content, snapshot, signal }) => {
+    run: async ({ content, snapshot }, call = {}) => {
+      const { signal } = call;
       const html = await snapshot(options.snapshot);
       if (!html.ok) return html;
-      if (signal.aborted) return { ok: false, error: { kind: 'unavailable' } };
-      const printed = await options.print(html.value, signal);
+      if (signal?.aborted) return { ok: false, error: { kind: 'unavailable' } };
+      const printed = await options.print(html.value, call);
       if (!printed.ok) return printed;
-      if (signal.aborted) return { ok: false, error: { kind: 'unavailable' } };
+      if (signal?.aborted) return { ok: false, error: { kind: 'unavailable' } };
       const name = options.fileName?.(content) ?? 'document.pdf';
-      return options.save({ name, type: 'application/pdf', data: printed.value }, signal);
+      return options.save({ name, type: 'application/pdf', data: printed.value }, call);
     },
   };
 }

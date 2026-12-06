@@ -141,7 +141,9 @@ export async function runSelectionAction(
   if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
   const passages = selectionPassages(view.state);
   if (passages.length === 0) return { ok: false, reason: 'empty' };
-  const answered = await hostResult(() => adapter.run({ action, instruction, passages, signal }));
+  const answered = await hostResult(() =>
+    adapter.run({ action, instruction, passages }, { signal }),
+  );
   if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
   if (!answered.ok) return { ok: false, reason: 'host', error: answered.error };
   const edits = selectionActionEdits(passages, answered.value);

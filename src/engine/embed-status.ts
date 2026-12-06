@@ -246,7 +246,7 @@ export function createEmbedStatus({
       }
       return wanted;
     },
-    resolve: (embeds, signal) => hostResult(() => source.resolve(embeds, signal)),
+    resolve: (embeds, signal) => hostResult(() => source.resolve(embeds, { signal })),
     decorate,
     touches: touchesEmbedSources,
   });

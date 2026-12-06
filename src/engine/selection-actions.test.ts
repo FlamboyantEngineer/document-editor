@@ -4,6 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type {
+  HostCallOptions,
   SelectionActionAnswer,
   SelectionActionRequest,
   SelectionActionsAdapter,
@@ -232,5 +233,23 @@ describe('actions on the selected text', () => {
     });
     expect(aborted).toMatchObject({ ok: false, reason: 'aborted' });
     expect(textOf(view.state)).toBe('One two|Three');
+  });
+
+  it('DOCE-HOST-1.30 gives the provider the signal beside the request', async () => {
+    const view = viewOf(0, 5);
+    const given: (HostCallOptions | undefined)[] = [];
+    const asked: SelectionActionRequest[] = [];
+    const adapter: SelectionActionsAdapter = {
+      agent: 'agent-1',
+      run: (request, options) => {
+        asked.push(request);
+        given.push(options);
+        return Promise.resolve({ ok: true, value: {} });
+      },
+    };
+    const controller = new AbortController();
+    await runSelectionAction(view, adapter, { action: 'review', signal: controller.signal });
+    expect(asked[0]).not.toHaveProperty('signal');
+    expect(given).toEqual([{ signal: controller.signal }]);
   });
 });

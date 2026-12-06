@@ -211,8 +211,8 @@ describe('proofing options', () => {
     let on = true;
     const signals: AbortSignal[] = [];
     const proofer: ProoferAdapter = {
-      check: (texts, { signal }) => {
-        signals.push(signal);
+      check: (texts, options) => {
+        if (options?.signal) signals.push(options.signal);
         return new Promise((resolve) => {
           const value = texts.map(() => wordsIn({ teh: {} })('teh'));
           setTimeout(() => resolve({ ok: true, value }), 300);

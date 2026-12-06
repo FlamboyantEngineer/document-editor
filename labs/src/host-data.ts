@@ -225,17 +225,17 @@ export function combineSources(...adapters: readonly EmbedSourceAdapter[]): Embe
   const of = (embed: EmbedSource) => adapters.find((each) => each.kinds.includes(embed.kind));
   return {
     kinds: adapters.flatMap((each) => each.kinds),
-    load: (embed, signal) =>
-      of(embed)?.load(embed, signal) ??
+    load: (embed, options) =>
+      of(embed)?.load(embed, options) ??
       Promise.resolve({ ok: false, error: { kind: 'not-found' } }),
-    resolve: async (embeds, signal) => {
+    resolve: async (embeds, options) => {
       const value: (EmbedSnapshot | null | 'no-access')[] = embeds.map(() => null);
       for (const adapter of adapters) {
         const mine = embeds.flatMap((embed, at) => (of(embed) === adapter ? [{ embed, at }] : []));
         if (!mine.length) continue;
         const result = await adapter.resolve(
           mine.map(({ embed }) => embed),
-          signal,
+          options,
         );
         if (!result.ok) return result;
         mine.forEach(({ at }, index) => {

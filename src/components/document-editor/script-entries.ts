@@ -29,11 +29,15 @@ function pinnedRunner(runner: ScriptRunnerAdapter, template: TemplatePin): Scrip
   const { inputsKey } = runner;
   return {
     ...runner,
-    run: (request, signal) =>
-      runner.run({ ...request, document: { ...request.document, template } }, signal),
+    run: (request, options) =>
+      runner.run({ ...request, document: { ...request.document, template } }, options),
     ...(inputsKey && {
-      inputsKey: (request, signal) =>
-        inputsKey.call(runner, { ...request, document: { ...request.document, template } }, signal),
+      inputsKey: (request, options) =>
+        inputsKey.call(
+          runner,
+          { ...request, document: { ...request.document, template } },
+          options,
+        ),
     }),
   };
 }
