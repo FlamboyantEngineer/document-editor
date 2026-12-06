@@ -2,13 +2,11 @@
 
 import type { Command, EditorState } from 'prosemirror-state';
 import type { ReactNode } from 'react';
-import type { QuotedObject } from '../../engine/comment-draft.js';
+import { commentDraft, type QuotedObject } from '../../engine/comment-draft.js';
 import {
   clearCommentDraft,
   commentAnchors,
-  commentDraft,
   commitCommentDraft,
-  createElementId,
   decideWithPolicy,
   describeDraftTarget,
   draftQuote,
@@ -20,6 +18,7 @@ import {
 } from '../../engine/index.js';
 import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentTarget, CommentThread } from '../../host/index.js';
+import { createElementId } from '../../model/element-id.js';
 import type { AnchorTarget } from './anchor-rects.js';
 import { type CardContext, ThreadCard } from './comment-cards.js';
 import { isSuggestionShown, isThreadShown, type ThreadFilter } from './comment-filters.js';

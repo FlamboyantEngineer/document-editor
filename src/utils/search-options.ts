@@ -3,7 +3,8 @@
 
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import type { EditorState } from 'prosemirror-state';
-import { type SearchOptions, type SearchScope, searchState } from '../engine/index.js';
+import type { SearchOptions, SearchScope } from '../engine/index.js';
+import { searchState } from '../engine/search.js';
 
 /** The plugin options the selected option keys stand for: `case` and `word`. */
 export function searchOptionsOf(keys: ReadonlySet<Key>): SearchOptions {

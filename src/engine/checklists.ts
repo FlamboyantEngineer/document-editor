@@ -25,7 +25,7 @@ import type { ShortcutId } from './shortcuts.js';
 type ClickOn = Parameters<NonNullable<EditorProps['handleClickOn']>>;
 
 /** Whether a list item is a checklist item, ticked or not. */
-export const isTaskItem = (node: ProseMirrorNode | null | undefined): boolean =>
+const isTaskItem = (node: ProseMirrorNode | null | undefined): boolean =>
   node?.type.name === 'list_item' && isBoolean(node.attrs.checked);
 
 // The depth of the innermost list item around a position, or -1.
@@ -37,7 +37,7 @@ function itemDepth($pos: ResolvedPos): number {
 }
 
 /** The innermost list item holding the selection's start, with its position, or null. */
-export function itemAtSelection(state: EditorState): { node: ProseMirrorNode; pos: number } | null {
+function itemAtSelection(state: EditorState): { node: ProseMirrorNode; pos: number } | null {
   const { $from } = state.selection;
   const depth = itemDepth($from);
   return depth < 0 ? null : { node: $from.node(depth), pos: $from.before(depth) };

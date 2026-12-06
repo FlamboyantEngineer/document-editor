@@ -248,19 +248,19 @@ function SessionHistory<R>(props: DocumentHistoryProps<R>) {
         currentKey={current}
         isLoading={list.status === 'loading'}
         error={list.status === 'failed' ? (list.error?.message ?? list.error?.kind) : undefined}
-        onRetry={() => void versions.refresh()}
+        onRetry={() => void versions.refreshVersions()}
         {...pickProps}
         rowActions={rowActionsOf(list.versions, { current, actions: props.versionActions })}
         onRename={
           capabilities.saveVersion
-            ? (key, label) => orThrow(versions.rename(String(key), label.trim() || null))
+            ? (key, label) => orThrow(versions.renameVersion(String(key), label.trim() || null))
             : undefined
         }
         onRestore={
           capabilities.edit
             ? async (key) => {
                 leave();
-                await orThrow(versions.restore(String(key)));
+                await orThrow(versions.restoreVersion(String(key)));
               }
             : undefined
         }

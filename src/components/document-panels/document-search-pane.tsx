@@ -17,9 +17,9 @@ import {
   replaceMatch,
   revealMatchAt,
   searchResults,
-  searchState,
   setSearch,
 } from '../../engine/index.js';
+import { searchState } from '../../engine/search.js';
 import type { TemplateFile } from '../../model/index.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';

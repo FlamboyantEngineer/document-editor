@@ -15,7 +15,7 @@ import type {
   SessionDocument,
 } from './document-session.js';
 import type { DraftOffer } from './drafts.js';
-import { loadPinnedTemplate, samePin } from './open-document.js';
+import { failure, loadPinnedTemplate, samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
 import { createRoomDrafts } from './room-drafts.js';
 import { followConnection, readConnection } from './room-follow.js';
@@ -88,7 +88,7 @@ export interface RoomRun {
     pin: TemplatePin | null,
     binding: RoomBinding,
     commit?: TemplateCommit,
-  ) => Promise<boolean>;
+  ) => Promise<HostResult<null>>;
   current: { room: OpenedRoom | null; stops: (() => void)[]; stopPin: () => void };
 }
 
@@ -204,7 +204,7 @@ async function joinAgain(run: RoomRun, how: RoomOpening): Promise<boolean> {
 
 // After the room cut the reader off for a change outside their rights, which closes the connection,
 // opens the room again on a new one without the refused draft and shows what the room holds; the
-// reader's document as it was goes to the reloads notice, so nothing they typed is lost silently
+// reader's document as it was goes to the last reload, so nothing they typed is lost silently
 // (DOCE-SESSION-3.12). Null when the room has not refused the reader for their rights.
 function rejoinRefusedRoom(run: RoomRun): Promise<boolean> | null {
   const { stores, current, signal } = run;
@@ -215,11 +215,7 @@ function rejoinRefusedRoom(run: RoomRun): Promise<boolean> | null {
   stores.connection.set(CONNECTING);
   const reason = state.refusal ?? 'denied';
   return joinAgain(run, { merged: null, skipDraft: true }).then((joined) => {
-    if (joined && previous && !signal.aborted) {
-      const notice = { reason, previous };
-      stores.reloads.set(notice);
-      run.options.onRoomReload?.(notice);
-    }
+    if (joined && previous && !signal.aborted) stores.lastReload.set({ reason, previous });
     return joined;
   });
 }
@@ -248,7 +244,12 @@ function roomSetTemplate(run: RoomRun): DocumentSession['setTemplate'] {
   const allowed = () => stores.document.get()?.editingMode === 'edit';
   return (pin) => {
     const binding = run.current.room?.binding;
-    if (!binding || !allowed()) return Promise.resolve(false);
+    if (!binding || !allowed()) {
+      const error = binding
+        ? failure('denied', 'The reader may not change the template.')
+        : failure('unavailable', 'The room is not open.');
+      return Promise.resolve({ ok: false, error });
+    }
     // The pin and the content moved to the template reach the room in one change.
     return run.showPin(pin, binding, {
       allowed,
@@ -292,10 +293,10 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
   ) => {
     const isCurrent = () => run.current.room?.binding === binding;
     const changed = await changeTemplate({ host, signal, isCurrent, commit }, stores, pin);
-    if (changed && isCurrent() && samePin(document.get()?.pin ?? null, pin)) {
-      follow.followTemplate(pin, changed.saved);
-    }
-    return changed !== null;
+    if (!changed.ok) return changed;
+    if (isCurrent() && samePin(document.get()?.pin ?? null, pin))
+      follow.followTemplate(pin, changed.value.saved);
+    return { ok: true as const, value: null };
   };
   const run: RoomRun = {
     options: { ...options, schema },
@@ -309,17 +310,12 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
   const room = () => run.current.room;
   const pause = createRoomPause(run, flush, { join: loadRoom, leave: leaveRoom });
   const close = () => {
-    options.signal?.removeEventListener('abort', close);
     if (!signal.aborted) stores.pending.commit();
     controller.abort();
     follow.stop();
     run.drafts.close();
     leaveRoom(run);
   };
-  // A signal aborted before the session was made closes it at once, before it connects.
-  if (options.signal?.aborted) close();
-  else options.signal?.addEventListener('abort', close, { once: true });
-
   return {
     documentId,
     mode: 'room',
@@ -331,12 +327,12 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     // Left to settle: a draft's blocks a new room generation changed too (DOCE-SESSION-6.10).
     conflicts: stores.conflicts,
     connection: stores.connection,
-    reloads: stores.reloads,
-    ready: signal.aborted ? Promise.resolve(false) : loadRoom(run),
+    lastReload: stores.lastReload,
+    ready: loadRoom(run),
     update: roomUpdate(run),
     setTemplate: roomSetTemplate(run),
     // After a refusal for the reader's rights, saving is the reader asking to open the room again.
-    save: () => (rejoinRefusedRoom(run) ?? flush()).then(() => undefined),
+    save: () => rejoinRefusedRoom(run) ?? flush(),
     flush,
     ...pause,
     hasUnsavedChanges: () => room()?.connection.state().hasUnconfirmedChanges ?? false,

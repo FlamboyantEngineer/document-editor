@@ -20,7 +20,7 @@ const BODY_SCOPE = Symbol('document-body');
 const SELECTION_ID = 'document-body';
 
 /** A Select All selection over the content regions of a sectioned document. */
-export interface BodySelection extends Selection {
+interface BodySelection extends Selection {
   readonly [BODY_SCOPE]: true;
 }
 

@@ -4,7 +4,9 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { contentsKey, createDocumentEditing, dynamicTemplatesKey } from '../../engine/index.js';
+import { contentsKey } from '../../engine/contents.js';
+import { dynamicTemplatesKey } from '../../engine/dynamic-templates.js';
+import { createDocumentEditing } from '../../engine/index.js';
 import type { ScriptRunnerAdapter } from '../../host/index.js';
 import {
   numberingCounterValues,

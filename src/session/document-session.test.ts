@@ -111,43 +111,14 @@ describe('createDocumentSession in store mode', () => {
     expect(session.document.get()).toBeNull();
   });
 
-  it('DOCE-SESSION-1.3 stops loading when its signal aborts', async () => {
-    const controller = new AbortController();
-    const session = createDocumentSession({
-      host: hostWith(),
-      documentId: 'doc',
-      mode: 'store',
-      signal: controller.signal,
-    });
-    controller.abort();
-    expect(await session.ready).toBe(false);
-    expect(session.document.get()).toBeNull();
-  });
-
-  it('DOCE-SESSION-1.3 opens nothing on a signal aborted already, and leaves no listener on it', async () => {
+  it('DOCE-SESSION-1.3 stops loading when closed before it opens', async () => {
     const host = hostWith();
     const read = vi.spyOn(host.documents, 'load');
-    const aborted = new AbortController();
-    aborted.abort();
-    const closed = createDocumentSession({
-      host,
-      documentId: 'doc',
-      mode: 'store',
-      signal: aborted.signal,
-    });
-    expect(await closed.ready).toBe(false);
-    expect(read).not.toHaveBeenCalled();
-    const live = new AbortController();
-    const remove = vi.spyOn(live.signal, 'removeEventListener');
-    const session = createDocumentSession({
-      host,
-      documentId: 'doc',
-      mode: 'store',
-      signal: live.signal,
-    });
-    await session.ready;
+    const session = createDocumentSession({ host, documentId: 'doc', mode: 'store' });
     session.close();
-    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+    expect(await session.ready).toBe(false);
+    expect(session.document.get()).toBeNull();
+    expect(read.mock.calls.every(([, options]) => options?.aborted === true)).toBe(true);
   });
 
   it('DOCE-SESSION-1.4 follows the capabilities the host changes', async () => {
@@ -227,7 +198,10 @@ describe('createDocumentSession in store mode', () => {
     expect(shown(session).templateUpdate).toBeNull();
     (onSaved as ((state: SavedState) => void) | null)?.({ revision: 'rev-2', sequence: 2 });
     expect(shown(session).templateUpdate).toEqual({ revision: 'rev-2', sequence: 2 });
-    expect(await session.setTemplate({ id: 'memo', revision: 'rev-2' })).toBe(true);
+    expect(await session.setTemplate({ id: 'memo', revision: 'rev-2' })).toEqual({
+      ok: true,
+      value: null,
+    });
     expect(shown(session).template.page?.size).toBe('US Letter');
     expect(session.hasUnsavedChanges()).toBe(true);
   });
@@ -266,8 +240,8 @@ describe('template changes in quick succession', () => {
     await vi.waitFor(() => expect(held).toHaveLength(1));
     const newer = await session.setTemplate({ id: 'memo', revision: 'rev-2' });
     held.shift()?.();
-    expect(newer).toBe(true);
-    expect(await older).toBe(false);
+    expect(newer).toEqual({ ok: true, value: null });
+    expect(await older).toMatchObject({ ok: false, error: { kind: 'conflict' } });
     expect(shown(session).pin).toEqual({ id: 'memo', revision: 'rev-2' });
     expect(shown(session).template.page?.size).toBe('US Letter');
   });

@@ -91,11 +91,11 @@ export interface DocumentVersions<R> {
   /** The historical view shown, or null while the document is. */
   readonly view: ValueStore<HistoricalView<R> | null>;
   /** Lists the versions again. */
-  refresh(): Promise<void>;
+  refreshVersions(): Promise<void>;
   /** Keeps the document's changes, then saves its content as a version named `label`. */
   saveVersion(label: string | null): Promise<HostResult<DocumentVersion>>;
   /** Names a version, or takes its name away with null. */
-  rename(revision: string, label: string | null): Promise<HostResult<DocumentVersion>>;
+  renameVersion(revision: string, label: string | null): Promise<HostResult<DocumentVersion>>;
   /**
    * Shows a version in place of the document, compared with an older one when given; a version
    * read after a later call, or after a return, is not shown.
@@ -116,7 +116,7 @@ export interface DocumentVersions<R> {
    * store mode as a new save or through its authoritative room service; without that route, as
    * an edit the reader may undo.
    */
-  restore(revision: string): Promise<HostResult<DocumentVersion>>;
+  restoreVersion(revision: string): Promise<HostResult<DocumentVersion>>;
   /** Stops following the host's versions and releases any historical view. */
   close(): void;
 }
@@ -271,7 +271,7 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
     identity: host.identity,
     list,
     ...history,
-    refresh,
+    refreshVersions: refresh,
     saveVersion: (label) =>
       hostResult(async () => {
         if (!may('saveVersion')) return denied('save');
@@ -284,7 +284,7 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
         if (saved.ok) await refresh();
         return saved;
       }),
-    rename: (revision, label) =>
+    renameVersion: (revision, label) =>
       hostResult(async () => {
         if (!may('saveVersion')) return denied('rename');
         if (!store?.rename) return { ok: false, error: unsupported('rename') };
@@ -292,7 +292,7 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
         if (renamed.ok) await refresh();
         return renamed;
       }),
-    restore: (revision) =>
+    restoreVersion: (revision) =>
       hostResult(async () => {
         if (!may('edit')) return denied('restore');
         const opened = await open(revision);

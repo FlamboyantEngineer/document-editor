@@ -11,7 +11,7 @@ import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { EditorState, type Plugin, type PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type ComponentType, useMemo, useState } from 'react';
-import { contentsKey } from '../../engine/index.js';
+import { contentsKey } from '../../engine/contents.js';
 import { hostResult } from '../../host/host-result.js';
 import type { ScriptRunnerAdapter, ScriptVocabularyEntry } from '../../host/index.js';
 import {

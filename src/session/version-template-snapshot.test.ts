@@ -47,7 +47,7 @@ describe('resolved historical templates', () => {
         left: '22mm',
       });
       const versions = createDocumentVersions({ host, session });
-      await versions.refresh();
+      await versions.refreshVersions();
       const load = vi.spyOn(host.templates, 'load');
       try {
         const viewed = await versions.viewVersion('rev-1', { returnTo: null });
@@ -111,7 +111,7 @@ describe('resolved historical templates', () => {
     const session = createDocumentSession({ host, documentId: 'doc', mode: 'store' });
     await session.ready;
     const versions = createDocumentVersions({ host: { ...host, versions: legacy }, session });
-    await versions.refresh();
+    await versions.refreshVersions();
     try {
       const viewed = await versions.viewVersion('rev-1', { returnTo: null });
       if (!viewed.ok) throw new Error('No legacy historical view.');

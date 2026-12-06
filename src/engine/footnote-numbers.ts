@@ -222,7 +222,7 @@ interface FootnoteNumbersState {
 export const footnoteNumbersKey = new PluginKey<FootnoteNumbersState>('footnote-numbers');
 
 /** What a transaction tells the footnote numbers. */
-export type FootnoteNumbersMeta = true | { readonly numbering: FootnoteNumbering | null };
+type FootnoteNumbersMeta = true | { readonly numbering: FootnoteNumbering | null };
 
 const isNumbersMeta = (value: unknown): value is FootnoteNumbersMeta =>
   value === true || (isFields(value) && 'numbering' in value);

@@ -6,7 +6,7 @@ import { type Command, NodeSelection, type Selection, TextSelection } from 'pros
 import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
 
 /** The block types a reader acts on as one object rather than as text. */
-export const OBJECT_BLOCK_TYPES: ReadonlySet<string> = new Set([
+const OBJECT_BLOCK_TYPES: ReadonlySet<string> = new Set([
   'table_figure',
   'table',
   'code_figure',

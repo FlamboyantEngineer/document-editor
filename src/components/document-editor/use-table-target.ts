@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { cellAround, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useState } from 'react';
-import { tableLineCount } from '../../engine/index.js';
+import { tableLineCount } from '../../engine/tables.js';
 import { elementOf } from '../../utils/is-element.js';
 import { isNumber, isString } from '../../utils/value-guards.js';
 

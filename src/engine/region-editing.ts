@@ -54,7 +54,7 @@ interface RegionEditingState {
 }
 
 /** The region editing plugin's key. */
-export const regionEditingKey = new PluginKey<RegionEditingState>('regionEditing');
+const regionEditingKey = new PluginKey<RegionEditingState>('regionEditing');
 
 const NO_EDITS: RegionEdits = new Map();
 

@@ -5,7 +5,8 @@
 
 import type { Command } from 'prosemirror-state';
 import { type RefObject, useEffect, useRef } from 'react';
-import { clearCommentDraft, commentDraft } from '../../engine/index.js';
+import { commentDraft } from '../../engine/comment-draft.js';
+import { clearCommentDraft } from '../../engine/index.js';
 import { useEditorReader } from '../document-editor/document-editor.js';
 import {
   type ClickedAnchor,

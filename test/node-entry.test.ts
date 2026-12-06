@@ -2,7 +2,14 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
-import { namesWithTwoHomes, packageEntries, readEntryNames } from '../scripts/lib/entry-names.mjs';
+import {
+  namesWithTwoHomes,
+  packageEntries,
+  readEntryNames,
+  readEntrySurface,
+  readSpecWords,
+  unnamedExports,
+} from '../scripts/lib/entry-names.mjs';
 
 it('DOCE-ENTRY-2.7 requires the same UI commit in the peer and development manifests', () => {
   const name = '@flamboyantengineer/ui-components';
@@ -155,5 +162,42 @@ describe('one home per name', () => {
     expect(names['.']).not.toContain('readDocumentFile');
     expect(names['./model']).toContain('readDocumentFile');
     expect(namesWithTwoHomes(names)).toEqual([]);
+  }, 120_000);
+});
+
+describe('public names', () => {
+  const surface = {
+    createThing: { type: false, shows: ['ThingOptions'] },
+    ThingOptions: { type: true, shows: ['ThingSize'] },
+    ThingSize: { type: true, shows: [] },
+    thingKey: { type: false, shows: [] },
+    LooseType: { type: true, shows: [] },
+    helper: { type: false, shows: [] },
+  };
+
+  it('DOCE-ENTRY-3.2 keeps the names a spec names and the types they show', () => {
+    expect(unnamedExports(surface, new Set(['createThing', 'shall']))).toEqual([
+      'LooseType',
+      'helper',
+      'thingKey',
+    ]);
+  });
+
+  it('DOCE-ENTRY-3.2 does not make a value public because a public name shows it', () => {
+    const shown = { ...surface, ThingSize: { type: true, shows: ['helper'] } };
+    expect(unnamedExports(shown, new Set(['createThing']))).toContain('helper');
+  });
+
+  it('DOCE-ENTRY-3.2 exports from the package only names its specs make public', () => {
+    const root = fileURLToPath(new URL('../', import.meta.url));
+    const read = readEntrySurface(root);
+    expect(read['.']?.['DocumentEditorProps']?.type).toBe(true);
+    const words = readSpecWords(root);
+    expect(words.has('DocumentEditor')).toBe(true);
+    expect(
+      Object.entries(read).flatMap(([entry, names]) =>
+        unnamedExports(names, words).map((name) => `${entry} ${name}`),
+      ),
+    ).toEqual([]);
   }, 120_000);
 });

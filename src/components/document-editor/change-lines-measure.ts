@@ -10,15 +10,17 @@ import type { EditorView } from 'prosemirror-view';
 import { useEffect, useState } from 'react';
 import {
   CHANGE_LINE_KINDS,
-  type ChangeInsets,
   changeInsetsKeyOf,
   changeInsetsOf,
-  type ChangeLine,
-  type ChangeLineKind,
-  type ChangeLines,
   changeLinesKeyOf,
   changeLinesOf,
   drawsChangeLines,
+} from '../../engine/change-lines.js';
+import {
+  type ChangeInsets,
+  type ChangeLine,
+  type ChangeLineKind,
+  type ChangeLines,
   setChangeLines,
   strongerChange,
   versionChanges,

@@ -11,8 +11,8 @@ import type {
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Plugin, Transaction } from 'prosemirror-state';
 import { type ComponentType, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { contentsKey } from '../../engine/contents.js';
 import {
-  contentsKey,
   documentSectionsKey,
   refreshVersionChanges,
   type RegionChange,
@@ -36,13 +36,13 @@ import {
   type TemplateFile,
   type TemplatePartChange,
 } from '../../model/index.js';
-import {
-  type CanonicalChange,
-  type CanonicalTaken,
-  type LayoutState,
-  pageDebugKey,
-  type PageDebugParts,
+import type {
+  CanonicalChange,
+  CanonicalTaken,
+  LayoutState,
+  PageDebugParts,
 } from '../../pagination/index.js';
+import { pageDebugKey } from '../../pagination/page-debug.js';
 import type { DocumentEditorDebug } from './document-editor.js';
 import { type EditorContentsOptions, lackedPlugins } from './editor-contents.js';
 import type { DocumentMarkup } from './editor-context.js';

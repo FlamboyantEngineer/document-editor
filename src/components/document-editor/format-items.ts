@@ -19,13 +19,13 @@ import { liftListItem } from 'prosemirror-schema-list';
 import type { Command, EditorState } from 'prosemirror-state';
 import { bodyListsMatch, liftBodyLists } from '../../engine/body-list.js';
 import { isBodySelection } from '../../engine/body-selection.js';
+import { isInChecklist } from '../../engine/checklists.js';
+import { wrapInListAndJoin } from '../../engine/editing-commands.js';
 import {
-  isInChecklist,
   type ShortcutId,
   shortcutLabel,
   type ShortcutTable,
   toggleChecklist,
-  wrapInListAndJoin,
 } from '../../engine/index.js';
 import { visitSelectedNodes } from '../../engine/selected-nodes.js';
 import { keptByShape } from '../../engine/shape-kept.js';

@@ -7,13 +7,8 @@
 import { FitWidthGlyph, TableGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
-import {
-  insertTable,
-  selectDocumentContent,
-  setTextblockType,
-  shortcutLabel,
-  shortcutsOf,
-} from '../../engine/index.js';
+import { insertTable, setTextblockType, shortcutLabel, shortcutsOf } from '../../engine/index.js';
+import { selectDocumentContent } from '../../engine/shortcut-commands.js';
 import { keysOf } from '../keys-of.js';
 import { HEADING_LEVELS, headingShortcut } from './block-styles.js';
 import { clipboardEntries } from './clipboard-entries.js';

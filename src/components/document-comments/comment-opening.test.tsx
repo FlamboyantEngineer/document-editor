@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Harness, host, seen } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { expectPresent } from '../../../test/narrowing.js';
-import { commentDraft } from '../../engine/index.js';
+import { commentDraft } from '../../engine/comment-draft.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
 
 installEditorDom();

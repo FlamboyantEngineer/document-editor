@@ -3,10 +3,10 @@
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
+import { objectBlockAt } from '../../engine/block-commands.js';
 import {
   isAnyEmbed,
   isPositionLocked,
-  objectBlockAt,
   type ProofingIssueAt,
   proofingIssueAt,
 } from '../../engine/index.js';
