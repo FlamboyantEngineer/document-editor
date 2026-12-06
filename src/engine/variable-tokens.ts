@@ -8,7 +8,7 @@ import { TYPED_VARIABLE_TOKEN } from '../model/templates/template-content.js';
 import { TYPED_TEXT, type TypedText } from './typed-as-written.js';
 
 /** The variable tokens plugin's key. */
-export const variableTokensKey = new PluginKey('variable-tokens');
+const variableTokensKey = new PluginKey('variable-tokens');
 
 // The longest token text looked back over before the caret.
 const LOOK_BACK = 200;

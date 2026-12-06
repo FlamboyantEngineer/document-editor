@@ -330,13 +330,16 @@ function attachReactions(
     );
 }
 
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 function threadsFrom(records: readonly Stored[]): CommentThread[] {
   const threads = threadsOf(records);
   const entries = entriesOf(records);
   attachReactions(records, threads, entries);
   return [...threads.values()].map((thread) => {
     const listed = [...(entries.get(thread.id)?.values() ?? [])];
-    listed.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    // By code point, as every writer of a room orders them, whatever the browser's language.
+    listed.sort((a, b) => compareText(a.createdAt, b.createdAt) || compareText(a.id, b.id));
     return plain({ ...thread, entries: listed });
   });
 }

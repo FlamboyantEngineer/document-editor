@@ -151,7 +151,7 @@ export function documentAuthors(
     slots,
   )
     .map((peer) => ({ id: peer.id, characters: counts.get(peer.id) ?? 0, slot: peer.slot }))
-    .sort((a, b) => b.characters - a.characters || a.id.localeCompare(b.id));
+    .sort((a, b) => b.characters - a.characters || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 interface AuthorshipState {

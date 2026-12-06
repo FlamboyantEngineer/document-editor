@@ -10,20 +10,20 @@ import { DropdownMenu } from '@flamboyantengineer/ui-components/dropdown-menu';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { memo, useCallback, useContext, useEffect, useRef } from 'react';
+import { hasAbbreviationHealth } from '../../engine/abbreviation-health.js';
 import {
   contentLimitOf,
   documentCounts,
   documentWords,
-  hasAbbreviationHealth,
   isProofingPending,
   proofingLanguages,
-  proofingState,
   selectNextProofingIssue,
   setProofingLanguage,
 } from '../../engine/index.js';
 import type { ProofingStatus } from '../../engine/proofing.js';
 import {
   countDocumentIssues,
+  proofingState,
   revealSelectedProofingIssue,
 } from '../../engine/proofing-commands.js';
 import { pageMap } from '../../pagination/index.js';

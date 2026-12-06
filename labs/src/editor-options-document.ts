@@ -8,12 +8,12 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, type Transaction } from 'prosemirror-state';
-import { ELEMENT_ID_PATTERN } from '../../src/engine/index.js';
-import type {
-  DocumentFile,
-  DocumentSchemaOptions,
-  IdentityAttribute,
-  StoredNode,
+import {
+  type DocumentFile,
+  type DocumentSchemaOptions,
+  ELEMENT_ID_PATTERN,
+  type IdentityAttribute,
+  type StoredNode,
 } from '../../src/model/index.js';
 import { isString } from '../../src/utils/value-guards.js';
 import { heading, text } from './lab-document.js';

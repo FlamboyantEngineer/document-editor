@@ -3,6 +3,7 @@
 // would leave them.
 
 import type { Attrs, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { stableKey } from '../utils/stable-key.js';
 import { isFields, isString, type JsonValue } from '../utils/value-guards.js';
 
 /** A mark as a format change records it. */
@@ -27,14 +28,9 @@ export const formattingOf = (marks: readonly Mark[]): RecordedMark[] =>
     UNTRACKED_MARKS.has(mark.type.name) ? [] : [{ type: mark.type.name, attrs: mark.attrs }],
   );
 
-// JSON with object keys sorted, so equal values read back in another order compare equal.
-const stable = (value: JsonValue): string =>
-  JSON.stringify(value, (_key, each: JsonValue) =>
-    isFields(each)
-      ? Object.fromEntries(Object.entries(each).sort(([x], [y]) => x.localeCompare(y)))
-      : each,
-  );
-export const same = (a: JsonValue, b: JsonValue) => stable(a) === stable(b);
+// Equal values read back with their keys in another order compare equal: the keys are sorted by
+// code point, as every writer of a room sorts them, whatever the browser's language.
+export const same = (a: JsonValue, b: JsonValue) => stableKey(a) === stableKey(b);
 
 /** A run's format changes: one for each writer who suggested formatting it (DOCE-SUGGESTIONS-4.6). */
 export function formatChangesOf(marks: readonly Mark[]): readonly Mark[] {
@@ -43,7 +39,7 @@ export function formatChangesOf(marks: readonly Mark[]): readonly Mark[] {
 
 // A run's formatting by mark type: each mark's attributes as stable JSON.
 function formattingByType(marks: readonly RecordedMark[]): Map<string, string> {
-  return new Map(marks.map((mark) => [mark.type, stable(mark.attrs)]));
+  return new Map(marks.map((mark) => [mark.type, stableKey(mark.attrs)]));
 }
 
 const isRecordedMark = (value: unknown): value is RecordedMark =>
@@ -92,7 +88,7 @@ export function recordedMarkOf(record: Mark, type: string): RecordedMark | null 
 export const sameRecorded = (
   a: RecordedMark | null | undefined,
   b: RecordedMark | null | undefined,
-) => (a ? stable(a.attrs) : null) === (b ? stable(b.attrs) : null);
+) => (a ? stableKey(a.attrs) : null) === (b ? stableKey(b.attrs) : null);
 
 /** A run's formatting mark of a type, as a format change records it, or null for none. */
 export function formattingMarkOf(marks: readonly Mark[], type: string): RecordedMark | null {

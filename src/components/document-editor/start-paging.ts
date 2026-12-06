@@ -5,8 +5,9 @@ import { withoutReactKeys } from '@flamboyantengineer/ui-components/rich-text-ed
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { RefObject } from 'react';
-import { proofingKey, searchKey, searchPaneKey } from '../../engine/index.js';
 import { codeLineNumbers } from '../../engine/object-views.js';
+import { proofingKey } from '../../engine/proofing.js';
+import { searchKey, searchPaneKey } from '../../engine/search-state.js';
 import type { SuggestionMarkup } from '../../layout-engine/hidden-suggestions.js';
 import type { MathLayouter } from '../../layout-engine/math-atoms.js';
 import {
@@ -24,15 +25,15 @@ import {
 import {
   createPagedProjection,
   type LayoutState,
-  listStartsKey,
   loadTemplateFonts,
-  pageDebugKey,
   type PagedProjection,
   type PagedProjectionOptions,
   type PagesFonts,
-  pageVariablesKey,
   type SectionLayoutRules,
 } from '../../pagination/index.js';
+import { listStartsKey } from '../../pagination/list-starts.js';
+import { pageDebugKey } from '../../pagination/page-debug.js';
+import { pageVariablesKey } from '../../pagination/page-variables.js';
 import { isString } from '../../utils/value-guards.js';
 import type { DocumentLayoutOptions } from './use-document-layout.js';
 import type { PagedEditor } from './use-paged-projection.js';

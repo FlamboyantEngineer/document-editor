@@ -6,14 +6,15 @@ import {
   RichTextEngineContent,
   RichTextEngineHost,
 } from '@flamboyantengineer/ui-components/rich-text-editor';
-import { DecorationSet, type EditorProps, type EditorView } from 'prosemirror-view';
+import { DecorationSet, type EditorView } from 'prosemirror-view';
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   useMemo,
   useState,
 } from 'react';
-import { inlineCompletion, matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { inlineCompletion } from '../../engine/inline-completion.js';
 import { takeKey } from '../../engine/taken-keys.js';
 import { documentDirection } from '../../model/index.js';
 import type { DomAttributes } from '../../model/schema/dom-attributes.js';
@@ -185,7 +186,11 @@ function useBodyViewProps({
       // A secondary click belongs to the context menu, which selects what it opens on: left to the
       // engine, its release would select the clicked object again and take focus from the menu.
       handleClick: (_view: EditorView, _pos: number, event: MouseEvent) => event.button === 2,
-      handleDOMEvents: keepingInput({ ...selecting, ...plainPasteCancels(plain, host.blur) }),
+      // A click or key right after focus is kept, on the pages as in the web layout (DOCE-PAGINATION-7.22).
+      handleDOMEvents: keepInputAfterFocus({
+        ...selecting,
+        ...plainPasteCancels(plain, host.blur),
+      }),
     };
   }, [
     editable,
@@ -204,13 +209,6 @@ function useBodyViewProps({
     commentsOnly,
   ]);
 }
-
-// DOM handlers with a click or key right after focus kept, on the pages as in the web layout
-// (DOCE-PAGINATION-7.22).
-const keepingInput = (handlers: NonNullable<EditorProps['handleDOMEvents']>) => ({
-  ...handlers,
-  ...keepInputAfterFocus(handlers),
-});
 
 // The projection takes each of its states itself (`projectionDispatch`), so a commit the engine
 // makes has nothing more to do.

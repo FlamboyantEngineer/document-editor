@@ -13,12 +13,12 @@ import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'r
 import {
   canStartComment,
   commentAnchors,
-  createElementId,
   startCommentDraft,
   type SuggestionPolicy,
 } from '../../engine/index.js';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { CommentThread } from '../../host/index.js';
+import { createElementId } from '../../model/element-id.js';
 import {
   type EditorContext,
   EditorContextScope,

@@ -11,13 +11,13 @@ import type { Command, EditorState } from 'prosemirror-state';
 import { useState } from 'react';
 import { keysOf } from '../../src/components/keys-of.js';
 import {
-  createElementId,
   insertTemplateSection,
   removeEmptyTemplateSections,
   templateSectionDrift,
 } from '../../src/engine/index.js';
 import { createDocumentFile } from '../../src/import/index.js';
 import {
+  createElementId,
   type DocumentFile,
   isDocumentFile,
   isStoredFile,

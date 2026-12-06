@@ -151,7 +151,7 @@ export const selectBody: Command = (state, dispatch) => {
 };
 
 /** The marks clearing formatting removes; links, comments and suggestions are content. */
-export const FORMATTING_MARKS = [
+const FORMATTING_MARKS = [
   'strong',
   'em',
   'underline',

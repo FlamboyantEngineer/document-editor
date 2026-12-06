@@ -26,7 +26,7 @@ import {
 } from './redrawn-decorations.js';
 
 /** What the drawn decorations read: the canonical state and the map onto the projection. */
-export interface DecorationSource {
+interface DecorationSource {
   canonical(): EditorState;
   map(): ProjectionMap;
   /** The pages of this projection, for the page numbers in its contents lists. */

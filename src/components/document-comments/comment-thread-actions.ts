@@ -1,7 +1,6 @@
 // The changes the reader makes to a document's threads, each asked of the host's store and kept as
 // it returns the thread, while the store can make it.
 
-import { createElementId } from '../../engine/index.js';
 import type { HostCall } from '../../host/host-result.js';
 import type {
   CommentDecision,
@@ -9,6 +8,7 @@ import type {
   CommentThread,
   NewCommentThread,
 } from '../../host/index.js';
+import { createElementId } from '../../model/element-id.js';
 import type { CommentThreads } from './use-comment-threads.js';
 import type { TrackedChange } from './use-thread-activity.js';
 

@@ -9,8 +9,8 @@ import {
   setPageRegions,
   type StoredNode,
 } from '../model/index.js';
-import { createPageVariables, pageVariablesKey, refreshPageVariables } from './index.js';
-import { shownVariableWords } from './page-variables.js';
+import { createPageVariables, refreshPageVariables } from './index.js';
+import { pageVariablesKey, shownVariableWords } from './page-variables.js';
 
 const variable = (key: string): StoredNode => ({ type: 'variable', attrs: { key } });
 const text = (value: string): StoredNode => ({ type: 'text', text: value });

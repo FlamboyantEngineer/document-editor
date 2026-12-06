@@ -10,7 +10,7 @@ import type {
 } from '@flamboyantengineer/ui-components/scroll-region';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef, useState } from 'react';
-import { CHANGE_LINE_KINDS } from '../../engine/index.js';
+import { CHANGE_LINE_KINDS } from '../../engine/change-lines.js';
 import { PROOFING_ISSUE_ATTR } from '../../engine/proofing.js';
 import { SEARCH_MATCH_ATTR } from '../../engine/search.js';
 import { DATA_ID_ATTR } from '../../model/schema/dom-attributes.js';

@@ -11,7 +11,7 @@ import {
 import { type EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useContext, useEffect, useLayoutEffect, useRef } from 'react';
-import { PROOFING_ISSUE_ATTR } from '../../engine/index.js';
+import { PROOFING_ISSUE_ATTR } from '../../engine/proofing.js';
 import { isFocusLost } from '../../utils/composed-focus.js';
 import { showViewSelection } from '../../utils/dom-selection.js';
 import { isElement, nodeOf } from '../../utils/is-element.js';

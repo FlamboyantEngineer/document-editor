@@ -20,12 +20,12 @@ import {
   threadAnchors,
   updateStoredThreads,
 } from '../../src/document/index.js';
-import { createElementId } from '../../src/engine/index.js';
 import type { ScriptRunnerAdapter, StoredDocument } from '../../src/host/index.js';
 import {
   assignStoredIds,
   checkStoredIds,
   copyDocumentFile,
+  createElementId,
   type DocumentFile,
   readDocumentFile,
   type TemplateFile,

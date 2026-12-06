@@ -9,19 +9,18 @@ import { FindBar } from '@flamboyantengineer/ui-components/find-bar';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  anyReplaceable,
   isMatchReplaceable,
   matchAt,
   matchesShortcut,
   replaceAllMatches,
   replaceMatch,
   searchSeed,
-  searchState,
   selectNextMatch,
   selectPreviousMatch,
   setSearch,
   shortcutsOf,
 } from '../../engine/index.js';
+import { anyReplaceable, searchState } from '../../engine/search.js';
 import { isKeyTaken } from '../../engine/taken-keys.js';
 import { nodeOf } from '../../utils/is-element.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
