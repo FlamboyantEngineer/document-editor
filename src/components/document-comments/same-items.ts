@@ -1,7 +1,7 @@
 // Whether the margin's items show the same cards from one state to the next, so a card is drawn
 // again only when what it shows changed.
 
-import type { Suggestion } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentItem } from './comment-items.js';
 
 // Whether a suggestion's objects read the same: each with its change, its kind and its text.

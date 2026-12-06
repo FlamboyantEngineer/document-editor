@@ -5,13 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { Harness, host, seen } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { expectPresent } from '../../../test/narrowing.js';
-import {
-  listCommentAnchors,
-  listSuggestions,
-  redoCommand,
-  undoCommand,
-} from '../../engine/index.js';
-import { acceptSuggestion } from '../../engine/suggestion-decisions.js';
+import { listCommentAnchors, redoCommand, undoCommand } from '../../engine/index.js';
+import { acceptSuggestion, listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
 
 installEditorDom();

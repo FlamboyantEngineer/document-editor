@@ -6,11 +6,8 @@ import { EditorState } from 'prosemirror-state';
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor, withRegionChange } from '../../src/components/index.js';
-import {
-  createDocumentEditing,
-  templatePreviewLock,
-  withElementIds,
-} from '../../src/engine/index.js';
+import { withElementIds } from '../../src/document/index.js';
+import { createDocumentEditing, templatePreviewLock } from '../../src/engine/index.js';
 import { createMemoryHost, type VariablesAdapter } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,

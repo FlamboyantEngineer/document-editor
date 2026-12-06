@@ -7,12 +7,8 @@ import { Harness, host, PARAGRAPH, seen, text, thread } from '../../../test/comm
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { expectPresent } from '../../../test/narrowing.js';
 import { countCommits } from '../../../test/render-counts.js';
-import {
-  clearCommentDraft,
-  commentDraft,
-  listCommentAnchors,
-  listSuggestions,
-} from '../../engine/index.js';
+import { clearCommentDraft, commentDraft, listCommentAnchors } from '../../engine/index.js';
+import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import { type CommentStoreAdapter, createMemoryHost } from '../../host/index.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
 

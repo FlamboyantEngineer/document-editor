@@ -13,13 +13,12 @@ import {
   describeDraftTarget,
   draftQuote,
   linkSuggestionThread,
-  listSuggestions,
   selectionRanges,
   setCommentState,
-  type Suggestion,
   suggestionPermissions,
   type SuggestionPolicy,
 } from '../../engine/index.js';
+import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentTarget, CommentThread } from '../../host/index.js';
 import type { AnchorTarget } from './anchor-rects.js';
 import { type CardContext, ThreadCard } from './comment-cards.js';

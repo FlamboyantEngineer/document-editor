@@ -7,6 +7,7 @@ import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { createElementId } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
 import type { EditorHost, SavedState, StoredDocument } from '../host/adapters.js';
+import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { TemplatePin } from '../model/format/template-format.js';
@@ -159,7 +160,7 @@ export function createStoreRefresh(context: StoreRefreshContext) {
     return queue;
   };
   const load = async () => {
-    const stored = await host.documents.load(documentId, signal);
+    const stored = await hostResult(() => host.documents.load(documentId, signal));
     return stored.ok && !signal.aborted ? stored.value : null;
   };
   let latest = -Infinity;

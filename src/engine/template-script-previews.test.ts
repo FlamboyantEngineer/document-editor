@@ -6,13 +6,13 @@ import { documentSchema } from '../../test/document-markup.js';
 import { buildScriptTable } from '../document/index.js';
 import type { ScriptRunnerAdapter, ScriptRunRequest } from '../host/index.js';
 import {
-  createDocumentFile,
   readDocumentFile,
   readStoredContent,
   type TemplateFile,
   templatePreviewDocument,
   writeStoredContent,
 } from '../model/index.js';
+import { createDocumentFile } from '../model/templates/template-sections.js';
 import { createDocumentEditing } from './document-editing.js';
 import { listScriptBlocks } from './script-output.js';
 import { runScripts } from './scripts.js';

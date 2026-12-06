@@ -7,11 +7,10 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   isLocalEdit,
   isUndoOrRedo,
-  listSuggestions,
-  type Suggestion,
   suggestionDecisionOf,
   type SuggestionDecisionReport,
 } from '../../engine/index.js';
+import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentThread } from '../../host/index.js';
 import type { ThreadDecision } from './comment-thread-actions.js';
 import { suggestionThreadOf } from './suggestion-thread-lookup.js';

@@ -12,7 +12,6 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Plugin, Transaction } from 'prosemirror-state';
 import { type ComponentType, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  type CompareSuggestions,
   contentsKey,
   documentSectionsKey,
   refreshVersionChanges,
@@ -21,6 +20,7 @@ import {
   unpagedNumbering,
   type VersionChangeDisplay,
 } from '../../engine/index.js';
+import type { CompareSuggestions } from '../../engine/version-blocks.js';
 import type {
   FontsAdapter,
   GlossaryAdapter,

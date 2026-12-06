@@ -4,7 +4,8 @@
 // whole document is the editing state; its pages are a read-only projection of it.
 
 import { EditorState } from 'prosemirror-state';
-import { createDocumentEditing, withElementIds } from '../../src/engine/index.js';
+import { withElementIds } from '../../src/document/index.js';
+import { createDocumentEditing } from '../../src/engine/index.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,

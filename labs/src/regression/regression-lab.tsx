@@ -14,12 +14,8 @@ import {
   type DocumentLayout,
   DocumentViewer,
 } from '../../../src/components/index.js';
-import type { PagesLayout } from '../../../src/document/index.js';
-import {
-  createContents,
-  createDocumentEditing,
-  withElementIds,
-} from '../../../src/engine/index.js';
+import { type PagesLayout, withElementIds } from '../../../src/document/index.js';
+import { createContents, createDocumentEditing } from '../../../src/engine/index.js';
 import type { FontsAdapter } from '../../../src/host/index.js';
 import {
   createDocumentSchema,

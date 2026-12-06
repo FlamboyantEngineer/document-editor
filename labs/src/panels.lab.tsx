@@ -17,7 +17,8 @@ import {
   DocumentSearchPane,
   DocumentSidePanel,
 } from '../../src/components/index.js';
-import { createDocumentEditing, withElementIds } from '../../src/engine/index.js';
+import { withElementIds } from '../../src/document/index.js';
+import { createDocumentEditing } from '../../src/engine/index.js';
 import { BASE_TEMPLATE, createDocumentSchema, readDocumentFile } from '../../src/model/index.js';
 import { heading, sampleDocument } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';

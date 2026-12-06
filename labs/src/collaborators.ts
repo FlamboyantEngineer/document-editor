@@ -2,7 +2,8 @@
 // block, as a host's collaboration library would report them.
 
 import type { EditorView } from 'prosemirror-view';
-import { describeBlocks, type Peer, setPeers } from '../../src/engine/index.js';
+import { describeBlocks } from '../../src/document/index.js';
+import { type Peer, setPeers } from '../../src/engine/index.js';
 
 const PEOPLE: readonly Peer[] = [
   { id: 'grace', name: 'Grace Hopper', email: 'grace@example.com', activity: 'editing' },

@@ -9,15 +9,14 @@ import { type Command, EditorState } from 'prosemirror-state';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
+import { listSuggestions, withElementIds } from '../../src/document/index.js';
 import {
   acceptAllSuggestions,
   acceptSuggestion,
   createContents,
   createDocumentEditing,
-  listSuggestions,
   rejectAllSuggestions,
   rejectSuggestion,
-  withElementIds,
 } from '../../src/engine/index.js';
 import {
   BASE_TEMPLATE,

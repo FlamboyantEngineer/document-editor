@@ -21,19 +21,7 @@ export {
   isAuthorshipShown,
   showAuthorship,
 } from './authorship.js';
-export type {
-  Actor,
-  AutomationEdit,
-  AutomationError,
-  AutomationErrorKind,
-  AutomationOptions,
-  AutomationResult,
-  CreatedThread,
-} from './automation.js';
-export { applyEdits, automationActor, automationKey } from './automation.js';
-export type { EditAddress } from './automation-address.js';
-export type { DescribedBlock } from './automation-read.js';
-export { describeBlocks } from './automation-read.js';
+export { automationActor, automationKey } from './automation.js';
 export type { StreamOptions, TextStream } from './automation-stream.js';
 export { streamText } from './automation-stream.js';
 export {
@@ -136,13 +124,10 @@ export {
 export type { ElementIdsOptions } from './element-ids.js';
 export type { RepairElementIdsOptions } from './element-ids.js';
 export {
-  assignElementIds,
   createElementId,
   createElementIds,
   ELEMENT_ID_PATTERN,
   ELEMENT_IDS_REPAIR,
-  repairElementIds,
-  withElementIds,
 } from './element-ids.js';
 export { clearCopiedIdentity } from './element-ids.js';
 export * from './features.js';
@@ -204,9 +189,8 @@ export { cancelMathEditing, commitMathEditing, mathEditingAt } from './math-view
 export type { FigureSource, LinkedCode } from './object-commands.js';
 export type { EditingMathOptions } from './object-plugins.js';
 export { editCaption } from './object-views.js';
-export type { OutlineOptions } from './outline.js';
 export type { OutlineHeading } from './outline.js';
-export { headingSectionSpan, outlineHeadings } from './outline.js';
+export { outlineHeadings } from './outline.js';
 export type { NumberedParagraph, ParagraphNumberingOptions } from './paragraph-numbering.js';
 export {
   createParagraphNumbering,
@@ -296,5 +280,4 @@ export {
 } from './undo-commands.js';
 export { createVariableTokens, variableTokensKey } from './variable-tokens.js';
 export { versionChangeCounts } from './version-changes.js';
-export type { CompareOptions, VersionChangeTarget } from './version-compare.js';
 export type { VersionChangeCounts } from './version-scope.js';

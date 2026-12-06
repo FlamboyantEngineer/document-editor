@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isNumber } from '../../utils/value-guards.js';
-import {
-  composeDocumentFile,
-  type DocumentFile,
-  findAppendixSection,
-  type StoredNode,
-  type TemplateFile,
-} from '../index.js';
+import type { DocumentFile, StoredNode, TemplateFile } from '../index.js';
 import { templatePageMetrics } from './template-properties.js';
+import { composeDocumentFile, findAppendixSection } from './template-sections.js';
 
 const paragraph = (text: string): StoredNode => ({
   type: 'paragraph',

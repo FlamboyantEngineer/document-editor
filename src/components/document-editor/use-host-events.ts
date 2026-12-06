@@ -6,16 +6,16 @@ import { keydownHandler } from 'prosemirror-keymap';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { EditAddress } from '../../engine/automation-address.js';
+import { assignElementIds } from '../../engine/element-ids.js';
 import {
-  assignElementIds,
-  type EditAddress,
   ELEMENT_IDS_REPAIR,
   isRemoteTransaction,
   proofingKey,
   type RegionChange,
   type ReviewChange,
-  type Suggestion,
 } from '../../engine/index.js';
+import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import { repairVariableTokens, VARIABLE_TOKENS_REPAIR } from '../../engine/variable-tokens.js';
 import type { TemplatePartChange } from '../../model/index.js';
 import { isPaginationTransaction } from '../../pagination/index.js';

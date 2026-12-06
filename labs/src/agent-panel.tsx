@@ -10,9 +10,8 @@ import {
   applyEdits,
   type AutomationEdit,
   describeBlocks,
-  runSelectionAction,
-  streamText,
-} from '../../src/engine/index.js';
+} from '../../src/document/index.js';
+import { runSelectionAction, streamText } from '../../src/engine/index.js';
 import type { SelectionActionsAdapter } from '../../src/host/index.js';
 
 const AGENT: Actor = { id: 'lab-agent', kind: 'agent', session: 'lab-session' };

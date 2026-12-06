@@ -8,12 +8,12 @@ import { type Command, EditorState } from 'prosemirror-state';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
+import { withElementIds } from '../../src/document/index.js';
 import {
   createDocumentEditing,
   insertDocumentSection,
   insertPageBreak,
   joinDocumentSectionBackward,
-  withElementIds,
 } from '../../src/engine/index.js';
 import {
   BASE_TEMPLATE,

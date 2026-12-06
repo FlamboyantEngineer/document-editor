@@ -255,15 +255,5 @@ export {
   resolveRegionSpacing,
   sectionRestartsNumbering,
 } from './templates/template-scopes.js';
-export type {
-  ComposeDocumentOptions,
-  CreateDocumentOptions,
-} from './templates/template-sections.js';
-export {
-  composeDocumentFile,
-  createDocumentFile,
-  findAppendixSection,
-  findTemplateSection,
-  requiredTemplateSections,
-} from './templates/template-sections.js';
+export { findTemplateSection, requiredTemplateSections } from './templates/template-sections.js';
 export * from './templates/template-settings.js';

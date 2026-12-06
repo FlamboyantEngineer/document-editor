@@ -15,7 +15,8 @@ import {
 } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { countCommits } from '../../../test/render-counts.js';
-import { listCommentAnchors, listSuggestions } from '../../engine/index.js';
+import { listCommentAnchors } from '../../engine/index.js';
+import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import { createMemoryHost } from '../../host/index.js';
 import { createEditorContext } from '../document-editor/editor-context.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
