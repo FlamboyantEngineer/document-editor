@@ -7,43 +7,8 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/collab/convert.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow-diff.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow-replay.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/rebase-footnotes.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/rebase-remarkup.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/rebase-rows.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/collab/refused-content.ts": {
     "anti-slop(no-unknown-parameters)": 2
-  },
-  "src/collab/room-scope.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/sync-convergence.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/sync-text-fuzz.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/document-comments/comment-controls.ts": {
     "@nkzw(require-use-effect-arguments)": 1

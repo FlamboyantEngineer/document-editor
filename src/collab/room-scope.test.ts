@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { expect, it, vi } from 'vitest';
 import { headlessEditor, readFixture, undoManagerOf } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import type { CommentThread } from '../host/comment-adapters.js';
+import fieldRoom from '../../test/fixtures/documents/contracts/field-room.json' with { type: 'json' };
+import { expectDocumentFile } from '../../test/stored-files.js';
 import { createMemoryHost } from '../host/index.js';
 import type { DocumentFile } from '../model/index.js';
 import { createRoomCommentStore } from './comment-store.js';
@@ -82,16 +82,7 @@ it('DOCE-COLLAB-7.1 converts named field snapshots independently with full docum
 });
 
 it('DOCE-COLLAB-7.1 freezes the named room layout and discussion record contract', async () => {
-  const fixture = JSON.parse(
-    readFileSync('test/fixtures/documents/contracts/field-room.json', 'utf8'),
-  ) as {
-    fieldKey: string;
-    roots: string[];
-    presenceField: string;
-    commentKeys: string[];
-    document: DocumentFile;
-    thread: CommentThread;
-  };
+  const fixture = { ...fieldRoom, document: expectDocumentFile(fieldRoom.document, 'field room') };
   const doc = new Doc();
   const scope = createRoomScope(doc, fixture.fieldKey);
   writeRoomDocument(doc, fixture.document, { schema, scope });

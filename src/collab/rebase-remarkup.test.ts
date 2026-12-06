@@ -11,7 +11,7 @@ import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
-import type { DocumentFile } from '../model/index.js';
+import { expectDocumentFile } from '../../test/stored-files.js';
 import { keptTextStep } from './kept-text.js';
 import { rebaseSteps } from './rebase.js';
 
@@ -354,7 +354,7 @@ const unnamed = (doc: Node) => {
 };
 
 describe('typing whose block the shared steps replaced, refitted (DOCE-COLLAB-4.13)', () => {
-  const TABLE = readFixture(tableSimple as unknown as DocumentFile);
+  const TABLE = readFixture(expectDocumentFile(tableSimple, 'tableSimple'));
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 puts it in the block that took its place, making up no blocks', () => {
     const caption = startOf(TABLE, 'Weekly rainfall');

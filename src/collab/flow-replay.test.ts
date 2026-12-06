@@ -15,7 +15,7 @@ import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { afterCommand, FLOW_START as START, positionOf } from '../../test/flow-edits.js';
 import { expectPresent } from '../../test/narrowing.js';
-import type { DocumentFile } from '../model/index.js';
+import { parseDocumentFile } from '../../test/stored-files.js';
 import { deepChangeOf, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { replayChange } from './replay.js';
@@ -24,9 +24,7 @@ const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
   .sort()
-  .map((file) =>
-    readFixture(JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile),
-  );
+  .map((file) => readFixture(parseDocumentFile(readFileSync(join(fixtures, file), 'utf8'), file)));
 
 // Sends `b` from a writer whose room holds `a`, and replays what a reader sees on `a`.
 function replayed(a: Node, b: Node): Transform {
