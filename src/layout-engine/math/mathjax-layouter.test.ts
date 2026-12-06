@@ -7,6 +7,7 @@ import { SVG } from '@mathjax/src/js/output/svg.js';
 import { asyncLoad } from '@mathjax/src/js/util/AsyncLoad.js';
 import { describe, expect, it, vi } from 'vitest';
 import { fingerprintLayouts, katexTree, mathCases } from '../../../test/math-layouts.js';
+import type { MathTree } from '../../engine/math-typeset.js';
 import { isString } from '../../utils/value-guards.js';
 import type { MathLayouter } from '../math-atoms.js';
 import { createMathJaxLayouter, MATHJAX_RELEASE, mathMarkup } from './mathjax-layouter.js';
@@ -19,9 +20,9 @@ async function layouter(): Promise<MathLayouter> {
   return createMathJaxLayouter();
 }
 
-const elements = (tree: { tag: string; children: readonly unknown[] }): string[] => [
+const elements = (tree: Pick<MathTree, 'tag' | 'children'>): string[] => [
   tree.tag,
-  ...tree.children.flatMap((child) => (isString(child) ? [] : elements(child as typeof tree))),
+  ...tree.children.flatMap((child) => (isString(child) ? [] : elements(child))),
 ];
 
 describe('DOCE-PAGINATION-12.12 equations laid out and drawn by MathJax', () => {

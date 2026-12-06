@@ -96,7 +96,7 @@ describe('caption labels', () => {
   });
 
   it('DOCE-PAGINATION-10.7 labels a caption without text without the separator, which belongs to the text', () => {
-    const empty = { type: 'caption', content: [] } as unknown as StoredNode;
+    const empty: StoredNode = { type: 'caption', content: [] };
     const doc = documentOf([
       { type: 'table', content: [empty, row('a')] },
       {

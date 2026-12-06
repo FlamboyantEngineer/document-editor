@@ -6,6 +6,7 @@
 // value, an empty string included, is the template's own. Objects merge setting by setting; lists
 // replace the parent's list whole.
 
+import type { Fields } from '../../utils/value-guards.js';
 import type { StoredContent } from './document-format.js';
 
 /** The current template format version. */
@@ -348,7 +349,7 @@ export interface TemplateSection {
   /** The section's own change bars, over the document's. */
   changeBars?: ChangeBarSettings | null;
   /** The host's own settings for the section, keyed by the host's name for them. */
-  extensions?: Record<string, unknown> | null;
+  extensions?: Fields | null;
 }
 
 /** A stored template. */
@@ -382,7 +383,7 @@ export interface TemplateFile {
    * The host's own settings, keyed by the host's name for them, inherited like the rest. A keyed
    * collection is a record, so a template overrides one entry; `extensionRecord` reads it.
    */
-  extensions?: Record<string, unknown> | null;
+  extensions?: Fields | null;
 }
 
 /**

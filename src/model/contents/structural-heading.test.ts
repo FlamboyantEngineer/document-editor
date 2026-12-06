@@ -27,16 +27,16 @@ const DOCUMENT: StoredNode[] = [
 ];
 
 // Each heading's text and whether it is structural.
-function headingRule(content: StoredNode[] = DOCUMENT): Record<string, boolean> {
+function headingRule(content: StoredNode[] = DOCUMENT) {
   const doc = readDocumentFile(
     { formatVersion: 1, sections: [{ name: null, content }] },
     documentSchema,
   ).doc;
-  const found: Record<string, boolean> = {};
+  const found: [string, boolean][] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name === 'heading') found[node.textContent] = isStructuralHeading(doc, pos);
+    if (node.type.name === 'heading') found.push([node.textContent, isStructuralHeading(doc, pos)]);
   });
-  return found;
+  return Object.fromEntries(found);
 }
 
 describe('structural headings', () => {

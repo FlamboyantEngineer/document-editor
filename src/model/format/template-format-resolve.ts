@@ -2,7 +2,7 @@
 // names none inherits the host's base template. The host loads each template from its own store; the
 // one walk is driven by a synchronous or an asynchronous loader.
 
-import { type Fields, isString, requireDefined } from '../../utils/value-guards.js';
+import { isFields, isString, requireDefined } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import type {
   RegionSettings,
@@ -10,12 +10,6 @@ import type {
   TemplateSection,
   TemplateStyles,
 } from './template-format.js';
-
-type LooseRecord = Fields;
-
-function isRecord(value: unknown): value is LooseRecord {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 // Host extensions merge as ordinary data. Their keys name neither page regions nor contents
 // levels. Paragraph numbering also replaces its levels together as one scheme.
@@ -29,38 +23,51 @@ function settingKey(parent: string | null, name: string): string | null {
 // Contents levels are kept by their place, so a template that sets one level keeps the others it
 // inherits. Paragraph numbering levels describe one scheme together, so a template's list replaces
 // the one it inherits whole.
-function mergeLevels(parent: unknown[], child: unknown[]): unknown[] {
+function mergeLevels<V>(parent: readonly unknown[], child: V & readonly unknown[]): V {
+  const merged = cloneJson(child);
   const length = Math.max(parent.length, child.length);
-  return Array.from({ length }, (_, index) => mergeValue(parent[index], child[index], ''));
+  for (let index = 0; index < length; index += 1)
+    Reflect.set(merged, index, mergeValue(parent[index], child[index], ''));
+  return merged;
 }
 
-function mergeValue(parent: unknown, child: unknown, key: string | null): unknown {
+// The merge into a copy: a value over the one it inherits. Each object setting starts as a copy of
+// the inherited one, in its order, and takes each of its own settings merged over it.
+function mergeValue<V>(
+  parent: V | null | undefined,
+  child: V | null | undefined,
+  key: string | null,
+): V | null | undefined {
   if (child === null || child === undefined) return cloneJson(parent);
-  if ((key === 'header' || key === 'footer') && isRecord(child) && child.inherit === true)
+  if ((key === 'header' || key === 'footer') && isFields(child) && child.inherit === true)
     return cloneJson(parent);
   if (key === 'levels' && Array.isArray(parent) && Array.isArray(child)) {
-    return mergeLevels(parent, child);
+    const inherited: readonly unknown[] = parent;
+    return mergeLevels(inherited, child);
   }
-  if (!isRecord(parent) || !isRecord(child)) return cloneJson(child);
-  const keys = new Set([...Object.keys(parent), ...Object.keys(child)]);
-  return Object.fromEntries(
-    Array.from(keys, (name) => {
-      const inherited = Object.hasOwn(parent, name) ? parent[name] : undefined;
-      const own = Object.hasOwn(child, name) ? child[name] : undefined;
-      return [name, mergeValue(inherited, own, settingKey(key, name))];
-    }),
-  );
+  if (!isFields(parent) || !isFields(child)) return cloneJson(child);
+  const merged = cloneJson(parent);
+  for (const name of Object.keys(child)) {
+    const inherited = Object.hasOwn(parent, name) ? parent[name] : undefined;
+    Reflect.set(merged, name, mergeValue(inherited, child[name], settingKey(key, name)));
+  }
+  return merged;
 }
 
 /**
  * Settings over the settings they inherit, into a copy, by the template inheritance rule: a
- * section's styles over the template's, for example.
+ * section's styles over the template's, for example. Nothing when neither sets any.
  */
+export function mergeTemplateSettings<T>(inherited: T, own: T | null | undefined): T;
 export function mergeTemplateSettings<T>(
   inherited: T | null | undefined,
   own: T | null | undefined,
-): T {
-  return mergeValue(inherited, own, '') as T;
+): T | null | undefined;
+export function mergeTemplateSettings<T>(
+  inherited: T | null | undefined,
+  own: T | null | undefined,
+): T | null | undefined {
+  return mergeValue(inherited, own, '');
 }
 
 const HEADING_KEYS = [
@@ -114,12 +121,13 @@ function withoutBlankFormats(template: TemplateFile): TemplateFile['references']
  * a numbering format first takes the nearest higher level's it sets (`withInheritedHeadingFormats`).
  */
 export function mergeTemplateFiles(parent: TemplateFile | null, child: TemplateFile): TemplateFile {
-  const own = {
+  const own: TemplateFile = {
     ...child,
     styles: withInheritedHeadingFormats(child.styles),
     references: withoutBlankFormats(child),
   };
-  const merged = mergeValue(parent, own, '') as TemplateFile;
+  // A template of its own always gives a merged template.
+  const merged = requireDefined(mergeValue(parent, own, ''), 'merged template');
   merged.id = child.id;
   merged.parent = child.parent ?? null;
   return merged;

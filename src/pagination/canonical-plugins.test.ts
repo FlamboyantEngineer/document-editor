@@ -1,6 +1,7 @@
 import { Slice } from 'prosemirror-model';
 import { type EditorState, Plugin } from 'prosemirror-state';
 import { afterEach, describe, expect, it } from 'vitest';
+import { dragEvent } from '../../test/clipboard-events.js';
 import { canonicalState, mount, positionOf } from '../../test/projection-fixtures.js';
 
 afterEach(() => {
@@ -53,7 +54,7 @@ describe('the canonical plugins on the pages', () => {
       handle(view, at, $at.parent, $at.before(), click, true),
     );
     const dropped = view.someProp('handleDrop', (handle) =>
-      handle(view, new Event('drop') as DragEvent, Slice.empty, true),
+      handle(view, dragEvent(), Slice.empty, true),
     );
     const press = new KeyboardEvent('keypress', { key: 'x' });
     const pressed = view.someProp('handleKeyPress', (handle) => handle(view, press));

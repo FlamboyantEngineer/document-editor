@@ -7,11 +7,11 @@ import {
   standInBlockLayout,
   standInTextLayout,
 } from '../../../test/layout-engine-fixtures.js';
-import type { ContainerMeasurement, LayoutBlock } from '../../model/index.js';
+import { expectContainer } from '../../../test/measurements.js';
+import type { LayoutBlock } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../../model/templates/base-template.js';
 import { createPagesTextEngine } from '../../pagination/text-engine.js';
-import { isString } from '../../utils/value-guards.js';
 import { tableBorders, tableColumns } from './table-columns.js';
 import type { BlockGeometry } from './types.js';
 
@@ -26,7 +26,7 @@ function blockOf(geometry: BlockGeometry): LayoutBlock {
 }
 
 const rowsOf = (block: LayoutBlock) =>
-  (block.measurement as ContainerMeasurement).children.map(({ top, bottom }) => [top, bottom]);
+  expectContainer(block.measurement).children.map(({ top, bottom }) => [top, bottom]);
 
 const figure = (inner: ReturnType<typeof table>, length = 0) =>
   node('table_figure', null, [caption('table_caption', length), inner]);
@@ -129,12 +129,17 @@ describe('table rows', () => {
     const grid = TableMap.get(inner);
     const slots = grid.map;
     let reads = 0;
-    grid.map = new Proxy(slots, {
-      get(target, key, receiver) {
-        if (isString(key) && /^\d+$/.test(key)) reads += 1;
-        return Reflect.get(target, key, receiver) as unknown;
-      },
-    });
+    const counted: number[] = [];
+    for (const [index, slot] of slots.entries()) {
+      Object.defineProperty(counted, index, {
+        enumerable: true,
+        get: () => {
+          reads += 1;
+          return slot;
+        },
+      });
+    }
+    grid.map = counted;
     try {
       const block = blockOf(layout.layoutBlock(figure(inner), place));
       expect(rowsOf(block)).toHaveLength(32);
@@ -247,9 +252,9 @@ function cellLine(textAlign: string) {
   const own = node('table_cell', { textAlign }, [node('paragraph', null, [schema.text('Start')])]);
   const wide = node('table_cell', null, [node('paragraph', null, [schema.text('Run')])]);
   const shown = figure(table(null, row(own, wide)));
-  const [lines] = [...engine.nestedLines(shown, null).entries()]
-    .filter(([block]) => block === own.firstChild)
-    .map(([, drawn]) => drawn);
+  const [lines] = [...engine.nestedLines(shown, null).entries()].flatMap(([block, drawn]) =>
+    block === own.firstChild ? [drawn] : [],
+  );
   engine.destroy();
   if (!lines) throw new Error('no lines for the cell');
   return { line: lines.lines[0], width: lines.width, justify: lines.justify };

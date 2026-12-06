@@ -13,8 +13,7 @@ import { DOCUMENT_NODE_ORDER } from './node-order.js';
  * its own fields beside these, such as a run's id, hashes of the sources that ran or a list of the
  * parts it compiled in, which are kept as given; checking them is the host's.
  */
-export interface ScriptProvenance {
-  readonly [field: string]: unknown;
+export interface ScriptProvenance extends Fields {
   /** What ran the script, such as a host's runner or catalog entry. */
   source?: string | null;
   /** The revision of the script that ran, as the host names it. */
@@ -28,8 +27,7 @@ export interface ScriptProvenance {
  * host records its own fields beside these, such as the signer's role or the evidence of their
  * decision, which are kept as given.
  */
-export interface ScriptSignature {
-  readonly [field: string]: unknown;
+export interface ScriptSignature extends Fields {
   person: string;
   label?: string | null;
   revision?: string | null;

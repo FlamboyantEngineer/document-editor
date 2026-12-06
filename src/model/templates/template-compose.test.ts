@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isNumber } from '../../utils/value-guards.js';
 import {
   composeDocumentFile,
   type DocumentFile,
@@ -49,6 +50,13 @@ const TEMPLATE = (cover: StoredNode[]): TemplateFile => ({
 
 const texts = (nodes: readonly StoredNode[] | undefined) =>
   (nodes ?? []).map((node) => node.type + ':' + (node.content?.[0]?.text ?? ''));
+
+// A stored cell's first column width, when it holds one.
+function firstColumnWidth(cell: StoredNode): number | undefined {
+  const widths = cell.attrs?.colwidth;
+  const first: unknown = Array.isArray(widths) ? widths[0] : undefined;
+  return isNumber(first) ? first : undefined;
+}
 
 describe('composing imported documents', () => {
   it('DOCE-IMPORT-3.2 composes a wide run of unmatched blocks in order', () => {
@@ -115,7 +123,7 @@ describe('composing imported documents', () => {
       newId: counter(),
     });
     const widths = (file.sections[1]?.content ?? []).map((node) =>
-      (node.content?.[0]?.content ?? []).map((cell) => (cell.attrs?.colwidth as number[])[0]),
+      (node.content?.[0]?.content ?? []).map(firstColumnWidth),
     );
     for (const columns of widths) {
       expect(columns.reduce((total: number, each) => total + (each ?? 0), 0)).toBe(

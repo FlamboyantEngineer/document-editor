@@ -4,7 +4,7 @@ import { createDocumentSchema } from '../index.js';
 
 describe('createDocumentSchema on a server', () => {
   it('DOCE-SCHEMA-1.1 builds without a DOM and reads a stored document', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const schema = createDocumentSchema();
     const doc = schema.nodeFromJSON({
       type: 'doc',

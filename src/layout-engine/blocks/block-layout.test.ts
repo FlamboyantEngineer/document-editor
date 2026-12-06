@@ -50,10 +50,7 @@ interface Section {
   readonly blocks: ProseMirrorNode[];
 }
 
-function sectionsOf(name: string): {
-  template: ReturnType<typeof readRegressionTemplate>;
-  sections: Section[];
-} {
+function sectionsOf(name: string) {
   const file = readRegressionDocument(name);
   const template = readRegressionTemplate(file.template?.id ?? 'regression-base');
   const { doc } = readDocumentFile(file, schema);

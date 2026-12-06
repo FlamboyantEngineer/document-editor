@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { findNode, parseMarkup } from '../../test/document-markup.js';
+import { rectList } from '../../test/rect-lists.js';
 import {
   LAYOUT_RULES,
   type LayoutBlock,
@@ -30,6 +31,11 @@ function paragraph(text: string) {
 beforeEach(() => {
   installFakeCanvas();
 });
+
+// The host's rules as the engine reads them each time, which a test replaces.
+interface CurrentRules {
+  current: LayoutRules;
+}
 
 describe('createPagesTextEngine', () => {
   it('DOCE-PAGINATION-11.1 DOCE-PAGINATION-5.3 lays a paragraph out once, and keeps it while its node does', () => {
@@ -100,7 +106,7 @@ describe('createPagesTextEngine', () => {
   });
 
   it('DOCE-PAGINATION-14.1 lays a block its host rule sizes out at that size, though a host view draws it', () => {
-    const rules: { current: LayoutRules } = {
+    const rules: CurrentRules = {
       current: {
         blockquote: {
           size: ({ width, text }) => ({
@@ -158,7 +164,7 @@ describe('createPagesTextEngine', () => {
   it('DOCE-PAGINATION-14.1 sets an inline node its host rule sizes on its line at that box, in the line’s width', () => {
     const widths: number[] = [];
     const tall = { width: 30, height: 80, baseline: 70 };
-    const rules: { current: LayoutRules } = {
+    const rules: CurrentRules = {
       current: {
         mention: {
           size: ({ width }) => {
@@ -785,43 +791,39 @@ describe('split paragraphs on the engine', () => {
   });
 });
 
-// The DOM geometry a layout may read, counted while the engine lays text out.
-const GEOMETRY: readonly [object, string][] = [
-  [Element.prototype, 'getBoundingClientRect'],
-  [Element.prototype, 'getClientRects'],
-  [Range.prototype, 'getBoundingClientRect'],
-  [Range.prototype, 'getClientRects'],
-  [HTMLElement.prototype, 'offsetWidth'],
-  [HTMLElement.prototype, 'offsetHeight'],
-  [Element.prototype, 'clientWidth'],
-  [Element.prototype, 'clientHeight'],
-  [window, 'getComputedStyle'],
+// The DOM geometry a layout may read, counted while the engine lays text out, each with a neutral
+// value to give: a method's result or a getter's.
+const GEOMETRY: readonly (readonly [object, string, 'value' | 'get', () => object | number])[] = [
+  [Element.prototype, 'getBoundingClientRect', 'value', () => new DOMRect()],
+  [Element.prototype, 'getClientRects', 'value', () => rectList()],
+  [Range.prototype, 'getBoundingClientRect', 'value', () => new DOMRect()],
+  [Range.prototype, 'getClientRects', 'value', () => rectList()],
+  [HTMLElement.prototype, 'offsetWidth', 'get', () => 0],
+  [HTMLElement.prototype, 'offsetHeight', 'get', () => 0],
+  [Element.prototype, 'clientWidth', 'get', () => 0],
+  [Element.prototype, 'clientHeight', 'get', () => 0],
+  [window, 'getComputedStyle', 'value', () => document.createElement('div').style],
 ];
 
 function countGeometryReads(): string[] {
   const reads: string[] = [];
-  for (const [owner, name] of GEOMETRY) {
+  for (const [owner, name, kind, neutral] of GEOMETRY) {
     const descriptor = Object.getOwnPropertyDescriptor(owner, name);
-    if (descriptor?.get) {
-      vi.spyOn(owner as never, name as never, 'get').mockImplementation(function (this: unknown) {
-        reads.push(name);
-        return descriptor.get?.call(this) as never;
-      });
-    } else {
-      const original = descriptor?.value as ((...args: unknown[]) => unknown) | undefined;
-      Object.defineProperty(owner, name, {
-        configurable: true,
-        writable: true,
-        value(this: unknown, ...args: unknown[]) {
-          reads.push(name);
-          return original?.apply(this, args) ?? new DOMRect();
-        },
-      });
-      restores.push(() => {
-        if (descriptor) Object.defineProperty(owner, name, descriptor);
-        else Reflect.deleteProperty(owner, name);
-      });
-    }
+    const read = () => {
+      reads.push(name);
+      return neutral();
+    };
+    Object.defineProperty(
+      owner,
+      name,
+      kind === 'get'
+        ? { configurable: true, get: read }
+        : { configurable: true, writable: true, value: read },
+    );
+    restores.push(() => {
+      if (descriptor) Object.defineProperty(owner, name, descriptor);
+      else Reflect.deleteProperty(owner, name);
+    });
   }
   return reads;
 }

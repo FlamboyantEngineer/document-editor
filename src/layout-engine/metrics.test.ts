@@ -16,7 +16,7 @@ const context = () => {
       return {
         fontBoundingBoxAscent: size * 0.9,
         fontBoundingBoxDescent: size * 0.2,
-      } as TextMetrics;
+      };
     },
   };
 };

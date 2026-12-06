@@ -18,7 +18,7 @@ function codeTable(node: ProseMirrorNode): LineTable {
   let from = 0;
   for (const part of node.textContent.split('\n')) {
     const to = from + part.length;
-    lines.push({ from, to, top: lines.length * 20, height: 20 } as TextLine);
+    lines.push({ from, to, width: 0, left: 0, top: lines.length * 20, height: 20, end: 'break' });
     from = to + 1;
   }
   return { width: 200, overhead: 0, height: lines.length * 20, lines };

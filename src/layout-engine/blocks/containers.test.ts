@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blockBuilders, standInBlockLayout } from '../../../test/layout-engine-fixtures.js';
-import type { ContainerMeasurement, LayoutBlock } from '../../model/index.js';
+import { expectContainer } from '../../../test/measurements.js';
+import type { LayoutBlock } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { stackBoxes, stackContainer } from './stack.js';
 import type { BlockGeometry } from './types.js';
@@ -16,7 +17,7 @@ function blockOf(geometry: BlockGeometry): LayoutBlock {
 }
 
 const childrenOf = (block: LayoutBlock) =>
-  (block.measurement as ContainerMeasurement).children.map(({ top, bottom }) => [top, bottom]);
+  expectContainer(block.measurement).children.map(({ top, bottom }) => [top, bottom]);
 
 describe('text blocks', () => {
   it('DOCE-PAGINATION-10.3 takes a paragraph’s lines and margins from the text layout', () => {
@@ -75,8 +76,8 @@ describe('lists', () => {
     ]);
     const last = blockOf(layout.layoutBlock(list(item(paragraph(10), nested)), place));
     expect(last).toMatchObject({ height: 36, marginBottom: 8 });
-    const items = (last.measurement as ContainerMeasurement).children;
-    expect((items[0]?.measurement as ContainerMeasurement).overhead).toBe(0);
+    const items = expectContainer(last.measurement).children;
+    expect(expectContainer(items[0]?.measurement).overhead).toBe(0);
   });
 
   it('DOCE-PAGINATION-10.3 passes a last block’s margin out of an item but keeps a checklist item’s in', () => {
@@ -158,7 +159,7 @@ describe('layout sections', () => {
       [0, 66],
       [0, 66],
     ]);
-    const columns = (block.measurement as ContainerMeasurement).children;
+    const columns = expectContainer(block.measurement).children;
     expect(columns[0]?.measurement).toMatchObject({ overhead: 12 });
     expect(childrenOf({ ...block, measurement: columns[0]?.measurement })).toEqual([
       [0, 18],

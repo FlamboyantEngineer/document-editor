@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
+import { clipboardEvent } from '../../test/clipboard-events.js';
 import { documentSchema } from '../../test/document-markup.js';
 import {
   canonicalState,
@@ -76,7 +77,7 @@ describe('the clipboard on the pages', () => {
     const end = positionOf(view.state.doc, 'five') + 'five'.length;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
     // jsdom has no ClipboardEvent, and a paste reads none of the event here.
-    view.pasteHTML(dom.innerHTML, new Event('paste') as ClipboardEvent);
+    view.pasteHTML(dom.innerHTML, clipboardEvent());
     drain();
     expect(pageCount(projection.state.doc)).toBe(1);
     expect(textOf(projection.state.doc)).toContain('Epsilon fivetwo');
@@ -97,9 +98,7 @@ describe('the clipboard on the pages', () => {
     });
     const end = positionOf(view.state.doc, 'five') + 'five'.length;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
-    const pasted = view.someProp('handlePaste', (handle) =>
-      handle(view, new Event('paste') as ClipboardEvent, slice),
-    );
+    const pasted = view.someProp('handlePaste', (handle) => handle(view, clipboardEvent(), slice));
     drain();
     expect(pasted).toBe(true);
     expect(pageCount(projection.state.doc)).toBe(1);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { isNumber } from '../../utils/value-guards.js';
 import {
   composeDocumentFile,
   createDocumentFile,
@@ -18,6 +19,13 @@ const TEMPLATE: Pick<TemplateFile, 'sections'> = {
     { name: 'body', required: true },
   ],
 };
+
+// A stored cell's first column width, when it holds one.
+function firstColumnWidth(cell: StoredNode): number | undefined {
+  const widths = cell.attrs?.colwidth;
+  const first: unknown = Array.isArray(widths) ? widths[0] : undefined;
+  return isNumber(first) ? first : undefined;
+}
 
 describe('template sections', () => {
   it('DOCE-TEMPLATES-4.1 finds a section by name', () => {
@@ -273,7 +281,7 @@ describe('new and composed documents', () => {
       file.sections
         .find((section) => section.name === name)
         ?.content.find((node) => node.type === 'table')
-        ?.content?.[0]?.content?.map((cell) => (cell.attrs?.colwidth as number[])[0]);
+        ?.content?.[0]?.content?.map(firstColumnWidth);
     // A4 is 793.7 pixels wide less two 75.6 pixel margins; landscape, 1122.5 less the same.
     expect(widthsIn('summary')).toEqual([321, 321]);
     expect(widthsIn('wide')).toEqual([485, 485]);

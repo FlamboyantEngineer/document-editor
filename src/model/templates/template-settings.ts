@@ -2,7 +2,7 @@
 // settings over the lists', each level's type over the entries' and its leader over the list's),
 // the entries of a host's keyed extension collection, and the settings a template leaves unset.
 
-import { isBoolean, isFields, isNumber } from '../../utils/value-guards.js';
+import { type Fields, isBoolean, isFields, isNumber } from '../../utils/value-guards.js';
 import type {
   ContentsKindSettings,
   ContentsLeader,
@@ -98,10 +98,7 @@ export function resolveContentsList(
  * The entries of a keyed collection a host keeps in `extensions`, after inheritance: an entry set
  * to `false` removes the one inherited, as null inherits it.
  */
-export function extensionRecord(
-  template: Pick<TemplateFile, 'extensions'>,
-  name: string,
-): Record<string, unknown> {
+export function extensionRecord(template: Pick<TemplateFile, 'extensions'>, name: string): Fields {
   const record = template.extensions?.[name];
   if (!isRecord(record)) return {};
   return Object.fromEntries(Object.entries(record).filter(([, entry]) => entry !== false));
