@@ -37,7 +37,7 @@ describe('the editor context', () => {
     const context = contextOf({ isSuggesting: true, markup: 'simple', layout: 'web', zoom: 125 });
     expect(context).toMatchObject({
       mode: 'suggest',
-      suggesting: true,
+      isSuggesting: true,
       markup: 'simple',
       layout: 'web',
       zoom: 125,

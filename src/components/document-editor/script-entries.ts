@@ -94,9 +94,9 @@ export function startScripts(
  */
 export function scriptsWaitReason(
   view: EditorView,
-  { labels, suggesting }: { labels: DocumentEditorLabels; suggesting?: boolean | undefined },
+  { labels, isSuggesting }: { labels: DocumentEditorLabels; isSuggesting?: boolean | undefined },
 ): string | null {
-  if (suggesting) return labels.reasonSuggesting;
+  if (isSuggesting) return labels.reasonSuggesting;
   return getScriptsState(view.state).running.size > 0 ? labels.reasonScriptsRunning : null;
 }
 const disabled = (reason: string | null) =>

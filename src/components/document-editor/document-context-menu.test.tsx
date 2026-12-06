@@ -224,9 +224,9 @@ describe('DocumentContextMenu', () => {
     );
     await openMenu(user);
     expect(seen.mock.lastCall?.[0]).toMatchObject({
-      editable: true,
+      isEditable: true,
       mode: 'suggest',
-      suggesting: true,
+      isSuggesting: true,
       markup: 'simple',
       layout: 'web',
       zoom: 150,
