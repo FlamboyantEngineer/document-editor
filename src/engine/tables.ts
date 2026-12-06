@@ -118,7 +118,7 @@ export function moveTableLine(line: TableLine, to: number): Command {
 }
 
 /** Moves the rows or columns the selection covers one place back (-1) or forward (1). */
-export function moveSelectedTableLine(axis: TableAxis, direction: -1 | 1): Command {
+function moveSelectedTableLine(axis: TableAxis, direction: -1 | 1): Command {
   const target = (first: number, end: number) => (direction < 0 ? first - 1 : end);
   return (state, dispatch, view) => {
     const found = findTable(state.selection.$from);

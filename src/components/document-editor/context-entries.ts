@@ -10,12 +10,12 @@ import { type EditorState, TextSelection } from 'prosemirror-state';
 import { findTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import type { EditAddress } from '../../engine/automation-address.js';
+import { objectBlockAt } from '../../engine/block-commands.js';
 import {
   canStartComment,
   clearFormatting,
   decideWithPolicy,
   insertAbbreviation,
-  objectBlockAt,
   shortcutLabel,
   shortcutsOf,
   suggestionPermissions,

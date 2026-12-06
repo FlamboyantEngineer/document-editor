@@ -1,7 +1,7 @@
 // The names each entry of the package exports (DOCE-ENTRY-3), read from the sources the entries
-// are built from, and the names more than one entry exports.
+// are built from: the names more than one entry exports, and the names no spec makes public.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 
@@ -18,6 +18,20 @@ export function packageEntries(root) {
 
 /** Every name, value or type, that each entry exports, sorted. */
 export function readEntryNames(root, entries = packageEntries(root)) {
+  const { program, files } = entryProgram(root, entries);
+  const checker = program.getTypeChecker();
+  return Object.fromEntries(
+    entries.map(({ entry }, index) => [
+      entry,
+      checker
+        .getExportsOfModule(files[index])
+        .map((symbol) => symbol.name)
+        .sort(),
+    ]),
+  );
+}
+
+function entryProgram(root, entries) {
   const config = ts.getParsedCommandLineOfConfigFile(
     join(root, 'tsconfig.build.json'),
     {},
@@ -34,15 +48,13 @@ export function readEntryNames(root, entries = packageEntries(root)) {
     config.options,
   );
   const checker = program.getTypeChecker();
-  return Object.fromEntries(
-    entries.map(({ entry, source }) => {
-      const file = program.getSourceFile(join(root, source));
-      const module = file && checker.getSymbolAtLocation(file);
-      if (!module) throw new Error(`${entry}: ${source} is not a module`);
-      const names = checker.getExportsOfModule(module).map((symbol) => symbol.name);
-      return [entry, names.sort()];
-    }),
-  );
+  const files = entries.map(({ entry, source }) => {
+    const file = program.getSourceFile(join(root, source));
+    const module = file && checker.getSymbolAtLocation(file);
+    if (!module) throw new Error(`${entry}: ${source} is not a module`);
+    return module;
+  });
+  return { program, files };
 }
 
 /** The names more than one entry exports, each with the entries that do, sorted by name. */
@@ -54,4 +66,110 @@ export function namesWithTwoHomes(namesByEntry) {
   const shared = [];
   for (const [name, entries] of homes) if (entries.length > 1) shared.push({ name, entries });
   return shared.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+const TYPE_FLAGS =
+  ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum | ts.SymbolFlags.Class;
+
+// The identifiers of a declaration that a caller sees: a function's signature but not its body,
+// a variable's type, or the signature of the function it holds, but not the rest of its value.
+function visibleIdentifiers(declaration) {
+  const found = [];
+  const visit = (node) => {
+    if (ts.isIdentifier(node)) found.push(node);
+    if (ts.isFunctionLike(node)) {
+      for (const part of [...(node.typeParameters ?? []), ...node.parameters, node.type]) {
+        if (part) visit(part);
+      }
+      return;
+    }
+    if (ts.isVariableDeclaration(node)) {
+      if (node.type) visit(node.type);
+      if (node.initializer) visitValue(node.initializer);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  // A value's own data is not its surface; the functions it is built from are.
+  const visitValue = (node) => {
+    if (ts.isFunctionLike(node)) visit(node);
+    else if (
+      ts.isCallExpression(node) ||
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node)
+    ) {
+      ts.forEachChild(node, visitValue);
+    } else if (ts.isTypeNode(node)) visit(node);
+  };
+  visit(declaration);
+  return found;
+}
+
+/**
+ * Every name each entry exports, with whether it is a type and the types of the same entry that
+ * its declaration shows a caller.
+ */
+export function readEntrySurface(root, entries = packageEntries(root)) {
+  const { program, files } = entryProgram(root, entries);
+  const checker = program.getTypeChecker();
+  const resolve = (symbol) =>
+    symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  return Object.fromEntries(
+    entries.map(({ entry }, index) => {
+      const exported = checker.getExportsOfModule(files[index]);
+      const names = new Map(exported.map((symbol) => [resolve(symbol), symbol.name]));
+      const surface = /** @type {Record<string, { type: boolean; shows: string[] }>} */ ({});
+      for (const symbol of exported) {
+        const target = resolve(symbol);
+        /** @type {Set<string>} */
+        const shows = new Set();
+        for (const declaration of target.declarations ?? []) {
+          for (const identifier of visibleIdentifiers(declaration)) {
+            const found = checker.getSymbolAtLocation(identifier);
+            const name = found && names.get(resolve(found));
+            if (name && name !== symbol.name) shows.add(name);
+          }
+        }
+        surface[symbol.name] = {
+          type: (target.flags & TYPE_FLAGS) !== 0 && (target.flags & ts.SymbolFlags.Value) === 0,
+          shows: [...shows].sort(),
+        };
+      }
+      return [entry, surface];
+    }),
+  );
+}
+
+/**
+ * The names of an entry that are not public: a name is public when a spec names it, and a type
+ * also when a public name's declaration shows it to a caller.
+ */
+export function unnamedExports(surface, specWords) {
+  const reached = new Set(Object.keys(surface).filter((name) => specWords.has(name)));
+  const queue = [...reached];
+  for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+    for (const shown of surface[name]?.shows ?? []) {
+      if (!reached.has(shown) && surface[shown]?.type) {
+        reached.add(shown);
+        queue.push(shown);
+      }
+    }
+  }
+  return Object.keys(surface)
+    .filter((name) => !reached.has(name))
+    .sort();
+}
+
+/** Every word of the specs' text. */
+export function readSpecWords(root) {
+  const words = new Set();
+  for (const file of readdirSync(join(root, 'specs'))) {
+    if (!file.endsWith('.md')) continue;
+    for (const word of readFileSync(join(root, 'specs', file), 'utf8').match(
+      /[A-Za-z_$][\w$]*/gu,
+    ) ?? []) {
+      words.add(word);
+    }
+  }
+  return words;
 }

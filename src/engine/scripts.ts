@@ -95,19 +95,6 @@ function outputTransaction(
   return tr.setMeta(scriptsKey, meta).setMeta(suggestionsKey, 'script');
 }
 
-/** The outputs a run produced, by block id, put in as one change. */
-export function applyScriptOutputs(
-  outputs: ReadonlyMap<string, ScriptOutput>,
-  renderedAt: string,
-): Command {
-  return (state, dispatch) => {
-    const tr = outputTransaction(state, outputs, renderedAt);
-    if (!tr.docChanged) return false;
-    dispatch?.(tr);
-    return true;
-  };
-}
-
 /** The error `runScripts` rejects with while another run of the view's scripts is in flight. */
 export interface ScriptsBusyError extends Error {
   name: 'ScriptsBusyError';

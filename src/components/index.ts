@@ -8,7 +8,6 @@ export type {
   MentionCardTarget,
   ThreadActionTarget,
 } from './document-comments/index.js';
-export { DEFAULT_COMMENTS_LABELS } from './document-comments/index.js';
 export { DocumentCommentsPanel } from './document-comments/index.js';
 export type {
   ContextKind,
@@ -28,7 +27,6 @@ export type {
   DocumentMarkup,
   DocumentMenu,
   DocumentMenubarOptions,
-  DocumentRendering,
   DocumentToolbarOptions,
   EditorContentsOptions,
   EditorContext,
@@ -37,13 +35,10 @@ export type {
   EditorViewProps,
   FindBarMode,
   HostDialogProps,
-  MentionOptions,
   ObjectDialog,
   PagesLayoutRequest,
   ReferenceKind,
-  SelectionToolbarOptions,
   SlashMenuItem,
-  SlashMenuOptions,
   ToolbarButtonItem,
   ToolbarCustomItem,
   ToolbarGroup,
@@ -91,7 +86,6 @@ export {
   CODE_LANGUAGES,
   contentChangeCause,
   CONTEXT_MENU_GROUPS,
-  DEFAULT_EDITOR_LABELS,
   DEFAULT_SYMBOLS,
   DocumentEditor,
   EDITOR_COUNTS,
@@ -137,7 +131,6 @@ export {
   DocumentSidePanel,
 } from './document-panels/index.js';
 export {
-  DEFAULT_HISTORY_LABELS,
   DocumentHistory,
   DocumentHistoryBanner,
   historicalEditorProps,
@@ -191,11 +184,6 @@ export type {
 } from './template-editor/index.js';
 export {
   DEFAULT_CODE_FONTS,
-  DEFAULT_TEMPLATE_EDITOR_LABELS,
-  DEFAULT_TEMPLATE_SETTINGS_LABELS,
-  PAGE_SIZES,
-  SECTION_SETTINGS,
-  settingAt,
   TEMPLATE_SECTIONS,
   TemplateEditor,
   TEXT_STYLES,
@@ -223,7 +211,6 @@ export type {
   TemplateWorkspaceProps,
 } from './template-workspace/index.js';
 export {
-  DEFAULT_TEMPLATE_WORKSPACE_LABELS,
   TEMPLATE_PREVIEW_STATUS_BAR,
   TEMPLATE_PREVIEW_TOOLBAR,
   TEMPLATE_PREVIEW_ZOOM_LEVELS,

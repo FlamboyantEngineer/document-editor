@@ -12,9 +12,7 @@ export {
   abbreviationIssueAt,
   abbreviationIssues,
   createAbbreviationHealth,
-  hasAbbreviationHealth,
   listAbbreviationIssues,
-  recordGlossaryEntries,
 } from './abbreviation-health.js';
 export {
   type AbbreviationRefreshOptions,
@@ -28,13 +26,7 @@ export type {
   ProofingStatus,
   SourcedIssue,
 } from './proofing.js';
-export {
-  createProofing,
-  isProofingPending,
-  PROOFING_ISSUE_ATTR,
-  proofingKey,
-  proofingUpdate,
-} from './proofing.js';
+export { createProofing, isProofingPending, proofingUpdate } from './proofing.js';
 export {
   addProofingWord,
   countAlikeIssues,
@@ -45,7 +37,6 @@ export {
   listProofingIssues,
   proofingIssueAt,
   proofingLanguages,
-  proofingState,
   recheckProofing,
   replaceAllProofingIssues,
   replaceProofingIssue,
@@ -55,4 +46,4 @@ export {
 export type { TextSegment as ProofingSegment } from './proofing-text.js';
 export { segmentsOf } from './proofing-text.js';
 export { isTechnicalToken } from './proofing-tokens.js';
-export { createReferenceIdentifiers, referenceIdentifiers } from './reference-identifiers.js';
+export { createReferenceIdentifiers } from './reference-identifiers.js';

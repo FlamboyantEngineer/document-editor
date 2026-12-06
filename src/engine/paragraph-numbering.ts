@@ -283,7 +283,7 @@ export function keepsNumbering(tr: Transaction): boolean {
 }
 
 /** Marks a transaction that numbers the paragraphs again, as after the template changed. */
-export const paragraphNumberingKey = new PluginKey<DecorationSet>('paragraph-numbering');
+const paragraphNumberingKey = new PluginKey<DecorationSet>('paragraph-numbering');
 
 /** How paragraph numbering reads the template. */
 export interface ParagraphNumberingOptions {

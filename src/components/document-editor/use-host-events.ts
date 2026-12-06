@@ -11,10 +11,10 @@ import { assignElementIds } from '../../engine/element-ids.js';
 import {
   ELEMENT_IDS_REPAIR,
   isRemoteTransaction,
-  proofingKey,
   type RegionChange,
   type ReviewChange,
 } from '../../engine/index.js';
+import { proofingKey } from '../../engine/proofing.js';
 import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import { repairVariableTokens, VARIABLE_TOKENS_REPAIR } from '../../engine/variable-tokens.js';
 import type { TemplatePartChange } from '../../model/index.js';

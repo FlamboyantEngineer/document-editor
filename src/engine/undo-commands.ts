@@ -26,7 +26,7 @@ export function provideUndoCommands<T extends Plugin>(plugin: T, commands: UndoC
 }
 
 /** The undo and redo of the first plugin of the state that provides them, else the history's. */
-export function undoCommandsOf(state: EditorState): UndoCommands {
+function undoCommandsOf(state: EditorState): UndoCommands {
   for (const plugin of state.plugins) {
     const commands = providers.get(plugin);
     if (commands) return commands;

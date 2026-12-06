@@ -11,11 +11,11 @@ import {
   citationLabel,
   citationText,
   insertReference,
-  internalTargetId,
   referenceAt,
   type ReferenceSource,
 } from '../../engine/index.js';
 import type { ExternalReference, ReferenceSourceAdapter } from '../../host/index.js';
+import { internalTargetId } from '../../model/citation-identifiers.js';
 import {
   REFERENCE_TARGET_KINDS,
   type ReferenceTargetBaseline,

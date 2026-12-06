@@ -4,7 +4,6 @@ export type { CitationHref, PrintedCitation } from '../model/schema/reference-ma
 export type { AbbreviationDisplay, AbbreviationEntry } from './abbreviations.js';
 export {
   abbreviationAlternatives,
-  abbreviationAt,
   abbreviationReadings,
   documentAbbreviations,
   insertAbbreviation,
@@ -21,35 +20,20 @@ export {
   isAuthorshipShown,
   showAuthorship,
 } from './authorship.js';
-export { automationActor, automationKey } from './automation.js';
+export { automationActor } from './automation.js';
 export type { StreamOptions, TextStream } from './automation-stream.js';
 export { streamText } from './automation-stream.js';
-export {
-  deleteObject,
-  insertParagraphBesideObject,
-  OBJECT_BLOCK_TYPES,
-  objectBlockAt,
-} from './block-commands.js';
+export { deleteObject, insertParagraphBesideObject } from './block-commands.js';
 export { canInsertBlock } from './block-place.js';
 export { setTextblockType } from './block-type.js';
-export type { BodySelection } from './body-selection.js';
-export { createBodySelection, isBodySelection } from './body-selection.js';
 export type { CaptionedObject } from './captions.js';
-export {
-  CAPTIONED_TYPES,
-  captionedAt,
-  captionNodeAt,
-  setCaption,
-  toggleCaption,
-} from './captions.js';
-export { codeTokenizerOf } from './code-highlighting.js';
+export { captionedAt, captionNodeAt, setCaption, toggleCaption } from './captions.js';
 export { colorSlotsOf, setColorSlots } from './color-slots.js';
 export { activeCommentThread, commentAnchors, createCommentAnchors } from './comment-anchors.js';
 export type { CommentDraft } from './comment-draft.js';
 export {
   canStartComment,
   clearCommentDraft,
-  commentDraft,
   commitCommentDraft,
   createCommentDraft,
   draftQuote,
@@ -82,7 +66,6 @@ export {
   createCustomStyles,
   customStyleAt,
   customStyleNames,
-  customStylesKey,
   setCustomStyle,
 } from './custom-styles.js';
 export type { DocumentEditingOptions } from './document-editing.js';
@@ -105,42 +88,23 @@ export {
   createDocumentValues,
   documentValueKeys,
   refreshDocumentValues,
-  refreshedValues,
 } from './document-values.js';
 export type { DynamicTemplatesOptions } from './dynamic-templates.js';
-export { createDynamicTemplates, dynamicTemplatesKey } from './dynamic-templates.js';
+export { createDynamicTemplates } from './dynamic-templates.js';
 export type { EditLockOptions, EditLockState, HistoryDirection } from './edit-lock.js';
 export { createEditLock, editLockKey, isPositionLocked } from './edit-lock.js';
-export {
-  changeParagraphLevel,
-  clearFormatting,
-  deleteEmptyListItem,
-  FORMATTING_MARKS,
-  insertPageBreak,
-  selectBody,
-  splitBlockKeepingLevel,
-  wrapInListAndJoin,
-} from './editing-commands.js';
-export type { ElementIdsOptions } from './element-ids.js';
-export type { RepairElementIdsOptions } from './element-ids.js';
-export {
-  createElementId,
-  createElementIds,
-  ELEMENT_ID_PATTERN,
-  ELEMENT_IDS_REPAIR,
-} from './element-ids.js';
+export { clearFormatting, insertPageBreak } from './editing-commands.js';
+export { ELEMENT_IDS_REPAIR } from './element-ids.js';
 export { clearCopiedIdentity } from './element-ids.js';
 export * from './features.js';
 export type {
   FootnoteNumbering,
-  FootnoteNumbersMeta,
   FootnoteNumbersOptions,
   NumberedFootnotePart,
 } from './footnote-numbers.js';
 export {
   createFootnoteNumbers,
   footnoteNumberOf,
-  footnoteNumbersKey,
   numberFootnoteParts,
   renumberFootnotes,
   unpagedNumbering,
@@ -169,7 +133,6 @@ export {
   completionStatus,
   createInlineCompletion,
   dismissCompletion,
-  inlineCompletion,
   offerCompletion,
   setInlineCompletionEnabled,
 } from './inline-completion.js';
@@ -195,17 +158,10 @@ export type { NumberedParagraph, ParagraphNumberingOptions } from './paragraph-n
 export {
   createParagraphNumbering,
   numberedParagraphs,
-  paragraphNumberingKey,
   paragraphNumberText,
 } from './paragraph-numbering.js';
 export type { PresenceStatus } from './presence.js';
-export {
-  addressResolver,
-  pointAt,
-  type PresencePoint,
-  type PresenceRange,
-  presenceSelection,
-} from './presence-address.js';
+export { type PresencePoint, type PresenceRange, presenceSelection } from './presence-address.js';
 export type { ResolveImage } from './print-images.js';
 export type { SnapshotOutlineEntry } from './print-outline.js';
 export { snapshotOutline } from './print-outline.js';
@@ -225,17 +181,14 @@ export {
   type SectionInsertPoint,
   templateSectionInsertPoints,
 } from './section-insertion.js';
-export { selectDocumentContent } from './shortcut-commands.js';
 export type { ShortcutId, ShortcutOverrides, ShortcutTable } from './shortcuts.js';
 export {
-  createShortcuts,
   DEFAULT_SHORTCUTS,
   formatShortcut,
   matchesShortcut,
   platformShortcuts,
   resolveShortcuts,
   shortcutLabel,
-  shortcutsKey,
   shortcutsOf,
 } from './shortcuts.js';
 export type { ReadySnapshotOptions, ResolveImageAsync } from './snapshot-ready.js';
@@ -253,8 +206,6 @@ export {
 } from './template-block-render.js';
 export {
   createTemplateContentEditing,
-  editsTemplateContent,
-  templateContentEditingKey,
   type TemplateContentEditingOptions,
   templatePreviewLock,
 } from './template-content-editing.js';
@@ -276,8 +227,7 @@ export {
   redoCommand,
   undoCommand,
   type UndoCommands,
-  undoCommandsOf,
 } from './undo-commands.js';
-export { createVariableTokens, variableTokensKey } from './variable-tokens.js';
+export { createVariableTokens } from './variable-tokens.js';
 export { versionChangeCounts } from './version-changes.js';
 export type { VersionChangeCounts } from './version-scope.js';

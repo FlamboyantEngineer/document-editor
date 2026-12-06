@@ -54,7 +54,7 @@ function textPosition(block: ProseMirrorNode, start: number, offset: number): nu
 }
 
 /** A position's address: the innermost element with an id around it; null outside every one. */
-export function pointAt(doc: ProseMirrorNode, pos: number): PresencePoint | null {
+function pointAt(doc: ProseMirrorNode, pos: number): PresencePoint | null {
   const $pos = doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
     const node = $pos.node(depth);

@@ -12,13 +12,13 @@ import { Transaction } from 'prosemirror-state';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
 
 /** Marks a change that came from elsewhere, such as a collaborator's; out of the history. */
-export const REMOTE_META = 'remote';
+const REMOTE_META = 'remote';
 
 /** Marks a change a plugin derived from other changes; out of the history. */
 export const DERIVED_META = 'derived';
 
 /** Marks a change the library or the host made for the writer. */
-export const SYSTEM_META = 'system-change';
+const SYSTEM_META = 'system-change';
 
 /** The room's undo manager is replaying a writer's change, including its section structure. */
 export const ROOM_HISTORY_META = 'room-history';

@@ -31,7 +31,7 @@ import { attributeSplits } from './split-authorship.js';
 export { createElementId, ELEMENT_ID_PATTERN } from '../model/element-id.js';
 
 /** How an editor identifies its elements. */
-export interface ElementIdsOptions {
+interface ElementIdsOptions {
   /** The writer the elements a local change adds are attributed to, or null for none. */
   author?: (() => string | null) | undefined;
   /** Whether a transaction came from elsewhere, such as a collaborator or the server. */
@@ -255,7 +255,7 @@ export function createElementIds({
 export const ELEMENT_IDS_REPAIR = 'elementIdsRepair';
 
 /** How `repairElementIds` repairs a document. */
-export interface RepairElementIdsOptions {
+interface RepairElementIdsOptions {
   /** The writer the repaired elements without one are attributed to, such as a system account. */
   readonly author?: string | null | undefined;
   /** Makes a fresh id; random by default. */

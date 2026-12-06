@@ -11,9 +11,9 @@ import {
 } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
+import { abbreviationAt } from '../../engine/abbreviations.js';
 import {
   abbreviationAlternatives,
-  abbreviationAt,
   abbreviationIssueAt,
   relinkAbbreviation,
   setAbbreviationDisplay,

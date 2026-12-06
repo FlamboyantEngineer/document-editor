@@ -28,7 +28,7 @@ export interface TemplateContentEditingOptions {
 }
 
 /** The template content editing plugin's key. */
-export const templateContentEditingKey = new PluginKey<DecorationSet>('templateContentEditing');
+const templateContentEditingKey = new PluginKey<DecorationSet>('templateContentEditing');
 
 // Whether each template content editing plugin edits in place now, set when it is made.
 const enabledBy = new WeakMap<Plugin<DecorationSet>, () => boolean>();

@@ -21,12 +21,11 @@ import {
   loadPagesFonts,
   PAGE_GENERICS,
   type PagesFonts,
-  resolveServedTemplate,
   type ServedFonts,
   templateFontFamilies,
 } from '../../pagination/index.js';
 import { retryDelay } from '../../pagination/served-fonts.js';
-import { aliasTemplateFonts } from '../../pagination/served-template.js';
+import { aliasTemplateFonts, resolveServedTemplate } from '../../pagination/served-template.js';
 import { familyKey } from '../../utils/font-keys.js';
 import { useReportedFonts } from './banners.js';
 
