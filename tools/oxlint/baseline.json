@@ -42,25 +42,6 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/document/automation-schemas.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/document/automation.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/document/font-registry.test.ts": {
-    "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 3
-  },
-  "src/document/scripts.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/document/static-html.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/engine/with-element-ids.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/layout-engine/blocks/block-layout.test.ts": {
     "quality(no-known-value-widening)": 1
   },
@@ -194,9 +175,6 @@
     "quality(no-known-value-widening)": 2,
     "quality(no-unknown-returns)": 1,
     "typescript(no-unsafe-type-assertion)": 6
-  },
-  "src/session/version-snapshot.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
   },
   "test/collab-fixtures.ts": {
     "typescript(no-unsafe-argument)": 1,
