@@ -10,12 +10,15 @@ function emptyRect(): DOMRect {
 /** Fills in the browser APIs a rendered editor needs for the tests of one file. */
 export function installEditorDom(): void {
   beforeAll(() => {
-    const input = InputEvent.prototype as InputEvent & { getTargetRanges?: () => StaticRange[] };
-    input.getTargetRanges ??= () => [];
-    document.elementFromPoint ??= () => document.body;
-    Document.prototype.elementFromPoint ??= () => document.body;
-    Range.prototype.getClientRects ??= () =>
-      Object.assign([emptyRect()], { item: () => emptyRect() });
-    Range.prototype.getBoundingClientRect ??= emptyRect;
+    if (!('getTargetRanges' in InputEvent.prototype))
+      Object.assign(InputEvent.prototype, { getTargetRanges: () => [] });
+    if (!('elementFromPoint' in Document.prototype))
+      Object.assign(Document.prototype, { elementFromPoint: () => document.body });
+    if (!('getClientRects' in Range.prototype))
+      Object.assign(Range.prototype, {
+        getClientRects: () => Object.assign([emptyRect()], { item: () => emptyRect() }),
+      });
+    if (!('getBoundingClientRect' in Range.prototype))
+      Object.assign(Range.prototype, { getBoundingClientRect: emptyRect });
   });
 }

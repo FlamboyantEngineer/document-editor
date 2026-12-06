@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { DocumentFile } from '../src/model/index.js';
+import type { DocumentFile, StoredNode } from '../src/model/index.js';
 
 // The paragraphs of the script closeness checks (DOCE-LABS-7.3): seeded words of one writing system
 // or character class each, every character drawn by a face the lab serves under `?scripts`
@@ -34,73 +34,86 @@ const breakBeforeWords = [
   '天气预报',
 ];
 
-export const scriptKinds: Record<string, ScriptKind> = {
-  emoji: {
-    words: [
-      '😀',
-      '👍🏽',
-      '👩‍👩‍👧',
-      '🧑‍🚀',
-      '🇨🇦',
-      '❤️',
-      '☀️',
-      '1️⃣',
-      '🏳️‍🌈',
-      '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
-      '✨',
-      '🌦️',
-      '🫠',
-      'word',
-      'smile',
-      'café',
-    ],
-    gap: ' ',
-  },
-  'emoji without spaces': { words: ['😀', '👍🏽', '👩‍👩‍👧', '🇨🇦', '❤️', '🎉', 'a', 'go'], gap: '' },
-  'presentation selectors': {
-    words: ['☺', '☺️', '#️⃣', '✔', '✔️', '⚠', '⚠️', '↔️', '©', '©️', '⌚', '⌚️', '⌚︎', 'text'],
-    gap: ' ',
-  },
-  cjk: {
-    words: [
-      '中文排版',
-      '测试',
-      '。',
-      '，',
-      '「引用」',
-      '日本語',
-      'かな',
-      'カタカナ',
-      '（括号）',
-      '、',
-      'ABC',
-      '123',
-      '天气预报每天早上',
-    ],
-    gap: '',
-  },
-  'kana and dashes in Chinese': { words: breakBeforeWords, gap: '', language: 'zh' },
-  'kana and dashes in Japanese': { words: breakBeforeWords, gap: '', language: 'ja' },
-  arabic: {
-    words: ['مرحبا', 'بالعالم', 'السلام', 'عليكم', 'كتاب', 'العربية', '١٢٣', '2026', 'word', 'لا'],
-    gap: ' ',
-  },
-  hebrew: {
-    words: ['שלום', 'עולם', 'עִבְרִית', 'ספר', 'מילה', 'תודה', 'word', '123', '(שלום)', 'ספר,'],
-    gap: ' ',
-  },
-  'mixed directions': {
-    words: ['hello', 'שלום', 'مرحبا', '(test)', '123', 'עולם', 'العالم', 'end.'],
-    gap: ' ',
-  },
-  devanagari: {
-    words: ['नमस्ते', 'हिन्दी', 'भाषा', 'क्षत्रिय', 'श्री', 'प्रत्येक', 'दुनिया', 'word'],
-    gap: ' ',
-  },
-  thai: { words: ['สวัสดี', 'ภาษาไทย', 'โลก', 'การทดสอบ', 'ข้อความ', 'ยาว'], gap: '' },
-  'combining marks': { words: ['été', 'ño', 'ǟ', 'café', 'Å', 'ộ', 'word'], gap: ' ' },
-  symbols: { words: ['→', '⇒', '∑', '∫', '≠', '♠', '♣', '✓', '⌘', '½', '€', 'word'], gap: ' ' },
-};
+export const scriptKinds = new Map<string, ScriptKind>(
+  Object.entries({
+    emoji: {
+      words: [
+        '😀',
+        '👍🏽',
+        '👩‍👩‍👧',
+        '🧑‍🚀',
+        '🇨🇦',
+        '❤️',
+        '☀️',
+        '1️⃣',
+        '🏳️‍🌈',
+        '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+        '✨',
+        '🌦️',
+        '🫠',
+        'word',
+        'smile',
+        'café',
+      ],
+      gap: ' ',
+    },
+    'emoji without spaces': { words: ['😀', '👍🏽', '👩‍👩‍👧', '🇨🇦', '❤️', '🎉', 'a', 'go'], gap: '' },
+    'presentation selectors': {
+      words: ['☺', '☺️', '#️⃣', '✔', '✔️', '⚠', '⚠️', '↔️', '©', '©️', '⌚', '⌚️', '⌚︎', 'text'],
+      gap: ' ',
+    },
+    cjk: {
+      words: [
+        '中文排版',
+        '测试',
+        '。',
+        '，',
+        '「引用」',
+        '日本語',
+        'かな',
+        'カタカナ',
+        '（括号）',
+        '、',
+        'ABC',
+        '123',
+        '天气预报每天早上',
+      ],
+      gap: '',
+    },
+    'kana and dashes in Chinese': { words: breakBeforeWords, gap: '', language: 'zh' },
+    'kana and dashes in Japanese': { words: breakBeforeWords, gap: '', language: 'ja' },
+    arabic: {
+      words: [
+        'مرحبا',
+        'بالعالم',
+        'السلام',
+        'عليكم',
+        'كتاب',
+        'العربية',
+        '١٢٣',
+        '2026',
+        'word',
+        'لا',
+      ],
+      gap: ' ',
+    },
+    hebrew: {
+      words: ['שלום', 'עולם', 'עִבְרִית', 'ספר', 'מילה', 'תודה', 'word', '123', '(שלום)', 'ספר,'],
+      gap: ' ',
+    },
+    'mixed directions': {
+      words: ['hello', 'שלום', 'مرحبا', '(test)', '123', 'עולם', 'العالم', 'end.'],
+      gap: ' ',
+    },
+    devanagari: {
+      words: ['नमस्ते', 'हिन्दी', 'भाषा', 'क्षत्रिय', 'श्री', 'प्रत्येक', 'दुनिया', 'word'],
+      gap: ' ',
+    },
+    thai: { words: ['สวัสดี', 'ภาษาไทย', 'โลก', 'การทดสอบ', 'ข้อความ', 'ยาว'], gap: '' },
+    'combining marks': { words: ['été', 'ño', 'ǟ', 'café', 'Å', 'ộ', 'word'], gap: ' ' },
+    symbols: { words: ['→', '⇒', '∑', '∫', '≠', '♠', '♣', '✓', '⌘', '½', '€', 'word'], gap: ' ' },
+  }),
+);
 
 function random(seed: number) {
   let state = seed >>> 0;
@@ -113,7 +126,7 @@ function random(seed: number) {
 /** Seeded paragraphs of one kind: 20 to 69 words each. */
 export function scriptDocument(seed: number, kind: ScriptKind, paragraphs: number): DocumentFile {
   const next = random(seed);
-  const content = Array.from({ length: paragraphs }, (_, index) => {
+  const content = Array.from({ length: paragraphs }, (_, index): StoredNode => {
     const count = 20 + Math.floor(next() * 50);
     const words = Array.from(
       { length: count },
@@ -125,7 +138,7 @@ export function scriptDocument(seed: number, kind: ScriptKind, paragraphs: numbe
       content: [{ type: 'text', text: words.join(kind.gap) }],
     };
   });
-  return { formatVersion: 1, sections: [{ name: null, content }] } as unknown as DocumentFile;
+  return { formatVersion: 1, sections: [{ name: null, content }] };
 }
 
 // What Pretext measures besides the text, to read a CJK font's punctuation trimming and kana
@@ -138,7 +151,7 @@ const PROBES =
 export const scriptCharacters = () =>
   [
     ...new Set(
-      Object.values(scriptKinds)
+      [...scriptKinds.values()]
         .flatMap(({ words }) => Array.from(words.join('')))
         .concat(Array.from(PROBES)),
     ),

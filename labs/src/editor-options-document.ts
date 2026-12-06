@@ -165,7 +165,11 @@ export const REVIEW_STATE: IdentityAttribute = {
 };
 
 // The time the document shows its assets as of: null for now.
-export const assetsTime: { asOf: string | null } = { asOf: null };
+export interface AssetsTime {
+  asOf: string | null;
+}
+
+export const assetsTime: AssetsTime = { asOf: null };
 
 // A preview drawn for the asset and the time it shows, as the host's file service would serve it.
 const preview = (asset: string, revision: string, asOf: string | null) => {

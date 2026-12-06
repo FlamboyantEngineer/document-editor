@@ -55,7 +55,11 @@ export function stubLayout({ height = PARAGRAPH_HEIGHT, boxes = false }: Stubbed
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return [rect(this)] as unknown as DOMRectList;
+    const box = rect(this);
+    const list: DOMRectList = Object.assign([box], {
+      item: (index: number) => (index === 0 ? box : null),
+    });
+    return list;
   });
 }
 

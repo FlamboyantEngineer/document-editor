@@ -107,11 +107,13 @@ const MARKUP = (['final', 'simple', 'original'] as const).find((each) => each ==
 // Whether the host draws quotes with a React view of its own (`hostViews`).
 const HOST = new URLSearchParams(window.location.search).has('hostViews');
 
-function opened(
-  name: RegressionDocumentName,
-  stored?: DocumentFile,
-  own?: TemplateFile,
-): { state: EditorState; template: TemplateFile } {
+// The editor's first state for a document, and its template.
+interface Opened {
+  readonly state: EditorState;
+  readonly template: TemplateFile;
+}
+
+function opened(name: RegressionDocumentName, stored?: DocumentFile, own?: TemplateFile): Opened {
   const document = regressionDocument(name);
   const file = stored ?? document.file;
   const resolved = own ? resolveRegressionTemplate(own) : document.template;

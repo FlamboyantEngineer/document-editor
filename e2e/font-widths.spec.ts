@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 import { countDifferences, type Counts, kinds, seeds } from './pretext-fuzz.js';
 import { countScriptDifferences, scriptKinds } from './pretext-scripts.js';
@@ -14,12 +15,19 @@ const LINES_FINGERPRINT = '0811af10';
 // sums can differ in the last bit.
 const FLOAT32_SLACK = 4 / 65_536;
 
+// What the lab measured, which it holds once its page is ready.
+async function measured(page: Page) {
+  const result = await page.evaluate(() => window.fontWidths);
+  if (!result) throw new Error('The lab has not measured');
+  return result;
+}
+
 test('DOCE-LABS-7.1 measures the reference text from the font files the same on every machine', async ({
   page,
   lab,
 }) => {
   await lab.open('font-widths');
-  const result = await page.evaluate(() => window.fontWidths);
+  const result = await measured(page);
   expect(result.fingerprints.fontFiles).toBe(WIDTHS_FINGERPRINT);
   expect(result.lines.fontFiles.fingerprint).toBe(LINES_FINGERPRINT);
   // The one character no served face has falls back to a system font in Canvas.
@@ -45,7 +53,7 @@ test('DOCE-LABS-7.1 agrees with Linux Chromium Canvas wherever the served faces 
 }) => {
   test.skip(process.platform !== 'linux', 'the measurer follows Linux Chromium’s arithmetic');
   await lab.open('font-widths');
-  const result = await page.evaluate(() => window.fontWidths);
+  const result = await measured(page);
   const unexplained = result.differences.filter(
     ({ key, fontFiles, canvas }) =>
       !key.includes('…') && Math.abs(fontFiles - canvas) > FLOAT32_SLACK,
@@ -61,21 +69,23 @@ test('DOCE-LABS-7.1 agrees with Linux Chromium Canvas wherever the served faces 
 // (pretext-pagination-fuzz.spec.ts, G4). A change is a regression or a fix, and changes the budget
 // in the same PR.
 const none: Counts = { starts: 0, lines: 0, boundaries: 0, overflow: 0 };
-const budgets: Record<string, readonly [Counts, Counts]> = {
-  plain: [none, none],
-  kerning: [none, none],
-  bold: [none, none],
-  italic: [none, none],
-  code: [none, none],
-  link: [none, none],
-  mixed: [{ ...none, overflow: 1 }, none],
-};
+const budgets = new Map<string, readonly [Counts, Counts]>(
+  Object.entries({
+    plain: [none, none],
+    kerning: [none, none],
+    bold: [none, none],
+    italic: [none, none],
+    code: [none, none],
+    link: [none, none],
+    mixed: [{ ...none, overflow: 1 }, none],
+  }),
+);
 
 // Each kind is checked in two halves of the seeds, so each test stays well under its timeout on CI:
 // the whole of the mixed kind took close to 120 s there and timed out twice.
 const halves = [seeds.slice(0, seeds.length / 2), seeds.slice(seeds.length / 2)];
 
-for (const [name, kind] of Object.entries(kinds)) {
+for (const [name, kind] of kinds) {
   halves.forEach((over, half) => {
     test(`DOCE-LABS-7.2 counts ${name} paragraphs whose font-file lines differ from Chromium's, seeds ${over.join(' and ')}`, async ({
       page,
@@ -89,7 +99,7 @@ for (const [name, kind] of Object.entries(kinds)) {
         contentType: 'application/json',
       });
       expect(counts, 'today’s counts; lower the budget when a fix improves them').toEqual(
-        budgets[name]?.[half],
+        budgets.get(name)?.[half],
       );
     });
   });
@@ -103,13 +113,15 @@ for (const [name, kind] of Object.entries(kinds)) {
 // also lets a full-width punctuation mark that ends a CJK line reach 4 to 5 px past the content
 // edge, on the same lines (cjk overflow 2 there, 0 in 156). A change is a regression or a fix, and
 // changes the budget in the same PR.
-const scriptBudgets: Record<string, { starts: number; lines: number; overflow: number }> = {
-  arabic: { starts: 2, lines: 0, overflow: 0 },
-  hebrew: { starts: 1, lines: 0, overflow: 0 },
-  'mixed directions': { starts: 5, lines: 0, overflow: 0 },
-};
+const scriptBudgets = new Map<string, { starts: number; lines: number; overflow: number }>(
+  Object.entries({
+    arabic: { starts: 2, lines: 0, overflow: 0 },
+    hebrew: { starts: 1, lines: 0, overflow: 0 },
+    'mixed directions': { starts: 5, lines: 0, overflow: 0 },
+  }),
+);
 
-for (const [name, kind] of Object.entries(scriptKinds)) {
+for (const [name, kind] of scriptKinds) {
   test(`DOCE-LABS-7.3 counts ${name} paragraphs whose font-file lines differ from Chromium's`, async ({
     page,
   }, info) => {
@@ -122,7 +134,7 @@ for (const [name, kind] of Object.entries(scriptKinds)) {
       contentType: 'application/json',
     });
     expect(counts, 'today’s counts; lower the budget when a fix improves them').toEqual(
-      scriptBudgets[name] ?? { starts: 0, lines: 0, overflow: 0 },
+      scriptBudgets.get(name) ?? { starts: 0, lines: 0, overflow: 0 },
     );
   });
 }
@@ -143,7 +155,8 @@ test('DOCE-LABS-7.4 draws every cluster no served face has in its reserved box, 
 }) => {
   await lab.open('font-widths');
   const lines = await page.evaluate(async (texts) => {
-    const result = await window.fontWidths;
+    const result = window.fontWidths;
+    if (!result) throw new Error('The lab has not measured');
     return texts.flatMap((text) =>
       [180, 260, 340].flatMap((width) => result.reservedLines(text, '400 16px "Lab Geist"', width)),
     );

@@ -3,7 +3,7 @@
 // template format, so a host's templates can be expressed in it. Each one must be valid, resolve
 // over the base template with no setting missing, and give its scopes custom properties.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -17,16 +17,17 @@ import {
   templateProperties,
   validateTemplateFile,
 } from '../../../src/model/index.js';
-import { isString } from '../../../src/utils/value-guards.js';
+import { isFields, isString } from '../../../src/utils/value-guards.js';
 import { documentSchema } from '../../document-markup.js';
 import { expectPresent } from '../../narrowing.js';
+import { readTemplateFileAt } from '../../stored-fixtures.js';
 
 const here = import.meta.dirname;
 
 const fixtures = readdirSync(here)
   .filter((file) => file.endsWith('.json'))
   .sort()
-  .map((file) => JSON.parse(readFileSync(join(here, file), 'utf8')) as TemplateFile);
+  .map((file) => readTemplateFileAt(join(here, file)));
 
 const store = new Map<string, TemplateFile>([
   [BASE_TEMPLATE.id, BASE_TEMPLATE],
@@ -38,9 +39,6 @@ const resolve = (template: TemplateFile) =>
     loadTemplate: (id) => store.get(id),
     baseTemplateId: BASE_TEMPLATE.id,
   });
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 // A section's settings are counted as the template's of the same name, since they share a shape.
 const normalized = (path: string) => path.replace(/^sections\[\]\.(?=.+\.)/, '');
@@ -58,16 +56,17 @@ function shapePaths(shape: SettingShape, path: string): string[] {
 }
 
 // Each setting a template sets, by the same paths.
-function setPaths(shape: SettingShape, value: unknown, path: string): string[] {
+function setPaths<V>(shape: SettingShape, value: V, path: string): string[] {
   if (value === null || value === undefined) return [];
   if (isString(shape) || 'oneOf' in shape) return [normalized(path)];
   if ('object' in shape) {
-    if (!isRecord(value)) return [];
+    if (!isFields(value)) return [];
     return Object.entries(shape.object).flatMap(([key, entry]) =>
       setPaths(entry, value[key], path ? `${path}.${key}` : key),
     );
   }
-  const entries = 'list' in shape ? (Array.isArray(value) ? value : []) : Object.values(value);
+  const listed = Array.isArray(value) ? value : [];
+  const entries = 'list' in shape ? listed : isFields(value) ? Object.values(value) : [];
   const inner = 'list' in shape ? shape.list : shape.record;
   return entries.flatMap((entry) =>
     setPaths(inner, entry, `${path}${'list' in shape ? '[]' : '.*'}`),

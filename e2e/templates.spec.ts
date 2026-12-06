@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { isString } from '../src/utils/value-guards.js';
+import { isJsonArray, jsonRecordAt, parseJson } from '../test/json.js';
 import { expect, test } from './fixtures.js';
 
 const pages = (page: Page) => page.locator('.lab-pages .pm-page');
@@ -69,9 +71,11 @@ test.describe('templates lab', () => {
 });
 
 const checks = async (page: Page) =>
-  JSON.parse(
-    (await page.getByRole('region', { name: 'Template file checks' }).textContent()) ?? 'null',
-  ) as Record<string, unknown>;
+  jsonRecordAt(
+    parseJson(
+      (await page.getByRole('region', { name: 'Template file checks' }).textContent()) ?? 'null',
+    ),
+  );
 
 test.describe('template file checks in the templates lab', () => {
   test('DOCE-LABS-3.4 DOCE-FORMAT-2.1 DOCE-FORMAT-2.2 DOCE-FORMAT-2.3 DOCE-FORMAT-2.4 DOCE-TEMPLATES-10.1 DOCE-TEMPLATES-10.3 DOCE-TEMPLATES-10.9 reports what is wrong with a template file', async ({
@@ -80,7 +84,8 @@ test.describe('template file checks in the templates lab', () => {
   }) => {
     await lab.open('templates');
     await page.getByRole('button', { name: 'Check the template file' }).click();
-    const { errors } = (await checks(page)) as { errors: string[] };
+    const errors = (await checks(page)).errors;
+    if (!isJsonArray(errors)) throw new TypeError('The checks list no errors.');
     for (const expected of [
       'template.id must use letters, digits, underscores or hyphens',
       'template.parent must not be the template itself',
@@ -92,7 +97,7 @@ test.describe('template file checks in the templates lab', () => {
       'template.sections[0].name must use lower-case letters',
       'template.sections[2].name is used by another section',
     ]) {
-      expect(errors.some((error) => error.startsWith(expected))).toBe(true);
+      expect(errors.some((error) => isString(error) && error.startsWith(expected))).toBe(true);
     }
     await page.getByLabel('Template file (JSON)').fill('{"formatVersion": 7}');
     await page.getByRole('button', { name: 'Check the template file' }).click();

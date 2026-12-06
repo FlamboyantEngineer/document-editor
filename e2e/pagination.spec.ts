@@ -74,9 +74,11 @@ test.describe('pagination lab', () => {
       .locator('.lab-pages .pm-page')
       .evaluateAll((all) =>
         all.flatMap((each) =>
-          [...each.querySelectorAll(':scope > .pm-page-content, :scope > .pm-page-footnotes')]
-            .filter((region) => region.childElementCount > 0)
-            .map((region) => Math.round(region.getBoundingClientRect().width)),
+          [
+            ...each.querySelectorAll(':scope > .pm-page-content, :scope > .pm-page-footnotes'),
+          ].flatMap((region) =>
+            region.childElementCount > 0 ? [Math.round(region.getBoundingClientRect().width)] : [],
+          ),
         ),
       );
     expect(new Set(widths)).toEqual(new Set([NARROW_WIDTH]));

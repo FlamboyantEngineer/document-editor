@@ -800,14 +800,17 @@ test.describe('comments lab', () => {
       const blocks = [...root.querySelectorAll<HTMLElement>('p, li, h1, h2, h3')].filter((block) =>
         block.querySelector('mark[data-comment-id], ins, del'),
       );
+      // The rows each element's text is drawn on.
+      const range = document.createRange();
       const lines = (element: HTMLElement) => {
-        const range = document.createRange();
         range.selectNodeContents(element);
         return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
       };
       const differences = blocks.map((block) => {
         // The same block with its highlights and suggestion marks taken off, laid out beside it.
-        const plain = block.cloneNode(true) as HTMLElement;
+        const plain = block.cloneNode(true);
+        if (!(plain instanceof HTMLElement))
+          throw new TypeError('A copy of an element is an element.');
         for (const mark of plain.querySelectorAll('mark, ins, del'))
           mark.replaceWith(...mark.childNodes);
         block.after(plain);

@@ -31,48 +31,60 @@ async function open(page: Page, name: RegressionDocumentName, plain = false) {
 // What the pages drew: the forced blocks' computed lines, the guard's faults and the engine's
 // lines. A header's, footer's or footnote area's block has no element id: it is named by its page,
 // its region and its index in it.
-const readLines = (page: Page) =>
-  page.evaluate(() => {
-    const key = (id: string, part: number) => `${id}#${String(part)}`;
-    const regionKey = (page: number, region: string, index: number) =>
-      `${String(page)}:${region}:${String(index)}`;
-    const computed = new Map(
-      window.regressionLab.textLines().flatMap((each, page) => {
-        const inRegion = new Map<string, number>();
-        return each.blocks.map((block) => {
-          const lines = block.lines?.length ?? null;
-          if (!block.region) return [key(block.elementId, block.part), lines] as const;
-          const index = inRegion.get(block.region) ?? 0;
-          inRegion.set(block.region, index + 1);
-          return [regionKey(page, block.region, index), lines] as const;
-        });
-      }),
-    );
+const lineKey = (id: string, part: number) => `${id}#${String(part)}`;
+const regionKey = (page: number, region: string, index: number) =>
+  `${String(page)}:${region}:${String(index)}`;
+
+async function readLines(page: Page) {
+  const read = await page.evaluate(() => {
     const pages = [...document.querySelectorAll('.de-document-editor__content .pm-page')];
     const regions = ['header', 'footer', 'footnotes'];
-    const idOf = (block: HTMLElement) => {
-      const region = regions.find((name) => block.closest(`.pm-page-${name}`));
-      if (!region) return key(block.dataset.id ?? '', Number(block.dataset.splitPartIndex ?? 0));
-      const page = pages.findIndex((each) => each.contains(block));
-      const area = pages[page]?.querySelector(`.pm-page-${region}`);
+    // Only the pages near the screen are drawn on forced lines (DOCE-PAGINATION-11.6).
+    const forced = [...document.querySelectorAll<HTMLElement>('.de-forced-lines')].map((block) => {
+      const region = regions.find((name) => block.closest(`.pm-page-${name}`)) ?? null;
+      const at = pages.findIndex((each) => each.contains(block));
+      const area = region ? pages[at]?.querySelector(`.pm-page-${region}`) : null;
       // A table's or code's caption line is one of a region's blocks, as the line reader takes it.
       const blocks = area?.querySelectorAll(
         ':is(p, h1, h2, h3, h4, h5, h6, pre, .doc-caption-line)',
       );
-      const index = [...(blocks ?? [])].indexOf(block);
-      return regionKey(page, region, index);
-    };
-    // Only the pages near the screen are drawn on forced lines (DOCE-PAGINATION-11.6).
-    const forced = [...document.querySelectorAll<HTMLElement>('.de-forced-lines')].map((block) => {
-      const id = idOf(block);
-      return { id, drawn: Number(block.dataset.lines), computed: computed.get(id) };
+      return {
+        id: block.dataset.id ?? '',
+        part: Number(block.dataset.splitPartIndex ?? 0),
+        region,
+        page: at,
+        index: [...(blocks ?? [])].indexOf(block),
+        drawn: Number(block.dataset.lines),
+      };
     });
     return {
+      lines: window.regressionLab.textLines(),
       forced,
-      mismatched: forced.filter((block) => block.drawn !== block.computed),
       wrapped: window.regressionLab.wrappedLines(),
     };
   });
+  const computed = new Map(
+    read.lines.flatMap((each, at) => {
+      const inRegion = new Map<string, number>();
+      return each.blocks.map((block) => {
+        const lines = block.lines?.length ?? null;
+        if (!block.region) return [lineKey(block.elementId, block.part), lines] as const;
+        const index = inRegion.get(block.region) ?? 0;
+        inRegion.set(block.region, index + 1);
+        return [regionKey(at, block.region, index), lines] as const;
+      });
+    }),
+  );
+  const forced = read.forced.map(({ id, part, region, page: at, index, drawn }) => {
+    const key = region ? regionKey(at, region, index) : lineKey(id, part);
+    return { id: key, drawn, computed: computed.get(key) };
+  });
+  return {
+    forced,
+    mismatched: forced.filter((block) => block.drawn !== block.computed),
+    wrapped: read.wrapped,
+  };
+}
 
 // A table split over two pages draws its caption's number again on its later part, with the
 // continued suffix and without counting (DOCE-OBJECTS-2.2): the third chapter's first table,
@@ -324,22 +336,24 @@ test.describe('the layout engine on the pages', () => {
     page,
   }) => {
     await open(page, 'footnotes-in-structures', true);
-    const styles = await page.evaluate(() => {
-      const styleOf = (selector: string) => {
-        const block = document.querySelector<HTMLElement>(selector);
-        if (!block) return null;
-        const style = getComputedStyle(block);
-        return {
-          align: style.textAlign,
-          overhang: style.marginInlineEnd,
-          indent: style.textIndent,
-        };
-      };
-      return {
-        body: styleOf('.pm-page-content > p.de-forced-lines[data-lines]'),
-        entry: styleOf('.pm-page-footnotes .de-forced-lines[data-lines]'),
-      };
-    });
+    const [body, entry] = await page.evaluate(
+      (selectors) =>
+        selectors.map((selector) => {
+          const block = document.querySelector<HTMLElement>(selector);
+          if (!block) return null;
+          const style = getComputedStyle(block);
+          return {
+            align: style.textAlign,
+            overhang: style.marginInlineEnd,
+            indent: style.textIndent,
+          };
+        }),
+      [
+        '.pm-page-content > p.de-forced-lines[data-lines]',
+        '.pm-page-footnotes .de-forced-lines[data-lines]',
+      ],
+    );
+    const styles = { body, entry };
     expect(styles.body, 'a forced body paragraph').not.toBeNull();
     // Aligned to its start, its end overhanging, its first line indented by the engine's indent.
     expect(styles.entry).toEqual({ align: 'start', overhang: '-8px', indent: '0px' });
@@ -462,8 +476,11 @@ test.describe('served fonts', () => {
     await expect(root).not.toHaveAttribute('data-text-layout-reason');
     const drawn = await page.evaluate(() => ({
       faces: [...document.fonts]
-        .filter((face) => face.family === 'Arial' && face.status === 'loaded')
-        .map((face) => `${face.weight} ${face.style}`)
+        .flatMap((face) =>
+          face.family === 'Arial' && face.status === 'loaded'
+            ? [`${face.weight} ${face.style}`]
+            : [],
+        )
         .sort(),
       synthesis: getComputedStyle(
         document.querySelector('.de-document-editor__content .pm-page-content') ?? document.body,
@@ -572,14 +589,14 @@ const settle = (page: Page) =>
 
 // Editing on the engine's lines: what the forced-lines spike showed on its own lab (DOCE-LABS-6.1,
 // withdrawn), shown on the editor's pages.
-test.describe('editing on the engine lines', () => {
-  async function expectOnLines(page: Page) {
-    await settle(page);
-    const laid = await readLines(page);
-    expect(laid.wrapped).toEqual([]);
-    expect(laid.mismatched).toEqual([]);
-  }
+async function expectOnLines(page: Page) {
+  await settle(page);
+  const laid = await readLines(page);
+  expect(laid.wrapped).toEqual([]);
+  expect(laid.mismatched).toEqual([]);
+}
 
+test.describe('editing on the engine lines', () => {
   test('DOCE-PAGINATION-11.2 draws the caret of an empty centred block and line where their text will start', async ({
     page,
   }) => {
@@ -669,7 +686,7 @@ test.describe('editing on the engine lines', () => {
     // Its parts; a page far from the screen is not drawn on forced lines (DOCE-PAGINATION-11.6).
     const ids = await page
       .locator('.de-document-editor__content .pm-page-content > p.justified')
-      .evaluateAll((parts) => parts.map((part) => (part as HTMLElement).dataset.id));
+      .evaluateAll((parts) => parts.map((part) => part.getAttribute('data-id') ?? undefined));
     expect(ids.length, 'the paragraph runs over two pages or more').toBeGreaterThan(1);
     expect(new Set(ids).size, 'as parts of one paragraph').toBe(1);
     const head = await lineInsets(

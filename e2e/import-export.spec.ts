@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import type { DocumentFile } from '../src/model/index.js';
+import { parseDocumentFile } from '../test/stored-files.js';
 import { expect, test } from './fixtures.js';
 
 const content = (page: Page) => page.locator('.de-document-editor__content');
@@ -68,20 +70,21 @@ const readSample = async (page: Page) => {
   await expect(report(page)).toContainText('The sample Word document:');
 };
 
-test.describe('import options and template documents', () => {
-  type Stored = {
-    sections: {
-      name?: string | null;
-      content: { type: string; attrs?: Record<string, unknown> }[];
-    }[];
-  };
-  const stored = async (page: Page): Promise<Stored> => {
-    await page.getByRole('button', { name: 'Write the stored format' }).click();
-    return JSON.parse((await written(page).textContent()) ?? '{}') as Stored;
-  };
-  const section = (file: Stored, name: string) =>
-    file.sections.find((each) => each.name === name)?.content ?? [];
+// The document written in the stored format.
+const stored = async (page: Page): Promise<DocumentFile> => {
+  await page.getByRole('button', { name: 'Write the stored format' }).click();
+  return parseDocumentFile((await written(page).textContent()) ?? '{}');
+};
+const section = (file: DocumentFile, name: string) =>
+  file.sections.find((each) => each.name === name)?.content ?? [];
+// The widths of a table's first two columns in a section, as stored.
+const widths = (file: DocumentFile) => {
+  const table = section(file, 'body').find((node) => node.type === 'table');
+  const row = JSON.stringify(table).match(/"colwidth":\[(\d+)\]/g) ?? [];
+  return row.slice(0, 2).reduce((sum, each) => sum + Number(/\d+/.exec(each)?.[0]), 0);
+};
 
+test.describe('import options and template documents', () => {
   test('DOCE-LABS-3.4 DOCE-IMPORT-2.1 DOCE-IMPORT-2.10 DOCE-IMPORT-2.15 DOCE-IMPORT-3.5 DOCE-IMPORT-3.6 reads typed captions and appendices and leaves out a title the cover shows', async ({
     lab,
     page,
@@ -114,11 +117,6 @@ test.describe('import options and template documents', () => {
     await lab.open('import-export');
     await readSample(page);
     await expect(content(page).locator('figure img')).toHaveAttribute('src', /^data:image\/png/);
-    const widths = (file: Stored) => {
-      const table = section(file, 'body').find((node) => node.type === 'table');
-      const row = JSON.stringify(table).match(/"colwidth":\[(\d+)\]/g) ?? [];
-      return row.slice(0, 2).reduce((sum, each) => sum + Number(/\d+/.exec(each)?.[0]), 0);
-    };
     const fitted = widths(await stored(page));
     expect(fitted).toBeGreaterThan(500);
     expect(fitted).toBeLessThanOrEqual(602);

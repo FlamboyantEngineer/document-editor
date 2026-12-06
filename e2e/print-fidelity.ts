@@ -42,14 +42,18 @@ async function differingShare(
 ): Promise<PixelDifference> {
   return page.evaluate(
     async ([a, b, tolerance]) => {
-      const load = (data: string) =>
-        new Promise<HTMLImageElement>((resolve, reject) => {
-          const image = new Image();
-          image.onload = () => resolve(image);
-          image.onerror = reject;
-          image.src = `data:image/png;base64,${data}`;
-        });
-      const [first, second] = await Promise.all([load(a), load(b)]);
+      const [first, second] = await Promise.all(
+        [a, b].map(
+          (data) =>
+            new Promise<HTMLImageElement>((resolve, reject) => {
+              const image = new Image();
+              image.onload = () => resolve(image);
+              image.onerror = reject;
+              image.src = `data:image/png;base64,${data}`;
+            }),
+        ),
+      );
+      if (!first || !second) throw new Error('Both images load.');
       const width = Math.min(first.width, second.width);
       const height = Math.min(first.height, second.height);
       const luminance = (image: HTMLImageElement) => {
@@ -165,7 +169,6 @@ export function pdfPageTexts(pdf: Buffer, pages: number, streamOrder = false): s
 // element around it that clips what overflows it, nor drawn only for the writer, such as an empty
 // section's placeholder, which a snapshot leaves out (DOCE-EDITOR-6.15).
 function visibleText(page: Element): string {
-  const clips = (element: Element) => getComputedStyle(element).overflow !== 'visible';
   const shows = (node: Text) => {
     if (node.parentElement?.closest('[data-de-view-only="widget"]')) return false;
     const range = document.createRange();
@@ -174,7 +177,7 @@ function visibleText(page: Element): string {
     if (box.width === 0 && box.height === 0) return false;
     for (let around = node.parentElement; around; around = around.parentElement) {
       if (getComputedStyle(around).visibility === 'hidden') return false;
-      if (around === page || clips(around)) {
+      if (around === page || getComputedStyle(around).overflow !== 'visible') {
         const edge = around.getBoundingClientRect();
         const inside =
           box.left < edge.right - 1 &&
@@ -249,16 +252,22 @@ async function alignToEditor(
   }
   await pages.evaluateAll(
     (elements, [places, from]) => {
-      const fraction = (value: number) => value - Math.floor(value);
-      const shift = (to: number, at: number) => fraction(fraction(to) - fraction(at));
       elements.forEach((element, index) => {
         const box = from[index];
         const { x, y } = places[index] ?? { x: 0, y: 0 };
-        if (!box) return;
-        Object.assign((element as HTMLElement).style, {
+        if (!box || !(element instanceof HTMLElement)) return;
+        // How far each place's fraction of a pixel is from the printed one's.
+        const [left, top] = [
+          [x, box.x],
+          [y, box.y],
+        ].map(([to = 0, at = 0]) => {
+          const apart = to - Math.floor(to) - (at - Math.floor(at));
+          return apart - Math.floor(apart);
+        });
+        Object.assign(element.style, {
           position: 'relative',
-          left: `${String(shift(x, box.x))}px`,
-          top: `${String(shift(y, box.y))}px`,
+          left: `${String(left)}px`,
+          top: `${String(top)}px`,
         });
       });
     },

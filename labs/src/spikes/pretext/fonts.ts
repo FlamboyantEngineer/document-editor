@@ -8,6 +8,13 @@
 // its name, since it has no page address.
 
 import type { ServedFace } from '../../../../src/layout-engine/font-files/faces.js';
+import {
+  isBoolean,
+  isNumber,
+  isString,
+  type JsonValue,
+} from '../../../../src/utils/value-guards.js';
+import { jsonListAt, jsonRecordAt, parseJson } from '../../../../test/json.js';
 
 export type LabMeasurer = 'canvas' | 'font-files';
 
@@ -37,10 +44,14 @@ export const LAB_FACES: readonly LabFace[] = [400, 700].flatMap((weight) =>
   }),
 );
 
+// A worker is named by the page's query; the labs are typed as a window's, whose name is void.
+function ownWorkerName(): string {
+  const scope: object = globalThis;
+  return 'name' in scope && isString(scope.name) ? scope.name : '';
+}
+
 const query = new URLSearchParams(
-  typeof document === 'undefined'
-    ? (globalThis as { name?: string }).name
-    : globalThis.location.search,
+  typeof document === 'undefined' ? ownWorkerName() : globalThis.location.search,
 );
 
 /** Whether the lab serves the script fonts after its own. */
@@ -84,12 +95,25 @@ async function bytesOf(path: string) {
   return response.arrayBuffer();
 }
 
+// A script face with the characters it serves.
+interface ScriptFace extends LabFace {
+  readonly unicodeRange?: string;
+}
+
+// A face as faces.json lists it.
+function scriptFaceOf(listed: JsonValue): ScriptFace {
+  const { family, weight, italic, file, unicodeRange } = jsonRecordAt(listed);
+  if (!isString(family) || !isNumber(weight) || !isBoolean(italic) || !isString(file))
+    throw new TypeError('faces.json lists a face without its family, weight, style or file');
+  const face = { family, weight, italic, file: `scripts/${file}` };
+  return isString(unicodeRange) ? { ...face, unicodeRange } : face;
+}
+
 // The script faces, listed with their unicode-range in build/fonts/scripts/faces.json.
-async function scriptFaces(): Promise<(LabFace & { unicodeRange?: string })[]> {
+async function scriptFaces(): Promise<ScriptFace[]> {
   if (!servesScripts) return [];
   const response = await fetch(new URL('build/fonts/scripts/faces.json', document.baseURI));
-  const faces = (await response.json()) as (LabFace & { unicodeRange?: string })[];
-  return faces.map((face) => ({ ...face, file: `scripts/${face.file}` }));
+  return jsonListAt(parseJson(await response.text())).map(scriptFaceOf);
 }
 
 /** The served files, fetched once by the page (the host); nothing in the measurer fetches. */

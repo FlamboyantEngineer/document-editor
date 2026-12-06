@@ -2,6 +2,7 @@ import { expect, type Page, test as base } from '@playwright/test';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { ELEMENT_ID_PATTERN } from '../src/model/element-id.js';
 import { DELETED_COPY_ID } from '../src/model/pagination/deleted-copies.js';
+import { isString } from '../src/utils/value-guards.js';
 
 export interface LabFixture {
   /** Opens `labs/<name>.html` and waits until it has rendered and its stylesheet has loaded. */
@@ -16,11 +17,10 @@ export interface LabFixture {
  * elements (sections, pages, the content region) and the regions drawn from the template and the
  * footnotes; the copies of deleted blocks a comparison draws are not elements either.
  */
-function invalidElementIds(page: Page): Promise<string[]> {
-  return page.evaluate(
-    ({ pattern, copy, structure, drawn }) => {
-      const valid = new RegExp(pattern, 'u');
-      const invalid = new Set<string>();
+async function invalidElementIds(page: Page): Promise<string[]> {
+  const stored = await page.evaluate(
+    ({ structure, drawn }) => {
+      const found: { kind: string; id: unknown }[] = [];
       for (const root of document.querySelectorAll('.ProseMirror')) {
         // An editor's root element holds its view's description, and with it the document.
         const doc = (root as Element & { pmViewDesc?: { node?: ProseMirrorNode } }).pmViewDesc
@@ -28,25 +28,23 @@ function invalidElementIds(page: Page): Promise<string[]> {
         doc?.descendants((node) => {
           if (drawn.includes(node.type.name)) return false;
           const id: unknown = node.attrs.dataId;
-          if (
-            !structure.includes(node.type.name) &&
-            typeof id === 'string' &&
-            !valid.test(id) &&
-            !id.startsWith(copy)
-          )
-            invalid.add(`${node.type.name} ${id}`);
+          if (!structure.includes(node.type.name)) found.push({ kind: node.type.name, id });
           return true;
         });
       }
-      return [...invalid];
+      return found;
     },
     {
-      pattern: ELEMENT_ID_PATTERN.source,
-      copy: DELETED_COPY_ID,
       structure: ['page_section', 'page', 'page_content'],
       drawn: ['page_header', 'page_footnotes', 'page_footer'],
     },
   );
+  const invalid = stored.flatMap(({ kind, id }) =>
+    isString(id) && !ELEMENT_ID_PATTERN.test(id) && !id.startsWith(DELETED_COPY_ID)
+      ? [`${kind} ${id}`]
+      : [],
+  );
+  return [...new Set(invalid)];
 }
 
 export async function waitForLab(page: Page): Promise<void> {

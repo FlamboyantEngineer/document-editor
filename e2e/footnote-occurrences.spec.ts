@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
-import type { StoredNode } from '../src/model/index.js';
+import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
 import tablesTemplate from '../test/fixtures/documents/templates/regression-tables.json' with { type: 'json' };
+import { isTemplateFile } from '../test/stored-files.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
 // A footnote in a table's repeated header row, numbered per page (specs/PAGINATION.md
@@ -20,35 +21,53 @@ declare global {
 const VIEWER = '.de-document-viewer';
 const EDITOR = '.de-document-editor__content:not(.de-document-viewer *)';
 
+// The regression set's tables template, with settings of a scenario's own over it.
+function tablesTemplateWith(settings: Omit<TemplateFile, 'formatVersion'>): TemplateFile {
+  const template = { ...tablesTemplate, ...settings };
+  if (!isTemplateFile(template)) throw new TypeError(`${settings.id} is not a stored template.`);
+  return template;
+}
+
+const note = (id: string, text: string): StoredNode => ({
+  type: 'footnote',
+  attrs: { id },
+  content: [{ type: 'text', text }],
+});
+
+// A node with the notes a scenario adds: one after the long table's heading, one in its header.
+function withNotes(node: StoredNode): StoredNode {
+  const content = node.content?.map(withNotes);
+  if (!content) return node;
+  const [first] = content;
+  if (node.type === 'heading' && first?.text?.startsWith('Long table'))
+    return { ...node, content: [...content, note('before', 'Before the table.')] };
+  if (node.type === 'paragraph' && first?.text === '#' && content.length === 1)
+    return { ...node, content: [...content, note('head', 'In the header.')] };
+  return { ...node, content };
+}
+
 // The long table with a note on the heading before it and one in its first header cell, under a
 // template that numbers footnotes from 1 on each page.
 async function openNotes(page: Page) {
   await page.goto('regression.html?document=table-long-repeated-header');
   await waitForLab(page);
-  await page.evaluate((template) => {
-    const file = window.regressionLab.stored();
-    if (!file) throw new Error('The regression lab holds no document');
-    const note = (id: string, text: string) => ({
-      type: 'footnote',
-      attrs: { id },
-      content: [{ type: 'text', text }],
-    });
-    const withNotes = JSON.parse(JSON.stringify(file), (_key, value: unknown) => {
-      if (!value || typeof value !== 'object' || !('content' in value)) return value;
-      const node = value as { type?: string; content: unknown[] };
-      const [first] = node.content as { text?: string }[];
-      if (node.type === 'heading' && first?.text?.startsWith('Long table'))
-        return { ...node, content: [...node.content, note('before', 'Before the table.')] };
-      if (node.type === 'paragraph' && first?.text === '#' && node.content.length === 1)
-        return { ...node, content: [...node.content, note('head', 'In the header.')] };
-      return value;
-    }) as typeof file;
-    window.regressionLab.load(withNotes, {
-      ...template,
-      id: 'regression-tables-page-notes',
-      footnotes: { numbering: 'page' },
-    } as Parameters<RegressionProbe['load']>[1]);
-  }, tablesTemplate);
+  const file = await page.evaluate(() => window.regressionLab.stored());
+  if (!file) throw new Error('The regression lab holds no document');
+  const noted: DocumentFile = {
+    ...file,
+    sections: file.sections.map((section) => ({
+      ...section,
+      content: section.content.map(withNotes),
+    })),
+  };
+  const template = tablesTemplateWith({
+    id: 'regression-tables-page-notes',
+    footnotes: { numbering: 'page' },
+  });
+  await page.evaluate(([each, own]) => window.regressionLab.load(each, own), [
+    noted,
+    template,
+  ] as const);
   await waitForLab(page);
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -57,39 +76,35 @@ async function openNotes(page: Page) {
   });
 }
 
+const text = (value: string): StoredNode => ({ type: 'text', text: value });
+const row = (cell: string, content: StoredNode[]): StoredNode => ({
+  type: 'tableRow',
+  content: [{ type: cell, content: [{ type: 'paragraph', content }] }],
+});
+
 async function openEditableNotes(page: Page) {
   await page.goto('regression.html?document=minimal-paragraph');
   await waitForLab(page);
-  await page.evaluate((template) => {
-    const text = (value: string) => ({ type: 'text', text: value });
-    const row = (cell: string, content: StoredNode[]) => ({
-      type: 'tableRow',
-      content: [{ type: cell, content: [{ type: 'paragraph', content }] }],
-    });
-    const header = row('tableHeader', [
-      text('Heading '),
-      {
-        type: 'footnote',
-        attrs: { id: 'head' },
-        content: [text('In the header.')],
-      },
-    ]);
-    const body = Array.from({ length: 18 }, (_, index) =>
-      row('tableCell', [text(`Row ${String(index + 1)}`)]),
-    );
-    window.regressionLab.load(
-      {
-        formatVersion: 1,
-        sections: [{ name: 'repeated', content: [{ type: 'table', content: [header, ...body] }] }],
-      },
-      {
-        ...template,
-        id: 'editable-page-notes',
-        page: { size: 'A7', margins: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' } },
-        footnotes: { numbering: 'page' },
-      } as Parameters<RegressionProbe['load']>[1],
-    );
-  }, tablesTemplate);
+  const header = row('tableHeader', [
+    text('Heading '),
+    { type: 'footnote', attrs: { id: 'head' }, content: [text('In the header.')] },
+  ]);
+  const body = Array.from({ length: 18 }, (_, index) =>
+    row('tableCell', [text(`Row ${String(index + 1)}`)]),
+  );
+  const file: DocumentFile = {
+    formatVersion: 1,
+    sections: [{ name: 'repeated', content: [{ type: 'table', content: [header, ...body] }] }],
+  };
+  const template = tablesTemplateWith({
+    id: 'editable-page-notes',
+    page: { size: 'A7', margins: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' } },
+    footnotes: { numbering: 'page' },
+  });
+  await page.evaluate(([each, own]) => window.regressionLab.load(each, own), [
+    file,
+    template,
+  ] as const);
 }
 
 // Each page's footnote markers' numbers, in order.

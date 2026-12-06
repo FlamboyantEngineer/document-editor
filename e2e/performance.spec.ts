@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { jsonListAt, parseJson } from '../test/json.js';
 import {
   type Budget,
   BUDGETS,
@@ -51,7 +52,7 @@ test.describe.configure({ timeout: 300_000 });
 test.afterAll(() => {
   const file = 'test-results/performance.json';
   mkdirSync('test-results', { recursive: true });
-  const earlier = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Measurement[]) : [];
+  const earlier = existsSync(file) ? jsonListAt(parseJson(readFileSync(file, 'utf8'))) : [];
   const all = [...earlier, ...measurements];
   writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`);
   console.table(all);

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
 import { waitForLab } from './fixtures.js';
 
 // A physical pointer endpoint inside a word, between two specific characters.
@@ -21,32 +22,36 @@ async function pointIn(body: Locator, word: string, offset: number) {
   );
 }
 
+const paragraph = (text: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text }],
+});
+
 async function dragAcrossSections(page: Page, layout: 'page' | 'web') {
   // All four sheets fit together so the pointer crosses actual page boundaries during its drag.
   await page.setViewportSize({ width: 1280, height: 6000 });
   await page.goto(`regression.html?document=minimal-paragraph&layout=${layout}`);
   await waitForLab(page);
-  await page.evaluate(() => {
-    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
-    const sections = ['first', 'optional', 'last'].map((name, index) => ({
-      id: name,
-      name,
-      header: { content: [paragraph(`Header ${name}`)] },
-      footer: { content: [paragraph(`Footer ${name}`)] },
-      content:
-        index === 0
-          ? [paragraph('Leading'), { type: 'page_break' }, paragraph('Another page')]
-          : [paragraph(index === 1 ? 'Whole optional body' : 'Following')],
-    }));
-    window.regressionLab.load(
-      { formatVersion: 1, sections },
-      {
-        formatVersion: 1,
-        id: 'dragged-sections',
-        sections: [{ name: 'first' }, { name: 'optional', insertable: true }, { name: 'last' }],
-      },
-    );
-  });
+  const sections = ['first', 'optional', 'last'].map((name, index) => ({
+    id: name,
+    name,
+    header: { content: [paragraph(`Header ${name}`)] },
+    footer: { content: [paragraph(`Footer ${name}`)] },
+    content:
+      index === 0
+        ? [paragraph('Leading'), { type: 'page_break' }, paragraph('Another page')]
+        : [paragraph(index === 1 ? 'Whole optional body' : 'Following')],
+  }));
+  const file: DocumentFile = { formatVersion: 1, sections };
+  const template: TemplateFile = {
+    formatVersion: 1,
+    id: 'dragged-sections',
+    sections: [{ name: 'first' }, { name: 'optional', insertable: true }, { name: 'last' }],
+  };
+  await page.evaluate(([each, own]) => window.regressionLab.load(each, own), [
+    file,
+    template,
+  ] as const);
   const content = page.locator('.de-document-editor__content').first();
   const bodies = content.locator('.pm-page-content');
   await expect(bodies).toHaveCount(layout === 'page' ? 4 : 3);

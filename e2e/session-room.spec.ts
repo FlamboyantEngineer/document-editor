@@ -18,7 +18,8 @@ const paragraph = (page: Page, name: string) =>
 // A reader's paragraph text without the other people's caret labels (DOCE-SESSION-3.9).
 const textOf = (page: Page, name: string) =>
   paragraph(page, name).evaluate((element) => {
-    const copy = element.cloneNode(true) as HTMLElement;
+    const copy = element.cloneNode(true);
+    if (!(copy instanceof HTMLElement)) throw new TypeError('A copy of an element is an element.');
     for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
     return copy.textContent;
   });
@@ -91,7 +92,9 @@ test.describe('session in a room lab', () => {
     const sentence = (name: string) => editor(page, name).locator('p').first();
     const sentenceText = (name: string) =>
       sentence(name).evaluate((element) => {
-        const copy = element.cloneNode(true) as HTMLElement;
+        const copy = element.cloneNode(true);
+        if (!(copy instanceof HTMLElement))
+          throw new TypeError('A copy of an element is an element.');
         for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
         return copy.textContent;
       });
@@ -245,7 +248,9 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
         .evaluateAll((marks) =>
           marks
             .map((mark) => {
-              const copy = mark.cloneNode(true) as HTMLElement;
+              const copy = mark.cloneNode(true);
+              if (!(copy instanceof HTMLElement))
+                throw new TypeError('A copy of an element is an element.');
               for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
               return copy.textContent;
             })
@@ -253,7 +258,9 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
         );
     const lineText = (name: string) =>
       alarm(name).evaluate((element) => {
-        const copy = element.cloneNode(true) as HTMLElement;
+        const copy = element.cloneNode(true);
+        if (!(copy instanceof HTMLElement))
+          throw new TypeError('A copy of an element is an element.');
         for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
         return copy.textContent;
       });

@@ -11,8 +11,8 @@ it('DOCE-ENTRY-2.7 requires the same UI commit in the peer and development manif
 
 describe('server-safe entry points', () => {
   it('DOCE-ENTRY-1.2 loads ./model, ./document and ./host without DOM globals', async () => {
-    expect(typeof document).toBe('undefined');
-    expect(typeof window).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
+    expect('window' in globalThis).toBe(false);
     const [model, documents, host] = await Promise.all([
       import('../src/model/index.js'),
       import('../src/document/index.js'),
@@ -21,7 +21,7 @@ describe('server-safe entry points', () => {
     expect(model.createDocumentSchema).toBeTypeOf('function');
     expect(documents.compareVersions).toBeTypeOf('function');
     expect(host.createMemoryHost).toBeTypeOf('function');
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
   });
 
   it('DOCE-ENTRY-1.1 reads, compares and describes a stored document on a server', async () => {
@@ -66,13 +66,13 @@ describe('server-safe entry points', () => {
     ] as const) {
       expect(documents[name]).toBeTypeOf('function');
     }
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
   });
 
   it('DOCE-ENTRY-1.3 seeds a shared room and reads it back without DOM globals', async () => {
     const { createDocumentSchema } = await import('../src/model/index.js');
     const { documentToYjs, yjsToDocument } = await import('../src/collab/index.js');
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const schema = createDocumentSchema();
     const file = {
       formatVersion: 1 as const,
@@ -91,7 +91,7 @@ describe('server-safe entry points', () => {
     };
     const update = documentToYjs(file, { schema });
     expect(yjsToDocument(update, { schema })?.sections).toEqual(file.sections);
-    expect(typeof window).toBe('undefined');
+    expect('window' in globalThis).toBe(false);
   });
 });
 

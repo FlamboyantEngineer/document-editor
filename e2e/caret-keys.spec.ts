@@ -22,7 +22,8 @@ async function openEditor(lab: LabFixture, page: Page) {
 // caption's text, one farther away shows it from its attribute (DOCE-PAGINATION-11.6).
 const documentText = (page: Page) =>
   content(page).evaluate((root) => {
-    const copy = root.cloneNode(true) as Element;
+    const copy = root.cloneNode(true);
+    if (!(copy instanceof Element)) throw new TypeError('A copy of an element is an element.');
     for (const caption of copy.querySelectorAll('.doc-caption-line:not([data-id])'))
       caption.remove();
     return copy.textContent;
@@ -32,9 +33,9 @@ const documentText = (page: Page) =>
 function selection(page: Page) {
   return page.evaluate(() => {
     const chosen = getSelection();
+    const all = [...document.querySelectorAll('.de-document-editor__content .pm-page')];
     const place = (node: Node | null | undefined) => {
-      const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
-      const all = [...document.querySelectorAll('.de-document-editor__content .pm-page')];
+      const element = node instanceof Element ? node : node?.parentElement;
       const at = element?.closest('.pm-page');
       const block = element?.closest('.pm-page-content > *, .pm-section > *');
       return { page: at ? all.indexOf(at) : -1, text: (block?.textContent ?? '').slice(0, 24) };
@@ -65,6 +66,10 @@ function pageHolding(page: Page, value: string) {
   );
 }
 
+// What a timer passes its callback.
+type TimerArguments =
+  Parameters<Window['setTimeout']> extends [TimerHandler, number?, ...infer Rest] ? Rest : never;
+
 // Holds the tasks the page queues with no delay, and the browser's reports of selection changes,
 // until `releaseHeld`: so a key always comes between a press's release and the tasks queued on it,
 // as it does now and then on a busy page.
@@ -72,22 +77,26 @@ async function holdQueuedTasks(page: Page) {
   await page.evaluate(() => {
     const held: (() => void)[] = [];
     const queue = window.setTimeout.bind(window);
-    const hold = ((run: TimerHandler, delay?: number, ...rest: unknown[]) => {
-      if (typeof run !== 'function' || (delay ?? 0) > 0) return queue(run, delay, ...rest);
+    const hold = (run: TimerHandler, delay?: number, ...rest: TimerArguments) => {
+      if (!(run instanceof Function) || (delay ?? 0) > 0) return queue(run, delay, ...rest);
       held.push(() => {
-        (run as (...values: unknown[]) => void)(...rest);
+        run.call(undefined, ...rest);
       });
       return 0;
-    }) as typeof window.setTimeout;
-    const unreported = (event: Event) => {
-      event.stopImmediatePropagation();
     };
-    window.setTimeout = hold;
-    window.addEventListener('selectionchange', unreported, true);
+    const reporting = new AbortController();
+    Object.assign(window, { setTimeout: hold });
+    window.addEventListener(
+      'selectionchange',
+      (event) => {
+        event.stopImmediatePropagation();
+      },
+      { capture: true, signal: reporting.signal },
+    );
     Object.assign(window, {
       releaseHeld: () => {
         window.setTimeout = queue;
-        window.removeEventListener('selectionchange', unreported, true);
+        reporting.abort();
         for (const run of held.splice(0)) run();
         document.dispatchEvent(new Event('selectionchange'));
       },

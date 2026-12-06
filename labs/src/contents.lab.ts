@@ -15,6 +15,7 @@ import {
   readDocumentFile,
   readStoredContent,
   resolveTemplateFile,
+  type StoredMark,
   type StoredNode,
 } from '../../src/model/index.js';
 import { applyTemplate, bodyHeight, sampleDocument, text } from './lab-document.js';
@@ -63,7 +64,7 @@ const DEEP: StoredNode[] = [
 // Citations in the last chapter: two revisions of one standard, a catalogue entry, a paper, one
 // with a title too long for its row, and a cross-reference to a heading of this document, which
 // a list of references leaves out.
-const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
+const cite = (value: string, attrs: NonNullable<StoredMark['attrs']>): StoredNode => ({
   type: 'text',
   text: value,
   marks: [{ type: 'reference', attrs: { referenceType: 'external-document', ...attrs } }],

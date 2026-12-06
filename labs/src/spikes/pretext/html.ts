@@ -23,7 +23,8 @@ function chromiumDirection(whole: Node): string {
 }
 
 export function renderBlock(node: Node, whole: Node = node) {
-  const element = serializer.serializeNode(node) as HTMLElement;
+  const element = serializer.serializeNode(node);
+  if (!(element instanceof HTMLElement)) throw new TypeError(`${node.type.name} draws no element`);
   if (whole.isTextblock) element.dir = chromiumDirection(whole);
   // Apply constraints declared by the stored table, independently of predicted row heights.
   for (const table of element.querySelectorAll('table')) {

@@ -35,13 +35,12 @@ export async function wordSchemaErrors(
 ): Promise<string[]> {
   const names = new Map<string, string>();
   const xml = [...documents].flatMap(([document, parts], index) =>
-    [...parts]
-      .filter(([path]) => isSchemaPart(path))
-      .map(([path, contents]) => {
-        const fileName = `document${String(index)}-${path.slice(5)}`;
-        names.set(fileName, `${document}:${path}`);
-        return { fileName, contents: withoutExtensions(contents) };
-      }),
+    [...parts].flatMap(([path, contents]) => {
+      if (!isSchemaPart(path)) return [];
+      const fileName = `document${String(index)}-${path.slice(5)}`;
+      names.set(fileName, `${document}:${path}`);
+      return [{ fileName, contents: withoutExtensions(contents) }];
+    }),
   );
   if (!xml.length) return [];
   const wml = schemaFiles.find((file) => file.fileName === 'wml.xsd');

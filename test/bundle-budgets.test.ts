@@ -4,6 +4,8 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   allowedGrowth,
+  type Budgets,
+  type ChunkModule,
   chunksOf,
   compareBudgets,
   loadedFiles,
@@ -11,45 +13,43 @@ import {
   matchingModules,
   measureFiles,
   updatedBudgets,
-  // @ts-expect-error The scripts are plain JavaScript modules without declarations.
 } from '../scripts/lib/bundle-budgets.mjs';
-
-interface Sizes {
-  raw: number;
-  gzip: number;
-}
-
-interface Budgets {
-  allowance: { relative: number; absolute: number };
-  suspended?: { since: string; cause: string };
-  consumers: Record<string, Sizes>;
-}
-
-interface Comparison {
-  problems: string[];
-  notes: string[];
-  suspended: string[];
-}
+import { jsonAt, jsonRecordAt, parseJson } from './json.js';
 
 const budgets: Budgets = {
   allowance: { relative: 0.05, absolute: 2048 },
   consumers: { editor: { raw: 100_000, gzip: 30_000 } },
 };
 
-const compare = compareBudgets as (measured: Record<string, Sizes>, budgets: Budgets) => Comparison;
+const compare = compareBudgets;
 
-const group = (initial: boolean, requests: (string | undefined)[], chunks: unknown[]) => ({
+const group = (
+  initial: boolean,
+  requests: (string | undefined)[],
+  chunks: readonly { readonly files: Set<string> }[],
+) => ({
   isInitial: () => initial,
   origins: requests.map((request) => ({ request })),
   chunks,
 });
 
-const module = (name: string) => ({ readableIdentifier: () => name });
-const chunk = (initial: boolean, files: string[], modules: unknown[]) => ({
+const module = (name: string): ChunkModule<object> => ({ readableIdentifier: () => name });
+const chunk = (initial: boolean, files: string[], modules: ChunkModule<object>[]) => ({
   canBeInitial: () => initial,
   files: new Set(files),
   modules,
 });
+
+// A concatenated module, which holds others and is read through them.
+const concatenated = (modules: ChunkModule<object>[]): ChunkModule<object> => ({
+  modules: new Set(modules),
+  readableIdentifier: () => 'concatenated',
+});
+const filesChunk = (files: string[]) => ({ files: new Set(files) });
+
+// The reviewed budgets file.
+const reviewedBudgets = () =>
+  parseJson(readFileSync(new URL('../scripts/bundle-budgets.json', import.meta.url), 'utf8'));
 
 describe('consumer bundle budgets', () => {
   it('DOCE-ENTRY-2.1 allows the larger of the relative and the absolute growth', () => {
@@ -120,11 +120,11 @@ describe('consumer bundle budgets', () => {
     const compilation = {
       requestShortener: {},
       chunks: new Set([
-        chunk(true, ['bundle.js'], [{ modules: new Set([module('a.js'), module('b.js')]) }]),
+        chunk(true, ['bundle.js'], [concatenated([module('a.js'), module('b.js')])]),
         chunk(false, ['1.chunk.js', '1.chunk.js.map'], [module('dialog.js')]),
       ]),
       chunkGraph: {
-        getChunkModulesIterable: (target: { modules: unknown[] }) => target.modules,
+        getChunkModulesIterable: (target: { modules: ChunkModule<object>[] }) => target.modules,
       },
     };
     expect(chunksOf(compilation)).toEqual([
@@ -142,13 +142,20 @@ describe('consumer bundle budgets', () => {
   });
 
   it('DOCE-ENTRY-2.6 reads what each import() fetches on first use, and not the entry', () => {
-    const chunk = (files: string[]) => ({ files: new Set(files) });
-    const shared = chunk(['7.chunk.js']);
+    const shared = filesChunk(['7.chunk.js']);
     const compilation = {
       chunkGroups: [
-        group(true, ['./editor.js'], [chunk(['bundle.js'])]),
-        group(false, ['./text-engine.js', './text-engine.js'], [chunk(['1.chunk.js']), shared]),
-        group(false, [undefined, './dialog.js'], [chunk(['2.chunk.js', '2.chunk.js.map']), shared]),
+        group(true, ['./editor.js'], [filesChunk(['bundle.js'])]),
+        group(
+          false,
+          ['./text-engine.js', './text-engine.js'],
+          [filesChunk(['1.chunk.js']), shared],
+        ),
+        group(
+          false,
+          [undefined, './dialog.js'],
+          [filesChunk(['2.chunk.js', '2.chunk.js.map']), shared],
+        ),
       ],
     };
     expect(loadsOf(compilation)).toEqual([
@@ -169,10 +176,7 @@ describe('consumer bundle budgets', () => {
   });
 
   it('DOCE-ENTRY-2.1 keeps a reviewed budget for every consumer the check bundles', () => {
-    const file = JSON.parse(
-      readFileSync(new URL('../scripts/bundle-budgets.json', import.meta.url), 'utf8'),
-    ) as Budgets;
-    expect(Object.keys(file.consumers).sort()).toEqual([
+    expect(Object.keys(jsonRecordAt(reviewedBudgets(), 'consumers')).sort()).toEqual([
       'editor',
       'editor-with-panels',
       'template-workspace',
@@ -180,9 +184,6 @@ describe('consumer bundle budgets', () => {
   });
 
   it('DOCE-ENTRY-2.1 enforces the growth limits: the reviewed budgets hold no suspension', () => {
-    const file = JSON.parse(
-      readFileSync(new URL('../scripts/bundle-budgets.json', import.meta.url), 'utf8'),
-    ) as Budgets;
-    expect(file.suspended).toBeUndefined();
+    expect(jsonAt(reviewedBudgets(), 'suspended')).toBeUndefined();
   });
 });

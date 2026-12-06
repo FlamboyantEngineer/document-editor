@@ -25,9 +25,11 @@ import {
   type ProjectionView,
   type ProjectionViewOptions,
 } from '../../../src/pagination/index.js';
+import { isNumber } from '../../../src/utils/value-guards.js';
 import type { Writable } from '../../../src/utils/writable.js';
 import { labTextLayout } from '../lab-pages.js';
 import { sampleId } from '../sample-ids.js';
+import { recordBreakKeys } from './break-keys.js';
 
 const PAGE_HEIGHT = 360;
 
@@ -122,7 +124,7 @@ interface Probe {
   /** The canonical table's column widths, by table id. */
   columnWidths(id: string): (number[] | null)[];
   inSync(): boolean;
-  stats(): unknown;
+  stats(): LabStats;
   editor: LabEditor | null;
 }
 
@@ -195,7 +197,10 @@ function columnWidths(doc: Node, id: string): (number[] | null)[] {
     if (node.type.name !== 'table') return true;
     if (node.attrs.dataId !== id) return false;
     node.forEach((tableRow) => {
-      tableRow.forEach((cell) => widths.push((cell.attrs.colwidth as number[] | null) ?? null));
+      tableRow.forEach((cell) => {
+        const colwidth: unknown = cell.attrs['colwidth'];
+        widths.push(Array.isArray(colwidth) && colwidth.every(isNumber) ? colwidth : null);
+      });
     });
     return false;
   });
@@ -302,4 +307,5 @@ function render(): void {
   const stats = mountProjection(doc, mount);
 }
 
+recordBreakKeys();
 render();

@@ -6,19 +6,9 @@ import {
   planShards,
   recordDurations,
   testName,
-  // @ts-expect-error The scripts are plain JavaScript modules without declarations.
 } from '../scripts/lib/lab-shards.mjs';
 
-interface Shard {
-  names: string[];
-  seconds: number;
-}
-
-const plan = planShards as (
-  names: string[],
-  durations: Record<string, number>,
-  count: number,
-) => Shard[];
+const plan = planShards;
 
 describe('DOCE-LABS-10.1 shards of equal time', () => {
   it('DOCE-LABS-10.1 records each test by its test-list line, without line or timestamp', () => {
