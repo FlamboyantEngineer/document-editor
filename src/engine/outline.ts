@@ -6,14 +6,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { headingLevel } from '../model/contents/contents-kinds.js';
 import { holdsStructuralHeadings } from '../model/contents/structural-heading.js';
-import {
-  catalogDocument,
-  ELEMENT_KINDS,
-  isSectionNode,
-  regionKind,
-  type TemplateFile,
-} from '../model/index.js';
+import { catalogDocument, ELEMENT_KINDS, regionKind, type TemplateFile } from '../model/index.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
+import { isSectionNode } from '../model/schema/document-structure.js';
 import { isString } from '../utils/value-guards.js';
 import { changedChildren, previousVersion } from './child-sums.js';
 

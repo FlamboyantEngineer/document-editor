@@ -25,7 +25,7 @@ export const DOCUMENT_LAYOUT_PRESETS: readonly DocumentLayoutPreset[] = Object.f
   PRESETS.map((preset) => Object.freeze({ ...preset, widths: Object.freeze(preset.widths) })),
 );
 
-export const DEFAULT_DOCUMENT_LAYOUT_PRESET: DocumentLayoutPresetId = 'halves';
+const DEFAULT_DOCUMENT_LAYOUT_PRESET: DocumentLayoutPresetId = 'halves';
 
 export function findDocumentLayoutPreset(id: string): DocumentLayoutPreset | null {
   return DOCUMENT_LAYOUT_PRESETS.find((preset) => preset.id === id) ?? null;

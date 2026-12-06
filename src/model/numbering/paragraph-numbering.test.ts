@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { parseMarkup } from '../../../test/document-markup.js';
 import {
   advanceParagraphCounters,
-  hasParagraphNumberingContent,
-  hasParagraphNumberingText,
   paragraphNumberingIndentationStyle,
   paragraphNumberWidth,
   parseNumberingStyle,
   resolveParagraphLevelStyle,
 } from '../index.js';
+import { hasParagraphNumberingContent, hasParagraphNumberingText } from './paragraph-numbering.js';
 
 const place = (level: number, label = '1.') => ({ level, label });
 

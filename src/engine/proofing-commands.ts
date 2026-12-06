@@ -6,6 +6,7 @@
 
 import { type Command, type EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import { type AbbreviationIssue, listAbbreviationIssues } from './abbreviation-health.js';
 import {
   type ProofingIssueAt,
@@ -205,7 +206,8 @@ export function addProofingWord(issue: ProofingIssueAt): Command {
     const proofer = proofingKey.getState(state)?.proofers[issue.source];
     if (!proofer?.addWord) return false;
     if (dispatch) {
-      void Promise.resolve(proofer.addWord(issue.text)).catch(() => undefined);
+      const { addWord } = proofer;
+      void hostResult(() => addWord.call(proofer, issue.text));
       return ignoreProofingIssue(issue)(state, dispatch);
     }
     return true;
@@ -219,9 +221,8 @@ export function disableProofingRule(issue: ProofingIssueAt): Command {
     if (!rule || !proofingKey.getState(state)) return false;
     if (dispatch) {
       const proofer = proofingKey.getState(state)?.proofers[issue.source];
-      if (proofer?.ignoreRule) {
-        void Promise.resolve(proofer.ignoreRule(rule)).catch(() => undefined);
-      }
+      const ignoreRule = proofer?.ignoreRule;
+      if (ignoreRule) void hostResult(() => ignoreRule.call(proofer, rule));
       proofingKey.getState(state)?.onDecision?.({ kind: 'disable-rule', rule });
       return proofingMeta({ disableRule: rule })(state, dispatch);
     }

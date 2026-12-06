@@ -247,7 +247,7 @@ describe('useCommentThreads', () => {
     ]);
   });
 
-  it('DOCE-COMMENTS-2.15 gives the failure message for a listing or a lookup the host throws on', async () => {
+  it('DOCE-COMMENTS-2.15 DOCE-HOST-1.29 gives the thrown message for a listing or a lookup the host throws on', async () => {
     const { store, identity } = host();
     const { result, rerender } = renderHook(
       (props) => useCommentThreads({ ...props, documentId: 'doc', identity, failed: 'Not saved.' }),
@@ -255,10 +255,10 @@ describe('useCommentThreads', () => {
     );
     await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
     rerender({
-      store: { ...store, list: () => Promise.reject(new Error('Socket closed')) },
+      store: { ...store, list: () => Promise.reject(new Error('Comments are offline.')) },
       identity: { ...identity, resolvePeople: () => Promise.reject(new Error('Socket closed')) },
     });
-    await waitFor(() => expect(result.current.error).toBe('Not saved.'));
+    await waitFor(() => expect(result.current.error).toBe('Comments are offline.'));
     expect([...result.current.threads.keys()]).toEqual(['t1']);
   });
 

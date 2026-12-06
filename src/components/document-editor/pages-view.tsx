@@ -8,7 +8,7 @@ import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/ric
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { type DirectEditorProps, EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { DomAttributes } from '../../model/index.js';
+import type { DomAttributes } from '../../model/schema/dom-attributes.js';
 import { drawKeepingSelection, readDomSelection } from '../../utils/dom-selection.js';
 import { isFunction } from '../../utils/value-guards.js';
 import { canvasPageView, type DocumentRendering } from './canvas-page-view.js';

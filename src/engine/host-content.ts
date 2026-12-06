@@ -4,7 +4,7 @@
 // so it leaves that content out rather than losing everything else it meant to change.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { isEmbed } from '../model/index.js';
+import { isEmbed } from '../model/schema/embed-nodes.js';
 
 const SCRIPT_BLOCK = 'script_block';
 const TEMPLATE_BLOCK = 'dynamic_template';

@@ -10,13 +10,6 @@ export interface GlossaryEntry {
   updatedAt: string;
 }
 
-export interface AbbreviationReferenceAttrs {
-  entryId: string;
-  display: 'full' | 'short';
-  abbr: string;
-  expansion: string;
-}
-
 export const ABBREVIATION_CACHE_REFRESH_META = 'doceditor-abbreviation-cache-refresh';
 
 export function isGlossaryEntryId(value: string): boolean {

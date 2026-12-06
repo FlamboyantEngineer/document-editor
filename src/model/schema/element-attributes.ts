@@ -247,7 +247,7 @@ function domAttributesOf(fields: Fields): DomAttributes {
 }
 
 /** Renders a node as its own spec does, with the element attributes on its element. */
-export function withElementOutput(
+function withElementOutput(
   node: ProseMirrorNode,
   render: (node: ProseMirrorNode) => DOMOutputSpec,
   write: (node: ProseMirrorNode, attrs: DomAttributes) => DomAttributes = writeElementAttrs,

@@ -250,12 +250,12 @@ describe('figurePasteHandlers', () => {
     view.destroy();
   });
 
-  it('DOCE-EDITING-5.5 pastes nothing when an image fails to upload, and says so', async () => {
+  it('DOCE-EDITING-5.5 DOCE-HOST-1.29 pastes nothing when an image fails to upload, and says so', async () => {
     let calls = 0;
     const { view, notified, handlers } = setUp((file) => {
       calls += 1;
       return calls === 2
-        ? Promise.reject(new Error('offline'))
+        ? Promise.reject(new Error('The image service is offline.'))
         : Promise.resolve({
             ok: true,
             value: { id: 'a', url: '', name: file.name, mediaType: file.type },
@@ -265,7 +265,7 @@ describe('figurePasteHandlers', () => {
       '<p>Kept <img src="' + PNG + '" alt="a.png">' + ' <img src="' + PNG + '" alt="b.png"></p>';
     expect(handlers.handlePaste(view, htmlPasteOf(html))).toBe(true);
     await vi.waitFor(() =>
-      expect(notified.at(-1)).toEqual({ tone: 'error', text: 'The image could not be uploaded.' }),
+      expect(notified.at(-1)).toEqual({ tone: 'error', text: 'The image service is offline.' }),
     );
     expect(textOf(view)).toBe('');
     expect(figures(view)).toEqual([]);

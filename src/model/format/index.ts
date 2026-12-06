@@ -1,7 +1,7 @@
 // The stored formats: documents and templates, their reading, writing, checking and upgrades, and
 // the formats they are exported to. The model's barrel re-exports this one whole.
 
-export * from './document-file-shape.js';
+export { isDocumentFile } from './document-file-shape.js';
 export type {
   DocumentFile,
   DocumentRead,
@@ -19,9 +19,16 @@ export {
   STORED_MARK_TYPES,
   STORED_NODE_TYPES,
 } from './document-format.js';
-export * from './document-format-convert.js';
-export * from './document-format-ids.js';
-export * from './document-format-write.js';
+export type { DocumentFormatError } from './document-format-convert.js';
+export {
+  isDocumentFormatError,
+  readDocumentFile,
+  readStoredContent,
+} from './document-format-convert.js';
+export type { StoredIdOptions, StoredIdProblem } from './document-format-ids.js';
+export { assignStoredIds, checkStoredIds, copyDocumentFile } from './document-format-ids.js';
+export type { DocumentWriteOptions } from './document-format-write.js';
+export { writeDocumentFile, writeStoredContent } from './document-format-write.js';
 export type {
   DocxImage,
   DocxImages,
@@ -31,7 +38,8 @@ export type {
   WordCommentThread,
 } from './docx.js';
 export { writeDocx } from './docx.js';
-export * from './format-upgrade.js';
+export type { StoredFile } from './format-upgrade.js';
+export { isStoredFile, upgradeDocumentFile, upgradeTemplateFile } from './format-upgrade.js';
 export {
   cleanWordHtml,
   isWordHtml,
@@ -50,18 +58,50 @@ export type {
   PersonName,
 } from './markdown.js';
 export { writeMarkdown } from './markdown.js';
-export type * from './template-format.js';
+export type {
+  BlockNumberSettings,
+  CaptionedObjectSettings,
+  CaptionSettings,
+  ChangeBarSettings,
+  CodeBlockSettings,
+  Color,
+  ContentsKindSettings,
+  ContentsLeader,
+  ContentsLevelSettings,
+  ContentsListSettings,
+  ContentsSettings,
+  EquationSettings,
+  FigureSettings,
+  FontSettings,
+  FootnoteSettings,
+  HeadingSettings,
+  Length,
+  ListSettings,
+  NumberingSettings,
+  PageSettings,
+  PageSizeName,
+  ParagraphLevelSettings,
+  ParagraphSettings,
+  ReferenceSettings,
+  RegionSettings,
+  Sides,
+  TableSettings,
+  TemplateFile,
+  TemplatePin,
+  TemplateSection,
+  TemplateStyles,
+  TextAlignment,
+  TextSettings,
+} from './template-format.js';
 export { TEMPLATE_FORMAT_VERSION } from './template-format.js';
 export type {
   AsyncTemplateLoader,
   LoadedTemplate,
   TemplateLoader,
-  TemplateParentLoader,
   TemplateResolutionOptions,
 } from './template-format-resolve.js';
 export {
   hasTemplateParentCycle,
-  hasTemplateParentCycleAsync,
   mergeTemplateFiles,
   mergeTemplateSettings,
   resolveSectionRegion,
@@ -74,14 +114,10 @@ export type { TemplateValidationOptions } from './template-format-validate.js';
 export { isTemplateFile, validateTemplateFile } from './template-format-validate.js';
 export {
   CUSTOM_STYLE_NAME,
-  isBulletKeyword,
   isNumberingFormat,
   isTemplateBullet,
-  isTemplateColor,
   isTemplateLength,
-  isTemplateLineHeight,
   isTemplateSize,
-  isTemplateWeight,
 } from './template-format-values.js';
 export type { WriterAsset, WriterValues } from './writer-values.js';
 export { assetAddress, variableText, variableValue } from './writer-values.js';

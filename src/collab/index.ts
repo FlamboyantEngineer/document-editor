@@ -1,11 +1,9 @@
 export {
-  type AwarenessChanges,
   type AwarenessPresenceOptions,
   createAwarenessPresence,
   type PresenceAwareness,
   type PresenceLifecycle,
   type PresenceUser,
-  readAwarenessPeers,
 } from './awareness.js';
 export { readRoomComments, type RoomCommentsOptions, writeRoomComments } from './comment-seed.js';
 export { createRoomCommentStore, type RoomCommentStoreOptions } from './comment-store.js';
@@ -18,9 +16,7 @@ export {
   gateCapabilities,
 } from './connection.js';
 export {
-  COMMENTS_TYPE,
   documentToYjs,
-  META_TYPE,
   readRoomDocument,
   type RoomReadOptions,
   type RoomUpdateOptions,
@@ -32,7 +28,6 @@ export {
 export {
   keepRoomDrafts,
   mergeRoomDraft,
-  readRoomGeneration,
   restoreRoomDraft,
   type RoomDraft,
   type RoomDraftMerge,

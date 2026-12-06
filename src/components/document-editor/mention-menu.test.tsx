@@ -28,9 +28,10 @@ const PEOPLE = [
 ];
 
 const find = vi.fn((query: string) =>
-  Promise.resolve(
-    PEOPLE.filter((person) => person.name.toLowerCase().includes(query.toLowerCase())),
-  ),
+  Promise.resolve({
+    ok: true as const,
+    value: PEOPLE.filter((person) => person.name.toLowerCase().includes(query.toLowerCase())),
+  }),
 );
 const onMention = vi.fn();
 const MENTIONS = { find, onMention };
@@ -124,7 +125,7 @@ describe('the mention menu', () => {
     const { type, update } = await setup();
     type('@a');
     await findPerson(/Ada Lovelace/);
-    update({ mentions: { find: async () => [] } });
+    update({ mentions: { find: async () => ({ ok: true, value: [] }) } });
     expect(screen.queryByRole('option', { name: /Ada Lovelace/ })).not.toBeInTheDocument();
     expect(await screen.findByText('No people found')).toBeInTheDocument();
   });

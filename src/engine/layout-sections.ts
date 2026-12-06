@@ -14,14 +14,10 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { Mapping, StepMap } from 'prosemirror-transform';
-import {
-  findDocumentLayoutPreset,
-  LAYOUT_SECTION_NODE,
-  needsLayoutSections,
-  unwrapLayoutSections,
-  wrapInLayoutSections,
-  WRAPPING_LAYOUT_PRESET,
-} from '../model/index.js';
+import { needsLayoutSections, unwrapLayoutSections, wrapInLayoutSections } from '../model/index.js';
+import { WRAPPING_LAYOUT_PRESET } from '../model/layout/layout-sections.js';
+import { LAYOUT_SECTION_NODE } from '../model/schema/block-layout-nodes.js';
+import { findDocumentLayoutPreset } from '../model/schema/layout-presets.js';
 
 /** A layout section and its position. */
 export interface LayoutSectionAt {

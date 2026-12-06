@@ -4,7 +4,7 @@
 import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { TYPED_VARIABLE_TOKEN } from '../model/index.js';
+import { TYPED_VARIABLE_TOKEN } from '../model/templates/template-content.js';
 import { TYPED_TEXT, type TypedText } from './typed-as-written.js';
 
 /** The variable tokens plugin's key. */

@@ -6,9 +6,10 @@
 import type { AttributeSpec, Mark, Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
 import { kindProblem } from '../model/format/document-format-attrs.js';
-import { isEmbed, readStoredContent, type StoredNode } from '../model/index.js';
+import { readStoredContent, type StoredNode } from '../model/index.js';
 import { EMPTY_AI_SESSION } from '../model/schema/dom-attributes.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
+import { isEmbed } from '../model/schema/embed-nodes.js';
 import { isFields, isString, type JsonValue } from '../utils/value-guards.js';
 import {
   type EditAddress,

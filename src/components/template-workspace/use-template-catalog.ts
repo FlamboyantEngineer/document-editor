@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { TemplateStoreAdapter, TemplateSummary } from '../../host/adapters.js';
+import { hostResult } from '../../host/host-result.js';
 
 // The stored templates, listed again after each change to them.
 function useTemplateList(store: TemplateStoreAdapter | null, revision: number) {
@@ -10,7 +11,7 @@ function useTemplateList(store: TemplateStoreAdapter | null, revision: number) {
   useEffect(() => {
     if (!store) return;
     let current = true;
-    void store.list().then((result) => {
+    void hostResult(() => store.list()).then((result) => {
       if (current && result.ok) setList({ store, templates: result.value });
     });
     return () => {

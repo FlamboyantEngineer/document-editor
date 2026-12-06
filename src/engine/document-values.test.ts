@@ -3,12 +3,12 @@
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { storedValues } from '../model/document-values.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
   setPageRegions,
   type StoredNode,
-  storedValues,
   type TemplateFile,
 } from '../model/index.js';
 import {

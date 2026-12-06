@@ -3,11 +3,11 @@
 
 import type {
   HostError,
-  HostResult,
   SavedState,
   TemplateStoreAdapter,
   TemplateSummary,
 } from '../../host/adapters.js';
+import { type HostCall, hostResult } from '../../host/host-result.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
@@ -28,8 +28,8 @@ export interface OpenTemplate {
 }
 
 /** The value of a host result; a failure throws an error with its message, caused by the failure. */
-export async function valueOf<T>(request: Promise<HostResult<T>>): Promise<T> {
-  const result = await request;
+export async function valueOf<T>(call: HostCall<T>): Promise<T> {
+  const result = await hostResult(call);
   if (result.ok) return result.value;
   throw new Error(result.error.message ?? result.error.kind, { cause: result.error });
 }
@@ -56,7 +56,7 @@ export async function loadInherited(
   const parentId = template.parent || (template.id === BASE_TEMPLATE_ID ? null : BASE_TEMPLATE_ID);
   if (!parentId) return null;
   const load = async (id: string) => {
-    const loaded = await store.load(id);
+    const loaded = await hostResult(() => store.load(id));
     if (loaded.ok) return loaded.value.template;
     return id === BASE_TEMPLATE_ID ? BASE_TEMPLATE : null;
   };

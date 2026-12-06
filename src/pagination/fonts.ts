@@ -2,6 +2,7 @@
 // pages settle, so the pages are measured with the faces they show.
 
 import type { FontsAdapter, HostResult } from '../host/adapters.js';
+import { hostResult } from '../host/host-result.js';
 import type { TemplateFile } from '../model/index.js';
 import { splitFontFamilies } from '../model/templates/template-css-values.js';
 import { isFields } from '../utils/value-guards.js';
@@ -32,5 +33,5 @@ export function loadTemplateFonts(
 ): Promise<HostResult<readonly string[]>> | undefined {
   const families = templateFontFamilies(template);
   if (!fonts || !families.length) return undefined;
-  return fonts.load(families, { timeout });
+  return hostResult(() => fonts.load(families, { timeout }));
 }

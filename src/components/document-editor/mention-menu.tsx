@@ -9,6 +9,7 @@ import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useState } from 'react';
 import { replaceTrigger, triggerAt, type TriggerMatch } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type { MentionsAdapter, MentionTarget } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { EditorContext } from './editor-context.js';
@@ -42,13 +43,11 @@ function usePeople(find: MentionOptions['find'], query: string | null) {
     if (query === null) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      find(query, controller.signal).then(
-        (targets) => {
-          const people = targets.filter((target) => target.kind === 'person');
-          if (!controller.signal.aborted) setFound({ find, people });
-        },
-        () => undefined,
-      );
+      void hostResult(() => find(query, controller.signal)).then((targets) => {
+        if (!targets.ok || controller.signal.aborted) return;
+        const people = targets.value.filter((target) => target.kind === 'person');
+        setFound({ find, people });
+      });
     }, QUERY_DELAY);
     return () => {
       clearTimeout(timer);

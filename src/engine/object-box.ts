@@ -1,4 +1,4 @@
-import type { DomAttributes } from '../model/index.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 // The hooks a node a host's layout rule sized is drawn with (DOCE-PAGINATION-14.2): the box the
 // engine laid it out at, which the reference stylesheet gives it exactly, clipping what it draws,
 // so a drawing never moves the pages. The editor's pages, a viewer and a print draw the same hooks.

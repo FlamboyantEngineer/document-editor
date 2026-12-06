@@ -17,11 +17,8 @@ import {
 } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
 import type { GlossaryAdapter, HostResult } from '../../host/index.js';
-import {
-  abbreviationDisplayText,
-  type GlossaryEntry,
-  prefillAbbreviation,
-} from '../../model/index.js';
+import { abbreviationDisplayText, type GlossaryEntry } from '../../model/glossary.js';
+import { prefillAbbreviation } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 import { runCommand } from './table-actions.js';

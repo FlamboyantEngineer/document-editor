@@ -4,8 +4,7 @@ import { isString, type JsonValue } from '../../utils/value-guards.js';
 // a browser's built-in roman styles stop at 3999.
 
 /** How a counter prints. */
-export type CounterStyle =
-  'decimal' | 'lower-alpha' | 'upper-alpha' | 'lower-roman' | 'upper-roman';
+type CounterStyle = 'decimal' | 'lower-alpha' | 'upper-alpha' | 'lower-roman' | 'upper-roman';
 
 /** One level of a numbering format: its counter character and the text after it. */
 export interface NumberingStyleLevel {

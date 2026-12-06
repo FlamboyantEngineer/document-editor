@@ -156,7 +156,7 @@ export type LoadedTemplate = TemplateFile | null | undefined;
 export type TemplateLoader = (templateId: string) => LoadedTemplate;
 
 /** Loads the parent a template names, by id, or nothing when there is none. */
-export type TemplateParentLoader = (
+type TemplateParentLoader = (
   templateId: string,
 ) =>
   | Pick<TemplateFile, 'parent'>

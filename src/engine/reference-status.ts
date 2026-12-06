@@ -14,6 +14,7 @@ import {
 } from 'prosemirror-state';
 import { ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { hostResult, UNAVAILABLE } from '../host/host-result.js';
 import type { ReferenceSourceAdapter } from '../host/index.js';
 import { type ReferenceBaseline, referenceBaselineOf, type TemplateFile } from '../model/index.js';
 import {
@@ -232,7 +233,10 @@ export function createReferenceStatus({
       }
       return wanted;
     },
-    resolve: (citations, signal) => source.resolve?.(citations, signal) ?? null,
+    resolve: (citations, signal) =>
+      source.resolve
+        ? hostResult(async () => (await source.resolve?.(citations, signal)) ?? UNAVAILABLE)
+        : null,
     decorate: (doc, resolved) => decorate(doc, { resolved, hints: shown }),
     addsMarked: insertsReference,
     onAnswered(answered) {

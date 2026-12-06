@@ -15,7 +15,8 @@ import {
 } from 'react';
 import { inlineCompletion, matchesShortcut, shortcutsOf } from '../../engine/index.js';
 import { takeKey } from '../../engine/taken-keys.js';
-import { documentDirection, type DomAttributes } from '../../model/index.js';
+import { documentDirection } from '../../model/index.js';
+import type { DomAttributes } from '../../model/schema/dom-attributes.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
 import { followLinkClick } from '../../utils/link-opening.js';

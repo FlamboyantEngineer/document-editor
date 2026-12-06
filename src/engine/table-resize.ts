@@ -14,7 +14,7 @@ import {
 } from 'prosemirror-state';
 import { cellAround, TableMap } from 'prosemirror-tables';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { DATA_ID_ATTR } from '../model/index.js';
+import { DATA_ID_ATTR } from '../model/schema/dom-attributes.js';
 import { elementOf } from '../utils/is-element.js';
 import { stringOrNull } from './attr-values.js';
 import { isHtmlElement } from './html-elements.js';

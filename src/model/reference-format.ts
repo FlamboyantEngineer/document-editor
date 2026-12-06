@@ -156,10 +156,7 @@ export function referenceFormatError(value: string): string | null {
 }
 
 /** The format key of a reference type and the target it names. */
-export function referenceFormatKey(
-  refType: string,
-  target?: ReferenceTargetBaseline | null,
-): string {
+function referenceFormatKey(refType: string, target?: ReferenceTargetBaseline | null): string {
   return refType.startsWith('internal-') || !target ? refType : `${refType}-${target.kind}`;
 }
 
