@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Fails when a name is exported by more than one entry of the package (DOCE-ENTRY-3.1), or when
-// an entry exports a name no spec makes public (DOCE-ENTRY-3.2).
+// Fails when a name is exported by more than one entry of the package (DOCE-ENTRY-3.1), when
+// an entry exports a name no spec makes public, or when an `export *` takes all of a module that
+// is not a barrel (DOCE-ENTRY-3.2).
 
 import { fileURLToPath } from 'node:url';
 import {
@@ -8,6 +9,7 @@ import {
   readEntrySurface,
   readSpecWords,
   unnamedExports,
+  wholeModuleExports,
 } from './lib/entry-names.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -27,6 +29,9 @@ for (const [entry, names] of Object.entries(surface)) {
       `${entry} exports ${name}, which no spec names: name it in a spec or make it internal`,
     );
   }
+}
+for (const found of wholeModuleExports(root)) {
+  problems.push(`${found}: export * of a module that is not a barrel; list its names`);
 }
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem);

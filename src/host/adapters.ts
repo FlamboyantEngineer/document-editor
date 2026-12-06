@@ -14,11 +14,6 @@ import type { ScriptRunnerAdapter } from './script-adapters.js';
 import type { SelectionActionsAdapter } from './selection-action-adapters.js';
 import type { CollaborationAdapter, DraftsAdapter, LifecycleAdapter } from './session-adapters.js';
 
-export type * from './asset-adapters.js';
-export type * from './completion-adapters.js';
-export type * from './export-adapters.js';
-export type * from './script-adapters.js';
-
 /** A failure the host reports for a request it could not complete. */
 export interface HostError {
   kind: 'not-found' | 'denied' | 'conflict' | 'unavailable';

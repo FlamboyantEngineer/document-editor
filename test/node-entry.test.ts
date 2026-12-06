@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
@@ -9,6 +12,7 @@ import {
   readEntrySurface,
   readSpecWords,
   unnamedExports,
+  wholeModuleExports,
 } from '../scripts/lib/entry-names.mjs';
 
 it('DOCE-ENTRY-2.7 requires the same UI commit in the peer and development manifests', () => {
@@ -200,4 +204,25 @@ describe('public names', () => {
       ),
     ).toEqual([]);
   }, 120_000);
+});
+
+describe('whole-module exports', () => {
+  it('DOCE-ENTRY-3.2 refuses export * of a module that is not a barrel', () => {
+    const root = mkdtempSync(join(tmpdir(), 'entries-'));
+    try {
+      mkdirSync(join(root, 'src', 'parts'), { recursive: true });
+      const write = (path: string, text: string) => writeFileSync(join(root, 'src', path), text);
+      write('parts/thing.ts', 'export const thing = 1;\nexport const helper = 2;\n');
+      write('parts/index.ts', "export { thing } from './thing.js';\n");
+      write('names.ts', "export * from './parts/index.js';\n");
+      write('index.ts', "export * from './names.js';\nexport * from './parts/thing.js';\n");
+      expect(wholeModuleExports(root)).toEqual(['src/index.ts: src/parts/thing.ts']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('DOCE-ENTRY-3.2 takes all of only barrels in the package sources', () => {
+    expect(wholeModuleExports(fileURLToPath(new URL('../', import.meta.url)))).toEqual([]);
+  });
 });
