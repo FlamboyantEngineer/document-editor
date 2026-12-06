@@ -101,7 +101,8 @@ describe('DOCE-SESSION-3.12 a room session after a refusal for the reader’s ri
     const { rooms: opened, session } = openRefusable(notices);
     await refusedWrite(session);
     expect(shownText(session)).toBe('Plain Intro');
-    await session.save();
+    // Nothing is left to save once the room is open again; the refused text is in the notice.
+    expect(await session.save()).toBe(true);
     expect(opened.providers).toHaveLength(2);
     expect(session.status.get()).toMatchObject({ load: 'ready', error: null });
     expect(shownText(session)).toBe('Intro');
