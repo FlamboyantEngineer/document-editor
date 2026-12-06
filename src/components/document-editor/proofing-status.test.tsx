@@ -93,7 +93,9 @@ describe('proofing status', () => {
   });
 
   it('DOCE-PROOFING-1.8 shows no proofing status in a view the reader cannot edit', async () => {
-    const proofer: ProoferAdapter = { check: (texts) => Promise.resolve(texts.map(() => [])) };
+    const proofer: ProoferAdapter = {
+      check: (texts) => Promise.resolve({ ok: true, value: texts.map(() => []) }),
+    };
     const { container } = render(<Harness proofer={proofer} editable={false} />);
     await vi.waitFor(() =>
       expect(screen.getByRole('group', { name: 'Document status' })).toHaveTextContent('3 words'),
@@ -107,14 +109,15 @@ describe('proofing status', () => {
   it('DOCE-PROOFING-1.2 marks issues in a compact field in the web layout that holds an embed', async () => {
     const proofer: ProoferAdapter = {
       check: (texts) =>
-        Promise.resolve(
-          texts.map(({ text }) => {
+        Promise.resolve({
+          ok: true,
+          value: texts.map(({ text }) => {
             const at = text.indexOf('teh');
             return at < 0
               ? []
               : [{ from: at, to: at + 3, kind: 'spelling' as const, suggestions: ['the'] }];
           }),
-        ),
+        }),
     };
     const embed = {
       type: 'embed',
@@ -175,12 +178,13 @@ describe('proofing status', () => {
       check: async (texts) => {
         calls += 1;
         if (calls > 1) throw new Error('The checker is down.');
-        return texts.map(({ text }) => {
+        const value = texts.map(({ text }) => {
           const at = text.indexOf('teh');
           return at < 0
             ? []
             : [{ from: at, to: at + 3, kind: 'spelling' as const, suggestions: [] }];
         });
+        return { ok: true, value };
       },
     };
     const { container } = render(<Harness proofer={proofer} />);
@@ -193,7 +197,9 @@ describe('proofing status', () => {
   });
 
   it('DOCE-PROOFING-3.1 says why the status is disabled while it has no issue to go to', async () => {
-    const proofer: ProoferAdapter = { check: (texts) => Promise.resolve(texts.map(() => [])) };
+    const proofer: ProoferAdapter = {
+      check: (texts) => Promise.resolve({ ok: true, value: texts.map(() => []) }),
+    };
     const { container } = render(<Harness proofer={proofer} />);
     await vi.waitFor(() => expect(status(container)).toHaveTextContent('No issues'));
     const button = status(container);
@@ -204,7 +210,9 @@ describe('proofing status', () => {
   });
 
   it("DOCE-PROOFING-3.1 says the count in the host's wording", async () => {
-    const proofer: ProoferAdapter = { check: (texts) => Promise.resolve(texts.map(() => [])) };
+    const proofer: ProoferAdapter = {
+      check: (texts) => Promise.resolve({ ok: true, value: texts.map(() => []) }),
+    };
     const labels = {
       proofingStatus: (issues: number, pending: boolean) =>
         pending ? 'Checking...' : `${issues === 0 ? 'No' : issues} writing issues`,

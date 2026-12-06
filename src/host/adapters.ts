@@ -43,9 +43,9 @@ export interface IdentityAdapter {
   /** The reader using this editor instance. */
   currentPerson(): EditorPerson;
   /** People whose names match `query`, for mentions and pickers. */
-  findPeople(query: string, signal?: AbortSignal): Promise<readonly EditorPerson[]>;
+  findPeople(query: string, signal?: AbortSignal): Promise<HostResult<readonly EditorPerson[]>>;
   /** People by id, for names in history, comments and provenance. Unknown ids are left out. */
-  resolvePeople(ids: readonly string[]): Promise<readonly EditorPerson[]>;
+  resolvePeople(ids: readonly string[]): Promise<HostResult<readonly EditorPerson[]>>;
 }
 
 export interface PermissionsAdapter {

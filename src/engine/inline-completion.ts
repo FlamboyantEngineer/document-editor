@@ -14,6 +14,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { DecorationSet, type EditorView } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import type {
   CompletionAdapter,
   CompletionAvailability,
@@ -232,17 +233,13 @@ function asker(view: EditorView, options: InlineCompletionOptions) {
     const current = new owner.AbortController();
     controller = current;
     const { signal } = current;
-    options.provider.complete({ ...request, signal }).then(
-      (result) => {
-        if (signal.aborted || view.isDestroyed) return;
-        controller = null;
-        if (result.ok) answered(request, result.value.text, result.value.session);
-        else answered(request, '');
-      },
-      () => {
-        if (!signal.aborted && !view.isDestroyed) answered(request, '');
-      },
-    );
+    const { provider } = options;
+    void hostResult(() => provider.complete({ ...request, signal })).then((result) => {
+      if (signal.aborted || view.isDestroyed) return;
+      controller = null;
+      if (result.ok) answered(request, result.value.text, result.value.session);
+      else answered(request, '');
+    });
   };
   return {
     /** The writer typed: asks once they pause, in place of a question still pending. */

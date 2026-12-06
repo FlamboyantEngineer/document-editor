@@ -88,11 +88,12 @@ function createMemoryIdentity(person: EditorPerson, people: readonly EditorPerso
     currentPerson: () => person,
     findPeople: (query) => {
       const needle = query.trim().toLowerCase();
-      return Promise.resolve(everyone.filter((other) => other.name.toLowerCase().includes(needle)));
+      const found = everyone.filter((other) => other.name.toLowerCase().includes(needle));
+      return Promise.resolve({ ok: true, value: found });
     },
     resolvePeople: (ids) => {
       const wanted = new Set(ids);
-      return Promise.resolve(everyone.filter((other) => wanted.has(other.id)));
+      return Promise.resolve({ ok: true, value: everyone.filter((other) => wanted.has(other.id)) });
     },
   };
   return identity;

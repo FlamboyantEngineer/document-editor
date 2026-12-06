@@ -1,5 +1,5 @@
+import { hostResult } from '../host/host-result.js';
 import type { ProoferAdapter, ProofingText } from '../host/proofing-adapters.js';
-import { isFields, isString } from '../utils/value-guards.js';
 import type { ProofingOptions, ProofingStatus, SourcedIssue } from './proofing.js';
 import { type ProofedBlock, proofingTextKey, segmentsOf } from './proofing-text.js';
 
@@ -65,11 +65,6 @@ function collectIssues(
   });
 }
 
-function reasonOf<E>(error: E): string | null {
-  const reason = isFields(error) ? error.reason : undefined;
-  return isString(reason) ? reason : null;
-}
-
 const statusOf = (passed: number, failed: number): ProofingStatus =>
   failed === 0 ? 'ready' : passed === 0 ? 'unavailable' : 'degraded';
 
@@ -92,19 +87,17 @@ export async function checkProofingBlocks(
   for (const segments of segmentBatches(blocks, limits)) {
     if (signal.aborted) break;
     const texts = segments.map(({ input }) => input);
-    const answers = await Promise.allSettled(
-      proofers.map(async (proofer, source) => {
-        const found = await proofer.check(texts, { signal });
-        return found.map((issues) => issues.map((issue) => ({ ...issue, source })));
-      }),
+    const answers = await Promise.all(
+      proofers.map((proofer) => hostResult(() => proofer.check(texts, { signal }))),
     );
-    for (const answer of answers) {
-      if (answer.status === 'fulfilled') {
+    for (const [source, answer] of answers.entries()) {
+      if (answer.ok) {
         passed += 1;
-        collectIssues(results, segments, answer.value);
+        const found = answer.value.map((issues) => issues.map((issue) => ({ ...issue, source })));
+        collectIssues(results, segments, found);
       } else {
         failed += 1;
-        reason ??= reasonOf(answer.reason);
+        reason ??= answer.error.message ?? null;
       }
     }
   }

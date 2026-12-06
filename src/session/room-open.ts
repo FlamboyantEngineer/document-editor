@@ -8,6 +8,7 @@ import type { AwarenessPresenceOptions } from '../collab/awareness.js';
 import type { RefusedReading } from '../collab/refused-content.js';
 import type { EditorHost, HostError, HostResult } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
+import { hostResult } from '../host/host-result.js';
 import type { DocumentDraft, RoomConnection, RoomState } from '../host/session-adapters.js';
 import { accessDrafts } from './draft-access.js';
 import { failure, loadCapabilities } from './open-document.js';
@@ -128,7 +129,7 @@ export async function openRoom(
   if (!kept.ok) return kept;
   const draft = kept.value;
   const [connected, capabilities, { bindRoom, isSharedConnection }] = await Promise.all([
-    collaboration.connect(documentId, { signal, draft }),
+    hostResult(() => collaboration.connect(documentId, { signal, draft })),
     loadCapabilities(host, documentId),
     import('./room-binding.js'),
   ]);
@@ -183,10 +184,12 @@ export async function whenKept(connection: RoomConnection): Promise<boolean> {
       if (state.status === 'disconnected') resolve(!state.hasUnconfirmedChanges);
     });
   });
+  const stored = hostResult(async () => ({
+    ok: true as const,
+    value: await connection.whenStored(),
+  }));
   try {
-    return await Promise.race([disconnected, connection.whenStored()]);
-  } catch {
-    return false;
+    return await Promise.race([disconnected, stored.then((result) => result.ok && result.value)]);
   } finally {
     stop();
   }

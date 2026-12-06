@@ -42,8 +42,9 @@ export function pdfExport(options: PdfExportOptions): DocumentExport {
     label: options.label ?? 'PDF',
     run: async ({ content, snapshot, signal }) => {
       const html = await snapshot(options.snapshot);
+      if (!html.ok) return html;
       if (signal.aborted) return { ok: false, error: { kind: 'unavailable' } };
-      const printed = await options.print(html, signal);
+      const printed = await options.print(html.value, signal);
       if (!printed.ok) return printed;
       if (signal.aborted) return { ok: false, error: { kind: 'unavailable' } };
       const name = options.fileName?.(content) ?? 'document.pdf';

@@ -146,7 +146,8 @@ describe('File > Export', () => {
     await waitFor(() => expect(pdf.requests).toHaveLength(1));
     const [request] = pdf.requests;
     expect(JSON.stringify(request?.content)).toContain('Quarterly notes');
-    expect(await request?.snapshot({ title: 'Notes' })).toContain('<title>Notes</title>');
+    const html = await request?.snapshot({ title: 'Notes' });
+    expect(html?.ok && html.value).toContain('<title>Notes</title>');
     expect(told()).toEqual(['info: Exporting PDF…']);
     pdf.end({ ok: true, value: undefined });
     await waitFor(() =>
@@ -197,7 +198,9 @@ describe('File > Export', () => {
     });
     try {
       await act(async () => {
-        const snapshot = new DOMParser().parseFromString(await request.snapshot(), 'text/html');
+        const html = await request.snapshot();
+        if (!html.ok) throw new Error('The editor makes the snapshot');
+        const snapshot = new DOMParser().parseFromString(html.value, 'text/html');
         const css = snapshot.head.textContent;
         expect(css?.includes('--doc-paragraph-font-family: "Test Sans";')).toBe(true);
         expect(css?.includes('@font-face { font-family: "Test Sans";')).toBe(true);
@@ -208,9 +211,10 @@ describe('File > Export', () => {
         expect(lastPage()?.querySelector('.de-forced-lines')).toBeNull();
         view.dom.dispatchEvent(new CompositionEvent('compositionstart'));
         expect(view.composing).toBe(true);
-        await expect(request.snapshot({ markup: 'final' })).rejects.toThrow(
-          'The document layout is unavailable.',
-        );
+        await expect(request.snapshot({ markup: 'final' })).resolves.toEqual({
+          ok: false,
+          error: { kind: 'unavailable', message: 'The document layout is unavailable.' },
+        });
         view.dom.dispatchEvent(new CompositionEvent('compositionend'));
       });
     } finally {
@@ -219,7 +223,10 @@ describe('File > Export', () => {
     }
     rerender(shown(changed, 'web'));
     expect(handle.current?.view()).not.toBe(view);
-    await expect(request.snapshot()).rejects.toThrow('The document layout is unavailable.');
+    await expect(request.snapshot()).resolves.toEqual({
+      ok: false,
+      error: { kind: 'unavailable', message: 'The document layout is unavailable.' },
+    });
     await act(async () => {
       pdf.end({ ok: true, value: undefined });
     });
@@ -347,7 +354,8 @@ describe('File > Print', () => {
     );
     await user.click(expectPresent(entry));
     await waitFor(() => expect(print.requests).toHaveLength(1));
-    expect(await print.requests[0]?.snapshot({ title: 'Notes' })).toContain('<title>Notes</title>');
+    const printed = await print.requests[0]?.snapshot({ title: 'Notes' });
+    expect(printed?.ok && printed.value).toContain('<title>Notes</title>');
     print.end({ ok: true, value: undefined });
     // The print dialog shows the print started; nothing is told unless it fails.
     await waitFor(() => expect(told()).toEqual([]));

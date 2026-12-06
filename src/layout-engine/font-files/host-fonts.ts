@@ -4,6 +4,7 @@
 
 import type { FontsAdapter } from '../../host/adapters.js';
 import type { FontFiles } from '../../host/font-files.js';
+import { hostResult } from '../../host/host-result.js';
 import { askBefore } from '../../utils/ask-before.js';
 import { type ReadFace, readHostFaces } from './host-faces.js';
 import { createFontFileMeasurer, type FontFileMeasurer } from './measurer.js';
@@ -57,11 +58,16 @@ export async function loadHostFonts(
 ): Promise<HostFonts> {
   if (!fonts?.shaper) return { phase: 'browser', reason: 'no-shaper' };
   if (!fonts.files) return { phase: 'browser', reason: 'no-files' };
-  // An adapter that throws rather than rejects fails the same way.
   const { shaper: askShaper, files: askFiles } = fonts;
   const [shaper, files] = await Promise.all([
-    askBefore((asked) => askShaper.call(fonts, { signal: asked }), { signal, timeout }),
-    askBefore((asked) => askFiles.call(fonts, families, { signal: asked }), { signal, timeout }),
+    askBefore((asked) => hostResult(() => askShaper.call(fonts, { signal: asked })), {
+      signal,
+      timeout,
+    }),
+    askBefore((asked) => hostResult(() => askFiles.call(fonts, families, { signal: asked })), {
+      signal,
+      timeout,
+    }),
   ]);
   if (signal?.aborted) return { phase: 'browser', reason: 'files-failed' };
   if ([shaper, files].some((asked) => !asked.answered && asked.why === 'timed-out'))
