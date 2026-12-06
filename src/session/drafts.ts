@@ -228,7 +228,7 @@ async function showDraft(
     if (originalBase)
       rebaseOnDraft(saver, { ...draft, documentId: context.documentId }, originalBase);
   }
-  saver.changed(read.value.doc, pin);
+  saver.changed();
   return true;
 }
 

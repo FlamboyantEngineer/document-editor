@@ -305,7 +305,7 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
       const changed = await changeTemplate({ host, signal: controller.signal }, stores, pin);
       if (!changed) return false;
       follow.followTemplate(pin, changed.saved);
-      saving?.changed(changed.doc, pin);
+      saving?.changed();
       return true;
     },
     ...drafts.members,
