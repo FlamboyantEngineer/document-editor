@@ -3,14 +3,17 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { withElementIds } from '../engine/element-ids.js';
-import type { EditorHost, StoredDocument } from '../host/adapters.js';
+import type { EditorHost, HostError, StoredDocument } from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { createTrailingTimer } from '../utils/trailing-timer.js';
+import { isFunction } from '../utils/value-guards.js';
 import { contentKey, storedContentKey } from './dirty.js';
+import type { SessionDocument, SessionStateUpdate } from './document-session.js';
 import { samePin } from './open-document.js';
+import { createSaveRetry } from './save-retry.js';
 import type { SessionStatus } from './status.js';
 import type { WritableStore } from './value-store.js';
 
@@ -112,15 +115,19 @@ const wouldEmpty = (baseline: StoreBaseline, doc: ProseMirrorNode) =>
   !baseline.empty && isEmptyDocument(doc);
 
 // One save of what the document holds now; a change made meanwhile stays to save.
-async function saveOnce({ context, state, schedule }: Saver, automatic: boolean) {
+// It answers why the store refused it, or null.
+async function saveOnce(
+  { context, state, schedule }: Saver,
+  automatic: boolean,
+): Promise<HostError | null> {
   const current = context.current();
-  if (!current || !state.dirty || state.closed || state.held) return;
-  if (automatic && wouldEmpty(state.baseline, current.doc)) return;
+  if (!current || !state.dirty || state.closed || state.held) return null;
+  if (automatic && wouldEmpty(state.baseline, current.doc)) return null;
   // A document changed back to what the store holds has nothing to save.
   if (!changedSince(state.baseline, current)) {
     state.dirty = false;
     patchStatus(context, { save: 'saved', error: null, dirty: false });
-    return;
+    return null;
   }
   const { doc, pin } = current;
   patchStatus(context, { save: 'saving', error: null });
@@ -131,11 +138,11 @@ async function saveOnce({ context, state, schedule }: Saver, automatic: boolean)
       baseRevision: state.baseline.revision,
     }),
   );
-  if (state.closed) return;
+  if (state.closed) return null;
   if (!result.ok) {
     patchStatus(context, { save: 'error', error: result.error });
     if (result.error.kind === 'conflict') await context.onConflict(result.error.current ?? null);
-    return;
+    return result.error;
   }
   state.baseline = {
     key: storedContentKey(content),
@@ -150,6 +157,7 @@ async function saveOnce({ context, state, schedule }: Saver, automatic: boolean)
   state.dirty = after !== null && changedSince(state.baseline, after);
   patchStatus(context, { save: state.dirty ? 'dirty' : 'saved', dirty: state.dirty });
   if (state.dirty) schedule();
+  return null;
 }
 
 // Measures the document now against the baseline, and saves it after a pause when it changed.
@@ -172,7 +180,11 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
   const state: SavingState = { baseline: initial, dirty: false, closed: false, held: false };
   let saving: Promise<void> | null = null;
   const pause = createTrailingTimer(context.autosaveDelay, () => void save(true));
-  const cancelTimer = pause.cancel;
+  const retry = createSaveRetry(() => void save(true), context.host.lifecycle);
+  const cancelTimer = () => {
+    pause.cancel();
+    retry.cancel();
+  };
   const saver: Saver = {
     context,
     state,
@@ -184,7 +196,17 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
   const save = (automatic: boolean): Promise<void> => {
     cancelTimer();
     // A save waits for the one in flight, then saves what changed meanwhile.
-    const run = saving ? saving.then(() => saveOnce(saver, automatic)) : saveOnce(saver, automatic);
+    // A save never rejects: what throws reads as an unavailable host (DOCE-SESSION-2.2).
+    const once = async () => {
+      const saved = await hostResult(async () => ({
+        ok: true,
+        value: await saveOnce(saver, automatic),
+      }));
+      if (state.closed) return;
+      if (!saved.ok) patchStatus(context, { save: 'error', error: saved.error });
+      retry.settle(saved.ok ? saved.value : saved.error);
+    };
+    const run = saving ? saving.then(once) : once();
     const tracked = run.finally(() => {
       if (saving === tracked) saving = null;
     });
@@ -213,6 +235,7 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
     },
     /** Measures a new document against the baseline and saves it after a pause when it changed. */
     changed: (doc: ProseMirrorNode, pin: TemplatePin | null) => {
+      retry.reset();
       if (!state.dirty) {
         state.dirty = changedSince(state.baseline, { doc, pin });
         if (!state.dirty) return;
@@ -239,6 +262,26 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
     close: () => {
       state.closed = true;
       cancelTimer();
+      retry.close();
     },
   };
+}
+
+// Commits the editor's new state, measuring a changed document for saving.
+export function commitState(
+  {
+    document,
+    saving,
+  }: {
+    document: WritableStore<SessionDocument | null>;
+    saving: ReturnType<typeof createStoreSaving> | null;
+  },
+  update: SessionStateUpdate,
+) {
+  const shown = document.get();
+  if (!shown) return;
+  const state = isFunction(update) ? update(shown.state) : update;
+  if (state === shown.state) return;
+  document.set({ ...shown, state });
+  if (state.doc !== shown.state.doc) saving?.changed(state.doc, shown.pin);
 }

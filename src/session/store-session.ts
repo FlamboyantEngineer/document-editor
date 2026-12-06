@@ -7,9 +7,9 @@ import { createDocumentEditing } from '../engine/document-editing.js';
 import { isRemoteTransaction } from '../engine/transaction-kind.js';
 import type { HostResult } from '../host/adapters.js';
 import { resolveEditingMode } from '../host/capabilities.js';
+import { hostResult } from '../host/host-result.js';
 import type { TemplateFile } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
-import { isFunction } from '../utils/value-guards.js';
 import type {
   DocumentSession,
   DocumentSessionOptions,
@@ -17,7 +17,6 @@ import type {
   SessionConnection,
   SessionDocument,
   SessionStateContext,
-  SessionStateUpdate,
 } from './document-session.js';
 import { createSessionDrafts } from './drafts.js';
 import type { MergeConflict } from './merge.js';
@@ -33,7 +32,7 @@ import { storePause } from './room-pause.js';
 import { followSession, withCapabilities } from './session-follow.js';
 import type { SessionStatus } from './status.js';
 import { createStoreRefresh } from './store-refresh.js';
-import { createStoreSaving, storeBaseline } from './store-saving.js';
+import { commitState, createStoreSaving, storeBaseline } from './store-saving.js';
 import { changeTemplate } from './template-change.js';
 import { createValueStore } from './value-store.js';
 
@@ -189,19 +188,6 @@ function sessionParts(
   return { drafts, refresh };
 }
 
-// Commits the editor's new state, measuring a changed document for saving.
-function commitState(
-  { document, saving }: { document: SessionStores['document']; saving: StoreSaving | null },
-  update: SessionStateUpdate,
-) {
-  const shown = document.get();
-  if (!shown) return;
-  const state = isFunction(update) ? update(shown.state) : update;
-  if (state === shown.state) return;
-  document.set({ ...shown, state });
-  if (state.doc !== shown.state.doc) saving?.changed(state.doc, shown.pin);
-}
-
 interface StoreLoad {
   signal: AbortSignal;
   drafts: ReturnType<typeof createSessionDrafts>;
@@ -210,7 +196,17 @@ interface StoreLoad {
   setSaving: (saver: StoreSaving) => void;
 }
 
-async function loadStore(
+// Loads the document; `ready` never rejects: what throws reads as an unavailable host
+// (DOCE-SESSION-1.2).
+async function loadStore(...args: Parameters<typeof openStore>): Promise<boolean> {
+  const [, { status }, { signal }] = args;
+  const loaded = await hostResult(async () => ({ ok: true, value: await openStore(...args) }));
+  if (loaded.ok) return loaded.value;
+  if (!signal.aborted) status.set({ ...status.get(), load: 'failed', error: loaded.error });
+  return false;
+}
+
+async function openStore(
   options: DocumentSessionOptions & { schema: Schema },
   stores: SessionStores,
   { drafts, refresh, follow, signal, setSaving }: StoreLoad,
