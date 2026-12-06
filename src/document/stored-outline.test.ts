@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { readRegressionDocument, readRegressionTemplate } from '../../test/stored-fixtures.js';
 import type { DocumentFile, StoredNode } from '../model/index.js';
-import { storedOutline } from './stored-outline.js';
+import { listStoredOutline } from './stored-outline.js';
 
 const heading = (id: string, level: number, text: string): StoredNode => ({
   type: 'heading',
@@ -16,7 +16,7 @@ const paragraph = (id: string): StoredNode => ({
   content: [{ type: 'text', text: 'Text.' }],
 });
 
-describe('storedOutline', () => {
+describe('listStoredOutline', () => {
   it('DOCE-FORMAT-9.13 lists the headings of a stored document with the elements each heads', () => {
     expect('document' in globalThis).toBe(false);
     const file: DocumentFile = {
@@ -34,7 +34,7 @@ describe('storedOutline', () => {
         { name: 'annex', content: [heading('a0000005', 1, 'Two'), paragraph('a0000006')] },
       ],
     };
-    expect(storedOutline(file, { schema })).toEqual([
+    expect(listStoredOutline(file, { schema })).toEqual([
       {
         elementId: 'a0000001',
         level: 1,
@@ -71,7 +71,7 @@ describe('storedOutline', () => {
         },
       ],
     };
-    expect(storedOutline(file, { schema }).map((entry) => entry.span)).toEqual([
+    expect(listStoredOutline(file, { schema }).map((entry) => entry.span)).toEqual([
       ['a0000001', 'a0000002'],
       ['a0000002'],
       ['a0000002', 'a0000005'],
@@ -82,7 +82,7 @@ describe('storedOutline', () => {
   it('DOCE-FORMAT-9.13 numbers the headings as the template numbers them', () => {
     const file = readRegressionDocument('headings-all-levels');
     const template = readRegressionTemplate(file.template?.id ?? 'regression-base');
-    const outline = storedOutline(file, { schema, template });
+    const outline = listStoredOutline(file, { schema, template });
     expect(outline.length).toBeGreaterThan(3);
     expect(outline.some((entry) => entry.number !== '')).toBe(true);
     expect(outline[0]?.span[0]).toBe(outline[0]?.elementId);

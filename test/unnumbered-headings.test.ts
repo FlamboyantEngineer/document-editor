@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { documentOutline } from '../src/engine/outline.js';
+import { listOutline } from '../src/engine/outline.js';
 import { listReferenceTargets } from '../src/engine/reference-targets.js';
 import {
   BASE_TEMPLATE,
@@ -79,7 +79,7 @@ describe('unnumbered headings', () => {
       '2.|Interfaces',
     ]);
     expect(tables?.map(({ number }) => number.trim())).toEqual(['Table 1.1']);
-    const outline = documentOutline(EditorState.create({ doc }), BASE_TEMPLATE);
+    const outline = listOutline(EditorState.create({ doc }), BASE_TEMPLATE);
     expect(outline.map(({ number }) => number)).toEqual(['1.', '1.1.', '', '1.2.', '2.']);
     const target = listReferenceTargets(doc, BASE_TEMPLATE).find(({ id }) => id === 'a0000003');
     expect(target).toMatchObject({ number: '', label: 'Results' });

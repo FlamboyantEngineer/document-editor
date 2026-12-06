@@ -493,7 +493,7 @@ Verification: `src/document/authored-content.test.ts`
 
 ### DOCE-FORMAT-9.13 - Outline
 
-`storedOutline(file, { schema, template })` shall list a stored document's headings in reading order as the editor's outline lists them (`documentOutline`): each one's element id, level, text and number as the resolved template numbers it (empty without a template), with `span`, the ids of the top-level elements of the span it heads (`findHeadingSectionSpan`), the heading first. A server reads it from the stored file alone, never handing the library editor objects of its own.
+`listStoredOutline(file, { schema, template })` shall list a stored document's headings in reading order as the editor's outline lists them (`listOutline`): each one's element id, level, text and number as the resolved template numbers it (empty without a template), with `span`, the ids of the top-level elements of the span it heads (`findHeadingSectionSpan`), the heading first. A server reads it from the stored file alone, never handing the library editor objects of its own.
 
 Implementation: `src/document/stored-outline.ts`, `src/engine/outline.ts`
 Verification: `src/document/stored-outline.test.ts`

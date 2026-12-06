@@ -17,8 +17,8 @@ export type { EditAddress } from '../engine/automation-address.js';
 export type { DescribedBlock, DescribeOptions } from '../engine/automation-read.js';
 export { describeBlocks } from '../engine/automation-read.js';
 export { assignElementIds, repairElementIds, withElementIds } from '../engine/element-ids.js';
-export type { OutlineEntry, OutlineOptions } from '../engine/outline.js';
-export { documentOutline, findHeadingSectionSpan } from '../engine/outline.js';
+export type { EditorOutlineEntry, OutlineEntry, OutlineOptions } from '../engine/outline.js';
+export { findHeadingSectionSpan, listOutline } from '../engine/outline.js';
 export type { ReferenceTarget } from '../engine/references.js';
 export { listReferenceTargets, updateReferences } from '../engine/references.js';
 export type { Suggestion, SuggestionDecision } from '../engine/suggestion-decisions.js';
@@ -112,7 +112,7 @@ export {
   listStoredThreadAnchors,
 } from './stored-elements.js';
 export type { StoredOutlineEntry, StoredOutlineOptions } from './stored-outline.js';
-export { storedOutline } from './stored-outline.js';
+export { listStoredOutline } from './stored-outline.js';
 export type { StoredDecision, StoredDecisionOptions } from './stored-suggestions.js';
 export { decideStoredSuggestions } from './stored-suggestions.js';
 export type { TableRowCell } from './stored-table.js';

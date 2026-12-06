@@ -106,8 +106,8 @@ function visibleIdentifiers(declaration) {
 }
 
 /**
- * Every name each entry exports, with whether it is a type and the types of the same entry that
- * its declaration shows a caller.
+ * Every name each entry exports, with whether it is a type, whether it is a ProseMirror plugin key,
+ * and the types of the same entry that its declaration shows a caller.
  */
 export function readEntrySurface(root, entries = packageEntries(root)) {
   const { program, files } = entryProgram(root, entries);
@@ -130,9 +130,11 @@ export function readEntrySurface(root, entries = packageEntries(root)) {
             if (name && name !== symbol.name) shows.add(name);
           }
         }
+        const isValue = (target.flags & ts.SymbolFlags.Value) !== 0;
         surface[symbol.name] = {
-          type: (target.flags & TYPE_FLAGS) !== 0 && (target.flags & ts.SymbolFlags.Value) === 0,
+          type: (target.flags & TYPE_FLAGS) !== 0 && !isValue,
           shows: [...shows].sort(),
+          pluginKey: isValue && checker.getTypeOfSymbol(target).getSymbol()?.name === 'PluginKey',
         };
       }
       return [entry, surface];
@@ -157,6 +159,16 @@ export function unnamedExports(surface, specWords) {
   }
   return Object.keys(surface)
     .filter((name) => !reached.has(name))
+    .sort();
+}
+
+/**
+ * The plugin keys an entry exports, sorted. A key would let a caller read and write a plugin's state
+ * and metas directly; an entry exports a reader of the state instead (DOCE-ENTRY-3.3).
+ */
+export function pluginKeyExports(surface) {
+  return Object.keys(surface)
+    .filter((name) => surface[name]?.pluginKey === true)
     .sort();
 }
 

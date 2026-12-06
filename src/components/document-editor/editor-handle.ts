@@ -17,6 +17,7 @@ import { type EditAddress, type FoundElement, textRange } from '../../engine/aut
 import {
   getCommentAnchors,
   isActive,
+  type PageOutlineEntry,
   type ReadySnapshotOptions,
   revealElement,
   type RevealOptions,
@@ -24,7 +25,6 @@ import {
   type SelectionActionOptions,
   type SelectionActionResult,
   type SnapshotOptions,
-  type SnapshotOutlineEntry,
 } from '../../engine/index.js';
 import type { ReferenceSourceAdapter, SelectionActionsAdapter } from '../../host/index.js';
 import type { SuggestionMarkup } from '../../layout-engine/hidden-suggestions.js';
@@ -106,7 +106,7 @@ export interface DocumentEditorHandle {
     options?: Omit<ReadySnapshotOptions, 'template' | 'whenSettled'>,
   ): Promise<string | null>;
   /** The headings as the pages show them now, for a printed document's bookmarks; empty unmounted. */
-  snapshotOutline(): SnapshotOutlineEntry[];
+  listPageOutline(): PageOutlineEntry[];
   /** Runs a command on the latest state; false when it does not apply. */
   run(command: Command): boolean;
   /** Whether a command applies to the latest state, without running it; false unmounted. */
