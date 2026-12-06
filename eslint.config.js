@@ -201,6 +201,14 @@ export default tseslint.config(
     },
   },
   {
+    // Host adapters are called through hostResult(), which reads a throw or a rejection as
+    // `unavailable` (specs/HOST-ADAPTERS.md, DOCE-HOST-12). The host's own modules implement them.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/host/**'],
+    plugins: { ui: local },
+    rules: { 'ui/host-calls': 'error' },
+  },
+  {
     // The focus helpers are where `activeElement` is read.
     files: ['src/utils/composed-focus.ts'],
     rules: { 'no-restricted-syntax': ['error', ...SOURCE_SYNTAX] },

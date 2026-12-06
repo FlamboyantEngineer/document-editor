@@ -12,6 +12,7 @@ import { EditorState, type Plugin, type PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type ComponentType, useMemo, useState } from 'react';
 import { contentsKey } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type { ScriptRunnerAdapter, ScriptVocabularyEntry } from '../../host/index.js';
 import {
   isDocumentFormatError,
@@ -97,11 +98,7 @@ async function runForPreview(
   input: Parameters<ScriptRunnerAdapter['run']>[0],
   signal: AbortSignal | undefined,
 ): Promise<Awaited<ReturnType<ScriptRunnerAdapter['run']>>> {
-  try {
-    return await runner.run(input, signal);
-  } catch (error) {
-    return { ok: false, error: { kind: 'unavailable', message: String(error) } };
-  }
+  return hostResult(() => runner.run(input, signal));
 }
 
 /**

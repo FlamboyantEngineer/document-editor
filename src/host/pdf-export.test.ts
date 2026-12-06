@@ -12,7 +12,8 @@ const DONE: HostResult<void> = { ok: true, value: undefined };
 function request(signal = new AbortController().signal): ExportRequest {
   return {
     content: CONTENT,
-    snapshot: (options) => Promise.resolve(`<title>${options?.title ?? ''}</title>`),
+    snapshot: (options) =>
+      Promise.resolve({ ok: true, value: `<title>${options?.title ?? ''}</title>` }),
     signal,
   };
 }

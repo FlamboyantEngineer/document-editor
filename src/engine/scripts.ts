@@ -17,6 +17,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import type { ScriptRunnerAdapter, ScriptRunPurpose } from '../host/index.js';
 import { writeDocumentFile } from '../model/index.js';
 import { changedNodes } from '../utils/changed-ranges.js';
@@ -163,11 +164,12 @@ async function produce(
       source: script,
       document: writeDocumentFile(view.state.doc),
     };
-    const key = await runner.inputsKey?.(request, signal);
+    const { inputsKey } = runner;
+    const key = inputsKey && (await hostResult(() => inputsKey.call(runner, request, signal)));
     signal?.throwIfAborted();
     if (!canRun()) return null;
     const inputs = key?.ok ? key.value : undefined;
-    const result = await runner.run({ ...request, purpose }, signal);
+    const result = await hostResult(() => runner.run({ ...request, purpose }, signal));
     if (!result.ok) return failure(result.error.message ?? '');
     const { content, provenance, signatures } = result.value;
     const read = readScriptOutput(content, block.node);

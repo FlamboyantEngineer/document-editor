@@ -1,5 +1,7 @@
 // The host's text proofer, such as a spelling and grammar checker, and what it finds.
 
+import type { HostResult } from './adapters.js';
+
 /** What a proofing issue is about. */
 export type ProofingKind = 'spelling' | 'grammar' | 'style';
 
@@ -42,11 +44,11 @@ export interface ProoferAdapter {
   check(
     texts: readonly ProofingText[],
     options: { readonly signal: AbortSignal },
-  ): Promise<readonly (readonly ProofingIssue[])[]>;
+  ): Promise<HostResult<readonly (readonly ProofingIssue[])[]>>;
   /** Adds a word to the reader's dictionary, when the proofer keeps one. */
-  addWord?: ((word: string) => Promise<void> | void) | undefined;
+  addWord?: ((word: string) => Promise<HostResult<void>>) | undefined;
   /** Turns a rule off for the reader, when the proofer keeps their choice. */
-  ignoreRule?: ((ruleId: string) => Promise<void> | void) | undefined;
+  ignoreRule?: ((ruleId: string) => Promise<HostResult<void>>) | undefined;
   /** The languages it checks, which the reader may pick from. */
   languages?: readonly ProofingLanguage[] | undefined;
 }

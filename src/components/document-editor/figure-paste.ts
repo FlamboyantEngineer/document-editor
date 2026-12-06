@@ -18,6 +18,7 @@ import { DOMSerializer } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { insertMath } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type { AssetAdapter, FeedbackAdapter } from '../../host/index.js';
 import { createFigure } from '../../model/schema/caption-content.js';
 import type { ImageSize } from '../../model/schema/image-size.js';
@@ -125,8 +126,10 @@ async function uploadAll(
   for (const [index, file] of files.entries()) {
     const natural = sizes[index];
     if (!file || !natural) return refuse(options);
-    const result = await options.assets?.upload(file).catch(() => null);
-    if (!result?.ok) return refuse(options, result?.error.message);
+    const { assets } = options;
+    if (!assets) return refuse(options);
+    const result = await hostResult(() => assets.upload(file));
+    if (!result.ok) return refuse(options, result.error.message);
     const { id, snapshotId } = result.value;
     stored.push({ fileAssetId: id, snapshotId: snapshotId ?? id, natural });
   }

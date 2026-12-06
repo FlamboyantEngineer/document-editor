@@ -6,7 +6,8 @@
 import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
 import { EmptyState } from '@flamboyantengineer/ui-components/empty-state';
 import { useEffect, useState } from 'react';
-import type { HostResult, TemplateStoreAdapter, TemplateVersion } from '../../host/adapters.js';
+import type { TemplateStoreAdapter, TemplateVersion } from '../../host/adapters.js';
+import { type HostCall, UNAVAILABLE } from '../../host/host-result.js';
 import type { JsonValue } from '../../utils/value-guards.js';
 import { RevisionList } from '../document-panels/document-panels.js';
 import { valueOf } from './template-requests.js';
@@ -37,7 +38,7 @@ function useVersions(store: TemplateStoreAdapter, templateId: string, revision: 
     if (!revision || !store.versions) return;
     const controller = new AbortController();
     const request = { store, templateId, revision };
-    const listing = async (loading: Promise<HostResult<TemplateVersion[]>>) => {
+    const listing = async (loading: HostCall<TemplateVersion[]>) => {
       try {
         const versions = await valueOf(loading);
         if (!controller.signal.aborted) setListed({ ...request, versions });
@@ -46,7 +47,8 @@ function useVersions(store: TemplateStoreAdapter, templateId: string, revision: 
         if (!controller.signal.aborted) setListed({ ...request, versions: [], error: message });
       }
     };
-    void listing(store.versions(templateId, controller.signal));
+    const { signal } = controller;
+    void listing(async () => (await store.versions?.(templateId, signal)) ?? UNAVAILABLE);
     return () => controller.abort();
   }, [store, templateId, revision]);
   return listed?.store === store && listed.templateId === templateId && listed.revision === revision

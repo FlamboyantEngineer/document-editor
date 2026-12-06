@@ -28,7 +28,8 @@ import {
   syncTemplateSections,
   templateSectionDrift,
 } from '../../engine/template-sync.js';
-import type { FontsAdapter, HostResult } from '../../host/index.js';
+import { hostResult } from '../../host/host-result.js';
+import type { FontsAdapter } from '../../host/index.js';
 import { findTemplateSection, type TemplateFile } from '../../model/index.js';
 import type { BrowserLayoutReason, PageRegionName } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
@@ -169,12 +170,9 @@ export function useReportedFonts(fonts: FontsAdapter | undefined, timeout?: numb
     const wrapper: Writable<FontsAdapter> = {
       async load(families, options) {
         const request = ++newest;
-        const result = await Promise.resolve()
-          .then(() => fonts.load(families, { ...options, timeout: timeout ?? options.timeout }))
-          .catch((): HostResult<readonly string[]> => ({
-            ok: false,
-            error: { kind: 'unavailable' },
-          }));
+        const result = await hostResult(() =>
+          fonts.load(families, { ...options, timeout: timeout ?? options.timeout }),
+        );
         if (active.current === source && request === newest && !options.signal?.aborted) {
           const loaded = new Set(result.ok ? result.value : []);
           setReport({ source, missing: families.filter((family) => !loaded.has(family)) });

@@ -5,6 +5,7 @@
 
 import { markSystemChange } from '../engine/transaction-kind.js';
 import type { EditorHost, HostError } from '../host/adapters.js';
+import { hostResult, UNAVAILABLE } from '../host/host-result.js';
 import { copyDocumentAttrs } from '../model/document-attrs.js';
 import type { DocumentSession } from './document-session.js';
 import { failure, samePin } from './open-document.js';
@@ -53,6 +54,8 @@ export async function restoreVersion(
   if (!(await session.flush())) return session.status.get().error ?? failure('unavailable');
   if (!session.document.get()?.capabilities.edit) return editDenied();
   if (!store?.restore || !takesInRestore) return restoreByEditing(session, opened);
-  const restored = await store.restore(session.documentId, opened.version.revision);
+  const restored = await hostResult(async () =>
+    store.restore ? store.restore(session.documentId, opened.version.revision) : UNAVAILABLE,
+  );
   return restored.ok ? null : restored.error;
 }

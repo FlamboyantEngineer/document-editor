@@ -2,6 +2,7 @@
 // pane each name people the document only knows by id, and ask the host for them the same way.
 
 import { useEffect, useState } from 'react';
+import { hostResult } from '../host/host-result.js';
 import type { EditorPerson, IdentityAdapter } from '../host/index.js';
 
 interface Known {
@@ -35,18 +36,15 @@ export function usePeople(
     if (!identity || !key) return;
     let isCurrent = true;
     const missing = key.split('\n');
-    identity.resolvePeople(missing).then(
-      (found) => {
-        if (!isCurrent) return;
-        setKnown((current) => {
-          const from = current.identity === identity ? current : null;
-          const next = new Map(from?.people);
-          for (const person of found) next.set(person.id, person);
-          return { identity, people: next, asked: new Set([...(from?.asked ?? []), ...missing]) };
-        });
-      },
-      () => undefined,
-    );
+    void hostResult(() => identity.resolvePeople(missing)).then((found) => {
+      if (!isCurrent || !found.ok) return;
+      setKnown((current) => {
+        const from = current.identity === identity ? current : null;
+        const next = new Map(from?.people);
+        for (const person of found.value) next.set(person.id, person);
+        return { identity, people: next, asked: new Set([...(from?.asked ?? []), ...missing]) };
+      });
+    });
     return () => {
       isCurrent = false;
     };

@@ -1,5 +1,5 @@
 import type { HostResult } from '../host/adapters.js';
-import { hostResult } from '../host/host-result.js';
+import { type HostCall, hostResult } from '../host/host-result.js';
 import type { DocumentDraft, DraftsAdapter } from '../host/session-adapters.js';
 
 // The same adapter may keep a closing session's draft while a new session is opening.
@@ -16,7 +16,7 @@ export function accessDrafts(adapter: DraftsAdapter, documentId: string) {
     pendingWrites.set(adapter, found);
   }
   const pending = found;
-  const write = (operation: () => Promise<HostResult<null>>): Promise<HostResult<null>> => {
+  const write = (operation: HostCall<null>): Promise<HostResult<null>> => {
     const previous = pending.get(documentId);
     const result = previous ? previous.then(() => hostResult(operation)) : hostResult(operation);
     const done = result.then(() => undefined);

@@ -7,6 +7,7 @@
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { ReplaceAroundStep, ReplaceStep } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import type { GlossaryAdapter } from '../host/index.js';
 import { ABBREVIATION_CACHE_REFRESH_META } from '../model/index.js';
 import { abbreviationReadings, refreshAbbreviations } from './abbreviations.js';
@@ -41,8 +42,8 @@ async function refresh(
   { ids, enabled }: { ids: string[]; enabled: () => boolean },
 ) {
   const asRead = abbreviationReadings(view.state.doc).filter((each) => ids.includes(each.id));
-  const result = await glossary.resolve(ids).catch(() => null);
-  if (view.isDestroyed || !result?.ok || !view.editable || !enabled()) return;
+  const result = await hostResult(() => glossary.resolve(ids));
+  if (view.isDestroyed || !result.ok || !view.editable || !enabled()) return;
   refreshAbbreviations(result.value, asRead)(view.state, (tr) =>
     view.dispatch(tr.setMeta(ABBREVIATION_CACHE_REFRESH_META, true).setMeta('addToHistory', false)),
   );

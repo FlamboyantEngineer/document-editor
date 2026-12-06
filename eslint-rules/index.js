@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { hostCalls } from './host-calls.js';
 
 const STYLE_FILE = /\.(css|scss|sass|less|styl|stylus|pcss|postcss)(\?.*)?$/i;
 
@@ -361,6 +362,7 @@ const componentImports = {
 export default {
   meta: { name: 'de-local' },
   rules: {
+    'host-calls': hostCalls,
     'no-css-import': noCssImport,
     'no-static-inline-style': noStaticInlineStyle,
     'hook-class-names': hookClassNames,

@@ -15,6 +15,7 @@ import {
   referenceAt,
   type ReferenceSource,
 } from '../../engine/index.js';
+import { hostResult, UNAVAILABLE } from '../../host/host-result.js';
 import type { ExternalReference, ReferenceSourceAdapter } from '../../host/index.js';
 import {
   REFERENCE_TARGET_KINDS,
@@ -69,12 +70,12 @@ function useCitationTargets(
   useEffect(() => {
     if (!documentId || !source.targets) return undefined;
     const controller = new AbortController();
-    void source.targets(documentId, controller.signal).then(
+    const { signal } = controller;
+    void hostResult(async () => (await source.targets?.(documentId, signal)) ?? UNAVAILABLE).then(
       (result) => {
         if (!controller.signal.aborted)
           setLoaded({ documentId, targets: result.ok ? result.value : [] });
       },
-      () => undefined,
     );
     return () => controller.abort();
   }, [source, documentId]);
@@ -139,7 +140,7 @@ function DocumentPicker({
         draft.pickCitation(picked && isString(id) ? { id, reference: picked } : null);
       }}
       loadItems={async (query, signal) => {
-        const result = await source.search(query, signal);
+        const result = await hostResult(() => source.search(query, signal));
         if (!result.ok) return [];
         return result.value.map((each, index) => {
           const id = `${each.baseline.documentId}#${each.baseline.target?.id ?? ''}#${String(index)}`;

@@ -7,6 +7,7 @@ import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef, useState } from 'react';
 import { documentAbbreviations, refreshAbbreviations } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type { GlossaryAdapter } from '../../host/index.js';
 import { ABBREVIATION_CACHE_REFRESH_META } from '../../model/index.js';
 
@@ -29,9 +30,9 @@ async function refreshOnce(
 ): Promise<boolean> {
   const ids = [...new Set(documentAbbreviations(doc).map((entry) => entry.id))];
   if (ids.length === 0) return true;
-  const resolved = await glossary.resolve(ids).catch(() => null);
+  const resolved = await hostResult(() => glossary.resolve(ids));
   if (view.isDestroyed || view.state.plugins[0] !== document) return false;
-  if (!resolved?.ok || !view.editable) return true;
+  if (!resolved.ok || !view.editable) return true;
   refreshAbbreviations(resolved.value)(view.state, (tr) =>
     view.dispatch(tr.setMeta(ABBREVIATION_CACHE_REFRESH_META, true).setMeta('addToHistory', false)),
   );

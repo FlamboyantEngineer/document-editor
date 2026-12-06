@@ -7,6 +7,7 @@ import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
+import { hostResult } from '../../host/host-result.js';
 import type {
   CommentStoreAdapter,
   CommentThread,
@@ -165,7 +166,7 @@ export function useCommentThreads({
     async (threadId, ask, tracked = {}) => {
       write(threadId);
       try {
-        const asked = ask().then((result) => valueOf(result, failed));
+        const asked = hostResult(ask).then((result) => valueOf(result, failed));
         const thread = await track(threadId, tracked, asked);
         settle(threadId, thread);
         return thread;
