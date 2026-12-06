@@ -19,7 +19,7 @@ import {
 import type { EditorView } from 'prosemirror-view';
 import { hostResult } from '../host/host-result.js';
 import type { ScriptRunnerAdapter, ScriptRunPurpose } from '../host/index.js';
-import { writeDocumentFile } from '../model/index.js';
+import { type DocumentFile, writeDocumentFile } from '../model/index.js';
 import { changedNodes } from '../utils/changed-ranges.js';
 import { isWritersChange } from './edit-lock.js';
 import {
@@ -139,6 +139,16 @@ type Produced =
 
 const failure = (message: string): Produced => ({ ok: false, message });
 
+// The document as stored, written once for each document a run sees rather than once per block,
+// since writing a long document costs tens of milliseconds.
+function storedDocuments(): (doc: ProseMirrorNode) => DocumentFile {
+  let written: { doc: ProseMirrorNode; file: DocumentFile } | null = null;
+  return (doc) => {
+    if (written?.doc !== doc) written = { doc, file: writeDocumentFile(doc) };
+    return written.file;
+  };
+}
+
 // Runs a block's script and reads what it produced. An output the schema cannot read fails like a
 // script the host could not run: it is the script's fault, not a reason to stop the run.
 async function produce(
@@ -148,11 +158,13 @@ async function produce(
     block,
     options,
     canRun,
+    stored,
   }: {
     runner: ScriptRunnerAdapter;
     block: ScriptBlockAt;
     options: ScriptRunOptions;
     canRun: () => boolean;
+    stored: (doc: ProseMirrorNode) => DocumentFile;
   },
 ): Promise<Produced | null> {
   const { purpose = 'run', signal } = options;
@@ -162,7 +174,7 @@ async function produce(
     const request = {
       blockId: block.id,
       source: script,
-      document: writeDocumentFile(view.state.doc),
+      document: stored(view.state.doc),
     };
     const { inputsKey } = runner;
     const key = inputsKey && (await hostResult(() => inputsKey.call(runner, request, signal)));
@@ -251,11 +263,12 @@ export async function runScripts(
   const canRun = () =>
     mayPutIn(view, run) || (unbound === view.state.doc && !view.isDestroyed && view.editable);
   tell({ started: run });
+  const stored = storedDocuments();
   try {
     signal?.throwIfAborted();
     for (const block of wanted) {
       if (!canRun()) break;
-      const produced = await produce(view, { runner, block, options, canRun });
+      const produced = await produce(view, { runner, block, options, canRun, stored });
       signal?.throwIfAborted();
       if (!produced) break;
       if (produced.ok) outputs.set(block.id, produced.output);
