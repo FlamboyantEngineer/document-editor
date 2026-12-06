@@ -202,7 +202,7 @@ function History({
             state: document.state,
             onStateChange: session.update,
             template: document.template,
-            editable: true,
+            isEditable: true,
           })}
           markup={view ? 'final' : settings.markup}
           aria-label="Sample document"

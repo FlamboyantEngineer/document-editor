@@ -112,10 +112,10 @@ const OLD_FILE = JSON.stringify(
 
 /** What the template tools work on and how they report. */
 export interface TemplateToolsProps {
-  readonly state: EditorState;
-  readonly schema: Schema;
-  readonly template: TemplateFile;
-  readonly html: string;
+  state: EditorState;
+  schema: Schema;
+  template: TemplateFile;
+  html: string;
   /** Opens a stored document as it is, replacing the open one. */
   onOpen: (file: DocumentFile, report: string) => void;
   /** Replaces the open document's state. */

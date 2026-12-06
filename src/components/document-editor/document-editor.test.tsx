@@ -99,7 +99,7 @@ function Harness({
       layout={layout}
       webWidth={webWidth}
       webMaxWidth={webMaxWidth}
-      editable={editable}
+      isEditable={editable}
       aria-label="Report"
       handleRef={handleRef}
       host={{ fonts: TEST_FONTS }}
@@ -202,7 +202,7 @@ const shown = (state: EditorState, active: boolean) => (
     onStateChange={() => undefined}
     template={TEMPLATE}
     layout="web"
-    active={active}
+    isActive={active}
     aria-label="Report"
   />
 );
@@ -224,7 +224,7 @@ describe('DocumentEditor', () => {
           onStateChange={setState}
           template={TEMPLATE}
           layout="web"
-          editable
+          isEditable
           aria-label="Report"
           handleRef={handle}
           host={host}
@@ -386,7 +386,7 @@ describe('DocumentEditor', () => {
         onStateChange={() => undefined}
         template={TEMPLATE}
         layout="web"
-        editable={false}
+        isEditable={false}
         toolbar={toolbar}
         aria-label="Report"
       />,
@@ -655,7 +655,7 @@ describe('DocumentEditor', () => {
           state={state}
           onStateChange={setState}
           template={TEMPLATE}
-          suggesting
+          isSuggesting
           author="writer"
           aria-label="Report"
           handleRef={handle}
@@ -889,7 +889,7 @@ describe('DocumentEditor', () => {
           onReviewChange={(change) => reviews.push(change)}
           template={TEMPLATE}
           layout="web"
-          suggesting
+          isSuggesting
           author="writer"
           aria-label="Report"
           handleRef={handle}
@@ -943,7 +943,7 @@ describe('DocumentEditor', () => {
           onContentChange={(tr) => changes.push(tr)}
           template={TEMPLATE}
           layout="web"
-          editable={editable}
+          isEditable={editable}
           repairIds={{ author: 'system' }}
           aria-label="Report"
         />
@@ -1027,7 +1027,7 @@ describe('DocumentEditor', () => {
           state={state}
           onStateChange={setState}
           template={template}
-          editable={editable}
+          isEditable={editable}
           aria-label="Report"
           host={{ variables }}
         />

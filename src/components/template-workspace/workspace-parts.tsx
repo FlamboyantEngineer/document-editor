@@ -23,8 +23,8 @@ import type { TemplateWorkspaceState } from './use-template-workspace.js';
 import type { TemplateWorkspaceLabels } from './workspace-labels.js';
 
 interface PartProps {
-  readonly workspace: TemplateWorkspaceState;
-  readonly labels: TemplateWorkspaceLabels;
+  workspace: TemplateWorkspaceState;
+  labels: TemplateWorkspaceLabels;
 }
 
 /**
@@ -104,20 +104,20 @@ export function WorkspaceMessages({
 }
 
 interface PropertiesProps extends PartProps {
-  readonly scope: TemplateScope;
-  readonly onScopeChange: (scope: TemplateScope) => void;
-  readonly layout: DocumentLayout;
-  readonly extensions?: TemplateEditorProps['extensions'];
-  readonly fonts?: readonly string[] | undefined;
-  readonly referenceTypes?: TemplateEditorProps['referenceTypes'];
+  scope: TemplateScope;
+  onScopeChange: (scope: TemplateScope) => void;
+  layout: DocumentLayout;
+  extensions?: TemplateEditorProps['extensions'];
+  fonts?: readonly string[] | undefined;
+  referenceTypes?: TemplateEditorProps['referenceTypes'];
   /** Why the template cannot be saved, shown at its field. */
-  readonly saveError: { id?: string; parent?: string };
-  readonly idInputRef: Ref<HTMLInputElement>;
+  saveError: { id?: string; parent?: string };
+  idInputRef: Ref<HTMLInputElement>;
   /** Hears the state of the fields' drafts. */
-  readonly onDraftsChange: (state: TemplateDraftState) => void;
-  readonly isNameReadOnly: boolean;
+  onDraftsChange: (state: TemplateDraftState) => void;
+  isNameReadOnly: boolean;
   /** Whether the template inherits nothing, so it has no parent to pick. */
-  readonly isRoot: boolean;
+  isRoot: boolean;
 }
 
 /** The open template's settings for the scope shown, or a saved version's, read-only. */
@@ -138,7 +138,7 @@ export function WorkspaceProperties(props: PropertiesProps) {
         onChange={workspace.change}
         scope={scope}
         onScopeChange={props.onScopeChange}
-        showsScopePicker={false}
+        showScopePicker={false}
         isNew={open.saved === null}
         idError={props.saveError.id}
         idInputRef={props.idInputRef}
@@ -163,10 +163,10 @@ const TemplatePreviewEditor = /* @__PURE__ */ lazy(async () => ({
 }));
 
 interface PreviewProps extends PartProps {
-  readonly scope: TemplateScope;
-  readonly layout: DocumentLayout;
-  readonly renderPreview?: ((preview: TemplatePreview) => ReactNode) | undefined;
-  readonly host?: Partial<EditorHost> | undefined;
+  scope: TemplateScope;
+  layout: DocumentLayout;
+  renderPreview?: ((preview: TemplatePreview) => ReactNode) | undefined;
+  host?: Partial<EditorHost> | undefined;
 }
 
 /**

@@ -53,8 +53,8 @@ function changing(
     waiting?: string | null;
   },
 ) {
-  const suggestingOnly = context.suggesting && entry.suggestable === false;
-  const reason = !context.editable
+  const suggestingOnly = context.isSuggesting && entry.suggestable === false;
+  const reason = !context.isEditable
     ? unavailableReason(context)
     : suggestingOnly
       ? context.labels.reasonSuggesting

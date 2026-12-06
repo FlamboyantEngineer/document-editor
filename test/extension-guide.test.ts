@@ -84,7 +84,7 @@ describe('the extension guide', () => {
   it('DOCE-EDITING-8.1 wraps with the host command, and its button is enabled and then pressed', () => {
     let state = stateAtText();
     const context = () =>
-      createEditorContext(null, state, { editable: true, labels: DEFAULT_EDITOR_LABELS });
+      createEditorContext(null, state, { isEditable: true, labels: DEFAULT_EDITOR_LABELS });
     expect(isActive(state, 'callout')).toBe(false);
     expect(calloutButton.isPressed?.(context())).toBe(false);
     wrapInCallout('warning')(state, (tr) => (state = state.apply(tr)));

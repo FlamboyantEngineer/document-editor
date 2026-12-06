@@ -22,9 +22,9 @@ export interface DocumentSessionEditorProps {
   onStateChange: (update: SessionStateUpdate) => void;
   template: TemplateFile;
   /** Whether the reader edits or suggests, rather than reads or only comments. */
-  editable: boolean;
+  isEditable: boolean;
   /** Whether the reader's changes are suggestions. */
-  suggesting: boolean;
+  isSuggesting: boolean;
   /** The reader, whom their suggestions are attributed to (DOCE-SESSION-1.6). */
   author: string | null;
   capabilities: EditorCapabilities;
@@ -88,8 +88,8 @@ export function DocumentSessionBoundary(props: DocumentSessionBoundaryProps) {
     state: document.state,
     onStateChange: session.update,
     template: document.template,
-    editable: document.editingMode === 'edit' || document.editingMode === 'suggest',
-    suggesting: document.editingMode === 'suggest',
+    isEditable: document.editingMode === 'edit' || document.editingMode === 'suggest',
+    isSuggesting: document.editingMode === 'suggest',
     author: session.author,
     capabilities: document.capabilities,
     session,

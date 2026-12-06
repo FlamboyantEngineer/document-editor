@@ -60,5 +60,5 @@ export const variableItem = (
   label: labels.variable,
   entries: (context) => variableEntries(context, features.variables),
   isVisible: (context) =>
-    context.editable && Boolean(features.variables?.catalog || features.templateContent),
+    context.isEditable && Boolean(features.variables?.catalog || features.templateContent),
 });

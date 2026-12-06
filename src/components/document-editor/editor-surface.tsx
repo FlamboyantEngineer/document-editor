@@ -33,21 +33,21 @@ const NO_OVERVIEW_OPTIONS: DocumentOverviewOptions = {};
 
 /** What the surface shows around the document. */
 interface EditorSurfaceProps {
-  readonly chrome: ChromeProps;
+  chrome: ChromeProps;
   /** What the chrome above and below the document follows, deferred there (DOCE-EDITOR-1.7). */
-  readonly following: { readonly top: TopChromeProps; readonly bottom: BottomChromeProps };
-  readonly root: RefObject<HTMLElement | null>;
-  readonly openDialog: (dialog: ObjectDialog) => void;
+  following: { readonly top: TopChromeProps; readonly bottom: BottomChromeProps };
+  root: RefObject<HTMLElement | null>;
+  openDialog: (dialog: ObjectDialog) => void;
   /** The template's font families that did not load. */
-  readonly missingFonts: readonly string[];
+  missingFonts: readonly string[];
   /** Why the pages cannot be laid out, so the document shows unpaged; null while they can. */
-  readonly pagesUnavailable: BrowserLayoutReason | null;
+  pagesUnavailable: BrowserLayoutReason | null;
   /** The page headers and footers the latest layout cut off (DOCE-PAGINATION-11.10). */
-  readonly clippedRegions: readonly PageRegionName[];
+  clippedRegions: readonly PageRegionName[];
   /** Where the pages stand against their first layout. */
-  readonly firstLayout: FirstLayout;
+  firstLayout: FirstLayout;
   /** The document with its handles. */
-  readonly children: ReactNode;
+  children: ReactNode;
 }
 
 // The document between the panels beside it. The element is there without panels too (`data-panels`
@@ -133,7 +133,7 @@ function EditorBanners({
       view={view}
       template={props.template}
       // A suggesting writer cannot bring the template's sections back, so no drift shows.
-      editable={(props.editable ?? true) && !(props.suggesting ?? false)}
+      editable={(props.isEditable ?? true) && !(props.isSuggesting ?? false)}
       labels={labels}
       banners={props.banners}
       missingFonts={missingFonts}
@@ -210,7 +210,7 @@ export const EditorSurface = memo(function EditorSurface({
   const overviewLayers = useDocumentOverview(
     region,
     view,
-    props.scrollable && props.overview
+    props.isScrollable && props.overview
       ? props.overview === true
         ? NO_OVERVIEW_OPTIONS
         : props.overview
@@ -237,7 +237,7 @@ export const EditorSurface = memo(function EditorSurface({
     <Announcer>
       {fixed.top}
       <Workspace sides={sides} banners={fixed.banners}>
-        {props.scrollable ? (
+        {props.isScrollable ? (
           <ScrollRegion
             {...hooks.slot('viewport')}
             ref={setRegion}

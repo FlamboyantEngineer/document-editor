@@ -91,7 +91,7 @@ describe('built-in toolbar groups', () => {
     if (reference?.kind !== 'menu') throw new Error('No reference menu.');
     const doc = parseMarkup('<h1>Title</h1>');
     const state = EditorState.create({ doc, selection: TextSelection.create(doc, 2) });
-    const context = createEditorContext(null, state, { editable: true, labels });
+    const context = createEditorContext(null, state, { isEditable: true, labels });
     expect(isItemEnabled(reference, context)).toBe(false);
     expect(disabledReasonOf(reference, context)).toBe('Not here');
   });
@@ -99,7 +99,7 @@ describe('built-in toolbar groups', () => {
   it('DOCE-EDITOR-4.5 offers the kinds of figure from a menu, a diagram while the host draws them', () => {
     const doc = parseMarkup('<p>Text</p>');
     const context = createEditorContext(null, EditorState.create({ doc }), {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const entryIds = (diagrams: boolean) => {
@@ -112,7 +112,7 @@ describe('built-in toolbar groups', () => {
   });
 });
 
-const contextOf = (options: { editable: boolean }) =>
+const contextOf = (options: { isEditable: boolean }) =>
   createEditorContext(null, EditorState.create({ schema: documentSchema }), {
     ...options,
     labels: DEFAULT_EDITOR_LABELS,
@@ -127,13 +127,13 @@ describe('disabled reasons', () => {
   };
 
   it('DOCE-EDITOR-4.14 says why an item is disabled, its own reason first', () => {
-    expect(disabledReasonOf(item, contextOf({ editable: true }))).toBeUndefined();
-    expect(disabledReasonOf(item, contextOf({ editable: false }))).toBe(
+    expect(disabledReasonOf(item, contextOf({ isEditable: true }))).toBeUndefined();
+    expect(disabledReasonOf(item, contextOf({ isEditable: false }))).toBe(
       'The document is open for reading',
     );
     const own = { ...item, isEnabled: () => false, disabledReason: () => 'Not yet' };
-    expect(isItemEnabled(own, contextOf({ editable: true }))).toBe(false);
-    expect(disabledReasonOf(own, contextOf({ editable: true }))).toBe('Not yet');
+    expect(isItemEnabled(own, contextOf({ isEditable: true }))).toBe(false);
+    expect(disabledReasonOf(own, contextOf({ isEditable: true }))).toBe('Not yet');
   });
 
   it('DOCE-EDITOR-4.14 says a block cannot go in a footnote, in its text', () => {
@@ -143,12 +143,12 @@ describe('disabled reasons', () => {
       2,
     );
     const context = createEditorContext(null, state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const blocked = { ...item, isEnabled: () => false };
     expect(disabledReasonOf(blocked, context)).toBe(DEFAULT_EDITOR_LABELS.reasonFootnote);
-    expect(disabledReasonOf(blocked, contextOf({ editable: true }))).toBeUndefined();
+    expect(disabledReasonOf(blocked, contextOf({ isEditable: true }))).toBeUndefined();
   });
 });
 

@@ -95,7 +95,7 @@ function setUp({ drawn }: { drawn: boolean }) {
     const target = resolveContextTarget(shown.state, shown.state.selection.head, true);
     const groups = contextGroups(shown, target, {
       labels,
-      editable: false,
+      isEditable: false,
       suggestionPolicy: { me: null, canDecide: false, canWithdraw: false },
       startComment: null,
     });

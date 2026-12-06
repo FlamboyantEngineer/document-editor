@@ -11,9 +11,9 @@ const NO_SELECTION_OPTIONS: SelectionToolbarOptions = {};
 
 /** What the floating chrome reads. */
 interface FloatingChromeProps {
-  readonly props: HostProps<DocumentEditorProps>;
-  readonly view: EditorView | null;
-  readonly startCommentRef: RefObject<(() => void) | null>;
+  props: HostProps<DocumentEditorProps>;
+  view: EditorView | null;
+  startCommentRef: RefObject<(() => void) | null>;
 }
 
 /**
@@ -21,7 +21,7 @@ interface FloatingChromeProps {
  * link in an edited document, unless `linkCard` is false (DOCE-EDITOR-4.33).
  */
 export function FloatingChrome({ props, view, startCommentRef }: FloatingChromeProps) {
-  const { editable = true, linkCard = true, selectionToolbar } = props;
+  const { isEditable = true, showLinkCard = true, selectionToolbar } = props;
   return (
     <>
       {selectionToolbar ? (
@@ -31,7 +31,9 @@ export function FloatingChrome({ props, view, startCommentRef }: FloatingChromeP
           options={selectionToolbar === true ? NO_SELECTION_OPTIONS : selectionToolbar}
         />
       ) : null}
-      {editable && linkCard ? <DocumentLinkCard view={view} links={props.host?.links} /> : null}
+      {isEditable && showLinkCard ? (
+        <DocumentLinkCard view={view} links={props.host?.links} />
+      ) : null}
     </>
   );
 }

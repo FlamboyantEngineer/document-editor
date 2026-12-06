@@ -85,6 +85,12 @@ const CONTEXT_PROVIDER_SYNTAX = {
 // Library source: function components, cross-window node checks, cached formatters.
 const SOURCE_SYNTAX = [
   {
+    // A component's props are plain members, as in the guidelines' examples (N4).
+    selector:
+      'TSInterfaceDeclaration[id.name=/Props$/] > TSInterfaceBody > TSPropertySignature[readonly=true]',
+    message: 'Props are not marked readonly (N4).',
+  },
+  {
     selector: 'ClassDeclaration',
     message: 'Use function components and plain functions (I1).',
   },

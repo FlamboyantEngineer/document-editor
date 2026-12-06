@@ -71,57 +71,57 @@ export type TemplateWorkspaceHost = Partial<EditorHost> & {
 /** What the template workspace edits, and through which store. */
 export interface TemplateWorkspaceProps {
   /** The host's adapters, by the host's names; `templates` is required. */
-  readonly host: TemplateWorkspaceHost;
+  host: TemplateWorkspaceHost;
   /** The template open at first, by id. */
-  readonly defaultTemplateId?: string | null | undefined;
+  defaultTemplateId?: string | null | undefined;
   /** The saved version of it shown at first, by revision. */
-  readonly defaultRevision?: string | null | undefined;
+  defaultRevision?: string | null | undefined;
   /**
    * The template open, by id, such as from the host's route: changing it opens that template once
    * unsaved changes are saved or discarded, and staying puts the open one's id back
    * (`onTemplateIdChange`). Undefined leaves the workspace to hold it.
    */
-  readonly templateId?: string | null | undefined;
+  templateId?: string | null | undefined;
   /** The saved version shown, by revision, or null for the template itself. */
-  readonly revision?: string | null | undefined;
+  revision?: string | null | undefined;
   /** Called with the id of the template opened, or null once none stored is. */
-  readonly onTemplateIdChange?: ((templateId: string | null) => void) | undefined;
+  onTemplateIdChange?: ((templateId: string | null) => void) | undefined;
   /** Called with the revision of the version shown, or null when back to the template. */
-  readonly onRevisionChange?: ((revision: string | null) => void) | undefined;
+  onRevisionChange?: ((revision: string | null) => void) | undefined;
   /** The layout a template is for: on pages, or the web layout. Defaults to pages. */
-  readonly layoutOf?: ((template: TemplateFile) => DocumentLayout) | undefined;
+  layoutOf?: ((template: TemplateFile) => DocumentLayout) | undefined;
   /**
    * Whether a template inherits nothing, not even the base template, such as a host's reserved
    * web-layout template. Its parent row is hidden and its settings are its own.
    */
-  readonly isRoot?: ((template: TemplateFile) => boolean) | undefined;
+  isRoot?: ((template: TemplateFile) => boolean) | undefined;
   /** Whether a template's name is shown but not edited, such as a host's reserved template. */
-  readonly isNameReadOnly?: ((template: TemplateFile) => boolean) | undefined;
+  isNameReadOnly?: ((template: TemplateFile) => boolean) | undefined;
   /**
    * Draws the template shown in place of the workspace's own preview (`TemplatePreviewEditor`),
    * such as a document editor with the template's preview document.
    */
-  readonly renderPreview?: ((preview: TemplatePreview) => ReactNode) | undefined;
+  renderPreview?: ((preview: TemplatePreview) => ReactNode) | undefined;
   /** How the open dialog lists the templates: their folders, icons and the pinned ones. */
-  readonly catalog?: TemplateCatalog | undefined;
+  catalog?: TemplateCatalog | undefined;
   /** The host's own fields in the save-as dialog, such as the copy's folder. */
-  readonly saveAsFields?: SaveAsFields | undefined;
+  saveAsFields?: SaveAsFields | undefined;
   /** Whether the toolbar offers Delete after Save. Defaults to false. */
-  readonly canDelete?: boolean | undefined;
+  canDelete?: boolean | undefined;
   /** Who saved a version, from its author id. */
-  readonly personOf?: ((author: string) => AvatarIdentity | undefined) | undefined;
+  personOf?: ((author: string) => AvatarIdentity | undefined) | undefined;
   /** Whether the side panel starts expanded. Defaults to false: a rail of its tabs. */
-  readonly defaultPanelExpanded?: boolean | undefined;
+  defaultPanelExpanded?: boolean | undefined;
   /** Where the side panel's tab is remembered, in the provider's storage. */
-  readonly panelPersistKey?: string | undefined;
+  panelPersistKey?: string | undefined;
   /** Lays the parts out in place of the workspace's own layout, such as in a host's panels. */
-  readonly renderLayout?: ((parts: TemplateWorkspaceParts) => ReactNode) | undefined;
+  renderLayout?: ((parts: TemplateWorkspaceParts) => ReactNode) | undefined;
   /** The host's own settings, kept in a template's `extensions` (DOCE-TEMPLATE-EDITOR-2.2). */
-  readonly extensions?: TemplateEditorProps['extensions'];
+  extensions?: TemplateEditorProps['extensions'];
   /** The font families the font fields suggest. */
-  readonly fontFamilies?: readonly string[] | undefined;
+  fontFamilies?: readonly string[] | undefined;
   /** The host's reference types besides other documents, for the references settings. */
-  readonly referenceTypes?: TemplateEditorProps['referenceTypes'];
-  readonly labels?: Partial<TemplateWorkspaceLabels> | undefined;
-  readonly className?: string | undefined;
+  referenceTypes?: TemplateEditorProps['referenceTypes'];
+  labels?: Partial<TemplateWorkspaceLabels> | undefined;
+  className?: string | undefined;
 }

@@ -126,7 +126,7 @@ export function labPanels({
         panes={['properties', 'comments', 'contributors', RECORD_PANE]}
         template={template}
         properties={PROPERTIES}
-        onAuthorshipChange={onAuthorshipChange}
+        onShowAuthorshipChange={onAuthorshipChange}
       />
     ),
   };

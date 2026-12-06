@@ -132,7 +132,7 @@ describe('the selection toolbar', () => {
   });
 
   it('DOCE-EDITOR-4.21 DOCE-SEARCH-2.3 hides on Escape in the document before the find bar closes', async () => {
-    const { user, select } = await setup({ find: true });
+    const { user, select } = await setup({ find: 'bar' });
     const document = screen.getByRole('textbox', { name: 'Report' });
     await user.keyboard('{Control>}f{/Control}');
     expect(await screen.findByRole('searchbox')).toBeInTheDocument();

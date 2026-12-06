@@ -16,14 +16,14 @@ import { type TransactionSource, useDecisionRecords } from './use-decision-recor
 
 /** The store and document whose threads a provider keeps. */
 interface CommentThreadsProviderProps {
-  readonly store: CommentStoreAdapter;
-  readonly documentId: string;
-  readonly identity: IdentityAdapter;
+  store: CommentStoreAdapter;
+  documentId: string;
+  identity: IdentityAdapter;
   /** The message a failed change shows when the store gives none. */
-  readonly failed?: string | undefined;
+  failed?: string | undefined;
   /** The editor's transactions, whose decisions on suggestions are recorded on their threads. */
-  readonly transactions?: TransactionSource | undefined;
-  readonly children: ReactNode;
+  transactions?: TransactionSource | undefined;
+  children: ReactNode;
 }
 
 /** Keeps a document's threads for every part of the editor inside it. */

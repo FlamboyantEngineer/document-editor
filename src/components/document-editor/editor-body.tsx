@@ -74,12 +74,12 @@ const modified = (_link: Element, event: MouseEvent) => event.ctrlKey || event.m
 // thread being started away, and one on commented text goes to its thread.
 function useBodyHandlers(pointer: CommentRefs['commentPointerRef'], props: DocumentEditorProps) {
   const { held, handlers } = useHeldSelection();
-  const { editable = true } = props;
+  const { isEditable = true } = props;
   const links = props.host?.links;
   const onLink = (event: ReactMouseEvent<HTMLElement>) =>
     followLinkClick(event.nativeEvent, {
       owner: event.currentTarget,
-      opens: editable ? modified : () => true,
+      opens: isEditable ? modified : () => true,
       links,
       owns: inDocument,
     });
@@ -132,7 +132,7 @@ function useBodyViewProps({
   /** Focus is elsewhere on the page, so the editor draws the selection. */
   held: boolean;
 }) {
-  const { editable = true, onCopyLink } = props;
+  const { isEditable = true, onCopyLink } = props;
   const { assets, feedback } = props.host ?? {};
   const commentsOnly = isCommentsOnly(props);
   const scripts = Boolean(props.host?.scripts);
@@ -156,7 +156,7 @@ function useBodyViewProps({
       // An unformatted paste the writer asked for skips the pasted images (DOCE-EDITING-5.6).
       handlePaste: (view: EditorView, event: ClipboardEvent) =>
         plain.paste(view, event) || figures.handlePaste(view, event),
-      editable: () => editable,
+      editable: () => isEditable,
       // Always given, so helpers turned off take their decorations off the pages too.
       decorations: decorations ?? noDecorations,
       attributes,
@@ -193,7 +193,7 @@ function useBodyViewProps({
       }),
     };
   }, [
-    editable,
+    isEditable,
     host,
     onDialog,
     scripts,
@@ -228,8 +228,8 @@ function useEngineProps(
     viewProps: ReturnType<typeof useBodyViewProps>;
   },
 ) {
-  const { editable = true, suggesting = false } = props;
-  const dispatchBody = useDispatchBody(props, editable && suggesting, suggestionAuthor(props));
+  const { isEditable = true, isSuggesting = false } = props;
+  const dispatchBody = useDispatchBody(props, isEditable && isSuggesting, suggestionAuthor(props));
   const projection = paged?.projection ?? null;
   const events = useProjectionEvents(projection, engine.events);
   const shownProps = useMemo(
@@ -265,7 +265,7 @@ export function EditorBody({
   isBlocked,
 }: EditorBodyProps) {
   const { startCommentRef, openThreadRef, commentPointerRef } = commentRefs;
-  const { onStateChange, editable = true } = props;
+  const { onStateChange, isEditable = true } = props;
   const { held, handlers: bodyHandlers } = useBodyHandlers(commentPointerRef, props);
   const viewProps = useBodyViewProps({ props, labels, startCommentRef, onDialog, menuKeys, held });
   useReadOnlyCommentKey(view, startCommentRef, isCommentsOnly(props));
@@ -292,7 +292,7 @@ export function EditorBody({
         {...hooks.slot('content')}
         role="textbox"
         aria-multiline="true"
-        aria-readonly={editable ? undefined : 'true'}
+        aria-readonly={isEditable ? undefined : 'true'}
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
       />
@@ -334,14 +334,14 @@ export function EditorBody({
 // The tips and handles over the document: abbreviations beside a glossary, and, while the writer
 // edits, the table handles and the editors of objects.
 function EditingAids({ view, labels, props }: Pick<EditorBodyProps, 'view' | 'labels' | 'props'>) {
-  const { editable = true, suggesting = false, host } = props;
+  const { isEditable = true, isSuggesting = false, host } = props;
   return (
     <>
       {host?.glossary ? <AbbreviationTip view={view} /> : null}
-      {editable && !suggesting && props.tableHandles ? (
+      {isEditable && !isSuggesting && props.showTableHandles ? (
         <TableHandles view={view} labels={labels} />
       ) : null}
-      {editable ? <ObjectEditors view={view} labels={labels} feedback={host?.feedback} /> : null}
+      {isEditable ? <ObjectEditors view={view} labels={labels} feedback={host?.feedback} /> : null}
     </>
   );
 }

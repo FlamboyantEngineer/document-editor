@@ -55,7 +55,7 @@ describe('EditorSurface', () => {
   it('DOCE-EDITOR-4.18 shows the lead before the document, and the placeholder until the pages are laid out', async () => {
     const { container } = render(
       <Harness
-        scrollable
+        isScrollable
         lead={<h1>Quarterly report</h1>}
         placeholder={<span>Laying out pages</span>}
       />,
@@ -145,9 +145,9 @@ describe('EditorSurface', () => {
 
   it("DOCE-EDITOR-4.19 keeps the frame's native scrollbar for the overview, only while the editor scrolls", () => {
     const region = () => container.querySelector('.ui-scroll-region');
-    const { container, rerender } = render(<Harness layout="web" scrollable overview />);
+    const { container, rerender } = render(<Harness layout="web" isScrollable overview />);
     expect(region()).toHaveAttribute('data-scrollbar', 'native');
-    rerender(<Harness layout="web" scrollable />);
+    rerender(<Harness layout="web" isScrollable />);
     expect(region()).toHaveAttribute('data-scrollbar', 'overlay');
     rerender(<Harness layout="web" overview />);
     expect(region()).not.toBeInTheDocument();

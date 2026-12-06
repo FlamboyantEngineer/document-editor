@@ -678,7 +678,7 @@ function Lab() {
           state={view}
           onStateChange={() => undefined}
           template={stored.content.template?.id === STRICT_TEMPLATE.id ? STRICT_TEMPLATE : TEMPLATE}
-          editable={false}
+          isEditable={false}
           aria-label="Stored document"
           host={{ fonts: LAB_FONTS }}
         />

@@ -357,8 +357,8 @@ describe('DocumentSidePanel', () => {
 describe('DocumentContributors', () => {
   it('DOCE-COLLAB-3.4 lists one row per writer by name, with a card, and toggles authorship', async () => {
     const user = userEvent.setup();
-    const onAuthorshipChange = vi.fn();
-    render(<Harness panel={{ panes: ['contributors'], onAuthorshipChange }} />);
+    const onShowAuthorshipChange = vi.fn();
+    render(<Harness panel={{ panes: ['contributors'], onShowAuthorshipChange }} />);
     const pane = screen.getByRole('region', { name: 'Contributors' });
     // Named by the identity adapter, by name rather than by how much each wrote, with no count.
     expect(await within(pane).findByText('Grace Hopper')).toBeInTheDocument();
@@ -371,7 +371,7 @@ describe('DocumentContributors', () => {
     await user.hover(within(expectPresent(rows[1])).getByRole('button'));
     expect(await screen.findByRole('dialog', { name: 'Grace Hopper' })).toBeInTheDocument();
     await user.click(within(pane).getByRole('switch', { name: 'Show who wrote what' }));
-    expect(onAuthorshipChange).toHaveBeenCalledWith(true);
+    expect(onShowAuthorshipChange).toHaveBeenCalledWith(true);
   });
 
   it('DOCE-COLLAB-3.4 shows the system and text no writer is known for as plain rows', () => {

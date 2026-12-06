@@ -89,7 +89,7 @@ Verification: `e2e/web-layout.spec.ts`, `e2e/document-editor.spec.ts`
 
 ### DOCE-LAYOUT-4.2 - Reading and authoring
 
-While a surface is marked `data-mode="authoring"`, each layout column shall show its box; otherwise the box shall be transparent, so switching modes moves nothing. An editor switched between reading and authoring by its `editable` prop shall keep its document and selection.
+While a surface is marked `data-mode="authoring"`, each layout column shall show its box; otherwise the box shall be transparent, so switching modes moves nothing. An editor switched between reading and authoring by its `isEditable` prop shall keep its document and selection.
 
 Implementation: `labs/reference/document.css`, `labs/src/web-layout.lab.ts`
 Verification: `e2e/web-layout.spec.ts`

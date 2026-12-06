@@ -17,7 +17,7 @@ import { type FigurePasteOptions, type PastedContent, pasteImages } from './figu
 /** What the clipboard entries need. */
 interface ClipboardEntriesOptions {
   readonly labels: DocumentEditorLabels;
-  readonly editable: boolean;
+  readonly isEditable: boolean;
   /** Uploads pasted images while the host stores assets, and sizes images at addresses. */
   readonly images?: FigurePasteOptions | null | undefined;
   readonly isClipboardCurrent?: (() => boolean) | undefined;
@@ -96,24 +96,24 @@ function clipboardAction(view: EditorView, action: () => Promise<void>, canStart
 
 /** The Cut, Copy, Paste and Paste as plain text entries for the view's selection. */
 export function clipboardEntries(view: EditorView, options: ClipboardEntriesOptions): MenuEntry[] {
-  const { labels, editable, images = null, isClipboardCurrent } = options;
+  const { labels, isEditable, images = null, isClipboardCurrent } = options;
   const { doc, selection } = view.state;
   const isCurrent = () =>
-    editable &&
+    isEditable &&
     !view.isDestroyed &&
     view.editable &&
     isClipboardCurrent?.() !== false &&
     view.state.doc === doc &&
     view.state.selection.eq(selection);
   const clipboard = clipboardOf(view);
-  const canPaste = editable && clipboard !== null && 'readText' in clipboard;
+  const canPaste = isEditable && clipboard !== null && 'readText' in clipboard;
   return [
     {
       id: 'cut',
       label: labels.cut,
       icon: CutGlyph,
       shortcut: 'Ctrl+X',
-      isDisabled: !editable || selection.empty || !clipboard,
+      isDisabled: !isEditable || selection.empty || !clipboard,
       onAction: clipboardAction(view, () => copySelection(view, isCurrent), isCurrent),
     },
     {

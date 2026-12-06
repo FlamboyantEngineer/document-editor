@@ -27,7 +27,7 @@ describe('format buttons', () => {
     if (!selection) throw new Error('Missing body selection');
     let state = EditorState.create({ doc, selection });
     const context = () => ({
-      ...createEditorContext(null, state, { editable: true, labels: DEFAULT_EDITOR_LABELS }),
+      ...createEditorContext(null, state, { isEditable: true, labels: DEFAULT_EDITOR_LABELS }),
       run: (command: Command) =>
         command(state, (tr) => {
           state = state.apply(tr);

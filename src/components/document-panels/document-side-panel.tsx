@@ -56,52 +56,52 @@ export type BuiltInPane = 'outline' | 'search' | 'properties' | 'comments' | 'co
 /** What a side panel holds and where it docks. */
 export interface DocumentSidePanelProps {
   /** The edge it docks against: the document's `start` or its `end`. */
-  readonly position: 'start' | 'end';
+  position: 'start' | 'end';
   /** Its panes, in order: built-in ones by id, and the host's. */
-  readonly panes: readonly (BuiltInPane | DocumentPane)[];
+  panes: readonly (BuiltInPane | DocumentPane)[];
   /** The template the outline and search number headings by, and the properties read pages from. */
-  readonly template?: TemplateFile | undefined;
+  template?: TemplateFile | undefined;
   /** The properties pane's sections and the host's additions to them. */
-  readonly properties?: Pick<DocumentPropertiesProps, 'sections' | 'extend'> | undefined;
+  properties?: Pick<DocumentPropertiesProps, 'sections' | 'extend'> | undefined;
   /** The host's adapters: `identity` names the contributors; the editor's comment identity by default. */
-  readonly host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
+  host?: Pick<Partial<EditorHost>, 'identity'> | undefined;
   /** Shows or hides authorship from the contributors pane (the editor's `authorship`). */
-  readonly onAuthorshipChange?: ((shown: boolean) => void) | undefined;
+  onShowAuthorshipChange?: ((shown: boolean) => void) | undefined;
   /** Names the panel; the panels' labels by default. */
-  readonly label?: string | undefined;
-  readonly labels?: Partial<DocumentPanelsLabels> | undefined;
+  label?: string | undefined;
+  labels?: Partial<DocumentPanelsLabels> | undefined;
   /** The selected pane's id (controlled). */
-  readonly selectedPane?: string | undefined;
+  selectedPane?: string | undefined;
   /** The pane selected at first when uncontrolled; the first pane by default. */
-  readonly defaultSelectedPane?: string | undefined;
+  defaultSelectedPane?: string | undefined;
   /** Receives the id of each pane a tab, a launcher or `revealPane` selects. */
-  readonly onSelectedPaneChange?: ((paneId: string) => void) | undefined;
+  onSelectedPaneChange?: ((paneId: string) => void) | undefined;
   /** Whether the selected pane shows (controlled). */
-  readonly isExpanded?: boolean | undefined;
+  isExpanded?: boolean | undefined;
   /** Whether the panel starts expanded when uncontrolled. Defaults to true. */
-  readonly defaultExpanded?: boolean | undefined;
+  defaultExpanded?: boolean | undefined;
   /** Receives each expanded state the toggle, a launcher or `revealPane` asks for. */
-  readonly onExpandedChange?: ((isExpanded: boolean) => void) | undefined;
+  onExpandedChange?: ((isExpanded: boolean) => void) | undefined;
   /** Its width, in pixels (controlled). */
-  readonly size?: number | undefined;
+  size?: number | undefined;
   /** Its width at first when uncontrolled, in pixels. Defaults to 300. */
-  readonly defaultSize?: number | undefined;
+  defaultSize?: number | undefined;
   /** Receives the width a resize ends at. */
-  readonly onSizeChange?: ((size: number) => void) | undefined;
+  onSizeChange?: ((size: number) => void) | undefined;
   /** Its narrowest width, in pixels. Defaults to 240. */
-  readonly minSize?: number | undefined;
+  minSize?: number | undefined;
   /** Its widest width, in pixels. Defaults to 380. */
-  readonly maxSize?: number | undefined;
+  maxSize?: number | undefined;
   /**
    * The width, in pixels, the panel leaves its parent's other content, narrowing below `maxSize`
    * (never below `minSize`) without changing the width it saves; with less room than this and
    * `minSize` together, it stays collapsed. Defaults to the template's page width at the zoom
    * while the document shows on pages, and to 480 otherwise.
    */
-  readonly minMainSize?: number | undefined;
+  minMainSize?: number | undefined;
   /** Saves the panel's selected pane, expanded state and size under this key. */
-  readonly persistKey?: string | undefined;
-  readonly className?: string | undefined;
+  persistKey?: string | undefined;
+  className?: string | undefined;
 }
 
 const hooks = createHooks('document-side-panel', ['pane']);
@@ -240,7 +240,7 @@ const CALLBACKS = new Set<string>([
   'onSelectedPaneChange',
   'onExpandedChange',
   'onSizeChange',
-  'onAuthorshipChange',
+  'onShowAuthorshipChange',
 ]);
 
 function samePanelProps(a: PanelShellProps, b: PanelShellProps): boolean {
@@ -260,8 +260,8 @@ function samePanelProps(a: PanelShellProps, b: PanelShellProps): boolean {
 }
 
 interface PanelShellProps {
-  readonly props: DocumentSidePanelProps;
-  readonly latest: { readonly current: DocumentSidePanelProps };
+  props: DocumentSidePanelProps;
+  latest: { readonly current: DocumentSidePanelProps };
 }
 
 /**
@@ -283,12 +283,13 @@ const PanelShell = memo(function PanelShell({ props, latest }: PanelShellProps) 
   const editorPanes = useEditorPanesContext();
   const threads = useContext(SharedCommentThreadsContext);
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };
-  const { onAuthorshipChange } = props;
+  const { onShowAuthorshipChange } = props;
   const sources = {
     props: {
       ...props,
-      onAuthorshipChange:
-        onAuthorshipChange && ((shown: boolean) => latest.current.onAuthorshipChange?.(shown)),
+      onShowAuthorshipChange:
+        onShowAuthorshipChange &&
+        ((shown: boolean) => latest.current.onShowAuthorshipChange?.(shown)),
     },
     labels,
     comments: editorPanes?.comments,

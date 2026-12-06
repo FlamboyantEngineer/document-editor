@@ -29,15 +29,15 @@ import { GivenEditor } from './given-editor.js';
 /** What the search pane searches. */
 export interface DocumentSearchPaneProps {
   /** The editor searched; the editor holding the pane by default. */
-  readonly context?: EditorContext | null | undefined;
+  context?: EditorContext | null | undefined;
   /** The template the headings the results are under are numbered by. */
-  readonly template?: TemplateFile | undefined;
+  template?: TemplateFile | undefined;
   /**
    * Called as the reader leaves the pane by Escape, after the matches are unmarked and the
    * document focused at the current match; the query and the results stay.
    */
-  readonly onClose?: (() => void) | undefined;
-  readonly className?: string | undefined;
+  onClose?: (() => void) | undefined;
+  className?: string | undefined;
 }
 
 // How long the reader pauses typing before the pane searches, in milliseconds.
@@ -71,7 +71,7 @@ const NO_RESULTS: readonly ShownResult[] = [];
 
 // The pane's search on a state, and its matches, none without a query.
 function searchShown(
-  { state, view, labels, editable, locked }: EditorContext,
+  { state, view, labels, isEditable, locked }: EditorContext,
   template: TemplateFile | undefined,
 ): ShownSearch {
   const { query, selected, current } = searchControlState(state, 'pane');
@@ -85,7 +85,7 @@ function searchShown(
         isReplaceable: result.replaceable,
       }))
     : NO_RESULTS;
-  return { view, labels, query, selected, current, results, canReplace: editable && !locked };
+  return { view, labels, query, selected, current, results, canReplace: isEditable && !locked };
 }
 
 const sameResult = (a: ShownResult, b: ShownResult | undefined) =>

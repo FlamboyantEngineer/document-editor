@@ -36,9 +36,9 @@ const DEFAULT_LABELS: MergeConflictsLabels = {
 
 export interface MergeConflictsProps {
   /** The session whose conflicts to settle. */
-  readonly session: DocumentSession;
-  readonly labels?: Partial<MergeConflictsLabels> | undefined;
-  readonly className?: string | undefined;
+  session: DocumentSession;
+  labels?: Partial<MergeConflictsLabels> | undefined;
+  className?: string | undefined;
 }
 
 // A stored block's text, its blocks' texts one per line.

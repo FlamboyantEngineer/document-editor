@@ -443,8 +443,8 @@ function Lab() {
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
-        editable={!reading && !commentingOnly}
-        suggesting={suggesting}
+        isEditable={!reading && !commentingOnly}
+        isSuggesting={suggesting}
         handleRef={handle}
         onCopyLink={copyLinkOf(host, log)}
         panels={

@@ -143,62 +143,62 @@ const DEFAULT_TEMPLATE_EDITOR_LABELS: TemplateEditorLabels = {
 /** What the template editor edits. */
 export interface TemplateEditorProps extends TemplateScopeProps {
   /** The template's own settings. */
-  readonly template: TemplateFile;
+  template: TemplateFile;
   /** The template resolved with its parents, whose values show where the template sets none. */
-  readonly resolved?: TemplateFile | undefined;
+  resolved?: TemplateFile | undefined;
   /** Receives the template after each change. */
-  readonly onChange: (template: TemplateFile) => void;
+  onChange: (template: TemplateFile) => void;
   /**
    * Receives a template section's old and new name once a rename is committed, so the host can
    * follow it in what refers to the section by name.
    */
-  readonly onSectionRename?: ((from: string, to: string) => void) | undefined;
+  onSectionRename?: ((from: string, to: string) => void) | undefined;
   /**
    * The templates the template may inherit from, by id; one marked `cycle` inherits from the
    * template, so it is shown and cannot be picked.
    */
-  readonly parentOptions?: readonly TemplateParentOption[] | undefined;
+  parentOptions?: readonly TemplateParentOption[] | undefined;
   /** Why the template's parent could not be loaded, shown under the parent field. */
-  readonly parentError?: string | undefined;
+  parentError?: string | undefined;
   /** Whether the host has never saved the template, so its id is still a row to edit. */
-  readonly isNew?: boolean | undefined;
+  isNew?: boolean | undefined;
   /** Why the id cannot be saved, shown under its field, such as a save asked for without one. */
-  readonly idError?: string | undefined;
+  idError?: string | undefined;
   /** The id field's input, which a host focuses, such as when a save needs an id. */
-  readonly idInputRef?: Ref<HTMLInputElement> | undefined;
+  idInputRef?: Ref<HTMLInputElement> | undefined;
   /** Whether the template's name is shown read-only. */
-  readonly isNameReadOnly?: boolean | undefined;
+  isNameReadOnly?: boolean | undefined;
   /**
    * Whether the panel picks the scope itself, adding, moving and deleting sections. Defaults to
    * true; a host that draws the scopes as tabs, as the template workspace does, turns it off.
    */
-  readonly showsScopePicker?: boolean | undefined;
+  showScopePicker?: boolean | undefined;
   /** The host's own settings, kept in the template's `extensions`. */
-  readonly extensions?: TemplateExtensionSlots | undefined;
+  extensions?: TemplateExtensionSlots | undefined;
   /**
    * The layout the template is for: on pages, or the web layout, which has no page size,
    * orientation, header or footer rows. Defaults to pages.
    */
-  readonly layout?: DocumentLayout | undefined;
+  layout?: DocumentLayout | undefined;
   /** The fonts the font fields suggest; others may be typed. */
-  readonly fonts?: readonly string[] | undefined;
+  fonts?: readonly string[] | undefined;
   /**
    * The host's reference types besides other documents, as the schema knows them
    * (`referenceTypes`), each with a format and a link switch in the references section.
    */
-  readonly referenceTypes?: readonly TemplateReferenceType[] | undefined;
+  referenceTypes?: readonly TemplateReferenceType[] | undefined;
   /** The fonts the code font fields suggest, monospace ones; others may be typed. */
-  readonly codeFonts?: readonly string[] | undefined;
+  codeFonts?: readonly string[] | undefined;
   /**
    * Hears the state of the fields' drafts: `pending` while a field holds a draft it has not
    * committed, so a host can offer to save, and `invalid` while one is not valid, such as a length
    * that does not read as one, or while the template breaks a rule of `validateTemplateFile` over
    * what it inherits, so the host can hold a save until it is corrected.
    */
-  readonly onDraftsChange?: ((state: TemplateDraftState) => void) | undefined;
-  readonly labels?: Partial<TemplateEditorLabels> | undefined;
-  readonly isDisabled?: boolean | undefined;
-  readonly className?: string | undefined;
+  onDraftsChange?: ((state: TemplateDraftState) => void) | undefined;
+  labels?: Partial<TemplateEditorLabels> | undefined;
+  isDisabled?: boolean | undefined;
+  className?: string | undefined;
 }
 
 // The target of the rows: the template, or its named section over the resolved document. The
@@ -312,7 +312,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
           >
             {slots?.rows?.identity ? extensionRows(context, slots.rows.identity) : null}
           </TemplateIdentity>
-          {props.showsScopePicker === false ? null : (
+          {props.showScopePicker === false ? null : (
             <PropertySection id="scope" title={labels.scope} defaultExpanded>
               <ScopePicker {...scoped} />
             </PropertySection>

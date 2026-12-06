@@ -58,15 +58,15 @@ function requestSave(session: EditorSession) {
 
 /** Whether the writer may accept and reject suggestions: editing, not suggesting, and allowed to. */
 export function canDecideSuggestions({
-  editable,
-  suggesting,
+  isEditable,
+  isSuggesting,
   capabilities,
 }: {
-  editable: boolean;
-  suggesting: boolean;
+  isEditable: boolean;
+  isSuggesting: boolean;
   capabilities: EditorCapabilities | undefined;
 }): boolean {
-  return editable && !suggesting && (capabilities?.decide ?? true);
+  return isEditable && !isSuggesting && (capabilities?.decide ?? true);
 }
 
 /**
@@ -98,7 +98,7 @@ export function ConnectionStatusItem({
 }) {
   const current = useSyncExternalStore(connection.subscribe, connection.get, connection.get);
   return current ? (
-    <ConnectionStatus phase={current.phase} editable={current.gate.editable} labels={labels} />
+    <ConnectionStatus phase={current.phase} isEditable={current.gate.editable} labels={labels} />
   ) : null;
 }
 

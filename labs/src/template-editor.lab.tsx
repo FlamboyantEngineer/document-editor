@@ -266,7 +266,7 @@ function Lab() {
             const id = previewing ? sectionElement(state, next) : null;
             if (id) handle.current?.revealElement(id, { behavior: 'instant' });
           }}
-          showsScopePicker={!hidesScopePicker}
+          showScopePicker={!hidesScopePicker}
           idError={idError}
           idInputRef={idInput}
           codeFonts={CODE_FONTS}
@@ -299,7 +299,7 @@ function Lab() {
         zoom={zoom}
         onZoomChange={setZoom}
         toolbar
-        scrollable
+        isScrollable
         statusBar
         className="lab-document-editor"
         aria-label="Sample document"

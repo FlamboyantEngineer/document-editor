@@ -28,12 +28,12 @@ export interface TemplateCatalog {
 }
 
 interface OpenDialogProps {
-  readonly templates: readonly TemplateSummary[];
-  readonly catalog: TemplateCatalog;
+  templates: readonly TemplateSummary[];
+  catalog: TemplateCatalog;
   /** Opens the template of this id. */
-  readonly onOpen: (templateId: string) => void;
-  readonly labels: TemplateWorkspaceLabels;
-  readonly isDisabled: boolean;
+  onOpen: (templateId: string) => void;
+  labels: TemplateWorkspaceLabels;
+  isDisabled: boolean;
 }
 
 /** The Open button and the dialog it opens. */

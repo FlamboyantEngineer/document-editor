@@ -18,11 +18,11 @@ import {
 
 /** What the plumbing reads of the editor's props. */
 interface EnginePlumbingProps {
-  readonly onStateChange: (update: (state: EditorState) => EditorState) => void;
-  readonly events?: Omit<RichTextEngineEvents, 'props'> | undefined;
-  readonly onContentChange?: DocumentEditorNotifications['onContentChange'];
-  readonly onReviewChange?: ((change: ReviewChange, tr: Transaction) => void) | undefined;
-  readonly capabilities?: EditorCapabilities | undefined;
+  onStateChange: (update: (state: EditorState) => EditorState) => void;
+  events?: Omit<RichTextEngineEvents, 'props'> | undefined;
+  onContentChange?: DocumentEditorNotifications['onContentChange'];
+  onReviewChange?: ((change: ReviewChange, tr: Transaction) => void) | undefined;
+  capabilities?: EditorCapabilities | undefined;
 }
 
 type DispatchBody = NonNullable<RichTextEngineEvents['dispatchTransaction']>;

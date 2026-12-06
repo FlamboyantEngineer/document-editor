@@ -5,10 +5,10 @@ type ChoiceSelectProps<Choice extends string> = Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
   'value' | 'onChange' | 'children'
 > & {
-  readonly value: Choice;
+  value: Choice;
   /** Each choice with its label, in the order the select lists them. */
-  readonly choices: readonly (readonly [Choice, string])[];
-  readonly onChange: (choice: Choice) => void;
+  choices: readonly (readonly [Choice, string])[];
+  onChange: (choice: Choice) => void;
 };
 
 /** A select of fixed choices; a pick calls `onChange` with the choice. */

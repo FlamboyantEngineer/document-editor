@@ -25,24 +25,24 @@ import {
 
 /** What a row shows and changes. */
 export interface SettingRowProps {
-  readonly setting: TemplateSetting;
+  setting: TemplateSetting;
   /** The setting's path in the scope shown, by which the field shows a rule it breaks. */
-  readonly path?: readonly string[] | undefined;
+  path?: readonly string[] | undefined;
   /** The template's own value, or undefined while it inherits one. */
-  readonly value: JsonValue | undefined;
+  value: JsonValue | undefined;
   /** The value the template inherits, shown while it has none of its own. */
-  readonly inherited: JsonValue | undefined;
+  inherited: JsonValue | undefined;
   /** Sets the template's own value; null inherits again, and an empty string is its own empty value. */
-  readonly onChange: (value: JsonValue) => void;
+  onChange: (value: JsonValue) => void;
   /** Names the inherited value, such as `Inherited: 12pt`, and where it comes from. */
-  readonly inheritedLabel: (value: string, source?: string) => string;
+  inheritedLabel: (value: string, source?: string) => string;
   /** Where the inherited value comes from, such as the parent template's name. */
-  readonly inheritedFrom?: string | undefined;
+  inheritedFrom?: string | undefined;
   /** The fonts a font field offers. */
-  readonly fonts?: readonly string[] | undefined;
+  fonts?: readonly string[] | undefined;
   /** The fields' own text: the names of on and off, and why a typed length is not valid. */
-  readonly fieldLabels?: TemplateSettingsLabels | undefined;
-  readonly isDisabled?: boolean | undefined;
+  fieldLabels?: TemplateSettingsLabels | undefined;
+  isDisabled?: boolean | undefined;
 }
 
 // Points in each unit a size may be written in.
@@ -74,8 +74,8 @@ const shown = <V,>(value: V) =>
 
 /** What a field draws with. */
 export interface ControlProps extends SettingRowProps {
-  readonly fieldLabels: TemplateSettingsLabels;
-  readonly common: {
+  fieldLabels: TemplateSettingsLabels;
+  common: {
     readonly label: string;
     readonly labelLayout: 'control-only';
     readonly tracksChanges: false;
@@ -91,7 +91,7 @@ export interface ControlProps extends SettingRowProps {
     readonly menu: readonly FieldMenuEntry[];
     readonly onMenuAction: (key: Key) => void;
   };
-  readonly placeholder: string | undefined;
+  placeholder: string | undefined;
 }
 
 const optionsOf = (setting: TemplateSetting) =>

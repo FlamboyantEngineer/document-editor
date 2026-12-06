@@ -114,7 +114,7 @@ const contextAt = (text: string) => {
     null,
     state.apply(state.tr.setSelection(TextSelection.create(state.doc, at))),
     {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     },
   );

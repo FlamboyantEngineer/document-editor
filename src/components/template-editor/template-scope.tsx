@@ -113,14 +113,14 @@ const DOCUMENT_KEY = '#document';
 
 /** What the scope picker and a section's rows change. */
 interface ScopeProps {
-  readonly template: TemplateFile;
-  readonly scope: TemplateScope;
-  readonly onScopeChange: (scope: TemplateScope) => void;
-  readonly onChange: (template: TemplateFile) => void;
+  template: TemplateFile;
+  scope: TemplateScope;
+  onScopeChange: (scope: TemplateScope) => void;
+  onChange: (template: TemplateFile) => void;
   /** Receives a section's old and new name once a rename is committed. */
-  readonly onSectionRename?: ((from: string, to: string) => void) | undefined;
-  readonly labels: TemplateScopeLabels & TemplateSettingsLabels;
-  readonly isDisabled?: boolean | undefined;
+  onSectionRename?: ((from: string, to: string) => void) | undefined;
+  labels: TemplateScopeLabels & TemplateSettingsLabels;
+  isDisabled?: boolean | undefined;
 }
 
 const labelOf = (section: TemplateSection) => section.label || section.name;

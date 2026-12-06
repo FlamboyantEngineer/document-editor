@@ -74,7 +74,7 @@ interface PanelOptions {
 /** What the comments panel lists and how, with the host's adapters (DOCE-HOST-1.31). */
 export interface DocumentCommentsPanelProps
   extends Omit<DocumentCommentsOptions, 'filter'>, PanelOptions {
-  readonly host: CommentsHost;
+  host: CommentsHost;
 }
 
 // The panel's props with the host's adapters its parts read.
@@ -183,15 +183,15 @@ function usePanelCommands(view: EditorView | null) {
 // `decide` allows, and a writer may withdraw their own suggestion, while suggesting too. A new one
 // only when what it says or the threads change, so the suggestions' cards are drawn again only then.
 // Whether the editor is editable and suggesting, read as a part of it.
-const modeOf = ({ editable, suggesting }: EditorContext) => ({ editable, suggesting });
+const modeOf = ({ isEditable, isSuggesting }: EditorContext) => ({ isEditable, isSuggesting });
 const isSameMode = (a: ReturnType<typeof modeOf>, b: ReturnType<typeof modeOf>) =>
-  a.editable === b.editable && a.suggesting === b.suggesting;
+  a.isEditable === b.isEditable && a.isSuggesting === b.isSuggesting;
 
 function usePanelPolicy(props: PanelProps, { threads }: CommentThreads): SuggestionPolicy {
   const me = props.identity.currentPerson().id;
   const mode = useEditorPart(modeOf, isSameMode);
-  const editable = mode?.editable ?? false;
-  const canDecide = props.canDecide ?? (editable && !(mode?.suggesting ?? false));
+  const editable = mode?.isEditable ?? false;
+  const canDecide = props.canDecide ?? (editable && !(mode?.isSuggesting ?? false));
   const { decide } = props;
   return useMemo(
     () => ({

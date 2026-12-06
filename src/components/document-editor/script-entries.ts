@@ -25,7 +25,7 @@ interface ScriptEntriesOptions {
   /** Runs the scripts; without it there are no entries. */
   readonly scriptRunner?: ScriptRunnerAdapter | null | undefined;
   /** Whether the writer's changes are recorded as suggestions. Defaults to false. */
-  readonly suggesting?: boolean | undefined;
+  readonly isSuggesting?: boolean | undefined;
 }
 
 // A runner that hands each script the document with the template it pins: the engine writes the
@@ -113,7 +113,7 @@ export function scriptEntries(view: EditorView, options: ScriptEntriesOptions): 
   if (!found || !runner) return [];
   const stored: unknown = found.node.attrs['dataId'];
   const id = isString(stored) ? stored : undefined;
-  const editing = disabled(options.suggesting ? labels.reasonSuggesting : null);
+  const editing = disabled(options.isSuggesting ? labels.reasonSuggesting : null);
   const waiting = disabled(scriptsWaitReason(view, options));
   return [
     ...(openDialog

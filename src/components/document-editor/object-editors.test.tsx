@@ -47,8 +47,8 @@ const initial = () =>
   });
 
 interface HarnessProps {
-  readonly handleRef: Ref<DocumentEditorHandle>;
-  readonly notify?: (message: { readonly text: string }) => void;
+  handleRef: Ref<DocumentEditorHandle>;
+  notify?: (message: { readonly text: string }) => void;
 }
 
 function Harness({ handleRef, notify }: HarnessProps) {

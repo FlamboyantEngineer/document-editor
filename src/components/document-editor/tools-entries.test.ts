@@ -52,7 +52,7 @@ function updateEntry(glossary: GlossaryAdapter) {
   });
   view = shown;
   const context = createEditorContext(shown, shown.state, {
-    editable: true,
+    isEditable: true,
     labels: DEFAULT_EDITOR_LABELS,
   });
   const entry = toolsEntries(context, { view: shown, glossary }).find(
@@ -124,7 +124,7 @@ describe('Tools entries', () => {
     });
     view = shown;
     const context = createEditorContext(shown, shown.state, {
-      editable: true,
+      isEditable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
     const variables = { value: (key: string) => (key === 'document.name' ? 'New name' : null) };

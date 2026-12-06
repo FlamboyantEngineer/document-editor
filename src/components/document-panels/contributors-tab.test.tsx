@@ -62,7 +62,7 @@ function Host() {
       template={TEMPLATE}
       layout="web"
       aria-label="Report"
-      authorship={pane === 'contributors' && expanded}
+      showAuthorship={pane === 'contributors' && expanded}
       host={memory}
       comments={{ documentId: 'doc' }}
       panels={{

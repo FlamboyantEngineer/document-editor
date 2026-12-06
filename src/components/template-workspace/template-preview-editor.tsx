@@ -63,15 +63,15 @@ export const TEMPLATE_PREVIEW_ZOOM_LEVELS: readonly number[] = [50, 75, 100, 125
 
 /** What the workspace's own preview draws with, besides the preview the workspace hands it. */
 export interface TemplatePreviewEditorProps {
-  readonly preview: TemplatePreview;
+  preview: TemplatePreview;
   /**
    * The host's adapters (DOCE-HOST-1.31): the images the toolbar's image button places
    * (`assets`), the fonts the pages are laid out with (`fonts`, DOCE-HOST-1.14.1), the variables
    * the variable menu lists after the editor's own (`variables`) and the runner that previews
    * each template script beside it (`scripts`).
    */
-  readonly host?: Partial<EditorHost> | undefined;
-  readonly 'aria-label'?: string | undefined;
+  host?: Partial<EditorHost> | undefined;
+  'aria-label'?: string | undefined;
 }
 
 // The preview document of a tab, with the editing that its lock allows, the lock following the
@@ -140,13 +140,13 @@ export function TemplatePreviewEditor({ preview, host, ...rest }: TemplatePrevie
       onZoomChange={setZoom}
       zoomLevels={TEMPLATE_PREVIEW_ZOOM_LEVELS}
       compare={compare}
-      editable={editable}
+      isEditable={editable}
       onRegionChange={preview.onRegionChange}
       onTemplatePartChange={preview.onTemplatePartChange}
       host={host}
       toolbar={editable ? TEMPLATE_PREVIEW_TOOLBAR : false}
       statusBar={TEMPLATE_PREVIEW_STATUS_BAR}
-      scrollable
+      isScrollable
       aria-label={rest['aria-label']}
     />
   );

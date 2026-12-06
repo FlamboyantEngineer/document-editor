@@ -331,7 +331,7 @@ function WriterPane({ person }: { person: Writer }) {
               zoom={zoom}
               onZoomChange={setZoom}
               layout={web ? 'web' : 'page'}
-              suggesting={suggesting}
+              isSuggesting={suggesting}
               handleRef={handle}
               host={{ fonts: FONTS }}
             />

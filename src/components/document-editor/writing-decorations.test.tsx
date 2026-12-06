@@ -82,7 +82,7 @@ describe('the writing helpers in the editor', () => {
   });
 
   it('DOCE-EDITOR-4.25 shows formatting marks on the root and the spaces', async () => {
-    const { textbox } = await setup([paragraph('Two words here')], { formattingMarks: true });
+    const { textbox } = await setup([paragraph('Two words here')], { showFormattingMarks: true });
     const root = textbox.closest('.de-document-editor');
     expect(root).toHaveAttribute('data-formatting-marks', 'true');
     await waitFor(() => expect(textbox.querySelectorAll('.de-formatting-space')).toHaveLength(1));
@@ -91,7 +91,7 @@ describe('the writing helpers in the editor', () => {
 
   it('DOCE-EDITOR-4.26 marks the text block holding the caret', async () => {
     const { view, textbox } = await setup([paragraph('One'), paragraph('Two')], {
-      caretBlock: true,
+      showCaretBlock: true,
     });
     act(() => {
       view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
@@ -130,7 +130,7 @@ describe('the writing helpers in the editor', () => {
       ...TEMPLATE,
       sections: [{ name: 'appendix', insertable: true }],
     };
-    await setup([paragraph('Body')], { template, suggesting: true });
+    await setup([paragraph('Body')], { template, isSuggesting: true });
     expect(screen.queryByRole('button', { name: 'Add appendix' })).not.toBeInTheDocument();
   });
 

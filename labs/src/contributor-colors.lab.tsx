@@ -124,7 +124,7 @@ function Lab() {
         onStateChange={setState}
         template={BASE_TEMPLATE}
         colorSlots={slots}
-        authorship
+        showAuthorship
         aria-label="Sample document"
         host={{ fonts: LAB_FONTS }}
       >

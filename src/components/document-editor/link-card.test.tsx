@@ -158,7 +158,7 @@ describe('the link card', () => {
   });
 
   it('DOCE-EDITOR-4.33 shows no card in a read document or when turned off', async () => {
-    for (const props of [{ editable: false }, { linkCard: false }]) {
+    for (const props of [{ isEditable: false }, { showLinkCard: false }]) {
       const { select } = await setup(props);
       select(IN_LINK);
       // Give the chrome a render to follow the state.

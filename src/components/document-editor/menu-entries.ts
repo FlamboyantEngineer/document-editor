@@ -36,7 +36,7 @@ export function unavailable(context: EditorContext, disabled: boolean): EntryAva
  */
 export function markEntries(context: EditorContext): MenuEntry[] {
   const { labels } = context;
-  const editable = context.editable && !context.locked;
+  const editable = context.isEditable && !context.locked;
   const shortcuts = getShortcuts(context.state);
   const type = context.state.schema.marks.code;
   const code: MenuEntry[] = type

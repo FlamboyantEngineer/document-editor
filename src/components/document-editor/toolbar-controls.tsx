@@ -44,7 +44,7 @@ function styleShown(context: EditorContext): StyleShown {
   return {
     value: custom ? `custom:${custom}` : blockStyle(context.state),
     isCustom: Boolean(custom),
-    isDisabled: !context.editable || context.locked,
+    isDisabled: !context.isEditable || context.locked,
   };
 }
 

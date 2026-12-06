@@ -105,9 +105,9 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
           aria-label="Report"
           toolbar
           menubar={editShown ? true : withoutEdit}
-          find
+          find="bar"
           selectionToolbar
-          editable={editable}
+          isEditable={editable}
           {...props}
         />
       </>
@@ -189,7 +189,7 @@ describe('the toolbar, menubar, find bar and selection toolbar', () => {
         {
           menu: 'review',
           label: 'Review',
-          entries: (context) => (context.editable ? [{ id: 'approve', label: 'Approve' }] : []),
+          entries: (context) => (context.isEditable ? [{ id: 'approve', label: 'Approve' }] : []),
         },
       ],
     };

@@ -56,6 +56,13 @@ function replaceability(state: EditorContext['state']) {
 }
 
 /**
+ * Where the editor finds text (DOCE-SEARCH-2.1): `bar` opens its find bar above the document with
+ * Mod-F, `pane` sends the find and replace keys to the side panel's search pane, and `none` leaves
+ * them to the browser.
+ */
+export type DocumentFindMode = 'bar' | 'pane' | 'none';
+
+/**
  * The find bar's requests: `open` shows it at a box, seeding its search with the selected text,
  * null while the editor has no find bar; `close` hides it. Mod-F and Mod-H anywhere in the
  * editor's root open it (`useFindShortcuts`).
@@ -63,20 +70,20 @@ function replaceability(state: EditorContext['state']) {
 export function useFindBar(
   rootRef: RefObject<HTMLElement | null>,
   view: EditorView | null,
-  { find, panes }: { find: boolean | 'pane' | undefined; panes: EditorPanes },
+  { find = 'none', panes }: { find: DocumentFindMode | undefined; panes: EditorPanes },
 ) {
   const [request, setRequest] = useState<FindRequest | null>(null);
   const opened = useRef(false);
-  if (find !== true && request) setRequest(null);
+  if (find !== 'bar' && request) setRequest(null);
   useEffect(() => {
-    if (find === true || !opened.current) return;
+    if (find === 'bar' || !opened.current) return;
     opened.current = false;
     if (view && !view.isDestroyed && searchState(view.state)?.query) {
       setSearch('')(view.state, view.dispatch, view);
     }
   }, [find, view]);
   const open = useMemo(() => {
-    if (!find) return null;
+    if (find === 'none') return null;
     const scope = find === 'pane' ? 'pane' : 'find';
     return (mode: FindBarMode = 'find') => {
       // With `find: 'pane'` a side panel takes the request when it can show the search pane.
@@ -195,7 +202,7 @@ interface FindShown {
 
 function findShown(context: EditorContext): FindShown {
   const { query, selected, current, matchCount } = searchControlState(context.state, 'find');
-  const canReplace = context.editable && !context.locked;
+  const canReplace = context.isEditable && !context.locked;
   const replaceable = canReplace ? replaceability(context.state) : { current: false, any: false };
   return {
     view: context.view,

@@ -11,7 +11,7 @@ import { markupEntries, modeEntries, shellItems } from './mode-controls.js';
 
 const contextOf = (options: Partial<EditorContextOptions> = {}) =>
   createEditorContext(null, EditorState.create({ schema: documentSchema }), {
-    editable: true,
+    isEditable: true,
     labels: DEFAULT_EDITOR_LABELS,
     ...options,
   });
@@ -34,7 +34,7 @@ const byId = (entries: readonly Entry[], id: string) => {
 
 describe('the editor context', () => {
   it('DOCE-EDITOR-4.4 carries the mode, suggesting, markup, layout and zoom', () => {
-    const context = contextOf({ suggesting: true, markup: 'simple', layout: 'web', zoom: 125 });
+    const context = contextOf({ isSuggesting: true, markup: 'simple', layout: 'web', zoom: 125 });
     expect(context).toMatchObject({
       mode: 'suggest',
       suggesting: true,
@@ -43,10 +43,10 @@ describe('the editor context', () => {
       zoom: 125,
     });
     expect(contextOf()).toMatchObject({ mode: 'edit', markup: 'all', layout: 'page', zoom: 100 });
-    expect(editingModeOf({ editable: false, commenting: true })).toBe('comment');
-    expect(editingModeOf({ editable: false })).toBe('read');
+    expect(editingModeOf({ isEditable: false, isCommenting: true })).toBe('comment');
+    expect(editingModeOf({ isEditable: false })).toBe('read');
     // A read document suggests nothing, whatever the host asked.
-    expect(contextOf({ editable: false, suggesting: true }).suggesting).toBe(false);
+    expect(contextOf({ isEditable: false, isSuggesting: true }).isSuggesting).toBe(false);
   });
 });
 
@@ -56,7 +56,7 @@ describe('the mode and markup controls', () => {
     expect(entries.map((entry) => entry.label)).toEqual(['Editing', 'Suggesting', 'Reading']);
     expect(entries.every((entry) => entry.icon)).toBe(true);
     // The current mode is listed though the host lists it not.
-    const commenting = contextOf({ editable: false, commenting: true });
+    const commenting = contextOf({ isEditable: false, isCommenting: true });
     expect((modeEntries(commenting, {}) as Entry[]).map((entry) => entry.label)).toContain(
       'Commenting',
     );
@@ -64,7 +64,7 @@ describe('the mode and markup controls', () => {
 
   it('DOCE-EDITOR-4.12 offers the modes listed, the current one selected, the unavailable ones with why', () => {
     const onModeChange = vi.fn();
-    const entries = modeEntries(contextOf({ suggesting: true }), {
+    const entries = modeEntries(contextOf({ isSuggesting: true }), {
       onModeChange,
       modeReasons: { edit: 'Only suggestions here', suggest: 'Ignored for the current mode' },
       modes: ['edit', 'suggest', 'comment', 'read'],
@@ -110,7 +110,7 @@ describe('the mode and markup controls', () => {
   });
 
   it('DOCE-EDITOR-4.12 names each trigger by what it controls, then the value it shows', () => {
-    const context = contextOf({ suggesting: true, markup: 'simple' });
+    const context = contextOf({ isSuggesting: true, markup: 'simple' });
     const items = shellItems({ onModeChange: vi.fn(), onMarkupChange: vi.fn() });
     render(
       <EditorStoreScope context={context}>
@@ -151,7 +151,7 @@ describe('the mode and markup controls', () => {
     // A new state in the same mode and markup, as a letter typed gives.
     const typed = { ...first, state: first.state.apply(first.state.tr.insertText('a', 1)) };
     expect(await menusDrawnBy(typed)).toEqual({});
-    expect(await menusDrawnBy(contextOf({ suggesting: true, markup: 'simple' }))).toEqual({
+    expect(await menusDrawnBy(contextOf({ isSuggesting: true, markup: 'simple' }))).toEqual({
       ModeMenu: 1,
     });
     expect(screen.getByRole('button', { name: 'Editing mode Suggesting' })).toBeInTheDocument();

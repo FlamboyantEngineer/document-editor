@@ -171,7 +171,7 @@ interface GroupsBasics extends ToolbarBasics {
 
 const groupsBasics = (context: EditorContext): GroupsBasics => ({
   ...toolbarBasics(context),
-  editable: context.editable,
+  editable: context.isEditable,
 });
 
 const sameGroupsBasics = (a: GroupsBasics, b: GroupsBasics) =>

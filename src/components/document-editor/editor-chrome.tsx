@@ -224,14 +224,14 @@ export function EditorContextMenu({
   startCommentRef,
   openDialog,
 }: BottomChromeProps) {
-  const { editable = true } = props;
+  const { isEditable = true } = props;
   if (props.contextMenu === false) return null;
   return (
     <DocumentContextMenu
       view={view}
       session={props.session}
       labels={labels}
-      editable={editable}
+      isEditable={isEditable}
       suggestionPolicy={editorSuggestionPolicy(props)}
       startCommentRef={startCommentRef}
       copyLink={props.onCopyLink}
@@ -241,7 +241,7 @@ export function EditorContextMenu({
       referenceKinds={props.referenceKinds}
       codeLanguages={props.codeLanguages}
       scriptRunner={props.host?.scripts}
-      suggesting={editable && (props.suggesting ?? false)}
+      isSuggesting={isEditable && (props.isSuggesting ?? false)}
       images={figurePasteOptions(props.host ?? {}, labels)}
       options={
         props.contextMenu && props.contextMenu !== true ? props.contextMenu : NO_MENU_OPTIONS

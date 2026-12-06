@@ -216,7 +216,7 @@ describe('DocumentContextMenu', () => {
     const seen = vi.fn<(context: EditorContext) => void>();
     render(
       <Harness
-        suggesting
+        isSuggesting
         markup="simple"
         zoom={150}
         contextMenu={{ providers: [detailsProvider(seen)] }}
@@ -257,7 +257,7 @@ describe('DocumentContextMenu', () => {
   it('DOCE-EDITOR-4.8 offers no run of a script block while the writer suggests', async () => {
     const user = userEvent.setup();
     const handleRef = createRef<DocumentEditorHandle>();
-    render(<Harness suggesting handleRef={handleRef} host={{ scripts: { run: vi.fn() } }} />);
+    render(<Harness isSuggesting handleRef={handleRef} host={{ scripts: { run: vi.fn() } }} />);
     await user.click(screen.getByRole('textbox', { name: 'Report' }));
     act(() => {
       handleRef.current?.run((state, dispatch) => {
@@ -333,7 +333,7 @@ function linkedState() {
 
 describe('the menu of a read document', () => {
   it('DOCE-EDITOR-3.1 leaves the browser its own menu where a reader can run nothing', async () => {
-    render(<Harness initial={linkedState()} editable={false} />);
+    render(<Harness initial={linkedState()} isEditable={false} />);
     const target = screen.getByText('Linked');
     const event = createEvent.contextMenu(target, { button: 2, buttons: 0 });
     fireEvent(target, event);
@@ -346,7 +346,7 @@ describe('the menu of a read document', () => {
 
   it('DOCE-EDITOR-3.1 offers a reader only the entries that run', async () => {
     const user = userEvent.setup();
-    render(<Harness initial={linkedState()} editable={false} onCopyLink={vi.fn()} />);
+    render(<Harness initial={linkedState()} isEditable={false} onCopyLink={vi.fn()} />);
     await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Linked') });
     const menu = await screen.findByRole('menu');
     const items = within(menu).getAllByRole('menuitem');
@@ -360,7 +360,7 @@ describe('copying a link to the content', () => {
   it('DOCE-EDITOR-3.9 offers Copy link with its key in the menu of a read document', async () => {
     const user = userEvent.setup();
     const onCopyLink = vi.fn<(address: EditAddress) => void>();
-    render(<Harness initial={linkedState()} editable={false} onCopyLink={onCopyLink} />);
+    render(<Harness initial={linkedState()} isEditable={false} onCopyLink={onCopyLink} />);
     await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Linked') });
     const menu = await screen.findByRole('menu');
     const copy = within(menu).getByRole('menuitem', { name: /Copy link/ });

@@ -453,8 +453,8 @@ function Lab() {
         menubar
         statusBar
         contextMenu={EMBED_MENU}
-        find
-        active={active}
+        find="bar"
+        isActive={active}
         zoom={zoom}
         onZoomChange={setZoom}
         zoomLevels={ZOOM_LEVELS}

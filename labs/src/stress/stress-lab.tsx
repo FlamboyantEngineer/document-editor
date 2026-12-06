@@ -189,7 +189,7 @@ function useLayoutTimes(handle: RefObject<DocumentEditorHandle | null>) {
 // The pages drawn taller than they are are counted, for the checks that read the stats.
 const DEBUG = { overflow: true } as const;
 
-const HOST_PROPS = HOST_CHROME ? { menubar: true, find: true, panels: HOST_PANELS } : {};
+const HOST_PROPS = HOST_CHROME ? { menubar: true, find: 'bar' as const, panels: HOST_PANELS } : {};
 
 const milliseconds = (value: number | null) =>
   value === null ? '…' : `${String(Math.round(value))} ms`;
@@ -293,14 +293,14 @@ function StressLab({
         layout={layout}
         rendering={RENDERING}
         toolbar={completion ? TOOLBAR : undefined}
-        scrollable
+        isScrollable
         statusBar
         {...HOST_PROPS}
         className="lab-document-editor"
         aria-label="Stress document"
         debug={DEBUG}
         {...editor}
-        {...(SUGGEST ? { suggesting: true } : {})}
+        {...(SUGGEST ? { isSuggesting: true } : {})}
         handleRef={handle}
         events={events}
         compare={COMPARE}

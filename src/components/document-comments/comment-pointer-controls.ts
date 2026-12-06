@@ -17,7 +17,7 @@ import {
 
 /** What the comments hear of the pointer through. */
 interface PointerProps {
-  readonly pointerRef?: RefObject<CommentPointer | null> | undefined;
+  pointerRef?: RefObject<CommentPointer | null> | undefined;
 }
 
 /** Fills the pointer ref with what the comments do with presses and clicks in the document. */

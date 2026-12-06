@@ -30,25 +30,31 @@ const CLOSED = null;
 // The editor's mode facts, which decide again which menus have entries to show: a menu empty while
 // the document is read, or in another mode or layout, is left out (DOCE-EDITOR-4.10).
 interface ModeFacts {
-  readonly editable: boolean;
+  readonly isEditable: boolean;
   readonly mode: EditorContext['mode'];
-  readonly suggesting: boolean;
+  readonly isSuggesting: boolean;
   readonly markup: EditorContext['markup'];
   readonly layout: EditorContext['layout'];
 }
 
-const modeFacts = ({ editable, mode, suggesting, markup, layout }: EditorContext): ModeFacts => ({
-  editable,
+const modeFacts = ({
+  isEditable,
   mode,
-  suggesting,
+  isSuggesting,
+  markup,
+  layout,
+}: EditorContext): ModeFacts => ({
+  isEditable,
+  mode,
+  isSuggesting,
   markup,
   layout,
 });
 
 const sameFacts = (a: ModeFacts, b: ModeFacts) =>
-  a.editable === b.editable &&
+  a.isEditable === b.isEditable &&
   a.mode === b.mode &&
-  a.suggesting === b.suggesting &&
+  a.isSuggesting === b.isSuggesting &&
   a.markup === b.markup &&
   a.layout === b.layout;
 

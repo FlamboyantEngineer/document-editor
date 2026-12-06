@@ -9,6 +9,7 @@ import { createDocumentEditing, setSearch } from '../../engine/index.js';
 import { searchState } from '../../engine/search.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from './document-editor.js';
+import type { DocumentFindMode } from './document-find-bar.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
@@ -32,10 +33,10 @@ const initial = () =>
 
 function Harness({
   handleRef,
-  find = true,
+  find = 'bar',
 }: {
   handleRef?: React.Ref<DocumentEditorHandle>;
-  find?: boolean | 'pane';
+  find?: DocumentFindMode;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -130,7 +131,7 @@ function selectWord(handle: DocumentEditorHandle | null, word: string) {
 }
 
 describe('DocumentFindBar shortcuts', () => {
-  it.each([false, 'pane'] as const)(
+  it.each(['none', 'pane'] as const)(
     'DOCE-SEARCH-2.2 closes the inline search when the host changes find to %s',
     async (mode) => {
       const user = userEvent.setup();
@@ -185,7 +186,7 @@ describe('DocumentFindBar shortcuts', () => {
     expect(await screen.findByRole('searchbox')).toBeInTheDocument();
     unmount();
     const withoutFind = createRef<DocumentEditorHandle>();
-    render(<Harness handleRef={withoutFind} find={false} />);
+    render(<Harness handleRef={withoutFind} find="none" />);
     expect(withoutFind.current?.openFind()).toBe(false);
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });

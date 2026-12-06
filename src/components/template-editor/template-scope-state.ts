@@ -11,11 +11,11 @@ export type TemplateScope = string | null;
 /** The scope as the template editor's props give it. */
 export interface TemplateScopeProps {
   /** The scope the host holds; with it, the editor shows that scope and asks to change it. */
-  readonly scope?: TemplateScope | undefined;
+  scope?: TemplateScope | undefined;
   /** The scope the editor starts with while the host holds none. */
-  readonly defaultScope?: TemplateScope | undefined;
+  defaultScope?: TemplateScope | undefined;
   /** Receives each scope the editor moves to: picked, added, renamed or deleted. */
-  readonly onScopeChange?: ((scope: TemplateScope) => void) | undefined;
+  onScopeChange?: ((scope: TemplateScope) => void) | undefined;
 }
 
 /** The scope a name gives among sections: the section's, or the document's when none has it. */

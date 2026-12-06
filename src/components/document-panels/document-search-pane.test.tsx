@@ -48,7 +48,7 @@ function Harness({ handleRef }: { handleRef: React.Ref<DocumentEditorHandle> }) 
       onStateChange={setState}
       template={TEMPLATE}
       layout="web"
-      find
+      find="bar"
       handleRef={handleRef}
       panels={{ end: <DocumentSearchPane template={TEMPLATE} /> }}
       aria-label="Report"
@@ -65,7 +65,7 @@ const paneView = () =>
 // The context of a view as it is now; `early` as a pane has it before it has the editor's view.
 const paneContext = (view: EditorView, { early = false } = {}) =>
   createEditorContext(early ? null : view, view.state, {
-    editable: true,
+    isEditable: true,
     labels: DEFAULT_EDITOR_LABELS,
   });
 

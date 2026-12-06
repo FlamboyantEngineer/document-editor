@@ -90,7 +90,7 @@ describe('DocumentStatusBar', () => {
 
   it('DOCE-EDITOR-5.5 shows the status parts a host places inside the editor', () => {
     render(
-      <Harness editable={false}>
+      <Harness isEditable={false}>
         <div role="note" aria-label="Host status">
           <DocumentWordStatus />
           <DocumentModeStatus />
@@ -204,7 +204,7 @@ describe('DocumentStatusBar', () => {
     const user = userEvent.setup();
     const onModeChange = vi.fn();
     const { container, rerender } = render(
-      <Harness statusBar editable={false} onModeChange={onModeChange} />,
+      <Harness statusBar isEditable={false} onModeChange={onModeChange} />,
     );
     const item = () => container.querySelector('[data-status="mode"]');
     await user.click(await screen.findByRole('button', { name: /Reading/ }));
@@ -213,7 +213,7 @@ describe('DocumentStatusBar', () => {
     rerender(<Harness statusBar onModeChange={onModeChange} />);
     expect(item()).toHaveTextContent('Editing');
     expect(item()?.querySelector('button')).toBeNull();
-    rerender(<Harness statusBar editable={false} />);
+    rerender(<Harness statusBar isEditable={false} />);
     expect(item()).toHaveTextContent('Reading');
     expect(item()?.querySelector('button')).toBeNull();
   });

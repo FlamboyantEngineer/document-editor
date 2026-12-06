@@ -35,7 +35,7 @@ export function isSameCardShown(previous: ShownCard, next: ShownCard): boolean {
 
 interface MarginCardProps extends ShownCard {
   /** How far the card moves across to sit beside its anchor's page. */
-  readonly offset?: number | undefined;
+  offset?: number | undefined;
 }
 
 const isSameCard = (previous: MarginCardProps, next: MarginCardProps) =>

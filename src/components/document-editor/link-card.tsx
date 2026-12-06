@@ -30,9 +30,9 @@ const HIDE_DELAY = 300;
 
 /** What the link card reads. */
 interface DocumentLinkCardProps {
-  readonly view: EditorView | null;
+  view: EditorView | null;
   /** The host's links adapter, which Open hands the address to. */
-  readonly links?: LinkAdapter | undefined;
+  links?: LinkAdapter | undefined;
 }
 
 // The link at the caret, while the selection is a caret.

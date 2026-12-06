@@ -562,8 +562,8 @@ function Lab() {
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
-        editable={mode === 'edit' || mode === 'suggest'}
-        suggesting={mode === 'suggest'}
+        isEditable={mode === 'edit' || mode === 'suggest'}
+        isSuggesting={mode === 'suggest'}
         onModeChange={setMode}
         modeReasons={restricted ? RESTRICTED : undefined}
         author="ada"
@@ -578,10 +578,10 @@ function Lab() {
         referenceKinds={REFERENCE_KINDS}
         menubar={menubar}
         contextMenu={CONTEXT_MENU}
-        scrollable
+        isScrollable
         statusBar
-        authorship={authorship}
-        find
+        showAuthorship={authorship}
+        find="bar"
         zoom={zoom}
         onZoomChange={setZoom}
         zoomFit={zoomFit}

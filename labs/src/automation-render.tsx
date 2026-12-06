@@ -25,11 +25,11 @@ import { ChoiceSelect } from './choice-select.js';
 
 /** What the render and the helpers work on and how they report. */
 export interface RenderToolsProps {
-  readonly stored: StoredDocument | null;
-  readonly schema: Schema;
-  readonly template: TemplateFile;
+  stored: StoredDocument | null;
+  schema: Schema;
+  template: TemplateFile;
   /** The address a print server reaches for each image the document shows, or null to keep it. */
-  readonly printImage: (src: string) => string | null;
+  printImage: (src: string) => string | null;
   /** Shows what a tool read. */
   show: <V>(output: V) => void;
 }
