@@ -20,7 +20,7 @@ export type {
   LoadProgressSnapshot,
   LoadWeights,
 } from './load-progress.js';
-export { createLoadProgress, DEFAULT_LOAD_WEIGHTS, LOAD_PHASES } from './load-progress.js';
+export { createLoadProgress, DEFAULT_LOAD_WEIGHTS } from './load-progress.js';
 export type { MergeChoice } from './merge-conflicts.js';
 export { canKeepBoth, resolveMergeConflict } from './merge-conflicts.js';
 export type {

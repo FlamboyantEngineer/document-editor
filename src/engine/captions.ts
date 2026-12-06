@@ -9,7 +9,7 @@ import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
 import { normalizeCaptionText } from '../model/schema/caption-text.js';
 
 /** The node types that carry a caption. */
-export const CAPTIONED_TYPES: readonly string[] = ['table', 'figure', 'code_block'];
+const CAPTIONED_TYPES: ReadonlySet<string> = new Set(['table', 'figure', 'code_block']);
 
 /** The captioned object at the selection: selected, or holding it. */
 export interface CaptionedObject {
@@ -24,7 +24,7 @@ function captionedObject(node: ProseMirrorNode, pos: number): CaptionedObject | 
     const first = node.firstChild;
     return object && first ? { node: object, pos: pos + 1 + first.nodeSize } : null;
   }
-  return CAPTIONED_TYPES.includes(node.type.name) ? { node, pos } : null;
+  return CAPTIONED_TYPES.has(node.type.name) ? { node, pos } : null;
 }
 
 /** The innermost captioned object selected or holding the selection, or null. */

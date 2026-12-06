@@ -13,7 +13,7 @@ import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
 import { withElementIds } from '../../src/document/index.js';
-import { createDocumentEditing, createElementId } from '../../src/engine/index.js';
+import { createDocumentEditing } from '../../src/engine/index.js';
 import type { CommentThread } from '../../src/host/index.js';
 import {
   composeDocumentFile,
@@ -28,6 +28,7 @@ import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
   createDocumentSchema,
+  createElementId,
   type DocumentFile,
   isDocumentFile,
   isStoredFile,

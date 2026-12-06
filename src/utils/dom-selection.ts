@@ -188,6 +188,7 @@ function readBeforeReleaseDraw(view: EditorView): void {
  */
 export function keepInputAfterFocus(handlers: DomHandlers | undefined): DomHandlers {
   return {
+    ...handlers,
     focus(view, event) {
       takeFocus(view);
       return handlers?.focus?.(view, event) === true;

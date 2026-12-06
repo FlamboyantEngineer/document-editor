@@ -94,7 +94,7 @@ const exceedsLimit = (after: number, limit: number | undefined) =>
   limit !== undefined && after > limit;
 
 /** The content limit a state's editing keeps, or null when it keeps none. */
-export const contentLimitKey = new PluginKey<ContentLimit>('content-limit');
+const contentLimitKey = new PluginKey<ContentLimit>('content-limit');
 
 /** The limit the state keeps, as a counter shows it. */
 export const contentLimitOf = (state: EditorState): ContentLimit | null =>

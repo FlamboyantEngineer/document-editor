@@ -81,7 +81,7 @@ interface Shown {
 }
 
 /** The version changes plugin's key; a transaction with it as meta reads the options again. */
-export const versionChangesKey = new PluginKey<VersionChangesState>('versionChanges');
+const versionChangesKey = new PluginKey<VersionChangesState>('versionChanges');
 
 /** Marks a transaction that reads the older version and the display again. */
 export function refreshVersionChanges(tr: Transaction): Transaction {

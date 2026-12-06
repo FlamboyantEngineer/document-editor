@@ -9,7 +9,6 @@ import { useMemo, useState } from 'react';
 import {
   insertReference,
   internalReferenceText,
-  internalTargetId,
   referenceAt,
   type ReferenceSource,
   referenceUpdateText,
@@ -17,6 +16,7 @@ import {
 } from '../../engine/index.js';
 import { referenceTargets } from '../../engine/reference-targets.js';
 import type { ReferenceSourceAdapter } from '../../host/index.js';
+import { internalTargetId } from '../../model/citation-identifiers.js';
 import type { TemplateFile } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';

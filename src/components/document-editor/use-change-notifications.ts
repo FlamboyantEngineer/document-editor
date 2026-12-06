@@ -5,12 +5,8 @@
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useRef } from 'react';
-import {
-  changeLinesOf,
-  setColorSlots,
-  showAuthorship,
-  versionChanges,
-} from '../../engine/index.js';
+import { changeLinesOf } from '../../engine/change-lines.js';
+import { setColorSlots, showAuthorship, versionChanges } from '../../engine/index.js';
 import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import type { TemplateFile } from '../../model/index.js';
 import { isElement } from '../../utils/is-element.js';

@@ -4,7 +4,8 @@
 // it never strips the formatting of a later paste.
 
 import type { EditorProps, EditorView } from 'prosemirror-view';
-import { matchesShortcut, pasteUnformattedText, shortcutsOf } from '../../engine/index.js';
+import { pasteUnformattedText } from '../../engine/clipboard-text.js';
+import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
 
 // How long an armed paste waits for the browser's paste event.
 const ARMED_FOR = 1000;

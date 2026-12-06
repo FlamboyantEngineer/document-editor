@@ -5,6 +5,12 @@ export interface PackageEntry {
   readonly source: string;
 }
 
+/** An exported name: whether it is only a type, and the types of its entry its declaration shows. */
+export interface ExportedName {
+  readonly type: boolean;
+  readonly shows: readonly string[];
+}
+
 export function packageEntries(root: string): PackageEntry[];
 
 export function readEntryNames(
@@ -12,6 +18,18 @@ export function readEntryNames(
   entries?: readonly PackageEntry[],
 ): Record<string, string[]>;
 
+export function readEntrySurface(
+  root: string,
+  entries?: readonly PackageEntry[],
+): Record<string, Record<string, ExportedName>>;
+
 export function namesWithTwoHomes(
   namesByEntry: Readonly<Record<string, readonly string[]>>,
 ): { name: string; entries: string[] }[];
+
+export function unnamedExports(
+  surface: Readonly<Record<string, ExportedName>>,
+  specWords: ReadonlySet<string>,
+): string[];
+
+export function readSpecWords(root: string): Set<string>;

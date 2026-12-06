@@ -11,12 +11,12 @@ import {
   type StoredNode,
   type TemplateFile,
 } from '../model/index.js';
+import { refreshedValues } from './document-values.js';
 import {
   createDocumentValues,
   documentValueKeys,
   insertVariable,
   refreshDocumentValues,
-  refreshedValues,
 } from './index.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });

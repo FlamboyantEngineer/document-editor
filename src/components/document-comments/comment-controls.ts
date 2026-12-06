@@ -8,12 +8,12 @@ import { type RefObject, useCallback, useContext, useEffect, useRef } from 'reac
 import {
   anchorThreads,
   canStartComment,
-  createElementId,
   startCommentDraft,
   suggestionDecisionOf,
   unplacedThreads,
 } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
+import { createElementId } from '../../model/element-id.js';
 import { useEditorReader, useEditorStore } from '../document-editor/document-editor.js';
 import { type OpenComment, type StartComment, useCommentFocus } from './comment-focus.js';
 import { type CommentThreads, SharedCommentThreadsContext } from './use-comment-threads.js';

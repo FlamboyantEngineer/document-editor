@@ -80,7 +80,7 @@ export const DEFAULT_TEMPLATE_SCOPE_LABELS: Omit<TemplateScopeLabels, 'inherited
 };
 
 /** The settings of a section only, after its name. */
-export const SECTION_SETTINGS: readonly TemplateSetting[] = [
+const SECTION_SETTINGS: readonly TemplateSetting[] = [
   { id: 'label', path: ['label'], label: 'Label', kind: { type: 'text' } },
   { id: 'required', path: ['required'], label: 'Every document has it', kind: { type: 'boolean' } },
   { id: 'editable', path: ['editable'], label: 'Writers may edit it', kind: { type: 'boolean' } },

@@ -19,6 +19,7 @@ export {
 export type { DocumentValues, TextDirection } from './document-values.js';
 export { documentDirection, documentLanguage } from './document-values.js';
 export { countTextWords, countWords, readingMinutes } from './document-words.js';
+export { createElementId, ELEMENT_ID_PATTERN } from './element-id.js';
 export type {
   AsyncTemplateLoader,
   BlockNumberSettings,

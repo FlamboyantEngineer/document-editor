@@ -3,7 +3,8 @@
 // link where the host's references adapter says.
 
 import type { EditorState, Plugin } from 'prosemirror-state';
-import { contentsKey, type ContentsOptions, createContents } from '../../engine/index.js';
+import { contentsKey } from '../../engine/contents.js';
+import { type ContentsOptions, createContents } from '../../engine/index.js';
 import type { ReferenceSourceAdapter } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
 

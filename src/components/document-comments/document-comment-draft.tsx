@@ -4,8 +4,8 @@
 import { Button } from '@flamboyantengineer/ui-components/button';
 import { ChatBubblePlusGlyph } from '@flamboyantengineer/ui-components/core';
 import { useState } from 'react';
-import { createElementId } from '../../engine/index.js';
 import type { CommentStoreAdapter } from '../../host/index.js';
+import { createElementId } from '../../model/element-id.js';
 import type { CardContext } from './comment-cards.js';
 import { hooks } from './comments-panel-hooks.js';
 import { PendingCard } from './new-thread-cards.js';

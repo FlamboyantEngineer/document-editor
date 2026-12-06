@@ -21,7 +21,6 @@ import { repairElementIds } from '../../engine/element-ids.js';
 import {
   addCommentAnchor,
   createDocumentEditing,
-  ELEMENT_ID_PATTERN,
   ELEMENT_IDS_REPAIR,
   listCommentAnchors,
   markRemote,
@@ -29,6 +28,7 @@ import {
 } from '../../engine/index.js';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { FontsAdapter, VariablesAdapter } from '../../host/index.js';
+import { ELEMENT_ID_PATTERN } from '../../model/element-id.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import type { StatusBarItem } from './document-status-bar.js';

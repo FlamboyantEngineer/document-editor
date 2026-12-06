@@ -1,7 +1,6 @@
 export type { AbbreviationLabels } from './abbreviation-labels.js';
 export type { DocumentBanner } from './banners.js';
 export { EDITOR_BANNERS } from './banners.js';
-export type { DocumentRendering } from './canvas-page-view.js';
 export { inlineCompletionItem } from './completion-item.js';
 export {
   CONNECTION_STATUS_LABELS,
@@ -34,7 +33,6 @@ export type { EditorContentsOptions } from './editor-contents.js';
 export type { EditorContext, ObjectDialog, ReferenceKind } from './editor-context.js';
 export type { DocumentEditorHandle, PagesLayoutRequest } from './editor-handle.js';
 export type { DocumentEditorLabels } from './editor-labels.js';
-export { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 export type { DocumentOverviewOptions } from './editor-overview.js';
 export { OVERVIEW_LAYERS } from './editor-overview.js';
 export { useDocumentEditor, useDocumentEditorState } from './editor-store.js';
@@ -43,7 +41,6 @@ export type { FigureLabels, FigureSizeProblem } from './figure-labels.js';
 export type { LazyEditorSurface } from './lazy-surfaces.js';
 export { preloadEditorSurfaces } from './lazy-surfaces.js';
 export type { MathExample, MathLabels } from './math-labels.js';
-export type { MentionOptions } from './mention-menu.js';
 export type { DocumentMenu, DocumentMenubarOptions } from './menubar-menus.js';
 export { menubarMenus } from './menubar-menus.js';
 export type { ObjectLabels } from './object-labels.js';
@@ -57,9 +54,8 @@ export type { ScriptCheck, ScriptEditorProps } from './script-editor.js';
 export { ScriptEditor, useScriptCheck } from './script-editor.js';
 export { SCRIPT_STANDARD_VOCABULARY } from './script-language.js';
 export type { ScriptPreviewState, ScriptPreviewViews } from './script-panes.js';
-export type { SelectionToolbarOptions } from './selection-toolbar.js';
 export { SELECTION_TOOLBAR_GROUPS } from './selection-toolbar.js';
-export type { SlashMenuItem, SlashMenuOptions } from './slash-menu.js';
+export type { SlashMenuItem } from './slash-menu.js';
 export {
   DocumentModeStatus,
   DocumentPageStatus,

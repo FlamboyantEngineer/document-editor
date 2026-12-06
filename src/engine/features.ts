@@ -8,39 +8,13 @@ export type {
   ChangeLineKind,
   ChangeLines,
 } from './change-lines.js';
-export {
-  CHANGE_LINE_KINDS,
-  changeInsetsKeyOf,
-  changeInsetsOf,
-  changeLinesKeyOf,
-  changeLinesOf,
-  createChangeLines,
-  drawsChangeLines,
-  setChangeLines,
-  strongerChange,
-} from './change-lines.js';
-export {
-  checklistCommands,
-  createChecklists,
-  isInChecklist,
-  isTaskItem,
-  itemAtSelection,
-  splitChecklistItem,
-  toggleChecklist,
-  toggleItemChecked,
-} from './checklists.js';
+export { createChangeLines, setChangeLines, strongerChange } from './change-lines.js';
+export { toggleChecklist, toggleItemChecked } from './checklists.js';
 export type { ClipboardOptions, PasteFilter } from './clipboard.js';
 export { createClipboard } from './clipboard.js';
-export { pasteUnformattedText } from './clipboard-text.js';
 export { insertCodeBlock } from './code-commands.js';
 export type { ContentsGroup, ContentsLabels, ContentsOptions, ContentsState } from './contents.js';
-export {
-  CONTENTS_LABELS,
-  contentsCatalog,
-  contentsGroupsAt,
-  contentsKey,
-  createContents,
-} from './contents.js';
+export { contentsGroupsAt, createContents } from './contents.js';
 export { setContentsDepth, setContentsGroups } from './contents-commands.js';
 export { anyLock } from './edit-lock.js';
 export {
@@ -76,7 +50,6 @@ export {
 } from './embeds.js';
 export { pinFigureSnapshot, setFigureSize, setObjectLayout } from './figure-commands.js';
 export { laidOutFigureSize } from './figure-measure.js';
-export type { SuggestedFormat } from './format-change-marks.js';
 export {
   convertMath,
   insertCharacter,
@@ -100,19 +73,16 @@ export {
   placePeers,
   PRESENCE_COLOR_SLOTS,
   PRESENCE_REVEAL_MARGIN,
-  presenceKey,
   scrollToPeer,
   setPeers,
 } from './presence.js';
 export * from './proofing-features.js';
 export type { CitationKey, ReferenceStatus, ReferenceStatusOptions } from './reference-status.js';
 export {
-  citationKey,
   createReferenceStatus,
   REFERENCE_STATUS_HINTS,
   referenceStatusAt,
   referenceUpdateText,
-  resolveCitations,
   updateReference,
 } from './reference-status.js';
 export type {
@@ -126,8 +96,6 @@ export {
   createReferences,
   insertReference,
   internalReferenceText,
-  internalTargetId,
-  isReferenceUpdate,
   listReferences,
   referenceAt,
   removeReference,
@@ -138,25 +106,17 @@ export type {
   RegionEditingOptions,
   RegionEdits,
 } from './region-editing.js';
-export {
-  createRegionEditing,
-  editsRegions,
-  regionEditingKey,
-  regionEdits,
-  regionKey,
-} from './region-editing.js';
+export { createRegionEditing, regionEdits } from './region-editing.js';
 export type { RevealOptions } from './reveal.js';
 export { revealElement } from './reveal.js';
-export type { ScriptBlockAt, ScriptOutput } from './script-output.js';
+export type { ScriptBlockAt } from './script-output.js';
 export { listScriptBlocks } from './script-output.js';
 export { findStaleScripts } from './script-staleness.js';
 export type { ScriptBlockState, ScriptBlockStatus } from './script-state.js';
-export { scriptBlockStates, scriptMessage, scriptsState } from './script-state.js';
+export { scriptBlockStates, scriptsState } from './script-state.js';
 export type { ScriptRunOptions, ScriptsBusyError } from './scripts.js';
 export {
-  applyScriptOutputs,
   checkStaleScripts,
-  createScripts,
   insertScriptBlock,
   isScriptsBusyError,
   runScripts,
@@ -165,19 +125,13 @@ export {
 } from './scripts.js';
 export type { SearchMatch, SearchOptions, SearchScope, SearchState } from './search.js';
 export {
-  anyReplaceable,
   createSearch,
   isMatchReplaceable,
   leaveSearch,
   replaceAllMatches,
   replaceMatch,
   revealMatchAt,
-  SEARCH_MATCH_ATTR,
-  SEARCH_RESULT_ATTR,
-  searchKey,
-  searchPaneKey,
   searchSeed,
-  searchState,
   selectNextMatch,
   selectPreviousMatch,
   setSearch,
@@ -198,11 +152,7 @@ export {
   selectionPassages,
 } from './selection-actions.js';
 export { documentSnapshot, type SnapshotOptions } from './snapshot.js';
-export type {
-  DecideOptions,
-  DependentSuggestion,
-  SuggestionDecisionReport,
-} from './suggestion-decisions.js';
+export type { DependentSuggestion, SuggestionDecisionReport } from './suggestion-decisions.js';
 export {
   acceptAllSuggestions,
   acceptSuggestion,
@@ -211,16 +161,15 @@ export {
   suggestionAuthor,
   suggestionDecisionOf,
 } from './suggestion-decisions.js';
-export type { SuggestedObject } from './suggestion-objects.js';
 export type { SuggestionPermissions, SuggestionPolicy } from './suggestion-policy.js';
 export { decideWithPolicy, suggestionPermissions } from './suggestion-policy.js';
 export type { SuggestionRefusal, SuggestionRefusalReason } from './suggestion-refusal.js';
 export { markSuggestionRefused, suggestionRefusalOf } from './suggestion-refusal.js';
 export type { SuggestOptions } from './suggestions.js';
-export { suggestionsKey, suggestTransaction } from './suggestions.js';
+export { suggestTransaction } from './suggestions.js';
 export type { CellTextAlign, CellVerticalAlign } from './table-format.js';
 export { distributeColumns, insertTableLines, setCellAlignment } from './table-format.js';
-export { createTablePointer, MIN_ROW_HEIGHT, selectCellTo, setRowHeight } from './table-pointer.js';
+export { MIN_ROW_HEIGHT, selectCellTo, setRowHeight } from './table-pointer.js';
 export { createTableWidth, fitColumns, type TableWidthOptions } from './table-width.js';
 export type { TableAxis, TableLine } from './tables.js';
 export {
@@ -228,12 +177,9 @@ export {
   DEFAULT_TABLE_CELL_MIN_WIDTH,
   deleteTableWithCaption,
   insertTable,
-  moveSelectedTableLine,
   moveTableLine,
   newBlockRange,
   selectTableLine,
-  tableKeys,
-  tableLineCount,
   withTableLine,
 } from './tables.js';
 export type { SectionDrift } from './template-sync.js';
@@ -241,7 +187,6 @@ export { lockedTemplateSections, templateSectionDrift } from './template-sync.js
 export type { TextTrigger, TriggerMatch } from './text-triggers.js';
 export { replaceTrigger, triggerAt } from './text-triggers.js';
 export {
-  DERIVED_META,
   includeAppended,
   isDerivedTransaction,
   isInlineTextOnly,
@@ -252,8 +197,6 @@ export {
   markDerived,
   markRemote,
   markSystemChange,
-  REMOTE_META,
-  SYSTEM_META,
 } from './transaction-kind.js';
 export { typedAsWritten } from './typed-as-written.js';
 export {
@@ -264,19 +207,11 @@ export {
   undoTypingRule,
 } from './typing-rules.js';
 export type { VersionChangesOptions } from './version-changes.js';
-export {
-  createVersionChanges,
-  refreshVersionChanges,
-  versionChanges,
-  versionChangesKey,
-} from './version-changes.js';
-export type { VersionBlock } from './version-collect.js';
-export { collectVersionBlocks } from './version-collect.js';
+export { createVersionChanges, refreshVersionChanges, versionChanges } from './version-changes.js';
 export type { ChangeLineMark, VersionChangeDisplay } from './version-decorations.js';
 export { changeLineMarks, versionChangeDecorations } from './version-decorations.js';
 export type { ContentLimit, DocumentCounts, WritingHelperOptions } from './writing-helpers.js';
 export {
-  contentLimitKey,
   contentLimitOf,
   createContentLimit,
   createTrailingParagraph,

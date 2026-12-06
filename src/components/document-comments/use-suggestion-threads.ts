@@ -4,9 +4,10 @@
 
 import type { Command, EditorState } from 'prosemirror-state';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { createElementId, linkSuggestionThread } from '../../engine/index.js';
+import { linkSuggestionThread } from '../../engine/index.js';
 import { listSuggestions, type Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentChange, CommentThread } from '../../host/index.js';
+import { createElementId } from '../../model/element-id.js';
 import type { EditorContext, ShownStore } from '../document-editor/document-editor.js';
 import type { DocumentCommentsOptions } from './document-comments.js';
 import { followPauses } from './editor-pauses.js';

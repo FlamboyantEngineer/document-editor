@@ -10,11 +10,8 @@ import type { DialogAction } from '@flamboyantengineer/ui-components/dialog';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  abbreviationAt,
-  type AbbreviationDisplay,
-  insertAbbreviation,
-} from '../../engine/index.js';
+import { abbreviationAt } from '../../engine/abbreviations.js';
+import { type AbbreviationDisplay, insertAbbreviation } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
 import type { GlossaryAdapter, HostResult } from '../../host/index.js';
 import { abbreviationDisplayText, type GlossaryEntry } from '../../model/glossary.js';

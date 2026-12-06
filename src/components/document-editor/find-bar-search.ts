@@ -5,7 +5,8 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useRef } from 'react';
-import { type SearchOptions, searchState, setSearch } from '../../engine/index.js';
+import { type SearchOptions, setSearch } from '../../engine/index.js';
+import { searchState } from '../../engine/search.js';
 
 interface Waiting {
   readonly query: string;

@@ -98,7 +98,7 @@ export interface TemplateEditorLabels
 }
 
 /** The template editor's English text. */
-export const DEFAULT_TEMPLATE_EDITOR_LABELS: TemplateEditorLabels = {
+const DEFAULT_TEMPLATE_EDITOR_LABELS: TemplateEditorLabels = {
   ...DEFAULT_TEMPLATE_SETTINGS_LABELS,
   ...DEFAULT_TEMPLATE_IDENTITY_LABELS,
   ...DEFAULT_TEMPLATE_SCOPE_LABELS,

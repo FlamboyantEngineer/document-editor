@@ -7,7 +7,7 @@ import type { Transaction } from 'prosemirror-state';
 import { isInlineTextOnly } from '../engine/transaction-kind.js';
 
 /** The meta that asks for the pages to be laid out on the next frame, without settling. */
-export const LAYOUT_NOW_META = 'pagination-now';
+const LAYOUT_NOW_META = 'pagination-now';
 
 /** Asks for the pages to be laid out on the next frame after a transaction, without settling. */
 export function layoutNow(tr: Transaction): Transaction {

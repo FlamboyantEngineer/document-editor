@@ -20,7 +20,6 @@ import {
   editFootnote,
   footnoteAt,
   goToFootnoteMarker,
-  internalTargetId,
   linkAt,
   referenceAt,
   referenceStatusAt,
@@ -31,6 +30,7 @@ import {
   setObjectLayout,
 } from '../../engine/index.js';
 import type { LinkAdapter } from '../../host/index.js';
+import { internalTargetId } from '../../model/citation-identifiers.js';
 import { abbreviationEntries } from './abbreviation-entries.js';
 import { captionEntries } from './caption-entries.js';
 import { contentsEntries } from './contents-entries.js';

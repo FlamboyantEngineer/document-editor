@@ -163,7 +163,7 @@ export const removeReference: Command = (state, dispatch) => {
 const referencesKey = new PluginKey('references');
 
 /** Whether a transaction updates the internal references' text, rather than the writer's. */
-export const isReferenceUpdate = (tr: Transaction): boolean => tr.getMeta(referencesKey) === true;
+const isReferenceUpdate = (tr: Transaction): boolean => tr.getMeta(referencesKey) === true;
 
 // The mark an internal reference carries once up to date: broken without a target, else recording
 // the target as it reads now.
