@@ -38,8 +38,7 @@ function completeReload(context: ReloadingRoom) {
   room.reloading.set(false);
   if (!isCurrentReload(context)) return;
   const notice = { reason: reload.reason, previous: previous.state.doc };
-  run.stores.reloads.set(notice);
-  if (isCurrentReload(context)) run.options.onRoomReload?.(notice);
+  run.stores.lastReload.set(notice);
 }
 
 // The shown state with what the writer typed in their own insertion that the room refused, in the

@@ -182,7 +182,7 @@ describe('DocumentHistory', () => {
   it('DOCE-VERSIONS-4.5 drops a pending restore and comparison picks when the session changes', async () => {
     const first = await openHistory();
     const second = await openHistory();
-    await second.versions.refresh();
+    await second.versions.refreshVersions();
     const { rerender } = render(<Host versions={first.versions} />);
     const user = userEvent.setup();
     const draft = await row(/Draft/);

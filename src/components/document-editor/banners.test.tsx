@@ -324,11 +324,11 @@ describe('DocumentBanners', () => {
         ).doc,
         plugins: createDocumentEditing(documentSchema),
       });
-    const setTemplate = vi.fn(() => Promise.resolve(true));
+    const setTemplate = vi.fn(() => Promise.resolve({ ok: true as const, value: null }));
     const document = { pin: { id: 'article' }, templateUpdate: { revision: 'r2', sequence: 2 } };
     const session: EditorSession = {
       status: { get: () => status, subscribe: () => () => undefined },
-      save: () => Promise.resolve(),
+      save: () => Promise.resolve(true),
       document: { get: () => document, subscribe: () => () => undefined },
       setTemplate,
     };
@@ -354,6 +354,66 @@ describe('DocumentBanners', () => {
     rerender(<Moving template={newer} />);
     expect(await screen.findByText('New cover')).toBeInTheDocument();
     expect(await screen.findByText('section 1. Scope')).toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-7.6 says a move to the newer template failed, and keeps offering it', async () => {
+    const user = userEvent.setup();
+    const status: SessionStatus = {
+      load: 'ready',
+      save: 'idle',
+      error: null,
+      dirty: false,
+      draft: null,
+    };
+    const results = [
+      { ok: false as const, error: { kind: 'unavailable' as const, message: 'offline' } },
+      { ok: false as const, error: { kind: 'conflict' as const } },
+    ];
+    const setTemplate = vi.fn(() =>
+      Promise.resolve(results.shift() ?? { ok: true as const, value: null }),
+    );
+    const document = { pin: { id: 'article' }, templateUpdate: { revision: 'r2', sequence: 2 } };
+    const session: EditorSession = {
+      status: { get: () => status, subscribe: () => () => undefined },
+      save: () => Promise.resolve(true),
+      document: { get: () => document, subscribe: () => () => undefined },
+      setTemplate,
+    };
+    function Moving() {
+      const [state, setState] = useState(() =>
+        EditorState.create({
+          doc: readDocumentFile(
+            { formatVersion: 1, sections: [{ name: null, content: [paragraph('Body')] }] },
+            documentSchema,
+          ).doc,
+          plugins: createDocumentEditing(documentSchema),
+        }),
+      );
+      return (
+        <DocumentEditor
+          state={state}
+          onStateChange={setState}
+          template={TEMPLATE}
+          layout="web"
+          session={session}
+          aria-label="Report"
+        />
+      );
+    }
+    render(<Moving />);
+    const region = await screen.findByRole('region', { name: 'Document notices' });
+    const use = within(region).getByRole('button', { name: 'Use the newer version' });
+    await user.click(use);
+    expect(
+      await within(region).findByText('The newer version could not be loaded. Try again.'),
+    ).toBeInTheDocument();
+    // A move a newer change of template replaced is no failure to tell.
+    await user.click(use);
+    await vi.waitFor(() => expect(setTemplate).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(use).toBeEnabled());
+    expect(
+      within(region).queryByText('The newer version could not be loaded. Try again.'),
+    ).not.toBeInTheDocument();
   });
 
   it('DOCE-PAGINATION-5.6 waits the host timeout for the template fonts, five seconds by default', async () => {

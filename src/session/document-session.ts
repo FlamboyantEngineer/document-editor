@@ -5,7 +5,7 @@ import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { EditorState, Plugin } from 'prosemirror-state';
 import type { AwarenessPresenceOptions } from '../collab/awareness.js';
 import type { ConnectionGate, ConnectionPhase } from '../collab/connection.js';
-import type { EditorHost, SavedState } from '../host/adapters.js';
+import type { EditorHost, HostResult, SavedState } from '../host/adapters.js';
 import type { EditingMode, EditorCapabilities } from '../host/capabilities.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import type { SessionLabels } from './draft-report.js';
@@ -59,15 +59,8 @@ export interface DocumentSessionOptions {
    * `drafts` adapter, in milliseconds. Defaults to 300.
    */
   draftDelay?: number | undefined;
-  /** Closes the session, aborting what it is loading. */
-  signal?: AbortSignal | undefined;
   /** The texts the session tells the reader through the host's feedback. */
   labels?: Partial<SessionLabels> | undefined;
-  /**
-   * Told each time the room refused one of the reader's changes for its merge with the others'
-   * and the editor took the room's content again; room mode only (DOCE-SESSION-3.11).
-   */
-  onRoomReload?: ((reload: RoomReloadNotice) => void) | undefined;
   /**
    * How the room's presence tells the reader's own input (`isReader`), and whether their caret is
    * shared from the start (`placed`); room mode only (DOCE-SESSION-3.9).
@@ -120,7 +113,10 @@ export interface DocumentSession {
   readonly status: SessionStatusStore;
   /** The document, its template and the reader's capabilities; null until loaded. */
   readonly document: ValueStore<SessionDocument | null>;
-  /** Resolves true once the document is loaded, or false when loading failed or was aborted. */
+  /**
+   * Resolves true once the document is loaded, or false when loading failed or the session closed
+   * first; it never rejects.
+   */
   readonly ready: Promise<boolean>;
   /**
    * A draft kept from an earlier visit with content the store does not hold, offered once the
@@ -148,15 +144,21 @@ export interface DocumentSession {
    * The last time the room refused one of the reader's changes for its merge and the editor took
    * the room's content again; null until then, and always in store mode (DOCE-SESSION-3.11).
    */
-  readonly reloads: ValueStore<RoomReloadNotice | null>;
+  readonly lastReload: ValueStore<RoomReloadNotice | null>;
   /** Commits an editor state: the editor's `onStateChange`. */
   update: (update: SessionStateUpdate) => void;
-  /** Pins another template, or another revision of it, which is then a change to save. */
-  setTemplate(pin: TemplatePin | null): Promise<boolean>;
+  /**
+   * Pins another template, or another revision of it, which is then a change to save; resolves
+   * why it could not (DOCE-SESSION-1.5), and never writes that into `status`.
+   */
+  setTemplate(pin: TemplatePin | null): Promise<HostResult<null>>;
   /** Settles one of `conflicts` by the reader's choice, by its block's element id. */
   resolveConflict(id: string, choice: MergeChoice): Promise<void>;
-  /** Keeps the document's changes now, and resolves once they are kept or failed. */
-  save(): Promise<void>;
+  /**
+   * Keeps the document's changes now; resolves once they are kept or failed, true when nothing is
+   * left unsaved. It never rejects.
+   */
+  save(): Promise<boolean>;
   /**
    * Steps away from the live document, as a historical view does: keeps what is unsaved, then in
    * room mode leaves the shared room, so no binding, presence or pending write is left there. The
@@ -182,7 +184,10 @@ export interface DocumentSession {
    * writer's save; returns its release (DOCE-SESSION-2.6). The editor holds one for itself.
    */
   holdPendingEdits(commit: () => void): () => void;
-  /** Stops following the host and stops saving. */
+  /**
+   * Stops following the host and stops saving, aborting what it is loading; a host with an abort
+   * signal calls it from the signal's listener.
+   */
   close(): void;
 }
 

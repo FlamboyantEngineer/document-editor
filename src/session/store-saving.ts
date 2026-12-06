@@ -257,7 +257,11 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
       }
       if (!state.held) saver.schedule();
     },
-    save: () => save(false),
+    /** Saves now; resolves whether nothing is left unsaved. */
+    save: async () => {
+      await save(false);
+      return !state.held && !state.dirty;
+    },
     flush: async () => {
       // A held field can be the only change. Reading it commits it before the dirty check.
       if (!state.dirty && !state.closed) context.current();

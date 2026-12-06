@@ -157,21 +157,18 @@ describe('createDocumentSession in room mode', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
-  it('DOCE-SESSION-1.3 connects to no room on a signal aborted already', async () => {
+  it('DOCE-SESSION-1.3 joins no room when closed before it opens', async () => {
     const room = roomsFor();
     const adapter = room.adapter('ada');
-    const connect = vi.spyOn(adapter, 'connect');
-    const aborted = new AbortController();
-    aborted.abort();
     const session = createDocumentSession({
       host: { ...createMemoryHost(), collaboration: adapter },
       documentId: 'doc',
       mode: 'room',
-      signal: aborted.signal,
     });
     sessions.push(session);
+    session.close();
     expect(await session.ready).toBe(false);
-    expect(connect).not.toHaveBeenCalled();
+    expect(session.document.get()).toBeNull();
   });
 
   it('DOCE-SESSION-3.2 reports a host with no rooms and a refused connection', async () => {
@@ -440,7 +437,10 @@ describe('createDocumentSession in room mode', () => {
     const ada = openAs('ada', { templates });
     const grace = openAs('grace', { templates });
     await Promise.all([ada.ready, grace.ready]);
-    expect(await ada.setTemplate({ id: 'memo', revision: null })).toBe(true);
+    expect(await ada.setTemplate({ id: 'memo', revision: null })).toEqual({
+      ok: true,
+      value: null,
+    });
     expect(shown(ada).template.page?.size).toBe('US Letter');
     await vi.waitFor(() => expect(shown(grace).pin?.id).toBe('memo'));
     await vi.waitFor(() => expect(shown(grace).template.page?.size).toBe('US Letter'));
@@ -479,10 +479,10 @@ describe('createDocumentSession in room mode', () => {
     expect(shown(session).editingMode).toBe('read');
     finish.resolve(undefined);
 
-    expect(await change).toBe(false);
+    expect(await change).toMatchObject({ ok: false, error: { kind: 'denied' } });
     expect(meta.getAttr('template')).toEqual(original);
     expect(shown(session).pin).toBeNull();
-    expect(await peer.setTemplate(pin)).toBe(true);
+    expect(await peer.setTemplate(pin)).toEqual({ ok: true, value: null });
     await vi.waitFor(() => expect(shown(session).pin).toEqual(pin));
     expect(shown(session).editingMode).toBe('read');
   });
@@ -532,7 +532,10 @@ describe('createDocumentSession in room mode', () => {
       const pin: unknown = scope.meta.getAttr('template');
       seen.push([isFields(pin) ? pin.id : undefined, text.includes('New cover')]);
     });
-    expect(await ada.setTemplate({ id: 'memo', revision: null })).toBe(true);
+    expect(await ada.setTemplate({ id: 'memo', revision: null })).toEqual({
+      ok: true,
+      value: null,
+    });
     await vi.waitFor(() => expect(seen.at(-1)).toEqual(['memo', true]));
     expect(seen.filter(([pin, moved]) => (pin === 'memo') !== moved)).toEqual([]);
     expect(textOf(shown(ada).state)).toContain('New cover');
@@ -567,7 +570,7 @@ describe('createDocumentSession in room mode', () => {
         seen.push([document.pin?.id ?? null, textOf(document.state).includes('New cover')]);
     });
     try {
-      expect(await session.setTemplate(pin)).toBe(true);
+      expect(await session.setTemplate(pin)).toEqual({ ok: true, value: null });
       expect(shown(session).pin).toEqual(pin);
       expect(textOf(shown(session).state)).toContain('New cover');
       expect(textOf(shown(session).state)).toContain('Hello');
@@ -599,7 +602,10 @@ describe('createDocumentSession in room mode', () => {
     expect(await session.ready).toBe(true);
     const before = shown(session).state;
     expect(selectBody(before, (tr) => session.update(before.apply(tr)))).toBe(true);
-    expect(await session.setTemplate({ id: 'memo', revision: 'rev-1' })).toBe(true);
+    expect(await session.setTemplate({ id: 'memo', revision: 'rev-1' })).toEqual({
+      ok: true,
+      value: null,
+    });
     const { doc, selection } = shown(session).state;
     expect(selection.ranges.map(({ $from, $to }) => doc.textBetween($from.pos, $to.pos))).toEqual([
       'Hello',
@@ -669,7 +675,7 @@ describe('createDocumentSession in room mode', () => {
     view.dispatch(view.state.tr.insertText('Pending ', 1));
     expect(await session.flush()).toBe(false);
     const history = createDocumentVersions({ host, session });
-    await history.refresh();
+    await history.refreshVersions();
     const opened = await history.viewVersion('rev-1', { returnTo: 'edit' });
     history.returnFromView();
     await session.resume();
@@ -789,7 +795,7 @@ describe('createDocumentSession in room mode', () => {
       host: createMemoryHost({ person: { id: 'ada', name: 'ada' }, ...stored }),
       session: ada,
     });
-    await versions.refresh();
+    await versions.refreshVersions();
 
     expect((await versions.viewVersion('rev-1', { returnTo: 'back' })).ok).toBe(true);
     const left = room.providerOf('ada');

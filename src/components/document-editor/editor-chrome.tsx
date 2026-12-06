@@ -121,7 +121,7 @@ function TopChrome({
   const menubar = Boolean(props.menubar);
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
-    const save = session ? () => void session.save().catch(() => undefined) : onSave;
+    const save = session ? () => void session.save() : onSave;
     return { template, scriptRunner, exports, save, menubar };
   }, [template, scriptRunner, exports, session, onSave, menubar]);
   const zoom = useEditorZoom(props);

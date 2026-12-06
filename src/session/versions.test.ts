@@ -120,7 +120,7 @@ describe('createDocumentVersions', () => {
     const { host, session, versions } = await openWithVersions();
     if (!host.versions?.loadSnapshot) throw new Error('Missing snapshots.');
     await host.documents.save('doc', { content: paragraph('Second'), baseRevision: 'rev-1' });
-    await versions.refresh();
+    await versions.refreshVersions();
     const load = host.versions.loadSnapshot.bind(host.versions);
     vi.spyOn(host.versions, 'loadSnapshot').mockImplementation((...args) =>
       args[1] === 'rev-1' ? Promise.reject(new Error('Snapshot offline')) : load(...args),
@@ -173,7 +173,7 @@ describe('createDocumentVersions', () => {
     const { session, versions } = await openWithVersions({ ...memory, versions: store });
     typeText(session, 'X');
     vi.spyOn(session, 'flush').mockResolvedValueOnce(false);
-    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: false });
+    await expect(versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: false });
     expect(session.document.get()?.state.doc.textContent).toBe('FXirst');
     versions.close();
     session.close();
@@ -194,7 +194,7 @@ describe('createDocumentVersions', () => {
         ],
       }),
     );
-    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: false });
+    await expect(versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: false });
     const stored = await memory.documents.load('doc');
     expect(stored.ok && stored.value.revision).toBe('rev-2');
     expect(session.document.get()?.state.doc.textContent).toBe('FXirst');
@@ -229,8 +229,8 @@ describe('createDocumentVersions', () => {
         operation === 'create'
           ? versions.saveVersion('Final')
           : operation === 'rename'
-            ? versions.rename('rev-1', 'First')
-            : versions.restore('rev-1');
+            ? versions.renameVersion('rev-1', 'First')
+            : versions.restoreVersion('rev-1');
       await expect(result).resolves.toMatchObject({
         ok: false,
         error: { kind: 'unavailable', message: 'History offline' },
@@ -249,7 +249,7 @@ describe('createDocumentVersions', () => {
       expect(this).toBe(store);
       return restore.call(this, ...args);
     });
-    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: true });
+    await expect(versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: true });
     versions.close();
     session.close();
   });
@@ -261,7 +261,7 @@ describe('createDocumentVersions', () => {
     const earlier = await store.list('doc');
     const pending = deferred<typeof earlier>();
     vi.spyOn(store, 'list').mockReturnValueOnce(pending.promise);
-    const refresh = versions.refresh();
+    const refresh = versions.refreshVersions();
     await host.documents.save('doc', { content: paragraph('Second'), baseRevision: 'rev-1' });
     await vi.waitFor(() => expect(versions.list.get().versions[0]?.revision).toBe('rev-2'));
     pending.resolve(earlier);
@@ -278,13 +278,13 @@ describe('createDocumentVersions', () => {
     if (!host.versions) throw new Error('Missing versions.');
     const previous = versions.list.get().versions;
     vi.spyOn(host.versions, 'list').mockRejectedValueOnce(new Error('offline'));
-    await expect(versions.refresh()).resolves.toBeUndefined();
+    await expect(versions.refreshVersions()).resolves.toBeUndefined();
     expect(versions.list.get()).toMatchObject({
       status: 'failed',
       versions: previous,
       error: { kind: 'unavailable', message: 'offline' },
     });
-    await versions.refresh();
+    await versions.refreshVersions();
     expect(versions.list.get()).toMatchObject({ status: 'ready', versions: previous, error: null });
     versions.close();
     session.close();
@@ -310,7 +310,7 @@ describe('createDocumentVersions', () => {
       vi.spyOn(store, 'loadSnapshot').mockImplementation((...args) => finish(load(...args)));
       const pending =
         operation === 'list'
-          ? versions.refresh()
+          ? versions.refreshVersions()
           : versions.viewVersion('rev-1', { returnTo: 'edit' });
       await started.promise;
       host.memory.setCapabilities({ ...FULL_CAPABILITIES, history: false });
@@ -361,7 +361,7 @@ describe('createDocumentVersions', () => {
       started.resolve();
       return held.promise;
     });
-    const restoring = versions.restore('rev-1');
+    const restoring = versions.restoreVersion('rev-1');
     await started.promise;
     host.memory.setCapabilities({ ...FULL_CAPABILITIES, edit: false });
     held.resolve(true);
@@ -409,9 +409,9 @@ describe('createDocumentVersions', () => {
 
   it('DOCE-VERSIONS-4.4 renames a version', async () => {
     const { versions } = await openWithVersions();
-    await versions.rename('rev-1', 'Start');
+    await versions.renameVersion('rev-1', 'Start');
     expect(labels(versions)).toEqual(['Start']);
-    await versions.rename('rev-1', null);
+    await versions.renameVersion('rev-1', null);
     expect(labels(versions)).toEqual([null]);
   });
 
@@ -425,7 +425,7 @@ describe('createDocumentVersions', () => {
     await session.setTemplate(null);
     await session.save();
     typeText(session, 'Y');
-    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: true });
+    await expect(versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: true });
     await vi.waitFor(() => {
       const shown = session.document.get();
       expect(shown && textOf(shown.state)).toBe('First');
@@ -475,7 +475,7 @@ describe('createDocumentVersions', () => {
       ),
     );
     await session.save();
-    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: true });
+    await expect(versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: true });
     const shown = session.document.get();
     expect(shown && textOf(shown.state)).toBe('First');
     expect(shown?.pin).toEqual({ id: 'report' });
@@ -495,13 +495,15 @@ describe('createDocumentVersions', () => {
     await expect(versions.saveVersion('Final')).resolves.toMatchObject({
       error: { kind: 'denied' },
     });
-    await expect(versions.rename('rev-1', 'Start')).resolves.toMatchObject({
+    await expect(versions.renameVersion('rev-1', 'Start')).resolves.toMatchObject({
       error: { kind: 'denied' },
     });
-    await expect(versions.restore('rev-1')).resolves.toMatchObject({ error: { kind: 'denied' } });
+    await expect(versions.restoreVersion('rev-1')).resolves.toMatchObject({
+      error: { kind: 'denied' },
+    });
     host.memory.setCapabilities({ ...FULL_CAPABILITIES, history: false });
     await settle();
-    await versions.refresh();
+    await versions.refreshVersions();
     expect(versions.list.get()).toMatchObject({ status: 'failed', error: { kind: 'denied' } });
     await expect(versions.viewVersion('rev-1', { returnTo: 'x' })).resolves.toMatchObject({
       error: { kind: 'denied' },
@@ -517,7 +519,7 @@ describe('createDocumentVersions', () => {
     await session.setTemplate(null);
     typeText(session, 'X');
     await session.save();
-    await versions.refresh();
+    await versions.refreshVersions();
     const shown = await versions.viewVersion('rev-1', { returnTo: 'suggesting, markup all' });
     expect(shown.ok).toBe(true);
     const view = versions.view.get();
@@ -537,7 +539,7 @@ describe('createDocumentVersions', () => {
     await session.save();
     typeText(session, 'Y');
     await session.save();
-    await versions.refresh();
+    await versions.refreshVersions();
     const store = host.versions;
     if (!store) throw new Error('no versions');
     const load = store.loadSnapshot?.bind(store);

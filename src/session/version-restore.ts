@@ -20,8 +20,9 @@ async function restoreByEditing(session: DocumentSession, opened: OpenedVersion)
   const shown = session.document.get();
   if (!shown) return notLoaded();
   if (!shown.capabilities.edit) return editDenied();
-  if (!samePin(shown.pin, opened.pin) && !(await session.setTemplate(opened.pin))) {
-    return session.status.get().error ?? failure('unavailable');
+  if (!samePin(shown.pin, opened.pin)) {
+    const moved = await session.setTemplate(opened.pin);
+    if (!moved.ok) return moved.error;
   }
   if (!session.document.get()?.capabilities.edit) return editDenied();
   const { doc } = opened.state;

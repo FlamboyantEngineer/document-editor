@@ -117,15 +117,22 @@ function guardedRooms(content: DocumentFile = DOCUMENT) {
   return rooms;
 }
 
-function openAs(person: string, onRoomReload?: (reload: RoomReloadNotice) => void) {
+// Each reload the session reports (DOCE-SESSION-3.11), as it is reported.
+function followReloads(session: DocumentSession, listener: (reload: RoomReloadNotice) => void) {
+  return session.lastReload.subscribe((reload) => {
+    if (reload) listener(reload);
+  });
+}
+
+function openAs(person: string, onReload?: (reload: RoomReloadNotice) => void) {
   const host = createMemoryHost({ person: { id: person, name: person } });
   const session = createDocumentSession({
     host: { ...host, collaboration: rooms?.adapter(person) },
     documentId: 'doc',
     mode: 'room',
-    onRoomReload,
   });
   sessions.push(session);
+  if (onReload) followReloads(session, onReload);
   return session;
 }
 
@@ -338,7 +345,7 @@ describe('a room that refuses a change for its merge', () => {
     expect(plainText(stateOf(session).doc)).not.toContain('Replacement');
     expect(session.document.get()?.editingMode).toBe('read');
     held.shift()?.();
-    await vi.waitFor(() => expect(session.reloads.get()?.reason).toBe('conflict'));
+    await vi.waitFor(() => expect(session.lastReload.get()?.reason).toBe('conflict'));
     expect(plainText(stateOf(session).doc)).toBe('Replacement');
     expect(session.document.get()).toMatchObject({
       pin: template,
@@ -373,9 +380,9 @@ describe('a room that refuses a change for its merge', () => {
         host: { ...host, collaboration: adapter },
         documentId: 'doc',
         mode: 'room',
-        onRoomReload: notice,
       });
       sessions.push(session);
+      followReloads(session, notice);
       expect(await session.ready).toBe(true);
       const shared = new Doc();
       applyUpdate(
@@ -394,12 +401,12 @@ describe('a room that refuses a change for its merge', () => {
         if (prior === 'failed') {
           await vi.waitFor(() => expect(session.status.get().save).toBe('error'));
         }
-        expect(session.reloads.get()).toBeNull();
+        expect(session.lastReload.get()).toBeNull();
         expect(session.document.get()?.editingMode).toBe('read');
         expect(textOf(stateOf(session))).toBe('Intro One Two');
 
         createRoomScope(shared).meta.setAttr('template', valid);
-        await vi.waitFor(() => expect(session.reloads.get()?.reason).toBe('conflict'));
+        await vi.waitFor(() => expect(session.lastReload.get()?.reason).toBe('conflict'));
         stalled.resolve(missing);
         await stalled.promise;
         await Promise.resolve();
@@ -586,9 +593,9 @@ describe('a room that refuses a change for its merge', () => {
       host: { ...host, collaboration: adapter },
       documentId: 'doc',
       mode: 'room',
-      onRoomReload: notice,
     });
     sessions.push(session);
+    followReloads(session, notice);
     expect(await session.ready).toBe(true);
     const first = new Doc();
     const second = new Doc();
@@ -612,10 +619,10 @@ describe('a room that refuses a change for its merge', () => {
       reload(first);
       expect(session.connection.get()?.gate).toEqual({ editable: false, locked: true });
       expect(session.document.get()?.editingMode).toBe('read');
-      expect(session.reloads.get()).toBeNull();
+      expect(session.lastReload.get()).toBeNull();
       expect(notice).not.toHaveBeenCalled();
       finish.resolve(undefined);
-      await vi.waitFor(() => expect(session.reloads.get()?.reason).toBe('conflict'));
+      await vi.waitFor(() => expect(session.lastReload.get()?.reason).toBe('conflict'));
       expect(textOf(stateOf(session))).toBe('Second replacement');
       expect(session.document.get()).toMatchObject({ pin, editingMode: 'edit' });
       expect(notice).toHaveBeenCalledTimes(1);
@@ -686,7 +693,7 @@ describe('a room that refuses a change for its merge', () => {
     expect(reloads[0]?.reason).toBe('conflict');
     // What Bob had: Ada's move and his own, a copy of One each.
     expect(reloads[0]?.previous.textContent).toBe('IntroOneTwoOne');
-    expect(bob.reloads.get()).toBe(reloads[0]);
+    expect(bob.lastReload.get()).toBe(reloads[0]);
     expect(wordsOf(stateOf(bob))).toBe('Intro One Two');
     expect(stateOf(bob).selection.head).toBe(caret);
     expect(room.providerOf('bob')?.getState()).toMatchObject({
@@ -762,7 +769,7 @@ describe('a room that refuses a change for its merge', () => {
     expect(room.providerOf('bob')?.getUnconfirmedUpdates()).toHaveLength(3);
     room.providerOf('bob')?.connect();
 
-    await vi.waitFor(() => expect(bob.reloads.get()?.reason).toBe('conflict'));
+    await vi.waitFor(() => expect(bob.lastReload.get()?.reason).toBe('conflict'));
     // The first and third changes reach the room; the second, which collides, does not.
     const kept = 'Third First IntroOneTwo';
     await vi.waitFor(() => expect(plainText(stateOf(bob).doc)).toBe(kept));

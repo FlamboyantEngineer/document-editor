@@ -142,7 +142,7 @@ async function typedWhileDecided(decide: typeof rejectSuggestion, typed: string)
     graceView.state.tr.insertText(typed, at(graceView, 'promptly') + 'prompt'.length),
   );
   room.providerOf('grace')?.connect();
-  await vi.waitFor(() => expect(grace.reloads.get()?.reason).toBe('conflict'));
+  await vi.waitFor(() => expect(grace.lastReload.get()?.reason).toBe('conflict'));
   return { room, adaView, graceView };
 }
 
@@ -222,7 +222,7 @@ describe('typing in an insertion the room refused', () => {
     );
     adaView.dispatch(adaView.state.tr.insertText('NEW ', at(adaView, 'fault')));
     room.providerOf('ada')?.connect();
-    await vi.waitFor(() => expect(ada.reloads.get()?.reason).toBe('conflict'));
+    await vi.waitFor(() => expect(ada.lastReload.get()?.reason).toBe('conflict'));
 
     const expected = {
       text: 'The system shall report each NEW fault within one second.',

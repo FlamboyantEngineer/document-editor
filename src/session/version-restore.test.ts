@@ -57,7 +57,7 @@ async function openRoom(
     if (shown && view.state !== shown.state) view.updateState(shown.state);
   });
   const versions = createDocumentVersions({ host, session });
-  await versions.refresh();
+  await versions.refreshVersions();
   return {
     host,
     session,
@@ -111,7 +111,7 @@ describe('authoritative room version restore', () => {
       });
       opened.view.dispatch(opened.view.state.tr.insertText('!', at));
       const flush = vi.spyOn(opened.session, 'flush');
-      await expect(opened.versions.restore('rev-1')).resolves.toMatchObject({ ok: true });
+      await expect(opened.versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: true });
       expect(flush).toHaveBeenCalledOnce();
       expect(restore).toHaveBeenCalledExactlyOnceWith('doc', 'rev-1');
       await vi.waitFor(() => expect(textOf(opened.session)).toBe('Historical'));
@@ -127,7 +127,7 @@ describe('authoritative room version restore', () => {
     const opened = await openRoom((versions) => ({ ...versions, restore }));
     try {
       const update = vi.spyOn(opened.session, 'update');
-      await expect(opened.versions.restore('rev-1')).resolves.toMatchObject({
+      await expect(opened.versions.restoreVersion('rev-1')).resolves.toMatchObject({
         error: { kind: 'denied' },
       });
       expect(restore).toHaveBeenCalledOnce();
@@ -142,7 +142,7 @@ describe('authoritative room version restore', () => {
     const opened = await openRoom(({ restore: _, ...versions }) => versions);
     try {
       opened.rooms.providerOf('reader')?.disconnect();
-      await expect(opened.versions.restore('rev-1')).resolves.toMatchObject({
+      await expect(opened.versions.restoreVersion('rev-1')).resolves.toMatchObject({
         ok: false,
         error: { kind: 'unavailable' },
       });
@@ -163,7 +163,7 @@ describe('authoritative room version restore', () => {
   it('DOCE-VERSIONS-4.5 retains the editable fallback when the room host has no restore route', async () => {
     const opened = await openRoom(({ restore: _, ...versions }) => versions);
     try {
-      await expect(opened.versions.restore('rev-1')).resolves.toMatchObject({ ok: true });
+      await expect(opened.versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: true });
       expect(textOf(opened.session)).toBe('Historical');
       const handle = await opened.rooms.server.openRoom('doc');
       try {
@@ -185,7 +185,7 @@ describe('authoritative room version restore', () => {
     try {
       vi.spyOn(opened.session, 'flush').mockResolvedValue(false);
       const update = vi.spyOn(opened.session, 'update');
-      await expect(opened.versions.restore('rev-1')).resolves.toMatchObject({
+      await expect(opened.versions.restoreVersion('rev-1')).resolves.toMatchObject({
         error: { kind: 'unavailable' },
       });
       expect(restore).not.toHaveBeenCalled();

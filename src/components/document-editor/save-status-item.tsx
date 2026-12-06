@@ -7,7 +7,12 @@ import type { EditorState } from 'prosemirror-state';
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from 'react';
 import { undoKeptCount } from '../../collab/undo-kept.js';
 import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
-import type { EditorCapabilities, FeedbackAdapter, SavedState } from '../../host/index.js';
+import type {
+  EditorCapabilities,
+  FeedbackAdapter,
+  HostResult,
+  SavedState,
+} from '../../host/index.js';
 import type { TemplatePin } from '../../model/index.js';
 import type { SessionConnection } from '../../session/document-session.js';
 import type { SessionStatusStore } from '../../session/status.js';
@@ -23,16 +28,16 @@ export interface EditorSession {
    * In room mode, the last time the room refused the reader's change for its merge and the
    * document took the room's content again (DOCE-SESSION-3.11); left out in store mode.
    */
-  readonly reloads?: ValueStore<{ readonly reason: string } | null> | undefined;
+  readonly lastReload?: ValueStore<{ readonly reason: string } | null> | undefined;
   /** Saves now; the status reports the outcome, so a failure needs no handling here. */
-  save(): Promise<void>;
+  save(): Promise<boolean>;
   /**
    * The document's template pin and a newer saved revision of it, for the editor's offer to move
    * the document to it (DOCE-EDITOR-7.4); left out, the editor offers nothing.
    */
   readonly document?: ValueStore<EditorSessionDocument | null> | undefined;
-  /** Moves the document to a template revision; true once it has. */
-  setTemplate?: ((pin: TemplatePin | null) => Promise<boolean>) | undefined;
+  /** Moves the document to a template revision, or answers why it could not. */
+  setTemplate?: ((pin: TemplatePin | null) => Promise<HostResult<null>>) | undefined;
   /**
    * Adds a commit of what the editor holds back from the document, such as a caption being typed
    * in place, for the session to run before it saves; returns its release.
@@ -48,7 +53,7 @@ export interface EditorSessionDocument {
 
 // Asks the session to save. A failure shows in its status (`error`), which offers Retry.
 function requestSave(session: EditorSession) {
-  session.save().catch(() => undefined);
+  void session.save();
 }
 
 /** Whether the writer may accept and reject suggestions: editing, not suggesting, and allowed to. */
@@ -106,13 +111,13 @@ export function useRoomReloadNotice(
   feedback: FeedbackAdapter | undefined,
   text: string,
 ) {
-  const reloads = session?.reloads;
+  const lastReload = session?.lastReload;
   useEffect(() => {
-    if (!reloads || !feedback) return undefined;
-    return reloads.subscribe((reload) => {
+    if (!lastReload || !feedback) return undefined;
+    return lastReload.subscribe((reload) => {
       if (reload) feedback.notify({ tone: 'warning', text });
     });
-  }, [reloads, feedback, text]);
+  }, [lastReload, feedback, text]);
 }
 
 /**

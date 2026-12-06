@@ -22,7 +22,7 @@ const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
 const IDLE: SessionStatus = { load: 'ready', save: 'idle', error: null, dirty: false, draft: null };
 
 // A session whose status the test sets, recording each save it is asked for.
-function stubSession(save: () => Promise<void> = () => Promise.resolve()) {
+function stubSession(save: () => Promise<boolean> = () => Promise.resolve(true)) {
   let status = IDLE;
   const listeners = new Set<(status: SessionStatus) => void>();
   const session = {
@@ -185,7 +185,7 @@ describe('SaveStatusItem', () => {
 
   it('DOCE-SESSION-9.1 says why a save failed and retries it', async () => {
     const user = userEvent.setup();
-    const { session, setStatus } = stubSession(() => Promise.reject(new Error('offline')));
+    const { session, setStatus } = stubSession(() => Promise.resolve(false));
     render(<Harness session={session} />);
     setStatus({ save: 'error', dirty: true, error: { kind: 'unavailable', message: 'No store' } });
     expect(screen.getByText('No store')).toBeInTheDocument();
@@ -263,13 +263,13 @@ describe('SaveStatusItem', () => {
   });
 
   it('DOCE-SESSION-3.11 tells the reader when the room took back a change, in words the host may replace', () => {
-    const reloads = createValueStore<{ reason: string } | null>(null);
+    const lastReload = createValueStore<{ reason: string } | null>(null);
     const { session } = stubSession();
     const notify = vi.fn();
     const { rerender } = render(
-      <Harness session={{ ...session, reloads }} feedback={{ notify }} />,
+      <Harness session={{ ...session, lastReload }} feedback={{ notify }} />,
     );
-    act(() => reloads.set({ reason: 'conflict' }));
+    act(() => lastReload.set({ reason: 'conflict' }));
     expect(notify).toHaveBeenLastCalledWith({
       tone: 'warning',
       text: DEFAULT_EDITOR_LABELS.roomChangeRefused,
@@ -277,12 +277,12 @@ describe('SaveStatusItem', () => {
 
     rerender(
       <Harness
-        session={{ ...session, reloads }}
+        session={{ ...session, lastReload }}
         feedback={{ notify }}
         labels={{ roomChangeRefused: 'Not kept' }}
       />,
     );
-    act(() => reloads.set({ reason: 'conflict' }));
+    act(() => lastReload.set({ reason: 'conflict' }));
     expect(notify).toHaveBeenLastCalledWith({ tone: 'warning', text: 'Not kept' });
   });
 

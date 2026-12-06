@@ -116,7 +116,7 @@ describe('store-mode drafts', () => {
     });
     const session = open(host);
     await session.ready;
-    expect(await session.setTemplate(pin)).toBe(true);
+    expect(await session.setTemplate(pin)).toEqual({ ok: true, value: null });
     await vi.advanceTimersByTimeAsync(100);
     expect(await keptDraft(host)).toMatchObject({ mode: 'store', content: { template: pin } });
 
