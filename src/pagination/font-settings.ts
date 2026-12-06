@@ -14,10 +14,7 @@ interface TextSetting {
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
 /** Each text setting called `name` under a value, in the order its fields and items hold them. */
-function* textSettings(
-  value: Fields | readonly unknown[],
-  name: string,
-): Generator<TextSetting> {
+function* textSettings(value: Fields | readonly unknown[], name: string): Generator<TextSetting> {
   for (const [key, child] of Object.entries(value)) {
     if (key === name && isString(child) && isFields(value)) yield { holder: value, text: child };
     else if (isFields(child) || isList(child)) yield* textSettings(child, name);
