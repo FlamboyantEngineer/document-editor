@@ -41,6 +41,10 @@ installEditorDom();
 
 const rect = (top: number, bottom: number) => new DOMRect(0, top, 100, bottom - top);
 
+// The boxes of an element's lines, as the browser lists them.
+const rectList = (rects: DOMRect[]): DOMRectList =>
+  Object.assign(rects, { item: (index: number) => rects[index] ?? null });
+
 describe('measureBlockLines', () => {
   it('DOCE-VERSIONS-2.4 merges a line into its strongest kind of change', () => {
     expect(measureBlockLines(changedBlock(), { scale: 1 }).map((line) => line.kind)).toEqual([
@@ -65,13 +69,12 @@ describe('measureBlockLines', () => {
     block.getBoundingClientRect = () => rect(0, 80);
     const plain = document.createElement('span');
     plain.textContent = 'Kept text on the first line ';
-    plain.getClientRects = () => Object.assign([rect(0, 20)]) as unknown as DOMRectList;
+    plain.getClientRects = () => rectList([rect(0, 20)]);
     // Suggested text over the second and third lines, and hidden suggested deletion on the fourth.
     const inserted = document.createElement('ins');
     inserted.setAttribute('data-id', 's1');
     inserted.textContent = 'inserted text that wraps';
-    inserted.getClientRects = () =>
-      Object.assign([rect(20, 40), rect(40, 60)]) as unknown as DOMRectList;
+    inserted.getClientRects = () => rectList([rect(20, 40), rect(40, 60)]);
     const deleted = document.createElement('del');
     deleted.setAttribute('data-id', 's2');
     deleted.textContent = 'gone';

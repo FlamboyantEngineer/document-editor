@@ -3,7 +3,7 @@
 // columns leading.
 
 import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
-import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
+import { type Command, EditorState, type Selection, type Transaction } from 'prosemirror-state';
 import {
   addColumn,
   addRow,
@@ -13,7 +13,6 @@ import {
   selectedRect,
   TableMap,
 } from 'prosemirror-tables';
-import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { fillColumns } from '../model/layout/column-widths.js';
 import { rowBoxOf } from '../pagination/object-boxes.js';
@@ -226,10 +225,10 @@ export function insertTableLines(axis: TableAxis, side: 'before' | 'after'): Com
       for (let index = 0; index < count; index += 1) {
         const table = doc.nodeAt(tablePos);
         if (!table) break;
-        const step = new Transform(doc);
+        const step = EditorState.create({ doc }).tr;
         const current = { ...rect, map: TableMap.get(table), table };
-        if (axis === 'row') addRow(step as Transaction, current, at);
-        else addColumn(step as Transaction, current, at);
+        if (axis === 'row') addRow(step, current, at);
+        else addColumn(step, current, at);
         for (const each of step.steps) tr.step(each);
         doc = step.doc;
       }

@@ -5,7 +5,7 @@
 
 import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
 import type { Writable } from '../utils/writable.js';
-import { withMergedChildren } from './merge-children.js';
+import { withMergedChildren as withChildren } from './merge-children.js';
 import { identifyBlocks } from './merge-identity.js';
 import { mergeOrder } from './merge-order.js';
 import {
@@ -45,17 +45,28 @@ export interface MergeInput {
   readonly newId?: (() => string) | undefined;
 }
 
-// An element and its children as a merge reads them; a section is one too.
-interface Element {
+type Merged = StoredNode | StoredSection;
+
+// What a merge compares of a node apart from the children it merges one by one: the node without
+// its content, or the whole node when its children are not merged apart.
+type NodeOwn = StoredNode | Omit<StoredNode, 'content'>;
+type SectionOwn = Omit<StoredSection, 'content'>;
+
+// An element and its children as a merge reads them; a section is one too. It merges into a `V`
+// (a node or a section), comparing its own settings `O` apart from its children.
+interface Element<V extends Merged, O> {
   readonly key: string;
-  readonly own: unknown;
+  readonly own: O;
   readonly children: readonly StoredNode[] | null;
-  readonly value: StoredNode | StoredSection;
+  readonly value: V;
   /** A section's settings never conflict: the reader's win when both changed them. */
   readonly section: boolean;
+  /** The element rebuilt with merged children; null when a container is left with none it needs. */
+  readonly withChildren: (own: O, children: StoredNode[]) => V | null;
 }
 
-type Merged = StoredNode | StoredSection;
+type NodeElement = Element<StoredNode, NodeOwn>;
+type SectionElement = Element<StoredSection, SectionOwn>;
 
 // Children merge one by one when each is an element with an id; otherwise the node is one block.
 function mergeableChildren(node: StoredNode): readonly StoredNode[] | null {
@@ -64,16 +75,24 @@ function mergeableChildren(node: StoredNode): readonly StoredNode[] | null {
   return content.every((child) => child.type !== 'text' && elementIdOf(child)) ? content : null;
 }
 
-function nodeElement(node: StoredNode): Element {
+function nodeElement(node: StoredNode): NodeElement {
   const children = mergeableChildren(node);
   const { content: _content, ...own } = node;
   const key = elementIdOf(node) ?? '';
-  return { key, own: children ? own : node, children, value: node, section: false };
+  const value = node;
+  return { key, own: children ? own : node, children, value, section: false, withChildren };
 }
 
-function sectionElement(section: StoredSection, index: number): Element {
+function sectionElement(section: StoredSection, index: number): SectionElement {
   const { content, ...own } = section;
-  return { key: sectionKey(section, index), own, children: content, value: section, section: true };
+  return {
+    key: sectionKey(section, index),
+    own,
+    children: content,
+    value: section,
+    section: true,
+    withChildren: (settings, children) => ({ ...settings, content: children }),
+  };
 }
 
 interface MergeContext {
@@ -103,7 +122,10 @@ function placesOf(file: DocumentFile): ReadonlyMap<string, Place> {
 
 // Conflict alternatives keep their own subtree, with any independently relocated child
 // omitted so selecting a conflicting version cannot bring back a second copy.
-function withoutMoved(element: Element, context: MergeContext): Merged | null {
+function withoutMoved<V extends Merged, O>(
+  element: Element<V, O>,
+  context: MergeContext,
+): V | null {
   if (!element.children) return element.value;
   const children: StoredNode[] = [];
   for (const child of element.children) {
@@ -111,20 +133,27 @@ function withoutMoved(element: Element, context: MergeContext): Merged | null {
     const side = context.destinations.get(key);
     if (side && context.places[side].get(key)?.parent !== element.key) continue;
     const kept = withoutMoved(nodeElement(child), context);
-    if (kept) children.push(kept as StoredNode);
+    if (kept) children.push(kept);
   }
-  return withMergedChildren(element.value, children);
+  return element.withChildren(element.own, children);
 }
 
-function mergeRetained(kept: Element, side: MovingSide, context: MergeContext): Merged | null {
+function mergeRetained<V extends Merged, O>(
+  kept: Element<V, O>,
+  side: MovingSide,
+  context: MergeContext,
+): V | null {
   if (!kept.children) return kept.value;
   const lists = { base: [], mine: [], theirs: [], [side]: kept.children };
-  return withMergedChildren(kept.value, mergeChildren(lists, context));
+  return kept.withChildren(kept.own, mergeChildren(lists, context));
 }
 
 // An element one side no longer holds: gone when the side that holds it left it as it was, kept
 // when it is new, and a conflict when one side deleted it and the other changed it.
-function mergeOneSided({ base, mine, theirs }: Versions, context: MergeContext): Merged | null {
+function mergeOneSided<V extends Merged, O>(
+  { base, mine, theirs }: Versions<V, O>,
+  context: MergeContext,
+): V | null {
   const kept = mine ?? theirs;
   if (!kept) return null;
   if (base && same(withoutMoved(base, context), withoutMoved(kept, context))) return null;
@@ -141,17 +170,21 @@ function mergeOneSided({ base, mine, theirs }: Versions, context: MergeContext):
 
 // An element both sides changed: a container merges its settings and children. Competing
 // settings on a block are a conflict, without putting a moved child back in its old container.
-function mergeBothChanged(
-  { base, mine, theirs }: { base: Element | null; mine: Element; theirs: Element },
+function mergeBothChanged<V extends Merged, O>(
+  {
+    base,
+    mine,
+    theirs,
+  }: { base: Element<V, O> | null; mine: Element<V, O>; theirs: Element<V, O> },
   context: MergeContext,
-): Merged | null {
+): V | null {
   const own = mergeOwn(base?.own, mine.own, theirs.own) ?? (mine.section ? mine.own : undefined);
   if (own !== undefined && mine.children && theirs.children) {
     const children = mergeChildren(
       { base: base?.children ?? [], mine: mine.children, theirs: theirs.children },
       context,
     );
-    return withMergedChildren(own as Merged, children);
+    return mine.withChildren(own, children);
   }
   const kept = withoutMoved(mine, context);
   const other = withoutMoved(theirs, context);
@@ -162,10 +195,10 @@ function mergeBothChanged(
 }
 
 // The three versions of one element, null where a version does not hold it.
-interface Versions {
-  base: Element | null;
-  mine: Element | null;
-  theirs: Element | null;
+interface Versions<V extends Merged, O> {
+  base: Element<V, O> | null;
+  mine: Element<V, O> | null;
+  theirs: Element<V, O> | null;
 }
 
 // The versions to merge for an element of one container. A block a side moved to another
@@ -173,23 +206,29 @@ interface Versions {
 // its versions wherever each holds them; in any other container it is left out. Read container by
 // container it would be deleted in one and new in the other, and kept in both once the other side
 // changed it. A block the other side holds no more stays where it was moved, as a new block does.
-function versionsAt(here: Versions, key: string, context: MergeContext): Versions | null {
+function versionsAt<V extends Merged, O>(
+  here: Versions<V, O>,
+  key: string,
+  { context, moved }: MergeRun<V, O>,
+): Versions<V, O> | null {
+  if (!moved) return here;
   const { places } = context;
-  const isSection = [here.base, here.mine, here.theirs].some((each) => each?.section);
-  if (isSection) return here;
   const mover = context.destinations.get(key);
   if (!mover) return here;
   if (!here[mover]) return null;
   if (!places[mover === 'mine' ? 'theirs' : 'mine'].has(key)) return here;
-  const held = (side: keyof Versions) => {
+  const held = (side: keyof Versions<V, O>) => {
     const place = places[side].get(key);
-    return place ? nodeElement(place.node) : null;
+    return place ? moved(place.node) : null;
   };
   return { base: held('base'), mine: held('mine'), theirs: held('theirs') };
 }
 
 // One element's three versions: the one side that changed it wins, and both changed alike agree.
-function mergeElement(versions: Versions, context: MergeContext): Merged | null {
+function mergeElement<V extends Merged, O>(
+  versions: Versions<V, O>,
+  context: MergeContext,
+): V | null {
   const { base, mine, theirs } = versions;
   if (!mine || !theirs) return mergeOneSided(versions, context);
   if (same(mine.value, theirs.value)) return mine.value;
@@ -202,7 +241,7 @@ function mergeElement(versions: Versions, context: MergeContext): Merged | null 
 }
 
 // An element's own settings, three ways; undefined when both sides changed them differently.
-function mergeOwn(base: unknown, mine: unknown, theirs: unknown): unknown {
+function mergeOwn<O>(base: O | undefined, mine: O, theirs: O): O | undefined {
   if (same(mine, theirs) || same(base, theirs)) return mine;
   return same(base, mine) ? theirs : undefined;
 }
@@ -216,32 +255,39 @@ function mergeChildren(
   },
   context: MergeContext,
 ): StoredNode[] {
-  const merged = mergeElements(
+  return mergeElements(
     { base: read(lists.base), mine: read(lists.mine), theirs: read(lists.theirs) },
-    context,
+    { context, moved: nodeElement },
   );
-  return merged as StoredNode[];
 }
 
-function mergeElements(
-  lists: { base: Element[]; mine: Element[]; theirs: Element[] },
-  context: MergeContext,
-): Merged[] {
-  const byKey = (elements: Element[]) => new Map(elements.map((each) => [each.key, each]));
+// A merge of one kind of element. A block a side moved to another container is read again where
+// it went with `moved`; sections never move.
+interface MergeRun<V extends Merged, O> {
+  readonly context: MergeContext;
+  readonly moved: ((node: StoredNode) => Element<V, O>) | null;
+}
+
+function mergeElements<V extends Merged, O>(
+  lists: { base: Element<V, O>[]; mine: Element<V, O>[]; theirs: Element<V, O>[] },
+  run: MergeRun<V, O>,
+): V[] {
+  const { context } = run;
+  const byKey = (elements: Element<V, O>[]) => new Map(elements.map((each) => [each.key, each]));
   const maps = { base: byKey(lists.base), mine: byKey(lists.mine), theirs: byKey(lists.theirs) };
   const keys = {
     base: lists.base.map((each) => each.key),
     mine: lists.mine.map((each) => each.key),
     theirs: lists.theirs.map((each) => each.key),
   };
-  const results = new Map<string, Merged>();
+  const results = new Map<string, V>();
   for (const key of new Set([...keys.base, ...keys.mine, ...keys.theirs])) {
     const here = {
       base: maps.base.get(key) ?? null,
       mine: maps.mine.get(key) ?? null,
       theirs: maps.theirs.get(key) ?? null,
     };
-    const versions = versionsAt(here, key, context);
+    const versions = versionsAt(here, key, run);
     const result = versions && mergeElement(versions, context);
     if (result) results.set(key, result);
   }
@@ -276,6 +322,8 @@ function mergedSettings({ base, mine, theirs }: MergeInput): Partial<DocumentFil
   return partial;
 }
 
+const sectionsOf = (file: DocumentFile) => file.sections.map(sectionElement);
+
 /**
  * Merges the reader's changes and the stored ones, both made from `base`, by element id (DOCE-
  * SESSION-4.1). A block both changed differently, or one changed and the other deleted, is a
@@ -292,11 +340,10 @@ export function mergeDocuments(input: MergeInput): DocumentMerge {
     places,
     destinations: mergedPlacements(places),
   };
-  const read = (file: DocumentFile) => file.sections.map(sectionElement);
   const sections = mergeElements(
-    { base: read(base), mine: read(mine), theirs: read(theirs) },
-    context,
-  ) as StoredSection[];
+    { base: sectionsOf(base), mine: sectionsOf(mine), theirs: sectionsOf(theirs) },
+    { context, moved: null },
+  );
   const template = same(base.template ?? null, mine.template ?? null)
     ? (theirs.template ?? null)
     : (mine.template ?? null);

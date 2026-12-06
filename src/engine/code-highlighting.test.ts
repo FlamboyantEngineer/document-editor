@@ -121,7 +121,7 @@ describe('code highlighting', () => {
 
   it("DOCE-EDITOR-6.19 preserves code highlights from the editor's own iframe window", () => {
     const frame = document.createElement('iframe');
-    document.body.appendChild(frame);
+    document.body.append(frame);
     try {
       const owner = frame.contentDocument;
       if (!owner?.defaultView) throw new Error('Expected an iframe document');

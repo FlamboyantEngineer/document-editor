@@ -2,7 +2,7 @@
 // binds to and the template pin in the `meta` type (docs/collaboration.md). The only session module
 // that loads the realtime library, so the session loads it on demand (DOCE-SESSION-3.1).
 
-import type { Doc, Transaction } from '@y/y';
+import { Doc, type Transaction, type Type, type YEvent } from '@y/y';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { EditorState, Plugin } from 'prosemirror-state';
 import {
@@ -19,16 +19,16 @@ import { tablesOf } from '../collab/table-diff.js';
 import { createCollabUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
 import { markRemote } from '../engine/transaction-kind.js';
-import type { RoomOrigin } from '../host/session-adapters.js';
+import type { RoomConnection, RoomOrigin, RoomReload } from '../host/session-adapters.js';
 import type { TemplatePin } from '../model/format/template-format.js';
-import { isFields, isString } from '../utils/value-guards.js';
+import { isFields, isFunction, isNumber, isString } from '../utils/value-guards.js';
 
 const TEMPLATE_ATTR = 'template';
 
 /** A room's shared document, as a session uses it. */
 export interface RoomBinding {
   /** The shared document this binding's plugins read and write. */
-  readonly shared: unknown;
+  readonly shared: Doc;
   /** The document the room holds, or null while it holds none; throws on one it cannot read. */
   content(): ProseMirrorNode | null;
   /**
@@ -59,8 +59,29 @@ export interface RoomBinding {
    * The content of a reload's previous document, with and without the insertions the room
    * refused (`RoomReload.refused`), or null when the reload does not name them.
    */
-  refused(previous: unknown, refused: unknown): RefusedReading | null;
+  refused(reload: RoomReload<Doc>): RefusedReading | null;
 }
+
+/** A room connection whose document is a Y.Doc of `@y/y` and whose awareness, if any, presence uses. */
+export type SharedConnection = RoomConnection<Doc, PresenceAwareness | null | undefined>;
+
+// Whether a connection's awareness is one presence can use: none, or a `@y/protocols` awareness.
+const isAwareness = (value: unknown): value is PresenceAwareness | null | undefined =>
+  value === null ||
+  value === undefined ||
+  (isFields(value) &&
+    isNumber(value.clientID) &&
+    isFunction(value.getStates) &&
+    isFunction(value.setLocalStateField) &&
+    isFunction(value.on) &&
+    isFunction(value.off));
+
+/**
+ * Whether a host's room connection holds a Y.Doc of `@y/y`, the library's own copy, and an
+ * awareness presence can use, so the session can bind to it.
+ */
+export const isSharedConnection = (connection: RoomConnection): connection is SharedConnection =>
+  connection.doc instanceof Doc && isAwareness(connection.awareness);
 
 // Whether a stored value is a template pin: a template's id, with its revision or none.
 const isPin = (value: unknown): value is TemplatePin =>
@@ -77,18 +98,17 @@ interface RoomBindingOptions {
   /** Whether the reader may change the content directly, so their editor repairs others' changes. */
   mayEdit?: (() => boolean) | undefined;
   /** The room's awareness, a `@y/protocols` awareness, when the connection has one. */
-  awareness: unknown;
+  awareness: SharedConnection['awareness'];
   /** The reader as the others see them, and the page's lifecycle (DOCE-SESSION-3.9). */
   presence: Omit<AwarenessPresenceOptions, 'awareness'>;
   /** Told once when the room comes to hold what the schema cannot read (DOCE-COLLAB-4.7). */
-  onUnreadable: (error: unknown) => void;
+  onUnreadable: <E>(error: E) => void;
 }
 
 // Presence through the room's awareness, when the connection has one.
 function presencePlugins({ awareness, presence }: RoomBindingOptions) {
   if (!awareness) return [];
-  const shared = awareness as PresenceAwareness;
-  return [createPresence(), createAwarenessPresence({ ...presence, awareness: shared })];
+  return [createPresence(), createAwarenessPresence({ ...presence, awareness })];
 }
 
 // The state with the room's content in place of its own, as the editor takes it when it binds.
@@ -99,9 +119,8 @@ function withContent(state: EditorState, content: ProseMirrorNode): EditorState 
 }
 
 /** Binds a session to a room's shared document, a Y.Doc of `@y/y`. */
-export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBinding {
+export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
   const { schema, isRemoteOrigin, mayEdit } = options;
-  const doc = shared as Doc;
   const scope = resolveRoomScope(doc, options.scope ?? createRoomScope(doc, options.fieldKey));
   const meta = scope.meta;
   const origin = { session: 'template' };
@@ -113,7 +132,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
   // Once the editor stopped on content the schema cannot read, the session neither reads the
   // room's content nor writes over it.
   let unreadable = false;
-  const onUnreadable = (error: unknown) => {
+  const onUnreadable = <E>(error: E) => {
     unreadable = true;
     options.onUnreadable(error);
   };
@@ -129,7 +148,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
     }
   };
   return {
-    shared,
+    shared: doc,
     content,
     held: (state) => {
       const held = heldFor(state);
@@ -145,10 +164,8 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
         } else writeContent(scope.content, state.doc);
       });
     },
-    refused: (previous, refused) =>
-      readRefused(previous, refused, (other) =>
-        readContent(schema, resolveRoomScope(other, scope).content),
-      ),
+    refused: (reload) =>
+      readRefused(reload, (other) => readContent(schema, resolveRoomScope(other, scope).content)),
     plugins: [
       ...presencePlugins({
         ...options,
@@ -162,7 +179,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
       const held = move && !unreadable ? content() : null;
       const moved = held && move ? move(held) : null;
       doc.transact(() => {
-        meta.setAttr(TEMPLATE_ATTR, pin as never);
+        meta.setAttr(TEMPLATE_ATTR, pin);
         if (held && moved && !moved.eq(held)) {
           scope.content.applyDelta(diffNodes(held, moved, { tables: tablesOf(scope.content) }));
         }
@@ -170,7 +187,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
     },
     followPin: (onPin) => {
       let following = true;
-      const observer = (_event: unknown, tr: Transaction) => {
+      const observer = (_event: YEvent<Type>, tr: Transaction) => {
         if (tr.origin !== origin) onPin(pinHeld());
       };
       meta.observe(observer);

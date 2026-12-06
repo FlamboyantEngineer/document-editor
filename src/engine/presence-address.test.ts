@@ -2,6 +2,8 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
+import { isFields } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { createPresence, listPeers, presenceKey, setPeers } from './presence.js';
 import { presenceSelection } from './presence-address.js';
 
@@ -61,7 +63,7 @@ describe('presence by element address', () => {
       const caret = presenceKey
         .getState(next)
         ?.decorations.find()
-        .find((each) => (each.spec as { peer?: unknown }).peer);
+        .find((each) => specValue(each, 'peer', isFields));
       expect(caret).toBeDefined();
     }
     const unknown = short.apply(

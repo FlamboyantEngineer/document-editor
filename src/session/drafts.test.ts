@@ -7,21 +7,20 @@ import type { LifecycleEvent } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
 
-const DOCUMENT: DocumentFile = {
+// A document of one paragraph saying `text`.
+const documentSaying = (text: string): DocumentFile => ({
   formatVersion: 1,
   sections: [
     {
       name: null,
       content: [
-        {
-          type: 'paragraph',
-          attrs: { id: 'a0000001' },
-          content: [{ type: 'text', text: 'Hello' }],
-        },
+        { type: 'paragraph', attrs: { id: 'a0000001' }, content: [{ type: 'text', text }] },
       ],
     },
   ],
-};
+});
+
+const DOCUMENT = documentSaying('Hello');
 
 const hostWith = () => createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
 
@@ -422,9 +421,7 @@ describe('store-mode drafts', () => {
     vi.useFakeTimers();
     const host = hostWith();
     await crashAfterTyping(host, 'Oh ');
-    const changed = JSON.parse(
-      JSON.stringify(DOCUMENT).replace('Hello', 'Hello there'),
-    ) as DocumentFile;
+    const changed = documentSaying('Hello there');
     await host.documents.save('doc', { content: changed, baseRevision: 'rev-1' });
     const session = open(host);
     await session.ready;

@@ -1,6 +1,7 @@
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
+import { clipboardEvent, dataTransfer, dragEvent } from '../../../test/clipboard-events.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { loadImagesAt, pngBytes, pngDataUri, pngFile } from '../../../test/image-files.js';
 import { type AssetAdapter, createMemoryHost } from '../../host/index.js';
@@ -28,25 +29,14 @@ function editorView(paragraphs: readonly string[] = []) {
 // A paste carrying the given files, and the HTML an application writes beside them, as the
 // clipboard hands them to the view's handler.
 function pasteOf(files: File[], html = '') {
-  const data = new Map<string, string>([['text/html', html]]);
-  return {
-    clipboardData: { files, getData: (type: string) => data.get(type) ?? '' },
-    preventDefault: vi.fn(),
-  } as unknown as ClipboardEvent;
+  return clipboardEvent('paste', dataTransfer({ files, data: { 'text/html': html } }));
 }
 
 const picture = (name: string) => pngFile(name);
 
 // A paste of HTML, with its RTF flavour, as the clipboard hands it to the view's handler.
 function htmlPasteOf(html: string, rtf = '') {
-  const data = new Map<string, string>([
-    ['text/html', html],
-    ['text/rtf', rtf],
-  ]);
-  return {
-    clipboardData: { files: [], getData: (type: string) => data.get(type) ?? '' },
-    preventDefault: vi.fn(),
-  } as unknown as ClipboardEvent;
+  return clipboardEvent('paste', dataTransfer({ data: { 'text/html': html, 'text/rtf': rtf } }));
 }
 
 const textOf = ({ state: { doc } }: EditorView) => doc.textBetween(0, doc.content.size);
@@ -349,7 +339,7 @@ describe('figurePasteHandlers', () => {
     const cells = '<table><tr><td>North</td><td>12</td></tr></table>';
     const paste = pasteOf([picture('cells.png')], cells);
     expect(handlers.handlePaste(view, paste)).toBe(false);
-    expect(paste.preventDefault).not.toHaveBeenCalled();
+    expect(paste.defaultPrevented).toBe(false);
     expect(uploaded).toEqual([]);
     view.destroy();
   });
@@ -541,12 +531,10 @@ describe('the place of pasted and dropped images', () => {
     // jsdom lays nothing out: the drop lands in the second paragraph.
     const dropped = view.state.doc.resolve(view.state.selection.from).after() + 2;
     vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: dropped, inside: -1 });
-    const drop = {
-      dataTransfer: { files: [picture('board.png')] },
+    const drop = dragEvent('drop', dataTransfer({ files: [picture('board.png')] }), {
       clientX: 10,
       clientY: 10,
-      preventDefault: vi.fn(),
-    } as unknown as DragEvent;
+    });
     expect(handlers.handleDrop(view, drop)).toBe(true);
     writeAtEnd(view, ' and');
     await uploads.finish();

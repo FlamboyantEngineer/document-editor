@@ -92,8 +92,10 @@ function insertionIds(doc: ProseMirrorNode, author: string): Set<string> {
 
 // The runs of `before`'s content that `without` lacks and the writer had typed as their own
 // insertion, by where they stood in `without`.
-function blockRuns(before: ProseMirrorNode, without: ProseMirrorNode, owner: Owner) {
-  const id = before.attrs.dataId as string;
+function blockRuns(
+  { id, before, without }: { id: string; before: ProseMirrorNode; without: ProseMirrorNode },
+  owner: Owner,
+) {
   const had = piecesOf(before);
   const kept = piecesOf(without);
   const runs: RefusedRun[] = [];
@@ -153,7 +155,9 @@ function refusedRuns(reading: RefusedReading, owner: Owner): RefusedRun[] {
   const without = textblocksById(reading.without);
   return [...textblocksById(reading.before)].flatMap(([id, { node }]) => {
     const kept = without.get(id);
-    return kept && !kept.node.eq(node) ? blockRuns(node, kept.node, owner) : [];
+    return kept && !kept.node.eq(node)
+      ? blockRuns({ id, before: node, without: kept.node }, owner)
+      : [];
   });
 }
 
@@ -184,6 +188,13 @@ function withTyped(state: EditorState, runs: readonly RefusedRun[], reading: Ref
   };
 }
 
+/** A state with refused typing written again, and what it wrote. */
+interface RestoredTyping {
+  state: EditorState;
+  /** The ids of the insertions made and the keys of the runs written as typed. */
+  added: string[];
+}
+
 /**
  * The state with the refused runs written again, each where the room's text block now has its
  * place: as a new pending insertion of the writer's, or, for text a writer who may edit typed
@@ -196,7 +207,7 @@ export function withRefusedTyping(
   state: EditorState,
   reading: RefusedReading,
   owner: Owner,
-): { state: EditorState; added: string[] } {
+): RestoredTyping {
   const runs = refusedRuns(reading, owner);
   const typed = withTyped(state, runs, reading);
   const suggestedRuns = runs.filter((run) => run.suggested);

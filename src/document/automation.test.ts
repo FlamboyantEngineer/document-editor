@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readDocumentFixture, readTemplateFixture } from '../../test/stored-file-fixtures.js';
 import { listSuggestions } from '../engine/suggestion-decisions.js';
 import {
   createDocumentSchema,
@@ -9,20 +9,19 @@ import {
   readDocumentFile,
   resolveTemplateFile,
   type StoredNode,
-  type TemplateFile,
 } from '../model/index.js';
 import { applyStoredEdits, describeDocument, type StoredEditOptions } from './automation.js';
 
 const schema = createDocumentSchema();
 const FIXTURES = 'test/fixtures/documents';
 
-const fixture = <T>(name: string) =>
-  JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')) as T;
+const documentFixture = (name: string) => readDocumentFixture(join(FIXTURES, `${name}.json`));
+const templateFixture = (id: string) => readTemplateFixture(join(FIXTURES, `templates/${id}.json`));
 
 function storedFixture(name: string) {
-  const content = fixture<DocumentFile>(name);
-  const template = resolveTemplateFile(fixture<TemplateFile>(`templates/${content.template?.id}`), {
-    loadTemplate: (id) => fixture<TemplateFile>(`templates/${id}`),
+  const content = documentFixture(name);
+  const template = resolveTemplateFile(templateFixture(`${content.template?.id}`), {
+    loadTemplate: (id) => templateFixture(id),
   });
   return { stored: { content, revision: 'r1' }, template };
 }

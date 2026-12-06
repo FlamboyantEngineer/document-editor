@@ -8,7 +8,7 @@ import {
   FourSidePropertyStrip,
 } from '@flamboyantengineer/ui-components/four-side-property-strip';
 import { useContext, useEffect, useState } from 'react';
-import { isString } from '../../utils/value-guards.js';
+import { isString, type JsonValue } from '../../utils/value-guards.js';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';
 import { SettingProblemsContext } from './template-problems.js';
 import type { Rows } from './template-rows.js';
@@ -27,7 +27,7 @@ const MILLIMETRES = new Map<string, number>([
  * A length in the unit given, with every digit it holds, so 0.125in stays 0.125, rounded only past
  * a conversion's noise; null when it is not a length.
  */
-function lengthIn(value: unknown, unit: 'mm' | 'in' | 'pt' | 'px'): number | null {
+function lengthIn(value: JsonValue | undefined, unit: 'mm' | 'in' | 'pt' | 'px'): number | null {
   const match = /^(\d+(?:\.\d+)?)(mm|cm|in|pt|px)$/.exec(String(value ?? '').trim());
   const factor = match ? MILLIMETRES.get(match[2] ?? '') : undefined;
   if (!match || !factor) return null;
@@ -36,7 +36,7 @@ function lengthIn(value: unknown, unit: 'mm' | 'in' | 'pt' | 'px'): number | nul
 }
 
 /** The unit a page size's margins are written in: millimetres for A and B sizes, else inches. */
-const marginUnit = (size: unknown): 'mm' | 'in' =>
+const marginUnit = (size: JsonValue | undefined): 'mm' | 'in' =>
   isString(size) && /^[AB]\d+$/.test(size) ? 'mm' : 'in';
 
 const SIDES: readonly BoxSide[] = ['top', 'right', 'bottom', 'left'];
@@ -157,22 +157,17 @@ export function SidesRow({
 }) {
   const { target, labels, props } = context;
   const [invalid, setInvalid] = useState<ReadonlySet<BoxSide>>(new Set());
-  const [problems] = useState(
-    () =>
-      Object.fromEntries(
-        SIDES.map((side) => [
-          side,
-          (isInvalid: boolean) =>
-            setInvalid((before) => {
-              if (before.has(side) === isInvalid) return before;
-              const next = new Set(before);
-              if (isInvalid) next.add(side);
-              else next.delete(side);
-              return next;
-            }),
-        ]),
-      ) as Record<BoxSide, (isInvalid: boolean) => void>,
-  );
+  const [problems] = useState(() => {
+    const told = (side: BoxSide) => (isInvalid: boolean) =>
+      setInvalid((before) => {
+        if (before.has(side) === isInvalid) return before;
+        const next = new Set(before);
+        if (isInvalid) next.add(side);
+        else next.delete(side);
+        return next;
+      });
+    return { top: told('top'), right: told('right'), bottom: told('bottom'), left: told('left') };
+  });
   const read = (at: readonly string[]) => ({
     own: settingAt(target.own, at),
     inherited: target.inherited ? settingAt(target.inherited, at) : undefined,

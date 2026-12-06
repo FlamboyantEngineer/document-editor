@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
+import { clipboardEvent } from '../../test/clipboard-events.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
@@ -102,8 +103,7 @@ function copy(view: EditorView, cut: boolean): string {
   return html;
 }
 
-const paste = (view: EditorView, html: string) =>
-  view.pasteHTML(html, new Event('paste') as unknown as ClipboardEvent);
+const paste = (view: EditorView, html: string) => view.pasteHTML(html, clipboardEvent('paste'));
 
 const anchored = (view: EditorView) =>
   listCommentAnchors(view.state.doc).map(({ thread, text: quote }) => `${thread}:${quote}`);

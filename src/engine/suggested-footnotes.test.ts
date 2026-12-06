@@ -1,6 +1,6 @@
 import { joinBackward, splitBlock } from 'prosemirror-commands';
 import type { Command, EditorState } from 'prosemirror-state';
-import type { DecorationSet } from 'prosemirror-view';
+import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import {
   caretAt,
@@ -109,8 +109,8 @@ const withEntries = (state: EditorState) =>
 // Each entry the view marks, as its footnote's id and the change its marker's suggestion makes.
 const marked = (state: EditorState) => {
   const plugin = state.plugins.at(-1);
-  const set = plugin?.getState(state) as DecorationSet | undefined;
-  return (set?.find() ?? []).map((decoration) => {
+  const set: unknown = plugin?.getState(state);
+  return (set instanceof DecorationSet ? set.find() : []).map((decoration) => {
     const node = state.doc.nodeAt(decoration.from);
     const change = specValue(decoration, 'footnoteSuggestion', isString);
     return `${String(node?.attrs.footnoteId)}:${change ?? ''}`;

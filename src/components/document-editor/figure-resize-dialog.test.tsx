@@ -10,7 +10,7 @@ import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { FigureResizeDialog } from './figure-resize-dialog.js';
 
 // A view of one figure, selected, its pages' content 600 pixels wide.
-function figureView(attrs: Record<string, unknown> = {}) {
+function figureView(attrs: NonNullable<StoredNode['attrs']> = {}) {
   const figure: StoredNode = {
     type: 'figure',
     attrs: { src: 'https://example.com/a.png', width: 400, height: 200, ...attrs },

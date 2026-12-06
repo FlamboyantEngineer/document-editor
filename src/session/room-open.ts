@@ -2,14 +2,16 @@
 // collaboration adapter, its first sync, and the room's shared document bound for the session. The
 // binding, and with it the realtime library, loads only now (DOCE-SESSION-3.1).
 
+import type { Doc } from '@y/y';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import type { AwarenessPresenceOptions } from '../collab/awareness.js';
 import type { RefusedReading } from '../collab/refused-content.js';
 import type { EditorHost, HostError, HostResult } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
 import type { DocumentDraft, RoomConnection, RoomState } from '../host/session-adapters.js';
 import { accessDrafts } from './draft-access.js';
 import { failure, loadCapabilities } from './open-document.js';
-import type { RoomBinding } from './room-binding.js';
+import type { RoomBinding, SharedConnection } from './room-binding.js';
 import { roomRefusal } from './room-status.js';
 import { createValueStore, type WritableStore } from './value-store.js';
 
@@ -24,11 +26,11 @@ function presenceUser(host: EditorHost) {
 
 /** A document's room, connected and bound, and what the reader may do there. */
 export interface OpenedRoom {
-  connection: RoomConnection;
+  connection: SharedConnection;
   /** The binding to the connection's document; a reload binds its new one (`rebind`). */
   binding: RoomBinding;
   /** Binds the session to `doc`, the document a reload of the connection holds the room in. */
-  rebind(doc: unknown): RoomBinding;
+  rebind(doc: Doc): RoomBinding;
   capabilities: EditorCapabilities;
   /** The draft the session opened on, without waiting for the room's first sync, or null. */
   draft: RoomDraft | null;
@@ -45,7 +47,7 @@ export interface OpenedRoom {
 }
 
 /** An error as a failure of the room's: its content cannot be read, or it cannot be reached. */
-export const roomFailure = (error: unknown): HostError =>
+export const roomFailure = <E>(error: E): HostError =>
   failure('unavailable', error instanceof Error ? error.message : undefined);
 
 /** The room's content, or why the schema cannot read it. */
@@ -56,6 +58,9 @@ export function roomContent(binding: RoomBinding): HostResult<ProseMirrorNode | 
     return { ok: false, error: roomFailure(error) };
   }
 }
+
+// What the waits below call before they set what they really call.
+const doNothing = () => {};
 
 const ABORTED = failure('unavailable', 'The session was closed.');
 
@@ -69,7 +74,7 @@ async function roomDraft(host: EditorHost, documentId: string): Promise<RoomDraf
 // Waits for the connection's first sync: null once it synced, or why it did not.
 async function firstSync(connection: RoomConnection, signal: AbortSignal) {
   if (signal.aborted) return ABORTED;
-  let abort = () => {};
+  let abort = doNothing;
   const aborted = new Promise<void>((resolve) => {
     abort = resolve;
     signal.addEventListener('abort', abort, { once: true });
@@ -97,12 +102,14 @@ export async function openRoom(
     signal,
     skipDraft = false,
     fieldKey,
+    reader,
   }: {
     documentId: string;
     schema: Schema;
     signal: AbortSignal;
     skipDraft?: boolean;
-    fieldKey?: string;
+    fieldKey?: string | undefined;
+    reader?: Pick<AwarenessPresenceOptions, 'isReader' | 'placed'> | undefined;
   },
   onConnected: () => void,
 ): Promise<HostResult<OpenedRoom>> {
@@ -111,13 +118,17 @@ export async function openRoom(
   // A draft of another generation is merged in once the room synced (DOCE-SESSION-6.10).
   const draft = skipDraft ? undefined : await roomDraft(host, documentId);
   if (signal.aborted) return { ok: false, error: ABORTED };
-  const [connected, capabilities, { bindRoom }] = await Promise.all([
+  const [connected, capabilities, { bindRoom, isSharedConnection }] = await Promise.all([
     collaboration.connect(documentId, { signal, draft }),
     loadCapabilities(host, documentId),
     import('./room-binding.js'),
   ]);
   if (!connected.ok) return connected;
   const connection = connected.value;
+  if (!isSharedConnection(connection)) {
+    connection.close();
+    return { ok: false, error: failure('unavailable', 'The room holds no shared document.') };
+  }
   let error: HostError | null = signal.aborted ? ABORTED : null;
   if (!error) onConnected();
   if (!error && !draft) error = await firstSync(connection, signal);
@@ -126,14 +137,14 @@ export async function openRoom(
     return { ok: false, error };
   }
   const unreadable = createValueStore<HostError | null>(null);
-  const rebind = (doc: unknown) =>
+  const rebind = (doc: Doc) =>
     bindRoom(doc, {
       schema,
       fieldKey,
       isRemoteOrigin: (origin) => connection.isRemoteOrigin(origin),
       mayEdit: () => capabilities.edit,
       awareness: connection.awareness,
-      presence: { user: presenceUser(host), lifecycle: host.lifecycle },
+      presence: { ...reader, user: presenceUser(host), lifecycle: host.lifecycle },
       onUnreadable: (error) => unreadable.set(roomFailure(error)),
     });
   const binding = rebind(connection.doc);
@@ -157,7 +168,7 @@ export async function openRoom(
 export async function whenKept(connection: RoomConnection): Promise<boolean> {
   const now = connection.state();
   if (now.status === 'disconnected') return !now.hasUnconfirmedChanges;
-  let stop = () => {};
+  let stop = doNothing;
   const disconnected = new Promise<boolean>((resolve) => {
     stop = connection.subscribe((state: RoomState) => {
       if (state.status === 'disconnected') resolve(!state.hasUnconfirmedChanges);

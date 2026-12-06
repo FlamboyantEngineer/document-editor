@@ -3,8 +3,9 @@
 // their anchors, show them. A layout that throws, or a run of layouts that never stops moving the
 // pages, fails instead.
 
-/** Whether an editor's pages are being laid out, are settled, or failed to settle. */
-export type LayoutState = 'pending' | 'settled' | 'failed';
+import type { LayoutState } from '../engine/snapshot-ready.js';
+
+export type { LayoutState };
 
 /** What readiness reads and tells. */
 interface LayoutReadinessOptions {

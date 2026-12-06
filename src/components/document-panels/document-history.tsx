@@ -217,13 +217,16 @@ function SessionHistory<R>(props: DocumentHistoryProps<R>) {
     const fail = (message: string) => {
       if (pick === picks.current) setError(message);
     };
-    versions.viewVersion(revision, { returnTo, compareWith }).then(
-      (shown) => {
+    const viewing = async () => {
+      try {
+        const shown = await versions.viewVersion(revision, { returnTo, compareWith });
         if (!shown.ok) fail(shown.error.message ?? shown.error.kind);
-      },
-      // A version that could not be read at all says so too, as one the host refused does.
-      (cause: unknown) => fail(cause instanceof Error ? cause.message : String(cause)),
-    );
+      } catch (error) {
+        // A version that could not be read at all says so too, as one the host refused does.
+        fail(error instanceof Error ? error.message : String(error));
+      }
+    };
+    void viewing();
   };
   // Going back also stops a version still being read from showing later.
   const leave = () => {

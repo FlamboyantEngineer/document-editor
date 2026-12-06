@@ -21,6 +21,7 @@ import { pagesLayout } from '../pagination/pages-layout.js';
 import { createProjectionMap } from '../pagination/projection-map.js';
 import { createPagesTextEngine } from '../pagination/text-engine.js';
 import type { DrawnLines } from '../pagination/text-engine-types.js';
+import { isJsonObject, isJsonValue } from '../utils/value-guards.js';
 import { linesContent } from './print-lines.js';
 import { drawLayoutPages, renderLayoutPrintPage } from './print-pages.js';
 import { isPrintElement } from './print-tree.js';
@@ -290,7 +291,8 @@ describe('renderLayoutPrintPage', () => {
     const view = new EditorView(document.createElement('div'), { state, editable: () => false });
     views.push(view);
     const layout = pagesLayout(state);
-    expect(layout?.objects).toEqual([{ pos: expect.any(Number) as number, ...box }]);
+    expect(layout?.objects).toMatchObject([box]);
+    expect(layout?.objects?.[0]?.pos).toBeTypeOf('number');
     if (!layout) throw new Error('no layout');
     const printed = new DOMParser().parseFromString(
       renderLayoutPrintPage(layout, BASE_TEMPLATE),
@@ -445,13 +447,16 @@ describe('renderLayoutPrintPage', () => {
       { digits: '4', number: '998', wraps: 1 },
       { digits: '4', number: '998', wraps: 1 },
     ]);
-    const saved = JSON.parse(JSON.stringify(layout)) as typeof layout;
+    const saved = structuredClone(layout);
     expect(gutters(print(saved))).toEqual(gutters(view.dom));
-    const old = JSON.parse(
-      JSON.stringify(layout, (key, value: unknown) =>
+    // A layout saved before code blocks recorded their gutter digits.
+    const oldDoc: unknown = JSON.parse(
+      JSON.stringify(layout.doc, <V>(key: string, value: V) =>
         key === 'codeGutterDigits' ? undefined : value,
       ),
-    ) as typeof layout;
+    );
+    if (!isJsonObject(oldDoc)) throw new Error('The layout holds its document as JSON.');
+    const old = { ...layout, doc: oldDoc };
     expect(gutters(print(old)).map(({ digits }) => digits)).toEqual(['3', '3']);
   });
 
@@ -1173,7 +1178,7 @@ describe('lists of contents drawn from the layout', () => {
       ['Scope', 'h1'],
       ['Results of the survey', 'h2'],
     ]);
-    expect(JSON.parse(JSON.stringify(layout))).toEqual(layout);
+    expect(isJsonValue(layout)).toBe(true);
   });
 
   it('DOCE-PAGINATION-13.14 prints and views each list as the pages view draws it, its rows linked', () => {

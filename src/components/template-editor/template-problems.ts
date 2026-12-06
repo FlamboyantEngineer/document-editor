@@ -7,6 +7,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { validateTemplateFile } from '../../model/format/template-format-validate.js';
 import type { TemplateFile } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 
 type Validate = typeof validateTemplateFile;
 
@@ -37,6 +38,17 @@ function useValidate(): Validate | null {
 
 /** The problems of the scope shown, by a setting's path in it, such as `styles.heading1.size`. */
 type SettingProblems = ReadonlyMap<string, string>;
+
+/** A template's problems, and those of the scope shown, by setting. */
+interface TemplateProblems {
+  errors: readonly string[];
+  problems: SettingProblems;
+}
+
+// Whether the scope's problems read back are what they were written as: a setting and its problem.
+const isProblemEntries = (value: unknown): value is [string, string][] =>
+  Array.isArray(value) &&
+  value.every((entry) => Array.isArray(entry) && entry.length === 2 && entry.every(isString));
 
 // An id and a parent are the host's to check before it saves: it asks for an id the template lacks
 // and refuses a parent that inherits from the template.
@@ -101,7 +113,7 @@ export function useTemplateProblems(
     listed: TemplateFile;
     scope: string | null;
   },
-): { errors: readonly string[]; problems: SettingProblems } {
+): TemplateProblems {
   const { resolved, listed, scope } = options;
   const types = options.referenceTypes?.map((each) => each.type).join('\n');
   const validate = useValidate();
@@ -113,10 +125,10 @@ export function useTemplateProblems(
     [validate, template, resolved, types],
   );
   const signature = JSON.stringify([...scopeProblemsOf(errors, { listed, scope })]);
-  const problems = useMemo(
-    () => new Map(JSON.parse(signature) as [string, string][]) as SettingProblems,
-    [signature],
-  );
+  const problems: SettingProblems = useMemo(() => {
+    const entries: unknown = JSON.parse(signature);
+    return new Map(isProblemEntries(entries) ? entries : []);
+  }, [signature]);
   return { errors, problems };
 }
 

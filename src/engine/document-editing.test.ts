@@ -3,6 +3,7 @@ import { type Command, EditorState, TextSelection, type Transaction } from 'pros
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
+import type { TelemetryAdapter } from '../host/adapters.js';
 import {
   createDocumentKit,
   documentRegions,
@@ -453,10 +454,10 @@ describe('the editing extension', () => {
 
 describe('load trace', () => {
   it('DOCE-EDITOR-6.32 measures how long each plugin group took to build, by its name', () => {
-    const measure = vi.fn();
+    const measure = vi.fn<TelemetryAdapter['measure']>();
     const plugins = createDocumentEditing(documentSchema, { telemetry: { measure } });
     expect(plugins.length).toBeGreaterThan(0);
-    const names = measure.mock.calls.map(([, , attributes]) => attributes.extension as string);
+    const names = measure.mock.calls.map(([, , attributes]) => attributes?.extension);
     expect(names).toEqual(expect.arrayContaining(['element-ids', 'footnotes', 'tables']));
     expect(new Set(names).size).toBe(names.length);
     for (const [name, duration] of measure.mock.calls) {

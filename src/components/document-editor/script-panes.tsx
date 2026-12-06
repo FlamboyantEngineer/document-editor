@@ -91,6 +91,19 @@ interface ScriptPreviewRequest {
   readonly signal?: AbortSignal | undefined;
 }
 
+// The runner's result, or a runner that threw as one that reported itself unavailable.
+async function runForPreview(
+  runner: ScriptRunnerAdapter,
+  input: Parameters<ScriptRunnerAdapter['run']>[0],
+  signal: AbortSignal | undefined,
+): Promise<Awaited<ReturnType<ScriptRunnerAdapter['run']>>> {
+  try {
+    return await runner.run(input, signal);
+  } catch (error) {
+    return { ok: false, error: { kind: 'unavailable', message: String(error) } };
+  }
+}
+
 /**
  * Runs a script for its preview, the document left as it is. The output is read here, where an
  * output the document cannot hold is a failure to say, rather than while the preview renders,
@@ -103,12 +116,11 @@ export async function previewScript(
 ): Promise<ScriptPreviewState> {
   const { doc } = view.state;
   const request = { purpose: 'preview', blockId: 'preview', source } as const;
-  const result = await runner
-    .run({ ...request, document: writeDocumentFile(doc) }, signal)
-    .catch((error: unknown) => ({
-      ok: false as const,
-      error: { kind: 'unavailable' as const, message: String(error) },
-    }));
+  const result = await runForPreview(
+    runner,
+    { ...request, document: writeDocumentFile(doc) },
+    signal,
+  );
   if (!result.ok) return { status: 'error', message: result.error.message ?? '' };
   try {
     const place = Math.min(at, doc.content.size);

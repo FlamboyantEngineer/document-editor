@@ -186,14 +186,14 @@ describe('pinned embeds', () => {
   it('DOCE-EMBEDS-3.4 pins an embed to the state it shows and lets it follow again, undoable', () => {
     let state = stateWith(STORED);
     const { pos } = onlyEmbed(state);
-    let suggested: unknown = null;
+    const suggested: unknown[] = [];
     expect(
       setEmbedPinned(pos, true)(state, (tr) => {
-        suggested = tr.getMeta(suggestionsKey);
+        suggested.push(tr.getMeta(suggestionsKey));
         state = state.apply(tr);
       }),
     ).toBe(true);
-    expect(suggested).toBe('embed');
+    expect(suggested).toEqual(['embed']);
     expect(onlyEmbed(state).node.attrs.pinned).toBe(true);
     expect(writeDocumentFile(state.doc).sections[0]?.content[0]?.content?.[1]?.attrs).toMatchObject(
       {

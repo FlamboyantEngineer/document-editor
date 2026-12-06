@@ -37,7 +37,7 @@ import {
   settingAt,
   type TemplateSetting,
   type TemplateSettingsLabels,
-  withSetting,
+  withSectionSetting,
 } from './template-settings.js';
 
 /** The scope's text. */
@@ -293,7 +293,7 @@ function SectionNameRow({ section, props }: { section: TemplateSection; props: S
 
 // What a section's unset flag means: an unset restart restarts when the section sets its own
 // heading or paragraph styles (`sectionRestartsNumbering`); the others have no implied value.
-function impliedSetting(section: TemplateSection, id: string): unknown {
+function impliedSetting(section: TemplateSection, id: string): boolean | undefined {
   if (id !== 'restartNumbering') return undefined;
   const { restartNumbering: _own, ...rest } = section;
   return sectionRestartsNumbering(rest);
@@ -304,7 +304,6 @@ export function SectionRows(props: ScopeProps) {
   const { template, scope, onChange, labels, isDisabled } = props;
   const section = template.sections?.find((entry) => entry.name === scope);
   if (!section || scope === null) return null;
-  const own = section as unknown as TemplateFile;
   return (
     <PropertySection id="section" title={labels.section} defaultExpanded>
       <SectionNameRow key={section.name} section={section} props={props} />
@@ -312,10 +311,10 @@ export function SectionRows(props: ScopeProps) {
         <SettingRow
           key={setting.id}
           setting={setting}
-          value={settingAt(own, setting.path)}
+          value={settingAt(section, setting.path)}
           inherited={impliedSetting(section, setting.id)}
           onChange={(value) => {
-            const next = withSetting(own, setting.path, value) as unknown as TemplateSection;
+            const next = withSectionSetting(section, setting.path, value);
             onChange(withNamedSection(template, scope, () => next));
           }}
           inheritedLabel={labels.inherited}

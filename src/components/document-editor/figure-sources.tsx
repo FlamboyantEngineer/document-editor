@@ -37,7 +37,7 @@ export interface PickedAsset {
 
 type Upload = { readonly file: File; readonly error?: string | undefined; readonly done: boolean };
 
-function failureMessage(reason: unknown, fallback: string): string {
+function failureMessage<R>(reason: R, fallback: string): string {
   const message = reason instanceof Error ? reason.message : reason;
   return isString(message) && message.trim() ? message : fallback;
 }
@@ -80,7 +80,7 @@ export function useFigureUpload(
     const controller = new AbortController();
     running.current = controller;
     setUpload({ file, done: false });
-    const failed = (reason: unknown) => {
+    const failed = <R,>(reason: R) => {
       if (!controller.signal.aborted) {
         running.current = null;
         setUpload({ file, done: true, error: failureMessage(reason, labels.uploadFailed) });
@@ -236,7 +236,7 @@ export async function editHostedDiagram(
   diagrams: DiagramAdapter,
   { current, signal, fallback, onSave, onFinish, onError }: DiagramEditRequest,
 ): Promise<void> {
-  const failed = (reason: unknown) => {
+  const failed = <R,>(reason: R) => {
     if (!signal.aborted) onError(failureMessage(reason, fallback));
   };
   const save = (stored: StoredDiagram) => {

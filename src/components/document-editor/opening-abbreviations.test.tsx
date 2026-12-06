@@ -1,4 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react';
+import type { Attrs } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -67,12 +68,13 @@ function viewCiting(expansion: string) {
   return { view, changes };
 }
 
-const expansionOf = (view: EditorView) => {
-  let found: unknown = null;
+// The attributes of the last abbreviation the document cites.
+const abbreviationOf = (view: EditorView) => {
+  const found: Attrs[] = [];
   view.state.doc.descendants((node) => {
-    if (node.type.name === 'abbreviation_reference') found = node.attrs.expansion;
+    if (node.type.name === 'abbreviation_reference') found.push(node.attrs);
   });
-  return found;
+  return found.at(-1);
 };
 
 describe('refreshing abbreviations on opening', () => {
@@ -89,7 +91,9 @@ describe('refreshing abbreviations on opening', () => {
         }),
       { initialProps: { plugins: view.state.plugins } },
     );
-    await waitFor(() => expect(expansionOf(view)).toBe('Ground support equipment'));
+    await waitFor(() =>
+      expect(abbreviationOf(view)).toMatchObject({ expansion: 'Ground support equipment' }),
+    );
     expect(changes).toHaveLength(1);
     expect(changes[0]?.getMeta(ABBREVIATION_CACHE_REFRESH_META)).toBe(true);
     expect(changes[0]?.getMeta('addToHistory')).toBe(false);
@@ -159,7 +163,9 @@ describe('refreshing abbreviations on opening', () => {
       }),
     );
     view.updateState(given);
-    await waitFor(() => expect(expansionOf(view)).toBe('Ground support equipment'));
+    await waitFor(() =>
+      expect(abbreviationOf(view)).toMatchObject({ expansion: 'Ground support equipment' }),
+    );
     expect(changes).toHaveLength(1);
   });
 
@@ -199,7 +205,9 @@ describe('refreshing abbreviations on opening', () => {
     await Promise.resolve();
     expect(stale.changes).toEqual([]);
     rerender({ view: shown.view });
-    await waitFor(() => expect(expansionOf(shown.view)).toBe('Ground support equipment'));
+    await waitFor(() =>
+      expect(abbreviationOf(shown.view)).toMatchObject({ expansion: 'Ground support equipment' }),
+    );
     expect(shown.changes).toHaveLength(1);
   });
 });

@@ -149,11 +149,11 @@ describe('inline completion', () => {
     state = run(state, acceptCompletion);
     const marks = state.doc
       .nodeAt(pos)
-      ?.marks.map((mark) => [mark.type.name, mark.attrs.dataAuthor]);
+      ?.marks.map((mark) => ({ ...mark.attrs, type: mark.type.name }));
     expect(marks).toEqual(
       expect.arrayContaining([
-        ['insertion', 'ada'],
-        ['contributor', 'ada'],
+        expect.objectContaining({ type: 'insertion', dataAuthor: 'ada' }),
+        expect.objectContaining({ type: 'contributor', dataAuthor: 'ada' }),
       ]),
     );
     expect(state.selection.head).toBe(pos + ' one second.'.length);

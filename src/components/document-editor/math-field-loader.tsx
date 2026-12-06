@@ -14,18 +14,21 @@ const listeners = new Set<() => void>();
 
 /** Loads the field, once; after a failed load the next call loads it again. */
 export function loadMathField(): Promise<MathFieldComponent> {
-  loading ??= SURFACE_LOADERS.math().then(
-    ({ MathField }) => {
-      loaded = MathField;
-      for (const listener of listeners) listener();
-      return MathField;
-    },
-    (error: unknown) => {
-      loading = null;
-      throw error;
-    },
-  );
+  loading ??= loadOnce();
   return loading;
+}
+
+// One load of the field, which tells the listeners once it loaded and forgets itself if it failed.
+async function loadOnce(): Promise<MathFieldComponent> {
+  try {
+    const { MathField } = await SURFACE_LOADERS.math();
+    loaded = MathField;
+    for (const listener of listeners) listener();
+    return MathField;
+  } catch (error) {
+    loading = null;
+    throw error;
+  }
 }
 
 const subscribe = (listener: () => void) => {

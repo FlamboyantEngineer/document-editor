@@ -1,6 +1,6 @@
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { decorationAttrsIfAny } from '../../test/decorations.js';
+import { decorationAttrsIfAny, isProseMirrorNode } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import {
   assignStoredIds,
@@ -9,7 +9,7 @@ import {
   templatePreviewDocument,
   templatePreviewPrevious,
 } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import { specValue } from './decoration-spec.js';
 import { diffText } from './text-diff.js';
 import { createVersionChanges, refreshVersionChanges, versionChanges } from './version-changes.js';
@@ -462,7 +462,10 @@ const words = (before: StoredNode[], after: StoredNode[]) => {
   const changes = compareVersions(read(...before), doc).map(({ shown: _, ...change }) => change);
   return versionChangeDecorations(doc, changes, 'markup')
     .find()
-    .map((decoration) => decoration.spec as { insertedText?: string; side?: number })
+    .map((decoration) => ({
+      insertedText: specValue(decoration, 'insertedText', isString),
+      side: specValue(decoration, 'side', isNumber),
+    }))
     .filter((spec) => spec.insertedText !== undefined || spec.side !== undefined)
     .sort((a, b) => (a.side ?? 0) - (b.side ?? 0))
     .map(({ insertedText, side }) => [insertedText ?? 'break', side]);
@@ -499,7 +502,7 @@ describe('showing version changes', () => {
     );
     // The deleted block shows as a block of its own, its neighbour unmarked.
     const deleted = (decoration: (typeof markup)[number]) =>
-      (decoration.spec as { deletedBlock?: unknown }).deletedBlock !== undefined;
+      specValue(decoration, 'deletedBlock', isProseMirrorNode) !== undefined;
     expect(markup.filter(deleted)).toHaveLength(1);
     expect(attrsOf(markup)).not.toContainEqual({ 'data-diff-deletion': 'after' });
     // In bars, the replaced word is marked for its line's bar, no deleted text shows, and the

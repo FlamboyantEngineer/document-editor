@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectInstance, expectPresent } from '../../../test/narrowing.js';
 import { openSections } from '../../../test/property-sections.js';
 import {
   LOADED,
@@ -237,8 +238,8 @@ describe('TemplateWorkspace', () => {
       const history = await showHistory(user);
       const rows = await within(history).findAllByRole('row', {}, LOADED);
       expect(rows).toHaveLength(2);
-      expect(within(rows[0] as HTMLElement).getByText(/^Person /)).toBeInTheDocument();
-      await versionAction(user, rows[1] as HTMLElement, 'View version');
+      expect(within(expectPresent(rows[0])).getByText(/^Person /)).toBeInTheDocument();
+      await versionAction(user, expectPresent(rows[1]), 'View version');
       expect(await screen.findByText('Version 1, read only', {}, LOADED)).toBeInTheDocument();
       await user.click(screen.getByRole('tab', { name: 'Properties' }));
       expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Report');
@@ -284,7 +285,10 @@ describe('TemplateWorkspace', () => {
       );
       expect(root()).toHaveAttribute('data-layout', 'web');
       // A web-layout template has no page size, orientation, header or footer rows; margins stay.
-      const settings = document.querySelector('.de-template-workspace__settings') as HTMLElement;
+      const settings = expectInstance(
+        document.querySelector('.de-template-workspace__settings'),
+        HTMLElement,
+      );
       expect(within(settings).queryByText('Page size')).not.toBeInTheDocument();
       expect(within(settings).queryByText('Orientation')).not.toBeInTheDocument();
       expect(within(settings).queryByText('Header & footer')).not.toBeInTheDocument();
@@ -522,7 +526,7 @@ describe('TemplatePicker', () => {
     await user.click(screen.getByRole('button', { name: /Template/ }));
     const options = await screen.findAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual(['a', 'Alpha c', 'Beta b']);
-    await user.click(options[2] as HTMLElement);
+    await user.click(expectPresent(options[2]));
     expect(onSelectionChange).toHaveBeenCalledWith('b');
   });
 });

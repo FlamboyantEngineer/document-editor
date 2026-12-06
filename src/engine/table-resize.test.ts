@@ -7,6 +7,7 @@ import { installEditorDom } from '../../test/editor-dom.js';
 import { appendElement } from '../../test/elements.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { stringOrNull } from './attr-values.js';
 import { createEditLock } from './edit-lock.js';
 import { setObjectLayout } from './figure-commands.js';
 import { createObjectViews } from './object-views.js';
@@ -200,7 +201,8 @@ function tableAt(view: EditorView): number {
   return found;
 }
 
-const layoutOf = (view: EditorView) => view.state.doc.nodeAt(tableAt(view))?.attrs.objectLayout;
+const layoutOf = (view: EditorView) =>
+  stringOrNull(view.state.doc.nodeAt(tableAt(view))?.attrs.objectLayout);
 
 describe('dragging a column border', () => {
   afterEach(() => {

@@ -30,6 +30,9 @@ import { aliasTemplateFonts } from '../../pagination/served-template.js';
 import { familyKey } from '../../utils/font-keys.js';
 import { useReportedFonts } from './banners.js';
 
+/** What loads the pages' served fonts: `loadPagesFonts`, or a stand-in a test drives. */
+export type LoadPagesFonts = typeof loadPagesFonts;
+
 /** The served fonts the pages are laid out with, or why they cannot be. */
 export interface PagesFontsState {
   /** Why the pages cannot be laid out, so the document shows in the web layout instead. */
@@ -90,7 +93,7 @@ function sameFamilies(a: readonly string[], b: readonly string[]): boolean {
 function keepLoading(
   fonts: FontsAdapter | undefined,
   currentFamilies: () => readonly string[],
-  { doc, shown }: { doc: Document; shown: LoadShown },
+  { doc, shown, loadFonts }: { doc: Document; shown: LoadShown; loadFonts: LoadPagesFonts },
 ) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -103,7 +106,7 @@ function keepLoading(
   };
   const attempt = (families = currentFamilies()): Promise<PagesFonts> => {
     noFaces = null;
-    const promise = loadPagesFonts(fonts, families, { doc, signal, retried }).then((loaded) => {
+    const promise = loadFonts(fonts, families, { doc, signal, retried }).then((loaded) => {
       if (signal.aborted) {
         if (loaded.phase === 'pretext') loaded.destroy();
         return loaded;
@@ -208,6 +211,7 @@ interface PagesTextLayout {
 function usePagesFonts(
   props: PagesFontsProps,
   measureIn: RefObject<HTMLElement | null>,
+  loadFonts: LoadPagesFonts,
 ): PagesTextLayout {
   const asked = (props.layout ?? 'page') === 'page';
   const [reason, setReason] = useState<BrowserLayoutReason | null>(null);
@@ -228,6 +232,7 @@ function usePagesFonts(
     let latest: Loading | null = null;
     const load = keepLoading(fonts, families, {
       doc,
+      loadFonts,
       shown: {
         loading(current) {
           latest = current;
@@ -248,7 +253,7 @@ function usePagesFonts(
       setDrawn(NONE);
       load.stop();
     };
-  }, [asked, fonts, measureIn]);
+  }, [asked, fonts, measureIn, loadFonts]);
   useEffect(() => {
     void fontLoad.current?.templateChanged();
   }, [props.template]);
@@ -287,9 +292,14 @@ function usePagesFonts(
 export function useShownFonts<Props extends PagesFontsProps & { fontTimeout?: number | undefined }>(
   props: Props,
   measureIn: RefObject<HTMLElement | null>,
+  loadFonts: LoadPagesFonts = loadPagesFonts,
 ) {
   const reported = useReportedFonts(props.fonts, props.fontTimeout);
-  const { text, template } = usePagesFonts({ ...props, fonts: reported.fonts }, measureIn);
+  const { text, template } = usePagesFonts(
+    { ...props, fonts: reported.fonts },
+    measureIn,
+    loadFonts,
+  );
   const unpaged = text.reason ? { layout: 'web' as const } : {};
   const shown =
     template === props.template && !text.reason ? props : { ...props, template, ...unpaged };

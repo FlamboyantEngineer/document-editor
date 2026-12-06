@@ -2,6 +2,7 @@ import type { Plugin } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { createDocumentKit, FRAGMENT_RULES, type TemplateFile } from '../model/index.js';
+import { stringOrNull } from './attr-values.js';
 import { createDocumentEditing, createDocumentEditingExtension } from './index.js';
 
 // The registries other code finds by key or by type name (DOCE-FORMAT-7.3): the editing plugins in
@@ -15,7 +16,9 @@ const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'sample' };
  * made without a key `plugin$`, so the count is left out.
  */
 const keysOf = (plugins: readonly Plugin[]) =>
-  plugins.map((plugin) => (plugin as unknown as { key: string }).key.replace(/\$\d*$/, ''));
+  plugins.map((plugin) =>
+    stringOrNull(Object.getOwnPropertyDescriptor(plugin, 'key')?.value)?.replace(/\$\d*$/, ''),
+  );
 
 const EDITING_KEYS = [
   'history',

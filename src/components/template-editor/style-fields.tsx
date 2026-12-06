@@ -8,7 +8,7 @@ import {
   PropertyStripCell,
 } from '@flamboyantengineer/ui-components/property-panel';
 import type { ReactNode } from 'react';
-import { isString } from '../../utils/value-guards.js';
+import { isObject, isString, type JsonValue } from '../../utils/value-guards.js';
 import { SettingControl, type SettingRowProps, toPoints } from './setting-controls.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
 import type { Rows } from './template-rows.js';
@@ -36,7 +36,7 @@ export function styleValue({ context, path }: StyleScope, key: readonly string[]
   return {
     own: settingAt(own, at),
     inherited: inherited ? settingAt(inherited, at) : undefined,
-    set: (value: unknown) => context.target.set(at, value),
+    set: (value: JsonValue) => context.target.set(at, value),
   };
 }
 
@@ -173,5 +173,5 @@ export function styleSummary(scope: StyleScope): string {
 /** Whether the style sets anything of its own. */
 export function isStyleOverridden(scope: StyleScope): boolean {
   const own = settingAt(scope.context.target.own, scope.path);
-  return Boolean(own && typeof own === 'object' && Object.keys(own).length);
+  return isObject(own) && Object.keys(own).length > 0;
 }

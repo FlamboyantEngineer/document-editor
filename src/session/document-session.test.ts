@@ -1,6 +1,7 @@
 import type { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
+import { stringOrNull } from '../engine/attr-values.js';
 import { repairElementIds } from '../engine/element-ids.js';
 import type { EditorHost, SavedState } from '../host/adapters.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
@@ -51,10 +52,10 @@ const typeText = (session: DocumentSession, text: string) =>
   session.update((state: EditorState) => state.apply(state.tr.insertText(text, afterFirst(state))));
 
 // The element id of the document's first paragraph.
-const paragraphId = (state: EditorState): unknown => {
-  let id: unknown = null;
+const paragraphId = (state: EditorState) => {
+  let id: string | null = null;
   state.doc.descendants((node) => {
-    if (node.type.name === 'paragraph' && id === null) id = node.attrs.dataId;
+    if (node.type.name === 'paragraph' && id === null) id = stringOrNull(node.attrs.dataId);
     return id === null;
   });
   return id;

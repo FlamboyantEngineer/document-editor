@@ -72,6 +72,10 @@ export interface AwarenessPresenceOptions {
   lifecycle?: PresenceLifecycle | undefined;
   /** Runs a refresh of the peers, once for a burst of changes. Defaults to `queueMicrotask`. */
   schedule?: ((run: () => void) => void) | undefined;
+  /** Whether an event is the reader's own; by default, one the browser reports as theirs. */
+  isReader?: ((event: Event) => boolean) | undefined;
+  /** Whether the reader starts placed in the content, their caret shared at once; by default not. */
+  placed?: boolean | undefined;
 }
 
 /** A value presence publishes under one field: the whole state, or one of its fields. */
@@ -238,7 +242,7 @@ function createRefresh(view: EditorView, options: AwarenessPresenceOptions, live
 function presenceView(
   view: EditorView,
   options: AwarenessPresenceOptions,
-  { gate, isReader }: { gate: PlacementGate; isReader: ReaderInput['isReader'] },
+  { gate, isReader }: { gate: PlacementGate; isReader: AwarenessPresenceOptions['isReader'] },
 ) {
   const { awareness, idleAfter = 120_000 } = options;
   const publishField = createPublisher(options);
@@ -317,25 +321,9 @@ function presenceView(
  * run (`createPresence`), along with the sync plugin (`createCollabSync`).
  */
 export function createAwarenessPresence(options: AwarenessPresenceOptions): Plugin<Activity> {
-  return awarenessPresenceWith(options, {});
-}
-
-/** How presence tells the reader's own input from what code does. */
-interface ReaderInput {
-  /** Whether an event is the reader's; by default, one the browser reports as theirs. */
-  readonly isReader?: ((event: Event) => boolean) | undefined;
-  /** Whether the reader starts placed in the content; by default not. */
-  readonly placed?: boolean | undefined;
-}
-
-/** `createAwarenessPresence`, telling the reader's input as `input` says. */
-export function awarenessPresenceWith(
-  options: AwarenessPresenceOptions,
-  input: ReaderInput,
-): Plugin<Activity> {
   // Kept by the plugin, so a reader who placed themselves stays placed when the layout makes a new
   // view or the connection comes back; a new session makes a new plugin.
-  const gate: PlacementGate = { placed: input.placed ?? false };
+  const gate: PlacementGate = { placed: options.placed ?? false };
   return new Plugin<Activity>({
     key: activityKey,
     // Kept out of the state the paged layout lays out from, and out of any second view, which would
@@ -352,6 +340,6 @@ export function awarenessPresenceWith(
         return input ? { ...value, local: value.local + 1, kind: activityOf(tr) } : value;
       },
     },
-    view: (view) => presenceView(view, options, { gate, isReader: input.isReader }),
+    view: (view) => presenceView(view, options, { gate, isReader: options.isReader }),
   });
 }

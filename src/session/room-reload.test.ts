@@ -17,6 +17,7 @@ import { createMemoryHost } from '../host/memory-host.js';
 import type { RoomReload } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
+import type { TemplatePin } from '../model/format/template-format.js';
 import {
   createDocumentSession,
   type DocumentSession,
@@ -360,7 +361,7 @@ describe('a room that refuses a change for its merge', () => {
     async (prior) => {
       rooms = createSessionRooms({ documents: [{ id: 'doc', content: DOCUMENT }] });
       const { adapter, reload } = replaceable(rooms);
-      const valid = { id: 'letter', revision: 'rev-1' };
+      const valid: TemplatePin = { id: 'letter', revision: 'rev-1' };
       const host = createMemoryHost({ templates: [{ formatVersion: 1, id: valid.id }] });
       const load = host.templates.load.bind(host.templates);
       const stalled = deferred<Awaited<ReturnType<typeof load>>>();
@@ -397,7 +398,7 @@ describe('a room that refuses a change for its merge', () => {
         expect(session.document.get()?.editingMode).toBe('read');
         expect(textOf(stateOf(session))).toBe('Intro One Two');
 
-        createRoomScope(shared).meta.setAttr('template', valid as never);
+        createRoomScope(shared).meta.setAttr('template', valid);
         await vi.waitFor(() => expect(session.reloads.get()?.reason).toBe('conflict'));
         stalled.resolve(missing);
         await stalled.promise;

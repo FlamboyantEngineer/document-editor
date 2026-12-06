@@ -14,7 +14,7 @@ import {
   storedValues,
   type TemplateFile,
 } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import { templateBlockKeys } from './template-block-render.js';
 
 /** Where a refresh takes the variables' texts from. */
@@ -33,16 +33,15 @@ export interface ValueSource {
 export type ValueRefresh = 'all' | 'missing';
 
 // The keys of the variables stored content holds, as a template's regions hold them.
-function storedKeys(value: unknown, keys: Set<string>): void {
+function storedKeys<V>(value: V, keys: Set<string>): void {
   if (Array.isArray(value)) {
     for (const each of value) storedKeys(each, keys);
     return;
   }
-  if (!value || typeof value !== 'object') return;
-  const record = value as Record<string, unknown>;
-  const attrs = record.attrs as Record<string, unknown> | undefined;
-  if (record.type === 'variable' && isString(attrs?.key)) keys.add(attrs.key);
-  for (const child of Object.values(record)) storedKeys(child, keys);
+  if (!isFields(value)) return;
+  const { attrs } = value;
+  if (value.type === 'variable' && isFields(attrs) && isString(attrs.key)) keys.add(attrs.key);
+  for (const child of Object.values(value)) storedKeys(child, keys);
 }
 
 /**

@@ -4,7 +4,7 @@
 import type { RichTextStateUpdate } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type RefObject, useContext, useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useContext, useEffect, useRef } from 'react';
 import {
   anchorThreads,
   canStartComment,
@@ -120,21 +120,29 @@ export function useCommentControls(options: CommentControlsOptions) {
   const editor = useEditorReader();
   const run = useRunCommand(options, comments);
   // A thread starts as a draft on the selection, or the caret's block, until the store keeps it.
-  const startThread: StartComment = (start) => {
-    const state = editor()?.state;
-    if (!state || !canStartComment(state)) return;
-    const id = createElementId();
-    focus.setNewText(start?.text ?? null);
-    run(startCommentDraft(id));
-    onStart?.(`comment:${id}`);
-  };
-  const open: OpenComment = (target) => {
-    if (!comments.threads.has(target.threadId)) return false;
-    focus.open(target);
-    options.onOpen?.();
-    return true;
-  };
-  usePlacedThreads(comments.threads, run);
+  const startThread = useCallback<StartComment>(
+    (start) => {
+      const state = editor()?.state;
+      if (!state || !canStartComment(state)) return;
+      const id = createElementId();
+      focus.setNewText(start?.text ?? null);
+      run(startCommentDraft(id));
+      onStart?.(`comment:${id}`);
+    },
+    [editor, focus, run, onStart],
+  );
+  const { threads } = comments;
+  const { onOpen } = options;
+  const open = useCallback<OpenComment>(
+    (target) => {
+      if (!threads.has(target.threadId)) return false;
+      focus.open(target);
+      onOpen?.();
+      return true;
+    },
+    [threads, focus, onOpen],
+  );
+  usePlacedThreads(threads, run);
   useEffect(() => {
     if (startRef) startRef.current = canComment ? startThread : null;
     if (openRef) openRef.current = open;
@@ -142,6 +150,6 @@ export function useCommentControls(options: CommentControlsOptions) {
       if (startRef) startRef.current = null;
       if (openRef) openRef.current = null;
     };
-  });
+  }, [startRef, openRef, canComment, startThread, open]);
   return { run, startThread };
 }

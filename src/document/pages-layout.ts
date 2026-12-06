@@ -12,6 +12,7 @@ import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import type { LabelPart, LineMark } from '../layout-engine/line-marks.js';
 import type { PlacedMath } from '../layout-engine/math-atoms.js';
 import type { LayoutInputs } from '../pagination/layout-inputs.js';
+import type { JsonValue } from '../utils/value-guards.js';
 
 /**
  * A text block of a page drawn on the engine's lines: a paragraph or heading, top-level or nested, a
@@ -114,7 +115,7 @@ export interface PagesLayoutContents extends PrintedContents {
 export interface PagesLayout {
   readonly formatVersion: 1;
   /** The pages' document: sections, their pages and each page's regions, as ProseMirror JSON. */
-  readonly doc: Readonly<Record<string, unknown>>;
+  readonly doc: { readonly [field: string]: JsonValue };
   /** How the pages number their footnotes. */
   readonly footnoteNumbering: 'document' | 'page';
   /**

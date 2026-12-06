@@ -90,9 +90,9 @@ describe('the contributors pane', () => {
     for (const row of rows()) expect(row.color).toBe(row.slot);
     // The text and the carets take the same count.
     const tinted = new Set(
-      [...container.querySelectorAll('[data-author-slot]')]
-        .filter((element) => !element.closest('[role="region"]'))
-        .map((element) => element.getAttribute('data-author-slot')),
+      [...container.querySelectorAll('[data-author-slot]')].flatMap((element) =>
+        element.closest('[role="region"]') ? [] : [element.getAttribute('data-author-slot')],
+      ),
     );
     expect(tinted.size).toBe(12);
     const carets = new Set(

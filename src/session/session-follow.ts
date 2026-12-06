@@ -59,6 +59,9 @@ function followTemplate(
   };
 }
 
+// What stops a follower that follows nothing.
+const stopNothing = (): void => undefined;
+
 /**
  * Follows the host for an open document until `stop`; `followTemplate` follows the saves of the
  * template the document pins, again whenever the pin changes.
@@ -78,7 +81,7 @@ export function followSession(followers: SessionFollowers) {
       if (active && (event === 'hidden' || event === 'leaving')) onLeave();
     }) ?? (() => undefined),
   ];
-  let stopTemplate: () => void = () => undefined;
+  let stopTemplate = stopNothing;
   return {
     granted: (loaded: EditorCapabilities) => latest ?? loaded,
     followTemplate: (pin: TemplatePin | null, pinned: SavedState | null) => {

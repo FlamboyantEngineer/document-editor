@@ -103,7 +103,7 @@ describe('script output builders', () => {
       nodes.map((node, index) => [
         node.type.name,
         captionTextOf(held[index] ?? node),
-        node.attrs.captionEnabled,
+        node.attrs.captionEnabled === true,
       ]),
     ).toEqual([
       ['table', 'Stock levels', true],

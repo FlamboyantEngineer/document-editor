@@ -1,14 +1,17 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readDocumentFixture, readTemplateFixture } from '../../test/stored-file-fixtures.js';
+import { createDocumentSchema, resolveTemplateFile } from '../model/index.js';
 import {
-  createDocumentSchema,
-  type DocumentFile,
-  resolveTemplateFile,
-  type TemplateFile,
-} from '../model/index.js';
-import { type Fields, isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
+  type Fields,
+  isBoolean,
+  isFields,
+  isJsonValue,
+  isNumber,
+  isString,
+} from '../utils/value-guards.js';
 import { applyStoredEdits, describeDocument } from './automation.js';
 import { AUTOMATION_SCHEMAS } from './automation-schemas.js';
 
@@ -117,8 +120,8 @@ function keywords(schema: Schema, found = new Set<string>()): Set<string> {
 
 const schema = createDocumentSchema();
 const FIXTURES = 'test/fixtures/documents';
-const fixture = <T>(name: string) =>
-  JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')) as T;
+const documentFixture = (name: string) => readDocumentFixture(join(FIXTURES, `${name}.json`));
+const templateFixture = (id: string) => readTemplateFixture(join(FIXTURES, `templates/${id}.json`));
 const documents = readdirSync(FIXTURES)
   .filter((file) => file.endsWith('.json'))
   .map((file) => file.slice(0, -'.json'.length));
@@ -174,19 +177,17 @@ describe('automation schemas', () => {
   });
 
   it.each(documents)('DOCE-AUTOMATION-4.5 describes %s as the description schema says', (name) => {
-    const content = fixture<DocumentFile>(name);
-    const template = resolveTemplateFile(
-      fixture<TemplateFile>(`templates/${content.template?.id}`),
-      {
-        loadTemplate: (id) => fixture<TemplateFile>(`templates/${id}`),
-      },
-    );
+    const content = documentFixture(name);
+    const template = resolveTemplateFile(templateFixture(`${content.template?.id}`), {
+      loadTemplate: (id) => templateFixture(id),
+    });
     const description = describeDocument({ content, revision: 'r1' }, { schema, template });
-    expect(valid(JSON.parse(JSON.stringify(description)), documentDescription)).toBe(true);
+    expect(isJsonValue(description)).toBe(true);
+    expect(valid(description, documentDescription)).toBe(true);
   });
 
   it('DOCE-AUTOMATION-4.5 gives refusals as the error schema says', () => {
-    const content = fixture<DocumentFile>('minimal-paragraph');
+    const content = documentFixture('minimal-paragraph');
     const options = {
       schema,
       revision: 'r1',
