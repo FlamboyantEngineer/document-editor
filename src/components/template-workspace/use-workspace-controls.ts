@@ -2,7 +2,7 @@
 // storage; the template and version a host names; Save, which says at its field what keeps a
 // template from being saved.
 
-import { useUiStorage } from '@flamboyantengineer/ui-components/core';
+import { useStorage } from '@flamboyantengineer/ui-components/core';
 import { useUnsavedChangesGuard } from '@flamboyantengineer/ui-components/unsaved-changes-guard';
 import { useEffect, useRef, useState } from 'react';
 import type { TemplateWorkspaceProps } from './template-workspace-types.js';
@@ -14,7 +14,7 @@ const PANEL_KEY = 'de-template-workspace:pane';
 
 // The side panel's pane, remembered in the provider's storage, and whether it is expanded.
 export function usePanel(props: TemplateWorkspaceProps): WorkspacePanelState {
-  const storage = useUiStorage();
+  const storage = useStorage();
   const key = props.panelPersistKey ?? PANEL_KEY;
   const [pane, setPane] = useState<WorkspacePane>(() =>
     storage.getItem(key) === 'history' ? 'history' : 'properties',

@@ -30,18 +30,18 @@ export function useFocusAfterDismiss(
   const shown = useMemo(
     () =>
       banners.map((banner, index) => {
-        const { onDismiss } = banner;
-        if (!onDismiss) return banner;
+        const { onClose } = banner;
+        if (!onClose) return banner;
         return {
           ...banner,
-          onDismiss: () => {
+          onClose: () => {
             const ids = banners.map(({ id }) => id);
             pending.current = {
               id: banner.id,
               after: ids.slice(index + 1),
               before: ids.slice(0, index).reverse(),
             };
-            onDismiss();
+            onClose();
           },
         };
       }),

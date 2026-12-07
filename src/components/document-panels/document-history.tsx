@@ -243,7 +243,7 @@ function SessionHistory<R>(props: DocumentHistoryProps<R>) {
   return (
     <div className={props.className}>
       {capabilities.saveVersion ? <SaveVersion versions={versions} labels={labels} /> : null}
-      {error ? <Banner tone="danger" description={error} onDismiss={() => setError(null)} /> : null}
+      {error ? <Banner tone="danger" description={error} onClose={() => setError(null)} /> : null}
       <RevisionList
         labels={labels}
         aria-label={labels.history}

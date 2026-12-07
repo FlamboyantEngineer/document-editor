@@ -18,7 +18,10 @@ import {
   PropertyStrip,
   PropertyStripCell,
 } from '@flamboyantengineer/ui-components/property-panel';
-import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
+import {
+  SegmentedChoice,
+  type SegmentedChoiceOption,
+} from '@flamboyantengineer/ui-components/segmented-choice';
 import { isBoolean, isNumber, isString, type JsonValue } from '../../utils/value-guards.js';
 import { Field, type StyleScope, styleValue } from './style-fields.js';
 
@@ -128,8 +131,8 @@ export function AlignRow({
   const alignment = styleValue(scope, ['alignment']);
   const own = isString(alignment.own) ? alignment.own : null;
   const inherited = isString(alignment.inherited) ? alignment.inherited : null;
-  const aligns = ALIGNMENTS.map((id) => {
-    const choice = { value: id, label: labels.alignments[id], icon: ALIGNMENT_GLYPHS[id] };
+  const aligns = ALIGNMENTS.map((id): SegmentedChoiceOption => {
+    const choice = { id, label: labels.alignments[id], icon: ALIGNMENT_GLYPHS[id] };
     return id === 'justify' && align !== 'justify' ? { ...choice, isDisabled: true } : choice;
   });
   return (

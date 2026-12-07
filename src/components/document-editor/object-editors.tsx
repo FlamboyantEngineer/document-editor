@@ -4,7 +4,7 @@
 // the math as it is. A field lasts as long as its edit: a change elsewhere that moves the math keeps
 // what it holds. Captions are document content, edited as text.
 
-import { useResizeObserver } from '@flamboyantengineer/ui-components/core';
+import { useResizeObserver } from '@flamboyantengineer/ui-components/utils';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

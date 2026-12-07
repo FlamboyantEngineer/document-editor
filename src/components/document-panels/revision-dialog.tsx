@@ -1,6 +1,7 @@
-import { isComposingKey, type Key } from '@flamboyantengineer/ui-components/core';
+import type { Key } from '@flamboyantengineer/ui-components/core';
 import { Dialog } from '@flamboyantengineer/ui-components/dialog';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
+import { isComposingKey } from '@flamboyantengineer/ui-components/utils';
 import { useState } from 'react';
 import { revisionHooks as hooks } from './revision-hooks.js';
 import {

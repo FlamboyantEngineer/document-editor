@@ -3,7 +3,7 @@
 // (`data-diff-line`), and a block whose formatting changed too marks its other lines as formatted.
 // A kind the template's change bars leave out never counts, so it never hides a shown one.
 
-import { useResizeObserver } from '@flamboyantengineer/ui-components/core';
+import { useResizeObserver } from '@flamboyantengineer/ui-components/utils';
 import type { ResolvedPos } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

@@ -104,7 +104,7 @@ export function TemplateOpenList(props: OpenListProps) {
           props.onSelectedChange(isString(key) && ids.has(key) ? key : null);
         }}
         onAction={(key) => props.onOpen(String(key))}
-        emptyMessage={labels.noTemplates}
+        emptyState={labels.noTemplates}
       />
     </div>
   );

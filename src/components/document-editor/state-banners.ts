@@ -25,7 +25,7 @@ export function scriptBanners(
       id: 'script-error',
       tone: 'warning',
       title: labels.scriptFailed(failed.first, failed.count),
-      onDismiss: dismiss(key),
+      onClose: dismiss(key),
     });
   }
   return banners;
@@ -45,7 +45,7 @@ export function refusalBanner(
       tone: 'warning',
       title: labels.suggestionRefused,
       description: labels.suggestionRefusedDetail(refusal.reason),
-      onDismiss: dismiss(key),
+      onClose: dismiss(key),
     },
   ];
 }

@@ -314,9 +314,9 @@ function CommentsPanelList(props: PanelProps) {
       <SegmentedChoice
         aria-label={labels.filter}
         options={[
-          { value: 'open', label: labels.filterOpen, count: count('open') },
-          { value: 'all', label: labels.filterAll, count: count('all') },
-          { value: 'mine', label: labels.filterMine, count: count('mine') },
+          { id: 'open', label: labels.filterOpen, count: count('open') },
+          { id: 'all', label: labels.filterAll, count: count('all') },
+          { id: 'mine', label: labels.filterMine, count: count('mine') },
         ]}
         value={filter}
         onChange={choose}

@@ -1,7 +1,7 @@
 // What inline completion asks a provider and what it takes from the answer: the text around the
 // caret, where the caret may be completed at all, and the answer made into text that fits there.
 
-import { isComposingKey } from '@flamboyantengineer/ui-components/core';
+import { isComposingKey } from '@flamboyantengineer/ui-components/utils';
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { CompletionContext } from '../host/index.js';

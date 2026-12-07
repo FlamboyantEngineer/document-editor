@@ -22,7 +22,7 @@ export function labBanners({
     tone: 'info',
     title: 'In review',
     description: 'Reviewers are reading this version.',
-    onDismiss: () => setBanner(false),
+    onClose: () => setBanner(false),
   };
   const more: DocumentBanner[] = [
     {
@@ -30,7 +30,7 @@ export function labBanners({
       tone: 'warning',
       title: 'Review closes soon',
       description: 'Comments made after Friday wait for the next version.',
-      onDismiss: () => setMoreBanners(false),
+      onClose: () => setMoreBanners(false),
     },
     {
       id: 'offline',

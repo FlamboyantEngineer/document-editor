@@ -1,4 +1,4 @@
-import { getColorIndex } from '@flamboyantengineer/ui-components/core';
+import { getColorIndex } from '@flamboyantengineer/ui-components/utils';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';

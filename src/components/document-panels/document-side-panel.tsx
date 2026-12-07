@@ -4,14 +4,10 @@
 // scrolling pages (`panels`). Its selected pane, expanded state and size are each controlled or
 // held by the panel; the editor's handle reveals a pane in it (`revealPane`).
 
-import {
-  booleanCodec,
-  type Key,
-  keyCodec,
-  usePersistentState,
-} from '@flamboyantengineer/ui-components/core';
+import { type Key, usePersistentState } from '@flamboyantengineer/ui-components/core';
 import { DockPanel, DockPanelPane } from '@flamboyantengineer/ui-components/dock-panel';
 import type { IconSource } from '@flamboyantengineer/ui-components/icon';
+import { booleanCodec, keyCodec } from '@flamboyantengineer/ui-components/utils';
 import {
   memo,
   type ReactNode,

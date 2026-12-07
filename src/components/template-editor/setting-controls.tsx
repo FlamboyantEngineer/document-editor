@@ -128,7 +128,7 @@ function ChoiceControl({ setting, value, onChange, common, placeholder }: Contro
       isDisabled={common.isDisabled}
       options={optionsOf(setting).map(({ id, label }) => {
         const icon = CHOICE_GLYPHS.get(id);
-        return icon ? { value: id, label, icon } : { value: id, label };
+        return icon ? { id, label, icon } : { id, label };
       })}
       value={own ?? placeholder ?? null}
       isInherited={own === null}

@@ -2,11 +2,11 @@
 // inches on another page and in pixels for the web layout, or a contents list's padding, in points. Each side holds the scope's own value
 // and shows the one it inherits while it has none.
 
-import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import {
   type BoxSide,
   FourSidePropertyStrip,
 } from '@flamboyantengineer/ui-components/four-side-property-strip';
+import { isComposingKey } from '@flamboyantengineer/ui-components/utils';
 import { useContext, useEffect, useState } from 'react';
 import { isString, type JsonValue } from '../../utils/value-guards.js';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';

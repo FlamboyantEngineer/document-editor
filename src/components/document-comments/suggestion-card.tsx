@@ -222,7 +222,7 @@ export function SuggestionCard({
       {...cardLayout(context)}
       mentions={context.mentions}
       headerActions={<DecisionButtons canDecide={canDecide} onDecide={onDecide} labels={labels} />}
-      menu={context.threadActions?.({ thread, suggestion: suggestion.id })}
+      menuItems={context.threadActions?.({ thread, suggestion: suggestion.id })}
       composer={
         canComment ? (
           <DraftComposer

@@ -3,7 +3,7 @@
 // inserts the citation at the selection, or changes the one holding it.
 
 import { Checkbox } from '@flamboyantengineer/ui-components/checkbox';
-import { Combobox } from '@flamboyantengineer/ui-components/combobox';
+import { ComboboxField } from '@flamboyantengineer/ui-components/combobox';
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { useEffect, useRef, useState } from 'react';
@@ -129,7 +129,7 @@ function DocumentPicker({
   const found = useRef(new Map<string, ExternalReference>());
   const { citation } = draft;
   return (
-    <Combobox
+    <ComboboxField
       label={labels.otherDocument}
       autoFocus
       value={citation?.id ?? null}
@@ -181,7 +181,7 @@ function TargetFields({
         }}
       />
       {kind === WHOLE_DOCUMENT ? null : (
-        <Combobox
+        <ComboboxField
           // A new document or kind, or targets loaded, list their own targets.
           key={`${citation?.id ?? ''}#${kind}#${String(targets.length)}`}
           label={labels.referenceTarget}
@@ -224,7 +224,6 @@ export function ExternalReferenceDialog({
     <EditorModal
       view={view}
       onClose={onClose}
-      isDismissable
       data-dialog="reference"
       data-reference="external"
       title={titleOf(labels.externalReference)}

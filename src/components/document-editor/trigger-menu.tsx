@@ -8,7 +8,8 @@ import {
   type CompletionListItem,
   getCompletionOptionId,
 } from '@flamboyantengineer/ui-components/completion-list';
-import { isComposingKey, type Key } from '@flamboyantengineer/ui-components/core';
+import type { Key } from '@flamboyantengineer/ui-components/core';
+import { isComposingKey } from '@flamboyantengineer/ui-components/utils';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -232,7 +233,7 @@ export function TriggerMenu(props: TriggerMenuProps) {
         )
       }
       onAction={(key) => props.onChoose(key, match)}
-      renderEmptyState={props.emptyState === undefined ? undefined : () => props.emptyState}
+      emptyState={props.emptyState}
     />
   );
 }

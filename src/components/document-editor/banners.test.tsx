@@ -115,7 +115,7 @@ function Dismissable() {
   const banners = ids.map((id) => ({
     id,
     title: `Notice ${id}`,
-    onDismiss: () => setIds((current) => current.filter((each) => each !== id)),
+    onClose: () => setIds((current) => current.filter((each) => each !== id)),
   }));
   return <Harness banners={banners} />;
 }
@@ -123,12 +123,12 @@ function Dismissable() {
 describe('DocumentBanners', () => {
   it('DOCE-EDITOR-7.1 shows the host banners in a named region and dismisses them', async () => {
     const user = userEvent.setup();
-    const onDismiss = vi.fn();
+    const onClose = vi.fn();
     render(
       <Harness
         banners={[
           { id: 'locked', tone: 'info', title: 'Locked for review' },
-          { id: 'offline', description: 'Working offline', onDismiss },
+          { id: 'offline', description: 'Working offline', onClose },
         ]}
       />,
     );
@@ -141,7 +141,7 @@ describe('DocumentBanners', () => {
     expect(within(region).getByText('Locked for review')).toBeInTheDocument();
     expect(region.closest('.de-document-editor__banners')).toBeInTheDocument();
     await user.click(within(region).getByRole('button', { name: /dismiss/i }));
-    expect(onDismiss).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('DOCE-EDITOR-7.10 moves focus to the next banner, then the one before, then the document', async () => {
@@ -170,7 +170,7 @@ describe('DocumentBanners', () => {
       const slow = {
         id: 'slow',
         title: 'Slow',
-        onDismiss: () => void later.promise.then(() => setShown(false)),
+        onClose: () => void later.promise.then(() => setShown(false)),
       };
       return <Harness banners={[...(shown ? [slow] : []), { id: 'kept', title: 'Kept' }]} />;
     }

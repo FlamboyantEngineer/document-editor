@@ -3,7 +3,7 @@
 // a caret with the person's name at its head and marks the text it covers, and moves them with the
 // writer's own changes until the next update.
 
-import { getColorIndex } from '@flamboyantengineer/ui-components/core';
+import { getColorIndex } from '@flamboyantengineer/ui-components/utils';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { DecorationSet, type EditorView } from 'prosemirror-view';
