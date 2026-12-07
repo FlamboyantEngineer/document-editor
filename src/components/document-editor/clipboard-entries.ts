@@ -3,13 +3,9 @@
 // same entry point as a paste from the keyboard (`pasteImages`), so a copied image, or content
 // whose images come with it, is uploaded and becomes figures from the menu too.
 
-import {
-  ClipboardGlyph,
-  CopyGlyph,
-  copyRichText,
-  CutGlyph,
-} from '@flamboyantengineer/ui-components/core';
+import { ClipboardGlyph, CopyGlyph, CutGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
+import { copyRichText } from '@flamboyantengineer/ui-components/utils';
 import type { EditorView } from 'prosemirror-view';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { type FigurePasteOptions, type PastedContent, pasteImages } from './figure-paste.js';

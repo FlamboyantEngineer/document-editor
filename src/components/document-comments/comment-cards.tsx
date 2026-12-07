@@ -151,6 +151,8 @@ export function DraftComposer({
         typing.stop();
         return onSubmit(text);
       }}
+      // The thread's activity row reports a refused reply and offers it again; the draft stays.
+      onSubmitError={() => undefined}
     />
   );
 }
@@ -251,7 +253,7 @@ export function renderEntries({
         text={entry.text}
         isEdited={Boolean(entry.editedAt)}
         reactions={<Reactions thread={thread} entry={entry} context={context} />}
-        actions={context.commentActions?.({ thread, entry, index })}
+        menuItems={context.commentActions?.({ thread, entry, index })}
         {...entryActions(thread, { entry, index }, { context, onRemove })}
       >
         <CommentText
@@ -298,7 +300,7 @@ function headerOf(
       mayResolve && !decision
         ? (resolved: boolean) => onResolve(resolved).catch(() => undefined)
         : undefined,
-    menu: context.threadActions?.({ thread, suggestion: thread.suggestion }),
+    menuItems: context.threadActions?.({ thread, suggestion: thread.suggestion }),
     headerActions: decision ? (
       <Badge
         size="sm"

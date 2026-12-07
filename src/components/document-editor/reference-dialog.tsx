@@ -2,7 +2,7 @@
 // kind and then by its label; or, while the host finds them, a citation of another document. Each
 // inserts the reference at the selection, or changes the reference holding it.
 
-import { Combobox } from '@flamboyantengineer/ui-components/combobox';
+import { ComboboxField } from '@flamboyantengineer/ui-components/combobox';
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { useMemo, useState } from 'react';
@@ -57,7 +57,6 @@ function InternalReferenceDialog({
     <EditorModal
       view={view}
       onClose={onClose}
-      isDismissable
       data-dialog="reference"
       data-reference="internal"
       title={titleOf(labels.internalReference)}
@@ -78,7 +77,7 @@ function InternalReferenceDialog({
           if (targets.find((each) => each.id === targetId)?.kind !== key) setTargetId(null);
         }}
       />
-      <Combobox
+      <ComboboxField
         // A new kind lists its own targets.
         key={kind}
         label={labels.referenceTarget}

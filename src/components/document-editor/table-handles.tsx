@@ -9,7 +9,8 @@ import {
   useMenuController,
   useMenuControllerState,
 } from '@flamboyantengineer/ui-components/context-menu';
-import { DragHandleGlyph, useResizeObserver } from '@flamboyantengineer/ui-components/core';
+import { DragHandleGlyph } from '@flamboyantengineer/ui-components/core';
+import { useResizeObserver } from '@flamboyantengineer/ui-components/utils';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import {

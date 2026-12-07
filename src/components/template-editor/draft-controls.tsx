@@ -3,10 +3,10 @@
 // editor restyles once per edit rather than per key; Escape puts the template's value back, a draft
 // that is not valid shows why and is never committed, and an emptied field inherits again.
 
-import { Combobox } from '@flamboyantengineer/ui-components/combobox';
-import { isComposingKey } from '@flamboyantengineer/ui-components/core';
+import { ComboboxField } from '@flamboyantengineer/ui-components/combobox';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
+import { isComposingKey } from '@flamboyantengineer/ui-components/utils';
 import { useEffect, useRef } from 'react';
 import { isString, type JsonValue } from '../../utils/value-guards.js';
 import type { MeasuredStyle } from '../measured-style.js';
@@ -151,24 +151,20 @@ export function NumberingControl(props: ControlProps) {
   const draft = useDraftField(props, (text) => ({ value: text, problem: check(text) }));
   const input = useComboboxDraft(draft, () => draft.setText(shown(value)));
   return (
-    <Combobox
+    <ComboboxField
+      {...common}
       inputRef={input}
-      aria-label={common.label}
-      size="sm"
-      isDisabled={common.isDisabled}
       allowsCustomValue
       menuTrigger="focus"
       defaultItems={NUMBERING_OPTIONS}
       inputValue={draft.text}
       placeholder={draft.text === '' ? placeholder : undefined}
-      description={common.help}
       errorMessage={draft.problem ?? check(shown(value)) ?? common.errorMessage}
-      onInputChange={(text, { reason }) => {
-        const clean = cleanNumbering(text);
-        draft.setText(clean);
-        // A format picked from the list is committed at once.
-        if (reason === 'sync') draft.commit(clean);
+      // A format picked from the list is committed at once.
+      onChange={(id) => {
+        if (isString(id)) draft.commit(id);
       }}
+      onInputChange={(text) => draft.setText(cleanNumbering(text))}
     />
   );
 }

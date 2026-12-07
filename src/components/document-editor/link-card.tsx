@@ -250,7 +250,7 @@ export const DocumentLinkCard = memo(function DocumentLinkCard({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setInside(false);
       }}
-      onDismiss={() => {
+      onClose={() => {
         setDismissed(key);
         setInside(false);
         view.focus();

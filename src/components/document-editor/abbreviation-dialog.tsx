@@ -4,7 +4,7 @@
 // written as the glossary already has it is inserted rather than added again, and so is one another
 // writer added meanwhile.
 
-import { Combobox } from '@flamboyantengineer/ui-components/combobox';
+import { ComboboxField } from '@flamboyantengineer/ui-components/combobox';
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import type { DialogAction } from '@flamboyantengineer/ui-components/dialog';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
@@ -131,7 +131,7 @@ function DisplayChoice({
       <SegmentedChoice
         aria-label={labels.abbreviationDisplay}
         options={(['full', 'short'] as const).map((value) => ({
-          value,
+          id: value,
           label: labels.abbreviationForms[value],
         }))}
         value={display}
@@ -162,7 +162,7 @@ function useEntryPicker(glossary: GlossaryAdapter, labels: DialogProps['labels']
   }
 
   const picker = (
-    <Combobox
+    <ComboboxField
       key={lookup.version}
       label={labels.glossaryEntry}
       autoFocus

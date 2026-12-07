@@ -3,9 +3,9 @@
 // as math; as its LaTeX source; and as a PNG of the drawing the math layout made, at the size the
 // math has before it is scaled to fit its line.
 
-import { copyText } from '@flamboyantengineer/ui-components/core';
 import { copyMath, copyMathImage } from '@flamboyantengineer/ui-components/math-preview';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
+import { copyText } from '@flamboyantengineer/ui-components/utils';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isHTMLElement } from '../../utils/is-element.js';

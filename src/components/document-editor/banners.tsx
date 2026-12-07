@@ -60,7 +60,7 @@ export interface DocumentBanner {
   /** Controls for the reader's next step. */
   readonly actions?: ReactNode;
   /** Offers to dismiss the banner, which the host then stops passing. */
-  readonly onDismiss?: (() => void) | undefined;
+  readonly onClose?: (() => void) | undefined;
   /** Work is in progress: the banner shows a busy indicator. */
   readonly isPending?: boolean | undefined;
 }
@@ -270,7 +270,7 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
           {labels.updateFromTemplate}
         </Button>
       ),
-      onDismiss: dismiss(driftKey),
+      onClose: dismiss(driftKey),
     });
   }
   const clipped = props.clippedRegions ?? [];
@@ -281,7 +281,7 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
       tone: 'warning',
       title: labels.regionsClipped,
       description: labels.regionsClippedDetail(clipped),
-      onDismiss: dismiss(clippedKey),
+      onClose: dismiss(clippedKey),
     });
   }
   if (missingFonts.length > 0 && !dismissed.has(fontsKey)) {
@@ -290,7 +290,7 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
       tone: 'warning',
       title: labels.fontsMissing,
       description: labels.fontsMissingDetail(missingFonts),
-      onDismiss: dismiss(fontsKey),
+      onClose: dismiss(fontsKey),
     });
   }
   return own;

@@ -136,7 +136,7 @@ export function DocumentPresence({ renderCard }: DocumentPresenceProps = {}) {
       aria-label={labels.presence}
       cardTrigger="hover"
       renderCard={card}
-      onAction={view ? (id) => void scrollToPeer(view, id) : undefined}
+      onPersonAction={view ? (id) => void scrollToPeer(view, id) : undefined}
       people={peers.map((peer) => {
         const person = {
           id: peer.id,

@@ -4,7 +4,7 @@
 // field over, and committing sets its LaTeX (empty LaTeX deletes it). The shortcut table's `math`
 // key (Mod-Alt-L) writes math too.
 
-import { isComposingKey } from '@flamboyantengineer/ui-components/core';
+import { isComposingKey } from '@flamboyantengineer/ui-components/utils';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   type Command,

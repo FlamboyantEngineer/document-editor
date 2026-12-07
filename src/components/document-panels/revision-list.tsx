@@ -2,9 +2,9 @@
 import {
   type Key,
   type Selection,
+  useLocale,
+  useStrings,
   useTimeZone,
-  useUiLocale,
-  useUiStrings,
 } from '@flamboyantengineer/ui-components/core';
 import { InlineError } from '@flamboyantengineer/ui-components/inline-error';
 import { Stack } from '@flamboyantengineer/ui-components/layout';
@@ -43,9 +43,9 @@ interface RevisionListProps {
 /** Revision times in the provider's locale and zone, so a server render and hydration agree. */
 export function useRevisionTimeFormat(): RevisionTimeFormat {
   return {
-    locale: useUiLocale(),
+    locale: useLocale(),
     timeZone: useTimeZone(),
-    unknownTime: useUiStrings().unknownTime,
+    unknownTime: useStrings().unknownTime,
   };
 }
 
@@ -152,8 +152,8 @@ export function RevisionList(props: RevisionListProps) {
         selectionBehavior="toggle"
         selectedKeys={model.selected}
         onSelectionChange={model.choose}
-        isLoading={props.isLoading}
-        renderEmptyState={() =>
+        isLoadingMore={props.isLoading}
+        emptyState={
           // An error says why there is nothing to list; an empty state would contradict it.
           props.error ? null : (
             <span {...hooks.slot('empty')}>

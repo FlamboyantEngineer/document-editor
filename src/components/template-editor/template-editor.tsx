@@ -286,7 +286,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
     <TemplateDrafts onDraftsChange={props.onDraftsChange} scope={scope ?? ''}>
       <SettingProblemsContext value={problems}>
         <PropertyPanel
-          searchable
+          isSearchable
           {...hooks.root({
             className: props.className,
             // Each field locks itself while the editor is disabled, so the scope picker stays usable.
