@@ -151,6 +151,8 @@ export function DraftComposer({
         typing.stop();
         return onSubmit(text);
       }}
+      // The thread's activity row reports a refused reply and offers it again; the draft stays.
+      onSubmitError={() => undefined}
     />
   );
 }

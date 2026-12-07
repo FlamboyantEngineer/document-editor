@@ -56,6 +56,8 @@ export function PendingCard({
           }
           submitLabel={context.labels.submitComment}
           onSubmit={submit}
+          // The card shows why the store refused the thread; the text stays in the composer.
+          onSubmitError={() => undefined}
           onCancel={onCancel}
         />
       }
