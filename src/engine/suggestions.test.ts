@@ -29,6 +29,12 @@ const paragraph = (value: string): StoredNode => ({
 });
 const read = (...content: StoredNode[]) =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
+// A stored document read with what the format refuses kept, as a suggestion naming no writer or
+// with no id of its own (DOCE-FORMAT-1.4, 1.5).
+const readKept = (...content: StoredNode[]) =>
+  readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema, {
+    unknown: 'keep',
+  }).doc;
 
 function positionOf(doc: Node, value: string): number {
   let found = -1;
@@ -734,7 +740,7 @@ describe('suggestion parts', () => {
     thread?: string;
   };
   const runs = (...parts: Part[]) =>
-    read({
+    readKept({
       type: 'paragraph',
       content: parts.map(({ text, kind, id, author, thread }) =>
         kind
@@ -758,7 +764,7 @@ describe('suggestion parts', () => {
 
   it('DOCE-SUGGESTIONS-2.4 groups many distinct part ids in one discussion without exhausting the stack', () => {
     const count = 50_000;
-    const doc = read({
+    const doc = readKept({
       type: 'paragraph',
       content: Array.from({ length: count }, (_, index) => ({
         type: 'text',

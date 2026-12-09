@@ -24,7 +24,7 @@ import {
 } from './room-change-units.js';
 
 /** A permission a change of a room may need. */
-export type RoomChangePermission = 'edit' | 'suggest' | 'decide' | 'comment';
+type RoomChangePermission = 'edit' | 'suggest' | 'decide' | 'comment';
 
 /**
  * What a change of the content did, before knowing its writer: the permissions it needs from

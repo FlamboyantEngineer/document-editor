@@ -81,6 +81,7 @@
                 {
                   "type": "insertion",
                   "attrs": {
+                    "author": "p-01",
                     "thread": "thread-03"
                   }
                 }
@@ -97,6 +98,7 @@
                 {
                   "type": "deletion",
                   "attrs": {
+                    "author": "p-02",
                     "thread": "thread-04"
                   }
                 }
@@ -127,6 +129,7 @@
                 {
                   "type": "insertion",
                   "attrs": {
+                    "author": "p-01",
                     "thread": "thread-06"
                   }
                 }
@@ -154,6 +157,7 @@
           "type": "paragraph",
           "attrs": {
             "id": "dc4df68a",
+            "author": "p-02",
             "suggestionKind": "insertion",
             "suggestionId": "thread-07"
           },
@@ -165,6 +169,7 @@
                 {
                   "type": "insertion",
                   "attrs": {
+                    "author": "p-02",
                     "thread": "thread-07"
                   }
                 }

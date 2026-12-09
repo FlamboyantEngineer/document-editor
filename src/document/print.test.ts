@@ -199,7 +199,8 @@ describe('renderPrintPage', () => {
 });
 
 describe('renderPrintPage suggestions', () => {
-  // A paragraph with an insertion and a deletion stored with only their comment thread's ids.
+  // A paragraph with an insertion and a deletion stored with their comment thread's ids and no ids
+  // of their own.
   const SUGGESTED: DocumentFile = {
     formatVersion: 1,
     sections: [
@@ -211,9 +212,13 @@ describe('renderPrintPage suggestions', () => {
             attrs: { id: 'a1000010' },
             content: [
               text('Text with '),
-              text('an insertion', [{ type: 'insertion', attrs: { thread: 'thread-03' } }]),
+              text('an insertion', [
+                { type: 'insertion', attrs: { thread: 'thread-03', author: 'p-01' } },
+              ]),
               text(' and '),
-              text('a deletion', [{ type: 'deletion', attrs: { thread: 'thread-04' } }]),
+              text('a deletion', [
+                { type: 'deletion', attrs: { thread: 'thread-04', author: 'p-01' } },
+              ]),
               text('.'),
             ],
           },

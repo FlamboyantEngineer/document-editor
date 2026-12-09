@@ -10,6 +10,7 @@ import {
 import { checkDocumentChange } from './guard-content.js';
 import { createGuardDecisions, type TakenSuggestions } from './guard-decisions.js';
 import { hasElementIdFault } from './guard-element-ids.js';
+import { createGuardNarrowing, type GuardNarrowing } from './guard-narrow.js';
 import type { GuardPositions } from './guard-positions.js';
 import { hasGuardedShape } from './guard-shape.js';
 import {
@@ -63,31 +64,54 @@ export interface RoomChangeGuard {
   destroy(): void;
 }
 
+/** How a guard reads each change: narrowed to the blocks it touched, or whole as a reference. */
+type GuardReading = 'narrowed' | 'whole';
+
+// The readings a change is judged on, and whether it leaves element ids worse: narrowed to the
+// blocks it touched where it can be, the whole readings and a full count otherwise.
+type ReadChange = (scope: RoomScope, before: Node, after: Node) => GuardNarrowing;
+
+const readWhole: ReadChange = (_scope, before, after) => ({
+  before,
+  after,
+  idFault: hasElementIdFault(before, after),
+});
+
+interface SnapshotCheck {
+  snapshots: ReturnType<typeof watchGuardSnapshots>;
+  empty: Node;
+  actor: string;
+  author: string | null;
+  permissions: GuardPermissions;
+  taken: TakenSuggestions;
+  inserted: IdSet;
+  read: ReadChange;
+}
+
+/** The answer to a change and the readings it was judged on. */
+interface SnapshotAnswer {
+  readonly answer: RoomGuardAnswer;
+  readonly pair: { readonly before: Node; readonly after: Node };
+}
+
 // Judges a change on the content after it. A change whose exact replay the schema refuses is judged
 // on the reading an editor fits from it: allowed there, it is a conflict of the merge, not of the
-// writer's rights (DOCE-COLLAB-7.4).
-function checkSnapshot(
-  before: GuardSnapshot,
-  options: {
-    snapshots: ReturnType<typeof watchGuardSnapshots>;
-    empty: Node;
-    actor: string;
-    author: string | null;
-    permissions: GuardPermissions;
-    taken: TakenSuggestions;
-    inserted: IdSet;
-  },
-): RoomGuardAnswer {
+// writer's rights (DOCE-COLLAB-7.4). Gives the answer and the readings it judged.
+function checkSnapshot(before: GuardSnapshot, options: SnapshotCheck): SnapshotAnswer {
   const exact = options.snapshots.content(before.scope);
   const after = exact === undefined ? options.snapshots.fitted(before.scope) : exact;
-  if (after === undefined) return false;
+  const whole = { before: before.content ?? options.empty, after: after ?? options.empty };
+  if (after === undefined) return { answer: false, pair: whole };
   if (after) checkReading(after);
-  const allowed = allowedChange(before, after, { ...options, fitted: exact === undefined });
-  if (allowed === false) return false;
+  const read = before.content && after ? options.read(before.scope, before.content, after) : null;
+  const pair = read ?? whole;
+  const allowed = allowedChange(before, after, { ...options, pair, fitted: exact === undefined });
+  if (allowed === false) return { answer: false, pair };
   // Element ids the change leaves missing or shared are refused as a merge that does not fit:
   // two honest moves of one block can share one (DOCE-COLLAB-7.5).
-  const fits = allowed === true && exact !== undefined && !hasElementIdFault(before.content, after);
-  return fits ? true : 'conflict';
+  const idFault = read ? read.idFault : hasElementIdFault(before.content, after);
+  const fits = allowed === true && exact !== undefined && !idFault;
+  return { answer: fits ? true : 'conflict', pair };
 }
 
 // Whether a change leaves other writers' suggestions where they were: in place, and on no text the
@@ -124,16 +148,7 @@ function keepsOthersSuggestions(
 function allowedChange(
   before: GuardSnapshot,
   after: Node | null,
-  options: {
-    snapshots: ReturnType<typeof watchGuardSnapshots>;
-    empty: Node;
-    actor: string;
-    author: string | null;
-    permissions: GuardPermissions;
-    taken: TakenSuggestions;
-    inserted: IdSet;
-    fitted: boolean;
-  },
+  options: SnapshotCheck & { fitted: boolean; pair: { before: Node; after: Node } },
 ): RoomGuardAnswer {
   const { scope } = before;
   const { permissions, actor, author } = options;
@@ -142,9 +157,9 @@ function allowedChange(
   if (version !== undefined && version !== 1) return false;
   if (!permissions.edit && before.meta !== JSON.stringify([...readGuardRecords(scope.meta)]))
     return false;
+  // The content is judged on the readings narrowed to the blocks the change touched.
   const content = {
-    before: before.content ?? options.empty,
-    after: after ?? options.empty,
+    ...options.pair,
     actor: author,
     permissions,
     taken: options.taken,
@@ -180,14 +195,17 @@ export function createRoomChangeGuard(
   shadow: Doc,
   options: RoomChangeGuardOptions,
 ): RoomChangeGuard {
-  return openGuardWith(shadow, options, replayChange);
+  return openGuardWith(shadow, options, { replay: replayChange });
 }
 
-/** `createRoomChangeGuard`, its kept readings replayed by `replay`. */
+/**
+ * `createRoomChangeGuard`, its kept readings replayed by `replay`, reading each change narrowed to
+ * the blocks it touched or, as the reference the narrowed reading is tested against, whole.
+ */
 export function openGuardWith(
   shadow: Doc,
   options: RoomChangeGuardOptions,
-  replay: GuardReplay,
+  { replay, reading = 'narrowed' }: { replay: GuardReplay; reading?: GuardReading },
 ): RoomChangeGuard {
   const scopes = (options.scopes ?? [options.scope]).map((scope) =>
     resolveRoomScope(shadow, scope),
@@ -198,6 +216,12 @@ export function openGuardWith(
   const snapshots = watchGuardSnapshots(shadow, { scopes, schema: options.schema, replay });
   // What each writer's admitted changes took away, which they may bring back (DOCE-COLLAB-7.7).
   const decisions = createGuardDecisions();
+  const narrowings = new Map(scopes.map((scope) => [scope, createGuardNarrowing()] as const));
+  const read: ReadChange =
+    reading === 'whole'
+      ? readWhole
+      : (scope, before, after) =>
+          narrowings.get(scope)?.read(before, after) ?? readWhole(scope, before, after);
   let destroyed = false;
   return {
     check(change) {
@@ -209,28 +233,25 @@ export function openGuardWith(
         if (!before) return false;
         const permissions = options.permissions(change.actor, change.capabilities);
         const author = options.authorOf ? options.authorOf(change.actor) : change.actor.id;
-        const answers = new Set(
-          before.map((snapshot) =>
-            checkSnapshot(snapshot, {
-              snapshots,
-              empty,
-              actor: change.actor.id,
-              author,
-              permissions,
-              taken: decisions.takenBy(change.actor.id),
-              inserted: change.transaction.insertSet,
-            }),
-          ),
+        const checks = before.map((snapshot) =>
+          checkSnapshot(snapshot, {
+            snapshots,
+            empty,
+            actor: change.actor.id,
+            author,
+            permissions,
+            taken: decisions.takenBy(change.actor.id),
+            inserted: change.transaction.insertSet,
+            read,
+          }),
         );
+        const answers = new Set(checks.map(({ answer }) => answer));
         // Typing beside one's own text while another writer's change takes it away, or inside text
         // another writer suggests deleting meanwhile, does not merge; the writer had the right to it
         // (DOCE-COLLAB-7.4).
         if (answers.has(false)) return typesWithoutMerging(change.transaction) ? 'conflict' : false;
         if (answers.has('conflict')) return 'conflict';
-        for (const snapshot of before) {
-          const after = snapshots.content(snapshot.scope) ?? empty;
-          decisions.record(change.actor.id, { before: snapshot.content ?? empty, after, author });
-        }
+        for (const { pair } of checks) decisions.record(change.actor.id, { ...pair, author });
         return true;
       } catch {
         return false;

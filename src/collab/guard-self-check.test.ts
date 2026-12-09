@@ -77,7 +77,7 @@ const open = (shadow: Doc) =>
   openGuardWith(
     shadow,
     { schema, permissions: () => ({ edit: true, suggest: true, comment: true, decide: true }) },
-    replayMissing,
+    { replay: replayMissing },
   );
 
 describe('DOCE-COLLAB-7.3 guard self-check', () => {
@@ -300,7 +300,7 @@ describe('a guard whose kept reading the room no longer matches', () => {
     const guard = openGuardWith(
       shadow,
       { schema, permissions: () => ({ edit: true, suggest: true, comment: true, decide: false }) },
-      replayMissing,
+      { replay: replayMissing },
     );
     const answers: unknown[] = [];
     const listen = (transaction: Transaction) =>

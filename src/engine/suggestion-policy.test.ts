@@ -38,6 +38,8 @@ const doc = readDocumentFile(
     ],
   },
   documentSchema,
+  // The thread's opener writes the suggestion that names no writer (DOCE-SUGGESTIONS-2.5).
+  { unknown: 'keep' },
 ).doc;
 const byId = (id: string) => expectPresent(listSuggestions(doc).find((each) => each.id === id));
 

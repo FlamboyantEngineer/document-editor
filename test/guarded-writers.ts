@@ -6,9 +6,11 @@
 import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { documentToYjs } from '../src/collab/convert.js';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
 import type { GuardPermissions } from '../src/collab/guard-comments.js';
-import { createRoomChangeGuard } from '../src/collab/room-change-guard.js';
+import { replayChange } from '../src/collab/replay.js';
+import { createRoomChangeGuard, openGuardWith } from '../src/collab/room-change-guard.js';
 import { createCollabSync } from '../src/collab/sync.js';
 import { createCollabUndo } from '../src/collab/undo.js';
 import { keysOf } from '../src/components/keys-of.js';
@@ -22,7 +24,7 @@ import {
 import { getSuggestionRefusal } from '../src/engine/suggestion-refusal.js';
 import { isRemoteTransaction } from '../src/engine/transaction-kind.js';
 import { writerChange } from '../src/engine/writer-change.js';
-import { readDocumentFile, type StoredNode } from '../src/model/index.js';
+import { type DocumentFile, readDocumentFile, type StoredNode } from '../src/model/index.js';
 import { headlessView } from './collab-fixtures.js';
 import { documentSchema } from './document-markup.js';
 import { expectPresent } from './narrowing.js';
@@ -30,6 +32,12 @@ import { expectPresent } from './narrowing.js';
 /** A writer's rights in the room, and whether their editor suggests. */
 export interface WriterRights extends GuardPermissions {
   readonly suggesting?: boolean;
+}
+
+/** How a guarded room is set up for a test. */
+export interface GuardedRoomOptions {
+  /** Checks every change with a reference guard too, which reads the whole document. */
+  readonly reference?: boolean;
 }
 
 /** One writer's editor in the room. */
@@ -71,7 +79,11 @@ export function textAt(doc: Node, value: string, nth = 0): number {
   return found;
 }
 
-function guardedRelay(seed: Doc, rights: Readonly<Record<string, GuardPermissions>>) {
+function guardedRelay(
+  seed: Doc,
+  rights: Readonly<Record<string, GuardPermissions>>,
+  reference: boolean,
+) {
   const room = new Doc();
   applyUpdate(room, encodeStateAsUpdate(seed));
   const copy = () => {
@@ -79,24 +91,41 @@ function guardedRelay(seed: Doc, rights: Readonly<Record<string, GuardPermission
     applyUpdate(shadow, encodeStateAsUpdate(room));
     return shadow;
   };
-  const open = (shadow: Doc) =>
-    createRoomChangeGuard(shadow, {
-      schema: documentSchema,
-      permissions: (actor) =>
-        rights[actor.id] ?? { edit: false, suggest: false, comment: false, decide: false },
-    });
+  const guardOptions = {
+    schema: documentSchema,
+    permissions: (actor: { readonly id: string }) =>
+      rights[actor.id] ?? { edit: false, suggest: false, comment: false, decide: false },
+  };
+  const open = (shadow: Doc) => createRoomChangeGuard(shadow, guardOptions);
+  // The reference guard reads the whole document for every change, as the guard did before it
+  // read only the blocks a change touched (DOCE-COLLAB-7.2): its answers are the ones to match.
+  const openReference = (shadow: Doc) =>
+    openGuardWith(shadow, guardOptions, { replay: replayChange, reading: 'whole' });
   let shadow = copy();
   let guard = open(shadow);
+  let referenceShadow = reference ? copy() : null;
+  let referenceGuard = referenceShadow && openReference(referenceShadow);
   const refused: string[] = [];
   const conflicted: string[] = [];
+  const disagreements: string[] = [];
+  const checkOn = (on: Doc, checking: typeof guard, name: string, update: Uint8Array) => {
+    const transaction = on.transact((tr) => {
+      applyUpdate(on, update);
+      return tr;
+    });
+    return checking.check({ actor: { id: name }, capabilities: new Set(), transaction });
+  };
   const peers: { name: string; doc: Doc; outbox: Uint8Array[]; cut: boolean }[] = [];
   const admit = (peer: (typeof peers)[number], update: Uint8Array) => {
     if (peer.cut) return;
-    const transaction = shadow.transact((tr) => {
-      applyUpdate(shadow, update);
-      return tr;
-    });
-    const answer = guard.check({ actor: { id: peer.name }, capabilities: new Set(), transaction });
+    const answer = checkOn(shadow, guard, peer.name, update);
+    if (referenceShadow && referenceGuard) {
+      const expected = checkOn(referenceShadow, referenceGuard, peer.name, update);
+      if (expected !== answer)
+        disagreements.push(`${peer.name}: ${String(answer)}, whole ${String(expected)}`);
+      // The kept reading, replayed with the placements the guard keeps, matches a fresh read.
+      if (answer === true && !guard.verify()) disagreements.push(`${peer.name}: kept reading`);
+    }
     if (answer === true) {
       applyUpdate(room, update, peer);
       for (const other of peers) if (other !== peer) applyUpdate(other.doc, update, 'network');
@@ -112,11 +141,18 @@ function guardedRelay(seed: Doc, rights: Readonly<Record<string, GuardPermission
     shadow.destroy();
     shadow = copy();
     guard = open(shadow);
+    if (referenceShadow && referenceGuard) {
+      referenceGuard.destroy();
+      referenceShadow.destroy();
+      referenceShadow = copy();
+      referenceGuard = openReference(referenceShadow);
+    }
   };
   return {
     room,
     refused,
     conflicted,
+    disagreements,
     join(name: string, clientID: number) {
       const doc = new Doc();
       doc.clientID = clientID;
@@ -237,6 +273,7 @@ const hasEvery = <Name extends string, V>(
 export function guardedWriters<Name extends string>(
   content: StoredNode[],
   rights: Readonly<Record<Name, WriterRights>>,
+  options: GuardedRoomOptions = {},
 ) {
   const stored = readDocumentFile(
     { formatVersion: 1, sections: [{ name: null, content }] },
@@ -249,7 +286,37 @@ export function guardedWriters<Name extends string>(
   });
   const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
-  const relay = guardedRelay(seed, rights);
+  return writersIn(seed, rights, options);
+}
+
+/**
+ * `guardedWriters` in a room a host seeds with a stored document as a room server does
+ * (`documentToYjs`, DOCE-COLLAB-6.2), its format version and template pin with it.
+ */
+export function guardedWritersOn<Name extends string>(
+  file: DocumentFile,
+  rights: Readonly<Record<Name, WriterRights>>,
+  options: GuardedRoomOptions = {},
+) {
+  let next = 0;
+  const seed = new Doc();
+  applyUpdate(
+    seed,
+    documentToYjs(file, {
+      schema: documentSchema,
+      newId: () => (next += 1).toString(16).padStart(8, 'e'),
+    }),
+  );
+  return writersIn(seed, rights, options);
+}
+
+function writersIn<Name extends string>(
+  seed: Doc,
+  rights: Readonly<Record<Name, WriterRights>>,
+  options: GuardedRoomOptions,
+) {
+  const start = expectPresent(readContent(documentSchema, seed.get(CONTENT_TYPE)));
+  const relay = guardedRelay(seed, rights, options.reference ?? false);
   const names = keysOf(rights);
   const made = names.map((name, index) =>
     writerOf(start, relay.join(name, index + 1), name, rights[name]),
@@ -273,6 +340,8 @@ export function guardedWriters<Name extends string>(
     refused: relay.refused,
     /** The writers whose change the room refused as a conflict, in order. */
     conflicted: relay.conflicted,
+    /** Where the reference guard, reading the whole document, answered otherwise. */
+    disagreements: relay.disagreements,
     /** The document the room holds. */
     room: () => readContent(documentSchema, relay.room.get(CONTENT_TYPE)),
   };

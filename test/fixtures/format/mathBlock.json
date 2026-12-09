@@ -13,7 +13,7 @@
             "id": "mathBlock-1",
             "author": "author-1",
             "aiSession": "session-1",
-            "suggestionKind": "sample-suggestionSplitKind",
+            "suggestionKind": "insertion",
             "suggestionId": "sample-suggestionSplitId",
             "suggestionFormat": {
               "id": "sample-suggestionFormat",

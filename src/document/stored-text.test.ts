@@ -145,7 +145,7 @@ describe('getStoredText', () => {
   });
 
   it('DOCE-FORMAT-9.2 leaves out a deleted table and keeps a note only where it is still cited', () => {
-    const deletion = [{ type: 'deletion', attrs: { id: 'd0000002' } }];
+    const deletion = [{ type: 'deletion', attrs: { id: 'd0000002', author: 'p-01' } }];
     const file: DocumentFile = {
       formatVersion: 1,
       sections: [

@@ -186,7 +186,7 @@ function random(seed: number) {
 const deleted = (value: string): StoredNode => ({
   type: 'text',
   text: value,
-  marks: [{ type: 'deletion', attrs: { id: 's1' } }],
+  marks: [{ type: 'deletion', attrs: { id: 's1', author: 'p-01' } }],
 });
 const noted = (id: string): StoredNode => ({
   type: 'footnote',
