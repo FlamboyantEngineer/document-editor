@@ -17,12 +17,12 @@ import {
   type HeadlessEditor,
   headlessEditor,
   readFixture,
-  seededRandom,
   sharedDocument,
   undoManagerOf,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import { createDynamicTemplates } from '../engine/dynamic-templates.js';
 import { createElementIds } from '../engine/element-ids.js';
 import type { DocumentFile } from '../model/index.js';

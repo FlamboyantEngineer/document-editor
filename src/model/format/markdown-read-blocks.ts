@@ -21,6 +21,10 @@ function withContent(type: string, content: StoredNode[], attrs?: StoredNode['at
 const TASK_BOX = /^\[([ xX])\][ \t]/;
 const emptied = (content: StoredNode[]): StoredNode[] =>
   content.length ? content : [{ type: 'paragraph' }];
+// A list item starts with a paragraph: one that starts with a list, quote, heading, code, math, a
+// table or a figure gets an empty paragraph first, as the editor gives it.
+const ledByParagraph = (content: StoredNode[]): StoredNode[] =>
+  content[0]?.type === 'paragraph' ? content : [{ type: 'paragraph' }, ...content];
 
 // A bulleted item whose first paragraph starts with a task list box, as a checked or unchecked
 // item without the box. A numbered item keeps its box as text: a checklist is a bulleted list.
@@ -82,7 +86,7 @@ function closed(frame: Open, boxed: WeakSet<StoredNode>): StoredNode[] {
     case 'blockquote_open':
       return [withContent('blockquote', withObjects(emptied(content)))];
     case 'list_item_open':
-      return [withContent('listItem', withObjects(emptied(content)))];
+      return [withContent('listItem', ledByParagraph(withObjects(content)))];
     case 'bullet_list_open':
     case 'ordered_list_open':
       return [listOf(open, content, boxed)];
