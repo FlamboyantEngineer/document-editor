@@ -189,6 +189,22 @@ test('DOCE-COMMENTS-3.7 measures no anchor outside the block a letter is typed i
       return read.call(this);
     };
   });
+  // The anchors on pages far away are measured while the browser is idle after the document
+  // opens (DOCE-COMMENTS-3.11): the count starts once none has been read for a second.
+  await expect
+    .poll(
+      async () => {
+        const before = await page.evaluate(() => window.anchorReads.outside);
+        await page.waitForTimeout(1000);
+        return (await page.evaluate(() => window.anchorReads.outside)) - before;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(0);
+  await page.evaluate(() => {
+    window.anchorReads.outside = 0;
+    window.anchorReads.inside = 0;
+  });
   const height = () =>
     page.evaluate(() => {
       const node = getSelection()?.anchorNode ?? null;
