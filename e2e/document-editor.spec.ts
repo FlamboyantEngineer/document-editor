@@ -114,6 +114,30 @@ const containment = (one: Locator) =>
   });
 
 test.describe('document editor lab', () => {
+  test('DOCE-EDITING-4.1 DOCE-EDITOR-7.8 says a change over a locked paragraph changed nothing', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    const notices = page.getByRole('region', { name: 'Document notices' });
+    const notice = notices.getByText('Part of the selection is locked, so nothing changed');
+    await heading(page, 'Scope').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    const before = await content(page).textContent();
+    await page.keyboard.type('x');
+    await expect(notice).toBeVisible();
+    expect(await content(page).textContent()).toBe(before);
+    // Each refusal tells it once: dismissed, it comes back at the next.
+    await notices
+      .getByRole('button', { name: /dismiss|close/i })
+      .first()
+      .click();
+    await expect(notice).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+b');
+    await expect(notice).toHaveCount(1);
+    expect(await content(page).textContent()).toBe(before);
+  });
+
   test('DOCE-EDITING-5.5 DOCE-OBJECTS-1.12 pastes images at web addresses sized, in an editor without image storage and beside math copied as an image', async ({
     lab,
     page,

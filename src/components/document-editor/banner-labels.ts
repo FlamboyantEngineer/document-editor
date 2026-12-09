@@ -12,6 +12,8 @@ export interface BannerLabels {
   readonly banners: string;
   /** A change suggest mode could not record, so it was not made. */
   readonly suggestionRefused: string;
+  /** A change that touches locked content, so it was not made (DOCE-EDITING-4.1). */
+  readonly editLocked: string;
   /** Why the change could not be suggested, and what the writer can do. */
   readonly suggestionRefusedDetail: (reason: SuggestionRefusalReason) => string;
   readonly templateDrift: string;
@@ -82,13 +84,24 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
     'Another writer changed the same place at the same moment, so your last change no longer fitted there. Check the text and make it again.',
   unmarked:
     'Suggestions cannot record typing or deleting inside an equation’s source or a variable.',
+  locked:
+    'Locked content cannot be changed. Select only what is not locked, or ask for it to be unlocked.',
 };
+
+// The refusals the writer cannot avoid by making the change directly.
+const NOT_SUGGESTING: ReadonlySet<SuggestionRefusalReason> = new Set([
+  'struck',
+  'othersSuggestion',
+  'merge',
+  'locked',
+]);
 
 export const DEFAULT_BANNER_LABELS: BannerLabels = {
   banners: 'Document notices',
   suggestionRefused: 'This change was not made',
+  editLocked: 'Part of the selection is locked, so nothing changed',
   suggestionRefusedDetail: (reason) =>
-    reason === 'struck' || reason === 'othersSuggestion' || reason === 'merge'
+    NOT_SUGGESTING.has(reason)
       ? REFUSALS[reason]
       : `${REFUSALS[reason]} Stop suggesting to make it directly, if you may edit.`,
   templateDrift: 'This document is out of step with its template',

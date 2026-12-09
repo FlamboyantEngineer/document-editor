@@ -65,6 +65,12 @@ async function card(page: Page, name: string) {
   return found.first();
 }
 
+// Commits a value to a field, as pressing Enter does.
+async function commit(field: Locator, value: string) {
+  await field.fill(value);
+  await field.press('Enter');
+}
+
 // Opens the lab with every section of the settings expanded, as a person reading all of it does.
 async function openLab(lab: LabFixture, page: Page) {
   await lab.open('template-editor');
@@ -393,6 +399,33 @@ test.describe('template editor lab', () => {
     await folder.press('Enter');
     await page.getByLabel('Show as JSON').check();
     await expect(templateJson(page)).toContainText('"folder": "Reports"');
+  });
+
+  test('DOCE-TEMPLATE-EDITOR-2.2 DOCE-EDITOR-1.3 lays the preview out again only for a setting that reaches the page', async ({
+    lab,
+    page,
+  }) => {
+    await openLab(lab, page);
+    // The layouts after the change reaches the editor and its pages settle.
+    const layouts = () =>
+      page.evaluate(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 300);
+        });
+        await window.templateEditorLab?.whenSettled();
+        return window.templateEditorLab?.layouts() ?? null;
+      });
+    const before = await layouts();
+    expect(before).toBeGreaterThan(0);
+    await commit(panel(page).first().getByRole('textbox', { name: 'Name' }).first(), 'Renamed');
+    await commit(panel(page).first().getByRole('textbox', { name: 'Folder' }), 'Reports');
+    await page.getByLabel('Show as JSON').check();
+    await expect(templateJson(page)).toContainText('"name": "Renamed"');
+    await expect(templateJson(page)).toContainText('"folder": "Reports"');
+    expect(await layouts()).toBe(before);
+    await commit((await card(page, 'Paragraph')).getByRole('textbox', { name: 'Size' }), '12');
+    await expect.poll(() => style(page, 'p', 'font-size')).toBe('16px');
+    expect(await layouts()).toBeGreaterThan(before ?? 0);
   });
 
   test('DOCE-TEMPLATE-EDITOR-2.8 scrolls the preview to the section picked', async ({

@@ -10,6 +10,7 @@ import { isStoredContent } from './document-file-shape.js';
 import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES, type StoredNode } from './document-format.js';
 import { readDocumentFile, readStoredContent } from './document-format-convert.js';
 import { isStoredFile, type StoredFile } from './format-upgrade.js';
+import { BODY_ONLY_NAMES, firstBodyOnly } from './region-content.js';
 import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from './template-format.js';
 import { pageRoomErrors } from './template-format-room.js';
 import { type SettingShape, TEMPLATE_SHAPE } from './template-format-shape.js';
@@ -97,13 +98,19 @@ function checkContent<V>(value: V, walk: Walk, region = false): void {
     walk.errors.push(`${path} must be a list of content`);
     return;
   }
+  // Body-only content, at any depth, needs no schema to be found (DOCE-FORMAT-2.4).
+  const bodyOnly = region ? firstBodyOnly(value) : null;
+  if (bodyOnly) {
+    const name = BODY_ONLY_NAMES[bodyOnly.kind];
+    walk.errors.push(`${path}: ${bodyOnly.path}: a page header or footer does not allow ${name}`);
+  }
   if (!walk.schema) return;
   try {
     readDocumentFile(
       { formatVersion: DOCUMENT_FORMAT_VERSION, sections: [{ content: value }] },
       walk.schema,
     );
-    const unheld = region ? unheldByRegion(value, walk.schema) : null;
+    const unheld = region && !bodyOnly ? unheldByRegion(value, walk.schema) : null;
     if (unheld) walk.errors.push(`${path}: ${unheld}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'is not valid content';

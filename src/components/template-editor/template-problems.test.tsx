@@ -14,6 +14,7 @@ const A4 = (margins: Record<string, string>): TemplateFile => ({
 
 const ACROSS = 'leave no room for ten characters of text between the left and right margins';
 const DOWN = 'leaves no room for three lines of text between its margins, header and footer';
+const PAST = 'takes more than a third of the page between its margins';
 
 // The editor over its own changes, as a host keeps the template it hands back.
 function Editor(props: Omit<TemplateEditorProps, 'onChange'> & { changes?: TemplateFile[] }) {
@@ -119,6 +120,26 @@ describe('the rules a template keeps', () => {
     );
   }, 15_000);
 
+  it('DOCE-TEMPLATE-EDITOR-1.14 DOCE-FORMAT-2.4 marks a header height past a third of the page and lists it', async () => {
+    const user = userEvent.setup();
+    const changes: TemplateFile[] = [];
+    render(<Editor template={{ formatVersion: 1, id: 'report' }} changes={changes} />);
+    await openSections(user, 'Header & footer');
+    const height = screen.getByRole('textbox', { name: 'Header height' });
+    await user.type(height, '99999{Enter}');
+    expect(
+      within(await problemList()).getByText(`template.header.height ${PAST}`),
+    ).toBeInTheDocument();
+    expect(height).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(`Header height ${PAST}`)).toBeInTheDocument();
+    // The value is written, as margins past the page are, and reported until corrected.
+    expect(changes.at(-1)?.header?.height).toBe('99999px');
+    await user.clear(height);
+    await user.type(height, '40{Enter}');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(height).not.toHaveAttribute('aria-invalid');
+  }, 15_000);
+
   it('DOCE-TEMPLATE-EDITOR-1.14 leaves a missing id to the host and validates over what the template inherits', async () => {
     const states: string[] = [];
     // A child of an A0 parent has room for 160 mm regions; without the parent, the base A4 has not.
@@ -132,7 +153,9 @@ describe('the rules a template keeps', () => {
         onDraftsChange={(state) => states.push(state)}
       />,
     );
-    expect(within(await problemList()).getByText(`template.page ${DOWN}`)).toBeInTheDocument();
+    expect(
+      within(await problemList()).getByText(`template.header.height ${PAST}`),
+    ).toBeInTheDocument();
     expect(states.at(-1)).toBe('invalid');
     rerender(
       <TemplateEditor

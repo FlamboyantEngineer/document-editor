@@ -31,8 +31,8 @@ export function scriptBanners(
   return banners;
 }
 
-// The change suggest mode could not record, and why, until the writer changes the document or
-// dismisses it.
+// The change suggest mode could not record, or the edit lock refused, and why, until the writer
+// changes the document or dismisses it.
 export function refusalBanner(
   refusal: SuggestionRefusal | null,
   { labels, dismissed, dismiss }: BannerDismissal & { labels: DocumentEditorLabels },
@@ -43,7 +43,7 @@ export function refusalBanner(
     {
       id: 'suggestion-refused',
       tone: 'warning',
-      title: labels.suggestionRefused,
+      title: refusal.reason === 'locked' ? labels.editLocked : labels.suggestionRefused,
       description: labels.suggestionRefusedDetail(refusal.reason),
       onClose: dismiss(key),
     },

@@ -96,6 +96,13 @@ const repeatHeaderKey = (template: TemplateFile) =>
     .map((scope) => String(scope.styles?.table?.repeatHeader ?? ''))
     .join(' ');
 
+// A template's settings that reach the pages, as text: all but its identity, the template it
+// inherits (the template is resolved) and the host's own settings, which the editor never draws.
+// A new name or folder is the same pages, so it restyles and lays out nothing (DOCE-EDITOR-1.3).
+const OFF_THE_PAGE = new Set(['id', 'name', 'parent', 'extensions']);
+const pageReachKey = (template: TemplateFile) =>
+  JSON.stringify(Object.entries(template).filter(([key]) => !OFF_THE_PAGE.has(key)));
+
 /** What the layout hook reads. */
 export interface DocumentLayoutOptions {
   readonly layout: DocumentLayout;
@@ -228,7 +235,8 @@ function useLayoutPlugins(options: DocumentLayoutOptions, own: RefObject<readonl
 /**
  * Shows each section in its template section's scope, lays the document out on a paged projection
  * in page layout, in the document of the element `root` holds, and joins its pages in the web
- * layout. A new template restyles the sections and lays the pages out again.
+ * layout. A template whose settings reaching the pages change restyles the sections and lays the
+ * pages out again.
  */
 export function useDocumentLayout(
   root: RefObject<HTMLElement | null>,
@@ -287,10 +295,11 @@ export function useDocumentLayout(
 
   useLayoutPlugins(options, ownPlugins);
 
+  const reach = useMemo(() => pageReachKey(template), [template]);
   useEffect(() => {
-    latest.current.onStateChange(restyleSections(template));
+    latest.current.onStateChange(restyleSections(latest.current.template));
     refresh.current?.();
-  }, [template]);
+  }, [reach]);
 
   // Pending fonts hold the pages' settling back, with no layout of their own: new faces lay the
   // pages out again through the engine (DOCE-PAGINATION-7.6, 12.5).

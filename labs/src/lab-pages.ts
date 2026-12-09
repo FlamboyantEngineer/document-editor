@@ -74,6 +74,9 @@ export function showOnPages(
     textLayout: labTextLayout(template ?? (() => BASE_TEMPLATE), {
       layoutRules: () => (options.rules instanceof Function ? undefined : options.rules),
     }),
+    // The editor's content class, so the reference stylesheet wraps the pages' text as the
+    // editor's: runs of spaces kept, as ProseMirror expects (`white-space: pre-wrap`).
+    attributes: { class: 'de-document-editor__content' },
     ...options,
     onLayout(tr) {
       onLayout?.(tr);
