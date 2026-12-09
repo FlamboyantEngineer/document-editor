@@ -17,7 +17,7 @@ import { expectPresent } from '../../test/narrowing.js';
 import { withElementIds } from '../engine/element-ids.js';
 import { toggleHeaderLines } from '../engine/table-headers.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { COLUMN_ATTR, columnsOf } from '../model/table-columns.js';
+import { COLUMN_ATTR, columnOrder, columnsOf, orderedColumns } from '../model/table-columns.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { HEADER_KEY } from './room-layout.js';
 import { readTableRows } from './table-read.js';
@@ -239,5 +239,39 @@ describe('a writer’s table as the room reads it', () => {
     const shared = expectPresent(room.room());
     for (const writer of [ada, grace]) expect(writer.state.doc.eq(shared)).toBe(true);
     expect(gridOf(shared)).toBe('c(a) c(b) / c() c() / c(c) c(d)');
+  });
+
+  it('DOCE-TABLES-1.8 reads again a table inside a cell a writer left otherwise than the room reads it', () => {
+    const inner = tableOf(row('x', 'y'), row('z', 'w'));
+    const outer: StoredNode = {
+      type: 'table',
+      content: [
+        {
+          type: 'tableRow',
+          content: [{ type: 'tableCell', content: [inner, { type: 'paragraph' }] }, cell('b')],
+        },
+      ],
+    };
+    const room = editingRoom(read(outer), ['ada', 'grace']);
+    const ada = expectPresent(room.readers[0]);
+    // Ada's own change moves the inner cell `w` to the column of `z`, which the room reads as one
+    // cell beside an empty one; kept out of the history, as a step the binding made again is, so
+    // no plugin names the inner table's columns again. The table around it keeps its shape.
+    const at = textAt(ada.state.doc, 'w') - 2;
+    const z = expectPresent(ada.state.doc.nodeAt(textAt(ada.state.doc, 'z') - 2));
+    const moved = ada.state.tr.setNodeAttribute(at, COLUMN_ATTR, z.attrs[COLUMN_ATTR]);
+    ada.dispatch(moved.setMeta('addToHistory', false));
+    room.settle();
+    expect(outcome(room).same).toBe(true);
+  });
+
+  it('DOCE-TABLES-1.8 holds a table’s columns in their order, however they came', () => {
+    const columns = { b: 'n', a: 'r', c: 'i' };
+    const ordered = orderedColumns(columns);
+    expect(Object.keys(ordered)).toEqual(columnOrder(columns));
+    expect(JSON.stringify(ordered)).toBe('{"c":"i","b":"n","a":"r"}');
+    expect(JSON.stringify(orderedColumns({ a: 'r', c: 'i', b: 'n' }))).toBe(
+      JSON.stringify(ordered),
+    );
   });
 });

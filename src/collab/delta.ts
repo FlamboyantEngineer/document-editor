@@ -17,7 +17,7 @@ import {
 } from 'lib0/delta';
 import { Fragment, Mark, type MarkType, type Node, type Schema } from 'prosemirror-model';
 import { orderMarks } from '../model/schema/mark-order.js';
-import { asColumns, COLUMNS_ATTR } from '../model/table-columns.js';
+import { asColumns, COLUMNS_ATTR, orderedColumns } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { appendFlow, type FlowWriter, markerOf, readFlow, unitAt } from './flow.js';
@@ -281,7 +281,11 @@ export function deltaToNode(schema: Schema, value: AnyDelta, reading: DeltaReadi
   const content = contentOf(schema, value, { reading, type, id: idOf(attrs) });
   const columns = type.spec.tableRole === 'table' ? asColumns(attrs[COLUMNS_ATTR]) : null;
   if (!columns) return type.create(attrs, content);
-  return type.create(attrs, readTableRows(columns, content.content));
+  const ordered = orderedColumns(columns);
+  return type.create(
+    { ...attrs, [COLUMNS_ATTR]: ordered },
+    readTableRows(ordered, content.content),
+  );
 }
 
 // A node's content from its delta: a flow container's flow, or another node's children one by one.
