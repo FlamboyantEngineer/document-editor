@@ -4,6 +4,7 @@
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { createDocumentEditing } from '../engine/document-editing.js';
+import { withElementIds } from '../engine/element-ids.js';
 import { isRemoteTransaction } from '../engine/transaction-kind.js';
 import type { HostResult } from '../host/adapters.js';
 import { resolveEditingMode } from '../host/capabilities.js';
@@ -53,26 +54,26 @@ export const defaultState =
     return EditorState.create({ doc, plugins: [...editing, ...(room?.plugins ?? [])] });
   };
 
-// The loaded document, read for the editor, or why it cannot be.
+// The loaded document, read for the editor, or why it cannot be. The editor's document has every
+// element identified before its state exists (DOCE-SESSION-1.7), so identifying it is no change; the
+// document as stored stays the baseline a merge reads.
 function readOpened(
   opened: OpenedDocument,
   options: DocumentSessionOptions & { schema: Schema; context: SessionStateContext },
-): HostResult<SessionDocument> {
+): HostResult<{ shown: SessionDocument; stored: ProseMirrorNode }> {
   const read = readStored(opened.stored.content, options.schema);
   if (!read.ok) return read;
   const create = options.createState ?? defaultState(options.schema);
   const { template } = opened.template;
-  return {
-    ok: true,
-    value: {
-      state: create(read.value.doc, options.context),
-      template,
-      pin: opened.stored.content.template ?? null,
-      templateUpdate: null,
-      capabilities: opened.capabilities,
-      editingMode: resolveEditingMode(opened.capabilities),
-    },
+  const shown: SessionDocument = {
+    state: create(withElementIds(read.value.doc), options.context),
+    template,
+    pin: opened.stored.content.template ?? null,
+    templateUpdate: null,
+    capabilities: opened.capabilities,
+    editingMode: resolveEditingMode(opened.capabilities),
   };
+  return { ok: true, value: { shown, stored: read.value.doc } };
 }
 
 /** The stores a session keeps, and what its editor state reads from them. */
@@ -239,11 +240,11 @@ async function openStore(
         autosaveDelay: options.autosaveDelay ?? DEFAULT_AUTOSAVE_DELAY,
         onConflict: refresh.onConflict,
       },
-      storeBaseline(read.value.state.doc, opened.value.stored),
+      storeBaseline(read.value.stored, opened.value.stored),
     ),
   );
-  document.set(withCapabilities(read.value, follow.granted(opened.value.capabilities)));
-  follow.followTemplate(read.value.pin, opened.value.template.saved);
+  document.set(withCapabilities(read.value.shown, follow.granted(opened.value.capabilities)));
+  follow.followTemplate(read.value.shown.pin, opened.value.template.saved);
   if (refresh.hasNewer(opened.value.stored.sequence)) await refresh.takeLatest();
   if (signal.aborted) return false;
   status.set({ ...status.get(), load: 'ready' });

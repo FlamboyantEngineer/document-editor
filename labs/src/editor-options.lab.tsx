@@ -4,10 +4,10 @@
 // typing shortcuts by group (`typingRules`); the host's own layout rules (`layoutRules`) keeping
 // tables whole; the host's presentation in the schema (`DocumentSchemaOptions`): a tooltip
 // attribute, a mention class, asset previews as of a time and an identity attribute, the review
-// state of an element lifecycle stamping drafts and locking approved elements; a document opened
-// with broken element ids, repaired on opening (`repairIds`); a dialog whose code fails to load
-// through a dropped connection; and a status item of the host's that reads a part of the editor's
-// state (`useDocumentEditorState`).
+// state of an element lifecycle stamping drafts and locking approved elements; a document stored
+// with broken element ids, opened with ids of its own as a host opens one (`withElementIds`); a
+// dialog whose code fails to load through a dropped connection; and a status item of the host's
+// that reads a part of the editor's state (`useDocumentEditorState`).
 
 import { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -23,7 +23,6 @@ import {
   type ContentLimit,
   countDocument,
   createDocumentEditing,
-  ELEMENT_IDS_REPAIR,
   markRemote,
 } from '../../src/engine/index.js';
 import type { FeedbackAdapter } from '../../src/host/index.js';
@@ -109,9 +108,8 @@ function pluginsFor(choices: EditingChoices, state: EditorState) {
 }
 
 // A document as the host stored it, with the editing chosen; the sample with every id given.
-function open(file: DocumentFile, choices: EditingChoices, withIds = false): EditorState {
-  const { doc } = readDocumentFile(file, SCHEMA);
-  const opened = EditorState.create({ doc: withIds ? withElementIds(doc) : doc });
+function open(file: DocumentFile, choices: EditingChoices): EditorState {
+  const opened = EditorState.create({ doc: withElementIds(readDocumentFile(file, SCHEMA).doc) });
   return opened.reconfigure({ plugins: pluginsFor(choices, opened) });
 }
 
@@ -144,10 +142,9 @@ const STATUS_BAR: DocumentStatusBarOptions = {
 
 function Lab() {
   const [choices, setChoices] = useState(DEFAULT_CHOICES);
-  const [state, setState] = useState(() => open(sampleFile(), DEFAULT_CHOICES, true));
+  const [state, setState] = useState(() => open(sampleFile(), DEFAULT_CHOICES));
   const [view, setView] = useState<EditorView | null>(null);
   const [wholeTables, setWholeTables] = useState(false);
-  const [repairIds, setRepairIds] = useState(true);
   const [asOf, setAsOf] = useState<string | null>(null);
   const [networkReady, setNetworkReady] = useState(false);
   const [log, setLog] = useState<string[]>([]);
@@ -160,7 +157,7 @@ function Lab() {
     setChoices(all);
     setState((current) => current.reconfigure({ plugins: pluginsFor(all, current) }));
   };
-  const openFile = (file: DocumentFile, withIds = false) => setState(open(file, choices, withIds));
+  const openFile = (file: DocumentFile) => setState(open(file, choices));
   const showAssetsAsOf = (value: string | null) => {
     assetsTime.asOf = value;
     setAsOf(value);
@@ -268,18 +265,10 @@ function Lab() {
         </fieldset>
         <fieldset>
           <legend>Opening</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={repairIds}
-              onChange={(event) => setRepairIds(event.currentTarget.checked)}
-            />{' '}
-            Repair element ids on opening
-          </label>{' '}
           <button type="button" onClick={() => openFile(brokenIdsFile())}>
             Open a document with broken ids
           </button>{' '}
-          <button type="button" onClick={() => openFile(sampleFile(), true)}>
+          <button type="button" onClick={() => openFile(sampleFile())}>
             Open the sample
           </button>{' '}
           <output aria-label="Element ids">{elementIdReport(state.doc)}</output>
@@ -316,14 +305,10 @@ function Lab() {
         menubar
         statusBar={STATUS_BAR}
         layoutRules={wholeTables ? WHOLE_TABLES : undefined}
-        repairIds={repairIds ? { author: 'system' } : false}
         aria-label="Sample document"
         events={{ onMounted: setView }}
         // A host shows the document as of another time in a view of its own, its images drawn anew.
         key={asOf ?? 'now'}
-        onContentChange={(tr) => {
-          if (tr.getMeta(ELEMENT_IDS_REPAIR) === true) record('ids repaired on opening');
-        }}
         host={{ fonts: LAB_FONTS, feedback }}
       />
     </>

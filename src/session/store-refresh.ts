@@ -4,7 +4,7 @@
 // where the stored one differs, so the caret stays. Blocks both changed wait for the reader.
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
-import { createElementId } from '../engine/element-ids.js';
+import { createElementId, withElementIds } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
 import type { EditorHost, SavedState, StoredDocument } from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
@@ -46,7 +46,7 @@ function showContent(
   const read = readStored(content, context.schema);
   const shown = context.document.get();
   if (!read.ok || !shown) return false;
-  const change = replaceDocumentContent(shown.state, read.value.doc);
+  const change = replaceDocumentContent(shown.state, withElementIds(read.value.doc));
   const { state, transactions } = shown.state.applyTransaction(change);
   if (change.docChanged && !transactions.length) return false;
   const pin = content.template ?? null;

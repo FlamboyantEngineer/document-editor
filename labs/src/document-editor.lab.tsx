@@ -110,7 +110,7 @@ function initialState(): EditorState {
 function blankState(current: EditorState): EditorState {
   const file = { formatVersion: 1 as const, sections: [{ name: null, content: [] }] };
   return EditorState.create({
-    doc: readDocumentFile(file, current.schema).doc,
+    doc: withElementIds(readDocumentFile(file, current.schema).doc),
     plugins: current.plugins,
   });
 }
@@ -441,7 +441,6 @@ function Lab() {
         overview
         banners={banners}
         find="bar"
-        repairIds
         zoom={zoom}
         onZoomChange={setZoom}
         markup={markup}

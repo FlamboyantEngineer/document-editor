@@ -65,6 +65,7 @@ export {
   setCommentState,
 } from './comments.js';
 export { getCompletionRequest, normalizeCompletion } from './completion-text.js';
+export { clearCopiedIdentity } from './copied-identity.js';
 export type { CustomStylesOptions } from './custom-styles.js';
 export {
   createCustomStyles,
@@ -97,8 +98,6 @@ export { createDynamicTemplates } from './dynamic-templates.js';
 export type { EditLockOptions, EditLockState, HistoryDirection } from './edit-lock.js';
 export { createEditLock, isPositionLocked } from './edit-lock.js';
 export { clearFormatting, insertPageBreak } from './editing-commands.js';
-export { ELEMENT_IDS_REPAIR } from './element-ids.js';
-export { clearCopiedIdentity } from './element-ids.js';
 export * from './features.js';
 export type {
   FootnoteNumbering,

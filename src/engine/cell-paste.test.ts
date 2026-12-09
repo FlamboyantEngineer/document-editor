@@ -41,7 +41,10 @@ function at(doc: ProseMirrorNode, value: string): number {
 }
 
 function viewOf(doc: ProseMirrorNode, caret: string) {
-  const state = EditorState.create({ doc, plugins: [createClipboard(), ...createTableEditing()] });
+  const state = EditorState.create({
+    doc,
+    plugins: [createClipboard(documentSchema), ...createTableEditing()],
+  });
   return new EditorView(document.createElement('div'), {
     state: state.apply(state.tr.setSelection(TextSelection.create(doc, at(doc, caret) + 1))),
   });

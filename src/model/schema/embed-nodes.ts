@@ -18,8 +18,11 @@ export const INLINE_EMBED_NODE = 'embed_inline';
 const SOURCE_ATTRS = {
   /** The host's kind of content. */
   kind: { default: '', validate: 'string' },
-  /** The host's id of the content within its kind. */
-  source: { default: '', validate: 'string' },
+  /**
+   * The host's id of the content within its kind. Required: only a host makes an embed, so
+   * ProseMirror never wraps pasted content in one (DOCE-EDITING-5.7).
+   */
+  source: { validate: 'string' },
   /** The host's id of the state of the content the embed shows. */
   snapshot: { default: null },
   /** How the editor names the content. */

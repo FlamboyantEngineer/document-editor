@@ -34,16 +34,21 @@ const table = (id: string, ...rows: StoredNode[]): StoredNode => ({
   attrs: { id: sampleId(id) },
   content: rows,
 });
-const caption = (value: string): StoredNode => ({ type: 'caption', content: [text(value)] });
+// A caption keeps its own id from version to version, as an opened document gives it one.
+const caption = (id: string, value: string): StoredNode => ({
+  type: 'caption',
+  attrs: { id: sampleId(id) },
+  content: [text(value)],
+});
 const captioned = (title: string, ...rows: StoredNode[]): StoredNode => ({
   type: 'table',
   attrs: { id: sampleId('t3') },
-  content: [caption(title), ...rows],
+  content: [caption('n3', title), ...rows],
 });
 const code = (title: string, value: string): StoredNode => ({
   type: 'codeBlock',
   attrs: { id: sampleId('k1') },
-  content: [caption(title), text(value)],
+  content: [caption('n1', title), text(value)],
 });
 const item = (id: string, value: string): StoredNode => ({
   type: 'listItem',

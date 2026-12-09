@@ -11,6 +11,8 @@ import {
   positionOf,
   textOf,
 } from '../../test/projection-fixtures.js';
+import { createClipboard } from '../engine/clipboard.js';
+import { OWN_COPY_ATTR } from '../engine/clipboard-fit.js';
 
 // A canonical state whose page header and footer hold text, as a template's do.
 function withChrome(state: EditorState): EditorState {
@@ -126,5 +128,25 @@ describe('the clipboard on the pages', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.state).toBe(projection.state);
     expect(seen[0]?.slice.eq(projection.state.selection.content())).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-7.15 DOCE-EDITING-5.7 copies and parses with the canonical clipboard serializer and parser', () => {
+    const { projection, drain } = mount({
+      state: canonicalState([createClipboard(documentSchema)]),
+    });
+    const { view } = projection;
+    selectOnPages(view, 'two', 'Gamma');
+    const { dom } = view.serializeForClipboard(view.state.selection.content());
+    expect(dom.querySelector(`[${OWN_COPY_ATTR}]`)).not.toBeNull();
+    const end = positionOf(view.state.doc, 'five') + 'five'.length;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+    // A list item that starts with a list, which the parser gives its empty paragraph.
+    view.pasteHTML(
+      '<ul data-pm-slice="0 0 []"><li><ul><li><p>nested</p></li></ul></li></ul>',
+      clipboardEvent(),
+    );
+    drain();
+    projection.state.doc.check();
+    expect(textOf(projection.state.doc)).toContain('nested');
   });
 });

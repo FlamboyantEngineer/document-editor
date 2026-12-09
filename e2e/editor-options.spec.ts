@@ -146,21 +146,15 @@ test.describe('editor options', () => {
     await expect(paragraph).toContainText('changed');
   });
 
-  test('DOCE-LABS-3.9 DOCE-EDITING-1.4 repairs a document opened with broken element ids', async ({
+  test('DOCE-LABS-3.9 DOCE-EDITING-1.4 opens a document stored with broken element ids with ids of its own', async ({
     lab,
     page,
   }) => {
     await lab.open('editor-options');
     const ids = page.getByRole('status', { name: 'Element ids' });
-    await expect(ids).toHaveText('every element has its own id');
-    await page.getByLabel('Repair element ids on opening').uncheck();
     await page.getByRole('button', { name: 'Open a document with broken ids' }).click();
-    await expect(ids).toHaveText('3 missing or invalid, 1 repeated');
-    await page.getByLabel('Repair element ids on opening').check();
-    await page.getByRole('button', { name: 'Open the sample' }).click();
-    await page.getByRole('button', { name: 'Open a document with broken ids' }).click();
+    await expect(page.getByRole('heading', { name: 'Survey with broken ids' })).toBeVisible();
     await expect(ids).toHaveText('every element has its own id');
-    await expect(log(page)).toContainText('ids repaired on opening');
   });
 
   test('DOCE-LABS-3.9 DOCE-ENTRY-2.4 tells the writer a dialog failed to load, and loads it the next time', async ({

@@ -6,17 +6,17 @@ A document is edited through the plugins `createDocumentEditing(schema, options)
 
 ### DOCE-EDITING-1.1 - Unique ids
 
-After a local change that adds or moves elements, every element of the content shall hold an id of eight hexadecimal digits (`ELEMENT_ID_PATTERN`, a fresh one from `createElementId`) that no earlier element holds (`assignElementIds`): an element without one, with one of another form, or with one an earlier element holds gets a fresh one. An id already held anywhere in the document is reserved, even when the allocator offers it for an element before its original. Bulk assignment (`withElementIds`) and transaction assignment follow the same allocation order. The parts a split element is laid out in shall share its id, and page chrome (sections, pages, headers, footers and footnote areas) shall get none. An inline atom, such as a mention or an equation, is an element too: a change that inserts one gives it an id, while a change that inserts only text gives none (DOCE-EDITING-1.3).
+After a local change that adds or moves elements, every element of the content shall hold an id of eight hexadecimal digits (`ELEMENT_ID_PATTERN`, a fresh one from `createElementId`) that no other element holds: an element without one, with one of another form, or with one another element holds gets a fresh one, the later of two the change touched and the touched one of a pair it touched only one of (DOCE-EDITING-1.9). `assignElementIds`, which reads the whole document, gives the later of two holders a fresh one. An id already held anywhere in the document is reserved, even when the allocator offers it for an element before its original. Bulk assignment (`withElementIds`) and transaction assignment follow the same allocation order. The parts a split element is laid out in shall share its id, and page chrome (sections, pages, headers, footers and footnote areas) shall get none. An inline atom, such as a mention or an equation, is an element too: a change that inserts one gives it an id, while a change that inserts only text gives none (DOCE-EDITING-1.3). The change that gives the ids is derived, never the writer's own, so no filter that guards content from the writer refuses it: a block pasted where the edit lock (DOCE-EDITING-4.1) covers it once it is in, and the content of an embed or a script block's output inserted whole (DOCE-EMBEDS-2.1, DOCE-OBJECTS-4.3), get ids as any other. It keeps a node the change selected selected.
 
 Implementation: `src/engine/element-ids.ts`, `src/model/element-id.ts`
-Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`, `src/engine/edit-lock.test.ts`, `src/engine/embeds.test.ts`
 
 ### DOCE-EDITING-1.2 - Authorship
 
-An element that gets an id because it was new or copied another's, as the second half of a split paragraph does, shall be attributed to the writer `author` names. An element that keeps its id keeps its author, except the text blocks of a split (DOCE-EDITING-1.8).
+An element that gets an id because the writer's change inserted it, the whole of what a step put in, or wrapped content in it as a typed `- ` wraps a paragraph in a list, or because it copied another's, as the second half of a split paragraph does, shall be attributed to the writer `author` names. An element the change did not insert that gets an id only because it had none keeps its author or stays without one, so clearing the formatting of elements without ids or inserting a table among them signs nothing but what the writer made. An element that keeps its id keeps its author, except the text blocks of a split (DOCE-EDITING-1.8).
 
 Implementation: `src/engine/element-ids.ts`
-Verification: `src/engine/document-editing.test.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/element-id-authors.test.ts`
 
 ### DOCE-EDITING-1.3 - Changes left alone
 
@@ -25,18 +25,18 @@ Changes from elsewhere (`isRemote`), changes that stay out of the history, such 
 Implementation: `src/engine/element-ids.ts`
 Verification: `src/engine/document-editing.test.ts`
 
-### DOCE-EDITING-1.4 - Repairing on opening
+### DOCE-EDITING-1.4 - Identified when opened
 
-`repairElementIds(state)` shall give a document with missing, invalid or repeated element ids valid ones (DOCE-EDITING-1.1) in one change kept out of the undo history and marked `ELEMENT_IDS_REPAIR`, and give null when every element has one. `author` attributes the repaired elements without a writer to that writer, such as a system account. With `repairIds`, the document editor runs it on the document it opens with, and on each new document it is given, only while it is editable, so ids never change in reading mode, never into a view already destroyed, as the pages' view is by a switch to the web layout, and tells the host through `onContentChange`; `repairIds: { author }` passes the author on. A host does not count the marked change as an edit of its own.
+Element ids are an invariant of an open document, not a repair. A document is identified before its editor state exists: `withElementIds(doc)` gives each element without a valid id of its own one (DOCE-EDITING-1.1), attributed to nobody, and names each table's columns, so identifying it is no change, no history entry and no writer's work. A store session does it to each document it opens or shows (DOCE-SESSION-1.7), a room when it is seeded (`documentToYjs`), and `createDocumentFile` and `composeDocumentFile` give the files they make ids. A host that builds an editor state itself gives its document ids the same way.
 
-Implementation: `src/engine/element-ids.ts`, `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/document-editor.tsx`
-Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/use-host-events.test.ts`
+Implementation: `src/engine/element-ids.ts`, `src/session/store-session.ts`, `src/session/store-refresh.ts`, `src/session/drafts.ts`
+Verification: `src/engine/element-ids.test.ts`, `src/session/document-session.test.ts`, `e2e/editor-options.spec.ts`
 
 ### DOCE-EDITING-1.5 - Copies are new
 
 `clearCopiedIdentity(slice)` shall make pasted content new: every element in it has the identity attributes a copy clears reset (DOCE-SCHEMA-2.3), and its text loses its contributor marks, so the element ids give the copy fresh ids attributed to its paster and the original keeps its own, wherever the copy lands. The slice keeps its open depths. Content moved by dragging it within the document is the same content and keeps its identity, so the clipboard pipeline runs the filter on pastes and copied drops only.
 
-Implementation: `src/engine/element-ids.ts`
+Implementation: `src/engine/copied-identity.ts`
 Verification: `src/engine/element-ids.test.ts`
 
 ### DOCE-EDITING-1.6 - Stored ids
@@ -59,6 +59,13 @@ Who splits a text block and who wrote it shall be kept apart. When Enter splits 
 
 Implementation: `src/engine/split-authorship.ts`, `src/engine/element-ids.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/split-authorship.test.ts`, `src/engine/document-editing.test.ts`
+
+### DOCE-EDITING-1.9 - Ids read where a change reached
+
+The element ids shall keep how many elements hold each id as the document changes, read only where each step replaced something and on the elements standing in its place, so a change is given ids by reading the elements it touched, never the whole document. An element a change touched keeps its id when no other element holds it, or when the others holding it are among those touched and it comes first; an id held by an element the change did not touch stays that element's, and the touched ones holding it are copies. A fresh id is one no element holds. Only the tables among the touched elements have their columns named. An Enter in a 300-page document costs the element ids under a millisecond.
+
+Implementation: `src/engine/element-ids.ts`, `src/engine/element-id-counts.ts`
+Verification: `src/engine/element-ids-perf.test.ts`, `src/engine/element-ids.test.ts`, `src/engine/document-editing.test.ts`
 
 ## DOCE-EDITING-2 - Keys
 
@@ -239,7 +246,7 @@ Verification: `src/engine/document-editing.test.ts`
 
 ### DOCE-EDITING-5.1 - One paste pipeline
 
-`createClipboard({ filters, template })` shall run every paste and every drop through one pipeline. A paste, or a drop of content from elsewhere or of content dragged within the document with the platform's copy modifier held, becomes a copy (DOCE-EDITING-5.2); content dragged within the document without it is moved, and keeps what it is. Then filters run in order on every pasted and dropped slice, each given the state with the selection where the slice lands, and each returns the slice to paste: the library's own first, which fit footnote markers and entries (`flattenFootnotePaste`, DOCE-FOOTNOTES-1.6) and references (`repairPastedReferences`, DOCE-REFERENCES-1.6) to where they land and bring in a copy of part of an embed as its content (`unwrapPastedEmbeds`, DOCE-EMBEDS-2.2), then the given `filters`. Word processor HTML is cleaned first (DOCE-FORMAT-6.2). The editing extension installs the clipboard with the template and its `pasteFilters` option.
+`createClipboard(schema, { filters, template })` shall run every paste and every drop through one pipeline. A paste, or a drop of content from elsewhere or of content dragged within the document with the platform's copy modifier held, becomes a copy (DOCE-EDITING-5.2); content dragged within the document without it is moved, and keeps what it is. Then filters run in order on every pasted and dropped slice, each given the state with the selection where the slice lands, and each returns the slice to paste: the library's own first, which fit footnote markers and entries (`flattenFootnotePaste`, DOCE-FOOTNOTES-1.6) and references (`repairPastedReferences`, DOCE-REFERENCES-1.6) to where they land and bring in a copy of part of an embed as its content (`unwrapPastedEmbeds`, DOCE-EMBEDS-2.2), then the given `filters`, and last the check that the slice fits (DOCE-EDITING-5.7). Word processor HTML is cleaned first (DOCE-FORMAT-6.2). The editing extension installs the clipboard with the template and its `pasteFilters` option.
 
 Implementation: `src/engine/clipboard.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/clipboard.test.ts`, `src/engine/embeds.test.ts`
@@ -282,6 +289,13 @@ The `paste-plain` key of the shortcut table (by default Mod-Shift-V) shall arm t
 
 Implementation: `src/components/document-editor/plain-paste.ts`, `src/components/document-editor/editor-body.tsx`, `src/engine/clipboard-text.ts`
 Verification: `src/components/document-editor/plain-paste.test.ts`, `e2e/document-editor.spec.ts`
+
+### DOCE-EDITING-5.7 - Pastes that fit
+
+Every pasted and dropped slice shall fit the schema before it reaches the document: each of its nodes holds content its type allows at the depths the slice is open. A node that cannot hold what it was given, such as a code block's holder parsed into another holder when code lines copied across a line end land in an empty paragraph, gives its content to its parent instead; a closed node is filled as its type needs, a list item that starts with a list with an empty paragraph first. The clipboard's parser closes what it parses to the open depths the copy wrote, so ProseMirror has nothing left to close, and the pipeline checks the slice again after the filters (DOCE-EDITING-5.1). Those open depths (`data-pm-slice`) are read only from this editor's own copies, whose first element its clipboard serializer stamps (`data-doc-copy`); any other HTML, such as a fragment another ProseMirror editor cut open at depths of its own schema, loses them and is read as whole content. So no paste throws, and pasted code lines, table rows or columns land where the caret is. Nor does a paste leave a node only a host or the template makes (an embed, a script block, a template block or variable) around content ProseMirror had to wrap: whatever a paste leaves writes and reads back with no problem (DOCE-EMBEDS-1.1).
+
+Implementation: `src/engine/clipboard-fit.ts`, `src/engine/clipboard.ts`, `src/pagination/canonical-clipboard.ts`
+Verification: `src/engine/clipboard-fit.test.ts`, `src/engine/paste-round-trip.test.ts`, `src/pagination/canonical-clipboard.test.ts`, `e2e/paste-fit.spec.ts`
 
 ## DOCE-EDITING-6 - Typing shortcuts
 

@@ -7,13 +7,7 @@ import type { Command, EditorState, Selection, Transaction } from 'prosemirror-s
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditAddress } from '../../engine/automation-address.js';
-import { assignElementIds } from '../../engine/element-ids.js';
-import {
-  ELEMENT_IDS_REPAIR,
-  isRemoteTransaction,
-  type RegionChange,
-  type ReviewChange,
-} from '../../engine/index.js';
+import { isRemoteTransaction, type RegionChange, type ReviewChange } from '../../engine/index.js';
 import { proofingKey } from '../../engine/proofing.js';
 import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import { repairVariableTokens, VARIABLE_TOKENS_REPAIR } from '../../engine/variable-tokens.js';
@@ -73,8 +67,8 @@ export interface DocumentEditorNotifications {
 
 /**
  * Why the content changed: `remote` for another writer's change (`isRemoteTransaction`), and
- * `repair` for the editor's repair of element ids (`repairElementIds`) or of `{{key}}` text
- * (`repairVariableTokens`). Neither is the writer's.
+ * `repair` for the editor's repair of `{{key}}` text (`repairVariableTokens`). Neither is the
+ * writer's.
  */
 export interface ContentChangeCause {
   readonly remote: boolean;
@@ -83,9 +77,7 @@ export interface ContentChangeCause {
 
 /** The cause of a content change. */
 export function getContentChangeCause(tr: Transaction): ContentChangeCause {
-  const repair =
-    tr.getMeta(ELEMENT_IDS_REPAIR) === true || tr.getMeta(VARIABLE_TOKENS_REPAIR) === true;
-  return { remote: isRemoteTransaction(tr), repair };
+  return { remote: isRemoteTransaction(tr), repair: tr.getMeta(VARIABLE_TOKENS_REPAIR) === true };
 }
 
 /**
@@ -237,28 +229,21 @@ export function useHostViewProps(host: DocumentEditorNotifications) {
 }
 
 /**
- * Repairs the document a view opens with, once per document it is given, as `repair` says: not at
- * all, or its `{{key}}` text made live variables and its element ids repaired, with the repaired
- * elements without a writer attributed to `author`.
+ * Makes the `{{key}}` text of the document a view opens with live variables, once per document it
+ * is given, while `enabled`.
  */
-export function useElementIdRepair(
+export function useVariableTokenRepair(
   view: EditorView | null,
   state: EditorState,
-  repair: boolean | { readonly author?: string | undefined } | undefined,
+  enabled: boolean,
 ) {
   const { plugins } = state;
-  const enabled = Boolean(repair);
-  const author = repair && repair !== true ? (repair.author ?? null) : null;
   useEffect(() => {
     // A layout switch destroys the pages' view before this effect sees the next one.
     if (!view || view.isDestroyed || !enabled) return;
-    // One change for both repairs, since the view takes its next state from the host.
     const tokens = repairVariableTokens(view.state);
-    const tr = tokens ?? view.state.tr;
-    const ids = assignElementIds(tr, { author });
-    if (ids) tr.setMeta('addToHistory', false).setMeta(ELEMENT_IDS_REPAIR, true);
-    if (tokens || ids) view.dispatch(tr);
-  }, [view, plugins, enabled, author]);
+    if (tokens) view.dispatch(tokens);
+  }, [view, plugins, enabled]);
 }
 
 /**

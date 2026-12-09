@@ -5,12 +5,13 @@
 // is. Then the registered filters fit what is pasted to where it lands, such as the rules of a
 // footnote entry or the places a reference may go, for pastes and drops alike.
 
-import type { Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import type { Node as ProseMirrorNode, Schema, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { cleanWordHtml, isWordHtml, type TemplateFile } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
 import { commentThreadsIn, copyPastedSlice, keptStoredText } from './clipboard-copies.js';
+import { clipboardParser, clipboardSerializer, fitSlice, ownSliceDepths } from './clipboard-fit.js';
 import { copiedText, parsePastedText } from './clipboard-text.js';
 import { unwrapPastedEmbeds } from './embeds.js';
 import { flattenFootnotePaste } from './footnote-paste.js';
@@ -70,7 +71,10 @@ function stateAtDrop(view: EditorView, event: DragEvent): EditorState {
  * processor HTML cleaned (DOCE-FORMAT-6.2), plain text read one paragraph per line, and copied
  * text with the numbers the reader sees.
  */
-export function createClipboard({ filters = [], template }: ClipboardOptions = {}): Plugin {
+export function createClipboard(
+  schema: Schema,
+  { filters = [], template }: ClipboardOptions = {},
+): Plugin {
   // The drop being handled, so the pipeline tells a drop from a paste and knows where it lands.
   let drop: DragEvent | null = null;
   // The stored nodes of the kept nodes this editor copied, cut or dragged out: a placeholder pasted
@@ -91,8 +95,12 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
           return false;
         },
       },
+      clipboardParser: clipboardParser(schema),
+      clipboardSerializer: clipboardSerializer(schema),
       transformPastedHTML: (html, view) =>
-        isWordHtml(html) ? cleanWordHtml(html, view.dom.ownerDocument) : html,
+        isWordHtml(html)
+          ? cleanWordHtml(html, view.dom.ownerDocument)
+          : ownSliceDepths(html, view.dom.ownerDocument),
       clipboardTextParser: (text, $context) => parsePastedText(text, $context),
       transformCopied: (slice, view) => {
         const { selection } = view.state;
@@ -124,10 +132,11 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
               kept: copiedKept,
               keepsThread: returningThreads(view.state.doc, slice, copiedThreads),
             });
-        return [...libraryFilters, ...filters].reduce(
+        const filtered = [...libraryFilters, ...filters].reduce(
           (current, filter) => filter(current, state),
           pasted,
         );
+        return fitSlice(filtered);
       },
     },
   });

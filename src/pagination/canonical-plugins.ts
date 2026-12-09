@@ -4,7 +4,7 @@
 // and DOM events run on it, with positions mapped, before the projection's own handling. A press
 // stays the projection's: it places the caret on the pages, or starts a cell drag across them.
 
-import type { Slice } from 'prosemirror-model';
+import type { Schema, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, type PluginView, type Transaction } from 'prosemirror-state';
 import { tableEditingKey } from 'prosemirror-tables';
 import type { DOMEventMap, EditorProps, EditorView } from 'prosemirror-view';
@@ -300,7 +300,7 @@ function lazyNodeViews(source: CanonicalPluginsSource): NodeViews {
  * their attributes; keys and paste go through `canonicalKeys` and
  * `canonicalPaste`, in the projection's own order.
  */
-export function canonicalPlugins(source: CanonicalPluginsSource): Plugin {
+export function canonicalPlugins(source: CanonicalPluginsSource, schema: Schema): Plugin {
   return new Plugin({
     view: (view) => pluginViews(view, source),
     props: {
@@ -317,7 +317,7 @@ export function canonicalPlugins(source: CanonicalPluginsSource): Plugin {
       handleScrollToSelection: canonicalScroll(source),
       attributes: canonicalAttributes(source),
       handleDOMEvents: domEvents(source),
-      ...canonicalClipboard(source),
+      ...canonicalClipboard(source, schema),
     },
   });
 }

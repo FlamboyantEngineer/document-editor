@@ -20,7 +20,6 @@ export type { DialogProps, HostDialogProps } from './dialog-parts.js';
 export { EditorModal } from './dialog-parts.js';
 export type {
   DocumentEditorDebug,
-  DocumentEditorIdRepair,
   DocumentEditorProps,
   DocumentMarkup,
 } from './document-editor.js';

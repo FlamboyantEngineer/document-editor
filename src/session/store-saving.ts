@@ -2,7 +2,6 @@
 // at a time against the revision they were edited from, and automatic saves after a pause.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { hasUnidentifiedElements } from '../engine/unidentified-elements.js';
 import type {
   DocumentSaveError,
   EditorHost,
@@ -30,11 +29,6 @@ interface StoreBaseline {
   key: string;
   /** Whether the stored document has no content. */
   empty: boolean;
-  /**
-   * Whether the stored document's element ids need repair: an element without a valid id of its
-   * own. Its repair is then a change to save, once, so every opening reads the same ids.
-   */
-  repairDue: boolean;
   revision: string;
   sequence: number;
   pin: TemplatePin | null;
@@ -51,7 +45,6 @@ export function storeBaseline(doc: ProseMirrorNode, stored: StoredDocument): Sto
   return {
     key: storedContentKey(content),
     empty: isEmptyDocument(doc),
-    repairDue: hasUnidentifiedElements(doc),
     revision: stored.revision,
     sequence: stored.sequence,
     pin,
@@ -111,10 +104,7 @@ const changedSince = (
   baseline: StoreBaseline,
   { doc, pin }: { doc: ProseMirrorNode; pin: TemplatePin | null },
   key?: string,
-) =>
-  !samePin(pin, baseline.pin) ||
-  (key ?? contentKey(doc)) !== baseline.key ||
-  (baseline.repairDue && !hasUnidentifiedElements(doc));
+) => !samePin(pin, baseline.pin) || (key ?? contentKey(doc)) !== baseline.key;
 
 // An automatic save may preserve an empty document, but only the writer may clear a stored one.
 const wouldEmpty = (baseline: StoreBaseline, doc: ProseMirrorNode) =>
@@ -169,8 +159,6 @@ function takeSaved(
   state.baseline = {
     key: saved.key,
     empty: isEmptyDocument(doc),
-    // One early-stopping walk, after the host answered.
-    repairDue: hasUnidentifiedElements(doc),
     revision,
     sequence,
     pin,

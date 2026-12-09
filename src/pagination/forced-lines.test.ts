@@ -876,7 +876,7 @@ describe('forcedLines', () => {
 
   it("DOCE-PAGINATION-11.2 marks each paragraph in a script block's output and in an embed", () => {
     const script = create('script_block', null, [paragraph('ss', { dataId: 's1' })]);
-    const embed = create('embed', null, [paragraph('ee', { dataId: 'e1' })]);
+    const embed = create('embed', { source: 'e1' }, [paragraph('ee', { dataId: 'e1' })]);
     const doc = pagesDoc([[script, embed]]);
     const state = stateWith(doc, stubEngine().engine);
     const forced = drawn(state).filter((each) => each.class === 'de-forced-lines');

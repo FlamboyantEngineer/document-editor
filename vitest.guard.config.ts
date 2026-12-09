@@ -12,6 +12,7 @@ export default defineConfig({
       'src/engine/edit-lock-perf.test.ts',
       'src/engine/comment-anchors-perf.test.ts',
       'src/engine/search-perf.test.ts',
+      'src/engine/element-ids-perf.test.ts',
       'src/session/store-saving-perf.test.ts',
     ],
     exclude: [],

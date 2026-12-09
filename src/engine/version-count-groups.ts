@@ -16,7 +16,7 @@ interface CountedBlock {
 
 /** For a caption, the element id of its object, which an insertion or a deletion counts with. */
 export const captionOwner = (block: CountedBlock): string | null =>
-  block.id === null && CAPTION_TYPES.has(block.type) ? block.parent : null;
+  CAPTION_TYPES.has(block.type) ? block.parent : null;
 
 /**
  * The key the moves of each table row whose blocks all moved count with, by the row's place in the

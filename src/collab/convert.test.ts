@@ -17,7 +17,7 @@ import { documentSchema as schema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import { parseDocumentFile } from '../../test/stored-files.js';
 import { createDocumentSections, documentSectionsKey } from '../engine/document-sections.js';
-import { repairElementIds } from '../engine/element-ids.js';
+import { withElementIds } from '../engine/element-ids.js';
 import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
@@ -45,11 +45,11 @@ const documents = readdirSync(fixtures)
   }));
 
 // The stored document as the editor opens it: an element without its own id given one
-// (`repairElementIds`), with ids made by `newId`.
+// (`withElementIds`), with ids made by `newId`.
 function asOpened(file: DocumentFile, newId: () => string): DocumentFile {
   const { doc } = readDocumentFile(file, schema);
-  const repair = repairElementIds(EditorState.create({ doc }), { newId });
-  return repair ? writeDocumentFile(repair.doc, { template: file.template ?? null }) : file;
+  const opened = withElementIds(doc, { newId });
+  return opened === doc ? file : writeDocumentFile(opened, { template: file.template ?? null });
 }
 
 const sequence = () => {

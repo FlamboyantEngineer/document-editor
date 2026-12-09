@@ -64,8 +64,8 @@ import { useLayoutTap } from './use-editor-telemetry.js';
 import {
   type DocumentEditorNotifications,
   useActiveProps,
-  useElementIdRepair,
   useHostProps,
+  useVariableTokenRepair,
 } from './use-host-events.js';
 import { useHostReach } from './use-host-reach.js';
 import { usePagesStore } from './use-paged-projection.js';
@@ -74,12 +74,6 @@ import type { EditorViewProps } from './view-props.js';
 import type { VisibleElement } from './visible-elements.js';
 import { useZoomFit } from './zoom-fit.js';
 import { useZoomKeys } from './zoom-keys.js';
-
-/** How the editor repairs the element ids of the documents it is given. */
-export interface DocumentEditorIdRepair {
-  /** The writer the repaired elements without one are attributed to, such as a system account. */
-  readonly author?: string | undefined;
-}
 
 /** What the layout debugging shows. */
 export interface DocumentEditorDebug extends PageDebugParts {
@@ -243,11 +237,11 @@ export interface DocumentEditorProps
    */
   colorSlots?: number | undefined;
   /**
-   * Repairs the element ids of each document the editor is given while it is editable
-   * (`repairElementIds`), telling the host through `onContentChange`; `{ author }` attributes the
-   * repaired elements without a writer to that author. Defaults to false.
+   * Makes the `{{key}}` text of each document the editor is given live variables while it is
+   * editable (`repairVariableTokens`), telling the host through `onContentChange`. Defaults to
+   * false.
    */
-  repairIds?: boolean | DocumentEditorIdRepair | undefined;
+  repairVariableTokens?: boolean | undefined;
   /**
    * Where the editor finds and replaces text: `'bar'` opens a find bar above the document with
    * Mod-F, `'pane'` sends the find and replace keys to the side panel's search pane, and to the
@@ -343,7 +337,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
     fonts,
     ready,
   });
-  useElementIdRepair(isEditable ? view : null, state, props.repairIds);
+  useVariableTokenRepair(isEditable ? view : null, state, props.repairVariableTokens === true);
   useZoomKeys(root, view, props);
   useChromeRegions(root, view);
   useMenuFocusReturn(root, view);
