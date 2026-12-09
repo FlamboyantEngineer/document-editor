@@ -262,7 +262,7 @@ function projectionState(
     plugins: [
       inputPlugin(session, source),
       bodySelectionView(),
-      canonicalPlugins(source),
+      canonicalPlugins(source, options.state.schema),
       cellSelectionDecorations({
         selection: () => session().canonical.selection,
         map: () => session().map,

@@ -3,9 +3,16 @@
 // crosses and the parts of split blocks (DOCE-PAGINATION-7.11). The canonical plugins then make
 // of it, and of a paste or a drop, what they would on a view of the canonical state: the slice and
 // the text they copy, the HTML and text they transform, the text they parse and the slice they
-// transform, on the canonical view (DOCE-PAGINATION-7.15).
+// transform, on the canonical view, with their parser and serializer (DOCE-PAGINATION-7.15).
 
-import type { ResolvedPos, Slice } from 'prosemirror-model';
+import {
+  DOMParser,
+  DOMSerializer,
+  type ParseOptions,
+  type ResolvedPos,
+  type Schema,
+  type Slice,
+} from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import type { EditorProps, EditorView } from 'prosemirror-view';
@@ -103,8 +110,37 @@ export function copySelectedCells(
   return true;
 }
 
+// The first canonical plugin's parser of pasted HTML, else the schema's.
+function canonicalParser(schema: Schema, source: CanonicalPluginsSource): DOMParser {
+  const parser = new DOMParser(schema, DOMParser.fromSchema(schema).rules);
+  const parse = parser.parseSlice.bind(parser);
+  parser.parseSlice = (dom: globalThis.Node, options?: ParseOptions) => {
+    const own = source.canonical().plugins.find((plugin) => plugin.props.clipboardParser);
+    const canonical = own?.props.clipboardParser;
+    return canonical ? canonical.parseSlice(dom, options) : parse(dom, options);
+  };
+  return parser;
+}
+
+// The first canonical plugin's serializer of copied content, else the schema's.
+function canonicalSerializer(schema: Schema, source: CanonicalPluginsSource): DOMSerializer {
+  const { nodes, marks } = DOMSerializer.fromSchema(schema);
+  const serializer = new DOMSerializer(nodes, marks);
+  const serialize = serializer.serializeFragment.bind(serializer);
+  serializer.serializeFragment = (fragment, options, target) => {
+    const own = source.canonical().plugins.find((plugin) => plugin.props.clipboardSerializer);
+    const canonical = own?.props.clipboardSerializer;
+    return canonical
+      ? canonical.serializeFragment(fragment, options, target)
+      : serialize(fragment, options, target);
+  };
+  return serializer;
+}
+
 type ClipboardProps = Pick<
   Props,
+  | 'clipboardParser'
+  | 'clipboardSerializer'
   | 'transformCopied'
   | 'clipboardTextSerializer'
   | 'transformPastedHTML'
@@ -114,11 +150,13 @@ type ClipboardProps = Pick<
 >;
 
 /** The canonical plugins' clipboard props, for a projection plugin. */
-export function canonicalClipboard(source: CanonicalPluginsSource): ClipboardProps {
+export function canonicalClipboard(source: CanonicalPluginsSource, schema: Schema): ClipboardProps {
   // With no canonical parse, the view's own parse of the text stands, as ProseMirror's does.
   const parse = (view: EditorView, pasted: PastedText) =>
     requireDefined(parsedText(source, view, pasted), 'parsedText(source, view, pasted)');
   return {
+    clipboardParser: canonicalParser(schema, source),
+    clipboardSerializer: canonicalSerializer(schema, source),
     transformCopied: (slice, view) =>
       transformed(source, view, {
         value: copiedSlice(source, view, slice),

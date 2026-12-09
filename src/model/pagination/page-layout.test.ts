@@ -15,7 +15,7 @@ function block(
   height: number,
   { level = 1, ...extra }: Partial<LayoutBlock> & { level?: number } = {},
 ): LayoutBlock {
-  const attrs = name === 'heading' ? { level } : null;
+  const attrs = name === 'heading' ? { level } : name === 'embed' ? { source: 'e1' } : null;
   const type = documentSchema.nodes[name];
   const node = type?.isTextblock
     ? type.create(attrs, documentSchema.text(name))

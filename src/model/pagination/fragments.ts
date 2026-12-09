@@ -143,10 +143,12 @@ export function joinBlocks(
 
 // A node type that holds the blocks, for the transform that joins them: the document, or for
 // blocks that only go inside another, such as list items, one that holds them.
-function containerFor(blocks: readonly ProseMirrorNode[], { schema }: NodeType): NodeType {
+function containerFor(blocks: readonly ProseMirrorNode[], { schema }: NodeType): ProseMirrorNode {
   const content = Fragment.from([...blocks]);
   const types = [schema.topNodeType, ...Object.values(schema.nodes)];
-  return types.find((type) => type.validContent(content)) ?? schema.topNodeType;
+  const type = types.find((each) => each.validContent(content)) ?? schema.topNodeType;
+  // It only holds the blocks being joined: an embed's required source, the one such, stays empty.
+  return type.create({ source: '' }, content);
 }
 
 /**
@@ -159,7 +161,7 @@ export function joinFragments(
 ): ProseMirrorNode[] {
   const [first] = blocks;
   if (!first) return [];
-  const tr = new Transform(containerFor(blocks, first.type).create(null, blocks));
+  const tr = new Transform(containerFor(blocks, first.type));
   joinBlocks(tr, { from: 0, blocks }, rules);
   // A copy: callers own the blocks they get back.
   return [...tr.doc.children];

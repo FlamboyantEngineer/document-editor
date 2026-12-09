@@ -514,7 +514,7 @@ describe('createTextLayout', () => {
     const embed = (text: string) =>
       nodes.paragraph?.create(null, [
         documentSchema.text('aaaa '),
-        ...(nodes.embed_inline ? [nodes.embed_inline.create({ text })] : []),
+        ...(nodes.embed_inline ? [nodes.embed_inline.create({ source: 'c1', text })] : []),
       ]);
     const stored = embed('Q3 total');
     const empty = embed('');

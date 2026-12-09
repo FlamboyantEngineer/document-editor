@@ -59,7 +59,7 @@ describe('work the engine does again', () => {
   });
 
   it('DOCE-PAGINATION-9.5 measures repeated atom edge spaces and fallback labels once per font', () => {
-    const embed = documentSchema.node('embed_inline', { text: ' ☃ ' });
+    const embed = documentSchema.node('embed_inline', { source: 'c1', text: ' ☃ ' });
     const node = documentSchema.node('paragraph', null, [embed]);
     const engine = createTextLayout({
       template: BASE_TEMPLATE,

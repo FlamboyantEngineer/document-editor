@@ -73,7 +73,10 @@ afterEach(() => {
 
 function editor(): EditorView {
   const view = new EditorView(document.createElement('div'), {
-    state: EditorState.create({ doc: DOC, plugins: [createClipboard(), createCommentAnchors()] }),
+    state: EditorState.create({
+      doc: DOC,
+      plugins: [createClipboard(documentSchema), createCommentAnchors()],
+    }),
   });
   views.push(view);
   return view;
@@ -82,7 +85,10 @@ function editor(): EditorView {
 // An editor whose changes are suggestions, as the editor makes them while the reader suggests.
 function suggestingEditor(): EditorView {
   const view: EditorView = new EditorView(document.createElement('div'), {
-    state: EditorState.create({ doc: DOC, plugins: [createClipboard(), createCommentAnchors()] }),
+    state: EditorState.create({
+      doc: DOC,
+      plugins: [createClipboard(documentSchema), createCommentAnchors()],
+    }),
     dispatchTransaction(tr) {
       const out = suggestTransaction(tr, view.state, { author: 'ada' });
       if (out) view.updateState(view.state.apply(out));
