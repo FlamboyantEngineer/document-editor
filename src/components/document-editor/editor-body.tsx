@@ -13,6 +13,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { deleteBeforeComposing } from '../../engine/composition-start.js';
 import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import { inlineCompletion } from '../../engine/inline-completion.js';
 import { takeKey } from '../../engine/taken-keys.js';
@@ -132,7 +133,7 @@ function useBodyViewProps({
   /** Focus is elsewhere on the page, so the editor draws the selection. */
   held: boolean;
 }) {
-  const { isEditable = true, onCopyLink } = props;
+  const { isEditable = true, isSuggesting = false, onCopyLink } = props;
   const { assets, feedback } = props.host ?? {};
   const commentsOnly = isCommentsOnly(props);
   const scripts = Boolean(props.host?.scripts);
@@ -162,6 +163,8 @@ function useBodyViewProps({
       attributes,
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         plain.keydown(view, event);
+        // While suggesting, an input method composes at a caret (DOCE-SUGGESTIONS-3.9).
+        if (isSuggesting) deleteBeforeComposing(view, event);
         // An Escape the menu, the host or an inline completion takes is not left for the chrome
         // (`takeKey`); the completion's own plugin dismisses it.
         if (menuTakesKey(menuKeys, event)) return takeKey(event);
@@ -194,6 +197,7 @@ function useBodyViewProps({
     };
   }, [
     isEditable,
+    isSuggesting,
     host,
     onDialog,
     scripts,
