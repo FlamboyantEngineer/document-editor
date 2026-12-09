@@ -107,6 +107,11 @@ function writeUnknownBlock(room: SessionRooms, person: string) {
   blocks.applyDelta(createDelta().retain(1).insert([added]).done());
 }
 
+// A connection's reload subscription that throws, as a host's may.
+function failToFollow(): () => void {
+  throw new Error('Cannot follow reloads.');
+}
+
 describe('createDocumentSession in room mode', () => {
   it('DOCE-SESSION-3.2 opens a document in its room once the connection synced', async () => {
     roomsFor();
@@ -929,6 +934,35 @@ describe('createDocumentSession in room mode', () => {
     expect(await session.resume()).toBe(true);
     await session.suspend();
     expect(session.connection.get()?.phase).toBe('connecting');
+  });
+
+  it('DOCE-SESSION-3.10 shows the document read-only after a rejoin throws', async () => {
+    const real = roomsFor().adapter('ada');
+    let failNext = false;
+    const adapter: typeof real = {
+      connect: async (...args) => {
+        const connected = await real.connect(...args);
+        if (!connected.ok || !failNext) return connected;
+        failNext = false;
+        return { ok: true, value: { ...connected.value, onReload: failToFollow } };
+      },
+    };
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    expect(session.document.get()?.capabilities.edit).toBe(true);
+    await session.suspend();
+    failNext = true;
+    await expect(session.resume()).resolves.toBe(false);
+    expect(session.status.get()).toMatchObject({ load: 'failed' });
+    expect(session.document.get()).toMatchObject({ editingMode: 'read' });
+    expect(session.document.get()?.capabilities.edit).toBe(false);
+    expect(await session.resume()).toBe(true);
+    expect(session.document.get()?.capabilities.edit).toBe(true);
   });
 
   it('DOCE-SESSION-3.10 retries a rejoin after the adapter rejects the connection', async () => {

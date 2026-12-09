@@ -93,6 +93,9 @@ export interface RoomRun {
   current: { room: OpenedRoom | null; stops: (() => void)[]; stopPin: () => void };
 }
 
+// A room the session left takes nothing the reader does.
+const LEFT = { editable: false, locked: true };
+
 // How the session opens its room: first on the reader's draft, if any; again without it, merging
 // a draft of an older generation in (`merged`), or after a refusal for the reader's rights.
 interface RoomOpening {
@@ -164,7 +167,8 @@ async function joinAgain(run: RoomRun, how: RoomOpening): Promise<boolean> {
   } catch (error) {
     if (!run.signal.aborted) {
       leaveRoom(run);
-      document.set(previous);
+      // The document stays in view, but nothing the reader does reaches a room the session left.
+      document.set(previous && withCapabilities(previous, previous.capabilities, LEFT));
       connection.set(CONNECTING);
       status.set({ ...status.get(), load: 'failed', error: roomFailure(error) });
     }
