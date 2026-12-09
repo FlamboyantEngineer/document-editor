@@ -15,7 +15,7 @@ import {
   writeStoredContent,
 } from '../model/index.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
-import { isNumber } from '../utils/value-guards.js';
+import { changedRanges } from '../utils/changed-ranges.js';
 import { documentSectionsKey } from './document-sections.js';
 
 /** A page region: the header or the footer. */
@@ -85,36 +85,16 @@ function regionsOf(doc: ProseMirrorNode): RegionAt[] {
   }));
 }
 
-// The range a step changed, in the document after it: what it replaced, or the text it marked or
-// the node whose attributes it set, which change no positions.
-function stepRange(tr: Transaction, index: number): readonly [number, number][] {
-  const step = tr.steps[index];
-  const ranges: [number, number][] = [];
-  tr.mapping.maps[index]?.forEach((...range: number[]) =>
-    ranges.push([range[2] ?? 0, range[3] ?? 0]),
-  );
-  if (ranges.length) return ranges;
-  if (!step) return [];
-  if ('from' in step && 'to' in step && isNumber(step.from) && isNumber(step.to))
-    return [[step.from, step.to]];
-  return 'pos' in step && isNumber(step.pos) ? [[step.pos, step.pos + 1]] : [];
-}
-
 // The regions a writer's change edited, by key, with their content now.
 function editedRegions(tr: Transaction): Map<string, Fragment> {
   const edited = new Map<string, Fragment>();
   const regions = regionsOf(tr.doc);
-  tr.steps.forEach((_step, index) => {
-    const later = tr.mapping.slice(index + 1);
-    for (const [from, to] of stepRange(tr, index)) {
-      const start = later.map(from, -1);
-      const end = later.map(to, 1);
-      for (const region of regions) {
-        const inside = start > region.pos && end < region.pos + region.node.nodeSize;
-        if (inside) edited.set(region.key, region.node.content);
-      }
+  for (const { from, to } of changedRanges([tr])) {
+    for (const region of regions) {
+      const inside = from > region.pos && to < region.pos + region.node.nodeSize;
+      if (inside) edited.set(region.key, region.node.content);
     }
-  });
+  }
   return edited;
 }
 

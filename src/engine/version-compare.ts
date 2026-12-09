@@ -14,6 +14,7 @@ import {
   collectVersionBlocks,
   isPageChrome,
   type VersionBlock,
+  type VersionReadings,
   withoutLengths,
 } from './version-collect.js';
 import { captionOwner, rowsMovedWhole } from './version-count-groups.js';
@@ -108,6 +109,8 @@ export interface OlderVersion {
   readonly options: CompareOptions;
   readonly blocks: readonly VersionBlock[];
   readonly byKey: ReadonlyMap<string, VersionBlock>;
+  /** Its blocks' readings by node, which a newer version takes for the blocks it shares. */
+  readonly readings: VersionReadings;
 }
 
 /** How two versions are compared. */
@@ -276,8 +279,10 @@ function tableInsertion(table: VersionTable, blocks: readonly VersionBlock[]): V
 
 /** Reads an older version's blocks, to compare newer versions with it (`compareWithOlder`). */
 export function readOlderVersion(doc: ProseMirrorNode, options: CompareOptions = {}): OlderVersion {
-  const blocks = collectVersionBlocks(doc, options.suggestions);
-  return { doc, options, blocks, byKey: new Map(blocks.map((block) => [block.key, block])) };
+  const readings: VersionReadings = new Map();
+  const blocks = collectVersionBlocks(doc, options.suggestions, readings);
+  const byKey = new Map(blocks.map((block) => [block.key, block]));
+  return { doc, options, blocks, byKey, readings };
 }
 
 // Whether a text block compares by its element id alone: whole, not a block a suggestion inserts,
@@ -346,6 +351,7 @@ export function compareVersions(
   newer: ProseMirrorNode,
   options: CompareOptions = {},
 ): VersionChange[] {
+  if (older === newer) return [];
   return compareWithOlder(readOlderVersion(older, options), newer);
 }
 
@@ -354,9 +360,17 @@ export function compareVersions(
  * `compareVersions` gives them with the options the older version was read with.
  */
 export function compareWithOlder(older: OlderVersion, newer: ProseMirrorNode): VersionChange[] {
+  // A version holds no change from itself.
+  return newer === older.doc ? [] : changesFrom(older, newer);
+}
+
+// The changes from an older version to another newer one (`compareWithOlder`).
+function changesFrom(older: OlderVersion, newer: ProseMirrorNode): VersionChange[] {
   const { options } = older;
   const before = older.blocks;
-  const after = collectVersionBlocks(newer, options.suggestions);
+  // The newer version's own readings are kept apart, so the older one's stay its own.
+  const readings = new Map(older.readings);
+  const after = collectVersionBlocks(newer, options.suggestions, readings);
   pairUnmatchedBlocks(before, after);
   const olderByKey = older.byKey;
   const newerByKey = new Map(after.map((block) => [block.key, block]));

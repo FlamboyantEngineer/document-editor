@@ -9,6 +9,7 @@ import { breakOf } from './suggested-breaks.js';
 import {
   type CompareSuggestions,
   containersOf,
+  type ContainersRead,
   formatOf,
   type FormatRun,
   joinedRuns,
@@ -146,17 +147,66 @@ function joinTakenBreak(
   last.format = formatOf(last.presentation, last.runs);
 }
 
+/** A block's reading, and the position and generated containers it was read with. */
+interface KeptReading {
+  readonly pos: number;
+  readonly generated: boolean;
+  readonly reading: VersionBlockReading;
+}
+
+/**
+ * The readings of a version's blocks by node, which a comparison with a newer version of the same
+ * state takes for the blocks both share: ProseMirror keeps an unchanged node the same object.
+ */
+export type VersionReadings = Map<ProseMirrorNode, KeptReading>;
+
+// A block's reading, taken from an older version's when the node is the same object read in the
+// same containers, its positions moved to where it is now.
+function readingOf(
+  node: ProseMirrorNode,
+  {
+    pos,
+    suggestions,
+    generated,
+  }: { pos: number; suggestions: CompareSuggestions; generated: boolean },
+  readings: VersionReadings,
+): VersionBlockReading {
+  const kept = readings.get(node);
+  if (kept?.generated === generated) {
+    const moved = pos - kept.pos;
+    const positions = kept.reading.positions.map((at) => at + moved);
+    return moved === 0 ? kept.reading : { ...kept.reading, positions };
+  }
+  const reading = readVersionBlock(node, { pos, suggestions, generated });
+  readings.set(node, { pos, generated, reading });
+  return reading;
+}
+
+// A block of its own reading: joining a later part adds to its lists, which the reading kept for
+// a newer version must not see.
+const ownBlock = (read: VersionBlockReading) => ({
+  ...read,
+  positions: [...read.positions],
+  objects: [...read.objects],
+  objectValues: [...read.objectValues],
+  objectNodes: [...read.objectNodes],
+});
+
 /**
  * A version's blocks in reading order: text blocks and leaf blocks, split parts joined, with their
- * suggestions rejected unless they are to count as accepted.
+ * suggestions rejected unless they are to count as accepted. Each block's reading is kept in
+ * `readings`, and taken from there for a node an older version read the same way, so the blocks
+ * two versions share are not read twice.
  */
 export function collectVersionBlocks(
   doc: ProseMirrorNode,
   suggestions: CompareSuggestions = 'rejected',
+  readings: VersionReadings = new Map(),
 ): VersionBlock[] {
   const blocks: VersionBlock[] = [];
   const seen = new Map<string, number>();
   const splits = splitIdentities(suggestions);
+  const containers: ContainersRead = new Map();
   doc.descendants((node, pos) => {
     if (isPageChrome(node)) return false;
     // A block suggested whole, such as a table, or a block a split replaces, goes with all it holds.
@@ -165,9 +215,13 @@ export function collectVersionBlocks(
     if (isFootnoteArea(node)) return true;
     if (!node.isBlock || !(node.isTextblock || node.isAtom)) return true;
     const $pos = doc.resolve(pos);
-    const { container, containerFormat, generated, parent } = containersOf($pos, suggestions);
+    const { container, containerFormat, generated, parent } = containersOf(
+      $pos,
+      suggestions,
+      containers,
+    );
     const table = tableOf($pos);
-    const read = readVersionBlock(node, { pos, suggestions, generated });
+    const read = readingOf(node, { pos, suggestions, generated }, readings);
     const part = { from: pos, to: pos + node.nodeSize };
     const last = blocks.at(-1);
     const joining = last ? joiningOf(last, node, { id, suggestions }) : null;
@@ -182,7 +236,8 @@ export function collectVersionBlocks(
     const key = count ? `${base}#${String(count)}` : base;
     const type = node.type.name;
     const parts = [part];
-    blocks.push({ ...read, key, id, type, parts, container, containerFormat, parent, note, table });
+    const own = ownBlock(read);
+    blocks.push({ ...own, key, id, type, parts, container, containerFormat, parent, note, table });
     return false;
   });
   readFootnoteTexts(blocks);
