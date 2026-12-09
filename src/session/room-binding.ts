@@ -12,6 +12,7 @@ import {
 } from '../collab/awareness.js';
 import { readContent, writeContent } from '../collab/delta.js';
 import { diffNodes } from '../collab/diff.js';
+import { applyDocumentChange } from '../collab/flow-settle.js';
 import { readRefused, type RefusedReading } from '../collab/refused-content.js';
 import { createRoomScope, resolveRoomScope, type RoomScope } from '../collab/room-scope.js';
 import { createCollabSync, getCollabSync } from '../collab/sync.js';
@@ -50,6 +51,8 @@ export interface RoomBinding {
    * same: the state itself when an editor is bound or it holds that content already.
    */
   held(state: EditorState): EditorState;
+  /** Sends edits already committed in the matching editor state before leaving or waiting for a save. */
+  flush(state: EditorState): void;
   /**
    * Writes the document of a state made from one `held` gave to the room, as one local change the
    * connection sends and the editor takes once it binds. A bound editor sends its changes itself.
@@ -89,6 +92,12 @@ const isPin = (value: unknown): value is TemplatePin =>
   isString(value.id) &&
   (value.revision === undefined || value.revision === null || isString(value.revision));
 
+// A pin read from the room must not give the reader ownership of the shared value.
+function readPin(meta: Type): TemplatePin | null {
+  const value: unknown = meta.getAttr(TEMPLATE_ATTR);
+  return isPin(value) ? { ...value } : null;
+}
+
 /** How a session binds to its room. */
 interface RoomBindingOptions {
   scope?: RoomScope | undefined;
@@ -122,13 +131,16 @@ function withContent(state: EditorState, content: ProseMirrorNode): EditorState 
 export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
   const { schema, isRemoteOrigin, mayEdit } = options;
   const scope = resolveRoomScope(doc, options.scope ?? createRoomScope(doc, options.fieldKey));
-  const meta = scope.meta;
+  const { meta } = scope;
   const origin = { session: 'template' };
   const content = () => readContent(schema, scope.content);
-  const pinHeld = (): TemplatePin | null => {
-    const value: unknown = meta.getAttr(TEMPLATE_ATTR);
-    return isPin(value) ? value : null;
-  };
+  const applyChange = (before: ProseMirrorNode, after: ProseMirrorNode) =>
+    applyDocumentChange(
+      scope.content,
+      schema,
+      diffNodes(before, after, { tables: tablesOf(scope.content) }),
+    );
+  const pinHeld = () => readPin(meta);
   // Once the editor stopped on content the schema cannot read, the session neither reads the
   // room's content nor writes over it.
   let unreadable = false;
@@ -150,6 +162,10 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
   return {
     shared: doc,
     content,
+    flush: (state) => {
+      const sync = getCollabSync(state);
+      if (!unreadable && sync?.type === scope.content) sync.flush();
+    },
     held: (state) => {
       const held = heldFor(state);
       return held && !held.eq(state.doc) ? withContent(state, held) : state;
@@ -158,10 +174,8 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
       const held = heldFor(state);
       if (held === undefined || held?.eq(state.doc)) return;
       doc.transact(() => {
-        if (held) {
-          const tables = tablesOf(scope.content);
-          scope.content.applyDelta(diffNodes(held, state.doc, { tables }));
-        } else writeContent(scope.content, state.doc);
+        if (held) applyChange(held, state.doc);
+        else writeContent(scope.content, state.doc);
       });
     },
     refused: (reload) =>
@@ -179,10 +193,8 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
       const held = move && !unreadable ? content() : null;
       const moved = held && move ? move(held) : null;
       doc.transact(() => {
-        meta.setAttr(TEMPLATE_ATTR, pin);
-        if (held && moved && !moved.eq(held)) {
-          scope.content.applyDelta(diffNodes(held, moved, { tables: tablesOf(scope.content) }));
-        }
+        meta.setAttr(TEMPLATE_ATTR, pin ? { ...pin } : null);
+        if (held && moved && !moved.eq(held)) applyChange(held, moved);
       }, origin);
     },
     followPin: (onPin) => {

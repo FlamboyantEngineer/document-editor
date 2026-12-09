@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { clipboardEvent, dataTransfer, dragEvent } from '../../../test/clipboard-events.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { loadImagesAt, pngBytes, pngDataUri, pngFile } from '../../../test/image-files.js';
+import { pagesState, stubEngine } from '../../../test/pages-fixtures.js';
 import { type AssetAdapter, createMemoryHost } from '../../host/index.js';
-import { readDocumentFile } from '../../model/index.js';
+import { BASE_TEMPLATE, readDocumentFile } from '../../model/index.js';
+import { bindViewPages } from '../../pagination/object-boxes.js';
 import { figurePasteHandlers } from './figure-paste.js';
 
 const PNG = pngDataUri();
@@ -459,6 +461,56 @@ describe('figurePasteHandlers', () => {
 });
 
 describe('the place of pasted and dropped images', () => {
+  it.each(['a file', 'HTML'])(
+    'DOCE-EDITOR-4.6 sizes an image from %s to the original section after the caret moves',
+    async (source) => {
+      const uploads = pendingUploads();
+      const { view, handlers } = setUp(uploads.upload);
+      const { doc } = readDocumentFile(
+        {
+          formatVersion: 1,
+          sections: [
+            { name: 'narrow', content: [{ type: 'paragraph' }] },
+            {
+              name: 'wide',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Wide' }] }],
+            },
+          ],
+        },
+        documentSchema,
+      );
+      const engine = {
+        ...stubEngine(),
+        template: {
+          ...BASE_TEMPLATE,
+          sections: [
+            {
+              name: 'narrow',
+              page: { size: 'US Letter', margins: { left: '308px', right: '308px' } },
+            },
+          ],
+        },
+      } satisfies ReturnType<typeof stubEngine>;
+      const pages = pagesState(doc, engine);
+      view.updateState(EditorState.create({ doc, selection: TextSelection.atStart(doc) }));
+      const unbind = bindViewPages(view, { state: () => pages, toPages: (pos) => pos });
+      try {
+        const paste =
+          source === 'a file'
+            ? pasteOf([pngFile('chart.png', 500, 250)])
+            : htmlPasteOf(`<p>Chart <img src="${pngDataUri(500, 250)}"></p>`);
+        expect(handlers.handlePaste(view, paste)).toBe(true);
+        view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(doc)));
+        await uploads.finish();
+        await vi.waitFor(() => expect(figureSizes(view)).toEqual([[200, 100]]));
+      } finally {
+        unbind();
+        view.destroy();
+        engine.destroy();
+      }
+    },
+  );
+
   it('DOCE-EDITOR-4.6 inserts a pasted image where it was pasted, the writer writing on elsewhere', async () => {
     const uploads = pendingUploads();
     const { view, handlers } = setUp(uploads.upload, ['One', 'Two', 'Three']);

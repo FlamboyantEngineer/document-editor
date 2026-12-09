@@ -227,8 +227,8 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
   return {
     /** What the store holds, as the session last read or saved it. */
     baseline: () => state.baseline,
-    /** Resolves once no save is in flight. */
-    settled: () => saving ?? Promise.resolve(),
+    /** The last queued save, if any. It settles after the ones ahead of it. */
+    inFlight: () => saving,
     /**
      * Takes a newer stored document as the baseline, `doc` being its content as read, then measures
      * the document against it; `hold` keeps it from saving until `release`.

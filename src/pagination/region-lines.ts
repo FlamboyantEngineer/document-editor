@@ -31,6 +31,8 @@ interface RegionSource {
   readonly markupKey?: ((node: ProseMirrorNode) => string) | undefined;
   /** What the region's variables show when laid out as body text (`bodyVariablesKey`). */
   readonly variablesKey?: ((node: ProseMirrorNode) => string) | undefined;
+  /** How many provisional atoms the engine has sized. */
+  readonly provisional: () => number;
 }
 
 /** A region as the engine laid it out: its room, and its text blocks' lines. */
@@ -89,10 +91,13 @@ function createEntryLines(source: RegionSource) {
         const key = `${keyOf(entry, place)}|${variablesKey?.(entry) ?? ''}`;
         let found = entries.get(key);
         if (!found) {
+          const before = source.provisional();
           found = source.recording.record(lay);
-          if (entries.size >= ENTRIES_KEPT_PER_NODE)
-            entries.delete(entries.keys().next().value ?? '');
-          kept.set(entry, entries.set(key, found));
+          if (source.provisional() === before) {
+            if (entries.size >= ENTRIES_KEPT_PER_NODE)
+              entries.delete(entries.keys().next().value ?? '');
+            kept.set(entry, entries.set(key, found));
+          }
         }
         source.recording.note(found.lines);
         return found.laid;
@@ -135,14 +140,17 @@ export function createRegionLines(source: RegionSource) {
       const width = source.widthOf(scope);
       const place = variables ? { width, scope, variables } : { width, scope };
       const entry = entries.layout(placeKey, variablesKey);
+      const before = source.provisional();
       const { laid: result, lines } = source.recording.record(() =>
         source.geometry.layoutRegion(node, place, entry),
       );
       const laid = { room: roomOf(result), lines: result.ok ? lines : NONE };
       pages = Math.max(pages, shownPages(variables));
-      if (regions.size >= Math.max(REGIONS_KEPT_PER_NODE, REGIONS_KEPT_PER_PAGE * pages))
-        regions.delete(regions.keys().next().value ?? '');
-      kept.set(node, regions.set(key, laid));
+      if (source.provisional() === before) {
+        if (regions.size >= Math.max(REGIONS_KEPT_PER_NODE, REGIONS_KEPT_PER_PAGE * pages))
+          regions.delete(regions.keys().next().value ?? '');
+        kept.set(node, regions.set(key, laid));
+      }
       return laid;
     },
     forget() {

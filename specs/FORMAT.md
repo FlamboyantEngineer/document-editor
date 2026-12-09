@@ -39,6 +39,8 @@ With `unknown: 'drop'`, `readDocumentFile` shall leave out each node it cannot r
 Implementation: `src/model/format/document-format-convert.ts`, `src/model/format/document-format-nodes.ts`, `src/model/format/document-format-write.ts`, `src/model/schema/kept-nodes.ts`, `src/model/format/stored-footnote-ids.ts`
 Verification: `src/model/format/document-format-convert.test.ts`, `src/model/format/document-format-damaged.test.ts`
 
+When a containing node is dropped or kept whole as a placeholder, the footnotes it cited do not appear in the section's footnote area. A kept placeholder still writes its footnotes back as part of the original node. An absent or unsupported `formatVersion` is reported at `formatVersion` under every policy.
+
 Math stores plain text in its source attribute. An incompatible source or child content follows the selected read policy, with a keep read preserving the original object.
 
 ### DOCE-FORMAT-1.6 - Section settings
@@ -150,8 +152,10 @@ Verification: `src/model/format/markdown.test.ts`
 
 The suggestions shall be written as if accepted, or rejected when asked (`suggestions`), and the characters Markdown reads as formatting escaped in text, a dollar sign and a double brace among them, so that text never reads back as math or a variable. What Markdown would read at the start of a line as a block, a heading's number sign, a list item's marker or number, or a rule, shall be escaped there, also after a line break; the spaces at the edges of formatted or linked text shall be written outside its markers; and a pipe in code or math inside a table shall be escaped, so it does not end the cell. Adjacent text with identical written formats shall use one set of delimiters, including runs split by a comment anchor.
 
+Adjacent text runs whose bold or italic asterisk delimiters would touch shall use HTML formatting tags for that emphasis, so the delimiters cannot change their formats or read back as text. The writer shall also use those tags when punctuation inside a delimiter touches a word character outside it, preventing the delimiter from opening or closing. Elsewhere it shall use Markdown emphasis.
+
 Implementation: `src/model/format/markdown/escape.ts`, `src/model/format/markdown/inlines.ts`, `src/model/format/markdown/blocks.ts`
-Verification: `src/model/format/markdown.test.ts`, `src/model/format/markdown-round-trip.test.ts`
+Verification: `src/model/format/markdown.test.ts`, `src/model/format/markdown-fidelity.test.ts`, `src/model/format/markdown-round-trip.test.ts`
 
 ### DOCE-FORMAT-4.3 - Suggested blocks
 
@@ -416,7 +420,7 @@ Verification: `src/document/stored-elements.test.ts`, `e2e/automation-lab.spec.t
 
 ### DOCE-FORMAT-9.2 - Document text
 
-`getStoredText(file, schema)` shall give a stored document's text, one line per text block in reading order, each section's footnotes' text after its content: text as it is, including an authored U+FFFC character, a line break as one, and an inline object as the text search reads it as (`shownText`), including the document’s stored value for a fixed variable, or nothing when it shows none. An object's caption, where it shows one, shall be a line before the object's own text, and a linked code block's code a line per line of code, since a reader sees both. It shall read the text with every suggestion accepted, leaving out deleted blocks and inline content. A footnote shall be kept only when a surviving marker cites it. It shall also leave out blocks without text and nodes the schema cannot read.
+`getStoredText(file, schema)` shall give a stored document's text, one line per text block in reading order, each section's footnotes' text after its content: text as it is, including an authored U+FFFC character, a line break as one, and an inline object as the text search reads it as (`shownText`), including the document’s stored value for a fixed variable, or nothing when it shows none. An object's caption, where it shows one, shall be a line before the object's own text, and a linked code block's code a line per line of code, since a reader sees both. It shall read the text with every suggestion accepted, leaving out deleted blocks and inline content. A suggested break removed by acceptance joins a block into its preceding surviving sibling text block, including an empty sibling, as the editor does (DOCE-SUGGESTIONS-2.2). A footnote shall be kept only when a surviving marker cites it. It shall also leave out blocks without text and nodes the schema cannot read.
 
 Implementation: `src/document/stored-text.ts`, `src/document/accepted-text.ts`, `src/engine/search-text.ts`
 Verification: `src/document/stored-text.test.ts`, `e2e/automation-lab.spec.ts`

@@ -35,7 +35,8 @@ const TARGET_KINDS = new Map<string, string>([
   ['mathBlock', 'equation'],
 ]);
 
-// Each node of a stored document, footnotes, headers and footers included, in order.
+// Each node of a stored document, footnotes, headers and footers included, in order. An inherited
+// header or footer shares its content with the preceding section and is visited once.
 function eachNode(sections: readonly StoredSection[], visit: (node: StoredNode) => void): void {
   const walk = (nodes: readonly StoredNode[] | null | undefined) => {
     for (const node of nodes ?? []) {
@@ -43,10 +44,16 @@ function eachNode(sections: readonly StoredSection[], visit: (node: StoredNode) 
       walk(node.content);
     }
   };
+  const visitedRegions = new Set<readonly StoredNode[]>();
+  const walkRegion = (nodes: readonly StoredNode[] | null | undefined) => {
+    if (!nodes || visitedRegions.has(nodes)) return;
+    visitedRegions.add(nodes);
+    walk(nodes);
+  };
   for (const section of sections) {
-    walk(section.header?.content);
+    walkRegion(section.header?.content);
     walk(section.content);
-    walk(section.footer?.content);
+    walkRegion(section.footer?.content);
   }
 }
 

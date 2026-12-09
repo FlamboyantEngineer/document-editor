@@ -215,9 +215,10 @@ function meetsOld<Kept>(
     return old !== undefined && old.state === next.state && sameHead(old.head, next.head);
   });
   if (from === undefined) return null;
-  const rest = pages.slice(from);
-  const placed = rest.every((record, offset) => record.geometry === at.geometry(at.index + offset));
-  return placed ? rest : null;
+  for (let index = from; index < pages.length; index += 1) {
+    if (pages[index]?.geometry !== at.geometry(at.index + (index - from))) return null;
+  }
+  return pages.slice(from);
 }
 
 /** Lays a section out, reusing the pages of its previous layout that the change leaves alike. */

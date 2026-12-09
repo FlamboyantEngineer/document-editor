@@ -101,7 +101,7 @@ export function createClipboard(
         isWordHtml(html)
           ? cleanWordHtml(html, view.dom.ownerDocument)
           : ownSliceDepths(html, view.dom.ownerDocument),
-      clipboardTextParser: (text, $context) => parsePastedText(text, $context),
+      clipboardTextParser: (...[text, $context, , view]) => parsePastedText(text, $context, view),
       transformCopied: (slice, view) => {
         const { selection } = view.state;
         // A dragged node has no selection-relative list number.

@@ -60,19 +60,29 @@ export function acceptedDocumentText(doc: ProseMirrorNode): string {
   const notes = acceptedFootnotes(doc);
   const values = storedValues(doc);
   const lines: string[] = [];
-  doc.descendants((node, _pos, parent) => {
-    if (isDeleted(node) || isHiddenCaption(node, parent)) return false;
-    if (node.type.name === 'footnote_entry' && !notes.has(idOf(node) ?? '')) return false;
-    for (const line of linkedCodeText(node)) lines.push(line);
-    if (!node.isTextblock) return true;
-    let line = '';
-    node.forEach((child) => {
-      if (!isDeleted(child)) line += inlineText(child, values);
+  const readChildren = (parent: ProseMirrorNode) => {
+    // A removed break can only join the immediately preceding surviving sibling text block.
+    let precedingLine = -1;
+    parent.forEach((node) => {
+      if (isDeleted(node) || isHiddenCaption(node, parent)) return;
+      if (node.type.name === 'footnote_entry' && !notes.has(idOf(node) ?? '')) return;
+      if (!node.isTextblock) {
+        precedingLine = -1;
+        for (const line of linkedCodeText(node)) lines.push(line);
+        readChildren(node);
+        return;
+      }
+      let line = '';
+      node.forEach((child) => {
+        if (!isDeleted(child)) line += inlineText(child, values);
+      });
+      if (precedingLine >= 0 && breakOf(node)?.change === 'delete') lines[precedingLine] += line;
+      else {
+        precedingLine = lines.length;
+        lines.push(line);
+      }
     });
-    // A paragraph break suggested taken away is gone once accepted: the block joins the one before.
-    if (breakOf(node)?.change === 'delete' && lines.length) lines[lines.length - 1] += line;
-    else if (line.trim()) lines.push(line);
-    return false;
-  });
-  return lines.join('\n');
+  };
+  readChildren(doc);
+  return lines.filter((line) => line.trim()).join('\n');
 }

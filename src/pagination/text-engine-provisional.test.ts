@@ -109,6 +109,34 @@ describe('math measured before its typeset answer', () => {
     engine.destroy();
   });
 
+  it.each(['blockquote', 'page_footer', 'page_footnotes'])(
+    'DOCE-PAGINATION-12.13 reads the final inline equation when drawing %s again',
+    (container) => {
+      const { engine, answer } = engineAnsweringLater();
+      const math = documentSchema.node('math_inline', null, documentSchema.text('long expression'));
+      const block =
+        container === 'page_footnotes'
+          ? documentSchema.node('footnote_entry', { footnoteId: 'n1' }, math)
+          : documentSchema.node('paragraph', null, math);
+      const node = documentSchema.node(container, null, block);
+      const lines = () =>
+        container === 'blockquote'
+          ? engine.nestedLines(node, null)
+          : engine.regionLines(node, null);
+      try {
+        const early = lines().get(block)?.lines[0]?.width ?? 0;
+        expect(engine.mathOf(math)?.reserved).toBe(true);
+        answer();
+        const late = lines().get(block)?.lines[0]?.width ?? 0;
+        expect(late).toBeGreaterThan(0);
+        expect(late).toBeLessThan(early);
+        expect(engine.mathOf(math)?.reserved).toBeUndefined();
+      } finally {
+        engine.destroy();
+      }
+    },
+  );
+
   it('DOCE-PAGINATION-12.13 lays an equation out again once its glyphs have loaded', async () => {
     const loading = new Promise<void>((resolve) => {
       loaded = resolve;

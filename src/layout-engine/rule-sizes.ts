@@ -206,15 +206,23 @@ function createRuleErrors() {
         if (!(rules && Object.hasOwn(rules, type) && rules[type]?.size)) byType.delete(type);
       }
     },
-    // Forgets the errors of the nodes not in a document, by element id or by the node itself.
+    // Forgets errors for types and elements no longer paired in the document.
     keepIn(doc: ProseMirrorNode) {
       if (byType.size === 0) return;
-      const present = new Set<unknown>();
+      const present = new Map<string, Set<ErrorKey>>();
       doc.descendants((node) => {
-        if (byType.has(node.type.name)) present.add(errorKeyOf(node));
+        const type = node.type.name;
+        const failing = byType.get(type);
+        if (!failing) return;
+        const key = errorKeyOf(node);
+        if (!failing.has(key)) return;
+        const live = present.get(type) ?? new Set<ErrorKey>();
+        live.add(key);
+        present.set(type, live);
       });
       for (const [type, failing] of byType) {
-        for (const key of Array.from(failing.keys())) if (!present.has(key)) failing.delete(key);
+        const live = present.get(type);
+        for (const key of failing.keys()) if (!live?.has(key)) failing.delete(key);
         if (failing.size === 0) byType.delete(type);
       }
     },

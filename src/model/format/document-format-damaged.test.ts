@@ -80,6 +80,18 @@ describe('readDocumentFile on damaged files', () => {
     expect(isDocumentFormatError(error) && error.path).toBe(path);
   });
 
+  it.each(['throw', 'drop', 'keep'] as const)(
+    'DOCE-FORMAT-1.4 DOCE-FORMAT-1.5 refuses unrecognized file versions under %s',
+    (policy) => {
+      const sections = [{ content: [paragraph('Some text')] }];
+      const files: JsonValue[] = [{ sections }, { formatVersion: 2, sections }];
+      for (const file of files) {
+        const { error } = readAndWrite(file, policy);
+        expect(isDocumentFormatError(error) && error.path).toBe('formatVersion');
+      }
+    },
+  );
+
   it.each([
     ['values that are no record', { values: 'x' }, 'values'],
     ['a direction that is no direction', { direction: 'up' }, 'direction'],

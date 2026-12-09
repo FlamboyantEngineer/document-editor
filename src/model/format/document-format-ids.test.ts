@@ -53,6 +53,28 @@ describe('stored element ids', () => {
     ]);
   });
 
+  it('DOCE-EDITING-1.6 replaces non-text ids while keeping the original authors', () => {
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [7, 7, null].map((id) => ({ type: 'paragraph', attrs: { id, author: 'ben' } })),
+        },
+      ],
+    };
+    expect(checkStoredIds(file).map(({ problem, id }) => [problem, id])).toEqual([
+      ['invalid', 7],
+      ['invalid', 7],
+      ['missing', null],
+    ]);
+    expect(assignStoredIds(file, { newId: counter(), author: 'cy' }).sections[0]?.content).toEqual(
+      ['00000000', '00000001', '00000002'].map((id) => ({
+        type: 'paragraph',
+        attrs: { id, author: 'ben' },
+      })),
+    );
+  });
+
   it('DOCE-EDITING-1.6 gives those elements fresh ids, attributed as the editor does', () => {
     const ids = ['0000000c', '00000001', '00000002', '00000003', '00000004'];
     const file = assignStoredIds(FILE, { newId: () => ids.shift() ?? 'ffffffff', author: 'cy' });

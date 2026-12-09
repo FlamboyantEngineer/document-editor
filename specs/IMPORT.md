@@ -61,7 +61,9 @@ Verification: `src/import/docx/read-docx.test.ts`, `src/import/docx/read-docx-st
 
 Each section of the document shall be a stored section: its default header and footer, or the previous section's when it sets none, as its `header` and `footer` content, and its template section name from the writer's `sections` document variable when the document has one. Each section's own header and footer shall add a `header-footer-skipped` warning naming it, and each section setting a page a `section-layout-skipped` warning, since a composed document takes the template's (DOCE-IMPORT-3.2). `pages` shall give each section's page, in order: its named page size when one fits within a few pixels, its orientation, and its width, height and margins in points, including fractional points.
 
-Implementation: `src/import/docx/docx-sections.ts`, `src/import/docx/read-docx.ts`
+An inherited header or footer shall keep its bookmark links in every section that uses it. The reader shall resolve each shared source region's bookmarks once.
+
+Implementation: `src/import/docx/docx-sections.ts`, `src/import/docx/read-docx.ts`, `src/import/docx/docx-resolve.ts`
 Verification: `src/import/docx/read-docx.test.ts`, `src/import/docx/read-docx-structure.test.ts`
 
 ### DOCE-IMPORT-2.6 - Footnotes
@@ -145,10 +147,10 @@ Verification: `src/model/templates/template-sections.test.ts`, `src/model/templa
 
 ### DOCE-IMPORT-3.2 - Composing into template sections
 
-`composeDocumentFile(content, { template, section, revision, newId, author })` shall make a document of the template, as `createDocumentFile` does, from content brought in from elsewhere, a stored document or plain stored content. A section of the content whose `name` is one of the template's editable sections shall fill that section, adding it in template order when it is not required; the rest of the content, in order, shall fill the editable section named `section`, or else the first editable section the document has, among the template's required sections and those the content names, replacing its starting content; when the document has none, the template's first editable section shall be added, in template order, to take it. A section the template locks shall keep the template's content. The content's own section settings, such as its header and footer, shall be left out, since the template's apply. Each element without a valid, unique id shall get one. Naming a `section` the template has no editable section for shall throw. Incoming runs of blocks retain their order regardless of size, including repeated source sections mapped to one destination.
+`composeDocumentFile(content, { template, section, revision, newId, author })` shall make a document of the template, as `createDocumentFile` does, from content brought in from elsewhere, a stored document or plain stored content. A section of the content whose `name` is one of the template's editable sections shall fill that section, adding it in template order when it is not required; the rest of the content shall fill the editable section named `section`, or else the first editable section the document has, among the template's required sections and those the content names, replacing its starting content; when the document has none, the template's first editable section shall be added, in template order, to take it. A section the template locks shall keep the template's content. The content's own section settings, such as its header and footer, shall be left out, since the template's apply. Each element without a valid, unique id shall get one. Naming a `section` the template has no editable section for shall throw. Incoming runs of blocks retain source order within each destination regardless of size, including when some source sections match that destination by name and others fall back to it.
 
 Implementation: `src/model/templates/template-sections.ts`
-Verification: `src/model/templates/template-sections.test.ts`
+Verification: `src/model/templates/template-sections.test.ts`, `src/model/templates/template-compose.test.ts`
 
 ### DOCE-IMPORT-3.3 - Fitted table widths
 

@@ -25,6 +25,7 @@ import { isString } from '../utils/value-guards.js';
 import { readRoomDocument, type RoomReadOptions } from './convert.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { applyDocumentChange } from './flow-settle.js';
 import { getCollabSync } from './sync.js';
 import { tablesOf } from './table-diff.js';
 
@@ -250,7 +251,7 @@ export function sendRoomDocument(doc: Doc, { from, to }: { from: EditorState; to
   if (base.eq(to.doc)) return;
   const change = diffNodes(base, to.doc, { tables: tablesOf(type) });
   doc.transact(() => {
-    type.applyDelta(change);
+    applyDocumentChange(type, to.schema, change);
   });
 }
 

@@ -81,6 +81,28 @@ describe('rule sizes', () => {
     expect(sizes.errors(doc(after)).size).toBe(0);
   });
 
+  it('DOCE-PAGINATION-14.1 reports only the current type after a conversion keeps the element id', () => {
+    const sizes = sizesWith({
+      current: {
+        ...sizing,
+        heading: {
+          size: () => {
+            throw new Error('no heading size');
+          },
+        },
+      },
+    });
+    const paragraph = block('a4', 'bad');
+    sizes.block(paragraph, 100, null);
+    expect(sizes.errors(schema.node('doc', null, paragraph)).get('paragraph')).toMatch(/no size/u);
+
+    const heading = schema.node('heading', { dataId: 'a4' }, paragraph.content);
+    sizes.block(heading, 100, null);
+    const errors = sizes.errors(schema.node('doc', null, heading));
+    expect(errors.get('heading')).toMatch(/no heading size/u);
+    expect([...errors.keys()]).toEqual(['heading']);
+  });
+
   it('DOCE-PAGINATION-14.1 clears the last rule’s errors even when the failing node stays live', () => {
     const rules = { current: sizing };
     const sizes = sizesWith(rules);
