@@ -12,6 +12,7 @@ declare global {
     keyLatencies: number[];
     renderedRegions: Set<Element>;
     pageReads?: number;
+    marginMoves?: { count: number };
   }
 }
 
@@ -792,6 +793,36 @@ export async function openCounted(lab: LabFixture, page: Page, size: number, chr
   await page.addInitScript(holdPausesWhileCounting);
   await openScale(lab, page, size, chrome ? { chrome } : {});
   expect(await page.evaluate(() => window.stressLab.installSelectorVisits())).toBe(true);
+  if (size === SIZE.review300) await waitForMarginMeasured(page);
+}
+
+/**
+ * Waits until the comments margin has measured, while the browser was idle, the anchors on pages
+ * far from the screen that it placed when the document opened (DOCE-COMMENTS-3.11): until its
+ * cards have not moved for a second. Counts per key start after it.
+ */
+export async function waitForMarginMeasured(page: Page) {
+  await page.evaluate(() => {
+    if (window.marginMoves) return;
+    const moves = { count: 0 };
+    window.marginMoves = moves;
+    const margin = document.querySelector('.ui-annotation-layer__margin');
+    if (!margin) return;
+    new MutationObserver((records) => {
+      moves.count += records.length;
+    }).observe(margin, { subtree: true, attributes: true, attributeFilter: ['style'] });
+  });
+  const movesNow = () => page.evaluate(() => window.marginMoves?.count ?? 0);
+  await expect
+    .poll(
+      async () => {
+        const before = await movesNow();
+        await page.waitForTimeout(1000);
+        return (await movesNow()) - before;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(0);
 }
 
 /**

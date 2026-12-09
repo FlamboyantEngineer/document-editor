@@ -61,6 +61,23 @@ export function changedBlocks(records: readonly MutationRecord[]): ContentChange
   return own ? null : blocks;
 }
 
+/**
+ * The pages whose content a set of mutations of the layer's content changed, leaving out the
+ * layer's own marks and cards and attributes set again to the value they had.
+ */
+export function pagesTouched(records: readonly MutationRecord[]): Set<Element> {
+  const pages = new Set<Element>();
+  for (const record of records) {
+    const element = elementOf(record.target);
+    if (!element?.isConnected || element.closest(OWN_OUTPUT) || isUnchanged(record, element)) {
+      continue;
+    }
+    const page = element.closest(PAGE);
+    if (page) pages.add(page);
+  }
+  return pages;
+}
+
 /** Joins two changes: `whole` wins, else the blocks of both. */
 export function joinChanges(a: ContentChange, b: ContentChange): ContentChange {
   if (a === 'whole' || b === 'whole') return 'whole';

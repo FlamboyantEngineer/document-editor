@@ -15,7 +15,7 @@ import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
 import { isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
-import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
+import { HEADER_KEY, IN_KEY, isWrapper, MARKER, readRoomType, TYPE_KEY } from './room-layout.js';
 import type { RoomScope } from './room-scope.js';
 
 function hasKnownFormats(format: Fields | null | undefined, schema: Schema): boolean {
@@ -107,7 +107,8 @@ const isStoredKey = (name: string | number, value: unknown): value is string =>
 // textblock), or the one it is named for (DOCE-COLLAB-6.10).
 function nodeTypeOf(type: Type, { schema, root }: { schema: Schema; root: Type }) {
   if (type === root) return schema.topNodeType;
-  if (String(type.name) !== MARKER) return schema.nodes[String(type.name)];
+  // A header cell is a plain cell with `#header` (DOCE-TABLES-1.8): its own name is refused.
+  if (String(type.name) !== MARKER) return readRoomType(schema, String(type.name), false);
   const node = schema.nodes[String(type.getAttr(TYPE_KEY))];
   return node?.isTextblock && type.length === 0 ? node : undefined;
 }
@@ -132,14 +133,19 @@ function isKnownWrapperList(value: unknown, schema: Schema): value is readonly F
   );
 }
 
-// Whether an attribute is one of the flowing layout's: a marker's node type, or a block's wrappers.
+// Whether a shared type is a table cell, a header cell among them.
+const isCell = (type: Type) => String(type.name) === 'table_cell';
+
+// Whether an attribute is one of the room's layout: a marker's node type, a block's wrappers, or a
+// cell's header flag.
 const isLayoutAttr = (
   type: Type,
   { key, value }: { key: string | number; value: unknown },
   schema: Schema,
 ) =>
   (key === TYPE_KEY && String(type.name) === MARKER) ||
-  (key === IN_KEY && isKnownWrapperList(value, schema));
+  (key === IN_KEY && isKnownWrapperList(value, schema)) ||
+  (key === HEADER_KEY && value === true && isCell(type));
 
 interface ShapeOptions {
   readonly schema: Schema;
@@ -241,11 +247,6 @@ function hasKnownMetadata(scope: RoomScope): boolean {
     Object.keys(pin).every((key) => key === 'id' || key === 'revision')
   );
 }
-
-const isCell = (type: Type) => {
-  const name = String(type.name);
-  return name === 'table_cell' || name === 'table_header';
-};
 
 // Whether a table names its columns: it holds a key of its column record.
 function namesColumns(table: Type): boolean {

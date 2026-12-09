@@ -3,6 +3,7 @@
 
 import type { AnnotationRect } from '@flamboyantengineer/ui-components/annotation-layer';
 import { isElement } from '../../utils/is-element.js';
+import type { AnchorPlaces } from './anchor-places.js';
 
 /** How an annotation's anchor is found in the document. */
 export type AnchorTarget =
@@ -100,29 +101,6 @@ export function layerScale(layer: HTMLElement): number {
   return (layer.offsetWidth && layer.getBoundingClientRect().width / layer.offsetWidth) || 1;
 }
 
-/**
- * How far each card moves across from the margin's start to sit beside the page its anchor is on,
- * `gap` pixels from the page's end edge, by annotation key: pages of another size or
- * orientation have their own edge. A card whose anchor is on no page does not move.
- */
-function measureCardOffsets(
-  layer: HTMLElement,
-  targets: ReadonlyMap<string, AnchorTarget>,
-  { marking, gap }: { marking: Marking; gap: number },
-): Map<string, number> {
-  const offsets = new Map<string, number>();
-  const margin = marginOf(layer);
-  if (!margin) return offsets;
-  const scale = layerScale(layer);
-  const start = margin.getBoundingClientRect().left;
-  for (const [key, target] of targets) {
-    const page = anchorElement(layer, marking, target)?.closest('.pm-page');
-    if (!page) continue;
-    offsets.set(key, Math.round((page.getBoundingClientRect().right - start) / scale) + gap);
-  }
-  return offsets;
-}
-
 /** Whether two sets of card offsets are the same. */
 export function isSameOffsets(
   a: ReadonlyMap<string, number>,
@@ -160,27 +138,9 @@ function markingBoxes(elements: readonly Element[]): DOMRect[] {
   return boxes.length === 0 && first ? hiddenBoxes(first) : boxes;
 }
 
-/**
- * Measures each target's anchor inside a layer, by annotation key; a missing anchor has none, and
- * one the markup hides has a box where it would start. The
- * marking elements are found in one pass over the layer, however many targets there are.
- */
-function measureAnchors(
-  layer: HTMLElement,
-  targets: ReadonlyMap<string, AnchorTarget>,
-  marking: Marking,
-): Map<string, AnnotationRect[]> {
-  const toLayer = layerFrame(layer);
-  const measured = new Map<string, AnnotationRect[]>();
-  for (const [key, target] of targets) {
-    const boxes =
-      target.kind === 'selection'
-        ? selectionBoxes(layer)
-        : markingBoxes(elementsOf(marking, target));
-    measured.set(key, boxes.map(toLayer));
-  }
-  return measured;
-}
+// The anchor's boxes as drawn: the selection's start, or the line boxes of its marking elements.
+const anchorBoxes = (layer: HTMLElement, marking: Marking, target: AnchorTarget) =>
+  target.kind === 'selection' ? selectionBoxes(layer) : markingBoxes(elementsOf(marking, target));
 
 /** What one pass measures in a layer: each anchor's rectangles and each card's offset. */
 export interface LayerMeasurement {
@@ -189,17 +149,37 @@ export interface LayerMeasurement {
 }
 
 /**
+ * A pass's measurement, with the anchors it placed on skipped pages without knowing their place
+ * there (`pending`), to be measured while the browser is idle.
+ */
+export interface Measurement extends LayerMeasurement {
+  readonly pending: ReadonlySet<string>;
+}
+
+/** How a pass measures: the cards' gap, where anchors were on their pages and which are skipped. */
+export interface MeasureOptions {
+  /** The space between a page's end edge and its cards, `DEFAULT_CARD_GAP` unless given. */
+  readonly gap?: number | undefined;
+  /** Where anchors were last measured on their pages, which the pass updates. */
+  readonly places: AnchorPlaces;
+  /** Whether the browser skips a page's content, so its anchors are placed rather than read. */
+  readonly skipped: (page: Element) => boolean;
+}
+
+/**
  * Measures each target's anchor inside a layer, and how far its card moves across to sit beside
- * the anchor's page (`gap` from its end edge, `DEFAULT_CARD_GAP` unless given), by annotation key; a missing anchor has no
- * rectangles and its card does not move. The marking elements are found in one pass over the
- * layer, however many targets there are.
+ * the anchor's page (`gap` from its end edge), by annotation key; a missing anchor has no
+ * rectangles and its card does not move, and one the markup hides has a box where it would start.
+ * An anchor on a page the browser skips is placed from where it was last measured on that page
+ * (DOCE-COMMENTS-3.11), and is `pending` when that place may have changed. The marking elements
+ * are found in one pass over the layer, however many targets there are.
  */
 export function measureLayer(
   layer: HTMLElement,
   targets: ReadonlyMap<string, AnchorTarget>,
-  gap = DEFAULT_CARD_GAP,
-): LayerMeasurement {
-  return measureTargets(layer, targets, { gap, only: undefined });
+  options: MeasureOptions,
+): Measurement {
+  return measureTargets(layer, targets, { ...options, only: undefined });
 }
 
 /**
@@ -209,21 +189,54 @@ export function measureLayer(
 export function measureSome(
   layer: HTMLElement,
   targets: ReadonlyMap<string, AnchorTarget>,
-  gap = DEFAULT_CARD_GAP,
-): LayerMeasurement {
-  return measureTargets(layer, targets, { gap, only: [...targets.values()] });
+  options: MeasureOptions,
+): Measurement {
+  return measureTargets(layer, targets, { ...options, only: [...targets.values()] });
 }
 
 function measureTargets(
   layer: HTMLElement,
   targets: ReadonlyMap<string, AnchorTarget>,
-  { gap, only }: { gap: number; only: readonly AnchorTarget[] | undefined },
-): LayerMeasurement {
+  {
+    gap = DEFAULT_CARD_GAP,
+    places,
+    skipped,
+    only,
+  }: MeasureOptions & { readonly only: readonly AnchorTarget[] | undefined },
+): Measurement {
   const marking = markingOf(layer, only);
-  return {
-    rects: measureAnchors(layer, targets, marking),
-    offsets: measureCardOffsets(layer, targets, { marking, gap }),
+  const toLayer = layerFrame(layer);
+  const start = marginOf(layer)?.getBoundingClientRect().left;
+  const scale = layerScale(layer);
+  // Each page's box, read once a pass: a skipped page's own box is known without laying it out.
+  const boxes = new Map<Element, DOMRect>();
+  const boxOf = (page: Element) => {
+    const box = boxes.get(page) ?? page.getBoundingClientRect();
+    boxes.set(page, box);
+    return box;
   };
+  const rects = new Map<string, AnnotationRect[]>();
+  const offsets = new Map<string, number>();
+  const pending = new Set<string>();
+  for (const [key, target] of targets) {
+    const page = anchorElement(layer, marking, target)?.closest('.pm-page') ?? null;
+    // The card sits `gap` from the end edge of its anchor's page, whatever that page's size.
+    if (page && start !== undefined) {
+      offsets.set(key, Math.round((boxOf(page).right - start) / scale) + gap);
+    }
+    if (page && target.kind !== 'selection' && skipped(page)) {
+      const placed = places.recall(key, page, toLayer(boxOf(page)));
+      rects.set(key, placed.rects);
+      if (!placed.exact) pending.add(key);
+      continue;
+    }
+    const measured = anchorBoxes(layer, marking, target).map(toLayer);
+    rects.set(key, measured);
+    if (page && target.kind !== 'selection') {
+      places.remember(key, { page, box: toLayer(boxOf(page)), rects: measured });
+    }
+  }
+  return { rects, offsets, pending };
 }
 
 /** Whether two lists of rectangles are the same. */
