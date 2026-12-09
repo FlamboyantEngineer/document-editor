@@ -247,6 +247,29 @@ describe('stored template format', () => {
       'template.sections[0].footer.content: [0]: a page header or footer does not allow columns',
     ]);
   });
+  it('DOCE-FORMAT-2.4 reports body-only content in a page header or footer, at any depth', () => {
+    const marker = { type: 'footnote', attrs: { id: 'n1' } };
+    const errors = validateTemplateFile({
+      ...TEMPLATE,
+      header: { content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A' }, marker] }] },
+      footer: { content: [{ type: 'paragraph' }, { type: 'pageBreak' }] },
+      sections: [
+        {
+          name: 'body',
+          content: [{ type: 'pageBreak' }, { type: 'contents' }],
+          header: { content: [{ type: 'contents', attrs: { kind: 'figures' } }] },
+          footer: { content: [{ type: 'contents' }] },
+        },
+      ],
+    });
+    expect(errors).toEqual([
+      'template.header.content: [0].content[1]: a page header or footer does not allow a footnote marker',
+      'template.sections[0].header.content: [0]: a page header or footer does not allow a list of figures',
+      'template.sections[0].footer.content: [0]: a page header or footer does not allow a list of contents',
+      'template.footer.content: [1]: a page header or footer does not allow a page break',
+    ]);
+  });
+
   it('DOCE-FORMAT-2.4 reports a header or footer that takes more than a third of the page between its margins', () => {
     const tall = { content: [{ type: 'paragraph' }], height: '160mm' };
     const past = 'takes more than a third of the page between its margins';
