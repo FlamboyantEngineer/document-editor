@@ -6,6 +6,7 @@ import { documentSchema, parseMarkup } from '../../test/document-markup.js';
 import { listDocumentAuthors } from './authorship.js';
 import { automationKey } from './automation.js';
 import { createElementIds } from './element-ids.js';
+import { replaceMarkedText } from './replace-text.js';
 import { suggestTransaction } from './suggestions.js';
 import { markRemote } from './transaction-kind.js';
 
@@ -125,6 +126,33 @@ describe('contributor marks', () => {
     const start = beaEditing('<p data-id="aaaa0001" data-au="ada">One two</p>');
     const deleted = start.applyTransaction(start.tr.delete(1, 4)).state;
     expect(runs(run(deleted, undo).doc)).toEqual(['One two:-']);
+  });
+
+  it('DOCE-COLLAB-3.3 marks each replacement of a replace all that took another writer’s mark, and only them', () => {
+    const agent = '<span data-au="agent" data-ai="s1">the end</span>';
+    const block = (id: number) => `<p data-id="aaaa000${String(id)}">${agent} and the rest</p>`;
+    const state = beaEditing([1, 2, 3].map(block).join(''));
+    for (const fromLast of [true, false]) {
+      const tr = state.tr;
+      const found: number[] = [];
+      state.doc.descendants((node, pos) => {
+        for (const match of (node.text ?? '').matchAll(/the/g)) found.push(pos + match.index);
+        return !node.isText;
+      });
+      for (const pos of fromLast ? found.toReversed() : found) {
+        const at = tr.mapping.map(pos);
+        replaceMarkedText(tr, { from: at, to: at + 3 }, 'ONE');
+      }
+      expect(runs(state.applyTransaction(tr).state.doc), String(fromLast)).toEqual(
+        // The agent's run replaced reads as Bea's; the text around it, and the unmarked
+        // replacement in a block nobody wrote, stay as they were.
+        Array.from({ length: 3 }, () => [
+          'ONE:bea/null',
+          ' end:agent/s1',
+          ' and ONE rest:-',
+        ]).flat(),
+      );
+    }
   });
 
   it('DOCE-COLLAB-3.3 leaves a change that lays pages out unmarked', () => {

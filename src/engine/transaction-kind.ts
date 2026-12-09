@@ -31,12 +31,17 @@ const isText = (fragment: Fragment) => {
   return text;
 };
 
+// What `isInlineTextOnly` found for a transaction with so many steps: each plugin of a state asks
+// it of the same transaction, and a replace all holds thousands of steps.
+const inlineTextOnly = new WeakMap<Transaction, { steps: number; inline: boolean }>();
+
 function isTextStep(step: Step, doc: ProseMirrorNode | undefined): boolean {
   if (!doc || !(step instanceof ReplaceStep)) return false;
   const { from, to, slice } = step;
   if (slice.openStart > 0 || slice.openEnd > 0 || !isText(slice.content)) return false;
   const $from = doc.resolve(from);
-  if (!$from.parent.isTextblock || !$from.sameParent(doc.resolve(to))) return false;
+  // A text block holds no block, so a range ending inside its content stays in it.
+  if (!$from.parent.isTextblock || to > $from.end()) return false;
   return isText($from.parent.slice($from.parentOffset, $from.parentOffset + to - from).content);
 }
 
@@ -111,5 +116,10 @@ export function isLocalEdit(
  * boundary, inline node, mark or attribute changes. A transaction with no steps is not.
  */
 export function isInlineTextOnly(tr: Transaction): boolean {
-  return tr.steps.length > 0 && tr.steps.every((step, index) => isTextStep(step, tr.docs[index]));
+  const known = inlineTextOnly.get(tr);
+  if (known?.steps === tr.steps.length) return known.inline;
+  const inline =
+    tr.steps.length > 0 && tr.steps.every((step, index) => isTextStep(step, tr.docs[index]));
+  inlineTextOnly.set(tr, { steps: tr.steps.length, inline });
+  return inline;
 }

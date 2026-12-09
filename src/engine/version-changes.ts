@@ -10,6 +10,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { Mapping, ReplaceAroundStep, type Step } from 'prosemirror-transform';
 import { DecorationSet } from 'prosemirror-view';
+import { mapRangesToEnd, type RangeAfter } from '../utils/changed-ranges.js';
 import {
   isDerivedTransaction,
   isInlineTextOnly,
@@ -200,13 +201,12 @@ function mapState(value: VersionChangesState, tr: Transaction): VersionChangesSt
 
 // Where the text blocks a transaction that only types text typed in start, in its document.
 function typedBlocks(tr: Transaction): number[] {
-  const blocks = new Set<number>();
-  tr.mapping.maps.forEach((map, index) => {
-    map.forEach((_from, _to, start) => {
-      blocks.add(tr.doc.resolve(tr.mapping.slice(index + 1).map(start, -1)).before());
-    });
+  const typed: RangeAfter[] = [];
+  tr.mapping.maps.forEach((map, after) => {
+    map.forEach((_from, _to, start) => typed.push({ from: start, to: start, after }));
   });
-  return [...blocks];
+  const starts = mapRangesToEnd(tr.mapping.maps, typed).map(({ from }) => from);
+  return [...new Set(starts.map((start) => tr.doc.resolve(start).before()))];
 }
 
 // The state with the block at a position compared alone with the older version: its change among

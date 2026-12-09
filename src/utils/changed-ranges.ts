@@ -67,106 +67,154 @@ function movesNothing(map: StepMap): boolean {
   return !moves;
 }
 
-// What the moving steps from one on reach, each in the document it applies to: the least start of
-// what they replace, the greatest end, and whether every one replaces a range by one of its size,
-// which leaves every position outside it in place.
+// What a step's map changes: the least start of what it replaces, the greatest end, both in the
+// document it applies to, and how much it grows the document. A position after `end` moves by
+// `growth` whatever its side, and one before `start` stays.
 interface Reach {
   readonly start: number;
   readonly end: number;
-  readonly sameSize: boolean;
+  readonly growth: number;
 }
 
 function reachOf(map: StepMap): Reach {
   let start = Infinity;
   let end = -Infinity;
-  let sameSize = true;
+  let growth = 0;
   map.forEach((...range: number[]) => {
     const [oldStart = 0, oldEnd = 0, newStart = 0, newEnd = 0] = range;
     start = Math.min(start, oldStart);
     end = Math.max(end, oldEnd);
-    sameSize &&= oldEnd > oldStart && newEnd - newStart === oldEnd - oldStart;
+    growth += newEnd - newStart - (oldEnd - oldStart);
   });
-  return { start, end, sameSize };
+  return { start, end, growth };
 }
 
-// The reach of each suffix of the moving steps: a range before all of them, or after all of them
-// when none changes a size, keeps its place through every one, so it is not mapped one by one. A
-// layout that patches thousands of blocks from the last would map each block's range through every
-// patch before it otherwise.
-function suffixReaches(moving: readonly { readonly map: StepMap }[]): Reach[] {
-  const reaches: Reach[] = [];
-  let next: Reach = { start: Infinity, end: -Infinity, sameSize: true };
-  for (let index = moving.length - 1; index >= 0; index -= 1) {
-    const own = reachOf(requireDefined(moving[index], 'moving[index]').map);
-    next = {
-      start: Math.min(own.start, next.start),
-      end: Math.max(own.end, next.end),
-      sameSize: own.sameSize && next.sameSize,
-    };
-    reaches[index] = next;
-  }
-  return reaches;
+/** A range found in the document after one of a run of maps, the one at `after` (-1 for none). */
+export interface RangeAfter extends ChangedRange {
+  readonly after: number;
 }
 
-// The first moving step after the step at `index`.
-function firstAfter(moving: readonly { readonly index: number }[], index: number): number {
-  let low = 0;
-  let high = moving.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (requireDefined(moving[middle], 'moving[middle]').index <= index) low = middle + 1;
-    else high = middle;
-  }
-  return low;
+/** Which way a range's ends lean where a map inserts at them. */
+export interface RangeSides {
+  /** Each start's side: -1 (the default) stays before an insertion there, 1 goes after it. */
+  readonly from: -1 | 1;
+  /** Each end's side: 1 (the default) goes after an insertion there, -1 stays before it. */
+  readonly to: -1 | 1;
 }
+
+const OUTWARD: RangeSides = { from: -1, to: 1 };
+
+// Follows the ranges found so far through each later map. They are held less a shift that every
+// one of them still has to take, with the least and greatest of their ends: a map wholly before
+// them all moves them all by its growth, one wholly after them moves none, and only a map among
+// them maps each one.
+function following(sides: RangeSides) {
+  const held: { from: number; to: number }[] = [];
+  let shift = 0;
+  let low = Infinity;
+  let high = -Infinity;
+  const widen = (range: ChangedRange) => {
+    low = Math.min(low, range.from, range.to);
+    high = Math.max(high, range.from, range.to);
+  };
+  return {
+    add(range: ChangedRange): void {
+      held.push({ from: range.from - shift, to: range.to - shift });
+      widen(range);
+    },
+    follow(map: StepMap): void {
+      if (held.length === 0 || movesNothing(map)) return;
+      const reach = reachOf(map);
+      if (reach.start > high) return;
+      if (reach.end < low) {
+        shift += reach.growth;
+        low += reach.growth;
+        high += reach.growth;
+        return;
+      }
+      low = Infinity;
+      high = -Infinity;
+      for (const range of held) {
+        range.from = map.map(range.from + shift, sides.from);
+        range.to = map.map(range.to + shift, sides.to);
+        widen(range);
+      }
+      shift = 0;
+    },
+    ranges: (): ChangedRange[] =>
+      held.map(({ from, to }) => ({ from: from + shift, to: to + shift })),
+  };
+}
+
+/**
+ * Each range, found after one of a run of maps, mapped through every map after that one, in the
+ * order given. The maps are followed once for all the ranges: a range before or after everything a
+ * map changes is not mapped through it, so the thousands of steps of a replace all, made from the
+ * last match or from the first, map each range about once rather than once per later step.
+ */
+export function mapRangesToEnd(
+  maps: readonly StepMap[],
+  ranges: readonly RangeAfter[],
+  sides: RangeSides = OUTWARD,
+): ChangedRange[] {
+  const order = ranges
+    .map((_range, index) => index)
+    .sort(
+      (one, other) =>
+        requireDefined(ranges[one], 'ranges[one]').after -
+        requireDefined(ranges[other], 'ranges[other]').after,
+    );
+  const follower = following(sides);
+  let next = 0;
+  const addFoundAfter = (index: number) => {
+    for (; next < order.length; next += 1) {
+      const range = requireDefined(ranges[requireDefined(order[next], 'order[next]')], 'range');
+      if (range.after > index) return;
+      follower.add(range);
+    }
+  };
+  addFoundAfter(-1);
+  maps.forEach((map, index) => {
+    follower.follow(map);
+    addFoundAfter(index);
+  });
+  const mapped = follower.ranges();
+  const out: ChangedRange[] = [];
+  order.forEach((index, at) => {
+    out[index] = requireDefined(mapped[at], 'mapped[at]');
+  });
+  return out;
+}
+
+/** The maps of a run of transactions' steps, in order. */
+export const mapsOf = (transactions: readonly Transaction[]): StepMap[] =>
+  transactions.flatMap((tr) => tr.mapping.maps);
 
 /**
  * The ranges of the last transaction's document that a run of transactions changed: replaced,
  * inserted, marked or given attributes, one for each range a step changed (`rangesOf`, by default
- * all of these), mapped through the steps after it that move positions, so a transaction of many
- * attribute steps, as giving every element its id, is not mapped once per pair of steps.
+ * all of these), mapped through the steps after it (`mapRangesToEnd`).
  */
 export function changedRanges(
   transactions: readonly Transaction[],
   rangesOf: (step: Step) => readonly ChangedRange[] = stepRanges,
 ): ChangedRange[] {
   const steps = transactions.flatMap((tr) => tr.steps);
-  const moving = steps.flatMap((step, index) => {
-    const map = step.getMap();
-    return movesNothing(map) ? [] : [{ index, map }];
-  });
-  const reaches = suffixReaches(moving);
-  return steps.flatMap((step, index) =>
-    rangesOf(step).map((range) => {
-      let { from, to } = range;
-      const first = firstAfter(moving, index);
-      const reach = reaches[first];
-      const low = Math.min(from, to);
-      const high = Math.max(from, to);
-      if (!reach || high < reach.start || (reach.sameSize && low >= reach.end)) {
-        return { from, to: Math.max(from, to) };
-      }
-      for (let at = first; at < moving.length; at += 1) {
-        const { map } = requireDefined(moving[at], 'moving[at]');
-        from = map.map(from, -1);
-        to = map.map(to, 1);
-      }
-      return { from, to: Math.max(from, to) };
-    }),
+  const found = steps.flatMap((step, after) =>
+    rangesOf(step).map((range) => ({ ...range, after })),
   );
+  return mapRangesToEnd(mapsOf(transactions), found).map(({ from, to }) => ({
+    from,
+    to: Math.max(from, to),
+  }));
 }
 
 /**
  * The start and end of each range a run of transactions' steps replaced (`replacedRanges`), in the
- * last one's document: mapped through the later steps of its own transaction as `changedRanges`
- * does, then through each later transaction's mapping.
+ * last one's document.
  */
 export function replacedEnds(transactions: readonly Transaction[]): number[] {
-  return transactions.flatMap((tr, index) => {
-    const later = transactions.slice(index + 1);
-    const map = (pos: number) => later.reduce((at, next) => next.mapping.map(at), pos);
-    return changedRanges([tr], replacedRanges).flatMap(({ from, to }) => [map(from), map(to)]);
-  });
+  return changedRanges(transactions, replacedRanges).flatMap(({ from, to }) => [from, to]);
 }
 
 // Ranges sorted by start, those that overlap or touch made one: a node overlaps the union exactly
@@ -183,13 +231,20 @@ function unionOf(ranges: readonly ChangedRange[]): ChangedRange[] {
   return union;
 }
 
-// Visits, in document order, each child of `parent.node` (whose content starts at `parent.start`) that overlaps
-// one of `ranges`, disjoint and in order, as `nodesBetween` would for each, and the children of
-// those it descends into.
+/** Where a node visited by `nodesInRanges` is: its parent, and the ranges it overlaps. */
+interface NodeInRanges {
+  readonly parent: ProseMirrorNode;
+  /** The ranges, made one where they overlap or touch, that the node overlaps, in order. */
+  readonly ranges: readonly ChangedRange[];
+}
+
+// Visits, in document order, each child of `parent.node` (whose content starts at `parent.start`)
+// that overlaps one of `ranges`, disjoint and in order, as `nodesBetween` would for each, and the
+// children of those it descends into.
 function visitOverlapping(
   parent: { readonly node: ProseMirrorNode; readonly start: number },
   ranges: readonly ChangedRange[],
-  visit: (node: ProseMirrorNode, pos: number) => boolean,
+  visit: (node: ProseMirrorNode, pos: number, place: NodeInRanges) => boolean,
 ): void {
   const { node, start } = parent;
   let first = 0;
@@ -202,17 +257,36 @@ function visitOverlapping(
     let last = first;
     while (last < ranges.length && requireDefined(ranges[last], 'ranges[last]').from < end)
       last += 1;
-    if (last > first && visit(child, pos) && child.content.size > 0) {
-      visitOverlapping({ node: child, start: pos + 1 }, ranges.slice(first, last), visit);
+    const overlapped = last > first ? ranges.slice(first, last) : null;
+    if (
+      overlapped &&
+      visit(child, pos, { parent: node, ranges: overlapped }) &&
+      child.content.size > 0
+    ) {
+      visitOverlapping({ node: child, start: pos + 1 }, overlapped, visit);
     }
     pos = end;
   }
 }
 
 /**
+ * Visits each node of a document that overlaps one of some ranges, and the nodes holding it, as
+ * `nodesBetween` does for each range, each once, in document order, descending where `visit`
+ * returns true. The document is walked once for all the ranges, so thousands of ranges, as a
+ * replace all's, do not each walk from its start.
+ */
+export function nodesInRanges(
+  doc: ProseMirrorNode,
+  ranges: readonly ChangedRange[],
+  visit: (node: ProseMirrorNode, pos: number, place: NodeInRanges) => boolean,
+): void {
+  const inside = ranges.filter(({ from, to }) => from < to);
+  visitOverlapping({ node: doc, start: 0 }, unionOf(inside), visit);
+}
+
+/**
  * Visits the nodes a run of transactions changed in the last one's document, and the nodes holding
- * them, as `nodesBetween` does, each once, in document order. The document is walked once for all
- * the ranges, so a change of thousands of blocks does not walk from its start for each.
+ * them, as `nodesBetween` does, each once, in document order (`nodesInRanges`).
  */
 export function changedNodes(
   doc: ProseMirrorNode,
@@ -223,11 +297,7 @@ export function changedNodes(
     const start = Math.max(0, Math.min(from, doc.content.size));
     return { from: start, to: Math.min(doc.content.size, Math.max(to, start + 1)) };
   });
-  visitOverlapping(
-    { node: doc, start: 0 },
-    unionOf(ranges.filter(({ from, to }) => from < to)),
-    visit,
-  );
+  nodesInRanges(doc, ranges, (node, pos) => visit(node, pos));
 }
 
 /**
@@ -244,5 +314,6 @@ export function isTextStep(step: Step, doc: ProseMirrorNode): step is ReplaceSte
   });
   if (!inline) return false;
   const $from = doc.resolve(step.from);
-  return $from.parent.isTextblock && $from.sameParent(doc.resolve(step.to));
+  // A text block holds no block, so a range ending inside its content stays in it.
+  return $from.parent.isTextblock && step.to <= $from.end();
 }
