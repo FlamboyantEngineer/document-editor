@@ -341,40 +341,46 @@ describe('room change guard', () => {
     room.handle.release();
   });
 
-  it('DOCE-COLLAB-6.7 sorts each keystroke of a 1,000-paragraph room without copying the room', async ({
-    annotate,
-  }) => {
-    const room = await serveRoom(1000);
-    const editor = joinAs(room, 'editor');
-    await settle();
-    const size = room.handle.snapshot().length;
-    // The budget is the reference runner's, scaled by the calibration timed right beside the keystrokes
-    // (DOCE-COLLAB-7.2).
-    const readings = [calibrate()];
+  // Two calibration readings take about two and a half seconds on a slow runner beside the room's
+  // setup: the default five seconds is a harness limit there, not the budget.
+  it(
+    'DOCE-COLLAB-6.7 sorts each keystroke of a 1,000-paragraph room without copying the room',
+    {
+      timeout: 30_000,
+    },
+    async ({ annotate }) => {
+      const room = await serveRoom(1000);
+      const editor = joinAs(room, 'editor');
+      await settle();
+      const size = room.handle.snapshot().length;
+      // The budget is the reference runner's, scaled by the calibration timed right beside the keystrokes
+      // (DOCE-COLLAB-7.2).
+      const readings = [calibrate()];
 
-    const started = performance.now();
-    for (let keystroke = 0; keystroke < 50; keystroke += 1) {
-      editor.edit(typeAt(`Paragraph ${String(keystroke * 19)} `, 'x'));
-    }
-    const perKeystrokeMs = (performance.now() - started) / 50;
-    readings.push(calibrate());
-    const budgetMs = 10 * runnerFactor(readings);
-    await annotate(
-      JSON.stringify({
-        perKeystrokeMs,
-        calibrationMs: roundedReadings(readings),
-        perKeystrokeBudgetMs: Number(budgetMs.toFixed(1)),
-      }),
-    );
-    await settle();
+      const started = performance.now();
+      for (let keystroke = 0; keystroke < 50; keystroke += 1) {
+        editor.edit(typeAt(`Paragraph ${String(keystroke * 19)} `, 'x'));
+      }
+      const perKeystrokeMs = (performance.now() - started) / 50;
+      readings.push(calibrate());
+      const budgetMs = 10 * runnerFactor(readings);
+      await annotate(
+        JSON.stringify({
+          perKeystrokeMs,
+          calibrationMs: roundedReadings(readings),
+          perKeystrokeBudgetMs: Number(budgetMs.toFixed(1)),
+        }),
+      );
+      await settle();
 
-    expect(editor.closed).toBe(false);
-    expect(size).toBeGreaterThan(50_000);
-    // Copying this room for each check took about 15 ms per keystroke (review 4, X-2); the guard on
-    // the server's shadow takes about a millisecond, the writer's own diff included.
-    expect(perKeystrokeMs).toBeLessThan(budgetMs);
-    room.handle.release();
-  });
+      expect(editor.closed).toBe(false);
+      expect(size).toBeGreaterThan(50_000);
+      // Copying this room for each check took about 15 ms per keystroke (review 4, X-2); the guard on
+      // the server's shadow takes about a millisecond, the writer's own diff included.
+      expect(perKeystrokeMs).toBeLessThan(budgetMs);
+      room.handle.release();
+    },
+  );
 
   describe('DOCE-COLLAB-4.1 DOCE-COLLAB-6.7 a suggester’s mark on an inline embed', () => {
     const holding = {
