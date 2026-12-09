@@ -116,6 +116,13 @@ A code block's text shall take suggestion marks as a paragraph's does, and no ot
 Implementation: `src/model/schema/code-nodes.ts`, `src/engine/suggestions.ts`, `src/model/format/left-out.ts`
 Verification: `src/engine/suggested-code.test.ts`, `e2e/suggestions.spec.ts`
 
+### DOCE-SUGGESTIONS-1.17 - Removing a reference while suggesting
+
+Removing a reference while suggesting (`removeReference`, DOCE-REFERENCES-1.4) shall be suggested as its text replaced by the same text without the reference: the referenced text a suggested deletion and its copy, keeping its other marks, a suggested insertion of the same suggestion, so accepting leaves the text without the reference and rejecting gives the reference back. Text already suggested for deletion is left as it is. A writer who may only suggest makes no change the room refuses (DOCE-COLLAB-7.2).
+
+Implementation: `src/engine/suggested-references.ts`, `src/engine/suggested-formatting.ts`, `src/engine/suggestions.ts`
+Verification: `src/collab/reference-changes-room.test.ts`
+
 ## DOCE-SUGGESTIONS-2 - Deciding suggestions
 
 ### DOCE-SUGGESTIONS-2.1 - One suggestion
@@ -240,6 +247,20 @@ Deleting a selection from the middle of one paragraph to the middle of another a
 
 Implementation: `src/engine/suggested-joins.ts`, `labs/src/suggestions.lab.tsx`, `labs/reference/document.css`
 Verification: `e2e/suggestions.spec.ts`
+
+### DOCE-SUGGESTIONS-3.7 - Only changes a suggestion records
+
+While the writer suggests, every Tools entry and reference command the editor offers shall either make a change a suggestion records, which the room admits from a writer who may only suggest, or be unavailable, saying why (`reasonSuggesting`): updating every reference, storing every variable's text again and running every script are unavailable (DOCE-EDITOR-4.17), updating every abbreviation is suggested, and inserting, changing and removing a reference are suggested (DOCE-SUGGESTIONS-1.17).
+
+Implementation: `src/components/document-editor/tools-entries.ts`, `src/engine/suggested-references.ts`
+Verification: `src/collab/reference-changes-room.test.ts`
+
+### DOCE-SUGGESTIONS-3.8 - Changes of many blocks
+
+Suggesting a change made of many steps, as a heading level set over the whole document, shall map each step onto the suggestion once: only a footnote's bookkeeping step is mapped to be copied as it is. Setting a text style over a selection (`setTextblockType`) shall build its steps from the last block back, so no block's position is mapped through the steps before it.
+
+Implementation: `src/engine/suggestions.ts`, `src/engine/block-type.ts`
+Verification: `src/engine/block-type.test.ts`
 
 ## DOCE-SUGGESTIONS-4 - Tracked formatting
 

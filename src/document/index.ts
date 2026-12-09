@@ -33,6 +33,7 @@ export type {
   VersionChange,
   VersionChangeKind,
   VersionChangeTarget,
+  VersionSetting,
 } from '../engine/version-compare.js';
 export { compareVersions } from '../engine/version-compare.js';
 export type { DocumentMerge, MergeConflict, MergeInput } from '../session/merge.js';

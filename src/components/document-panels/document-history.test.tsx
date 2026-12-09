@@ -179,6 +179,23 @@ describe('DocumentHistory', () => {
     expect(screen.getByText('Shown Three')).toBeVisible();
   });
 
+  it('DOCE-VERSIONS-5.4 DOCE-VERSIONS-1.14 names the settings two compared versions hold otherwise', async () => {
+    const { host, versions } = await openHistory();
+    const settings: DocumentFile = { ...paragraph('Three'), language: 'fr' };
+    const section = expectPresent(settings.sections[0]);
+    settings.sections = [{ ...section, name: 'body' }];
+    await host.documents.save('doc', { content: settings, baseRevision: 'rev-3' });
+    render(<Host versions={versions} />);
+    const user = userEvent.setup();
+    await user.click(await row(/Draft/));
+    await user.click(expectPresent(screen.getAllByRole('row')[0]));
+    await waitFor(() => expect(screen.getByRole('button', { name: /compare/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /compare/i }));
+    expect(
+      await screen.findByText(/Settings changed: document language, section body name/),
+    ).toBeVisible();
+  });
+
   it('DOCE-VERSIONS-4.5 drops a pending restore and comparison picks when the session changes', async () => {
     const first = await openHistory();
     const second = await openHistory();

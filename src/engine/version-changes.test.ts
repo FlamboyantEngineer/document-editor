@@ -285,6 +285,7 @@ describe('scoped comparisons', () => {
       modification: 1,
       formatting: 0,
       move: 0,
+      settings: 0,
       total: 2,
     });
     expect(dimmed(state)).toBe(2);

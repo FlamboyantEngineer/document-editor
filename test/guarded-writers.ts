@@ -6,6 +6,7 @@
 import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { documentToYjs } from '../src/collab/convert.js';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
 import type { GuardPermissions } from '../src/collab/guard-comments.js';
@@ -63,6 +64,8 @@ export interface GuardedWriter {
   redo(): boolean;
   /** Why the editor refused the writer's last change, if it did. */
   refusal(): string | null;
+  /** The writer's editor as a menu sees it: editable, committing through the dispatch body. */
+  view(): EditorView;
 }
 
 /** Where a text occurs in a document, the first time or the `nth` from 0, or -1. */
@@ -219,6 +222,8 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
         return state;
       },
       dispatch: (tr: Transaction) => writer.dispatch(tr),
+      editable: true,
+      isDestroyed: false,
     });
   const writer: GuardedWriter = {
     get state() {
@@ -256,6 +261,7 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
     undo: () => undoCommand(state, writer.dispatch, committing()),
     redo: () => redoCommand(state, writer.dispatch, committing()),
     refusal: () => getSuggestionRefusal(state)?.reason ?? null,
+    view: committing,
   };
   return { writer, flush: () => scheduled.splice(0).forEach((run) => run()) };
 }

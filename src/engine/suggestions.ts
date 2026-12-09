@@ -260,6 +260,13 @@ export const suggestDeleting = (suggesting: Suggesting, range: readonly [number,
     backward: false,
   });
 
+/** Suggests replacing a range with inline content; null when it cannot be suggested. */
+export const suggestReplacing = (
+  suggesting: Suggesting,
+  range: readonly [number, number],
+  inline: Fragment,
+) => suggestInline(suggesting, range, { inline, backward: false });
+
 // Suggests one replacement, and gives where the caret goes, or null when it cannot be suggested.
 function suggestReplace(
   suggesting: Suggesting,
@@ -291,13 +298,11 @@ const isMarkupStep = (step: Step) =>
   step.slice.content.childCount === 1;
 
 // Copies a step of a footnote's bookkeeping (`footnoteStep`): an entry inserted as it is, the
-// caret going into it. Null when the entry cannot be copied, undefined for any other step.
+// caret going into it. Null when the entry cannot be copied.
 function copyFootnoteStep(
   out: Transaction,
   mapped: Step | null,
-  kind: ReturnType<typeof footnoteStep>,
-): { caret: number | undefined } | null | undefined {
-  if (kind === null) return undefined;
+): { caret: number | undefined } | null {
   if (!(mapped instanceof ReplaceStep) || out.maybeStep(mapped).failed) return null;
   return { caret: mapped.from + 1 };
 }
@@ -315,7 +320,10 @@ function rewriteSteps(
   let structural = false;
   for (const [index, step] of tr.steps.entries()) {
     const start = out.steps.length;
-    const footnote = copyFootnoteStep(out, step.map(mapping), footnoteStep(step));
+    // Only a footnote's bookkeeping is mapped here: mapping every step twice made a change of many
+    // blocks, as a heading set over the whole document, slow (DOCE-SUGGESTIONS-3.8).
+    const footnote =
+      footnoteStep(step) === null ? undefined : copyFootnoteStep(out, step.map(mapping));
     if (footnote === null) return null;
     if (footnote !== undefined) {
       caret = footnote.caret;

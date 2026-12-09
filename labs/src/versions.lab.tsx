@@ -169,6 +169,7 @@ function countsText(state: EditorState): string {
     `${String(counts.modification)} modified`,
     `${String(counts.formatting)} formatted`,
     `${String(counts.move)} moved`,
+    ...(counts.settings ? [`${String(counts.settings)} settings changed`] : []),
   ].join(', ');
 }
 

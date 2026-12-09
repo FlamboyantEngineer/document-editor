@@ -27,10 +27,10 @@ Verification: `src/engine/references.test.ts`, `e2e/references.spec.ts`
 
 ### DOCE-REFERENCES-1.4 - Removing a reference
 
-`removeReference` shall remove the reference holding the selection, keeping its text; `findReferenceAt(state)` gives that reference and `listReferences(doc)` every reference.
+`removeReference` shall remove the reference holding the selection, keeping its text; while suggesting, the removal is a suggestion (DOCE-SUGGESTIONS-1.17). `findReferenceAt(state)` gives that reference and `listReferences(doc)` every reference.
 
-Implementation: `src/engine/references.ts`
-Verification: `src/engine/references.test.ts`
+Implementation: `src/engine/references.ts`, `src/engine/suggested-references.ts`
+Verification: `src/engine/references.test.ts`, `src/collab/reference-changes-room.test.ts`
 
 ### DOCE-REFERENCES-1.5 - Citations as they are now
 
