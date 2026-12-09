@@ -13,7 +13,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-1.2 - Results instead of exceptions
 
-Every asynchronous adapter method shall resolve to a `HostResult`: `{ ok: true, value }` or `{ ok: false, error }`, where `error.kind` is `not-found`, `denied`, `conflict` or `unavailable` and `error.message` is optional text for the reader. That includes the people the identity adapter finds and resolves, the reader's capabilities (`permissions.capabilities`; a failure reads as read-only), the targets of `mentions.find`, the proofer's `check`, `addWord` and `ignoreRule`, and the print snapshot the editor gives an export (`ExportRequest.snapshot`), which answers `unavailable` when the editor cannot make it.
+Every asynchronous adapter method shall resolve to a `HostResult`: `{ ok: true, value }` or `{ ok: false, error }`, where `error.kind` is `not-found`, `denied`, `conflict`, `unavailable` or `unreadable` and `error.message` is optional text for the reader. `unreadable` names a stored value that cannot be read, which asking again will not change, so nothing retries it; the session gives it for a stored document the stored format refuses (DOCE-SESSION-1.2). That includes the people the identity adapter finds and resolves, the reader's capabilities (`permissions.capabilities`; a failure reads as read-only), the targets of `mentions.find`, the proofer's `check`, `addWord` and `ignoreRule`, and the print snapshot the editor gives an export (`ExportRequest.snapshot`), which answers `unavailable` when the editor cannot make it.
 
 Implementation: `src/host/adapters.ts`, `src/host/memory-host.ts`, `src/session/open-document.ts`
 Verification: `src/host/memory-host.test.ts`, `src/session/document-session.test.ts`
