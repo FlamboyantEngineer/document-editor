@@ -2,7 +2,7 @@ import { EditorState } from 'prosemirror-state';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { DocumentEditor, type DocumentMarkup } from '../../../../src/components/index.js';
-import { repairElementIds } from '../../../../src/document/index.js';
+import { withElementIds } from '../../../../src/document/index.js';
 import { createDocumentEditing } from '../../../../src/engine/index.js';
 import { createMemoryHost, type EditingMode } from '../../../../src/host/index.js';
 import { BASE_TEMPLATE, writeDocumentFile } from '../../../../src/model/index.js';
@@ -13,14 +13,13 @@ function openDraft(name: Workload) {
   const file = fixture(name);
   const host = createMemoryHost({ person: { id: 'writer', name: 'Lab Writer' }, comments: {} });
   const state = EditorState.create({
-    doc: readFixture(file),
+    doc: withElementIds(readFixture(file)),
     plugins: createDocumentEditing(schema, {
       template: () => BASE_TEMPLATE,
       author: () => host.identity.currentPerson().id,
     }),
   });
-  const repair = repairElementIds(state);
-  let saved = repair ? state.apply(repair) : state;
+  let saved = state;
   const plugins = state.plugins;
   return {
     name,

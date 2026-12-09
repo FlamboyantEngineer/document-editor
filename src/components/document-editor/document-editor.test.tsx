@@ -2,7 +2,7 @@ import type { RichTextNodeViewProps } from '@flamboyantengineer/ui-components/ri
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { Node } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import {
   createRef,
   type Dispatch,
@@ -14,21 +14,19 @@ import {
 } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
-import { documentSchema, findNode } from '../../../test/document-markup.js';
+import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { TEST_FONTS } from '../../../test/served-fonts.js';
-import { repairElementIds } from '../../engine/element-ids.js';
+import { withElementIds } from '../../engine/element-ids.js';
 import {
   addCommentAnchor,
   createDocumentEditing,
-  ELEMENT_IDS_REPAIR,
   listCommentAnchors,
   markRemote,
   type ReviewChange,
 } from '../../engine/index.js';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
 import type { FontsAdapter, SelectionActionsAdapter, VariablesAdapter } from '../../host/index.js';
-import { ELEMENT_ID_PATTERN } from '../../model/element-id.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import type { StatusBarItem } from './document-status-bar.js';
@@ -63,8 +61,7 @@ const initial = () =>
 // The document with its paragraph's id, as selection actions name their passages' elements.
 function withIds() {
   const state = initial();
-  const repair = repairElementIds(state);
-  return repair ? state.apply(repair) : state;
+  return EditorState.create({ doc: withElementIds(state.doc), plugins: state.plugins });
 }
 
 // Where the document's first text starts.
@@ -926,36 +923,6 @@ describe('DocumentEditor', () => {
       remote: true,
       repair: false,
     });
-    const repair = repairElementIds(state);
-    expect(repair && getContentChangeCause(repair)).toEqual({ remote: false, repair: true });
-  });
-
-  it('DOCE-EDITING-1.4 repairs ids only while editable, by the repair author', async () => {
-    const changes: Transaction[] = [];
-    function Repairing({ editable }: { editable: boolean }) {
-      const [state, setState] = useState(initial);
-      return (
-        <DocumentEditor
-          state={state}
-          onStateChange={setState}
-          onContentChange={(tr) => changes.push(tr)}
-          template={TEMPLATE}
-          layout="web"
-          isEditable={editable}
-          repairIds={{ author: 'system' }}
-          aria-label="Report"
-        />
-      );
-    }
-    const { rerender } = render(<Repairing editable={false} />);
-    expect(screen.getByRole('textbox', { name: 'Report' })).toHaveTextContent('Hello');
-    expect(changes).toHaveLength(0);
-    rerender(<Repairing editable />);
-    await waitFor(() => expect(changes).toHaveLength(1));
-    expect(changes[0]?.getMeta(ELEMENT_IDS_REPAIR)).toBe(true);
-    const repaired = findNode(changes[0]?.doc ?? documentSchema.topNodeType.create(), 'paragraph');
-    expect(String(repaired?.attrs.dataId)).toMatch(ELEMENT_ID_PATTERN);
-    expect(repaired?.attrs.dataAuthor).toBe('system');
   });
 
   it('DOCE-TEMPLATES-8.7 turns the {{key}} text it opens with into variables, as a repair', async () => {
@@ -978,7 +945,7 @@ describe('DocumentEditor', () => {
           onContentChange={(tr) => causes.push(getContentChangeCause(tr))}
           template={TEMPLATE}
           layout="web"
-          repairIds
+          repairVariableTokens
           aria-label="Report"
         />
       );

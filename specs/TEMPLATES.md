@@ -237,7 +237,7 @@ Verification: `src/model/templates/template-preview.test.ts`
 
 ### DOCE-TEMPLATES-8.7 - Token text on open
 
-`repairVariableTokens(state)` shall give the change that turns each `{{key}}` token a document holds as text into a live variable of that key, wherever its block may hold one and outside code, as typing it does (DOCE-TEMPLATES-8.3), out of the undo history and marked `VARIABLE_TOKENS_REPAIR`, and null when the document holds none. With `repairIds`, the document editor shall run it on the document it opens with, before repairing its element ids (DOCE-EDITING-1.4), and `getContentChangeCause` counts it as a repair. Repair preserves the token’s marks. Tokens in inline code, code blocks and pending inserted or deleted text stay literal when a document reopens.
+`repairVariableTokens(state)` shall give the change that turns each `{{key}}` token a document holds as text into a live variable of that key, wherever its block may hold one and outside code, as typing it does (DOCE-TEMPLATES-8.3), out of the undo history and marked `VARIABLE_TOKENS_REPAIR`, and null when the document holds none. The variables it makes get element ids in the same change. With `repairVariableTokens`, the document editor shall run it on each document it is given while it is editable, never into a view already destroyed, and `getContentChangeCause` counts it as a repair. Repair preserves the token’s marks. Tokens in inline code, code blocks and pending inserted or deleted text stay literal when a document reopens.
 
 Implementation: `src/engine/variable-tokens.ts`, `src/components/document-editor/use-host-events.ts`
 Verification: `src/engine/variable-tokens.test.ts`, `src/components/document-editor/document-editor.test.tsx`

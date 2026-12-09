@@ -2,7 +2,7 @@ import type { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { stringOrNull } from '../engine/attr-values.js';
-import { repairElementIds } from '../engine/element-ids.js';
+import { ELEMENT_ID_PATTERN } from '../engine/element-ids.js';
 import type { EditorHost, SavedState } from '../host/adapters.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
@@ -292,7 +292,7 @@ describe('store-mode saving', () => {
     expect(session.status.get()).toMatchObject({ save: 'dirty', dirty: true });
   });
 
-  it('DOCE-SESSION-2.1 saves the repair of a stored document missing ids, once, so it opens with the same ids', async () => {
+  it('DOCE-SESSION-1.7 opens a stored document missing ids with ids of its own, clean, and saves them with the first edit', async () => {
     const host = hostWith({
       formatVersion: 1,
       sections: [
@@ -305,24 +305,20 @@ describe('store-mode saving', () => {
     const save = vi.spyOn(host.documents, 'save');
     const session = open(host);
     await session.ready;
-    expect(session.hasUnsavedChanges()).toBe(false);
-    session.update((state) => {
-      const tr = repairElementIds(state);
-      return tr ? state.apply(tr) : state;
-    });
-    expect(session.status.get()).toMatchObject({ save: 'dirty', dirty: true });
+    const opened = paragraphId(shown(session).state);
+    expect(opened).toMatch(ELEMENT_ID_PATTERN);
+    expect(session.status.get()).toMatchObject({ save: 'idle', dirty: false });
+    expect(await session.flush()).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    session.update((state) => state.apply(state.tr.insertText('!', 6)));
     await session.save();
     expect(save).toHaveBeenCalledOnce();
-    expect(session.hasUnsavedChanges()).toBe(false);
-    const repaired = paragraphId(shown(session).state);
-    expect(repaired).toEqual(expect.any(String));
-    expect(await storedText(host)).toContain(repaired);
+    expect(await storedText(host)).toContain(opened);
     session.close();
 
     const again = open(host);
     await again.ready;
-    expect(paragraphId(shown(again).state)).toBe(repaired);
-    expect(again.hasUnsavedChanges()).toBe(false);
+    expect(paragraphId(shown(again).state)).toBe(opened);
     again.close();
   });
 

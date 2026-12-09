@@ -5,6 +5,7 @@ import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model'
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { TYPED_VARIABLE_TOKEN } from '../model/templates/template-content.js';
+import { assignElementIds } from './element-ids.js';
 import { TYPED_TEXT, type TypedText } from './typed-as-written.js';
 
 /** The variable tokens plugin's key. */
@@ -106,6 +107,8 @@ export function repairVariableTokens(state: EditorState): Transaction | null {
   if (!tokens.length) return null;
   const { tr } = state;
   for (const { from, to, node } of tokens.reverse()) tr.replaceWith(from, to, node);
+  // The variables are elements, and the change stays out of the history the element ids follow.
+  assignElementIds(tr, {});
   return tr.setMeta('addToHistory', false).setMeta(VARIABLE_TOKENS_REPAIR, true);
 }
 

@@ -10,4 +10,4 @@ Boolean props name a state or a shown part (review API-6, coding guideline N5), 
 - `DocumentContributors`: `authorship` → `showAuthorship`, `onAuthorshipChange` → `onShowAuthorshipChange`; `DocumentSidePanel` `onAuthorshipChange` → `onShowAuthorshipChange`.
 - `ConnectionStatus` `editable` → `isEditable`; `TemplateEditor` `showsScopePicker` → `showScopePicker`.
 
-Parts the host turns on and may shape keep taking `true` or their options (`toolbar`, `menubar`, `statusBar`, `contextMenu`, `overview`, `debug`, `repairIds`).
+Parts the host turns on and may shape keep taking `true` or their options (`toolbar`, `menubar`, `statusBar`, `contextMenu`, `overview`, `debug`).

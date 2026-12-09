@@ -7,8 +7,6 @@ import {
   assignElementIds,
   clearCopiedIdentity,
   createElementIds,
-  ELEMENT_IDS_REPAIR,
-  repairElementIds,
   withElementIds,
 } from './element-ids.js';
 
@@ -127,18 +125,5 @@ describe('createElementIds', () => {
     if (!mention) throw new Error('No mention type');
     state = state.applyTransaction(state.tr.insert(1, mention)).state;
     expect(findNode(state.doc, 'mention')?.attrs.dataId).toBe('bbbb0001');
-  });
-});
-
-describe('repairElementIds', () => {
-  it('DOCE-EDITING-1.4 attributes the repaired elements without a writer to the repair author', () => {
-    const doc = parseMarkup('<p>New</p><p data-au="ada">Old</p>');
-    const tr = repairElementIds(EditorState.create({ doc }), { author: 'system' });
-    expect(tr?.getMeta(ELEMENT_IDS_REPAIR)).toBe(true);
-    expect(tr?.getMeta('addToHistory')).toBe(false);
-    expect([tr?.doc.child(0).attrs.dataAuthor, tr?.doc.child(1).attrs.dataAuthor]).toEqual([
-      'system',
-      'ada',
-    ]);
   });
 });
