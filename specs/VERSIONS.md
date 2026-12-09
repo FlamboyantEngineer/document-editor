@@ -69,10 +69,10 @@ Verification: `src/engine/version-compare.test.ts`
 
 ### DOCE-VERSIONS-1.10 - Generated values
 
-Values the document generates shall not count as a change: a reference's text, a variable's value, a script's output, a template block's rendered markup and a contents block's entry range. Asked to (`compareVersions(older, newer, { generated: true })`, or a comparison's `generated` in the editor), a block whose only change is in such values shall be a `modification` marked `generated`.
+Values the document generates shall not count as a change: a reference's text, a variable's value, a script's output, a template block's rendered markup and a contents block's entry range. A script block's run time (`renderedAt`) and where its output came from (`provenance`) never count, asked or not; its signatures (`signatures`) are what its writers signed, so a change of them is a `modification` of the blocks it holds. Asked to (`compareVersions(older, newer, { generated: true })`, or a comparison's `generated` in the editor), a block whose only change is in such values shall be a `modification` marked `generated`.
 
 Implementation: `src/engine/version-blocks.ts`, `src/engine/version-compare.ts`
-Verification: `src/engine/version-compare.test.ts`, `src/engine/version-changes.test.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/version-changes.test.ts`, `src/engine/version-settings.test.ts`
 
 ### DOCE-VERSIONS-1.11 - Footnotes
 
@@ -94,6 +94,13 @@ The counts of a comparison (`countVersionChanges`) shall count once the changes 
 
 Implementation: `src/engine/version-count-groups.ts`, `src/engine/version-compare.ts`, `src/engine/version-deletions.ts`, `src/engine/version-scope.ts`
 Verification: `src/engine/version-blocks.test.ts`
+
+### DOCE-VERSIONS-1.14 - Settings
+
+`compareVersions` shall also report each setting the two versions hold otherwise, as a change of its own of kind `settings`, placed before every block, with no parts, naming the setting (`setting`: `place` `document` or `section`, the section's place from 0 and its name, and the setting's `name`): the document's language (`language`), text direction (`direction`) and stored variable texts (`values`), and, for each section both versions hold at the same place (sections keep no element id), its name (`sectionName`), whether it may be edited (`editable`), its style variables (`sectionCssVars`) and its own page header and footer (`pageHeader`, `pageFooter`), their text and settings alike. Its `text` and `previousText` read the newer and older values, a header's or footer's as its text, a line per block, with `segments` saying what that text kept, inserted and deleted. A section only one version holds shows through its blocks. `compareVersionSettings(older, newer)` gives these changes alone.
+
+Implementation: `src/engine/version-settings.ts`, `src/engine/version-compare.ts`, `src/engine/version-scope.ts`
+Verification: `src/engine/version-settings.test.ts`
 
 ## DOCE-VERSIONS-2 - Showing changes
 
@@ -138,7 +145,7 @@ Verification: `src/engine/version-changes.test.ts`, `src/engine/version-compare.
 
 ### DOCE-VERSIONS-2.6 - Scope and counts
 
-Given a scope (`scope`, element ids), the version changes shall show only the changes inside it: a heading covers its headed section (`findHeadingSectionSpan`, DOCE-OUTLINE-1.3) and another block itself. Each text block and leaf block outside the scope shall be marked `data-diff-scope="outside"`. `getVersionChangeCounts(state)` shall count the changes shown by kind and in all; a `modified` move counts as a move and as a modification, and once in all.
+Given a scope (`scope`, element ids), the version changes shall show only the changes inside it: a heading covers its headed section (`findHeadingSectionSpan`, DOCE-OUTLINE-1.3) and another block itself. Each text block and leaf block outside the scope shall be marked `data-diff-scope="outside"`. `getVersionChangeCounts(state)` shall count the changes shown by kind, settings changes (DOCE-VERSIONS-1.14) included, and in all; a `modified` move counts as a move and as a modification, and once in all.
 
 Implementation: `src/engine/version-changes.ts`, `src/engine/version-scope.ts`
 Verification: `src/engine/version-changes.test.ts`, `src/engine/version-blocks.test.ts`, `e2e/versions.spec.ts`
@@ -302,7 +309,7 @@ Verification: `src/session/versions.test.ts`, `src/components/document-panels/do
 
 ### DOCE-VERSIONS-5.4 - The banner
 
-`DocumentHistoryBanner` shall show, while a view is open, which version shows (or which two are compared), an unnamed one by its saved time as the history titles it (`versionTitle(version, savedTime)`), the template it pins, and an action that returns.
+`DocumentHistoryBanner` shall show, while a view is open, which version shows (or which two are compared), an unnamed one by its saved time as the history titles it (`versionTitle(version, savedTime)`), the template it pins, when two are compared the settings they hold otherwise (`changedSettings`, DOCE-VERSIONS-1.14), and an action that returns.
 
 Implementation: `src/components/document-panels/document-history.tsx`
 Verification: `src/components/document-panels/document-history.test.tsx`, `e2e/history.spec.ts`

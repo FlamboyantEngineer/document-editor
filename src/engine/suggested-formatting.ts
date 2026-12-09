@@ -42,6 +42,7 @@ import {
   typesBetween,
   UNTRACKED_MARKS,
 } from './format-change-marks.js';
+import { suggestReferenceRemoval } from './suggested-references.js';
 import { inlineRuns, type Suggesting } from './suggestions.js';
 
 /** What a block's `suggestionFormat` holds: the suggestion, and the type and attributes before. */
@@ -252,6 +253,9 @@ export function suggestFormatting(
   { markup }: { markup: boolean },
 ): boolean {
   if (step instanceof AddMarkStep || step instanceof RemoveMarkStep || isNodeMarkStep(step)) {
+    // Taking a reference off is suggested as its text replaced (DOCE-SUGGESTIONS-1.16).
+    if (step instanceof RemoveMarkStep && step.mark.type.name === 'reference')
+      return suggestReferenceRemoval(suggesting, step);
     if (UNTRACKED_MARKS.has(step.mark.type.name)) return !suggesting.tr.maybeStep(step).failed;
     // A formatting mark set on a node itself has no run of text to record it on.
     return isNodeMarkStep(step) ? false : recordMarks(suggesting, step);

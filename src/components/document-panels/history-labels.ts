@@ -1,4 +1,5 @@
 // The text of the history pane and of the banner over a historical view.
+import type { VersionSetting } from '../../engine/version-settings.js';
 import type { DocumentVersion } from '../../host/adapters.js';
 import type { TemplatePin } from '../../model/format/template-format.js';
 import { DEFAULT_REVISION_LABELS, type RevisionLabels } from './revision-labels.js';
@@ -24,7 +25,28 @@ export interface DocumentHistoryLabels extends RevisionLabels {
   readonly comparing: (older: string, newer: string) => string;
   /** Tells which template the version shown pins. */
   readonly pinnedTemplate: (pin: TemplatePin) => string;
+  /** Names the settings two versions compared hold otherwise, or null for none (DOCE-VERSIONS-5.4). */
+  readonly changedSettings: (settings: readonly VersionSetting[]) => string | null;
   readonly returnToCurrent: string;
+}
+
+// A setting's name as the banner says it.
+const SETTING_NAMES = {
+  language: 'language',
+  direction: 'text direction',
+  values: 'variable texts',
+  sectionName: 'name',
+  editable: 'editing',
+  sectionCssVars: 'styles',
+  pageHeader: 'header',
+  pageFooter: 'footer',
+} as const satisfies Record<VersionSetting['name'], string>;
+
+function settingText(setting: VersionSetting): string {
+  const name = SETTING_NAMES[setting.name];
+  if (setting.place === 'document') return `document ${name}`;
+  const section = setting.sectionName ?? String((setting.section ?? 0) + 1);
+  return `section ${section} ${name}`;
 }
 
 const plural = (count: number, one: string) => `${String(count)} ${one}${count === 1 ? '' : 's'}`;
@@ -51,5 +73,7 @@ export const DEFAULT_HISTORY_LABELS: DocumentHistoryLabels = {
   comparing: (older, newer) => `Comparing ${older} with ${newer}`,
   pinnedTemplate: (pin) =>
     `Shown with template ${pin.id}${pin.revision ? ` at ${pin.revision}` : ''}`,
+  changedSettings: (settings) =>
+    settings.length ? `Settings changed: ${settings.map(settingText).join(', ')}` : null,
   returnToCurrent: 'Return to the current version',
 };
