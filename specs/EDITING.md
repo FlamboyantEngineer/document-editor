@@ -13,10 +13,10 @@ Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.tes
 
 ### DOCE-EDITING-1.2 - Authorship
 
-An element that gets an id because it was new or copied another's, as the second half of a split paragraph does, shall be attributed to the writer `author` names. An element that keeps its id keeps its author, except the text blocks of a split (DOCE-EDITING-1.8).
+An element that gets an id because the writer's change inserted it, or wrapped content in it as a typed `- ` wraps a paragraph in a list, or because it copied another's, as the second half of a split paragraph does, shall be attributed to the writer `author` names. An element the change did not insert that gets an id only because it had none keeps its author or stays without one, so clearing the formatting of elements without ids or inserting a table among them signs nothing but what the writer made. An element that keeps its id keeps its author, except the text blocks of a split (DOCE-EDITING-1.8).
 
-Implementation: `src/engine/element-ids.ts`
-Verification: `src/engine/document-editing.test.ts`
+Implementation: `src/engine/element-ids.ts`, `src/engine/provenance.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/element-id-authors.test.ts`
 
 ### DOCE-EDITING-1.3 - Changes left alone
 

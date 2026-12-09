@@ -25,7 +25,7 @@ import {
   namedColumns,
 } from '../model/table-columns.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
-import { markContributors } from './provenance.js';
+import { insertedRanges, markContributors } from './provenance.js';
 import { attributeSplits } from './split-authorship.js';
 
 export { createElementId, ELEMENT_ID_PATTERN } from '../model/element-id.js';
@@ -74,9 +74,20 @@ export function forEachStoredElement(
   });
 }
 
+/** A range of the document a change inserted. */
+interface InsertedRange {
+  readonly from: number;
+  readonly to: number;
+}
+
 /** How element ids are given: who the elements are attributed to, and how ids are made. */
 interface AssignOptions {
   author?: string | null | undefined;
+  /**
+   * The ranges a change inserted: only an element reaching into one, and not around it, is the
+   * change's, and is attributed to `author`; every element is when absent.
+   */
+  inserted?: readonly InsertedRange[] | undefined;
   newId?: (() => string) | undefined;
 }
 
@@ -85,12 +96,14 @@ interface AssignOptions {
 interface Walk {
   readonly seen: Set<string>;
   readonly author: string | null;
+  /** Whether the element at a position is one the change inserted. */
+  readonly inserted: (node: ProseMirrorNode, pos: number | null) => boolean;
   readonly freshId: () => string;
 }
 
 function walkOf(
   doc: ProseMirrorNode,
-  { author = null, newId = createElementId }: AssignOptions,
+  { author = null, inserted, newId = createElementId }: AssignOptions,
 ): Walk {
   let taken: Set<string> | undefined;
   const freshId = () => {
@@ -107,11 +120,25 @@ function walkOf(
     taken.add(fresh);
     return fresh;
   };
-  return { seen: new Set(), author, freshId };
+  // The diff a range comes from may start inside the new element, as for a paragraph inserted
+  // before one like it, so an element is the change's when it reaches into a range.
+  const insertedAt = (node: ProseMirrorNode, pos: number | null) =>
+    !inserted ||
+    (pos !== null &&
+      inserted.some(({ from, to }) => {
+        const end = pos + node.nodeSize;
+        return pos < to && end > from && !(pos < from && end > to);
+      }));
+  return { seen: new Set(), author, inserted: insertedAt, freshId };
 }
 
-// Null when an element's id is valid and its own; else its attributes with a fresh id.
-function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs'] | null {
+// Null when an element's id is valid and its own; else its attributes with a fresh id. Only an
+// element the change inserted takes the writer: one that only lacked an id keeps its author.
+function freshAttrs(
+  walk: Walk,
+  node: ProseMirrorNode,
+  pos: number | null,
+): ProseMirrorNode['attrs'] | null {
   const id: unknown = node.attrs.dataId;
   const valid = isString(id) && ELEMENT_ID_PATTERN.test(id);
   const copied = valid && walk.seen.has(id);
@@ -124,10 +151,11 @@ function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs']
   const author: unknown = node.attrs.dataAuthor;
   const session: unknown = node.attrs.dataAiSession;
   const suggested = node.attrs.suggestionSplitKind === 'insertion' && author;
+  const writer = walk.inserted(node, pos) && ((copied && !suggested) || !author);
   return {
     ...node.attrs,
     dataId: walk.freshId(),
-    dataAuthor: (copied && !suggested) || !author ? walk.author : author,
+    dataAuthor: writer ? walk.author : (author ?? null),
     dataAiSession: copied ? null : session,
   };
 }
@@ -151,7 +179,7 @@ export function assignElementIds(tr: Transform, options: AssignOptions): boolean
   const walk = walkOf(tr.doc, options);
   let changed = false;
   forEachStoredElement(tr.doc, (node, pos) => {
-    const attrs = freshAttrs(walk, node);
+    const attrs = freshAttrs(walk, node, pos);
     if (attrs) tr.setNodeMarkup(pos, null, attrs);
     changed ||= attrs !== null;
   });
@@ -197,7 +225,7 @@ function identifiedContent(walk: Walk, node: ProseMirrorNode): Fragment {
 function identified(walk: Walk, node: ProseMirrorNode): ProseMirrorNode {
   if (node.isText || isDrawnRegion(node)) return node;
   const stored = !isStructureNode(node) && node.type.spec.unstored !== true;
-  const attrs = stored ? freshAttrs(walk, node) : null;
+  const attrs = stored ? freshAttrs(walk, node, null) : null;
   const content = identifiedContent(walk, node);
   if (!attrs && content === node.content) return node;
   return node.type.create(attrs ?? node.attrs, content, node.marks);
@@ -246,7 +274,10 @@ export function createElementIds({
         const named = edits.some(changesTables) && nameColumns(tr, newId);
         return marked || split || named ? tr : null;
       }
-      return assignElementIds(tr, { author: writer, newId }) || marked || split ? tr : null;
+      const inserted = insertedRanges(transactions, isLocalEdit, { wraps: true });
+      return assignElementIds(tr, { author: writer, inserted, newId }) || marked || split
+        ? tr
+        : null;
     },
   });
 }
