@@ -175,8 +175,8 @@ export const BUDGETS = {
   latencyRoom300: {
     bar: 'Room typing',
     metric: 'p95 keystroke work, 300 pages, two editors and a guarded room in one page (ms)',
-    target: '≤ 80',
-    meets: atMost(80),
+    target: '≤ 64',
+    meets: atMost(64),
   },
   latencyRemote300: {
     bar: 'Remote typing',
