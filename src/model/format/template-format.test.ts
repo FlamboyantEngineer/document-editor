@@ -59,6 +59,15 @@ const sectioned = (section: Fields) =>
     sections: [{ name: 'body', ...section }],
   });
 
+// A template of A6 pages between margins of 64 mm, with regions of its own.
+const smallPages = (regions: Partial<TemplateFile>) =>
+  validateTemplateFile({
+    ...TEMPLATE,
+    page: { size: 'A6', margins: { top: '64mm', bottom: '64mm' } },
+    ...regions,
+    sections: [{ name: 'body' }],
+  });
+
 describe('stored template format', () => {
   it('DOCE-FORMAT-2.1 accepts every setting of the format', () => {
     expect(validateTemplateFile(TEMPLATE, { schema: documentSchema })).toEqual([]);
@@ -238,13 +247,12 @@ describe('stored template format', () => {
       'template.sections[0].footer.content: [0]: a page header or footer does not allow columns',
     ]);
   });
-  it('DOCE-FORMAT-2.4 reports pages whose margins, header and footer leave no three lines for text', () => {
+  it('DOCE-FORMAT-2.4 reports a header or footer that takes more than a third of the page between its margins', () => {
     const tall = { content: [{ type: 'paragraph' }], height: '160mm' };
-    const roomDown =
-      'leaves no room for three lines of text between its margins, header and footer';
-    // A4 less its margins is 246.2 mm: two regions of 160 mm leave nothing, on the template's
-    // pages, which a section taking the same pages does not report again, and on a section's own
-    // smaller pages, but not on a section with its own short regions.
+    const past = 'takes more than a third of the page between its margins';
+    // A4 less its margins is 246.2 mm, a third of it 82.07 mm: regions of 160 mm take more, on the
+    // template's pages, which a section taking the same pages does not report again, and on a
+    // section's own pages, larger or smaller, but not on a section with its own short regions.
     expect(
       validateTemplateFile({
         ...TEMPLATE,
@@ -262,15 +270,31 @@ describe('stored template format', () => {
           },
         ],
       }),
-    ).toEqual([`template.page ${roomDown}`, `template.sections[3].page ${roomDown}`]);
-    // A region without content takes no room, whatever its least height.
+    ).toEqual([
+      `template.header.height ${past}`,
+      `template.footer.height ${past}`,
+      `template.sections[1].header.height ${past}`,
+      `template.sections[1].footer.height ${past}`,
+      `template.sections[3].header.height ${past}`,
+    ]);
+    // A region without content takes its height too: the pages keep it.
     expect(
       validateTemplateFile({
         ...TEMPLATE,
-        header: { height: '300mm' },
+        header: { height: '99999px' },
         sections: [{ name: 'body' }],
       }),
-    ).toEqual([]);
+    ).toEqual([`template.header.height ${past}`]);
+    // A height within the share that its space to the content takes past it is reported there.
+    expect(
+      validateTemplateFile({
+        ...TEMPLATE,
+        footer: { height: '80mm', spacingToContent: '10mm' },
+        sections: [{ name: 'body' }],
+      }),
+    ).toEqual([
+      'template.footer.spacingToContent with the space above it takes more than a third of the page between its margins',
+    ]);
     // The page size and margins a template does not set are its parent's: the base template's
     // unless another is given.
     const parent: TemplateFile = { formatVersion: 1, id: 'tall', page: { size: 'A0' } };
@@ -282,7 +306,18 @@ describe('stored template format', () => {
     ).toEqual([]);
     expect(
       validateTemplateFile({ formatVersion: 1, id: 'child', header: tall, footer: tall }),
-    ).toEqual([`template.page ${roomDown}`]);
+    ).toEqual([`template.header.height ${past}`, `template.footer.height ${past}`]);
+  });
+
+  it('DOCE-FORMAT-2.4 reports pages whose margins, header and footer leave no three lines for text', () => {
+    const roomDown =
+      'leaves no room for three lines of text between its margins, header and footer';
+    // Regions within their share beside margins that leave little: 20 mm of A6 between margins of
+    // 64 mm hold three lines of the paragraph text, but not less a header and a footer of 6.5 mm.
+    expect(smallPages({})).toEqual([]);
+    expect(smallPages({ header: { height: '6.5mm' }, footer: { height: '6.5mm' } })).toEqual([
+      `template.page ${roomDown}`,
+    ]);
   });
   it('DOCE-FORMAT-2.5 reports margins that leave no ten characters of text across', () => {
     const across = 'leave no room for ten characters of text between the left and right margins';
