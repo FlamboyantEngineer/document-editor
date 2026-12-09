@@ -17,7 +17,7 @@ export { applyEdits } from '../engine/automation.js';
 export type { EditAddress } from '../engine/automation-address.js';
 export type { DescribedBlock, DescribeOptions } from '../engine/automation-read.js';
 export { describeBlocks } from '../engine/automation-read.js';
-export { assignElementIds, withElementIds } from '../engine/element-ids.js';
+export { withElementIds } from '../engine/element-ids.js';
 export type { EditorOutlineEntry, OutlineEntry, OutlineOptions } from '../engine/outline.js';
 export { findHeadingSectionSpan, listOutline } from '../engine/outline.js';
 export type { ReferenceTarget } from '../engine/references.js';

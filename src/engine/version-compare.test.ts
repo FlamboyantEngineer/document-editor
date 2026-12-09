@@ -380,26 +380,15 @@ describe('comparing structure, pairing and targets', () => {
     ]);
   });
 
-  it('DOCE-VERSIONS-1.8 pairs blocks without ids by how alike their words are', () => {
+  it('DOCE-VERSIONS-1.8 pairs blocks without ids by their kind and text only, in order', () => {
     const older = [bare('The pump starts when the tank is low.'), bare('Valves close at night.')];
     const newer = [
       bare('The pump starts when the tank is nearly empty.'),
-      bare('Lights dim at dusk.'),
+      bare('Valves close at night.'),
     ];
     expect(summary(older, newer)).toEqual([
-      ['modification', null, 'The pump starts when the tank is nearly empty.'],
-      ['insertion', null, 'Lights dim at dusk.'],
-      ['deletion', null, 'Valves close at night.'],
-    ]);
-    // A block alike two others pairs with the likest, and each older block pairs once.
-    expect(
-      summary(
-        [bare('Red green blue'), bare('Red green blue yellow')],
-        [bare('Red green blue yellow!')],
-      ),
-    ).toEqual([
-      ['deletion', null, 'Red green blue'],
-      ['modification', null, 'Red green blue yellow!'],
+      ['insertion', null, 'The pump starts when the tank is nearly empty.'],
+      ['deletion', null, 'The pump starts when the tank is low.'],
     ]);
   });
 
@@ -422,6 +411,24 @@ describe('comparing structure, pairing and targets', () => {
       ['insertion', 'b0000005', 'Gamma ray'],
       ['deletion', 'a0000004', 'Gamma'],
     ]);
+  });
+
+  it('DOCE-VERSIONS-1.8 reads edits of repeated text in a long document as modifications only', () => {
+    const texts = ['Check the level.', 'Open the valve.', 'Check the level.', 'Close the valve.'];
+    const long = (edited: (index: number) => boolean) =>
+      Array.from({ length: 200 }, (_, index) => {
+        const text = texts[index % texts.length] ?? '';
+        return paragraph(
+          `a${String(index).padStart(7, '0')}`,
+          edited(index) ? `${text} edited` : text,
+        );
+      });
+    const older = long(() => false);
+    for (const every of [4, 2]) {
+      const changes = compareVersions(read(...older), read(...long((i) => i % every === 0)));
+      expect(changes.length).toBe(200 / every);
+      expect(new Set(changes.map(({ kind }) => kind))).toEqual(new Set(['modification']));
+    }
   });
 
   it('DOCE-VERSIONS-1.9 tells a link or reference whose target changed from formatting', () => {

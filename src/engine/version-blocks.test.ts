@@ -62,8 +62,9 @@ describe('blocks that moved', () => {
   });
 });
 
-const caption = (value: string): StoredNode => ({
+const caption = (id: string, value: string): StoredNode => ({
   type: 'caption',
+  attrs: { id },
   content: [{ type: 'text', text: value }],
 });
 
@@ -84,7 +85,7 @@ const captioned = (table: string, figure: string, code: string) =>
       type: 'table',
       attrs: { id: 'a0000001' },
       content: [
-        caption(table),
+        caption('b0000001', table),
         { type: 'tableRow', attrs: { id: 'a0000004' }, content: [cell('1', 'One')] },
       ],
     },
@@ -97,12 +98,12 @@ const captioned = (table: string, figure: string, code: string) =>
         width: 30,
         height: 20,
       },
-      content: [caption(figure)],
+      content: [caption('b0000002', figure)],
     },
     {
       type: 'codeBlock',
       attrs: { id: 'a0000003' },
-      content: [caption(code), { type: 'text', text: 'run();' }],
+      content: [caption('b0000003', code), { type: 'text', text: 'run();' }],
     },
   );
 const table = (id: string, ...rows: [string, string][]): StoredNode => ({
@@ -116,21 +117,26 @@ const table = (id: string, ...rows: [string, string][]): StoredNode => ({
 });
 
 describe('blocks without ids', () => {
-  it('DOCE-VERSIONS-1.8 pairs blocks without ids only inside the same container', () => {
+  it('DOCE-VERSIONS-1.8 pairs blocks without ids only by their text, inside the same container', () => {
     const before = paragraph('a0000001', 'Before');
     const after = paragraph('a0000002', 'After');
     const older = read(before, table('t0000001', ['One', 'Two']), after);
     const newer = read(before, after, table('t0000002', ['Three', 'Four']));
     // The two tables' captions, empty and without ids, are not one caption that moved.
     expect(compareVersions(older, newer).map(({ kind }) => kind)).not.toContain('move');
-    // Blocks without ids in the same container still pair.
+    // Blocks without ids pair by the same text only: an edited one is another block.
+    const kept = compareVersions(
+      read(plain('Words that stay the same'), before),
+      read(plain('Words that stay the same'), before),
+    );
+    expect(kept).toEqual([]);
     const edited = compareVersions(
       read(plain('Words that stay the same here'), before),
       read(plain('Words that stay the same there'), before),
     );
-    expect(edited.map(({ kind }) => kind)).toEqual(['modification']);
+    expect(edited.map(({ kind }) => kind).sort()).toEqual(['deletion', 'insertion']);
   });
-  it('DOCE-VERSIONS-1.8 pairs a caption with the caption of the same object, however edited', () => {
+  it('DOCE-VERSIONS-1.8 compares a caption with the caption of the same id, however edited', () => {
     const older = captioned('Limits', 'The valve', 'Start');
     const newer = captioned('Limits of the valve', 'Seen from its side', 'How the pump starts');
     const changes = compareVersions(older, newer);
@@ -175,10 +181,7 @@ describe('blocks without ids', () => {
     const code: StoredNode = {
       type: 'codeBlock',
       attrs: { id: 'a0000003' },
-      content: [
-        { type: 'caption', content: [{ type: 'text', text: 'Start' }] },
-        { type: 'text', text: 'run();' },
-      ],
+      content: [caption('b0000003', 'Start'), { type: 'text', text: 'run();' }],
     };
     const deleted = compareVersions(read(before, code, after), read(before, after));
     expect(deleted.map(({ kind, text }) => [kind, text])).toEqual([
@@ -189,7 +192,13 @@ describe('blocks without ids', () => {
     const inserted = compareVersions(read(before, after), read(before, code, after));
     expect(countVersionChanges(inserted)).toMatchObject({ insertion: 1, total: 1 });
     // A caption deleted from a code block that stays counts on its own.
-    const bare = { ...code, content: [{ type: 'caption' }, { type: 'text', text: 'run();' }] };
+    const bare = {
+      ...code,
+      content: [
+        { type: 'caption', attrs: { id: 'b0000003' } },
+        { type: 'text', text: 'run();' },
+      ],
+    };
     const captionOnly = compareVersions(read(before, code, after), read(before, bare, after));
     expect(countVersionChanges(captionOnly)).toMatchObject({ total: 1 });
   });
