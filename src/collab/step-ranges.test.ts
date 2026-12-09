@@ -2,9 +2,9 @@
 import type { Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
-import { seededRandom } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import { changedRanges } from './step-ranges.js';
 
 const SEEDS = 2000;
