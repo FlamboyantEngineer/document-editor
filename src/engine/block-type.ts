@@ -35,9 +35,9 @@ export function setTextblockType(type: NodeType, attrs: Attrs = {}): Command {
     if (blocks.length === 0) return false;
     if (dispatch) {
       const tr = state.tr;
-      for (const pos of blocks) {
-        const at = tr.mapping.map(pos) + 1;
-        tr.setBlockType(at, at, type, (node) => ({
+      // Last block first, so the blocks before it keep their positions and none is mapped.
+      for (const pos of blocks.reverse()) {
+        tr.setBlockType(pos + 1, pos + 1, type, (node) => ({
           ...pickIdentityAttrs(node.type, node.attrs),
           ...attrs,
         }));

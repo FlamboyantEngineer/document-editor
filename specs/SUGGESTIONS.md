@@ -255,6 +255,13 @@ While the writer suggests, every Tools entry and reference command the editor of
 Implementation: `src/components/document-editor/tools-entries.ts`, `src/engine/suggested-references.ts`
 Verification: `src/collab/reference-changes-room.test.ts`
 
+### DOCE-SUGGESTIONS-3.8 - Changes of many blocks
+
+Suggesting a change made of many steps, as a heading level set over the whole document, shall map each step onto the suggestion once: only a footnote's bookkeeping step is mapped to be copied as it is. Setting a text style over a selection (`setTextblockType`) shall build its steps from the last block back, so no block's position is mapped through the steps before it.
+
+Implementation: `src/engine/suggestions.ts`, `src/engine/block-type.ts`
+Verification: `src/engine/block-type.test.ts`
+
 ## DOCE-SUGGESTIONS-4 - Tracked formatting
 
 Formatting changes made while suggesting are tracked as suggestions (D20): the new formatting shows at once, and the suggestion records the formatting it replaced, so it is decided like text.
