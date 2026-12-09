@@ -12,7 +12,15 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
-import { changedNodes, changedRanges, replacedEnds, stepSpan } from './changed-ranges.js';
+import {
+  changedNodes,
+  changedRanges,
+  mapRangesToEnd,
+  type RangeAfter,
+  type RangeSides,
+  replacedEnds,
+  stepSpan,
+} from './changed-ranges.js';
 
 // ProseMirror's internal mapping of one position, which both `map` and `mapResult` run.
 declare module 'prosemirror-transform' {
@@ -132,17 +140,20 @@ describe('changedRanges', () => {
 });
 
 // The quadratic mappings `changedRanges` replaced, kept here to compare with it. The list joins'
-// positions: each step's replaced ranges, mapped through every later step.
+// positions: each step's replaced ranges, mapped through every later step, the start kept before
+// what is inserted at it and the end after.
 function joinPositions(transactions: readonly Transaction[]): number[] {
   const positions: number[] = [];
   transactions.forEach((tr, index) => {
     const later = transactions.slice(index + 1);
-    const map = (pos: number) => later.reduce((at, next) => next.mapping.map(at), pos);
+    const map = (pos: number, side: number) =>
+      later.reduce((at, next) => next.mapping.map(at, side), pos);
     tr.mapping.maps.forEach((stepMap, step) => {
       stepMap.forEach((...range) => {
         const [, , start, end] = range;
         const rest = tr.mapping.slice(step + 1);
-        positions.push(map(rest.map(start, -1)), map(rest.map(end, 1)));
+        const from = map(rest.map(start, -1), -1);
+        positions.push(from, Math.max(from, map(rest.map(end, 1), 1)));
       });
     });
   });
@@ -247,5 +258,82 @@ describe('changedRanges for the list joins and the comment anchors', () => {
     mapped.mockClear();
     expect(ranges).toEqual(anchorRanges(tr));
     expect(mapped.mock.calls.length).toBeGreaterThan(200 * 200);
+  });
+});
+
+// Each range mapped through every map after its own, one by one.
+function mappedOneByOne(
+  maps: readonly StepMap[],
+  ranges: readonly RangeAfter[],
+  sides: RangeSides,
+) {
+  return ranges.map(({ from, to, after }) =>
+    maps.slice(after + 1).reduce(
+      (range, map) => ({
+        from: map.map(range.from, sides.from),
+        to: map.map(range.to, sides.to),
+      }),
+      { from, to },
+    ),
+  );
+}
+
+// A replace all: each match of "Block" replaced by `replacement`, from the last match or the first,
+// with each replacement's range found after its own step.
+function replaceAllOf(
+  count: number,
+  { replacement, fromLast }: { replacement: string; fromLast: boolean },
+) {
+  const state = stateOf(count);
+  const tr = state.tr;
+  const starts = paragraphs(state).map((pos) => pos + 1);
+  const found: RangeAfter[] = [];
+  for (const start of fromLast ? starts.toReversed() : starts) {
+    const from = tr.mapping.map(start);
+    tr.replaceWith(from, from + 'Block'.length, documentSchema.text(replacement));
+    found.push({ from, to: from + replacement.length, after: tr.steps.length - 1 });
+  }
+  return { maps: tr.mapping.maps, found };
+}
+
+describe('mapRangesToEnd', () => {
+  const sides: RangeSides[] = [
+    { from: -1, to: 1 },
+    { from: 1, to: -1 },
+  ];
+
+  it('DOCE-LABS-2.3 DOCE-SEARCH-1.3 maps each range as every later map would, in the order given', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const random = randomOf(seed);
+      const tr = stateOf(12).tr;
+      const found: RangeAfter[] = [];
+      for (let step = 0; step < 2 + Math.floor(random() * 10); step += 1) {
+        randomEdit(tr, random);
+        const after = tr.steps.length - 1;
+        tr.mapping.maps[after]?.forEach((...[, , from, to]) => found.push({ from, to, after }));
+        if (random() < 0.3) found.push({ from: 1, to: tr.doc.content.size - 1, after });
+      }
+      found.reverse();
+      for (const side of sides) {
+        expect(mapRangesToEnd(tr.mapping.maps, found, side), `seed ${String(seed)}`).toEqual(
+          mappedOneByOne(tr.mapping.maps, found, side),
+        );
+      }
+    }
+  });
+
+  it('DOCE-LABS-2.3 DOCE-SEARCH-1.3 maps the ranges of a replace all of N matches about N times', () => {
+    for (const replacement of ['Blk', 'BLOCK', 'Paragraph']) {
+      for (const fromLast of [true, false]) {
+        const { maps, found } = replaceAllOf(300, { replacement, fromLast });
+        const mapped = vi.spyOn(StepMap.prototype, '_map');
+        const ranges = mapRangesToEnd(maps, found);
+        expect(mapped.mock.calls.length, `${replacement} ${String(fromLast)}`).toBeLessThanOrEqual(
+          2 * 300,
+        );
+        mapped.mockRestore();
+        expect(ranges).toEqual(mappedOneByOne(maps, found, { from: -1, to: 1 }));
+      }
+    }
   });
 });
