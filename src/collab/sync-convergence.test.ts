@@ -14,7 +14,6 @@ import {
   type HeadlessEditor,
   headlessEditor,
   readFixture,
-  seededRandom,
   sharedDocument,
   undoManagerOf,
 } from '../../test/collab-fixtures.js';
@@ -23,6 +22,7 @@ import footnotes from '../../test/fixtures/documents/footnotes-in-structures.jso
 import pageBreaks from '../../test/fixtures/documents/page-breaks-and-rules.json' with { type: 'json' };
 import longTable from '../../test/fixtures/documents/table-long-repeated-header.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import { expectDocumentFile } from '../../test/stored-files.js';
 import { addMarkInOrder } from '../model/index.js';
 
