@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { type DocumentFile,readDocumentFile } from '../model/index.js';
+import { type DocumentFile, readDocumentFile } from '../model/index.js';
 import { compareVersions, type VersionChange } from './version-compare.js';
 import { countVersionChanges } from './version-scope.js';
 
