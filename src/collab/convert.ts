@@ -18,11 +18,16 @@ import {
   writeDocumentFile,
 } from '../model/format/document-format-write.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
+import {
+  isAttributedBlockSuggestion,
+  isAttributedSuggestionMark,
+} from '../model/suggestion-identity.js';
 import { setPageRegions } from '../model/templates/page-regions.js';
 import { stableKey } from '../utils/stable-key.js';
 import { isFields, isString } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { guardedShapeFault } from './guard-shape.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 import { tablesOf } from './table-diff.js';
 
@@ -142,6 +147,21 @@ function checkFormatVersion(meta: Type): void {
   }
 }
 
+// A room holds only suggestions that name their writer and have an id, as its write guard requires
+// of every change (DOCE-COLLAB-7.2): a document read leniently that keeps one is refused here, by
+// name, before anything is written (DOCE-COLLAB-6.2).
+function checkSuggestions(node: ProseMirrorNode): void {
+  node.descendants((child) => {
+    const mark = child.marks.find((each) => !isAttributedSuggestionMark(each));
+    const block = !isAttributedBlockSuggestion(child.attrs);
+    if (!mark && !block) return true;
+    const thread: unknown = mark ? (mark.attrs.commentId ?? mark.attrs.dataId) : child.attrs.dataId;
+    const where = isString(thread) ? ` (${thread})` : '';
+    const what = mark ? `A ${mark.type.name} suggestion` : `A ${child.type.name} suggested whole`;
+    throw new Error(`${what}${where} names no author or id, which a room cannot hold.`);
+  });
+}
+
 /**
  * Writes a stored document into a Yjs document that holds none yet, in one transaction: its
  * content into `content` and its format version and template pin into `meta`. An element without
@@ -151,6 +171,7 @@ export function writeRoomDocument(doc: Doc, file: DocumentFile, options: RoomWri
   const content = resolveRoomScope(doc, options.scope).content;
   if (content.length > 0) throw new Error('The room already holds a document.');
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
+  checkSuggestions(read.doc);
   // The ids the editor would give its elements on the first change: a room seeded without them
   // would have every writer send them, each with ids of their own.
   const node = withElementIds(read.doc, { newId: options.newId });
@@ -173,6 +194,7 @@ export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUp
   const content = resolveRoomScope(doc, options.scope).content;
   const held = readContent(options.schema, content);
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
+  checkSuggestions(read.doc);
   const node = withElementIds(read.doc, { newId: options.newId });
   const meta = resolveRoomScope(doc, options.scope).meta;
   checkFormatVersion(meta);
@@ -208,12 +230,15 @@ export function readRoomDocument(doc: Doc, options: RoomReadOptions): DocumentFi
 
 /**
  * `documentToYjs`: the Yjs update that builds a room holding a stored document, for a room
- * server's seed.
+ * server's seed. Throws, naming it, where the room would hold what its write guard refuses, which
+ * would refuse every honest writer's change near it.
  */
 export function documentToYjs(file: DocumentFile, options: RoomWriteOptions): Uint8Array {
   const doc = new Doc();
   try {
     writeRoomDocument(doc, file, options);
+    const fault = guardedShapeFault(resolveRoomScope(doc, options.scope), options.schema);
+    if (fault) throw new Error(`The room's write guard would refuse ${fault}.`);
     return encodeStateAsUpdate(doc);
   } finally {
     doc.destroy();

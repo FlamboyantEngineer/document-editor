@@ -6,6 +6,7 @@
 import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { documentToYjs } from '../src/collab/convert.js';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
 import type { GuardPermissions } from '../src/collab/guard-comments.js';
 import { createRoomChangeGuard } from '../src/collab/room-change-guard.js';
@@ -22,7 +23,7 @@ import {
 import { getSuggestionRefusal } from '../src/engine/suggestion-refusal.js';
 import { isRemoteTransaction } from '../src/engine/transaction-kind.js';
 import { writerChange } from '../src/engine/writer-change.js';
-import { readDocumentFile, type StoredNode } from '../src/model/index.js';
+import { type DocumentFile, readDocumentFile, type StoredNode } from '../src/model/index.js';
 import { headlessView } from './collab-fixtures.js';
 import { documentSchema } from './document-markup.js';
 import { expectPresent } from './narrowing.js';
@@ -249,6 +250,31 @@ export function guardedWriters<Name extends string>(
   });
   const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
+  return writersIn(seed, rights);
+}
+
+/**
+ * `guardedWriters` in a room a host seeds with a stored document as a room server does
+ * (`documentToYjs`, DOCE-COLLAB-6.2), its format version and template pin with it.
+ */
+export function guardedWritersOn<Name extends string>(
+  file: DocumentFile,
+  rights: Readonly<Record<Name, WriterRights>>,
+) {
+  let next = 0;
+  const seed = new Doc();
+  applyUpdate(
+    seed,
+    documentToYjs(file, {
+      schema: documentSchema,
+      newId: () => (next += 1).toString(16).padStart(8, 'e'),
+    }),
+  );
+  return writersIn(seed, rights);
+}
+
+function writersIn<Name extends string>(seed: Doc, rights: Readonly<Record<Name, WriterRights>>) {
+  const start = expectPresent(readContent(documentSchema, seed.get(CONTENT_TYPE)));
   const relay = guardedRelay(seed, rights);
   const names = keysOf(rights);
   const made = names.map((name, index) =>

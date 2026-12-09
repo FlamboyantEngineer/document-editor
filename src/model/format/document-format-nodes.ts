@@ -30,6 +30,7 @@ import { formatError, type Located, report } from './document-format-read-contex
 import { isStoredTyped, readFormatRecords, type StoredTyped } from './format-records.js';
 import { holderAttrsOf } from './stored-holder-suggestion.js';
 import { isStoredNode } from './stored-node-shape.js';
+import { attributedAttrs, attributedMark, createdMark } from './stored-suggestion-identity.js';
 
 const PAGE_TYPES = new Set([
   'page',
@@ -102,13 +103,10 @@ function readMark(stored: StoredTyped | null, at: Located): Mark | null {
     return null;
   }
   const attrs = readAttrs(attrsIn(stored, at), { type, mappings: STORED_MARK_TYPES }, at);
-  try {
-    return type.create(attrs);
-  } catch {
-    // A mark without an attribute it needs, such as a link without its address.
-    report(at, `a ${stored.type} mark cannot be read`);
-    return null;
-  }
+  const mark = createdMark(() => type.create(attrs));
+  // A mark without an attribute it needs, such as a link without its address.
+  if (!mark) report(at, `a ${stored.type} mark cannot be read`);
+  return mark && attributedMark(mark, at);
 }
 
 const storedMarkName = (mark: Mark) => STORED_MARK_TYPES[mark.type.name]?.type ?? mark.type.name;
@@ -219,9 +217,10 @@ function createNode(
 ): ProseMirrorNode | null {
   const { policy } = at.context;
   if (lacksRequiredAttrs(type, attrs)) return null;
-  if (policy === 'drop') return type.createAndFill(attrs, allowedChildren(type, content, at));
+  const own = attributedAttrs(attrs, at);
+  if (policy === 'drop') return type.createAndFill(own, allowedChildren(type, content, at));
   try {
-    return type.createChecked(attrs, content.filter(isRead));
+    return type.createChecked(own, content.filter(isRead));
   } catch (error) {
     if (policy === 'keep') return null;
     allowedChildren(type, content, at);
