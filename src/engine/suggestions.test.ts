@@ -234,11 +234,11 @@ describe('suggest mode', () => {
   it('DOCE-SUGGESTIONS-1.5 refuses to insert a block that cannot be suggested', () => {
     const state = EditorState.create({ doc: read(paragraph('One')) });
     const inText = select(state, positionOf(state.doc, 'One') + 1);
-    const code = state.schema.nodes.code_block;
-    if (!code) throw new Error('No code blocks.');
-    // A code block put after the paragraph.
+    const list = state.schema.nodes.bullet_list?.createAndFill();
+    if (!list) throw new Error('No lists.');
+    // A list put after the paragraph.
     const insert: Command = (current, dispatch) => {
-      dispatch?.(current.tr.insert(positionOf(current.doc, 'One') + 4, code.create()));
+      dispatch?.(current.tr.insert(positionOf(current.doc, 'One') + 4, list));
       return true;
     };
     expect(suggest(inText, insert)).toBeNull();
