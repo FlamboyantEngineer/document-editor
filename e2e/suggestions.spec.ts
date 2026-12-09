@@ -301,22 +301,25 @@ test.describe('suggestions lab', () => {
     await expect(block(page, 'Closing')).toHaveText('Closing ends here.');
   });
 
-  test('DOCE-SUGGESTIONS-1.5 DOCE-EDITOR-7.8 refuses typing and deleting in code, and says why', async ({
+  test('DOCE-SUGGESTIONS-1.16 suggests typing and deleting in code in place, rejected back', async ({
     lab,
     page,
   }) => {
     await lab.open('suggestions');
     const code = content(page).locator('pre > code');
-    const listed = suggestions(page).getByRole('listitem');
-    const before = await listed.count();
     await caretBefore(page, '(fault)');
     await page.keyboard.type('ZZ');
-    const notices = page.getByRole('region', { name: 'Document notices' });
-    await expect(notices.getByText('This change was not made')).toBeVisible();
-    await expect(notices.getByText(/typing or deleting inside code/)).toBeVisible();
+    await expect(code.locator('ins')).toHaveText('ZZ');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Backspace');
+    await expect(code.locator('del')).toHaveText('t');
+    await expect(code).toHaveText('reportZZ(fault);');
+    const writer = suggestions(page).getByRole('listitem').filter({ hasText: 'Writer' });
+    await expect(writer).toHaveCount(2);
+    await suggestions(page).getByRole('button', { name: 'Reject all' }).click();
     await expect(code).toHaveText('report(fault);');
-    await expect(listed).toHaveCount(before);
+    await expect(code.locator('ins, del')).toHaveCount(0);
   });
 
   test('DOCE-SUGGESTIONS-3.3 accepts and rejects suggestions from the list', async ({

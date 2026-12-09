@@ -37,8 +37,8 @@ import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction
  * too (`struck`, DOCE-SUGGESTIONS-1.8), as is, from a writer who may not decide suggestions, an
  * edit that changes another writer's pending suggestion (`othersSuggestion`, DOCE-SUGGESTIONS-1.15).
  * A local change that another writer's change, arriving while it waited, left nowhere to go is
- * not made either (`merge`, DOCE-COLLAB-4.13). Typing or deleting in code, an equation's source or
- * a variable's text, which take no suggestion marks, cannot be suggested (`code`).
+ * not made either (`merge`, DOCE-COLLAB-4.13). Typing or deleting in an equation's source or a
+ * variable's text, which take no suggestion marks, cannot be suggested (`unmarked`).
  */
 export type SuggestionRefusalReason = (typeof REFUSAL_REASONS)[number];
 
@@ -55,7 +55,7 @@ const REFUSAL_REASONS = [
   'struck',
   'othersSuggestion',
   'merge',
-  'code',
+  'unmarked',
 ] as const;
 
 const isRefusalReason = (value: unknown): value is SuggestionRefusalReason =>
@@ -176,8 +176,8 @@ function reasonOfStep(
   return step instanceof ReplaceStep ? reasonOfReplace(step, doc, author) : null;
 }
 
-// Why a replacement could not be suggested: an edit in code, an equation's source or a variable's
-// text, which take no suggestion marks, a split, a block, typing in a struck block, a join over
+// Why a replacement could not be suggested: an edit in an equation's source or a variable's text,
+// which take no suggestion marks, a split, a block, typing in a struck block, a join over
 // another writer's suggestion, an object deleted whole or a join.
 function reasonOfReplace(
   step: ReplaceStep,
@@ -185,7 +185,7 @@ function reasonOfReplace(
   author: string | null,
 ): SuggestionRefusalReason | null {
   const { slice, from, to } = step;
-  if (inUnmarkedText(doc, from) || inUnmarkedText(doc, to)) return 'code';
+  if (inUnmarkedText(doc, from) || inUnmarkedText(doc, to)) return 'unmarked';
   if (slice.openStart > 0 && slice.openEnd > 0 && slice.content.childCount > 1)
     return reasonOfPaste(doc, step, author) ?? reasonOfSplit(doc, from);
   let block = false;

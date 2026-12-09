@@ -5,15 +5,12 @@
 import { isBoolean, isNumber } from '../../../utils/value-guards.js';
 import { storedBodyOf } from '../../schema/caption-content.js';
 import { storedMathSource, type StoredNode } from '../document-format.js';
-import { keepAcceptedContent } from '../left-out.js';
+import { keepAcceptedContent, writtenCode } from '../left-out.js';
 import { abbreviationTable } from './abbreviations.js';
 import { codeFence, escapeHeadingEnd, escapeLineStart } from './escape.js';
 import { captionLine, imageOf, inlines } from './inlines.js';
 import { tableOf } from './tables.js';
 import { text, type Writing } from './writing.js';
-
-const inlineText = (content: readonly StoredNode[] | undefined) =>
-  (content ?? []).map((node) => text(node.text)).join('');
 
 // Prefixes every line of a block, the first with `first`, the others with `rest` and blank ones
 // with `blank`: a quote's blank lines keep its marker, so that its blocks stay in it.
@@ -86,7 +83,7 @@ const BLOCKS = new Map<string, (node: StoredNode, writing: Writing) => string | 
     'codeBlock',
     (node, writing) =>
       captioned(
-        fenced(inlineText(storedBodyOf(node)), node.attrs?.language),
+        fenced(writtenCode(storedBodyOf(node), writing.suggestions), node.attrs?.language),
         captionLine(node, writing),
       ),
   ],

@@ -21,8 +21,8 @@ function takesSuggestionMarks(block: ProseMirrorNode): boolean {
 }
 
 /**
- * Whether a position lies in text that takes no suggestion marks: a code block's, an equation's
- * source or a variable's. Typing or deleting there cannot be suggested (DOCE-SUGGESTIONS-1.5).
+ * Whether a position lies in text that takes no suggestion marks: an equation's source or a
+ * variable's. Typing or deleting there cannot be suggested (DOCE-SUGGESTIONS-1.5).
  */
 export function inUnmarkedText(doc: ProseMirrorNode, pos: number): boolean {
   const { parent } = doc.resolve(pos);

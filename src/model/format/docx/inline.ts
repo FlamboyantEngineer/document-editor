@@ -194,7 +194,3 @@ export function inlines(content: readonly StoredNode[] | undefined, writing: Wri
     )
     .join('');
 }
-
-/** Inline content as plain text, as a code block holds it. */
-export const inlineText = (content: readonly StoredNode[] | undefined): string =>
-  (content ?? []).map((node) => text(node.text)).join('');

@@ -5,13 +5,13 @@
 import { isString } from '../../../utils/value-guards.js';
 import { storedBodyOf } from '../../schema/caption-content.js';
 import type { StoredNode } from '../document-format.js';
-import { keepAcceptedContent } from '../left-out.js';
+import { keepAcceptedContent, writtenCode } from '../left-out.js';
 import { withBookmark } from './bookmarks.js';
 import { writeContents } from './contents.js';
 import { countObject } from './counting.js';
 import { alignParagraphs, indentBlocks } from './direct-properties.js';
 import { displayEquation, equationTabs } from './equations.js';
-import { inlineText, run } from './inline.js';
+import { run } from './inline.js';
 import { writeList } from './lists.js';
 import { paragraph, styled, writeHeading, writeParagraph } from './paragraphs.js';
 import { pictureRun } from './pictures.js';
@@ -85,7 +85,10 @@ const BLOCKS = new Map<string, (node: StoredNode, writing: Writing) => string>([
   ['bulletList', (node, writing) => writeList(node, writing, { blocks: writeBlocks, depth: 0 })],
   ['orderedList', (node, writing) => writeList(node, writing, { blocks: writeBlocks, depth: 0 })],
   ['blockquote', quoteOf],
-  ['codeBlock', (node, writing) => codeOf(inlineText(storedBodyOf(node)), node, writing)],
+  [
+    'codeBlock',
+    (node, writing) => codeOf(writtenCode(storedBodyOf(node), writing.suggestions), node, writing),
+  ],
   ['linkedCode', (node, writing) => codeOf(text(node.attrs?.code), node, writing)],
   ['mathBlock', mathOf],
   ['table', (node, writing) => writeTable(node, writing, writeBlocks)],

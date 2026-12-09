@@ -76,6 +76,8 @@ const { group: _group, ...basicCodeBlock } = basicNodes.code_block;
 
 const codeBlock: NodeSpec = {
   ...basicCodeBlock,
+  // Suggestions mark code as they mark prose (DOCE-SUGGESTIONS-1.16); no formatting.
+  marks: 'insertion deletion',
   attrs: {
     language: { default: 'plaintext' },
     captionEnabled: { default: true },

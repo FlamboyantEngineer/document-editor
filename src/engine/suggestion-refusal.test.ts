@@ -124,10 +124,6 @@ describe('a change suggest mode cannot record', () => {
   });
 
   describe('DOCE-SUGGESTIONS-1.5 text that takes no suggestion marks', () => {
-    const code: StoredNode = {
-      type: 'codeBlock',
-      content: [{ type: 'caption' }, { type: 'text', text: 'let total = 1;' }],
-    };
     const equation: StoredNode = { type: 'mathBlock', attrs: { source: 'a^2 + b^2' } };
     const inline: StoredNode = {
       type: 'paragraph',
@@ -137,7 +133,6 @@ describe('a change suggest mode cannot record', () => {
       ],
     };
     const cases: [string, () => [EditorState, number]][] = [
-      ['a code block', () => inText(stateOf(code), 'total')],
       ['an equation block', () => inText(stateOf(equation), 'b^2')],
       ['an inline equation', () => inText(stateOf(inline), 'r^2')],
       [
@@ -164,7 +159,7 @@ describe('a change suggest mode cannot record', () => {
       ],
     ];
 
-    it.each(cases)('refuses typing and deleting in %s, with the reason code', (_name, make) => {
+    it.each(cases)('refuses typing and deleting in %s, with the reason unmarked', (_name, make) => {
       const [state, at] = make();
       for (const change of [
         (each: EditorState) => each.tr.insertText('ZZ', at),
@@ -172,10 +167,10 @@ describe('a change suggest mode cannot record', () => {
       ]) {
         const tr = change(state);
         expect(suggestTransaction(tr, state, { author: 'writer' })).toBeNull();
-        expect(suggestionRefusalReason(tr)).toBe('code');
+        expect(suggestionRefusalReason(tr)).toBe('unmarked');
         const refused = state.apply(markSuggestionRefused(state, tr, { author: 'writer' }));
         expect(refused.doc.eq(state.doc)).toBe(true);
-        expect(getSuggestionRefusal(refused)?.reason).toBe('code');
+        expect(getSuggestionRefusal(refused)?.reason).toBe('unmarked');
       }
     });
   });

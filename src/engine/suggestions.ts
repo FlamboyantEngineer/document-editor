@@ -227,8 +227,8 @@ function suggestInline(
   { inline, backward }: { inline: Fragment; backward: boolean },
 ): number | null {
   const { tr } = suggesting;
-  // Code, an equation's source and a variable's text take no suggestion marks: an edit there would
-  // be made unsuggested, or a deletion made as nothing.
+  // An equation's source and a variable's text take no suggestion marks: an edit there would be
+  // made unsuggested, or a deletion made as nothing.
   if (inUnmarkedText(tr.doc, from) || inUnmarkedText(tr.doc, to)) return null;
   const join = from < to ? planJoin(suggesting, [from, to], { inline, backward }) : undefined;
   if (join === null || isNumber(join)) return join;

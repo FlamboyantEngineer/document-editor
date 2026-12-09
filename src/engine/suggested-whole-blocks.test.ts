@@ -182,10 +182,18 @@ describe('Whole blocks while suggesting', () => {
     expect(decided(after, rejectAllSuggestions).doc.eq(state.doc)).toBe(true);
   });
 
-  it.each([
-    ['an equation block', [paragraph(text('Intro')), equation], 'math_display'],
-    ['a code block with no caption', [paragraph(text('Intro')), code('')], 'code_figure'],
-  ])(
+  it('DOCE-SUGGESTIONS-1.4 DOCE-SUGGESTIONS-1.16 suggests deleting a code block with no caption, its code naming the writer', () => {
+    const state = EditorState.create({ doc: docOf([paragraph(text('Intro')), code('')]) });
+    const at = find(state.doc, 'code_figure');
+    const after = suggest(state, (tr) =>
+      tr.setSelection(NodeSelection.create(tr.doc, at)).deleteSelection(),
+    );
+    if (!after) throw new Error('The deletion should be suggested.');
+    expect(shape(after.doc)).toContain('code_figure[deletion]');
+    expect(decided(after, rejectAllSuggestions).doc.eq(state.doc)).toBe(true);
+  });
+
+  it.each([['an equation block', [paragraph(text('Intro')), equation], 'math_display']])(
     'DOCE-SUGGESTIONS-1.5 refuses deleting %s alone, which nothing names as the writer’s, saying why',
     (_name, content, type) => {
       const state = EditorState.create({ doc: docOf(content) });

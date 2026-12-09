@@ -354,7 +354,7 @@
       "ordinal": 15,
       "group": null,
       "content": "text*",
-      "marks": "",
+      "marks": "insertion deletion",
       "flags": { "code": true, "defining": true },
       "attrs": {
         "language": { "default": "plaintext" },
