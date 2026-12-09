@@ -85,7 +85,7 @@ export function readStored(
     return { ok: true, value: readDocumentFile(content, schema, { unknown: 'keep' }) };
   } catch (error) {
     if (!isDocumentFormatError(error)) throw error;
-    return { ok: false, error: failure('unavailable', error.message) };
+    return { ok: false, error: failure('unreadable', error.message) };
   }
 }
 
