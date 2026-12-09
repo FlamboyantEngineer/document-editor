@@ -4,7 +4,7 @@
 // deletion mark; a suggested paragraph break by its record on the block after it. Every writer
 // applies this one rule.
 
-import { isFields, isObject } from '../../utils/value-guards.js';
+import { isFields, isObject, isString } from '../../utils/value-guards.js';
 import type { StoredMark, StoredNode } from './document-format.js';
 
 /** A stored node a writer leaves out because it cannot write it, reported to the host. */
@@ -33,6 +33,19 @@ export function isLeftOut(node: StoredNode, suggestions: SuggestionsMode): boole
   if (node.attrs?.suggestionKind === out.kind) return true;
   return (node.marks ?? []).some((mark) => mark.type === out.mark);
 }
+
+/**
+ * A code block's text as a writer writes it: the text its suggestions leave, as code takes them in
+ * place (DOCE-SUGGESTIONS-1.16).
+ */
+export const writtenCode = (
+  content: readonly StoredNode[] | undefined,
+  suggestions: SuggestionsMode,
+): string =>
+  (content ?? [])
+    .filter((node) => !isLeftOut(node, suggestions))
+    .map((node) => (isString(node.text) ? node.text : ''))
+    .join('');
 
 // The text blocks a suggested paragraph break stands before (DOCE-SUGGESTIONS-1.4).
 const BREAK_BLOCKS = new Set(['paragraph', 'heading']);

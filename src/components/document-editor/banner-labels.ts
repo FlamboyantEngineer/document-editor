@@ -80,6 +80,8 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
     'This would change another writer’s pending suggestion, which only someone who may accept and reject suggestions can do. Edit beside it, or ask for it to be decided first.',
   merge:
     'Another writer changed the same place at the same moment, so your last change no longer fitted there. Check the text and make it again.',
+  unmarked:
+    'Suggestions cannot record typing or deleting inside an equation’s source or a variable.',
 };
 
 export const DEFAULT_BANNER_LABELS: BannerLabels = {
