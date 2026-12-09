@@ -5,7 +5,7 @@
 // a changed container and a generated value that changed alone are told apart from an edit.
 
 import type { Attrs, Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
-import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
+import { CAPTION_HOLDER_TYPES, CAPTION_TYPES } from '../model/schema/caption-content.js';
 import { isStructureNode } from '../model/schema/document-structure.js';
 import { isString } from '../utils/value-guards.js';
 import { marksBeforeFormatChange } from './format-change-marks.js';
@@ -312,6 +312,8 @@ function containerId(node: ProseMirrorNode): string | null {
   const holder = CAPTION_HOLDER_TYPES.has(node.type.name);
   let id = idOf(node);
   node.forEach((child) => {
+    // A holder's object is the child it holds, never its caption.
+    if (CAPTION_TYPES.has(child.type.name)) return;
     id ??= child.isTextblock && !holder ? null : idOf(child);
   });
   return id;

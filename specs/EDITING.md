@@ -6,17 +6,17 @@ A document is edited through the plugins `createDocumentEditing(schema, options)
 
 ### DOCE-EDITING-1.1 - Unique ids
 
-After a local change that adds or moves elements, every element of the content shall hold an id of eight hexadecimal digits (`ELEMENT_ID_PATTERN`, a fresh one from `createElementId`) that no earlier element holds (`assignElementIds`): an element without one, with one of another form, or with one an earlier element holds gets a fresh one. An id already held anywhere in the document is reserved, even when the allocator offers it for an element before its original. Bulk assignment (`withElementIds`) and transaction assignment follow the same allocation order. The parts a split element is laid out in shall share its id, and page chrome (sections, pages, headers, footers and footnote areas) shall get none. An inline atom, such as a mention or an equation, is an element too: a change that inserts one gives it an id, while a change that inserts only text gives none (DOCE-EDITING-1.3).
+After a local change that adds or moves elements, every element of the content shall hold an id of eight hexadecimal digits (`ELEMENT_ID_PATTERN`, a fresh one from `createElementId`) that no other element holds: an element without one, with one of another form, or with one another element holds gets a fresh one, the later of two the change touched and the touched one of a pair it touched only one of (DOCE-EDITING-1.9). `assignElementIds`, which reads the whole document, gives the later of two holders a fresh one. An id already held anywhere in the document is reserved, even when the allocator offers it for an element before its original. Bulk assignment (`withElementIds`) and transaction assignment follow the same allocation order. The parts a split element is laid out in shall share its id, and page chrome (sections, pages, headers, footers and footnote areas) shall get none. An inline atom, such as a mention or an equation, is an element too: a change that inserts one gives it an id, while a change that inserts only text gives none (DOCE-EDITING-1.3).
 
 Implementation: `src/engine/element-ids.ts`, `src/model/element-id.ts`
 Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`
 
 ### DOCE-EDITING-1.2 - Authorship
 
-An element that gets an id because it was new or copied another's, as the second half of a split paragraph does, shall be attributed to the writer `author` names. An element that keeps its id keeps its author, except the text blocks of a split (DOCE-EDITING-1.8).
+An element that gets an id because the writer's change inserted it, the whole of what a step put in, or wrapped content in it as a typed `- ` wraps a paragraph in a list, or because it copied another's, as the second half of a split paragraph does, shall be attributed to the writer `author` names. An element the change did not insert that gets an id only because it had none keeps its author or stays without one, so clearing the formatting of elements without ids or inserting a table among them signs nothing but what the writer made. An element that keeps its id keeps its author, except the text blocks of a split (DOCE-EDITING-1.8).
 
 Implementation: `src/engine/element-ids.ts`
-Verification: `src/engine/document-editing.test.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/element-id-authors.test.ts`
 
 ### DOCE-EDITING-1.3 - Changes left alone
 
@@ -36,7 +36,7 @@ Verification: `src/engine/element-ids.test.ts`, `src/session/document-session.te
 
 `clearCopiedIdentity(slice)` shall make pasted content new: every element in it has the identity attributes a copy clears reset (DOCE-SCHEMA-2.3), and its text loses its contributor marks, so the element ids give the copy fresh ids attributed to its paster and the original keeps its own, wherever the copy lands. The slice keeps its open depths. Content moved by dragging it within the document is the same content and keeps its identity, so the clipboard pipeline runs the filter on pastes and copied drops only.
 
-Implementation: `src/engine/element-ids.ts`
+Implementation: `src/engine/copied-identity.ts`
 Verification: `src/engine/element-ids.test.ts`
 
 ### DOCE-EDITING-1.6 - Stored ids
@@ -59,6 +59,13 @@ Who splits a text block and who wrote it shall be kept apart. When Enter splits 
 
 Implementation: `src/engine/split-authorship.ts`, `src/engine/element-ids.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/split-authorship.test.ts`, `src/engine/document-editing.test.ts`
+
+### DOCE-EDITING-1.9 - Ids read where a change reached
+
+The element ids shall keep how many elements hold each id as the document changes, read only where each step replaced something and on the elements standing in its place, so a change is given ids by reading the elements it touched, never the whole document. An element a change touched keeps its id when no other element holds it, or when the others holding it are among those touched and it comes first; an id held by an element the change did not touch stays that element's, and the touched ones holding it are copies. A fresh id is one no element holds. Only the tables among the touched elements have their columns named. An Enter in a 300-page document costs the element ids under a millisecond.
+
+Implementation: `src/engine/element-ids.ts`, `src/engine/element-id-counts.ts`
+Verification: `src/engine/element-ids-perf.test.ts`, `src/engine/element-ids.test.ts`, `src/engine/document-editing.test.ts`
 
 ## DOCE-EDITING-2 - Keys
 

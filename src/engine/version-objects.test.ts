@@ -52,7 +52,7 @@ function struck(older: ProseMirrorNode, newer: ProseMirrorNode) {
 const figure = (src: string, caption: string): StoredNode => ({
   type: 'figure',
   attrs: { id: 'f0000001', src, alt: 'Drawing', width: 30, height: 9 },
-  content: [{ type: 'caption', content: [text(caption)] }],
+  content: [{ type: 'caption', attrs: { id: 'g0000001' }, content: [text(caption)] }],
 });
 
 const block = (source: string): StoredNode => ({

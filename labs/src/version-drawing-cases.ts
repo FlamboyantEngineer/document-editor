@@ -45,7 +45,11 @@ const mention = (person: string, label: string): StoredNode => ({
 const figure = (id: string, fill: string, caption: string | null): StoredNode => ({
   type: 'figure',
   attrs: { id, src: picture(fill, 300, 90), alt: 'Drawing', width: 300, height: 90 },
-  content: caption === null ? [] : [{ type: 'caption', content: [text(caption)] }],
+  // A caption keeps its own id from version to version, as an opened document gives it one.
+  content:
+    caption === null
+      ? []
+      : [{ type: 'caption', attrs: { id: `c${id.slice(1)}` }, content: [text(caption)] }],
 });
 const footnote = (id: string, value: string): StoredNode => ({
   type: 'footnote',

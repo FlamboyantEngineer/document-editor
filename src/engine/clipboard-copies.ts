@@ -6,7 +6,7 @@
 
 import { Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
-import { clearCopiedIdentity } from './element-ids.js';
+import { clearCopiedIdentity } from './copied-identity.js';
 
 /**
  * The marks that anchor text to a comment or record it as a suggested insertion or a suggested
