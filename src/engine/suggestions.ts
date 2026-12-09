@@ -260,6 +260,13 @@ export const suggestDeleting = (suggesting: Suggesting, range: readonly [number,
     backward: false,
   });
 
+/** Suggests replacing a range with inline content; null when it cannot be suggested. */
+export const suggestReplacing = (
+  suggesting: Suggesting,
+  range: readonly [number, number],
+  inline: Fragment,
+) => suggestInline(suggesting, range, { inline, backward: false });
+
 // Suggests one replacement, and gives where the caret goes, or null when it cannot be suggested.
 function suggestReplace(
   suggesting: Suggesting,
