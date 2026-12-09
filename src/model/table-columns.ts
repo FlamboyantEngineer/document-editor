@@ -66,7 +66,7 @@ export function withColumnChanges(
   const entries = Object.entries({ ...columns, ...changes }).filter(
     (entry): entry is [string, string] => entry[1] !== null,
   );
-  return entries.length > 0 ? Object.fromEntries(entries) : null;
+  return entries.length > 0 ? orderedColumns(Object.fromEntries(entries)) : null;
 }
 
 /** A table's columns, or null when it names none. */
@@ -85,6 +85,15 @@ export function columnOrder(columns: TableColumns): string[] {
     .sort(([idA, keyA], [idB, keyB]) => compare(keyA, keyB) || compare(idA, idB))
     .map(([id]) => id);
 }
+
+/**
+ * A table's columns written in their order (`columnOrder`), so two writers who hold the same
+ * columns hold the same record, key for key, however each came by it.
+ */
+export const orderedColumns = (columns: TableColumns): TableColumns =>
+  Object.fromEntries(
+    columnOrder(columns).map((id) => [id, requireDefined(columns[id], 'columns[id]')]),
+  );
 
 /** The id of the empty cell a row reads with where it holds no cell of a column. */
 export const readCellId = (row: string, column: string): string =>
@@ -205,8 +214,10 @@ export function namedColumns(
   const keys = keysOf(ids, held ?? {});
   // A table without columns names none, as the room reads it.
   if (ids.length === 0) return held === null ? null : { columns: null, cells: [] };
-  const columns = Object.fromEntries(
-    ids.map((each, index) => [each, requireDefined(keys[index], 'keys[index]')]),
+  const columns = orderedColumns(
+    Object.fromEntries(
+      ids.map((each, index) => [each, requireDefined(keys[index], 'keys[index]')]),
+    ),
   );
   const cells = cellsOf(table)
     .filter(({ node, left }) => columnOfCell(node) !== ids[left])
