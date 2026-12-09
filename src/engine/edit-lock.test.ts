@@ -176,10 +176,11 @@ describe('edit lock', () => {
       state.tr.insert(positionOf(state, 'Open') + 5, requireDefined(pasted, 'a paragraph')),
     );
     expect(textOf(after)).toBe('OpenFixed copyFixedAlso open');
-    const ids: unknown[] = [];
-    forEachStoredElement(after.doc, (element) => ids.push(element.attrs.dataId));
+    const ids: string[] = [];
+    // A missing id reads as "null", which is no id.
+    forEachStoredElement(after.doc, (element) => ids.push(String(element.attrs.dataId)));
     expect(ids).toHaveLength(4);
-    expect(ids.every((id) => typeof id === 'string' && ELEMENT_ID_PATTERN.test(id))).toBe(true);
+    expect(ids.every((id) => ELEMENT_ID_PATTERN.test(id))).toBe(true);
     expect(new Set(ids).size).toBe(4);
   });
 

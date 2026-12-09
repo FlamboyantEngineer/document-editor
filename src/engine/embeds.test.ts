@@ -234,9 +234,10 @@ describe('embed lock', () => {
     // A whole copy, as a paste of the embed brings it, keeps the ids its original holds.
     const pasted = state.applyTransaction(state.tr.insert(end, node.copy(node.content))).state;
     expect(listEmbeds(pasted.doc)).toHaveLength(2);
-    const ids: unknown[] = [];
-    forEachStoredElement(pasted.doc, (element) => ids.push(element.attrs.dataId));
-    expect(ids.every((id) => typeof id === 'string' && ELEMENT_ID_PATTERN.test(id))).toBe(true);
+    const ids: string[] = [];
+    // A missing id reads as "null", which is no id.
+    forEachStoredElement(pasted.doc, (element) => ids.push(String(element.attrs.dataId)));
+    expect(ids.every((id) => ELEMENT_ID_PATTERN.test(id))).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
