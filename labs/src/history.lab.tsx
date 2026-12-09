@@ -33,9 +33,10 @@ const DOCUMENT_ID = 'lab';
 
 const REPORT: TemplateFile = { formatVersion: 1, id: 'report', name: 'Report' };
 
-const file = (rule: string, pinned: boolean): DocumentFile => ({
+const file = (rule: string, pinned: boolean, language: string | null = null): DocumentFile => ({
   formatVersion: 1,
   template: pinned ? { id: 'report' } : null,
+  language,
   sections: [
     {
       name: null,
@@ -59,16 +60,17 @@ const HOST = createMemoryHost({
 });
 
 // A history of four saved states: an automatic save and a named one, both pinned to the report
-// template, then two automatic saves without it, the last the one the document opens at.
+// template, then two automatic saves without it, the last the one the document opens at, whose
+// language is set, so comparing it with an earlier one names that setting.
 async function saveHistory() {
   const saves = [
     { words: 'within one second of detecting it', pinned: true },
     { words: 'within two seconds', pinned: false },
-    { words: 'within two seconds of detecting it', pinned: false },
+    { words: 'within two seconds of detecting it', pinned: false, language: 'en-GB' },
   ];
-  for (const [index, { words, pinned }] of saves.entries()) {
+  for (const [index, { words, pinned, language }] of saves.entries()) {
     await HOST.documents.save(DOCUMENT_ID, {
-      content: file(`The system shall report each fault ${words}.`, pinned),
+      content: file(`The system shall report each fault ${words}.`, pinned, language),
       baseRevision: `rev-${String(index + 1)}`,
     });
   }
