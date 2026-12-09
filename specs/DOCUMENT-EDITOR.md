@@ -20,10 +20,10 @@ Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/do
 
 ### DOCE-EDITOR-1.3 - Page layout
 
-In page layout (the default) the editor shall lay the document out with the layout engine, from its state with the state's plugins and with nothing rendered or measured besides the pages, and keep each section on pages of its template scope's height inside the margins after every change and when the template changes (DOCE-PAGINATION-7). A new state the host hands in, such as another document, is laid out the same way.
+In page layout (the default) the editor shall lay the document out with the layout engine, from its state with the state's plugins and with nothing rendered or measured besides the pages, and keep each section on pages of its template scope's height inside the margins after every change and when the template changes (DOCE-PAGINATION-7). A new state the host hands in, such as another document, is laid out the same way. A new template object whose settings that reach the pages are the same, one that changes only its `id`, `name`, `parent` (the template is given resolved) or the host's own `extensions`, such as a template renamed or moved to another folder in the template editor, shall restyle and lay out nothing.
 
 Implementation: `src/components/document-editor/use-document-layout.ts`
-Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/stress.spec.ts`
+Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/stress.spec.ts`, `e2e/template-editor.spec.ts`
 
 ### DOCE-EDITOR-1.4 - The caret the writer placed
 
