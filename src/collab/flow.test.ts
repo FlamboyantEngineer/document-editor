@@ -17,17 +17,21 @@ import {
 } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
 import { Fragment, type Node, Slice } from 'prosemirror-model';
+import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { parseDocumentFile } from '../../test/stored-files.js';
+import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { DocumentFile, StoredNode } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
+import { updateRoomDocument } from './convert.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { flowBlocksOf } from './flow.js';
-import { settleFlowsOnPath } from './flow-settle.js';
+import { applyDocumentChange } from './flow-settle.js';
+import { sendRoomDocument } from './offline.js';
 import { IN_KEY, MARKER, TYPE_KEY } from './room-layout.js';
 
 const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
@@ -374,10 +378,38 @@ describe('the flowing room layout', () => {
     const change = diffNodes(before, after);
     const type = ada.get('content');
     ada.transact(() => {
-      settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
-      type.applyDelta(change);
+      applyDocumentChange(type, schema, change);
     });
     expect(read(ada)?.toJSON()).toEqual(after.toJSON());
+  });
+
+  it.each([
+    {
+      route: 'an unbound session write',
+      write: (room: Doc, from: EditorState, to: EditorState) =>
+        sendRoomDocument(room, { from, to }),
+    },
+    {
+      route: 'a server write',
+      write: (room: Doc, _from: EditorState, to: EditorState) =>
+        updateRoomDocument(room, writeDocumentFile(to.doc), { schema }),
+    },
+  ])('DOCE-COLLAB-6.10 settles a missing marker before $route', ({ write }) => {
+    const { ada, grace } = room(
+      readFixture(file([paragraph('a0000001', 'First'), paragraph('a0000002', 'Second')])),
+    );
+    // A concurrent deletion can take the first marker while leaving text another writer typed.
+    bodyOf(ada).delete(0, 1);
+    const from = EditorState.create({ doc: expectPresent(read(ada)) });
+    let end = 0;
+    from.doc.descendants((node, pos) => {
+      if (node.isTextblock && node.textContent === 'First') end = pos + node.nodeSize - 1;
+    });
+    const to = from.apply(from.tr.insertText('!', end));
+    write(ada, from, to);
+    expect(outline(expectPresent(read(ada)))).toEqual(outline(to.doc));
+    ada.destroy();
+    grace.destroy();
   });
 
   it('DOCE-COLLAB-6.10 reads a cell both writers emptied as one empty paragraph', () => {

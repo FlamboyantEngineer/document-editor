@@ -4,6 +4,7 @@ import type { Fields } from '../../utils/value-guards.js';
 import { storedCaption } from '../schema/caption-content.js';
 import type { StoredNode } from './document-format.js';
 import { type MarkdownOptions, writeMarkdown } from './markdown.js';
+import { readMarkdown } from './markdown-read.js';
 
 const text = (value: string, ...marks: string[]): StoredNode => {
   const node: StoredNode = { type: 'text', text: value };
@@ -33,6 +34,58 @@ const linked = (href: string, title?: string): StoredNode => ({
 });
 
 describe('writeMarkdown fidelity', () => {
+  it.each([
+    [
+      'opposite formats',
+      [text('First', 'bold'), text('Both', 'italic', 'bold'), text('Last', 'italic')],
+    ],
+    [
+      'opposite formats reversed',
+      [text('First', 'italic'), text('Both', 'italic', 'bold'), text('Last', 'bold')],
+    ],
+    ['punctuation at the boundary', [text('Emphasis', 'bold'), text('! continues', 'italic')]],
+    ['bold punctuation inside a word', [text('a'), text('!', 'bold'), text('b')]],
+    ['italic punctuation after a word', [text('a'), text('—', 'italic')]],
+    ['italic punctuation before a word', [text('—', 'italic'), text('b')]],
+    ['an escaped asterisk before a word', [text('*', 'bold'), text('b')]],
+    [
+      'four touching runs',
+      [
+        text('One', 'bold'),
+        text('Two', 'italic', 'bold'),
+        text('Three', 'italic'),
+        text('Four', 'bold'),
+      ],
+    ],
+    [
+      'a space between runs',
+      [
+        text('One', 'bold'),
+        text(' '),
+        text('Two', 'italic', 'bold'),
+        text(' '),
+        text('Three', 'italic'),
+      ],
+    ],
+  ] as const)('DOCE-FORMAT-4.2 keeps Markdown emphasis for %s', (_, runs) => {
+    const source = written([paragraph(...runs)]);
+    const { file, warnings } = readMarkdown(source);
+    expect(warnings).toEqual([]);
+    expect(file.sections[0]?.content).toEqual([paragraph(...runs)]);
+    expect(writeMarkdown(file)).toBe(source);
+  });
+
+  it('DOCE-FORMAT-4.2 uses Markdown delimiters when spaces separate the emphasis', () => {
+    expect(written([paragraph(text('First', 'bold'), text(' '), text('Second', 'italic'))])).toBe(
+      '**First** *Second*\n',
+    );
+  });
+
+  it('DOCE-FORMAT-4.2 uses Markdown delimiters when punctuation has valid flanking', () => {
+    expect(written([paragraph(text('a '), text('!', 'bold'), text(' b'))])).toBe('a **!** b\n');
+    expect(written([paragraph(text('a'), text('word', 'italic'), text('b'))])).toBe('a*word*b\n');
+  });
+
   it('DOCE-FORMAT-4.4 fences code with a longer run of backticks than it holds', () => {
     const code = (value: string): StoredNode => ({
       type: 'codeBlock',

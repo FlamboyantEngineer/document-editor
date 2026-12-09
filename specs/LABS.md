@@ -587,6 +587,8 @@ Verification: `test/mutation-freshness.test.ts`
 
 The `Mutation freshness` check shall pass a pull request at once when the newest result made under the current policy, that landed on the target branch or tested the same candidate tree, passed less than 168 hours before; it shall otherwise run the mutation pilot on the candidate and pass only when the run passed. A run shall pass only when Stryker exited cleanly, its report holds scored mutants and the score reaches the floor. The newest qualifying result shall decide, and a newer result that cannot be read shall ask for a run.
 
+A result whose log record lacks valid decision or summary fields, including its run URL and mutant counts, shall be treated as unreadable.
+
 Implementation: `scripts/mutation-freshness.mjs`, `scripts/lib/mutation-freshness.mjs`, `.github/workflows/mutation.yml`
 Verification: `test/mutation-freshness.test.ts`
 

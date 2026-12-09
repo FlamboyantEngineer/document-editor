@@ -153,7 +153,7 @@ Verification: `src/engine/block-keys.test.ts`, `src/engine/delete-in-place.test.
 
 ### DOCE-EDITING-2.11 - Undo shows its change
 
-An undo or a redo (`undoCommand`, `redoCommand`), of the editing history or of a shared document's own undo (DOCE-COLLAB-6.3), shall bring the change it makes into view: with its selection out of view, the area that scrolls the document scrolls it to about a third of the way down; with it in view, nothing scrolls. A shared document's undo puts the caret at the end of what it changed, where the history's restores the selection it recorded. Another scroll to the selection, such as a later key's, scrolls as the view does (`createHistoryReveal`, which the editing plugins install).
+An undo or a redo (`undoCommand`, `redoCommand`), of the editing history or of a shared document's own undo (DOCE-COLLAB-6.3), shall bring the change it makes into view after any transactions the plugins append to it. With its final selection out of view, the area that scrolls the document scrolls it to about a third of the way down. With it in view, nothing scrolls. A shared document's undo puts the caret at the end of what it changed, where the history's restores the selection it recorded. Another scroll to the selection, such as a later key's, scrolls as the view does (`createHistoryReveal`, which the editing plugins install).
 
 Implementation: `src/engine/history-reveal.ts`, `src/engine/undo-commands.ts`, `src/collab/undo.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/history-reveal.test.ts`, `src/collab/undo.test.ts`, `e2e/editing.spec.ts`
@@ -285,10 +285,10 @@ Verification: `src/components/document-editor/figure-paste.test.ts`
 
 ### DOCE-EDITING-5.6 - Unformatted paste
 
-The `paste-plain` key of the shortcut table (by default Mod-Shift-V) shall arm the document holding focus for the one paste it starts, which then reads only the clipboard's plain text and pastes it as plain text is (DOCE-EDITING-5.3), without the formatting marks at the paste position, without the pasted images (DOCE-EDITING-5.5) and without the editor's own copied content; code keeps it as one run and other places keep their own rules. Another key, a key release, a pointer press, focus leaving the document or a second passing before the paste cancels it, so a later ordinary paste keeps its formatting. In a read document the paste changes nothing.
+The `paste-plain` key of the shortcut table (by default Mod-Shift-V) shall arm the document holding focus for the one paste it starts, which then reads only the clipboard's plain text and pastes it as plain text is (DOCE-EDITING-5.3), without the formatting marks at the paste position, without the pasted images (DOCE-EDITING-5.5) and without the editor's own copied content; code keeps it as one run and other places keep their own rules. A paste into another editor keeps its ordinary formatting even when it runs inside the first editor's paste handler. Another key, a key release, a pointer press, focus leaving the document or a second passing before the paste cancels it, so a later ordinary paste keeps its formatting. In a read document the paste changes nothing.
 
 Implementation: `src/components/document-editor/plain-paste.ts`, `src/components/document-editor/editor-body.tsx`, `src/engine/clipboard-text.ts`
-Verification: `src/components/document-editor/plain-paste.test.ts`, `e2e/document-editor.spec.ts`
+Verification: `src/components/document-editor/plain-paste.test.ts`, `src/engine/clipboard.test.ts`, `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITING-5.7 - Pastes that fit
 

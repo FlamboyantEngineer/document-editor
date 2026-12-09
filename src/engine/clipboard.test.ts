@@ -9,7 +9,7 @@ import { installEditorDom } from '../../test/editor-dom.js';
 import { caretAt, footnoteParts, footnoteState, note } from '../../test/footnote-fixtures.js';
 import { BASE_TEMPLATE, readDocumentFile, type StoredNode } from '../model/index.js';
 import { createClipboard, type PasteFilter } from './clipboard.js';
-import { copiedText } from './clipboard-text.js';
+import { copiedText, pasteUnformattedText } from './clipboard-text.js';
 import { createContents } from './contents.js';
 import { createElementIds } from './element-ids.js';
 import { createFootnotes } from './footnotes.js';
@@ -73,6 +73,9 @@ function marksOf(doc: ProseMirrorNode): string[] {
   });
   return [...names];
 }
+
+const marksAt = (doc: ProseMirrorNode, value: string) =>
+  doc.nodeAt(at(doc, value))?.marks.map((mark) => mark.type.name);
 
 const REVIEWED =
   '<p data-id="aaaa0001" data-au="ada"><mark data-comment-id="c1">Noted</mark> ' +
@@ -248,6 +251,31 @@ describe('the paste pipeline', () => {
       'paragraph:Target',
     ]);
     view.destroy();
+  });
+
+  it('DOCE-EDITING-5.6 keeps the formatting of a paste into another editor', () => {
+    const doc = parseMarkup('<p><strong>Bold</strong></p>');
+    const clipboard = createClipboard(documentSchema);
+    const view = viewOf(doc, [clipboard], 'Bold');
+    const other = viewOf(doc, [clipboard], 'Bold');
+    for (const editor of [view, other]) {
+      editor.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, at(doc, 'Bold', 2))));
+    }
+    const paste = view.pasteText.bind(view);
+    view.pasteText = (value) => paste(value, pasteEvent());
+    view.setProps({
+      transformPastedText(value) {
+        pasteText(other, 'second');
+        return value;
+      },
+    });
+    pasteUnformattedText(view, 'first');
+    expect(blocks(view.state.doc)).toEqual(['paragraph:Bofirstld']);
+    expect(blocks(other.state.doc)).toEqual(['paragraph:Bosecondld']);
+    expect(marksAt(view.state.doc, 'first')).toEqual([]);
+    expect(marksAt(other.state.doc, 'second')).toEqual(['strong']);
+    view.destroy();
+    other.destroy();
   });
 
   it('DOCE-EDITING-5.3 DOCE-SUGGESTIONS-1.8 pastes plain text with the formatting at the caret, outside the suggestion there', () => {

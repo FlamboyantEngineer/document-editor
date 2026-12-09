@@ -29,7 +29,7 @@ import { DebugTooltip } from './debug-tooltip.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { CommentRefs } from './editor-handle.js';
-import { editorKeys, isCommentsOnly, useReadOnlyCommentKey } from './editor-keys.js';
+import { editorKey, isCommentsOnly, useReadOnlyCommentKey } from './editor-keys.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { Following } from './editor-store.js';
 import { figurePasteHandlers, figurePasteOptions } from './figure-paste.js';
@@ -169,7 +169,7 @@ function useBodyViewProps({
         if (event.key === 'Escape' && inlineCompletion(view.state)) takeKey(event);
         if (refuseInFootnote(view, event, { labels, feedback })) return true;
         const table = getShortcuts(view.state);
-        const action = editorKeys({
+        const action = editorKey((id) => isShortcutPress(table, id, event), {
           startComment: startCommentRef.current,
           cannotComment: () => feedback?.notify({ tone: 'info', text: labels.commentCannotStart }),
           onDialog,
@@ -177,7 +177,7 @@ function useBodyViewProps({
           copyLink: onCopyLink ? () => copyContentLink(view, onCopyLink) : null,
           state: view.state,
           run: (command) => command(view.state, view.dispatch, view),
-        }).find(([id]) => isShortcutPress(table, id, event))?.[1];
+        });
         if (!action) return false;
         event.preventDefault();
         action();

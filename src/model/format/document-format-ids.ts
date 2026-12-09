@@ -47,17 +47,26 @@ function forEachElement(file: DocumentFile, visit: (element: Visit) => void): vo
   );
 }
 
+// Looks up the stored attribute and reserves it for later elements or generated ids.
+function checkAndReserveId(
+  node: StoredNode,
+  taken: Set<unknown>,
+): StoredIdProblem['problem'] | null {
+  const id = node.attrs?.[idKey(node)];
+  const repeated = taken.has(id);
+  taken.add(id);
+  if (id === undefined || id === null) return 'missing';
+  if (!isString(id) || !ELEMENT_ID_PATTERN.test(id)) return 'invalid';
+  return repeated ? 'repeated' : null;
+}
+
 /** Each element of a stored document whose id is missing, invalid or repeated, in order. */
 export function checkStoredIds(file: DocumentFile): StoredIdProblem[] {
   const problems: StoredIdProblem[] = [];
-  const seen = new Set<unknown>();
+  const taken = new Set<unknown>();
   forEachElement(file, ({ node, path }) => {
-    const id = node.attrs?.[idKey(node)];
-    if (id === undefined || id === null) problems.push({ path, problem: 'missing', id });
-    else if (!isString(id) || !ELEMENT_ID_PATTERN.test(id)) {
-      problems.push({ path, problem: 'invalid', id });
-    } else if (seen.has(id)) problems.push({ path, problem: 'repeated', id });
-    seen.add(id);
+    const problem = checkAndReserveId(node, taken);
+    if (problem) problems.push({ path, problem, id: node.attrs?.[idKey(node)] });
   });
   return problems;
 }
@@ -72,13 +81,14 @@ export function assignStoredIds(
   { newId, author = null }: StoredIdOptions,
 ): DocumentFile {
   const copy = cloneJson(file);
-  const problems = checkStoredIds(copy);
   const taken = new Set<unknown>();
-  forEachElement(copy, ({ node }) => taken.add(node.attrs?.[idKey(node)]));
-  const reported = new Map(problems.map((problem) => [problem.path, problem.problem]));
-  forEachElement(copy, ({ node, path }) => {
-    const problem = reported.get(path);
-    if (!problem) return;
+  const replacements: { node: StoredNode; problem: StoredIdProblem['problem'] }[] = [];
+  // Reserve every original id before asking for a new one, including ids after the replacements.
+  forEachElement(copy, ({ node }) => {
+    const problem = checkAndReserveId(node, taken);
+    if (problem) replacements.push({ node, problem });
+  });
+  for (const { node, problem } of replacements) {
     let fresh = newId();
     while (taken.has(fresh)) fresh = newId();
     taken.add(fresh);
@@ -87,7 +97,7 @@ export function assignStoredIds(
     if (problem === 'repeated') delete attrs.aiSession;
     if (attrs.author === null) delete attrs.author;
     node.attrs = attrs;
-  });
+  }
   return copy;
 }
 

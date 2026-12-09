@@ -123,6 +123,25 @@ describe('createMemoryHost', () => {
     });
   });
 
+  it('DOCE-HOST-3.2 keeps each memory host’s identity records detached', async () => {
+    const person = { id: 'ada', name: 'Ada Lovelace' };
+    const people = [{ id: 'grace', name: 'Grace Hopper' }];
+    const first = createMemoryHost({ person, people });
+    const second = createMemoryHost({ person, people });
+    person.name = 'Changed at source';
+    first.identity.currentPerson().name = 'Changed by caller';
+    const found = await first.identity.findPeople('Grace');
+    if (!found.ok || !found.value[0]) throw new Error('No match for Grace.');
+    found.value[0].name = 'Changed after search';
+
+    expect(first.identity.currentPerson()).toEqual({ id: 'ada', name: 'Ada Lovelace' });
+    expect(second.identity.currentPerson()).toEqual({ id: 'ada', name: 'Ada Lovelace' });
+    await expect(second.identity.resolvePeople(['grace'])).resolves.toEqual({
+      ok: true,
+      value: [{ id: 'grace', name: 'Grace Hopper' }],
+    });
+  });
+
   it('DOCE-HOST-1.5 adds a reply once for the id the editor chose, however often it is retried', async () => {
     const { comments } = createMemoryHost({ person: { id: 'p1', name: 'Ada' } });
     if (!comments) throw new Error('The host should keep comments.');
@@ -474,6 +493,27 @@ describe('createMemoryHost', () => {
       current?.ok &&
         current.value.map((each) => (isMissing(each) || isString(each) ? each : each.numbering)),
     ).toEqual(['SPEC-1', null]);
+  });
+
+  it('DOCE-HOST-3.7 preserves seeded glossary entries when the reader creates another entry', async () => {
+    const seeded = {
+      id: 'glossary-2',
+      abbreviation: 'JS',
+      expansion: 'JavaScript',
+      archivedAt: null,
+      createdBy: 'grace',
+      createdAt: '2026-02-01T00:00:00.000Z',
+      updatedAt: '2026-02-01T00:00:00.000Z',
+    };
+    const host = createMemoryHost({ person: { id: 'ada', name: 'Ada' }, glossary: [seeded] });
+    const created = await host.glossary?.create({ abbreviation: 'TS', expansion: 'TypeScript' });
+
+    expect(created).toMatchObject({ ok: true, value: { createdBy: 'ada' } });
+    expect(created?.ok && created.value.id).not.toBe(seeded.id);
+    await expect(host.glossary?.resolve([seeded.id])).resolves.toEqual({
+      ok: true,
+      value: [seeded],
+    });
   });
 
   it("DOCE-HOST-1.9 DOCE-REFERENCES-1.11 lists a cited document's targets and resolves a citation of one", async () => {

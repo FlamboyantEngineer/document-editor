@@ -15,9 +15,12 @@ function headingSpan(content: readonly StoredNode[], id: string): StoredNode[] |
   const heading = content[start];
   if (!heading) return null;
   const level = levelOf(heading);
-  const after = content.slice(start + 1);
-  const end = after.findIndex((node) => node.type === 'heading' && levelOf(node) <= level);
-  return [heading, ...(end === -1 ? after : after.slice(0, end))];
+  let end = start + 1;
+  for (; end < content.length; end++) {
+    const next = content[end];
+    if (next?.type === 'heading' && levelOf(next) <= level) break;
+  }
+  return content.slice(start, end);
 }
 
 /**

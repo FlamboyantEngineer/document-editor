@@ -108,7 +108,7 @@ function childAt(type: Type, index: number): Type | null {
  * Writes the markers the flows `change` reaches lack, in the shared type it goes into, so the
  * change, read from an editor that holds those blocks, lands where it was made.
  */
-export function settleFlowsOnPath(
+function settleFlowsOnPath(
   schema: Schema,
   target: { type: Type; node: NodeType },
   change: AnyDelta,
@@ -126,4 +126,10 @@ export function settleFlowsOnPath(
       index += 1;
     }
   }
+}
+
+/** Applies a document delta after settling the flows it reaches, inside the caller's transaction. */
+export function applyDocumentChange(type: Type, schema: Schema, change: AnyDelta): void {
+  settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
+  type.applyDelta(change);
 }

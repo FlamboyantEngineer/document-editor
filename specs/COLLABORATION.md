@@ -139,6 +139,8 @@ Verification: `src/collab/sync.test.ts`
 
 A transaction that brings changes from the shared document shall stay out of the history and carry what it brings (`readCollabChange(tr)`: its kind and the Yjs origins of its changes). Changes of an origin the host's `isRemoteOrigin` takes as another person's, every origin by default, are `remote` and marked so (`markRemote`); changes of the host's other origins, such as a restored draft, are `system` changes (`markSystemChange`); changes of the editor's own undo manager (a `Y.UndoManager` that tracks `getCollabSync(state).origin`) are `undo`, neither remote nor system. A batch that holds a remote change is remote.
 
+An undo manager that does not track the editor's origin shall be classified by `isRemoteOrigin` and scheduled with other incoming changes.
+
 Implementation: `src/collab/sync.ts`, `src/collab/sync-binding.ts`
 Verification: `src/collab/sync.test.ts`
 
@@ -150,8 +152,10 @@ A body-wide Select All shall keep its scope across incoming changes and local re
 
 A partial selection across sections shall rebase both text endpoints and retain its direction. Its replacement shall preserve the intervening page regions on every peer.
 
+When a view closes with unsent local edits and incoming changes still queued, the binding shall send the rebased edits to its live shared document without dispatching into the closing view. If the view changes to a replacement room binding, the old binding leaves the two documents alone and the session follows its reload rules (DOCE-SESSION-3.11).
+
 Implementation: `src/collab/sync-binding.ts`, `src/collab/rebase.ts`
-Verification: `src/collab/sync.test.ts`
+Verification: `src/collab/sync.test.ts`, `src/collab/gesture-hold.test.ts`
 
 ### DOCE-COLLAB-4.5 - Convergence
 
@@ -170,6 +174,8 @@ Verification: `src/collab/yjs-pending.test.ts`
 ### DOCE-COLLAB-4.7 - A shared document the schema cannot read
 
 When the shared document holds what the editor's schema cannot read, such as a block of a type a newer schema added, as the plugin binds or in a change it takes, the plugin shall stop: it takes no further change from the shared document and sends none to it, since the editor no longer shows what the shared document holds and its changes would land in the wrong places, and no view binds again. It shall tell the host once (`onUnreadable(error)`), and throw the error when the host gave no such callback.
+
+A failed binding shall leave no shared document or gesture listeners attached, including when the unreadable document is found on first binding.
 
 Implementation: `src/collab/sync.ts`, `src/collab/sync-binding.ts`
 Verification: `src/collab/sync.test.ts`, `src/session/room-session.test.ts`, `e2e/session-room.spec.ts`
@@ -268,6 +274,8 @@ Verification: `test/shared-room-rules.test.ts`
 
 `documentToYjs(file, { schema })` shall give the Yjs update that builds a room holding a stored document, its content in `content` and its format version and template pin in `meta`, each element without its own valid id given one as the editor gives it on opening (`newId`, random by default); `writeRoomDocument` shall write the same into a Yjs document that holds no document yet and refuse one that does. `yjsToDocument(update, { schema })` and `readRoomDocument` shall give back the stored document a room holds, or `null` for a room without one, and refuse a room of another format version. It shall read the stored document under the policy given (`unknown`, DOCE-FORMAT-1.5): under the default one, a document holding a node the schema cannot read, such as a figure without its size (DOCE-SCHEMA-3.14), throws and changes nothing; kept, such a node is a placeholder in the room that reads back as it was stored, never one given a size. A room holds only suggestions that name their writer and have an id (DOCE-FORMAT-1.4): `documentToYjs`, `writeRoomDocument` and `updateRoomDocument` shall refuse, before writing anything and naming the suggestion by its thread or id, a document whose lenient read keeps one. `documentToYjs` shall also read the room it builds whole with its write guard's shape check (`guardedShapeFault`, DOCE-COLLAB-7.2) and throw, naming what the guard would refuse, rather than give a seed whose guard would refuse every honest writer's change near it. Both shall run without a DOM, every document of the regression set shall come back as the editor opens it, and each shall seed a room whose guard admits a writer with every right typing anywhere in it, inside its suggestions too.
 
+The room shall hold its own snapshot of the template pin when seeded or updated. Each server read shall return a separate snapshot so changing that copy leaves the room's pin unchanged.
+
 Implementation: `src/collab/convert.ts`, `src/collab/guard-shape.ts`, `src/model/suggestion-identity.ts`
 Verification: `src/collab/convert.test.ts`, `src/collab/room-seeds.test.ts`
 
@@ -290,6 +298,8 @@ Verification: `e2e/shared-room.spec.ts`
 ### DOCE-COLLAB-6.5 - Server writes into an open room
 
 `updateRoomDocument(doc, file, { schema, origin })` shall write a stored document into a Yjs document that already holds one as one Yjs transaction under `origin`, writing only what differs from the content it holds: the blocks it leaves unchanged stay the same shared types, so places in them hold, and a writer's concurrent change to another block is kept. It shall set the format version and template pin in `meta` only where they differ, write nothing for a document the room already holds, write the whole document into a room that holds none, as `writeRoomDocument` does, and refuse a room of another format version. An editor bound to the room shall take the write as one change. It shall keep the page headers and footers the room holds, which the writers' editors set from the template with attributes the stored format does not keep (such as `editable`), since the writers take the write as a remote change and set no region again; but only while they still apply: the same template pin, the same number of sections, and at each place a section of the same name with the same own header and footer settings. Given the template the pin names (`pageTemplate`), every other section's headers and footers shall be set from it, read-only, as a writer's editor shows them; without it, or given a template whose id is not the pin's, they are as the stored document reads them, editable placeholders, until a writer's own change sets them again. It shall run without a DOM. Reordering the properties of a template pin shall preserve derived header and footer content and editability.
+
+Reordering properties in a section's header or footer settings shall keep the shared settings and the derived header and footer as they are, including when the same update changes the section's content.
 
 Implementation: `src/collab/convert.ts`
 Verification: `src/collab/convert.test.ts`
@@ -333,6 +343,8 @@ The binding shall send a change of a flow as one change of its units (`appendFlo
 The binding makes no move repairs: a structure change moves no text (DOCE-COLLAB-4.9). It deletes a container two changes leave empty as DOCE-COLLAB-4.10 says, except a flow container, gives a block whose id an earlier block holds a fresh id as DOCE-COLLAB-4.11 says, and finds stale restores (DOCE-COLLAB-4.14) in a flow as in a textblock, placing a run by the flow's units, which may cross blocks.
 
 A position in a flow (DOCE-COLLAB-1.5) is an index of its units. Inside a textblock it sticks to the unit before it, the block's marker at its start, so a caret stays in its block when another writer types at the end of the block or splits the block after it; between blocks it sticks to the block after it; inside an embedded block or an inline node with content, such as a template variable, it is a position in that node's own shared type.
+
+Bound edits, unbound session updates (DOCE-SESSION-3.2) and server writes (DOCE-COLLAB-6.5) shall settle missing markers and inferred block shapes in the flows they edit before applying the document change. The settlement and the edit shall be part of the same shared transaction.
 
 The room's guard (DOCE-COLLAB-7.2) shall read a flow as every reader does. A marker is a stored shape it knows when its `#type` names a textblock of the schema and it holds nothing; `#header` is known on a table cell with the value `true` alone, and a shared type named for the header cell is refused; `#in` lists wrapper types with attributes of their own, none of them a value only the pages set, as a list item continued from a page; a shared type the change deleted holds nothing and is not read. A position in a flow is the index of the unit after it: a position before or between blocks takes the index of the block after it, and the end of a textblock's text the index after its last unit, so positions at one block boundary share an index, and the guard compares a suggestion's anchors with its place in the shared content in those indexes rather than turning them back into one of the positions. A flow holds a whole container's text, so the guard indexes its items once for each reading and finds each anchor by search; the Yjs helpers walk the type's items for each position. For the same reason the guard reads, in a shared type the change did not insert, only the items the change inserted, the type's attributes whole: its other items were read when they came. It places again only the anchors of suggestions the change touched, keeping those of a suggestion that was and is wholly in a textblock the change left as it was while no textblock the change made or took away holds its marks, as a pending split's copies of it may, and the rule on text the room held reads only the textblocks the change made anew. A whole-block suggestion's end is held on the last unit of its last textblock, which text typed at that block's end moves in this layout: the end is kept while it is still in that textblock. A change of a mark and an attribute of an inline node at once, which Yjs reports as the attribute alone, is read from the flow. Two changes of one block's type, or two deletions that between them take every item of a list, merge in this layout into one block or into no list, and the guard takes both.
 

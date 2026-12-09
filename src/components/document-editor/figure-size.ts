@@ -70,17 +70,22 @@ export function clampFigureSize(size: FigureSize, { locked, ratio, bounds }: Fig
 // The widest a figure at the selection may be: on the pages, the width of the place the engine
 // laid the figure selected out in, or the section's page content (DOCE-PAGINATION-10.12); where
 // the browser lays the document out, the document's width.
-function contentWidth(view: EditorView): number {
+function contentWidth(view: EditorView, pos: number): number {
   const { selection } = view.state;
-  const box = selection instanceof NodeSelection ? objectBoxOf(view, selection.from) : null;
+  const box =
+    selection instanceof NodeSelection && selection.from === pos ? objectBoxOf(view, pos) : null;
   if (box?.kind === 'figure') return box.room;
-  return contentRoomOf(view, selection.from) ?? view.dom.clientWidth;
+  return contentRoomOf(view, pos) ?? view.dom.clientWidth;
+}
+
+function boundsAt(view: EditorView, pos: number, bounds: FigureBounds): FigureBounds {
+  const content = Math.floor(contentWidth(view, pos));
+  return content > 0 ? { ...bounds, maxWidth: Math.min(bounds.maxWidth, content) } : bounds;
 }
 
 /** The bounds a figure takes on the document's pages: no wider than their content. */
 export function figureBounds(view: EditorView, bounds: FigureBounds = FIGURE_BOUNDS): FigureBounds {
-  const content = Math.floor(contentWidth(view));
-  return content > 0 ? { ...bounds, maxWidth: Math.min(bounds.maxWidth, content) } : bounds;
+  return boundsAt(view, view.state.selection.from, bounds);
 }
 
 /**
@@ -93,7 +98,7 @@ export function newFigureBox(view: EditorView, pos: number, natural: ImageSize):
   const sizing = {
     locked: true,
     ratio: natural.width / natural.height,
-    bounds: figureBounds(view),
+    bounds: boundsAt(view, pos, FIGURE_BOUNDS),
   };
   const clamped = clampFigureSize(size, sizing);
   return { width: clamped.width ?? size.width, height: clamped.height ?? size.height };

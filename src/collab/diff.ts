@@ -190,9 +190,9 @@ function longestIncreasing(
     index >= 0;
     index = requireDefined(previous[index], 'previous[index]')
   ) {
-    run.unshift(requireDefined(pairs[index], 'pairs[index]'));
+    run.push(requireDefined(pairs[index], 'pairs[index]'));
   }
-  return run;
+  return run.reverse();
 }
 
 const SURROGATE = /[\uD800-\uDFFF]/;

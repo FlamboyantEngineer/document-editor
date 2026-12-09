@@ -1,11 +1,14 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Attrs } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../../test/deferred.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { createDocumentEditing } from '../../engine/index.js';
+import type { HostResult } from '../../host/adapters.js';
 import { createMemoryHost, type GlossaryAdapter } from '../../host/index.js';
+import type { GlossaryEntry } from '../../model/glossary.js';
 import { ABBREVIATION_CACHE_REFRESH_META, readDocumentFile } from '../../model/index.js';
 import { useOpeningAbbreviations } from './opening-abbreviations.js';
 
@@ -130,6 +133,65 @@ describe('refreshing abbreviations on opening', () => {
     await Promise.resolve();
     expect(unused.resolve).not.toHaveBeenCalled();
     expect(off.changes).toEqual([]);
+  });
+
+  it('DOCE-REFERENCES-3.3 drops an answer after opening refresh is disabled', async () => {
+    const { view, changes } = viewCiting('Ground support');
+    const answer = deferred<HostResult<readonly GlossaryEntry[]>>();
+    const source: GlossaryAdapter = { ...glossary(), resolve: () => answer.promise };
+    const { rerender } = renderHook(
+      ({ enabled }) =>
+        useOpeningAbbreviations(view, {
+          plugins: view.state.plugins,
+          doc: view.state.doc,
+          glossary: source,
+          enabled,
+        }),
+      { initialProps: { enabled: true } },
+    );
+    rerender({ enabled: false });
+    await act(async () => answer.resolve({ ok: true, value: [ENTRY] }));
+    expect(changes).toEqual([]);
+    expect(abbreviationOf(view)).toMatchObject({ expansion: 'Ground support' });
+  });
+
+  it('DOCE-REFERENCES-3.3 uses a glossary supplied while the document is open', async () => {
+    const { view } = viewCiting('Ground support');
+    const { rerender } = renderHook(
+      ({ source }: { source?: GlossaryAdapter }) =>
+        useOpeningAbbreviations(view, {
+          plugins: view.state.plugins,
+          doc: view.state.doc,
+          glossary: source,
+          enabled: true,
+        }),
+      { initialProps: {} },
+    );
+    rerender({ source: glossary() });
+    await waitFor(() => expect(abbreviationOf(view)).toMatchObject({ expansion: ENTRY.expansion }));
+  });
+
+  it('DOCE-REFERENCES-3.3 drops the previous glossary’s answer when the host replaces it', async () => {
+    const { view, changes } = viewCiting('Ground support');
+    const answer = deferred<HostResult<readonly GlossaryEntry[]>>();
+    const source: GlossaryAdapter = { ...glossary(), resolve: () => answer.promise };
+    const { rerender } = renderHook(
+      ({ glossary }) =>
+        useOpeningAbbreviations(view, {
+          plugins: view.state.plugins,
+          doc: view.state.doc,
+          glossary,
+          enabled: true,
+        }),
+      { initialProps: { glossary: source } },
+    );
+    rerender({ glossary: glossary() });
+    await waitFor(() => expect(abbreviationOf(view)).toMatchObject({ expansion: ENTRY.expansion }));
+    await act(async () =>
+      answer.resolve({ ok: true, value: [{ ...ENTRY, expansion: 'Former expansion' }] }),
+    );
+    expect(abbreviationOf(view)).toMatchObject({ expansion: ENTRY.expansion });
+    expect(changes).toHaveLength(1);
   });
 
   it('DOCE-REFERENCES-3.3 refreshes a new document given before the view shows it', async () => {

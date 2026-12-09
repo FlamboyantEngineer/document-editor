@@ -129,33 +129,50 @@ export function recordRun(run) {
 }
 
 const CONCLUSIONS = new Set(['passed', 'failed']);
+const COUNT_FIELDS = ['killed', 'timedOut', 'survived', 'noCoverage', 'errors', 'ignored'];
+
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+function isFields(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** @param {unknown} value */
+function isCount(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
 
 /**
- * Whether a value read back from a job's log is a record this version can decide by.
+ * Whether a value read back from a job's log has the fields used to decide and report a run.
  * @param {unknown} value
  * @returns {value is MutationRecord}
  */
 export function isMutationRecord(value) {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    'version' in value &&
+    isFields(value) &&
+    !('unreadable' in value) &&
     value.version === 1 &&
-    'policy' in value &&
     typeof value.policy === 'string' &&
-    'conclusion' in value &&
     typeof value.conclusion === 'string' &&
     CONCLUSIONS.has(value.conclusion) &&
-    'completedAt' in value &&
+    typeof value.reason === 'string' &&
     typeof value.completedAt === 'string' &&
     !Number.isNaN(Date.parse(value.completedAt)) &&
-    'testedTree' in value &&
+    typeof value.testedSha === 'string' &&
     typeof value.testedTree === 'string' &&
-    'targetBranch' in value &&
     typeof value.targetBranch === 'string' &&
-    'landed' in value &&
-    typeof value.landed === 'boolean'
+    typeof value.landed === 'boolean' &&
+    (value.landedSha === null || typeof value.landedSha === 'string') &&
+    (value.score === null || Number.isFinite(value.score)) &&
+    Number.isFinite(value.floor) &&
+    Number.isFinite(value.runtimeSeconds) &&
+    typeof value.runUrl === 'string' &&
+    hasCounts(value.counts)
   );
+}
+
+/** @param {unknown} value */
+function hasCounts(value) {
+  return isFields(value) && COUNT_FIELDS.every((key) => isCount(value[key]));
 }
 
 /**

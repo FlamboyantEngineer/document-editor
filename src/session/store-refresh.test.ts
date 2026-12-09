@@ -1,5 +1,6 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import type { DocumentStoreAdapter, EditorHost } from '../host/adapters.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile, StoredNode } from '../model/format/document-format.js';
@@ -550,6 +551,56 @@ describe('store-mode refresh', () => {
     await session.save();
     await Promise.resolve();
     expect(session.document.get()?.state).toBe(before?.state);
+  });
+
+  it('DOCE-SESSION-7.1 waits to publish a refresh if a save starts during its load', async () => {
+    vi.useFakeTimers();
+    const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
+    const session = open(host);
+    try {
+      await session.ready;
+      const refreshStarted = deferred<void>();
+      const finishRefresh = deferred<void>();
+      const saveRefused = deferred<void>();
+      const finishSave = deferred<void>();
+      const load = host.documents.load.bind(host.documents);
+      host.documents.load = async (...args) => {
+        const result = await load(...args);
+        refreshStarted.resolve(undefined);
+        await finishRefresh.promise;
+        return result;
+      };
+      const save = host.documents.save.bind(host.documents);
+      await save('doc', {
+        baseRevision: 'rev-1',
+        content: file(paragraph('a0000001', 'First'), paragraph('a0000002', 'Second, theirs')),
+      });
+      await refreshStarted.promise;
+      host.documents.save = async (...args) => {
+        const result = await save(...args);
+        if (!result.ok) {
+          saveRefused.resolve(undefined);
+          await finishSave.promise;
+        }
+        return result;
+      };
+      typeAt(session, 'First', ', mine');
+      const saving = session.save();
+      await saveRefused.promise;
+      finishRefresh.resolve(undefined);
+      await vi.advanceTimersByTimeAsync(0);
+      const beforeSaveSettles = paragraphs(session);
+      finishSave.resolve(undefined);
+      expect(await saving).toBe(false);
+
+      expect(beforeSaveSettles).toEqual(['First, mine', 'Second']);
+      expect(paragraphs(session)).toEqual(['First, mine', 'Second, theirs']);
+      expect(session.status.get()).toMatchObject({ save: 'dirty', error: null });
+      expect(await session.save()).toBe(true);
+    } finally {
+      session.close();
+      vi.useRealTimers();
+    }
   });
 });
 

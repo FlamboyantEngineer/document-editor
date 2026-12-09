@@ -151,7 +151,8 @@ async function insertMathImages(
   if (maths.some((math) => math === null)) return false;
   if (!canTake(view) || options.isCurrent?.() === false) return true;
   let place = at;
-  for (const math of maths) if (math) place = insertAt(view, place, insertMath(math.source, math));
+  for (const math of maths)
+    if (math) place = insertAt(view, place, () => insertMath(math.source, math));
   return true;
 }
 
@@ -173,8 +174,12 @@ async function insertFigures(
 
 // A stored image of pasted HTML written as a figure's markup, at the size a new figure takes where
 // it is pasted.
-function figureMarkup(view: EditorView, { natural, ...asset }: StoredImage, alt: string) {
-  const size = newFigureBox(view, view.state.selection.from, natural);
+function figureMarkup(
+  view: EditorView,
+  { natural, ...asset }: StoredImage,
+  { alt, pos }: { alt: string; pos: number },
+) {
+  const size = newFigureBox(view, pos, natural);
   const node = createFigure(view.state.schema, { ...asset, ...size, alt });
   if (!node) return '';
   const container = view.dom.ownerDocument.createElement('div');
@@ -216,7 +221,12 @@ async function pasteWithImages(
   let pasted = sized.html;
   images.forEach((image, index) => {
     const asset = stored[index];
-    const markup = asset ? figureMarkup(view, asset, image.alt || image.file?.name || '') : '';
+    const markup = asset
+      ? figureMarkup(view, asset, {
+          alt: image.alt || image.file?.name || '',
+          pos: at.selection.from,
+        })
+      : '';
     pasted = pasted.replace(image.tag, () => markup);
   });
   if (sized.missing.length > 0) {

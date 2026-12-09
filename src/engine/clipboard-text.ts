@@ -137,20 +137,23 @@ function copiedLines(
   return lines;
 }
 
-// Whether the text being pasted is a plain paste the writer asked for, which takes no marks.
-let unformatted = false;
+// A projected view and its canonical view share an editor element and the same paste pipeline.
+const unformattedPastes = new WeakSet<HTMLElement>();
 
 /**
- * Pastes text into the view as a plain paste the writer asked for (DOCE-EDITING-5.7): the lines
+ * Pastes text into the view as a plain paste the writer asked for (DOCE-EDITING-5.6): the lines
  * become paragraphs where they may, as any pasted text does, without the formatting marks at the
  * paste position.
  */
 export function pasteUnformattedText(view: EditorView, text: string): void {
-  unformatted = true;
+  const { dom } = view;
+  const pending = unformattedPastes.has(dom);
+  unformattedPastes.add(dom);
   try {
     view.pasteText(text);
   } finally {
-    unformatted = false;
+    if (pending) unformattedPastes.add(dom);
+    else unformattedPastes.delete(dom);
   }
 }
 
@@ -160,9 +163,11 @@ export function pasteUnformattedText(view: EditorView, text: string): void {
  * the text is new, so it joins no comment and no suggestion there, and is not left out as text a
  * suggestion deletes.
  */
-export function parsePastedText(text: string, $context: ResolvedPos): Slice {
+export function parsePastedText(text: string, $context: ResolvedPos, view: EditorView): Slice {
   const { schema } = $context.doc.type;
-  const marks = unformatted ? [] : $context.marks().filter((mark) => !isReviewMark(mark));
+  const marks = unformattedPastes.delete(view.dom)
+    ? []
+    : $context.marks().filter((mark) => !isReviewMark(mark));
   const paragraph = schema.nodes.paragraph;
   if (!paragraph) return new Slice(Fragment.from(schema.text(text, marks)), 0, 0);
   const blocks = text

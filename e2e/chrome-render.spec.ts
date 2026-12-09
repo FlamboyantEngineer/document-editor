@@ -10,7 +10,8 @@ import { expect, test } from './fixtures.js';
 
 declare global {
   interface Window {
-    anchorReads: { outside: number; inside: number };
+    anchorReads: { outside: number; inside: number; idle: number };
+    inIdleCallback: boolean;
     firstChildReads: { reads: number };
   }
 }
@@ -167,13 +168,27 @@ test('DOCE-COMMENTS-3.7 measures no anchor outside the block a letter is typed i
   lab,
   page,
 }) => {
+  // The anchors the margin placed on far pages when the document opened are measured while the
+  // browser is idle (DOCE-COMMENTS-3.11), whenever it is: those reads are counted apart.
+  await page.addInitScript(() => {
+    const request = window.requestIdleCallback.bind(window);
+    window.requestIdleCallback = (callback, options) =>
+      request((deadline) => {
+        window.inIdleCallback = true;
+        try {
+          callback(deadline);
+        } finally {
+          window.inIdleCallback = false;
+        }
+      }, options);
+  });
   await openCounted(lab, page, SIZE.review300);
   await caretAtEnd(page, 3);
   await page.keyboard.press('ArrowLeft');
   // Each anchor measured is a marking element read for its line boxes, counted outside the block
   // the caret is in.
   await page.evaluate(() => {
-    const counted = { outside: 0, inside: 0 };
+    const counted = { outside: 0, inside: 0, idle: 0 };
     Object.assign(window, { anchorReads: counted });
     const read = Element.prototype.getClientRects;
     const marking = 'mark[data-comment-id], ins[data-id], del[data-id], [data-suggestion-split-id]';
@@ -183,7 +198,8 @@ test('DOCE-COMMENTS-3.7 measures no anchor outside the block a letter is typed i
         const typed = (node instanceof Element ? node : node?.parentElement)?.closest(
           '.pm-page-content > *',
         );
-        if (typed?.contains(this)) counted.inside += 1;
+        if (window.inIdleCallback) counted.idle += 1;
+        else if (typed?.contains(this)) counted.inside += 1;
         else counted.outside += 1;
       }
       return read.call(this);
@@ -218,7 +234,7 @@ test('DOCE-COMMENTS-3.7 measures no anchor outside the block a letter is typed i
   const reads = await page.evaluate(() => window.anchorReads);
   test.info().annotations.push({
     type: 'anchors read over 10 letters',
-    description: `${String(reads.outside)} outside the typed block, ${String(reads.inside)} inside`,
+    description: `${String(reads.outside)} outside the typed block, ${String(reads.inside)} inside, ${String(reads.idle)} while idle`,
   });
   expect(new Set(heights).size, 'the block keeps its lines').toBe(1);
   // Every anchor was read again for each key before (500 a key).
