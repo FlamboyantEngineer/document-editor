@@ -25,12 +25,12 @@ Changes from elsewhere (`isRemote`), changes that stay out of the history, such 
 Implementation: `src/engine/element-ids.ts`
 Verification: `src/engine/document-editing.test.ts`
 
-### DOCE-EDITING-1.4 - Repairing on opening
+### DOCE-EDITING-1.4 - Identified when opened
 
-`repairElementIds(state)` shall give a document with missing, invalid or repeated element ids valid ones (DOCE-EDITING-1.1) in one change kept out of the undo history and marked `ELEMENT_IDS_REPAIR`, and give null when every element has one. `author` attributes the repaired elements without a writer to that writer, such as a system account. With `repairIds`, the document editor runs it on the document it opens with, and on each new document it is given, only while it is editable, so ids never change in reading mode, never into a view already destroyed, as the pages' view is by a switch to the web layout, and tells the host through `onContentChange`; `repairIds: { author }` passes the author on. A host does not count the marked change as an edit of its own.
+Element ids are an invariant of an open document, not a repair. A document is identified before its editor state exists: `withElementIds(doc)` gives each element without a valid id of its own one (DOCE-EDITING-1.1), attributed to nobody, and names each table's columns, so identifying it is no change, no history entry and no writer's work. A store session does it to each document it opens or shows (DOCE-SESSION-1.7), a room when it is seeded (`documentToYjs`), and `createDocumentFile` and `composeDocumentFile` give the files they make ids. A host that builds an editor state itself gives its document ids the same way.
 
-Implementation: `src/engine/element-ids.ts`, `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/document-editor.tsx`
-Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/use-host-events.test.ts`
+Implementation: `src/engine/element-ids.ts`, `src/session/store-session.ts`, `src/session/store-refresh.ts`, `src/session/drafts.ts`
+Verification: `src/engine/element-ids.test.ts`, `src/session/document-session.test.ts`, `e2e/editor-options.spec.ts`
 
 ### DOCE-EDITING-1.5 - Copies are new
 

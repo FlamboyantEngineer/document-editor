@@ -2,6 +2,7 @@
 // each change, so a reload or a crash does not lose it, and offered again on the next open.
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import { withElementIds } from '../engine/element-ids.js';
 import type { EditorHost, StoredDocument } from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
 import type { DocumentDraft } from '../host/session-adapters.js';
@@ -223,7 +224,7 @@ async function showDraft(
           samePin(shown?.pin ?? null, original?.pin ?? null)))
     );
   };
-  if (!(await context.applyDraft(read.value.doc, pin, mayApply))) return false;
+  if (!(await context.applyDraft(withElementIds(read.value.doc), pin, mayApply))) return false;
   // A store notification can arrive while a new template loads. Save against the original
   // revision so changes made to the same block go through the ordinary conflict resolution.
   if (saver.baseline().revision !== draft.baseRevision) {

@@ -4,7 +4,7 @@
 // is.
 
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
-import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
+import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
   RemoveMarkStep,
@@ -249,31 +249,6 @@ export function createElementIds({
       return assignElementIds(tr, { author: writer, newId }) || marked || split ? tr : null;
     },
   });
-}
-
-/** Marks the change that repairs a document's element ids when it opens. */
-export const ELEMENT_IDS_REPAIR = 'elementIdsRepair';
-
-/** How `repairElementIds` repairs a document. */
-interface RepairElementIdsOptions {
-  /** The writer the repaired elements without one are attributed to, such as a system account. */
-  readonly author?: string | null | undefined;
-  /** Makes a fresh id; random by default. */
-  readonly newId?: (() => string) | undefined;
-}
-
-/**
- * The change that gives a document opened with missing, invalid or repeated element ids valid ones,
- * out of the undo history; null when every element already has one. A server can run it on a
- * stored document too.
- */
-export function repairElementIds(
-  state: EditorState,
-  options: RepairElementIdsOptions = {},
-): Transaction | null {
-  const tr = state.tr;
-  if (!assignElementIds(tr, options)) return null;
-  return tr.setMeta('addToHistory', false).setMeta(ELEMENT_IDS_REPAIR, true);
 }
 
 // A node as a new copy: its own identity cleared, and its contributors' marks on its text removed.

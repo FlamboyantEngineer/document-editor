@@ -2,7 +2,6 @@ import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { expectPresent } from '../../test/narrowing.js';
 import type { TelemetryAdapter } from '../host/adapters.js';
 import {
   createDocumentKit,
@@ -19,12 +18,7 @@ import {
   createDocumentEditingExtension,
   createDocumentKeys,
 } from './document-editing.js';
-import {
-  assignElementIds,
-  createElementIds,
-  ELEMENT_ID_PATTERN,
-  repairElementIds,
-} from './element-ids.js';
+import { assignElementIds, createElementIds, ELEMENT_ID_PATTERN } from './element-ids.js';
 import { canInsertFootnote } from './footnotes.js';
 
 const text = (value: string): StoredNode[] => (value ? [{ type: 'text', text: value }] : []);
@@ -436,19 +430,6 @@ describe('the editing extension', () => {
     expect(canInsertFootnote(stateAt(doc, 'Quoted'))).toBe(true);
     const strict = createDocumentEditing(documentSchema, { citingPlaces: ['list_item'] });
     expect(canInsertFootnote(stateAt(doc, 'Quoted', strict))).toBe(false);
-  });
-
-  it('DOCE-EDITING-1.4 repairs the element ids a document opens with, out of the history', () => {
-    const state = EditorState.create({ doc: read(paragraph('One'), paragraph('Two')) });
-    const tr = repairElementIds(state);
-    expect(tr?.getMeta('addToHistory')).toBe(false);
-    const repaired = state.apply(expectPresent(tr));
-    const ids: unknown[] = [];
-    repaired.doc.descendants((node) => {
-      if (node.type.name === 'paragraph') ids.push(node.attrs.dataId);
-    });
-    expect(ids.every((id) => isString(id) && ELEMENT_ID_PATTERN.test(id))).toBe(true);
-    expect(repairElementIds(repaired)).toBeNull();
   });
 });
 
