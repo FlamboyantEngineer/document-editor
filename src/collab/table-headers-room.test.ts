@@ -17,7 +17,7 @@ import { expectPresent } from '../../test/narrowing.js';
 import { withElementIds } from '../engine/element-ids.js';
 import { toggleHeaderLines } from '../engine/table-headers.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { columnsOf } from '../model/table-columns.js';
+import { COLUMN_ATTR, columnsOf } from '../model/table-columns.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { HEADER_KEY } from './room-layout.js';
 import { readTableRows } from './table-read.js';
@@ -199,5 +199,45 @@ describe('a writer’s table as the room reads it', () => {
     const header: unknown = first instanceof Type ? first.get(0) : null;
     expect(header instanceof Type && String(header.name)).toBe('table_cell');
     expect(header instanceof Type && header.getAttr(HEADER_KEY)).toBe(true);
+  });
+
+  it('DOCE-TABLES-1.8 DOCE-COLLAB-7.2 sends a row a mapped step left with another table’s columns without those cells', () => {
+    const room = guardedWriters([PLAIN()], { ada: EDITOR, grace: EDITOR });
+    const { ada, grace } = room.writers;
+    room.sync();
+    // A row whose cells name columns this table never held, between its two rows, as a step that
+    // added a row to a table inside a cell can land once mapped through another writer's change.
+    const table = expectPresent(findNode(ada.state.doc, 'table'));
+    let at = -1;
+    ada.state.doc.descendants((node, pos) => {
+      if (node === table) at = pos + 1 + table.child(0).nodeSize;
+      return at < 0;
+    });
+    const model = table.child(0);
+    const foreign = model.copy(
+      Fragment.fromArray(
+        model.children.map((each, index) =>
+          each.type.create(
+            {
+              ...each.attrs,
+              dataId: `f0000${String(index)}01`,
+              [COLUMN_ATTR]: `f0000${String(index)}00`,
+            },
+            documentSchema.nodes.paragraph?.create({ dataId: `f0000${String(index)}02` }),
+          ),
+        ),
+      ),
+    );
+    // Kept out of the history, as a step the binding made again is, so no plugin names its cells.
+    const insert = ada.state.tr.insert(
+      at,
+      foreign.type.create({ dataId: 'f0000999' }, foreign.content),
+    );
+    ada.raw(insert.setMeta('addToHistory', false));
+    room.sync();
+    expect(room.refused).toEqual([]);
+    const shared = expectPresent(room.room());
+    for (const writer of [ada, grace]) expect(writer.state.doc.eq(shared)).toBe(true);
+    expect(gridOf(shared)).toBe('c(a) c(b) / c() c() / c(c) c(d)');
   });
 });

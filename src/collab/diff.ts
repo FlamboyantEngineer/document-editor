@@ -16,7 +16,7 @@ import { diffInlineByRanges } from './inline-change.js';
 import { isFlowContainer, roomNameOf } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
 import { type HeldDeletions, heldDeletions, keptTextChange } from './suggested-match.js';
-import { appendRowByColumn } from './table-diff.js';
+import { appendRowByColumn, placedTable } from './table-diff.js';
 
 type Builder = DeltaBuilderAny;
 
@@ -356,6 +356,9 @@ function appendRowChange(
  * exactly there.
  */
 export function diffNodes(a: Node, b: Node, options: DiffOptions = {}): AnyDelta {
+  const table = sharedTable(a, options);
+  const placed = table ? placedTable(b) : b;
+  if (placed !== b) return diffNodes(a, placed, options);
   const { places, held = heldDeletions(a), tables } = options;
   const change = createDelta();
   diffAttrs(change, { a, b });
@@ -365,7 +368,6 @@ export function diffNodes(a: Node, b: Node, options: DiffOptions = {}): AnyDelta
   else if (isFlowContainer(a.type))
     appendFlowChange(change, { a: a.content, b: b.content }, flowDiffer(inner, { held, tables }));
   else if (!appendRowChange(change, { a, b, places: inner }, { ...options, held })) {
-    const table = sharedTable(a, options);
     const shared = table && ((index: number) => childType(table, index));
     diffChildren(change, { a: a.content, b: b.content, held, tables, shared }, inner);
   }
