@@ -217,18 +217,33 @@ function widthOf(
 const isWidths = (value: unknown): value is readonly number[] =>
   Array.isArray(value) && value.every(isNumber);
 
-// The empty cell a row reads with where it holds none of a column: a header cell in a row of
-// header cells, with the column's width.
+// Whether a slot's cell is a header cell; null for an empty slot.
+const isHeaderSlot = (owner: Placement | null | undefined): boolean | null =>
+  owner ? owner.cells[0]?.type.name === 'table_header' : null;
+
+// Whether the empty cell of a slot reads as a header cell: when the other cells of its row are all
+// header cells (a header row) or those of its column are (a header column), as the editor makes a
+// cell it adds to a header row or column (DOCE-TABLES-1.8).
+function isHeaderGap(owners: readonly (Placement | null)[][], at: { row: number; column: number }) {
+  const all = (slots: readonly (Placement | null | undefined)[]) => {
+    const held = slots.flatMap((slot) => {
+      const header = isHeaderSlot(slot);
+      return header === null ? [] : [header];
+    });
+    return held.length > 0 && held.every(Boolean);
+  };
+  return all(owners[at.row] ?? []) || all(owners.map((row) => row[at.column]));
+}
+
+// The empty cell a row reads with where it holds none of a column, with the column's width.
 function emptyCell(
   row: Node,
-  { id, width }: { id: string; width: readonly number[] | null },
+  { id, width, header }: { id: string; width: readonly number[] | null; header: boolean },
 ): Node | null {
   const schema = row.type.schema;
-  const headers =
-    row.childCount > 0 && row.children.every((cell) => cell.type.name === 'table_header');
   const type = requireDefined(
-    headers ? schema.nodes['table_header'] : schema.nodes['table_cell'],
-    '(headers ? schema.nodes["table_header"] : schema.nodes["t...',
+    schema.nodes[header ? 'table_header' : 'table_cell'],
+    'schema.nodes[header ? "table_header" : "table_cell"]',
   );
   const rowId = String(row.attrs.dataId ?? '');
   const cellId = readCellId(rowId, id);
@@ -249,7 +264,8 @@ export function readTableRows(columns: TableColumns, rows: readonly Node[]): Nod
     owners[at]?.forEach((owner, column) => {
       if (owner === null) {
         const id = requireDefined(order[column], 'order[column]');
-        const cell = emptyCell(row, { id, width: widthOf(owners, column) });
+        const header = isHeaderGap(owners, { row: at, column });
+        const cell = emptyCell(row, { id, width: widthOf(owners, column), header });
         if (cell) cells.push(cell);
       } else if (owner.row === at && owner.column === column) cells.push(placedCell(owner));
     });

@@ -17,11 +17,20 @@ import {
 } from 'lib0/delta';
 import { Fragment, Mark, type MarkType, type Node, type Schema } from 'prosemirror-model';
 import { orderMarks } from '../model/schema/mark-order.js';
-import { asColumns, COLUMNS_ATTR } from '../model/table-columns.js';
+import { asColumns, COLUMNS_ATTR, orderedColumns } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { appendFlow, type FlowWriter, markerOf, readFlow, unitAt } from './flow.js';
-import { IN_KEY, isFlowContainer, TYPE_KEY, type Wrapper } from './room-layout.js';
+import {
+  HEADER_KEY,
+  IN_KEY,
+  isFlowContainer,
+  isHeaderCell,
+  readRoomType,
+  roomNameOf,
+  TYPE_KEY,
+  type Wrapper,
+} from './room-layout.js';
 import { readTableRows } from './table-read.js';
 
 /** A Yjs delta of any shape, as `lib0/delta` gives it. */
@@ -169,8 +178,9 @@ const flowWriter: FlowWriter = {
 // A node as a delta, with the wrappers a flow holds it in as its `#in` attribute: a flow container
 // holds its blocks as one flow, any other node its children one by one.
 function blockDelta(node: Node, wrappers: readonly Wrapper[]): AnyDelta {
-  const builder = createDelta(node.type.name);
-  const attrs = storedAttrs(node);
+  const builder = createDelta(roomNameOf(node.type));
+  const own = storedAttrs(node);
+  const attrs = isHeaderCell(node.type) ? { ...own, [HEADER_KEY]: true } : own;
   if (wrappers.length > 0) builder.setAttrs({ ...attrs, [IN_KEY]: wrappers });
   else if (attrs) builder.setAttrs(attrs);
   if (isFlowContainer(node.type))
@@ -263,13 +273,19 @@ function idOf(attrs: Format): string | null {
 /** Builds the node a delta describes; throws on a node type the schema does not have. */
 export function deltaToNode(schema: Schema, value: AnyDelta, reading: DeltaReading = {}): Node {
   const name = String(value.name);
-  const type = schema.nodes[name];
+  const stored = deltaAttrs(value);
+  const type = readRoomType(schema, name, stored[HEADER_KEY] === true);
   if (!type) throw new Error(`The shared document holds a node of an unknown type: ${name}`);
-  const attrs = type.spec.tableRole === 'table' ? gatheredAttrs(value) : deltaAttrs(value);
+  const attrs = type.spec.tableRole === 'table' ? gatheredAttrs(value) : stored;
+  delete attrs[HEADER_KEY];
   const content = contentOf(schema, value, { reading, type, id: idOf(attrs) });
   const columns = type.spec.tableRole === 'table' ? asColumns(attrs[COLUMNS_ATTR]) : null;
   if (!columns) return type.create(attrs, content);
-  return type.create(attrs, readTableRows(columns, content.content));
+  const ordered = orderedColumns(columns);
+  return type.create(
+    { ...attrs, [COLUMNS_ATTR]: ordered },
+    readTableRows(ordered, content.content),
+  );
 }
 
 // A node's content from its delta: a flow container's flow, or another node's children one by one.

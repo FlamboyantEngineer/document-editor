@@ -7,7 +7,6 @@ import {
   getShortcutPlatform,
   type ShortcutPlatform,
 } from '@flamboyantengineer/ui-components/shortcut';
-import { keydownHandler } from 'prosemirror-keymap';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { isString } from '../utils/value-guards.js';
 
@@ -134,18 +133,31 @@ export function resolveShortcuts(
 
 /**
  * The document's keymap: binds its keys and holds the table they came from, for the chrome and the
- * editor's own keys to read.
+ * editor's own keys to read. Each key press runs the bindings whose keys it presses exactly, Mod
+ * being Cmd on a Mac and Ctrl elsewhere: a press with Shift never runs a binding without it, even
+ * where the one with Shift refuses, as with Caps Lock on, when the letter arrives lower-case with
+ * Shift (DOCE-EDITOR-6.40).
  */
 export function createShortcuts(
   table: ShortcutTable,
   bindings: Readonly<Record<string, Command>>,
+  platform: ShortcutPlatform = getShortcutPlatform(),
 ): Plugin<ShortcutTable> {
-  const handler = keydownHandler(bindings);
+  const mod = platform === 'mac' ? 'meta' : 'ctrl';
+  const bound = Object.entries(bindings).map(([name, command]) => ({
+    keys: keyOf(name, mod),
+    command,
+  }));
   return new Plugin({
     key: shortcutsKey,
     state: { init: () => table, apply: (_tr, value) => value },
     props: {
-      handleKeyDown: (view, event) => !typesAltGraph(event) && handler(view, event),
+      handleKeyDown: (view, event) =>
+        !typesAltGraph(event) &&
+        bound.some(
+          ({ keys, command }) =>
+            pressesKey(event, keys) && command(view.state, view.dispatch, view),
+        ),
     },
   });
 }
@@ -195,22 +207,53 @@ function typesAltGraph(event: KeyboardEvent): boolean {
   return base !== undefined && event.key.toLowerCase() !== base.toLowerCase();
 }
 
-// Whether a key event presses a key name: its modifiers exactly, Mod as Ctrl or Cmd, and the key by
-// the character it typed or by its physical key where a modifier changed that character.
-function matchesKey(event: KeyboardEvent, name: string): boolean {
-  if (typesAltGraph(event)) return false;
+// A key name read for matching: its key and the modifiers it holds, Mod as Ctrl, Cmd or either.
+interface KeyOf {
+  readonly key: string;
+  readonly code: string | null;
+  readonly ctrl: boolean | 'either';
+  readonly meta: boolean | 'either';
+  readonly alt: boolean;
+  readonly shift: boolean;
+}
+
+function keyOf(name: string, mod: 'ctrl' | 'meta' | 'either'): KeyOf {
   const { key, modifiers } = partsOf(name);
   const has = (...names: string[]) => names.some((each) => modifiers.has(each));
-  const mod = has('Mod');
   const ctrl = has('Ctrl', 'Control');
   const meta = has('Cmd', 'Meta');
-  if (mod ? !(event.ctrlKey || event.metaKey) : event.ctrlKey !== ctrl || event.metaKey !== meta) {
+  const withMod = has('Mod');
+  return {
+    key: key.toLowerCase(),
+    code: codeOf(key),
+    ctrl: withMod && mod === 'either' ? 'either' : ctrl || (withMod && mod === 'ctrl'),
+    meta: withMod && mod === 'either' ? 'either' : meta || (withMod && mod === 'meta'),
+    alt: has('Alt'),
+    shift: has('Shift'),
+  };
+}
+
+// A plain letter or digit, which names its key whatever key the layout puts it on.
+const PLAIN_CHARACTER = /^[a-z0-9]$/i;
+
+// Whether a key event presses a key: its modifiers exactly, and the key by the character it typed,
+// or by its physical key where a modifier or the layout made that character another one than a
+// plain letter or digit (Shift on a digit, a held Alt on a Mac, a Cyrillic layout); a plain letter
+// always names itself, so Ctrl+Y on a German layout, where Y sits on the Z key, is never Ctrl+Z.
+function pressesKey(event: KeyboardEvent, keys: KeyOf): boolean {
+  if (keys.ctrl === 'either' ? !(event.ctrlKey || event.metaKey) : event.ctrlKey !== keys.ctrl) {
     return false;
   }
-  if (event.altKey !== has('Alt') || event.shiftKey !== has('Shift')) return false;
+  if (keys.meta !== 'either' && event.metaKey !== keys.meta) return false;
+  if (event.altKey !== keys.alt || event.shiftKey !== keys.shift) return false;
   const pressed = event.key === ' ' ? 'Space' : event.key;
-  return pressed.toLowerCase() === key.toLowerCase() || event.code === codeOf(key);
+  if (pressed.toLowerCase() === keys.key) return true;
+  return !PLAIN_CHARACTER.test(pressed) && keys.code !== null && event.code === keys.code;
 }
+
+// Whether a key event presses a key name, Mod as Ctrl or Cmd.
+const matchesKey = (event: KeyboardEvent, name: string) =>
+  !typesAltGraph(event) && pressesKey(event, keyOf(name, 'either'));
 
 /** Whether a key event presses one of an action's keys. */
 export function isShortcutPress(table: ShortcutTable, id: ShortcutId, event: KeyboardEvent) {

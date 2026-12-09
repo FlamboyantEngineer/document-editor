@@ -14,6 +14,36 @@ export const TYPE_KEY = '#type';
 /** The attribute of a block in a flow that lists its wrappers, from the outside in. */
 export const IN_KEY = '#in';
 
+/**
+ * The attribute that makes a room's cell a header cell (DOCE-TABLES-1.8). A room holds every cell
+ * as the schema's plain cell type, so a writer who turns cells into header cells, or back, changes
+ * this attribute, which merges with what others change in the cell at once.
+ */
+export const HEADER_KEY = '#header';
+
+const HEADER_CELL = 'table_header';
+const PLAIN_CELL = 'table_cell';
+
+/** The name a room holds a node of this type under: a header cell is the plain cell type. */
+export const roomNameOf = (type: NodeType): string =>
+  type.name === HEADER_CELL ? PLAIN_CELL : type.name;
+
+/** Whether a node type is the header cell, which a room holds as a plain cell with `#header`. */
+export const isHeaderCell = (type: NodeType): boolean => type.name === HEADER_CELL;
+
+/**
+ * The node type a room's type of this name reads as, `header` when its `#header` is `true`;
+ * undefined for a name the room never holds, the header cell's among them.
+ */
+export function readRoomType(
+  schema: NodeType['schema'],
+  name: string,
+  header: boolean,
+): NodeType | undefined {
+  if (name === HEADER_CELL) return undefined;
+  return schema.nodes[name === PLAIN_CELL && header ? HEADER_CELL : name];
+}
+
 /** A wrapper a block in a flow sits in: its node type and stored attributes. */
 export interface Wrapper {
   readonly type: string;

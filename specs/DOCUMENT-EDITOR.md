@@ -760,6 +760,13 @@ Verification: `src/components/document-editor/use-document-exports.test.tsx`, `e
 Implementation: `src/components/document-editor/zoom-fit.ts`, `src/components/document-editor/view-props.ts`, `src/components/document-editor/editor-chrome.tsx`, `src/components/document-editor/document-status-bar.tsx`, `src/components/document-editor/menubar-menus.ts`, `labs/src/full-editor.lab.tsx`
 Verification: `src/components/document-editor/document-status-bar.test.tsx`, `src/components/document-editor/menubar-menus.test.ts`, `e2e/zoom-fit.spec.ts`
 
+### DOCE-EDITOR-6.40 - Shift shortcuts with Caps Lock
+
+A key press shall run only the document's bindings whose keys it presses exactly (`createShortcuts`), Mod being Cmd on a Mac and Ctrl elsewhere: a press with Shift never runs the binding without Shift, also when the binding with Shift refuses, as when there is nothing left to redo. With Caps Lock on the browser reports Shift with the lower-case letter, so Ctrl+Shift+Z after the last redo does nothing rather than undo, Ctrl+Shift+K with nothing to copy does not open the reference dialog, and Ctrl+Shift+S does not save. A plain letter or digit names its own key whatever key the layout puts it on (Ctrl+Y on a German layout is redo, never undo); the physical key matches only where a modifier or the layout typed another character, such as Shift on a digit, Option on a Mac or a Cyrillic layout. `isShortcutPress` matches keys the same way, Mod as Ctrl or Cmd.
+
+Implementation: `src/engine/shortcuts.ts`
+Verification: `src/engine/shortcuts.test.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region

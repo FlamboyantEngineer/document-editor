@@ -1,7 +1,9 @@
 // The anchors' rectangles, the cards' offsets beside their pages and the markers' places: all of
 // them measured when the threads listed change and when the layer or its stage resizes; after a
 // change of the document, only those it can have moved (DOCE-COMMENTS-3.7); for the markers alone,
-// when the stage scrolls sideways.
+// when the stage scrolls sideways. Anchors on pages the browser skips are placed from where they
+// were on their page, and those that may have moved there are measured while the browser is idle
+// (DOCE-COMMENTS-3.11).
 
 import type { Annotation } from '@flamboyantengineer/ui-components/annotation-layer';
 import type { Key } from '@flamboyantengineer/ui-components/core';
@@ -13,22 +15,24 @@ import {
   type ContentChange,
   createBlockHeights,
   joinChanges,
-  pagesOf,
-  selectionBlock,
-  targetsIn,
-  withMeasured,
+  pagesTouched,
 } from './anchor-changes.js';
+import { type AnchorPlaces, createAnchorPlaces } from './anchor-places.js';
 import {
   type AnchorTarget,
   isSameOffsets,
   isSameRects,
-  layerFrame,
   type LayerMeasurement,
-  measureLayer,
-  measureSome,
 } from './anchor-rects.js';
 import type { CommentItem } from './comment-items.js';
+import { measureDue } from './margin-pass.js';
 import { placeMarkers, scrolledSideways } from './marker-placement.js';
+import {
+  createIdleQueue,
+  measurePending,
+  watchDrawnPages,
+  widthChanges,
+} from './pending-anchors.js';
 
 /** What the margin is measured for. */
 interface Measured {
@@ -119,41 +123,47 @@ const joinDue = (a: Due | null, b: Due): Due => {
 const WHOLE: Due = { kind: 'some', change: 'whole' };
 const SELECTION: Due = { kind: 'some', change: new Set() };
 
-// Measures again what a change inside `blocks` can have moved: the anchors in them, or, once one of
-// them changed its height (`heights`), the anchors on their pages, whose lines after it moved;
-// everything when a page changed its height or a block is on no page.
-function measureChanged(
+// Watches the layer: a resize measures everything, a change of width losing every place on the
+// pages; a change of its content measures what it can have moved, its pages losing their places;
+// a page the browser comes to draw calls `onPageDrawn`. Returns how to stop.
+function observeLayer(
   layer: HTMLElement,
+  view: Window & typeof globalThis,
   {
-    change,
-    heights,
-    found,
-  }: {
-    change: ContentChange;
-    heights: ReturnType<typeof createBlockHeights>;
-    found: LayerMeasurement;
-  },
-  { targets, gap }: { targets: ReadonlyMap<string, AnchorTarget>; gap: number | undefined },
-): LayerMeasurement {
-  const blocks = change === 'whole' ? [] : [...change];
-  const pages = change === 'whole' ? null : pagesOf(blocks);
-  if (!pages || heights.moved(pages)) {
-    heights.clear();
-    return measureLayer(layer, targets, gap);
-  }
-  const toLayer = layerFrame(layer);
-  const around = heights.moved(blocks) ? pages : blocks;
-  const boxes = around.map((each) => toLayer(each.getBoundingClientRect()));
-  const moved = targetsIn({ blocks, boxes }, targets, found.rects);
-  return moved.size === 0
-    ? found
-    : withMeasured(found, measureSome(layer, moved, gap), isSameRects);
-}
-
-// The blocks whose heights the next change is compared with, and their pages.
-function toRecord(blocks: readonly (Element | null)[]): Element[] {
-  const found = blocks.filter((block) => block !== null);
-  return [...found, ...(pagesOf(found) ?? [])];
+    places,
+    schedule,
+    onPageDrawn,
+  }: { places: AnchorPlaces; schedule: (due: Due) => void; onPageDrawn: () => void },
+): () => void {
+  // Without resize observers, as in a test document, only changes of its content measure again.
+  const resized = widthChanges(() => places.touch('all'));
+  const observer = isFunction(view.ResizeObserver)
+    ? new view.ResizeObserver((entries) => {
+        resized(entries);
+        schedule(WHOLE);
+      })
+    : null;
+  observer?.observe(layer);
+  if (layer.parentElement) observer?.observe(layer.parentElement);
+  const content = new view.MutationObserver((records) => {
+    places.touch(pagesTouched(records));
+    // The margin's own cards changing places the markers again, and measures nothing else.
+    const change = changedBlocks(records);
+    schedule(change ? { kind: 'some', change } : { kind: 'markers' });
+  });
+  content.observe(layer, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeOldValue: true,
+  });
+  const undrawn = watchDrawnPages(layer, onPageDrawn);
+  return () => {
+    observer?.disconnect();
+    content.disconnect();
+    undrawn();
+  };
 }
 
 /**
@@ -187,17 +197,13 @@ function useAnchorRects(
     let frame = 0;
     let due: Due | null = null;
     const heights = createBlockHeights();
+    const places = createAnchorPlaces();
+    // The anchors placed on skipped pages that may have moved there, measured when idle.
+    const pending = new Set<string>();
+    const passing = { heights, places, pending, gap };
     let found = NOTHING_FOUND;
     let annotations: ReadonlyMap<string, Annotation> = new Map();
-    const pass = () => {
-      frame = 0;
-      if (due?.kind === 'some') {
-        const { change } = due;
-        found = measureChanged(layer, { change, heights, found }, { targets: latest.current, gap });
-        const block = selectionBlock(layer);
-        heights.record(toRecord(change === 'whole' ? [block] : [...change, block]));
-      }
-      due = null;
+    const publish = () => {
       const { offsets } = found;
       annotations = annotationsOf(found.rects, annotations);
       const markers = placesMarkers ? placeMarkers(layer, offsets) : offsets;
@@ -206,28 +212,34 @@ function useAnchorRects(
       shown.current = next;
       setMeasured(next);
     };
+    const idle = createIdleQueue(view, (timeLeft) => {
+      const targets = latest.current;
+      found = measurePending(layer, { found, pending, timeLeft }, { targets, places, gap });
+      publish();
+      return pending.size > 0;
+    });
+    const pass = () => {
+      frame = 0;
+      if (due?.kind === 'some') {
+        found = measureDue(layer, due.change, { ...passing, found, targets: latest.current });
+        if (pending.size > 0) idle.request();
+      }
+      due = null;
+      publish();
+    };
     const schedule = (next: Due) => {
       due = joinDue(due, next);
       if (!frame) frame = view.requestAnimationFrame(pass);
     };
     remeasure.current = schedule;
     schedule(WHOLE);
-    // Without resize observers, as in a test document, only changes of its content measure again.
-    const resized = () => schedule(WHOLE);
-    const observer = isFunction(view.ResizeObserver) ? new view.ResizeObserver(resized) : null;
-    observer?.observe(layer);
-    if (layer.parentElement) observer?.observe(layer.parentElement);
-    const content = new view.MutationObserver((records) => {
-      // The margin's own cards changing places the markers again, and measures nothing else.
-      const change = changedBlocks(records);
-      schedule(change ? { kind: 'some', change } : { kind: 'markers' });
-    });
-    content.observe(layer, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeOldValue: true,
+    const unobserve = observeLayer(layer, view, {
+      places,
+      schedule,
+      // A page coming into view while anchors on it wait to be measured measures them at once.
+      onPageDrawn: () => {
+        if (pending.size > 0) schedule(WHOLE);
+      },
     });
     // A sideways scroll of the stage places the markers again, and measures nothing else.
     const unwatch = placesMarkers
@@ -236,8 +248,8 @@ function useAnchorRects(
     return () => {
       remeasure.current = null;
       view.cancelAnimationFrame(frame);
-      observer?.disconnect();
-      content.disconnect();
+      idle.cancel();
+      unobserve();
       unwatch?.();
     };
   }, [layer, gap, placesMarkers]);
