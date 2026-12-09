@@ -9,7 +9,7 @@
 import { ContentType, Type } from '@y/y';
 import type { DeltaBuilderAny } from 'lib0/delta';
 import { Fragment, type Node, type Schema } from 'prosemirror-model';
-import { columnOfCell } from '../model/table-columns.js';
+import { columnOfCell, columnsOf } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode, nodeToDelta } from './delta.js';
@@ -41,6 +41,32 @@ export function tablesOf(root: Type): (id: string) => Type | undefined {
     }
     return found.get(id);
   };
+}
+
+/**
+ * A table as a writer sends it: without the cells that name a column the table does not hold,
+ * which no reader shows and a room's guard refuses (DOCE-TABLES-1.8). A step mapped through
+ * another writer's change can leave one, as a row added to a table inside a cell that lands
+ * between the rows of the table around it; the writer then reads the table again as the room holds
+ * it. The same table when every cell names one of its columns or none.
+ */
+export function placedTable(table: Node): Node {
+  const columns = columnsOf(table);
+  if (!columns) return table;
+  const isPlaced = (cell: Node) => {
+    const column = columnOfCell(cell);
+    return column === null || Object.hasOwn(columns, column);
+  };
+  let moved = false;
+  const rows: Node[] = [];
+  table.forEach((row) => {
+    if (row.children.every(isPlaced)) rows.push(row);
+    else {
+      moved = true;
+      rows.push(row.copy(Fragment.fromArray(row.children.filter(isPlaced))));
+    }
+  });
+  return moved ? table.copy(Fragment.fromArray(rows)) : table;
 }
 
 // The room's cells of a row by the column each names, in the room's order.

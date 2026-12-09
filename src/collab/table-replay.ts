@@ -200,8 +200,9 @@ function reshapedChild(before: Node | null, at: { child: Node; index: number }, 
   if (child.isTextblock || child.isLeaf) return;
   const old = before && index < before.childCount ? before.child(index) : null;
   const counterpart = old?.type === child.type ? old : null;
-  if (child.type.spec.tableRole !== 'table') return reshapedTables(counterpart, child, out);
-  if (!columnsOf(child)) return;
+  // A table's cells may hold tables of their own, walked as any other content.
+  reshapedTables(counterpart, child, out);
+  if (child.type.spec.tableRole !== 'table' || !columnsOf(child)) return;
   const held = counterpart?.attrs.dataId === child.attrs.dataId ? counterpart : null;
   if (!held || shapeOf(held) !== shapeOf(child)) out.push(child);
 }
