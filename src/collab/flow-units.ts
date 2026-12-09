@@ -4,10 +4,13 @@
 // block until a writer settles it, takes no marker unit, so the blocks after it start one unit
 // earlier than the editor's own blocks say.
 
-import type { Type } from '@y/y';
+import { type Type, Type as YType } from '@y/y';
+import { $deleteOp, $insertOp, $modifyOp, $retainOp, $textOp } from 'lib0/delta';
 import type { Fragment, Node, Schema } from 'prosemirror-model';
 import { requireDefined } from '../utils/value-guards.js';
+import type { AnyDelta } from './delta.js';
 import { flowBlocksOf } from './flow.js';
+import { flowUnitsOf } from './flow-unit-counts.js';
 import { readOncePerNode } from './node-readings.js';
 import { isWrapper, MARKER } from './room-layout.js';
 
@@ -60,17 +63,41 @@ function placeBlocks(
   return start;
 }
 
+// Where a unit of a flow before a change stands after it, and how many units the change adds.
+function shiftOf(change: AnyDelta | undefined) {
+  const ops: { at: number; by: number }[] = [];
+  let unit = 0;
+  for (let op = change?.children.start ?? null; op !== null; op = op.next) {
+    if ($retainOp.check(op)) unit += op.retain;
+    else if ($modifyOp.check(op)) unit += 1;
+    else if ($deleteOp.check(op)) {
+      ops.push({ at: unit, by: -op.delete });
+      unit += op.delete;
+    } else if ($textOp.check(op) || $insertOp.check(op)) ops.push({ at: unit, by: op.length });
+  }
+  return {
+    grown: ops.reduce((sum, { by }) => sum + by, 0),
+    after: (at: number) => ops.reduce((moved, op) => (op.at <= at ? moved + op.by : moved), at),
+  };
+}
+
 /**
  * The blocks of a flow container at `start` in the document. With the flow's shared type, which
  * holds the same blocks as the container when the change leaves its structure alone, each block
- * takes its shape from it; null when the two hold a different number of blocks.
+ * takes its shape from it; null when the two hold a different number of blocks. When the shared
+ * type holds as many units as the blocks take with a marker each, with the units of the change
+ * that led it from them, no block lacks its marker (a block without one reads with one), so the
+ * flow is not read and an embedded block's shared type is left to `embeddedAt`.
  */
 export function placedBlocks(
   container: { readonly node: Node; readonly start: number },
-  flow: { readonly schema: Schema; readonly shared?: Type | undefined },
+  flow: { readonly schema: Schema; readonly shared?: Type | undefined; readonly change?: AnyDelta },
 ): Placed[] | null {
-  const shapes: Shape[] | null = flow.shared
-    ? flowBlocksOf(flow.schema, flow.shared).map(({ type }) => {
+  const { shared } = flow;
+  if (shared && flowUnitsOf(container.node.content) + shiftOf(flow.change).grown === shared.length)
+    return placedAlone(container);
+  const shapes: Shape[] | null = shared
+    ? flowBlocksOf(flow.schema, shared).map(({ type }) => {
         const marker = type !== null && String(type.name) === MARKER;
         return { marker, shared: type === null || marker ? null : type };
       })
@@ -82,6 +109,36 @@ export function placedBlocks(
   const at = { pos: container.start, start: 0, shapes: shapeAt, misfit: () => (fits = false) };
   placeBlocks(container.node.content, at, blocks);
   return fits && (!shapes || shapes.length === blocks.length) ? blocks : null;
+}
+
+// The blocks of each container placed with a marker for every textblock, kept by container node:
+// presence places every caret on the same document.
+const alone = new WeakMap<Node, { start: number; blocks: Placed[] }>();
+
+const withMarker = (): Shape => ({ marker: true, shared: undefined });
+
+function placedAlone(container: { readonly node: Node; readonly start: number }): Placed[] {
+  const known = alone.get(container.node);
+  if (known?.start === container.start) return known.blocks;
+  const blocks: Placed[] = [];
+  const at = { pos: container.start, start: 0, shapes: withMarker, misfit: () => undefined };
+  placeBlocks(container.node.content, at, blocks);
+  alone.set(container.node, { start: container.start, blocks });
+  return blocks;
+}
+
+/**
+ * The shared type of an embedded block placed before `change`, found at its unit after it; for a
+ * block placed without its shared type.
+ */
+export function embeddedAt(
+  shared: Type | undefined,
+  change: AnyDelta,
+  block: Placed,
+): Type | undefined {
+  if (block.shared || !shared) return block.shared;
+  const child: unknown = shared.get(shiftOf(change).after(block.start));
+  return child instanceof YType ? child : undefined;
 }
 
 /**

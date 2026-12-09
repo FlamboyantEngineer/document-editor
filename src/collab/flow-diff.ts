@@ -18,6 +18,7 @@ import {
   type SharedFields,
   storedAttrs,
 } from './delta.js';
+import { noteFlowUnits, sameEnds, unitsBetween, unitsOfBlock } from './flow-unit-counts.js';
 import { IN_KEY, isWrapper, type Wrapper } from './room-layout.js';
 import { matchKept, type MatchUnit, suggestionKey } from './suggested-match.js';
 
@@ -32,8 +33,11 @@ export interface FlowPlaces {
 
 /** What a flow's diff takes from the tree's. */
 export interface FlowDiffer {
-  /** The change of a block held as a type of its own, its wrappers left out. */
-  node(a: Node, b: Node, at?: FlowPlaces): AnyDelta;
+  /**
+   * The change of a block held as a type of its own, its wrappers left out; `unit`, when known, is
+   * where the block stands in the flow.
+   */
+  node(a: Node, b: Node, at?: FlowPlaces & { readonly unit?: number }): AnyDelta;
   /** The change of a textblock's inline content. */
   inline(a: Node, b: Node, at: FlowPlaces): AnyDelta;
   /**
@@ -101,14 +105,7 @@ const sameEntry = (a: Entry, b: Entry): boolean =>
   a.key === b.key && (a.node === b.node || a.node.eq(b.node));
 
 // The units an entry takes in its flow: a block's marker and inline content, or one embedded type.
-function unitsOf({ node }: Entry): number {
-  if (!node.isTextblock) return 1;
-  let units = 1;
-  node.content.forEach((child) => {
-    units += child.isText ? (child.text ?? '').length : 1;
-  });
-  return units;
-}
+const unitsOf = ({ node }: Entry): number => unitsOfBlock(node);
 
 const elementId = (node: Node): string | null => {
   const id: unknown = node.attrs['dataId'];
@@ -192,27 +189,45 @@ function attrChange(was: Format, is: Format): AnyDelta | null {
   return changed ? change.done() : null;
 }
 
-// A marker both sides keep: its attribute changes, or a retain.
-function appendMarker(change: Builder, a: Entry, b: Entry): void {
+// A marker both sides keep: its attribute changes, or a retain. True when it keeps its attributes.
+function appendMarker(change: Builder, a: Entry, b: Entry): boolean {
   const attrs = attrChange(flowAttrs(a.node, a.wrappers), flowAttrs(b.node, b.wrappers));
   if (attrs) change.modify(attrs);
   else change.retain(1);
+  return !attrs;
 }
 
-// An embedded block both sides keep: its own change and its wrappers', or a retain.
-function appendBlock(change: Builder, at: { a: Entry; b: Entry; differ: FlowDiffer }): void {
-  const { a, b, differ } = at;
+// An embedded block both sides keep: its own change and its wrappers', or a retain. True when it
+// keeps its wrappers and attributes, its change being its content's alone, which goes in as the
+// delta the differ made (`changeTargetOf`).
+function appendBlock(
+  change: Builder,
+  at: { a: Entry; b: Entry; differ: FlowDiffer; unit?: number },
+): boolean {
+  const { a, b, differ, unit } = at;
   if (sameEntry(a, b)) {
     change.retain(1);
-    return;
+    return true;
+  }
+  const own = a.node === b.node ? null : differ.node(a.node, b.node, { a: a.pos, b: b.pos, unit });
+  if (a.key === b.key && own && !hasAttrs(own)) {
+    change.modify(own);
+    return true;
   }
   const modify = createDelta();
   if (a.key !== b.key) {
     if (b.wrappers.length > 0) modify.setAttr(IN_KEY, b.wrappers);
     else modify.deleteAttr(IN_KEY);
   }
-  if (a.node !== b.node) appendWhole(modify, differ.node(a.node, b.node, { a: a.pos, b: b.pos }));
+  if (own) appendWhole(modify, own);
   change.modify(modify.done());
+  return false;
+}
+
+// Whether a change sets or deletes an attribute of the block it changes.
+function hasAttrs(own: AnyDelta): boolean {
+  for (const op of own.attrs) if ($setAttrOp.check(op) || $deleteAttrOp.check(op)) return true;
+  return false;
 }
 
 // A block's own change, its attributes with its content: a delta's `append` takes only the
@@ -286,44 +301,57 @@ const sameBlock = (a: Entry, b: Entry): boolean =>
   idKey(a.node) === idKey(b.node);
 
 // Changed entries that pair one to one, each block staying, as the changes inside each: so text a
-// writer replaced is sent as the steps changed it, however many blocks changed at once.
+// writer replaced is sent as the steps changed it, however many blocks changed at once. Null when
+// they do not pair; else whether every block keeps its wrappers, type and attributes. `unit` is
+// where the first entry starts in the flow.
 function appendPaired(
   change: Builder,
-  runs: { a: readonly Entry[]; b: readonly Entry[] },
+  runs: { a: readonly Entry[]; b: readonly Entry[]; unit: number },
   differ: FlowDiffer,
-): boolean {
+): boolean | null {
   const { a, b } = runs;
   if (
     a.length !== b.length ||
     a.some((entry, index) => !sameBlock(entry, requireDefined(b[index], 'b[index]')))
   )
-    return false;
+    return null;
+  let kept = true;
+  let unit = runs.unit;
   a.forEach((one, index) => {
     const other = requireDefined(b[index], 'b[index]');
     if (sameEntry(one, other)) change.retain(unitsOf(one));
-    else if (!one.node.isTextblock) appendBlock(change, { a: one, b: other, differ });
+    else if (!one.node.isTextblock)
+      kept = appendBlock(change, { a: one, b: other, differ, unit }) && kept;
     else {
-      appendMarker(change, one, other);
+      kept = appendMarker(change, one, other) && kept;
       const inline = differ.inline(one.node, other.node, { a: one.pos, b: other.pos });
       change.append(inline);
       // The rest of the block, so the next block's change starts at its marker.
       const rest = unitsOf(one) - 1 - passed(inline);
       if (rest > 0 && index < a.length - 1) change.retain(rest);
     }
+    unit += unitsOf(one);
   });
-  return true;
+  return kept;
 }
 
-/** Appends to `change` the delta that turns the flow of content `a` into that of content `b`. */
+/**
+ * Appends to `change` the delta that turns the flow of content `a` into that of content `b`. True
+ * when the change keeps every block's wrappers, type and attributes, changing only text, inline
+ * nodes and the content of embedded blocks, so the flow's shapes stay as they were.
+ */
 export function appendFlowChange(
   change: Builder,
   contents: { a: Fragment; b: Fragment },
   differ: FlowDiffer,
-): void {
-  const a = entriesOf(contents.a, [], { wrappers: [], key: '', pos: 0 });
-  const b = entriesOf(contents.b, [], { wrappers: [], key: '', pos: 0 });
+): boolean {
+  const ends = sameEnds(contents.a, contents.b);
+  noteFlowUnits(contents, ends);
+  let units = unitsBetween(contents.a, 0, ends.start);
+  const at = { wrappers: [], key: '', pos: ends.pos };
+  const a = entriesOf(contents.a.cut(ends.pos, ends.toA), [], at);
+  const b = entriesOf(contents.b.cut(ends.pos, ends.toB), [], at);
   let start = 0;
-  let units = 0;
   while (
     start < a.length &&
     start < b.length &&
@@ -346,6 +374,9 @@ export function appendFlowChange(
     endB -= 1;
   }
   if (units > 0) change.retain(units);
-  const runs = { a: a.slice(start, endA), b: b.slice(start, endB) };
-  if (!appendPaired(change, runs, differ)) appendMatched(change, runs, differ);
+  const runs = { a: a.slice(start, endA), b: b.slice(start, endB), unit: units };
+  const paired = appendPaired(change, runs, differ);
+  if (paired !== null) return paired;
+  appendMatched(change, runs, differ);
+  return false;
 }

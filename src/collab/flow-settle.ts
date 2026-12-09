@@ -4,11 +4,12 @@
 // names. A writer's change is read from the editor, which holds those blocks as the reader reads
 // them, so the flow must hold them so too before the change goes in.
 
-import { ContentType, type Type } from '@y/y';
+import { Type } from '@y/y';
 import { $deleteOp, $modifyOp, $retainOp, create as createDelta } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
+import { changeTargetOf } from './change-targets.js';
 import type { AnyDelta } from './delta.js';
 import {
   type BlockShape,
@@ -18,6 +19,7 @@ import {
   unitAt,
   wrappersOf,
 } from './flow.js';
+import { flowUnitsOf } from './flow-unit-counts.js';
 import { IN_KEY, isFlowContainer, MARKER, TYPE_KEY, type Wrapper } from './room-layout.js';
 
 type ChildOp = AnyDelta['children']['start'];
@@ -99,14 +101,16 @@ function settleFlow(schema: Schema, type: Type, node: NodeType): void {
 
 // The shared type a modify op at `index` of `type` changes.
 function childAt(type: Type, index: number): Type | null {
-  const unit = unitAt(type, index);
-  const content = unit?.item.content;
-  return content instanceof ContentType ? content.type : null;
+  const child: unknown = type.get(index);
+  return child instanceof Type ? child : null;
 }
 
 /**
  * Writes the markers the flows `change` reaches lack, in the shared type it goes into, so the
- * change, read from an editor that holds those blocks, lands where it was made.
+ * change, read from an editor that holds those blocks, lands where it was made. A flow whose change
+ * keeps every block's shape, and that holds as many units as the editor read the change from, has
+ * no block without a marker, and keeps the shapes it has: it is left as it is (`changeTargetOf`),
+ * and the types its change goes into are those the diff found in it.
  */
 export function settleFlowsOnPath(
   schema: Schema,
@@ -114,13 +118,16 @@ export function settleFlowsOnPath(
   change: AnyDelta,
 ): void {
   const { type, node } = target;
-  if (isFlowContainer(node)) settleFlow(schema, type, node);
+  // The diff found the types under this one only where it found this one too.
+  const { kept, type: found } = changeTargetOf(change);
+  const aligned = kept !== undefined && found === type && flowUnitsOf(kept) === type.length;
+  if (isFlowContainer(node) && !aligned) settleFlow(schema, type, node);
   let index = 0;
   for (let op: ChildOp | null = change.children.start; op !== null; op = op.next) {
     if ($retainOp.check(op)) index += op.retain;
     else if ($deleteOp.check(op)) index += op.delete;
     else if ($modifyOp.check(op)) {
-      const child = childAt(type, index);
+      const child = (aligned ? changeTargetOf(op.value).type : undefined) ?? childAt(type, index);
       const childNode = child ? schema.nodes[String(child.name)] : undefined;
       if (child && childNode) settleFlowsOnPath(schema, { type: child, node: childNode }, op.value);
       index += 1;

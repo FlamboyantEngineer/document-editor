@@ -3,12 +3,12 @@
 // long document costs a walk down one path, not a comparison of the whole; `lib0/delta`'s `diff`
 // runs only on the changed slice.
 
-import { Type } from '@y/y';
+import type { Type } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny, diff as diffDelta } from 'lib0/delta';
 import type { Fragment, Node } from 'prosemirror-model';
-import { columnsOf } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isString, requireDefined } from '../utils/value-guards.js';
+import { requireDefined } from '../utils/value-guards.js';
+import { childType, embeddedType, idOf, noteTarget, sharedTable } from './change-targets.js';
 import { appendChildrenGap } from './children-gap.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
 import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
@@ -114,18 +114,6 @@ function diffChildren(
     fromB = atB + 1;
   }
   gap(endA, endB);
-}
-
-// The shared type of the child at `index` of a shared type, when it is one.
-function childType(type: Type, index: number): Type | undefined {
-  const child: unknown = type.get(index);
-  return child instanceof Type ? child : undefined;
-}
-
-// A child's element id, or null when it has none.
-function idOf(node: Node): string | null {
-  const id: unknown = node.attrs['dataId'];
-  return isString(id) && id !== '' ? id : null;
 }
 
 // The ids that name one child each in a range of children.
@@ -291,8 +279,13 @@ function rangedInline(a: Fragment, b: Fragment, { ranges, a: atA, b: atB }: Step
   });
 }
 
-// The flow's diff with the children's, reading inline content where the steps changed it.
-function flowDiffer(places: StepPlaces | undefined, { held, tables }: ChildrenContext): FlowDiffer {
+// The flow's diff with the children's, reading inline content where the steps changed it, and an
+// embedded block's change going into its type in the flow `shared`, when known.
+function flowDiffer(
+  places: StepPlaces | undefined,
+  { held, tables }: ChildrenContext,
+  shared?: Type,
+): FlowDiffer {
   const within = (at: FlowPlaces | undefined, inner: number) =>
     places &&
     at && { ranges: places.ranges, a: places.a + at.a + inner, b: places.b + at.b + inner };
@@ -302,7 +295,13 @@ function flowDiffer(places: StepPlaces | undefined, { held, tables }: ChildrenCo
     stepsChanged(places.ranges, side, places[side] + pos);
   return {
     changed,
-    node: (a, b, at) => diffNodes(a, b, { places: within(at, 0), held, tables }),
+    node: (a, b, at) =>
+      diffNodes(a, b, {
+        places: within(at, 0),
+        held,
+        tables,
+        shared: embeddedType(shared, a, at?.unit),
+      }),
     inline: (a, b, at) => diffInline(a.content, b.content, { places: within(at, 1), held }),
   };
 }
@@ -322,13 +321,6 @@ interface DiffOptions {
 }
 
 type TableTypes = (id: string) => Type | undefined;
-
-// The shared type of a table that names its columns, whose rows the room holds one by one.
-function sharedTable(a: Node, { shared, tables }: DiffOptions): Type | undefined {
-  if (a.type.spec.tableRole !== 'table' || !columnsOf(a)) return undefined;
-  const id = idOf(a);
-  return shared ?? (id === null ? undefined : tables?.(id));
-}
 
 // Appends the change of a table row's cells by column, onto the room's row; false when it cannot.
 function appendRowChange(
@@ -360,13 +352,16 @@ export function diffNodes(a: Node, b: Node, options: DiffOptions = {}): AnyDelta
   diffAttrs(change, { a, b });
   if (a.content === b.content) return change.done();
   const inner = places && { ...places, a: places.a + 1, b: places.b + 1 };
+  let kept: Fragment | undefined;
   if (a.inlineContent) change.append(diffInline(a.content, b.content, { places: inner, held }));
-  else if (isFlowContainer(a.type))
-    appendFlowChange(change, { a: a.content, b: b.content }, flowDiffer(inner, { held, tables }));
-  else if (!appendRowChange(change, { a, b, places: inner }, { ...options, held })) {
-    const table = sharedTable(a, options);
-    const shared = table && ((index: number) => childType(table, index));
+  else if (isFlowContainer(a.type)) {
+    const differ = flowDiffer(inner, { held, tables }, options.shared);
+    kept = appendFlowChange(change, { a: a.content, b: b.content }, differ) ? a.content : undefined;
+  } else if (!appendRowChange(change, { a, b, places: inner }, { ...options, held })) {
+    // A table's rows go into the room's table only when it names its columns (`sharedTable`).
+    const holder = a.type.spec.tableRole === 'table' ? sharedTable(a, options) : options.shared;
+    const shared = holder && ((index: number) => childType(holder, index));
     diffChildren(change, { a: a.content, b: b.content, held, tables, shared }, inner);
   }
-  return change.done();
+  return noteTarget(change.done(), b, { kept, type: options.shared });
 }

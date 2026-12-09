@@ -136,7 +136,7 @@ function sendChange(
 ): void {
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
-  const change = diffNodes(from, to, { places, tables: tablesOf(type) });
+  const change = diffNodes(from, to, { places, tables: tablesOf(type), shared: type });
   const schema = to.type.schema;
   doc.transact(() => {
     settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);

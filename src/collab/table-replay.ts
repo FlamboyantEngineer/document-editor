@@ -10,6 +10,7 @@ import type { Node, Schema } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell, columnsOf } from '../model/table-columns.js';
 import { isString, type JsonValue, requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode } from './delta.js';
+import { sameEnds } from './flow-unit-counts.js';
 import { tablesOf } from './table-diff.js';
 
 /** Where a table's change is replayed, and how its parts are. */
@@ -177,19 +178,32 @@ const shapeOf = (table: Node): string =>
 
 // The tables of `after` whose cells a change moved, added or removed, with the table `before` held
 // where it held one with the same id: the children `before` does not hold the same are walked,
-// each against `before`'s child at its index.
+// each against `before`'s child at its index. Children both start and end with, as the same nodes,
+// are passed over unread, so a change in a long document walks only what it changed.
 function reshapedTables(before: Node | null, after: Node, out: Node[]): void {
+  const ends = before
+    ? sameEnds(before.content, after.content)
+    : { start: 0, endA: 0, endB: after.childCount };
   const same = new Set<Node>();
-  before?.forEach((child) => same.add(child));
-  after.forEach((child, _, index) => {
-    if (same.has(child) || child.isTextblock || child.isLeaf) return;
-    const old = before && index < before.childCount ? before.child(index) : null;
-    const counterpart = old?.type === child.type ? old : null;
-    if (child.type.spec.tableRole !== 'table') return reshapedTables(counterpart, child, out);
-    if (!columnsOf(child)) return;
-    const held = counterpart?.attrs.dataId === child.attrs.dataId ? counterpart : null;
-    if (!held || shapeOf(held) !== shapeOf(child)) out.push(child);
-  });
+  for (let index = ends.start; index < ends.endA; index += 1)
+    if (before) same.add(before.child(index));
+  for (let index = ends.start; index < ends.endB; index += 1) {
+    const child = after.child(index);
+    if (!same.has(child)) reshapedChild(before, { child, index }, out);
+  }
+}
+
+// A child of `after` that `before` does not hold the same, walked against `before`'s child at its
+// index: a table whose cells it moved, added or removed goes into `out`.
+function reshapedChild(before: Node | null, at: { child: Node; index: number }, out: Node[]) {
+  const { child, index } = at;
+  if (child.isTextblock || child.isLeaf) return;
+  const old = before && index < before.childCount ? before.child(index) : null;
+  const counterpart = old?.type === child.type ? old : null;
+  if (child.type.spec.tableRole !== 'table') return reshapedTables(counterpart, child, out);
+  if (!columnsOf(child)) return;
+  const held = counterpart?.attrs.dataId === child.attrs.dataId ? counterpart : null;
+  if (!held || shapeOf(held) !== shapeOf(child)) out.push(child);
 }
 
 /**
