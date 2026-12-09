@@ -4,7 +4,7 @@
 // is.
 
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
-import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
+import { NodeSelection, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
   RemoveMarkStep,
@@ -38,6 +38,7 @@ import {
 } from './element-id-counts.js';
 import { markContributors } from './provenance.js';
 import { attributeSplits } from './split-authorship.js';
+import { DERIVED_META } from './transaction-kind.js';
 
 export { createElementId, ELEMENT_ID_PATTERN } from '../model/element-id.js';
 export { forEachStoredElement } from './element-id-counts.js';
@@ -352,7 +353,10 @@ export function createElementIds({
       apply: (tr, counts) => (tr.docChanged ? countsAfter(counts, tr) : counts),
     },
     appendTransaction(transactions, _before, after) {
-      const tr = after.tr;
+      // Derived before ProseMirror marks it appended, so no filter takes the ids for the writer's
+      // change: the edit lock, an embed's and a script's would refuse them on the content they guard.
+      // It stays in the history, so undoing the change undoes its ids.
+      const tr = after.tr.setMeta(DERIVED_META, true);
       const writer = author();
       const marked = markContributors(tr, transactions, { contributor, isRemote: remote });
       const split = attributeSplits(tr, transactions.filter(isLocalEdit), writer);
@@ -374,7 +378,11 @@ export function createElementIds({
       );
       const changed = changedElements(tr.doc, transactions, ownSteps);
       const options = { author: writer, inserted, newId, counts };
-      return identifyChanged(tr, changed, options) || marked || split ? tr : null;
+      if (!identifyChanged(tr, changed, options) && !marked && !split) return null;
+      // An id changes no position, so the node a change selected, as an inserted embed, stays so.
+      if (after.selection instanceof NodeSelection)
+        tr.setSelection(NodeSelection.create(tr.doc, after.selection.from));
+      return tr;
     },
   });
 }

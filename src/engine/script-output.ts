@@ -9,6 +9,7 @@ import {
   type ScriptSignature,
   type StoredContent,
 } from '../model/index.js';
+import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { isFields, isString } from '../utils/value-guards.js';
 
 /** A script block of a document, by its element id. */
@@ -48,8 +49,15 @@ export function readScriptOutput(content: StoredContent, block: ProseMirrorNode)
   return fragment;
 }
 
-// The attributes that identify an element rather than say what it holds.
-const IDENTITY_ATTRS = new Set(['dataId', 'dataAuthor', 'dataAiSession']);
+// The attributes that identify an element rather than say what it holds: a table's column names
+// are given as its ids are, so an output read again, which has none, holds the same.
+const IDENTITY_ATTRS = new Set([
+  'dataId',
+  'dataAuthor',
+  'dataAiSession',
+  COLUMNS_ATTR,
+  COLUMN_ATTR,
+]);
 
 // Whether two nodes hold the same: the same types, text, marks and attributes, identity aside.
 function sameOutput(a: ProseMirrorNode, b: ProseMirrorNode): boolean {
