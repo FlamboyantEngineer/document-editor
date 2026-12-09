@@ -26,6 +26,7 @@ import {
   bordersInlineNode,
   formatsTextOnly,
   inlineOffset,
+  inlineUnits,
   type Placed,
   placedBlocks,
 } from './flow-units.js';
@@ -48,6 +49,51 @@ interface FlowReplay {
   block(at: number, change: AnyDelta, shared: Type | undefined): void;
   /** Replaces a range with content, each unit of text the two share kept in place. */
   replace(range: { from: number; to: number }, slice: Slice): void;
+  /** Where the placements of the containers a replay leaves are kept, and how it reads them. */
+  readonly kept?: KeptPlacements | undefined;
+}
+
+/**
+ * The blocks of each flow container a replay leaves, kept for the container node, so the next
+ * change of the flow is replayed without placing every block again: a change inside its blocks
+ * leaves the flow's markers and embedded blocks as they were, and moves the blocks after it by
+ * what it added. Only a reader that replays every change of the shared flow, as a room's write
+ * guard does, may keep them: a writer's own changes would leave them behind.
+ */
+export type FlowPlacements = WeakMap<Node, { readonly start: number; readonly blocks: Placed[] }>;
+
+/** A replay's kept placements, the container it leaves and the node at a place after it. */
+interface KeptPlacements {
+  readonly placements: FlowPlacements;
+  container(): Node;
+  nodeAt(pos: number): Node | null;
+}
+
+// The blocks after a change inside some of them: each touched block's node and units read again,
+// and every block after it moved by what it grew; null where a touched block is not where it was.
+function movedBlocks(
+  blocks: readonly Placed[],
+  touched: ReadonlySet<Placed>,
+  kept: KeptPlacements,
+) {
+  let size = 0;
+  let units = 0;
+  const moved: Placed[] = [];
+  for (const block of blocks) {
+    const pos = block.pos + size;
+    const start = block.start + units;
+    if (!touched.has(block)) {
+      moved.push(size === 0 && units === 0 ? block : { ...block, pos, start });
+      continue;
+    }
+    const node = kept.nodeAt(pos);
+    if (node?.type !== block.node.type) return null;
+    const own = node.isTextblock ? Number(block.marker) + inlineUnits(node) : block.units;
+    moved.push({ ...block, node, pos, start, units: own });
+    size += node.nodeSize - block.node.nodeSize;
+    units += own - block.units;
+  }
+  return moved;
 }
 
 const isStructural = (inserted: readonly unknown[], schema: Schema): boolean =>
@@ -235,10 +281,13 @@ function replaceChanged(replay: FlowReplay, change: AnyDelta): void {
 
 /** Replays a deep change of a flow container's flow. */
 export function replayFlow(replay: FlowReplay, change: AnyDelta): void {
-  const blocks = placedBlocks(replay, replay);
+  const { kept } = replay;
+  const known = kept?.placements.get(replay.node);
+  const blocks = known?.start === replay.start ? known.blocks : placedBlocks(replay, replay);
   const touches = blocks && touchesOf(change, { blocks, schema: replay.schema });
   // Content with no marker before it takes its id from its first unit, so it is read again.
   if (!touches || touches.some(({ block }) => block.node.isTextblock && !block.marker)) {
+    kept?.placements.delete(replay.node);
     replaceChanged(replay, change);
     return;
   }
@@ -249,4 +298,7 @@ export function replayFlow(replay: FlowReplay, change: AnyDelta): void {
     if (touched.block.node.isTextblock) replay.inline(at, blockChange(touched));
     else replay.block(at, blockChange(touched), touched.block.shared);
   }
+  if (!kept || !blocks) return;
+  const moved = movedBlocks(blocks, new Set(touches.map(({ block }) => block)), kept);
+  if (moved) kept.placements.set(kept.container(), { start: replay.start, blocks: moved });
 }

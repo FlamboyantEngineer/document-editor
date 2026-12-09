@@ -28,7 +28,7 @@ import {
   isWholeRecordAttr,
   keyedAttrOf,
 } from './delta.js';
-import { replayFlow } from './flow-replay.js';
+import { type FlowPlacements, replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
 import { insertedContent, positionOfUnit, replayFormat, replayKey, snap } from './replay-steps.js';
 import { isFlowContainer } from './room-layout.js';
@@ -50,6 +50,8 @@ interface Place {
    * positions; a room's guard maps none and skips the cost.
    */
   readonly wide?: boolean | undefined;
+  /** Where a reader that replays every change of the room keeps its flows' placements. */
+  readonly placements?: FlowPlacements | undefined;
 }
 
 // The shared type of a container's child at `index`, when the container's own is known.
@@ -281,6 +283,11 @@ function replayFlowOf(place: Place, node: Node, change: AnyDelta): void {
       },
       block: (at, value, shared) => replayChange({ ...place, at, shared }, value),
       replace: (range, slice) => replaceKeepingText(place, range, slice),
+      kept: place.placements && {
+        placements: place.placements,
+        container: () => nodeAt(place),
+        nodeAt: (pos) => place.tr.doc.nodeAt(pos),
+      },
     },
     change,
   );
