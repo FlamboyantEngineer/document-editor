@@ -4,9 +4,9 @@ import { joinBackward, splitBlock } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { seededRandom } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import { addCommentAnchor, setCommentState } from '../engine/comments.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import {

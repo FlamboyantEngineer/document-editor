@@ -13,13 +13,13 @@ import {
   type HeadlessEditor,
   headlessEditor,
   readFixture,
-  seededRandom,
   sharedDocument,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import blockquotes from '../../test/fixtures/documents/blockquotes.json' with { type: 'json' };
 import nestedLists from '../../test/fixtures/documents/nested-lists.json' with { type: 'json' };
 import { expectPresent } from '../../test/narrowing.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import { expectDocumentFile } from '../../test/stored-files.js';
 
 const DOCUMENTS = [
