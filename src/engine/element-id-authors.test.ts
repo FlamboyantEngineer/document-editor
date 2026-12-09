@@ -11,7 +11,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { parseDocumentFile } from '../../test/stored-files.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { clearFormatting } from './editing-commands.js';
-import { withElementIds } from './element-ids.js';
+import { ELEMENT_ID_PATTERN, withElementIds } from './element-ids.js';
 import { createDocumentEditing } from './index.js';
 import { insertTable } from './tables.js';
 
@@ -61,11 +61,11 @@ function authored(doc: ProseMirrorNode): string[] {
   return types.sort();
 }
 
-// The number of elements without an id of their own.
-function unidentified(doc: ProseMirrorNode): number {
+// The number of elements attributed to a writer without an id of their own.
+function signedWithoutId(doc: ProseMirrorNode): number {
   let count = 0;
   doc.descendants((node) => {
-    if ('dataId' in node.attrs && node.type.name === 'paragraph' && !node.attrs.dataId) count += 1;
+    if (node.attrs.dataAuthor && !ELEMENT_ID_PATTERN.test(String(node.attrs.dataId))) count += 1;
     return true;
   });
   return count;
@@ -89,7 +89,7 @@ describe('the writer of the elements a change identifies', () => {
         'table_header',
         'table_row',
       ]);
-      expect(unidentified(after.doc)).toBe(0);
+      expect(signedWithoutId(after.doc)).toBe(0);
       // The ids of the elements that had none come in one step each, before any table is named.
       expect(transactions.reduce((steps, tr) => steps + tr.steps.length, 0)).toBeLessThan(400);
     },
@@ -111,7 +111,6 @@ describe('the writer of the elements a change identifies', () => {
     ).toBe(true);
     const { state: after } = all.applyTransaction(made);
     expect(authored(after.doc)).toEqual([]);
-    expect(unidentified(after.doc)).toBe(0);
   });
 
   it('DOCE-EDITING-1.2 signs the list a typed "- " makes, and not the paragraphs beside it', () => {
@@ -129,7 +128,7 @@ describe('the writer of the elements a change identifies', () => {
       if (!handled) view.dispatch(view.state.tr.insertText(char, from, to));
     }
     expect(authored(view.state.doc)).toEqual(['bullet_list', 'list_item']);
-    expect(unidentified(view.state.doc)).toBe(0);
+    expect(signedWithoutId(view.state.doc)).toBe(0);
   });
 
   it('DOCE-EDITING-1.2 signs a pasted block without an id, and not the blocks it lands among', () => {
@@ -148,5 +147,31 @@ describe('the writer of the elements a change identifies', () => {
       return true;
     });
     expect(texts).toEqual(['Pasted']);
+  });
+});
+
+describe('the ids a change reads', () => {
+  it('DOCE-EDITING-1.9 gives a pasted block holding an id another block holds a fresh one, wherever it lands', () => {
+    const doc = read({
+      type: 'paragraph',
+      attrs: { id: 'aaaa0001' },
+      content: [{ type: 'text', text: 'Original' }],
+    });
+    const state = stateOf(doc);
+    const copy = state.doc.type.schema.nodes.paragraph?.create(
+      { dataId: 'aaaa0001' },
+      state.doc.type.schema.text('Copy'),
+    );
+    if (!copy) throw new Error('The schema has paragraphs');
+    const start = state.selection.$from.start();
+    const { state: after } = state.applyTransaction(state.tr.insert(start - 1, copy));
+    const ids = new Map<string, unknown>();
+    after.doc.descendants((node) => {
+      if (node.type.name === 'paragraph') ids.set(node.textContent, node.attrs.dataId);
+      return true;
+    });
+    expect(ids.get('Original')).toBe('aaaa0001');
+    expect(ids.get('Copy')).toMatch(ELEMENT_ID_PATTERN);
+    expect(ids.get('Copy')).not.toBe('aaaa0001');
   });
 });

@@ -3,12 +3,8 @@ import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { findNode, parseMarkup } from '../../test/document-markup.js';
 import { createDocumentSchema, type IdentityAttribute } from '../model/index.js';
-import {
-  assignElementIds,
-  clearCopiedIdentity,
-  createElementIds,
-  withElementIds,
-} from './element-ids.js';
+import { clearCopiedIdentity } from './copied-identity.js';
+import { assignElementIds, createElementIds, withElementIds } from './element-ids.js';
 
 const ORIGIN: IdentityAttribute = { name: 'origin', dom: 'data-origin', onCopy: 'keep' };
 const REVIEW: IdentityAttribute = { name: 'review', dom: 'data-review', onCopy: 'clear' };
