@@ -32,7 +32,7 @@ import {
 } from '../engine/suggestion-decisions.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/index.js';
-import { documentToYjs } from './convert.js';
+import { encodeRoomDocument } from './convert.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { checkDocumentChange } from './guard-content.js';
 import { createGuardDecisions } from './guard-decisions.js';
@@ -108,7 +108,7 @@ function openGuardedRoom() {
       seeds: {
         seed: () => {
           const seed = new Doc();
-          applyUpdate(seed, documentToYjs(file, { schema }));
+          applyUpdate(seed, encodeRoomDocument(file, { schema }));
           return Promise.resolve(encodeStateAsUpdate(seed));
         },
       },

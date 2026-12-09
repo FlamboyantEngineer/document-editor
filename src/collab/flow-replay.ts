@@ -24,6 +24,7 @@ import { type AnyDelta, flowContentOf, nodeToDelta } from './delta.js';
 import {
   blockAt,
   bordersInlineNode,
+  embeddedAt,
   formatsTextOnly,
   inlineOffset,
   inlineUnits,
@@ -283,7 +284,8 @@ function replaceChanged(replay: FlowReplay, change: AnyDelta): void {
 export function replayFlow(replay: FlowReplay, change: AnyDelta): void {
   const { kept } = replay;
   const known = kept?.placements.get(replay.node);
-  const blocks = known?.start === replay.start ? known.blocks : placedBlocks(replay, replay);
+  const blocks =
+    known?.start === replay.start ? known.blocks : placedBlocks(replay, { ...replay, change });
   const touches = blocks && touchesOf(change, { blocks, schema: replay.schema });
   // Content with no marker before it takes its id from its first unit, so it is read again.
   if (!touches || touches.some(({ block }) => block.node.isTextblock && !block.marker)) {
@@ -296,7 +298,7 @@ export function replayFlow(replay: FlowReplay, change: AnyDelta): void {
   for (const touched of touches) {
     const at = touched.block.pos;
     if (touched.block.node.isTextblock) replay.inline(at, blockChange(touched));
-    else replay.block(at, blockChange(touched), touched.block.shared);
+    else replay.block(at, blockChange(touched), embeddedAt(replay.shared, change, touched.block));
   }
   if (!kept || !blocks) return;
   const moved = movedBlocks(blocks, new Set(touches.map(({ block }) => block)), kept);

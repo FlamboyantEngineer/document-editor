@@ -21,9 +21,9 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   createAwarenessPresence,
-  createCollabSync,
   createConnectionGate,
-  documentToYjs,
+  createRoomSync,
+  encodeRoomDocument,
   getConnectionPhase,
 } from '../../src/collab/index.js';
 import { ConnectionStatus, DocumentEditor, DocumentPresence } from '../../src/components/index.js';
@@ -81,7 +81,7 @@ const EMPTY: DocumentFile = {
 };
 
 // The room's seed, which a cached state of the room also holds, so opening from it adds nothing.
-const SEED = documentToYjs(DOCUMENT, { schema });
+const SEED = encodeRoomDocument(DOCUMENT, { schema });
 
 type Access = 'read-write' | 'read-only' | 'refused';
 
@@ -211,7 +211,7 @@ function createPersonState({ person, provider, bound }: PersonDocumentProps): Ed
         user: person,
         idleAfter: 30_000,
       }),
-      createCollabSync({
+      createRoomSync({
         doc: provider.doc,
         isRemoteOrigin: (origin) => provider.isRemoteOrigin(origin),
       }),

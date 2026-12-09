@@ -114,8 +114,8 @@ The trusted `authorOf(actor)` option maps authenticated actors to suggestion aut
 
 `./collab` converts between a stored document (`DocumentFile`) and a room without the editor or a DOM, so a room server runs it in Node (DOCE-COLLAB-6.2):
 
-- `documentToYjs(file, { schema })` gives the Yjs update that builds a room holding the document, for the server's seeds adapter. An element without its own valid id gets one in the seed, as the editor gives it when it opens the document. A room seeded without them would have every writer send them with their first change, each with ids of their own, and a document stored without any ids would send about a megabyte.
-- `yjsToDocument(update, { schema })` gives the stored document a room's state holds, for readers outside the room, such as a store that keeps the document beside the room, or `null` for a room without one.
+- `encodeRoomDocument(file, { schema })` gives the Yjs update that builds a room holding the document, for the server's seeds adapter. An element without its own valid id gets one in the seed, as the editor gives it when it opens the document. A room seeded without them would have every writer send them with their first change, each with ids of their own, and a document stored without any ids would send about a megabyte.
+- `decodeRoomDocument(update, { schema })` gives the stored document a room's state holds, for readers outside the room, such as a store that keeps the document beside the room, or `null` for a room without one.
 - `writeRoomDocument(doc, file, { schema })` and `readRoomDocument(doc, { schema })` do the same on a Yjs document the host already has.
 - `updateRoomDocument(doc, file, { schema, origin })` writes a stored document into a room that is already open, such as a server job's change to the stored file (a decision on suggestions, a script's output), as one Yjs transaction under the host's `origin`: only what differs from what the room holds, so the writers in the room keep their place and their own changes, and the editors take it as one remote change (DOCE-COLLAB-6.5). It writes nothing when the room already holds the document. Read the room with `readRoomDocument`, change the stored document, and write it back with `updateRoomDocument`; a write made from an older read undoes what writers changed since, so read and write in one go.
 
@@ -125,16 +125,16 @@ Use the schema the editors in the room use. With collaboration-tools, the seeds 
 const seeds = {
   async seed(room: string) {
     const file = await loadStoredDocument(room); // the host's own store
-    return file ? documentToYjs(file, { schema }) : null;
+    return file ? encodeRoomDocument(file, { schema }) : null;
   },
 };
 ```
 
-and a stored room state reads back with `yjsToDocument(state.update, { schema })`.
+and a stored room state reads back with `decodeRoomDocument(state.update, { schema })`.
 
 ## Undo
 
-Each writer undoes only their own changes. `createCollabUndo()` runs a Yjs undo manager beside the sync plugin (`createCollabSync`) that tracks only the changes the editor sends as its own, so another writer's change, a write a plugin derives from one, and a host's system change stay out of it (DOCE-COLLAB-6.3). Run it with the editing history off (`createDocumentEditing({ history: false })`); the editor's keys, toolbar and menubar run `undoCommand` and `redoCommand`, which take the undo the state's plugins provide (`provideUndoCommands`) and the editing history's otherwise. A room-mode session runs both plugins itself.
+Each writer undoes only their own changes. `createRoomUndo()` runs a Yjs undo manager beside the sync plugin (`createRoomSync`) that tracks only the changes the editor sends as its own, so another writer's change, a write a plugin derives from one, and a host's system change stay out of it (DOCE-COLLAB-6.3). Run it with the editing history off (`createDocumentEditing({ history: false })`); the editor's keys, toolbar and menubar run `undoCommand` and `redoCommand`, which take the undo the state's plugins provide (`provideUndoCommands`) and the editing history's otherwise. A room-mode session runs both plugins itself.
 
 Plugins that bind to the shared document set `measured: false` in their spec, so the state the paged layout is laid out from does not bind a second time, and each binds one view at a time.
 
@@ -151,7 +151,7 @@ The library's binding started as a spike (P0-10), since retired; its code is in 
 - **Yjs 14 needs no fork.** The binding uses only public API: `Y.Type`, `applyDelta`, `toDelta`, `observeDeep` with `deltaDeep`, `UndoManager` and relative positions, plus `lib0/delta`. `lib0` is an optional peer next to `@y/y`, at the version `@y/y` uses.
 - **Yjs 14 can leave complete updates pending.** Updates from three writers delivered to a fourth out of causal order can stay pending after all have arrived (seen on rc.23 and rc.29, pinned on 31 updates in `src/collab/yjs-pending.test.ts`, DOCE-COLLAB-4.6). Through a room server it does not happen: updates arrive in the room's order, and collaboration-tools refuses incomplete ones (COLLAB-SERVER-7.3). For offline work in room mode, replay the cached state and then the unconfirmed updates, in that order.
 - **Marks that do not exclude themselves need a canonical order.** ProseMirror keeps comment highlights and suggestion marks in the order they were added, so writers would hold the same text with marks in another order. They are added in a fixed order (`addMarkInOrder`); the binding does not normalize.
-- **A room is seeded with its element ids.** Without them, the first edit gives every block an id, an update of about a megabyte for a long document; `documentToYjs` gives them in the seed.
+- **A room is seeded with its element ids.** Without them, the first edit gives every block an id, an update of about a megabyte for a long document; `encodeRoomDocument` gives them in the seed.
 - **Spaces where two writers' text meets.** Where typed text meets another writer's run, the browser may store a space at the edge as a no-break space. Normalizing it in text input broke the spike's shared editing, so it is left as typed.
 - **Generated edits.** The convergence test runs 6 seeds of generated edits from several writers through a room; 20 seeds starved other tests on CI, so it keeps 6 with an explicit timeout.
 
@@ -180,8 +180,8 @@ Decision D33 replaces the former exclusion of embedded fields. Mount `DocumentEd
 ```ts
 const scope = createRoomScope(provider.doc, 'description');
 const plugins = [
-  createCollabSync({ doc: provider.doc, scope }),
-  createCollabUndo(),
+  createRoomSync({ doc: provider.doc, scope }),
+  createRoomUndo(),
   createAwarenessPresence({ awareness: provider.awareness, user, field: scope.presence }),
 ];
 const comments = createRoomCommentStore({ doc: provider.doc, scope, identity });

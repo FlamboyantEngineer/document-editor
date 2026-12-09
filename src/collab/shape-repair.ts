@@ -6,7 +6,7 @@
 // without it is left. The shared document is read rather than the editor's, since the editor fills
 // a shape the schema refuses as it replays it.
 
-import { ContentType, type Transaction, Type } from '@y/y';
+import { ContentType, Item, iterateStructsByIdSet, type Transaction, Type } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { isFlowContainer } from './room-layout.js';
@@ -89,14 +89,21 @@ export function emptyContainerDeletions({
     const indexes = deletions.get(deletion.parent) ?? new Set<number>();
     deletions.set(deletion.parent, indexes.add(deletion.index));
   };
-  for (const changed of transaction.changed.keys()) {
-    if (!(changed instanceof Type)) continue;
-    const type = changed;
-    if (type._item?.deleted) continue;
+  const changed = new Set<Type>();
+  for (const type of transaction.changed.keys()) {
+    if (!(type instanceof Type) || type._item?.deleted) continue;
+    changed.add(type);
     if (isEmptyRefused(schema, type)) repair(type);
-    for (const child of childTypes(type))
-      if (isEmptyRefused(schema, child.type)) repair(child.type);
   }
+  // A container the change inserted into one it changed: Yjs lists no type made in the transaction
+  // that made it among the changed. Every other child a change empties is changed itself, so a
+  // long flow's other blocks are not read.
+  iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    if (!(struct instanceof Item) || struct.deleted) return;
+    const parent = parentOf(struct);
+    if (!(struct.content instanceof ContentType) || !parent || !changed.has(parent)) return;
+    if (isEmptyRefused(schema, struct.content.type)) repair(struct.content.type);
+  });
   return deletions;
 }
 

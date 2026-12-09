@@ -25,12 +25,12 @@ import type { TemplateFile } from '../model/format/template-format.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import {
   COMMENTS_TYPE,
-  documentToYjs,
+  decodeRoomDocument,
+  encodeRoomDocument,
   META_TYPE,
   readRoomDocument,
   updateRoomDocument,
   writeRoomDocument,
-  yjsToDocument,
 } from './convert.js';
 import { readContent } from './delta.js';
 import { flowBlocksOf } from './flow.js';
@@ -77,7 +77,9 @@ describe('room conversion', () => {
   it.each(documents)(
     'DOCE-COLLAB-6.2 round-trips the regression document $name through a room',
     ({ file }) => {
-      const read = yjsToDocument(documentToYjs(file, { schema, newId: sequence() }), { schema });
+      const read = decodeRoomDocument(encodeRoomDocument(file, { schema, newId: sequence() }), {
+        schema,
+      });
       // Elements the editor gives an id when it opens the document (inline atoms, the paragraph
       // of an empty section) take theirs in the seed; every other document comes back unchanged.
       expect(read).toEqual(asOpened(file, sequence()));
@@ -106,9 +108,13 @@ describe('room conversion', () => {
         ],
       },
     ]);
-    const once = yjsToDocument(documentToYjs(file, { schema, newId: sequence() }), { schema });
+    const once = decodeRoomDocument(encodeRoomDocument(file, { schema, newId: sequence() }), {
+      schema,
+    });
     if (!once) throw new Error('The room holds the document');
-    const twice = yjsToDocument(documentToYjs(once, { schema, newId: sequence() }), { schema });
+    const twice = decodeRoomDocument(encodeRoomDocument(once, { schema, newId: sequence() }), {
+      schema,
+    });
     expect(once).toEqual(file);
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
@@ -161,9 +167,13 @@ describe('room conversion', () => {
         }),
       );
     const file = writeDocumentFile(marked.doc, { template: { id: 'report', revision: '3' } });
-    const once = yjsToDocument(documentToYjs(file, { schema, newId: sequence() }), { schema });
+    const once = decodeRoomDocument(encodeRoomDocument(file, { schema, newId: sequence() }), {
+      schema,
+    });
     if (!once) throw new Error('The room holds the document');
-    const twice = yjsToDocument(documentToYjs(once, { schema, newId: sequence() }), { schema });
+    const twice = decodeRoomDocument(encodeRoomDocument(once, { schema, newId: sequence() }), {
+      schema,
+    });
     // The inline atom takes its id in the seed, as the editor gives it one on opening.
     expect(once).toEqual(asOpened(file, sequence()));
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
@@ -174,8 +184,8 @@ describe('room conversion', () => {
   it('DOCE-COLLAB-6.2 gives an element without an id one in the seed', () => {
     let next = 0;
     const newId = () => `0000000${String(++next)}`;
-    const read = yjsToDocument(
-      documentToYjs(small([{ type: 'paragraph', content: [{ type: 'text', text: 'A' }] }]), {
+    const read = decodeRoomDocument(
+      encodeRoomDocument(small([{ type: 'paragraph', content: [{ type: 'text', text: 'A' }] }]), {
         schema,
         newId,
       }),
@@ -215,7 +225,7 @@ describe('room conversion', () => {
     const other = new Doc();
     applyUpdate(other, encodeStateAsUpdate(doc));
     other.get(META_TYPE).setAttr('template', null);
-    const read = yjsToDocument(encodeStateAsUpdate(other), { schema });
+    const read = decodeRoomDocument(encodeStateAsUpdate(other), { schema });
     expect(read?.template).toBeNull();
     expect(read?.sections).toEqual(small([paragraph('a0000001', 'Alpha')]).sections);
   });
@@ -235,7 +245,7 @@ describe('room conversion', () => {
   });
 
   it('DOCE-COLLAB-6.2 reads an empty room as no document', () => {
-    expect(yjsToDocument(encodeStateAsUpdate(new Doc()), { schema })).toBeNull();
+    expect(decodeRoomDocument(encodeStateAsUpdate(new Doc()), { schema })).toBeNull();
   });
 });
 

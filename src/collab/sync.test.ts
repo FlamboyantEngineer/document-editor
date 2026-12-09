@@ -24,7 +24,7 @@ import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/tran
 import { BASE_TEMPLATE, type DocumentFile } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
-import { readCollabChange } from './sync.js';
+import { readRoomSyncChange } from './sync.js';
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -289,8 +289,8 @@ describe('collab sync', () => {
     const [tr] = b.dispatched.slice(-1);
     expect(tr && isRemoteTransaction(tr)).toBe(true);
     expect(tr?.getMeta('addToHistory')).toBe(false);
-    expect(tr && readCollabChange(tr)).toEqual({ kind: 'remote', origins: ['network'] });
-    expect(readCollabChange(a.state.tr)).toBeNull();
+    expect(tr && readRoomSyncChange(tr)).toEqual({ kind: 'remote', origins: ['network'] });
+    expect(readRoomSyncChange(a.state.tr)).toBeNull();
   });
 
   it('DOCE-COLLAB-4.3 brings changes of the host’s own origins as system changes', async () => {
@@ -303,7 +303,7 @@ describe('collab sync', () => {
     applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), 'restored');
     await settle();
     const tr = host.dispatched.at(-1);
-    expect(tr && readCollabChange(tr)).toEqual({ kind: 'system', origins: ['restored'] });
+    expect(tr && readRoomSyncChange(tr)).toEqual({ kind: 'system', origins: ['restored'] });
     expect(tr && isSystemChange(tr)).toBe(true);
     expect(tr && isRemoteTransaction(tr)).toBe(false);
   });
@@ -314,7 +314,7 @@ describe('collab sync', () => {
     typeAtEnd(editor, 2, ' mine');
     undo.undo();
     const tr = editor.dispatched.at(-1);
-    expect(tr && readCollabChange(tr)?.kind).toBe('undo');
+    expect(tr && readRoomSyncChange(tr)?.kind).toBe('undo');
     expect(tr && isRemoteTransaction(tr)).toBe(false);
     expect(textOf(editor.state.doc)).not.toMatch(/ mine/);
   });
@@ -331,7 +331,7 @@ describe('collab sync', () => {
     editor.runScheduled();
     expect(editor.state.doc.attrs.language).toBeNull();
     const tr = editor.dispatched.at(-1);
-    expect(tr && readCollabChange(tr)).toEqual({ kind: 'system', origins: [undo] });
+    expect(tr && readRoomSyncChange(tr)).toEqual({ kind: 'system', origins: [undo] });
     undo.destroy();
     editor.destroy();
   });

@@ -5,7 +5,7 @@ import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { type HeadlessEditor, headlessEditor, readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
-import { readCollabChange } from './sync.js';
+import { readRoomSyncChange } from './sync.js';
 
 const start = (): Node =>
   readFixture({
@@ -52,7 +52,7 @@ function readers() {
   const bring = () => {
     applyUpdate(ada.doc, encodeStateAsUpdate(grace.doc, encodeStateVector(ada.doc)), 'network');
     ada.runScheduled();
-    const brought = ada.dispatched.findLast((tr) => readCollabChange(tr) !== null);
+    const brought = ada.dispatched.findLast((tr) => readRoomSyncChange(tr) !== null);
     if (!brought) throw new Error('Nothing was brought.');
     return brought;
   };

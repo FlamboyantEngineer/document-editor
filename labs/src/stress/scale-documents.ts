@@ -158,3 +158,25 @@ export function reviewDocument(count: number, threads: number): ReviewDocument {
   }
   return { file: { formatVersion: 1, sections: [{ name: null, content }] }, threads: stored };
 }
+
+/** The size of the scale lab's document beside comment threads. */
+export const REVIEW_SIZE = 7;
+
+let review: ReviewDocument | null = null;
+
+/** 300 pages with 500 open threads, built once: the document and the threads the margin lists. */
+export const scaleReview = (): ReviewDocument => (review ??= reviewDocument(4420, 500));
+
+/** The scale lab's documents by size, the lightest first; a page holds about 15 of their blocks. */
+export const SCALE_DOCUMENTS = [
+  { label: 'About 5 pages', build: () => singleSectionDocument(74) },
+  { label: 'About 24 pages', build: () => singleSectionDocument(353) },
+  { label: 'About 40 pages', build: () => singleSectionDocument(588) },
+  { label: 'About 300 pages', build: () => singleSectionDocument(4420) },
+  { label: 'One section, 5000 blocks', build: () => singleSectionDocument(5000) },
+  { label: '25 sections of 200 blocks', build: () => sectionsDocument(25, 200) },
+  { label: '1600 blocks', build: () => sectionsDocument(8, 200) },
+  { label: 'About 300 pages, 500 comment threads', build: () => scaleReview().file },
+  { label: 'About 18 pages', build: () => singleSectionDocument(265) },
+  { label: 'About 100 pages of short lists', build: () => shortListsDocument(560) },
+] as const;

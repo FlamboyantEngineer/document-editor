@@ -18,12 +18,12 @@ import {
   type Binding,
   type BindingSource,
   bindView,
-  type CollabChange,
   type LocalSteps,
+  type RoomSyncChange,
 } from './sync-binding.js';
 
 /** How an editor joins a shared document. */
-export interface CollabSyncOptions {
+export interface RoomSyncOptions {
   /** The shared document, such as a room provider's; the document is its `content` type. */
   doc: Doc;
   /** Shared handles for an embedded document field. */
@@ -54,7 +54,7 @@ export interface CollabSyncOptions {
 }
 
 /** A sync plugin's shared document and the origins of the changes it makes there. */
-export interface CollabSync {
+export interface RoomSync {
   readonly doc: Doc;
   readonly scope: RoomScope;
   /** The shared type that holds the document. */
@@ -69,12 +69,12 @@ export interface CollabSync {
   flush(): void;
 }
 
-export type { CollabChange, CollabChangeKind } from './sync-binding.js';
+export type { RoomSyncChange, RoomSyncChangeKind } from './sync-binding.js';
 
 const collabSyncKey = new PluginKey<LocalSteps>('collab-sync');
-const changeMeta = transactionMeta<CollabChange>(collabSyncKey);
+const changeMeta = transactionMeta<RoomSyncChange>(collabSyncKey);
 
-const syncs = new WeakMap<Plugin, CollabSync>();
+const syncs = new WeakMap<Plugin, RoomSync>();
 
 const NOT_TRACKING: LocalSteps = {
   base: null,
@@ -135,7 +135,7 @@ function join(view: EditorView, source: BindingSource): Binding | null {
  * D30). Changes from the shared document reach the editor in one transaction per burst, marked
  * remote (`markRemote`) unless the host's `isRemoteOrigin` says otherwise, and out of the history.
  */
-export function createCollabSync({
+export function createRoomSync({
   doc,
   scope,
   isRemoteOrigin = () => true,
@@ -146,7 +146,7 @@ export function createCollabSync({
     throw error;
   },
   mayEdit,
-}: CollabSyncOptions): Plugin<LocalSteps> {
+}: RoomSyncOptions): Plugin<LocalSteps> {
   const resolved = resolveRoomScope(doc, scope);
   const type = resolved.content;
   const origin = { collabSync: 'local' };
@@ -221,13 +221,13 @@ export function createCollabSync({
   return plugin;
 }
 
-/** The sync plugin's shared document and origins, when the state runs one (`createCollabSync`). */
-export function getCollabSync(state: { readonly plugins: readonly Plugin[] }): CollabSync | null {
+/** The sync plugin's shared document and origins, when the state runs one (`createRoomSync`). */
+export function getRoomSync(state: { readonly plugins: readonly Plugin[] }): RoomSync | null {
   const plugin = state.plugins.find((each) => syncs.has(each));
   return plugin ? (syncs.get(plugin) ?? null) : null;
 }
 
 /** What a transaction the sync plugin applied from the shared document brings; `null` otherwise. */
-export function readCollabChange(tr: Transaction): CollabChange | null {
+export function readRoomSyncChange(tr: Transaction): RoomSyncChange | null {
   return changeMeta.get(tr) ?? null;
 }

@@ -85,7 +85,7 @@ describe('server-safe entry points', () => {
 
   it('DOCE-ENTRY-1.3 seeds a shared room and reads it back without DOM globals', async () => {
     const { createDocumentSchema } = await import('../src/model/index.js');
-    const { documentToYjs, yjsToDocument } = await import('../src/collab/index.js');
+    const { encodeRoomDocument, decodeRoomDocument } = await import('../src/collab/index.js');
     expect('document' in globalThis).toBe(false);
     const schema = createDocumentSchema();
     const file = {
@@ -103,8 +103,8 @@ describe('server-safe entry points', () => {
         },
       ],
     };
-    const update = documentToYjs(file, { schema });
-    expect(yjsToDocument(update, { schema })?.sections).toEqual(file.sections);
+    const update = encodeRoomDocument(file, { schema });
+    expect(decodeRoomDocument(update, { schema })?.sections).toEqual(file.sections);
     expect('window' in globalThis).toBe(false);
   });
 });

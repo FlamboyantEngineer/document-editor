@@ -37,12 +37,12 @@ import { tablesOf } from './table-diff.js';
 import { misreadTables } from './table-replay.js';
 
 /** What kind of change from the shared document a transaction brings. */
-export type CollabChangeKind = 'remote' | 'undo' | 'system';
+export type RoomSyncChangeKind = 'remote' | 'undo' | 'system';
 
 /** What a transaction the binding applied from the shared document brings. */
-export interface CollabChange {
+export interface RoomSyncChange {
   /** `undo` when only the editor's undo manager made it, `system` when no change is remote. */
-  readonly kind: CollabChangeKind;
+  readonly kind: RoomSyncChangeKind;
   /** The Yjs transaction origins of the changes it brings, in order. */
   readonly origins: readonly RoomOrigin[];
 }
@@ -72,7 +72,7 @@ export interface BindingSource {
   /** Whether the reader's gesture holds the scheduled changes back (`holdDuringGestures`). */
   readonly held?: (() => boolean) | undefined;
   /** Records the change on a transaction the binding applies. */
-  readonly tag: (tr: Transaction, change: CollabChange) => void;
+  readonly tag: (tr: Transaction, change: RoomSyncChange) => void;
   /** The local steps since a document, as the plugin's state records them. */
   readonly tracked: (state: EditorState) => LocalSteps;
   /** Told once, as the binding stops, of a shared document the schema cannot read. */
@@ -136,7 +136,7 @@ function sendChange(
 ): void {
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
-  const change = diffNodes(from, to, { places, tables: tablesOf(type) });
+  const change = diffNodes(from, to, { places, tables: tablesOf(type), shared: type });
   doc.transact(() => {
     applyDocumentChange(type, to.type.schema, change);
   }, by);
@@ -181,7 +181,7 @@ function watchRepairs(source: BindingSource, schema: Schema) {
   source.doc.on('afterTransaction', repair);
   return {
     /** Notes a change from elsewhere the observer replays; whether the reader repairs it. */
-    remember: (transaction: YTransaction, kind: CollabChangeKind): boolean => {
+    remember: (transaction: YTransaction, kind: RoomSyncChangeKind): boolean => {
       if (kind !== 'remote' || transaction.origin === by) return false;
       replayed.add(transaction);
       return true;
@@ -195,7 +195,7 @@ function watchRepairs(source: BindingSource, schema: Schema) {
 function joinChange(
   view: EditorView,
   { doc, type, derivedOrigin }: BindingSource,
-): { kind: CollabChangeKind; replay: (tr: Transform) => void } | null {
+): { kind: RoomSyncChangeKind; replay: (tr: Transform) => void } | null {
   const held = readContent(view.state.schema, type);
   if (held) {
     if (held.eq(view.state.doc)) return null;
@@ -336,7 +336,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
 
   const ownSteps = () => stepsSince(source, view.state, confirmed);
 
-  const wait = (kind: CollabChangeKind, from: RoomOrigin, replay: (tr: Transform) => void) => {
+  const wait = (kind: RoomSyncChangeKind, from: RoomOrigin, replay: (tr: Transform) => void) => {
     waiting = addWaiting(waiting, synced, { kind, from, replay });
     synced = waiting.tr.doc;
   };

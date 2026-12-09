@@ -239,11 +239,11 @@ export function readRoomDocument(doc: Doc, options: RoomReadOptions): DocumentFi
 }
 
 /**
- * `documentToYjs`: the Yjs update that builds a room holding a stored document, for a room
+ * `encodeRoomDocument`: the Yjs update that builds a room holding a stored document, for a room
  * server's seed. Throws, naming it, where the room would hold what its write guard refuses, which
  * would refuse every honest writer's change near it.
  */
-export function documentToYjs(file: DocumentFile, options: RoomWriteOptions): Uint8Array {
+export function encodeRoomDocument(file: DocumentFile, options: RoomWriteOptions): Uint8Array {
   const doc = new Doc();
   try {
     writeRoomDocument(doc, file, options);
@@ -256,10 +256,13 @@ export function documentToYjs(file: DocumentFile, options: RoomWriteOptions): Ui
 }
 
 /**
- * `yjsToDocument`: the stored document a room's state holds, from a Yjs update such as a room
+ * `decodeRoomDocument`: the stored document a room's state holds, from a Yjs update such as a room
  * server stores, for readers outside the room; `null` for a room with no document.
  */
-export function yjsToDocument(update: Uint8Array, options: RoomReadOptions): DocumentFile | null {
+export function decodeRoomDocument(
+  update: Uint8Array,
+  options: RoomReadOptions,
+): DocumentFile | null {
   const doc = new Doc();
   try {
     applyUpdate(doc, update);

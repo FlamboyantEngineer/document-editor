@@ -26,7 +26,7 @@ import { readRoomDocument, type RoomReadOptions } from './convert.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { applyDocumentChange } from './flow-settle.js';
-import { getCollabSync } from './sync.js';
+import { getRoomSync } from './sync.js';
 import { tablesOf } from './table-diff.js';
 
 /** A room-mode draft as the adapter keeps it. */
@@ -218,7 +218,7 @@ export function mergeRoomDraft(
   },
 ): RoomDraftMerge {
   if (draft.unconfirmed.length === 0) return { transaction: null, leftovers: [] };
-  options = { ...options, scope: options.scope ?? getCollabSync(state)?.scope };
+  options = { ...options, scope: options.scope ?? getRoomSync(state)?.scope };
   const mine = readDraftContent(draft, options);
   if (!mine) return { transaction: null, leftovers: [] };
   const base = draft.confirmed
@@ -244,8 +244,8 @@ export function mergeRoomDraft(
  * one local change the connection sends, and which the editor takes once it binds.
  */
 export function sendRoomDocument(doc: Doc, { from, to }: { from: EditorState; to: EditorState }) {
-  if (getCollabSync(to)?.bound) return;
-  const type = getCollabSync(to)?.type ?? doc.get(CONTENT_TYPE);
+  if (getRoomSync(to)?.bound) return;
+  const type = getRoomSync(to)?.type ?? doc.get(CONTENT_TYPE);
   const held = readContent(to.schema, type);
   const base = held && !held.eq(from.doc) ? held : from.doc;
   if (base.eq(to.doc)) return;

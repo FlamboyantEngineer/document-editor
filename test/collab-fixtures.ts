@@ -17,8 +17,8 @@ import type { Node } from 'prosemirror-model';
 import { EditorState, type Plugin, type PluginView, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { CONTENT_TYPE, readContent } from '../src/collab/delta.js';
-import { type CollabSyncOptions, createCollabSync } from '../src/collab/index.js';
-import { getCollabSync } from '../src/collab/sync.js';
+import { createRoomSync, type RoomSyncOptions } from '../src/collab/index.js';
+import { getRoomSync } from '../src/collab/sync.js';
 import { type DocumentFile, readDocumentFile } from '../src/model/index.js';
 import { documentSchema } from './document-markup.js';
 import { expectPresent } from './narrowing.js';
@@ -41,7 +41,7 @@ export interface HeadlessEditor {
   destroy(): void;
 }
 
-export interface HeadlessOptions extends Partial<CollabSyncOptions> {
+export interface HeadlessOptions extends Partial<RoomSyncOptions> {
   doc?: Doc;
   /** Plugins before the sync plugin. */
   plugins?: readonly Plugin[];
@@ -54,7 +54,7 @@ export function headlessEditor(start: Node, options: HeadlessOptions = {}): Head
   const doc = options.doc ?? new Doc();
   const scheduled: (() => void)[] = [];
   const schedule = options.manual ? (run: () => void) => scheduled.push(run) : options.schedule;
-  const sync = createCollabSync({
+  const sync = createRoomSync({
     doc,
     scope: options.scope,
     isRemoteOrigin: options.isRemoteOrigin,
@@ -144,7 +144,7 @@ export function sharedDocument(doc: Doc): Node | null {
 
 /** The undo manager of an editor's own changes, as the conversion thread's undo commands make. */
 export function undoManagerOf(editor: HeadlessEditor): UndoManager {
-  const sync = getCollabSync(editor.state);
+  const sync = getRoomSync(editor.state);
   if (!sync) throw new Error('The editor runs no sync plugin.');
   return new UndoManager(sync.type, {
     trackedOrigins: new Set([sync.origin]),

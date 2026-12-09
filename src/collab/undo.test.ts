@@ -19,8 +19,8 @@ import { createEmptySectionRemoval } from '../engine/section-insertion.js';
 import { isRemoteTransaction } from '../engine/transaction-kind.js';
 import { redoCommand, undoCommand } from '../engine/undo-commands.js';
 import type { DocumentFile } from '../model/index.js';
-import { createCollabSync, readCollabChange } from './sync.js';
-import { createCollabUndo } from './undo.js';
+import { createRoomSync, readRoomSyncChange } from './sync.js';
+import { createRoomUndo } from './undo.js';
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -67,7 +67,7 @@ const settle = () =>
   new Promise<void>((resolve) => {
     queueMicrotask(resolve);
   });
-const undo = () => createCollabUndo({ captureTimeout: 0 });
+const undo = () => createRoomUndo({ captureTimeout: 0 });
 
 /** Two editors, each with its own undo, on two Yjs documents that exchange updates on `sync`. */
 function pair(
@@ -112,7 +112,7 @@ describe('shared document undo', () => {
 
     expect(run(a, undoCommand)).toBe(true);
     const tr = a.dispatched.at(-1);
-    expect(tr && readCollabChange(tr)?.kind).toBe('undo');
+    expect(tr && readRoomSyncChange(tr)?.kind).toBe('undo');
     expect(tr && isRemoteTransaction(tr)).toBe(false);
     await sync();
     expect(text(a)).toBe('Title from BFirst paragraph.');
@@ -262,7 +262,7 @@ describe('shared document undo', () => {
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({
         doc: readFixture(FILE),
-        plugins: [createCollabSync({ doc: new Doc() }), createCollabUndo({ captureTimeout: 0 })],
+        plugins: [createRoomSync({ doc: new Doc() }), createRoomUndo({ captureTimeout: 0 })],
       }),
     });
     view.dispatch(view.state.tr.insertText(' Once.', paragraphEnd(view.state.doc, 1)));
@@ -278,18 +278,18 @@ describe('shared document undo', () => {
 
   it('DOCE-COLLAB-6.3 tracks new edits after replacing the sync plugin on the same room', () => {
     const doc = new Doc();
-    const undo = createCollabUndo({ captureTimeout: 0 });
+    const undo = createRoomUndo({ captureTimeout: 0 });
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({
         doc: readFixture(FILE),
-        plugins: [createCollabSync({ doc }), undo],
+        plugins: [createRoomSync({ doc }), undo],
       }),
     });
     const insert = (text: string) =>
       view.dispatch(view.state.tr.insertText(text, paragraphEnd(view.state.doc, 1)));
     try {
       insert(' one');
-      view.updateState(view.state.reconfigure({ plugins: [createCollabSync({ doc }), undo] }));
+      view.updateState(view.state.reconfigure({ plugins: [createRoomSync({ doc }), undo] }));
       insert(' two');
       expect(undoCommand(view.state, (tr) => view.dispatch(tr))).toBe(true);
       expect(view.dom).toHaveTextContent('paragraph. one');
@@ -307,7 +307,7 @@ describe('shared document undo', () => {
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({
         doc: readFixture(FILE),
-        plugins: [createCollabSync({ doc: new Doc() }), createCollabUndo({ captureTimeout: 0 })],
+        plugins: [createRoomSync({ doc: new Doc() }), createRoomUndo({ captureTimeout: 0 })],
       }),
     });
     const dispatch = (tr: Transaction) => {

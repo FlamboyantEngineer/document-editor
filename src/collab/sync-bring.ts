@@ -12,21 +12,21 @@ import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/trans
 import type { RoomOrigin } from '../host/session-adapters.js';
 import { transactionMeta } from '../utils/transaction-meta.js';
 import { freshRepeatedIds, rebasedPart, rebaseSteps } from './rebase.js';
-import type { BindingSource, CollabChangeKind } from './sync-binding.js';
+import type { BindingSource, RoomSyncChangeKind } from './sync-binding.js';
 
 /** Changes of the shared document the editor has not taken yet. */
 export interface Waiting {
   /** The shared document's changes since `confirmed`, as steps. */
   readonly tr: Transform;
   readonly origins: RoomOrigin[];
-  kind: CollabChangeKind;
+  kind: RoomSyncChangeKind;
 }
 
 // Adds a change from the shared document to those waiting for the editor, replayed after them.
 export function addWaiting(
   waiting: Waiting | null,
   synced: Node,
-  change: { kind: CollabChangeKind; from: RoomOrigin; replay: (tr: Transform) => void },
+  change: { kind: RoomSyncChangeKind; from: RoomOrigin; replay: (tr: Transform) => void },
 ): Waiting {
   const next = waiting ?? { tr: new Transform(synced), origins: [], kind: change.kind };
   next.kind = strongest(next.kind, change.kind);
@@ -53,7 +53,7 @@ const rebaseMeta = transactionMeta<CollabRebase>('collab-rebase');
 export const readCollabRebase = (tr: Transaction): CollabRebase | null =>
   rebaseMeta.get(tr) ?? null;
 
-const strongest = (a: CollabChangeKind, b: CollabChangeKind): CollabChangeKind =>
+const strongest = (a: RoomSyncChangeKind, b: RoomSyncChangeKind): RoomSyncChangeKind =>
   a === 'remote' || b === 'remote'
     ? 'remote'
     : a === 'system' || b === 'system'
@@ -101,7 +101,7 @@ function bring(
 }
 
 // The kind of change a Yjs transaction origin makes.
-export function kindOf(from: RoomOrigin, source: BindingSource): CollabChangeKind {
+export function kindOf(from: RoomOrigin, source: BindingSource): RoomSyncChangeKind {
   if (from instanceof UndoManager && from.trackedOrigins.has(source.origin)) return 'undo';
   return source.isRemoteOrigin(from) ? 'remote' : 'system';
 }

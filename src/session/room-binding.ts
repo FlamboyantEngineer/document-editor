@@ -15,9 +15,9 @@ import { diffNodes } from '../collab/diff.js';
 import { applyDocumentChange } from '../collab/flow-settle.js';
 import { readRefused, type RefusedReading } from '../collab/refused-content.js';
 import { createRoomScope, resolveRoomScope, type RoomScope } from '../collab/room-scope.js';
-import { createCollabSync, getCollabSync } from '../collab/sync.js';
+import { createRoomSync, getRoomSync } from '../collab/sync.js';
 import { tablesOf } from '../collab/table-diff.js';
-import { createCollabUndo } from '../collab/undo.js';
+import { createRoomUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
 import { markRemote } from '../engine/transaction-kind.js';
 import type { RoomConnection, RoomOrigin, RoomReload } from '../host/session-adapters.js';
@@ -151,7 +151,7 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
   // An unbound state's room content: null for an empty room, undefined when the session cannot
   // read or write on the state's behalf.
   const heldFor = (state: EditorState) => {
-    const sync = getCollabSync(state);
+    const sync = getRoomSync(state);
     if (!sync || sync.bound || sync.type !== scope.content || unreadable) return undefined;
     try {
       return content();
@@ -163,7 +163,7 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
     shared: doc,
     content,
     flush: (state) => {
-      const sync = getCollabSync(state);
+      const sync = getRoomSync(state);
       if (!unreadable && sync?.type === scope.content) sync.flush();
     },
     held: (state) => {
@@ -185,8 +185,8 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
         ...options,
         presence: { ...options.presence, field: scope.presence || undefined },
       }),
-      createCollabSync({ doc, scope, isRemoteOrigin, onUnreadable, mayEdit }),
-      createCollabUndo(),
+      createRoomSync({ doc, scope, isRemoteOrigin, onUnreadable, mayEdit }),
+      createRoomUndo(),
     ],
     pin: pinHeld,
     setPin: (pin, move) => {

@@ -7,13 +7,13 @@ import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { documentToYjs } from '../src/collab/convert.js';
+import { encodeRoomDocument } from '../src/collab/convert.js';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
 import type { GuardPermissions } from '../src/collab/guard-comments.js';
 import { replayChange } from '../src/collab/replay.js';
 import { createRoomChangeGuard, openGuardWith } from '../src/collab/room-change-guard.js';
-import { createCollabSync } from '../src/collab/sync.js';
-import { createCollabUndo } from '../src/collab/undo.js';
+import { createRoomSync } from '../src/collab/sync.js';
+import { createRoomUndo } from '../src/collab/undo.js';
 import { keysOf } from '../src/components/keys-of.js';
 import { withElementIds } from '../src/engine/element-ids.js';
 import {
@@ -183,12 +183,12 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
         history: false,
         isRemote: isRemoteTransaction,
       }),
-      createCollabSync({
+      createRoomSync({
         doc,
         isRemoteOrigin: (origin) => origin === 'network',
         schedule: (run) => scheduled.push(run),
       }),
-      createCollabUndo({ captureTimeout: 0 }),
+      createRoomUndo({ captureTimeout: 0 }),
     ],
   });
   // Plugin views that paint, such as code highlighting, read the view's document.
@@ -297,7 +297,7 @@ export function guardedWriters<Name extends string>(
 
 /**
  * `guardedWriters` in a room a host seeds with a stored document as a room server does
- * (`documentToYjs`, DOCE-COLLAB-6.2), its format version and template pin with it.
+ * (`encodeRoomDocument`, DOCE-COLLAB-6.2), its format version and template pin with it.
  */
 export function guardedWritersOn<Name extends string>(
   file: DocumentFile,
@@ -308,7 +308,7 @@ export function guardedWritersOn<Name extends string>(
   const seed = new Doc();
   applyUpdate(
     seed,
-    documentToYjs(file, {
+    encodeRoomDocument(file, {
       schema: documentSchema,
       newId: () => (next += 1).toString(16).padStart(8, 'e'),
     }),

@@ -19,7 +19,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
-import { documentToYjs } from './convert.js';
+import { encodeRoomDocument } from './convert.js';
 import { readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import type { GuardReplay } from './guard-snapshots.js';
@@ -52,7 +52,7 @@ const file = (text: string): DocumentFile => ({
 
 function seeded(text: string) {
   const shadow = new Doc();
-  applyUpdate(shadow, documentToYjs(file(text), { schema }));
+  applyUpdate(shadow, encodeRoomDocument(file(text), { schema }));
   return shadow;
 }
 
@@ -198,7 +198,7 @@ describe('DOCE-COLLAB-7.3 guard self-check', () => {
             },
           }),
         },
-        seeds: { seed: () => Promise.resolve(documentToYjs(file('Original'), { schema })) },
+        seeds: { seed: () => Promise.resolve(encodeRoomDocument(file('Original'), { schema })) },
       },
     });
     const doc = new Doc();
@@ -263,7 +263,10 @@ async function suggestedRoom() {
   );
   if (!edit.ok) throw new Error(edit.error.message);
   const shadow = new Doc();
-  applyUpdate(shadow, documentToYjs(writeDocumentFile(state.apply(edit.value.tr).doc), { schema }));
+  applyUpdate(
+    shadow,
+    encodeRoomDocument(writeDocumentFile(state.apply(edit.value.tr).doc), { schema }),
+  );
   return shadow;
 }
 

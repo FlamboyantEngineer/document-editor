@@ -38,6 +38,21 @@ function formatOf(item: Item): { key: string; value: unknown } | null {
     : null;
 }
 
+// The shared types where a writer opened a suggested deletion that is still there: only text typed
+// into one of them can take a deletion from that writer's markers, so the reader reads their own
+// items, not every unit of a long text a letter went into.
+function deletionsOpenedBy(transaction: Transaction, client: number): Set<Type> {
+  const types = new Set<Type>();
+  const doc: unknown = transaction.doc;
+  if (!(doc instanceof Doc)) return types;
+  for (const struct of doc.store.clients.get(client) ?? []) {
+    if (!(struct instanceof YItem) || struct.deleted || !(struct.parent instanceof Type)) continue;
+    const format = formatOf(struct);
+    if (format && format.value !== null && isDeletionKey(format.key)) types.add(struct.parent);
+  }
+  return types;
+}
+
 // The shared types a transaction inserted text into.
 function typedParents(transaction: Transaction): Set<Type> {
   const types = new Set<Type>();
@@ -185,8 +200,11 @@ export function inheritedDeletions(
   client: number,
 ): readonly InheritedDeletion[] {
   const takes: Takes = (item, marker) => item.id.client !== client && marker.id.client === client;
+  const marked = deletionsOpenedBy(transaction, client);
+  const typed = [...typedParents(transaction)].filter((type) => marked.has(type));
+  if (typed.length === 0) return [];
   const reading: Reading = { transaction, takes, moved: movedUnder(transaction) };
-  return [...typedParents(transaction)].flatMap((type) => inheritedIn(reading, type));
+  return typed.flatMap((type) => inheritedIn(reading, type));
 }
 
 /**
