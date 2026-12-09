@@ -62,7 +62,6 @@ const VOLATILE_ATTRS = new Set([
 const GENERATED_ATTRS = new Set([
   'renderedAt',
   'provenance',
-  'signatures',
   'entryStart',
   'entryEnd',
   'codeBlockContinued',

@@ -12,6 +12,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { useEffect, useRef, useState } from 'react';
 import type { VersionChangeDisplay } from '../../engine/version-changes.js';
+import { compareVersionSettings } from '../../engine/version-settings.js';
 import type { DocumentVersion, EditorHost, EditorPerson, HostResult } from '../../host/adapters.js';
 import { type EditorCapabilities, READ_ONLY_CAPABILITIES } from '../../host/capabilities.js';
 import type { TemplateFile } from '../../model/format/template-format.js';
@@ -291,6 +292,22 @@ export function getHistoricalEditorProps<R>(
   };
 }
 
+// What the banner says under its title: the template the version pins, and, comparing two
+// versions, the settings they hold otherwise (DOCE-VERSIONS-1.14).
+function bannerDescription<R>(view: HistoricalView<R>, labels: DocumentHistoryLabels) {
+  const { version, previous } = view;
+  const settings = previous
+    ? compareVersionSettings(previous.state.doc, version.state.doc).flatMap(
+        (change) => change.setting ?? [],
+      )
+    : [];
+  const parts = [
+    version.pin ? labels.pinnedTemplate(version.pin) : null,
+    labels.changedSettings(settings),
+  ].filter((part) => part !== null);
+  return parts.length ? parts.join(' · ') : undefined;
+}
+
 /** Over a version shown in place of the document: what it is, its template, and the way back (DOCE-VERSIONS-5). */
 export function DocumentHistoryBanner<R>(props: DocumentHistoryBannerProps<R>) {
   const { versions, onReturn } = props;
@@ -311,7 +328,7 @@ export function DocumentHistoryBanner<R>(props: DocumentHistoryBannerProps<R>) {
           ? labels.comparing(titleOf(view.previous.version), title)
           : labels.viewing(title)
       }
-      description={shown.pin ? labels.pinnedTemplate(shown.pin) : undefined}
+      description={bannerDescription(view, labels)}
       actions={
         <Button
           onPress={() => {

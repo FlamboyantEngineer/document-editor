@@ -21,13 +21,16 @@ import { captionOwner, rowsMovedWhole } from './version-count-groups.js';
 import type { DeletedBlock } from './version-deleted-blocks.js';
 import { deletionsOf } from './version-deletions.js';
 import { pairUnmatchedBlocks } from './version-pairing.js';
+import { compareVersionSettings, type VersionSetting } from './version-settings.js';
 import { tableOf, tableText, type VersionTable, wholeTables } from './version-tables.js';
 
 export type { CompareSuggestions } from './version-blocks.js';
 export type { DeletedBlock } from './version-deleted-blocks.js';
+export type { VersionSetting } from './version-settings.js';
 
 /** How a block changed between two versions. */
-export type VersionChangeKind = 'insertion' | 'deletion' | 'modification' | 'formatting' | 'move';
+export type VersionChangeKind =
+  'insertion' | 'deletion' | 'modification' | 'formatting' | 'move' | 'settings';
 
 /** A target a block's runs point to: a link's address, or what a reference cites. */
 export type VersionChangeTarget = 'link' | 'reference';
@@ -100,6 +103,12 @@ export interface VersionChange {
   readonly changedObjects?: readonly number[] | undefined;
   /** For a block both versions hold: the object of each object character of its older text. */
   readonly previousObjects?: readonly ProseMirrorNode[] | undefined;
+  /**
+   * For a change of a setting (`settings`): which, of the document or of a section. Its `text` and
+   * `previousText` read the setting's values, a page header's or footer's as its text; it has no
+   * parts and is placed before every block (DOCE-VERSIONS-1.14).
+   */
+  readonly setting?: VersionSetting | undefined;
 }
 
 /** An older version read once, so newer versions are compared with it without reading it again. */
@@ -343,7 +352,7 @@ export const placeOfVersionChange = (change: VersionChange): number =>
 /**
  * The changes from an older version of a document to a newer one, in the newer one's order:
  * blocks inserted, deleted, moved, with changed text or targets, or with changed formatting or
- * containers only. Blocks without element ids that are alike enough compare as one block. Both
+ * containers only, and, before them, the document's and its sections' settings that changed. Blocks without element ids that are alike enough compare as one block. Both
  * versions' suggestions count as rejected, or as accepted when asked.
  */
 export function compareVersions(
@@ -402,6 +411,9 @@ function changesFrom(older: OlderVersion, newer: ProseMirrorNode): VersionChange
   }
   const last = after.findLast((block) => block.note === undefined);
   const versions = { older: older.doc, newer };
-  changes.push(...deletionsOf(before, { versions, newerByKey, last, tables: tables.deleted }));
+  changes.push(
+    ...deletionsOf(before, { versions, newerByKey, last, tables: tables.deleted }),
+    ...compareVersionSettings(older.doc, newer),
+  );
   return changes.sort((a, b) => placeOfVersionChange(a) - placeOfVersionChange(b));
 }

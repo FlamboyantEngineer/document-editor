@@ -67,7 +67,14 @@ export function outsideScopeDecorations(
 
 /** Counts changes by kind. */
 export function countVersionChanges(changes: readonly VersionChange[]): VersionChangeCounts {
-  const counts = { insertion: 0, deletion: 0, modification: 0, formatting: 0, move: 0 };
+  const counts = {
+    insertion: 0,
+    deletion: 0,
+    modification: 0,
+    formatting: 0,
+    move: 0,
+    settings: 0,
+  };
   const counted = new Set<string>();
   let total = 0;
   for (const change of changes) {
