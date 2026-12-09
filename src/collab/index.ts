@@ -41,14 +41,6 @@ export {
   type RoomGuardRequest,
   type RoomPermissions,
 } from './room-change-guard.js';
-export {
-  createRoomChangeWatch,
-  type RoomChange,
-  type RoomChangeActor,
-  type RoomChangeOptions,
-  type RoomChangePermission,
-  type RoomChangeWatch,
-} from './room-changes.js';
 export { createRoomScope, type RoomScope } from './room-scope.js';
 export {
   type CollabChange,
