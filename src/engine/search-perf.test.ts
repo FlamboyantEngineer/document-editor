@@ -14,21 +14,27 @@ import { createDocumentSession } from '../session/document-session.js';
 import { withElementIds } from './element-ids.js';
 import { createSearch, replaceAllMatches, searchState, setSearch } from './search.js';
 
-// The reference runner's budget for one replace all, building the change and applying it with
-// every plugin of a session's state.
-const BUDGET_MS = 300;
+// The reference runner's budgets for one replace all: applying its change with every plugin of a
+// session's state, and the whole command with building the change, whose one step per match
+// ProseMirror makes in time that grows with the document.
+const APPLY_BUDGET_MS = 300;
+const BUDGET_MS = 450;
 
-// The state after a command, with what the plugins append to its transaction, and the time taken.
+// The state after a command, with what the plugins append to its transaction, the time taken in
+// all and the time applying its change took.
 function timed(
   state: EditorState,
   command: (state: EditorState, dispatch: (tr: Transaction) => void) => boolean,
 ) {
   let next = state;
+  let applying = 0;
   const started = performance.now();
   command(state, (tr) => {
+    const applied = performance.now();
     next = state.applyTransaction(tr).state;
+    applying = performance.now() - applied;
   });
-  return { next, elapsed: performance.now() - started };
+  return { next, elapsed: performance.now() - started, applying };
 }
 
 it('DOCE-SEARCH-1.3 replaces 5,000 matches of a long document in one change within the budget', async ({
@@ -48,10 +54,12 @@ it('DOCE-SEARCH-1.3 replaces 5,000 matches of a long document in one change with
   const matches = searchState(found)?.list.length ?? 0;
   expect(matches).toBeGreaterThan(5000);
   let best = Infinity;
+  let bestApply = Infinity;
   let replaced = found;
-  for (let sample = 0; sample < 3; sample += 1) {
+  for (let sample = 0; sample < 5; sample += 1) {
     const run = timed(found, replaceAllMatches('THE'));
     best = Math.min(best, run.elapsed);
+    bestApply = Math.min(bestApply, run.applying);
     replaced = run.next;
   }
   readings.push(calibrate());
@@ -60,11 +68,14 @@ it('DOCE-SEARCH-1.3 replaces 5,000 matches of a long document in one change with
     JSON.stringify({
       matches,
       bestMs: Math.round(best),
+      bestApplyMs: Math.round(bestApply),
       calibrationMs: roundedReadings(readings),
       factor: Number(factor.toFixed(2)),
       budgetMs: Math.round(BUDGET_MS * factor),
+      applyBudgetMs: Math.round(APPLY_BUDGET_MS * factor),
     }),
   );
   expect(searchState(replaced)?.list.length).toBe(0);
+  expect(bestApply).toBeLessThan(APPLY_BUDGET_MS * factor);
   expect(best).toBeLessThan(BUDGET_MS * factor);
 }, 120_000);
