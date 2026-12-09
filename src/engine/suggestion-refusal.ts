@@ -38,7 +38,9 @@ import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction
  * edit that changes another writer's pending suggestion (`othersSuggestion`, DOCE-SUGGESTIONS-1.15).
  * A local change that another writer's change, arriving while it waited, left nowhere to go is
  * not made either (`merge`, DOCE-COLLAB-4.13). Typing or deleting in an equation's source or a
- * variable's text, which take no suggestion marks, cannot be suggested (`unmarked`).
+ * variable's text, which take no suggestion marks, cannot be suggested (`unmarked`). A writer's
+ * change, suggested or not, that touches a position the edit lock locks is not made either
+ * (`locked`, DOCE-EDITING-4.1).
  */
 export type SuggestionRefusalReason = (typeof REFUSAL_REASONS)[number];
 
@@ -56,6 +58,7 @@ const REFUSAL_REASONS = [
   'othersSuggestion',
   'merge',
   'unmarked',
+  'locked',
 ] as const;
 
 const isRefusalReason = (value: unknown): value is SuggestionRefusalReason =>

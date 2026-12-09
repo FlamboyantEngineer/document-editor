@@ -232,8 +232,10 @@ An undo or a redo of the history is a writer's change, so one that would change 
 
 A range is checked in time that grows with its length, not with its length times the document's: a lock that knows its shape answers a run of positions at once (`withRangeForm`), as asking each position would, as the locked sections (`createTemplateSectionLock`) do by the sections the run reaches and `combineLocks` does by its locks; any other lock is asked position by position. An undo or redo the lock let through is not checked again when it is dispatched. Checking bold over a whole document of 600 blocks, and its undo, against the locked sections takes at most 2.2 times as long as over 360 blocks.
 
-Implementation: `src/engine/edit-lock.ts`, `src/engine/undo-commands.ts`, `src/engine/template-sync.ts`
-Verification: `src/engine/edit-lock.test.ts`, `src/engine/undo-commands.test.ts`, `src/engine/edit-lock-ranges.test.ts`, `src/engine/edit-lock-perf.test.ts`
+The editor keeps a refusal and says it: a writer's change the lock refuses, as typing, Backspace, Delete, Enter, cut, paste or formatting over a selection that reaches a locked position, or typing inside a locked block, is not made, and the editor dispatches in its place a change that only records why (`writerChange`, the reason `locked` of `getSuggestionRefusal`), whether or not the writer suggests. The editor's banner then says "Part of the selection is locked, so nothing changed" (`editLocked`, DOCE-EDITOR-7.8), once for each refusal, and the base library's banner announces it. What the lock refuses does not change: a change is refused whole, never made on its unlocked part.
+
+Implementation: `src/engine/edit-lock.ts`, `src/engine/undo-commands.ts`, `src/engine/template-sync.ts`, `src/engine/writer-change.ts`
+Verification: `src/engine/edit-lock.test.ts`, `src/engine/undo-commands.test.ts`, `src/engine/edit-lock-ranges.test.ts`, `src/engine/edit-lock-perf.test.ts`, `src/components/document-editor/edit-locked-banner.test.tsx`, `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITING-4.2 - Locked sections by default
 
