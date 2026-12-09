@@ -5,7 +5,7 @@ import { deleteSelection, joinBackward, joinForward, splitBlock } from 'prosemir
 import type { Node } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { seededRandom } from '../../test/collab-fixtures.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import {
   blocksOf,
   paragraph,
