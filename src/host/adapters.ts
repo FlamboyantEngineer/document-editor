@@ -14,9 +14,12 @@ import type { ScriptRunnerAdapter } from './script-adapters.js';
 import type { SelectionActionsAdapter } from './selection-action-adapters.js';
 import type { CollaborationAdapter, DraftsAdapter, LifecycleAdapter } from './session-adapters.js';
 
-/** A failure the host reports for a request it could not complete. */
+/**
+ * A failure the host reports for a request it could not complete, or the editor for a stored
+ * document it cannot read (`unreadable`): one asking again will not change, so nothing retries it.
+ */
 export interface HostError {
-  kind: 'not-found' | 'denied' | 'conflict' | 'unavailable';
+  kind: 'not-found' | 'denied' | 'conflict' | 'unavailable' | 'unreadable';
   /** Text the editor may show the reader. */
   message?: string | undefined;
 }

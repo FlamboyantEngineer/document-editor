@@ -111,6 +111,30 @@ describe('createDocumentSession in store mode', () => {
     expect(session.document.get()).toBeNull();
   });
 
+  it('DOCE-SESSION-1.2 reports a stored document it cannot read as unreadable, once', async () => {
+    const host = hostWith({ formatVersion: 1, sections: [] });
+    const load = vi.spyOn(host.documents, 'load');
+    const session = open(host);
+    expect(await session.ready).toBe(false);
+    expect(session.status.get()).toMatchObject({ load: 'failed', error: { kind: 'unreadable' } });
+    expect(session.status.get().error?.message).toContain('document');
+    expect(session.document.get()).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('DOCE-SESSION-1.2 opens a stored document with a node it cannot read, leaving the node out', async () => {
+    const damaged: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        { name: null, content: [...(DOCUMENT.sections[0]?.content ?? []), { type: 'table' }] },
+      ],
+    };
+    const session = open(hostWith(damaged));
+    expect(await session.ready).toBe(true);
+    const { doc } = shown(session).state;
+    expect(doc.textBetween(0, doc.content.size)).toBe('Hello');
+  });
+
   it('DOCE-SESSION-1.3 stops loading when closed before it opens', async () => {
     const host = hostWith();
     const read = vi.spyOn(host.documents, 'load');
