@@ -157,7 +157,7 @@ describe('writing then reading Markdown', () => {
           { type: 'listItem', content: [paragraph(text('example')), definitionCode] },
           {
             type: 'listItem',
-            content: [{ type: 'blockquote', content: [definitionCode] }],
+            content: [{ type: 'paragraph' }, { type: 'blockquote', content: [definitionCode] }],
           },
         ],
       },
