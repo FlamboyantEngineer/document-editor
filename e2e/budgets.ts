@@ -171,6 +171,12 @@ export const BUDGETS = {
     target: '≤ 32',
     meets: atMost(32),
   },
+  latencyRoom300: {
+    bar: 'Room typing',
+    metric: 'p95 keystroke work, 300 pages, two editors and a guarded room in one page (ms)',
+    target: '≤ 80',
+    meets: atMost(80),
+  },
   latencyRemote300: {
     bar: 'Remote typing',
     metric: 'p95 remote keystroke to frame drawn, 300 pages (ms)',
@@ -393,9 +399,14 @@ export function percentile(values: readonly number[], fraction: number): number 
  * its input has been handled, then from the start of the frame that draws it until that frame is
  * drawn. A key whose handling runs into that frame counts from its press to the frame drawn. A key
  * pressed while the page is still busy, as with the chrome following the key before, waits for it,
- * and the wait counts.
+ * and the wait counts. `settled` waits for the lab's pages after the last key, the stress lab's by
+ * default.
  */
-export async function keystrokeWork(page: Page, keys: number): Promise<number[]> {
+export async function keystrokeWork(
+  page: Page,
+  keys: number,
+  settled: (page: Page) => Promise<void> = settle,
+): Promise<number[]> {
   await page.evaluate(() => {
     const works: number[] = [];
     Object.assign(window, { keyWorks: works });
@@ -421,7 +432,7 @@ export async function keystrokeWork(page: Page, keys: number): Promise<number[]>
     );
   });
   await page.keyboard.type('x'.repeat(keys), { delay: 60 });
-  await settle(page);
+  await settled(page);
   return page.evaluate(() => window.keyWorks);
 }
 

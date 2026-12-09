@@ -4,7 +4,9 @@
 // own, then come back and merge, and either can switch between the pages and the web layout. The
 // page shows the harness the document each writer's editor holds (`window.collabRoom`). With
 // `?document=long`, the document ends with code and a list of contents too long for one page, which
-// the pages split while the room holds each whole. The writers' pages are laid out by the layout
+// the pages split while the room holds each whole. With `?document=stress`, the room holds the scale
+// lab's document of the size `size` names (about 300 pages by default), behind the room's write
+// guard, so typing in a room is timed at the sizes the performance budgets name. The writers' pages are laid out by the layout
 // engine, and the probe opens a writer's stored document afresh in a third editor below them, so a
 // test compares each writer's pages with a fresh layout.
 
@@ -37,14 +39,34 @@ import { documentSchema } from '../../test/document-markup.js';
 import { createSessionRooms } from '../../test/session-rooms.js';
 import { sampleDocument } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
+import {
+  createGuardControls,
+  createRoomLog,
+  guardedRules,
+  roomReports,
+  WRITER_RIGHTS,
+} from './room-guard.js';
 import { LAB_FONTS } from './served-fonts.js';
+import { SCALE_DOCUMENTS } from './stress/scale-documents.js';
 
 const DOCUMENT_ID = 'collab-room';
 
-// The lab's document, with a long listing and a long list of contents after it when asked.
+const QUERY = new URLSearchParams(window.location.search);
+
+const STRESS = QUERY.get('document') === 'stress';
+
+// The scale lab's size shown unless `size` names another: about 300 pages.
+const STRESS_SIZE = 3;
+
+// The lab's document: the scale lab's of the size asked, or the sample, with a long listing and a
+// long list of contents after it when asked.
 function labDocument(): DocumentFile {
+  if (STRESS) {
+    const asked = SCALE_DOCUMENTS[Number(QUERY.get('size') ?? STRESS_SIZE)];
+    return (asked ?? SCALE_DOCUMENTS[STRESS_SIZE]).build();
+  }
   const file = sampleDocument(['Startup', 'Shutdown']);
-  if (new URLSearchParams(window.location.search).get('document') !== 'long') return file;
+  if (QUERY.get('document') !== 'long') return file;
   const lines = Array.from({ length: 90 }, (_, index) => `step ${String(index + 1)} = done`);
   const steps = Array.from({ length: 70 }, (_, index) => ({
     type: 'heading',
@@ -62,7 +84,27 @@ function labDocument(): DocumentFile {
 // The writers' served fonts, which their pages are laid out with (DOCE-HOST-1.14.1).
 const FONTS = LAB_FONTS;
 
-const ROOMS = createSessionRooms({ documents: [{ id: DOCUMENT_ID, content: labDocument() }] });
+// The stress document's room has the write guard on, each writer with a writer's rights. Its server
+// verifies the guard and stores the room when a room server would by default, 2 s after the last
+// change: on 300 pages each takes tens of milliseconds of this page's time, which a server spends on
+// its own machine.
+const GUARD = createGuardControls({ ada: WRITER_RIGHTS, grace: WRITER_RIGHTS });
+const LOG = createRoomLog();
+
+const ROOM_OPTIONS = {
+  documents: [{ id: DOCUMENT_ID, content: labDocument() }],
+  ...roomReports(LOG),
+};
+
+const ROOMS = createSessionRooms(
+  STRESS
+    ? {
+        ...ROOM_OPTIONS,
+        rules: guardedRules({ schema: documentSchema, log: LOG, verifyIdleMs: 2000 }, GUARD),
+        store: { debounceMs: 2000, maxDebounceMs: 10_000 },
+      }
+    : ROOM_OPTIONS,
+);
 
 interface Writer {
   id: string;
@@ -135,6 +177,8 @@ export interface CollabRoomProbe {
   openFresh(file: DocumentFile): void;
   /** The fresh editor's pages' layout, once it has one. */
   freshLayout(): PagesLayout | null;
+  /** What the room server refused, repaired and reloaded, in order. */
+  roomLog(): string[];
 }
 
 const STATES = new Map<string, EditorState>();
@@ -219,6 +263,7 @@ const probe: CollabRoomProbe = {
   },
   openFresh: (file) => FRESH.open?.(file),
   freshLayout: () => FRESH.handle?.pagesLayout() ?? null,
+  roomLog: () => LOG.get().map((entry) => entry.text),
 };
 Object.assign(window, { collabRoom: probe });
 

@@ -47,6 +47,12 @@ export interface SessionRoomsOptions {
   logger?: RoomLogger | undefined;
   /** What happens in the rooms, such as a guard repaired after its self-check. */
   events?: RoomEvents | undefined;
+  /**
+   * How long after a change, and at most after the first one not stored, the server stores a room:
+   * 20 and 100 ms by default, so tests see their changes stored soon; a lab that times typing
+   * takes a room server's own defaults, 2 and 10 s, as storing a long room costs its page's time.
+   */
+  store?: { readonly debounceMs: number; readonly maxDebounceMs: number } | undefined;
 }
 
 export interface SessionRooms {
@@ -78,17 +84,23 @@ export function roomSeed(content: DocumentFile): Uint8Array {
 
 type ServerOptions = Pick<
   SessionRoomsOptions,
-  'readers' | 'refused' | 'persistence' | 'rules' | 'logger' | 'events'
+  'readers' | 'refused' | 'persistence' | 'rules' | 'logger' | 'events' | 'store'
 >;
 
 function startServer(
   documents: SessionRoomsOptions['documents'],
-  { readers = [], refused = [], persistence = createMemoryPersistence(), ...host }: ServerOptions,
+  {
+    readers = [],
+    refused = [],
+    persistence = createMemoryPersistence(),
+    store = { debounceMs: 20, maxDebounceMs: 100 },
+    ...host
+  }: ServerOptions,
 ) {
   const { rules } = host;
   return createRoomServer({
-    storeDebounceMs: 20,
-    storeMaxDebounceMs: 100,
+    storeDebounceMs: store.debounceMs,
+    storeMaxDebounceMs: store.maxDebounceMs,
     host: {
       seeds: {
         seed: (room) => {

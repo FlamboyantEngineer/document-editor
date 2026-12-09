@@ -133,14 +133,19 @@ export const permissionsOf = (rights: RoomRights | undefined): RoomPermissions =
 
 /**
  * Write rules for one room: a guard on the server's shadow, for the room's whole document or for
- * the fields named, which verifies itself soon after each change.
+ * the fields named, which verifies itself soon after each change, 200 ms after the last by default.
  */
 export function guardedRules(
-  { schema, fields, log }: { schema: Schema; fields?: readonly string[]; log: RoomLog },
+  {
+    schema,
+    fields,
+    log,
+    verifyIdleMs = 200,
+  }: { schema: Schema; fields?: readonly string[]; log: RoomLog; verifyIdleMs?: number },
   controls: Pick<RoomGuardControls, 'rights'> & { faultPending: () => boolean },
 ): RoomWriteRules {
   return {
-    verifyIdleMs: 200,
+    verifyIdleMs,
     openGuard: (shadow): RoomWriteGuard => {
       const doc = shadow;
       const guard = createRoomChangeGuard(doc, {

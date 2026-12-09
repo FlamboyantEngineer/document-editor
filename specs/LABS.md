@@ -146,6 +146,13 @@ On the scale lab's 300 pages with a host's chrome (`chrome=host`, DOCE-LABS-2.4)
 Implementation: `e2e/budgets.ts`, `labs/src/stress/stress-lab.tsx`
 Verification: `e2e/chrome-typing.performance.spec.ts`
 
+### DOCE-LABS-2.10 - Typing budget in a room
+
+The shared room lab shall open the scale lab's documents in its room with `?document=stress`, at the size `size` names (DOCE-LABS-2.4; about 300 pages by default), both writers holding a writer's rights behind the room's write guard (`createRoomChangeGuard`), whose server verifies the guard and stores the room when a room server does by default, 2 s after the last change, rather than at once as for tests. On 300 pages the CI's timing job shall hold the room typing budget for one writer typing: p95 of each key's own work (`keystrokeWork`) over 60 keys within 80 ms. That work counts two editors and the room server in one page: the typing writer's editor, the binding sending each letter, the guard checking it and the other writer's editor taking it, so the budget is not the one editor's 32 ms (DOCE-LABS-2.3) but that of two editors, 64 ms, and the guard's check of each change, which DOCE-COLLAB-7.2 budgets apart; every letter reaches the other writer, and the room's log shows no refusal. On CI the reading is written into the file the timing job prints as its last step.
+
+Implementation: `labs/src/collab-room.lab.tsx`, `labs/src/room-guard.ts`, `labs/src/stress/scale-documents.ts`, `test/session-rooms.ts`, `e2e/budgets.ts`
+Verification: `e2e/room-typing.performance.spec.ts`
+
 ## DOCE-LABS-3 - Editor labs
 
 ### DOCE-LABS-3.1 - The template editor beside a document
