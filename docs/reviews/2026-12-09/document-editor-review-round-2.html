@@ -995,7 +995,9 @@
             A Chromium fixture checked all 48 page counters in a 12-page document across the editor,
             viewer, layout print and snapshot export. The editor and viewer kept the same
             reservation at 50% zoom. A PDF text check retained the header, body and footer labels on
-            page 12.
+            page 12. In PDFs with a code gutter, Poppler’s default reading-order heuristic can group
+            the spaced footer tokens with the code columns. Position-based extraction and the PDF
+            stream both put “Page 1 of 3” together on the correct physical row.
           </p>
         </article>
         <article>
@@ -1004,6 +1006,16 @@
             Both original cases from the weekly random-document run passed on the rebuilt editor.
             The two reproductions cover seed 2 on the base template at 50% and seed 6 on a random
             template at 100%. Other seeds and platforms remain within the scope of the weekly issue.
+          </p>
+        </article>
+        <article>
+          <h3>Browser test corrections</h3>
+          <p>
+            A trace showed the shared-room test clicked an old screen coordinate after the heading
+            moved. Clicking the heading through its locator passed 20 parallel repetitions and the
+            full nine-test room suite. The PDF check now validates whole physical rows when default
+            extraction splits a page into columns. All 23 print cases passed, including controls
+            that remove a counter or introduce an unintended wrap.
           </p>
         </article>
         <article>
