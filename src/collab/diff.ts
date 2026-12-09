@@ -13,7 +13,7 @@ import { appendChildrenGap } from './children-gap.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
 import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
 import { diffInlineByRanges } from './inline-change.js';
-import { isFlowContainer } from './room-layout.js';
+import { isFlowContainer, roomNameOf } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
 import { type HeldDeletions, heldDeletions, keptTextChange } from './suggested-match.js';
 import { appendRowByColumn } from './table-diff.js';
@@ -85,7 +85,8 @@ function diffChildren(
   }
   if (start > 0) change.retain(start);
   const within = placesOfChildren(a, b, places);
-  if (endA - start === 1 && endB - start === 1 && a.child(start).type === b.child(start).type) {
+  const sameName = () => roomNameOf(a.child(start).type) === roomNameOf(b.child(start).type);
+  if (endA - start === 1 && endB - start === 1 && sameName()) {
     change.modify(
       diffNodes(a.child(start), b.child(start), {
         places: within(start, start),

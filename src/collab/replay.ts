@@ -31,7 +31,7 @@ import {
 import { replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
 import { insertedContent, positionOfUnit, replayFormat, replayKey, snap } from './replay-steps.js';
-import { isFlowContainer } from './room-layout.js';
+import { HEADER_KEY, isFlowContainer, readRoomType, roomNameOf } from './room-layout.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
 
@@ -83,6 +83,14 @@ const nodeAt = ({ tr, at }: Place): Node => {
   return node;
 };
 
+// A cell's header flag set or taken away (DOCE-TABLES-1.8): the cell becomes a header cell or a
+// plain one.
+function replayHeader(place: Place, header: boolean): void {
+  const node = nodeAt(place);
+  const type = readRoomType(place.schema, roomNameOf(node.type), header);
+  if (type && type !== node.type) place.tr.setNodeMarkup(place.at, type, node.attrs);
+}
+
 function replayAttrs(place: Place, change: AnyDelta): void {
   for (const op of change.attrs) {
     const set = $setAttrOp.check(op);
@@ -92,6 +100,10 @@ function replayAttrs(place: Place, change: AnyDelta): void {
     const keyed = place.at < 0 ? keyedAttrOf(key) : null;
     if (keyed) {
       replayKey(place.tr, keyed, set ? op.value : undefined);
+      continue;
+    }
+    if (key === HEADER_KEY && place.at >= 0) {
+      replayHeader(place, set && op.value === true);
       continue;
     }
     const value: unknown = set ? op.value : nodeAt(place).type.spec.attrs?.[key]?.default;
