@@ -16,6 +16,7 @@ import {
   writeDocumentFile,
 } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
+import { ELEMENT_ID_PATTERN, forEachStoredElement, withElementIds } from './element-ids.js';
 import {
   applyEmbedUpdate,
   createEmbedStatus,
@@ -57,6 +58,12 @@ function stateWith(content: StoredNode[], plugins = createDocumentEditing(docume
   const file = { formatVersion: 1 as const, sections: [{ name: null, content }] };
   const doc = readDocumentFile(file, documentSchema).doc;
   return EditorState.create({ doc, plugins });
+}
+
+// A state on the content identified as an opened document is (DOCE-EDITING-1.4).
+function openedWith(content: StoredNode[], plugins = createDocumentEditing(documentSchema)) {
+  const { doc } = stateWith(content, plugins);
+  return EditorState.create({ doc: withElementIds(doc), plugins });
 }
 
 const STORED: StoredNode[] = [
@@ -218,6 +225,19 @@ describe('embed lock', () => {
     // A remote change passes.
     const remote = state.apply(markRemote(state.tr.insertText('x', inCell)));
     expect(textOf(embedOf(remote).node)).toBe('xPumpValve');
+  });
+
+  it('DOCE-EMBEDS-2.1 gives the elements of a pasted copy of an embed ids of their own', () => {
+    const state = openedWith(STORED);
+    const { node } = embedOf(state);
+    const end = state.doc.content.size;
+    // A whole copy, as a paste of the embed brings it, keeps the ids its original holds.
+    const pasted = state.applyTransaction(state.tr.insert(end, node.copy(node.content))).state;
+    expect(listEmbeds(pasted.doc)).toHaveLength(2);
+    const ids: unknown[] = [];
+    forEachStoredElement(pasted.doc, (element) => ids.push(element.attrs.dataId));
+    expect(ids.every((id) => typeof id === 'string' && ELEMENT_ID_PATTERN.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('DOCE-EMBEDS-2.2 pastes a copy of part of an embed as the content it holds', () => {
@@ -409,7 +429,7 @@ describe('embed status and updates', () => {
       ...createDocumentEditing(documentSchema),
       createEmbedStatus({ source: adapter, delay: 0 }),
     ];
-    const view = viewOf(stateWith(STORED, plugins));
+    const view = viewOf(openedWith(STORED, plugins));
     await settle();
     expect(await updateEmbed(view, adapter, { pos: embedOf(view.state).pos })).toBe(true);
     const updated = embedOf(view.state).node;

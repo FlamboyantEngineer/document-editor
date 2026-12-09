@@ -6,7 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { caretAt, runCommand } from '../../test/footnote-fixtures.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { requireDefined } from '../utils/value-guards.js';
 import { createEditLock, isPositionLocked } from './edit-lock.js';
+import {
+  createElementIds,
+  ELEMENT_ID_PATTERN,
+  forEachStoredElement,
+  withElementIds,
+} from './element-ids.js';
 import { markDerived, markRemote, markSystemChange } from './transaction-kind.js';
 
 const paragraph = (value: string): StoredNode => ({
@@ -157,6 +164,23 @@ describe('edit lock', () => {
     const retyped = state.apply(state.tr.setNodeMarkup(list, numbered));
     expect(retyped.doc.nodeAt(list)?.type).toBe(numbered);
     expect(textOf(retyped)).toBe(textOf(state));
+  });
+
+  it('DOCE-EDITING-4.1 lets the ids a writer’s insertion needs through, on content it locks', () => {
+    const doc = withElementIds(stateOf().doc);
+    const plugins = [createEditLock({ isLocked: lockedBlock }), createElementIds()];
+    const state = EditorState.create({ doc, plugins });
+    // A pasted block the lock covers once it is in: the paste passes, so its id must too.
+    const pasted = documentSchema.nodes.paragraph?.create(null, documentSchema.text('Fixed copy'));
+    const after = state.apply(
+      state.tr.insert(positionOf(state, 'Open') + 5, requireDefined(pasted, 'a paragraph')),
+    );
+    expect(textOf(after)).toBe('OpenFixed copyFixedAlso open');
+    const ids: unknown[] = [];
+    forEachStoredElement(after.doc, (element) => ids.push(element.attrs.dataId));
+    expect(ids).toHaveLength(4);
+    expect(ids.every((id) => typeof id === 'string' && ELEMENT_ID_PATTERN.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(4);
   });
 
   it('DOCE-EDITING-4.1 lets remote, derived and system changes to locked content through', () => {
