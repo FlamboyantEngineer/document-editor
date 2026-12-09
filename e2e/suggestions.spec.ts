@@ -301,6 +301,24 @@ test.describe('suggestions lab', () => {
     await expect(block(page, 'Closing')).toHaveText('Closing ends here.');
   });
 
+  test('DOCE-SUGGESTIONS-1.5 DOCE-EDITOR-7.8 refuses typing and deleting in code, and says why', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('suggestions');
+    const code = content(page).locator('pre > code');
+    const listed = suggestions(page).getByRole('listitem');
+    const before = await listed.count();
+    await caretBefore(page, '(fault)');
+    await page.keyboard.type('ZZ');
+    const notices = page.getByRole('region', { name: 'Document notices' });
+    await expect(notices.getByText('This change was not made')).toBeVisible();
+    await expect(notices.getByText(/typing or deleting inside code/)).toBeVisible();
+    await page.keyboard.press('Backspace');
+    await expect(code).toHaveText('report(fault);');
+    await expect(listed).toHaveCount(before);
+  });
+
   test('DOCE-SUGGESTIONS-3.3 accepts and rejects suggestions from the list', async ({
     lab,
     page,

@@ -23,7 +23,7 @@ import { ownBreakTyping, ownTakenBreakAt } from './suggested-breaks.js';
 import { footnoteStep, marksOthersNote } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
 import { applyJoin, type JoinPlan, planJoin } from './suggested-joins.js';
-import { cannotSuggestDeleting, wholeBlocks } from './suggested-objects.js';
+import { cannotSuggestDeleting, inUnmarkedText, wholeBlocks } from './suggested-objects.js';
 import { isBlocksPaste, suggestPaste } from './suggested-paste.js';
 import { replacesWholeBlocks, suggestWholeBlocks } from './suggested-replacement.js';
 import { isSystemChange } from './transaction-kind.js';
@@ -227,6 +227,9 @@ function suggestInline(
   { inline, backward }: { inline: Fragment; backward: boolean },
 ): number | null {
   const { tr } = suggesting;
+  // Code, an equation's source and a variable's text take no suggestion marks: an edit there would
+  // be made unsuggested, or a deletion made as nothing.
+  if (inUnmarkedText(tr.doc, from) || inUnmarkedText(tr.doc, to)) return null;
   const join = from < to ? planJoin(suggesting, [from, to], { inline, backward }) : undefined;
   if (join === null || isNumber(join)) return join;
   if (from < to && cannotSuggestDeleting(tr.doc, [from, to], suggesting.author)) return null;

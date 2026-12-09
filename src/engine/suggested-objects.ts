@@ -20,6 +20,15 @@ function takesSuggestionMarks(block: ProseMirrorNode): boolean {
   return Boolean(deletion && block.type.allowsMarkType(deletion));
 }
 
+/**
+ * Whether a position lies in text that takes no suggestion marks: a code block's, an equation's
+ * source or a variable's. Typing or deleting there cannot be suggested (DOCE-SUGGESTIONS-1.5).
+ */
+export function inUnmarkedText(doc: ProseMirrorNode, pos: number): boolean {
+  const { parent } = doc.resolve(pos);
+  return parent.inlineContent && !takesSuggestionMarks(parent);
+}
+
 // The blocks a range covers whole that a suggestion deletes as blocks, outermost first: a figure, a
 // table, a code block, an equation or a layout section, which a reader accepts or rejects whole
 // rather than leaving it empty.

@@ -1,5 +1,5 @@
 import { joinBackward, lift } from 'prosemirror-commands';
-import type { Node } from 'prosemirror-model';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -34,6 +34,12 @@ function caretIn(state: EditorState, value: string): EditorState {
     return at < 0;
   });
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
+}
+
+// A state whose caret is inside a text, and the text's position.
+function inText(state: EditorState, value: string): [EditorState, number] {
+  const placed = caretIn(state, value);
+  return [placed, placed.selection.from];
 }
 
 // What suggest mode does with a command's change: the state after it, and why it was refused.
@@ -115,5 +121,62 @@ describe('a change suggest mode cannot record', () => {
     const typed = refused.apply(refused.tr.insertText('X'));
     expect(getSuggestionRefusal(typed)).toBeNull();
     expect(getSuggestionRefusal(suggested(typed, wrap))).toEqual({ reason: 'structure', count: 2 });
+  });
+
+  describe('DOCE-SUGGESTIONS-1.5 text that takes no suggestion marks', () => {
+    const code: StoredNode = {
+      type: 'codeBlock',
+      content: [{ type: 'caption' }, { type: 'text', text: 'let total = 1;' }],
+    };
+    const equation: StoredNode = { type: 'mathBlock', attrs: { source: 'a^2 + b^2' } };
+    const inline: StoredNode = {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'Area ' },
+        { type: 'math', attrs: { source: 'r^2' } },
+      ],
+    };
+    const cases: [string, () => [EditorState, number]][] = [
+      ['a code block', () => inText(stateOf(code), 'total')],
+      ['an equation block', () => inText(stateOf(equation), 'b^2')],
+      ['an inline equation', () => inText(stateOf(inline), 'r^2')],
+      [
+        'a variable',
+        () => {
+          const { template_variable: variable, paragraph: block } = documentSchema.nodes;
+          if (!variable || !block) throw new Error('The schema should have variables.');
+          const doc = stateOf(paragraph('Title: ')).doc;
+          let at = -1;
+          doc.descendants((node, pos) => {
+            if (node.isTextblock && at < 0) at = pos + node.nodeSize - 1;
+            return at < 0;
+          });
+          const filled = variable.create(
+            { variableKey: 'document.title' },
+            documentSchema.text('Report'),
+          );
+          const state = EditorState.create({
+            doc: doc.replace(at, at, new Slice(Fragment.from(filled), 0, 0)),
+            plugins: createDocumentEditing(documentSchema),
+          });
+          return inText(state, 'Report');
+        },
+      ],
+    ];
+
+    it.each(cases)('refuses typing and deleting in %s, with the reason code', (_name, make) => {
+      const [state, at] = make();
+      for (const change of [
+        (each: EditorState) => each.tr.insertText('ZZ', at),
+        (each: EditorState) => each.tr.delete(at, at + 1),
+      ]) {
+        const tr = change(state);
+        expect(suggestTransaction(tr, state, { author: 'writer' })).toBeNull();
+        expect(suggestionRefusalReason(tr)).toBe('code');
+        const refused = state.apply(markSuggestionRefused(state, tr, { author: 'writer' }));
+        expect(refused.doc.eq(state.doc)).toBe(true);
+        expect(getSuggestionRefusal(refused)?.reason).toBe('code');
+      }
+    });
   });
 });
