@@ -112,7 +112,7 @@ function childAt(type: Type, index: number): Type | null {
  * no block without a marker, and keeps the shapes it has: it is left as it is (`changeTargetOf`),
  * and the types its change goes into are those the diff found in it.
  */
-export function settleFlowsOnPath(
+function settleFlowsOnPath(
   schema: Schema,
   target: { type: Type; node: NodeType },
   change: AnyDelta,
@@ -133,4 +133,10 @@ export function settleFlowsOnPath(
       index += 1;
     }
   }
+}
+
+/** Applies a document delta after settling the flows it reaches, inside the caller's transaction. */
+export function applyDocumentChange(type: Type, schema: Schema, change: AnyDelta): void {
+  settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
+  type.applyDelta(change);
 }

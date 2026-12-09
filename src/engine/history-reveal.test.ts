@@ -1,11 +1,11 @@
-import { history } from 'prosemirror-history';
-import { EditorState, type Transaction } from 'prosemirror-state';
+import { history, isHistoryTransaction } from 'prosemirror-history';
+import { EditorState, Plugin, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
-import { revealHistoryChange } from './history-reveal.js';
-import { undoCommand } from './undo-commands.js';
+import { createHistoryReveal, revealHistoryChange } from './history-reveal.js';
+import { redoCommand, undoCommand } from './undo-commands.js';
 
 // A view in an area 300 pixels high from the window's top, its caret `caretTop` down the window.
 function viewIn(state: EditorState, caretTop: number) {
@@ -22,8 +22,11 @@ function viewIn(state: EditorState, caretTop: number) {
 }
 
 // A state with a change made and then undone, and whether the undo asked to scroll.
-function undone() {
-  let state = EditorState.create({ doc: parseMarkup('<p>Alpha</p>'), plugins: [history()] });
+function undone(...plugins: Plugin[]) {
+  let state = EditorState.create({
+    doc: parseMarkup('<p>Alpha</p>'),
+    plugins: [history(), createHistoryReveal(), ...plugins],
+  });
   let scrolls = false;
   const dispatch = (tr: Transaction) => {
     scrolls = tr.scrolledIntoView;
@@ -51,6 +54,31 @@ describe('history reveal', () => {
     const { view, scroller } = viewIn(undone().state, 120);
     expect(revealHistoryChange(view)).toBe(true);
     expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('DOCE-EDITING-2.11 reveals the final document after a plugin appends to an undo or redo', () => {
+    const appendToHistory = new Plugin({
+      appendTransaction(transactions, _before, state) {
+        if (!transactions.some(isHistoryTransaction)) return null;
+        const prefix = state.doc.textContent.endsWith(' beta') ? 'r' : 'u';
+        return state.tr.insertText(prefix, 1).setMeta('addToHistory', false);
+      },
+    });
+    let { state } = undone(appendToHistory);
+    expect(state.doc.textBetween(0, state.doc.content.size)).toBe('uAlpha');
+    const undoneView = viewIn(state, 900);
+    expect(revealHistoryChange(undoneView.view)).toBe(true);
+    expect(undoneView.scroller.scrollTop).toBe(800);
+    undoneView.view.destroy();
+
+    redoCommand(state, (tr) => {
+      state = state.apply(tr);
+    });
+    expect(state.doc.textBetween(0, state.doc.content.size)).toBe('rAlpha beta');
+    const redoneView = viewIn(state, 900);
+    expect(revealHistoryChange(redoneView.view)).toBe(true);
+    expect(redoneView.scroller.scrollTop).toBe(800);
+    redoneView.view.destroy();
   });
 
   it('DOCE-EDITING-2.11 leaves any other scroll, and a second one, to the view', () => {

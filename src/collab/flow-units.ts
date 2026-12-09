@@ -26,7 +26,8 @@ export interface Placed {
   readonly shared?: Type | undefined;
 }
 
-const inlineUnits = readOncePerNode((node: Node): number => {
+/** How many units of a flow a textblock's inline content takes: a character each, or an inline node. */
+export const inlineUnits = readOncePerNode((node: Node): number => {
   let units = 0;
   node.content.forEach((child) => {
     units += child.isText ? (child.text ?? '').length : 1;

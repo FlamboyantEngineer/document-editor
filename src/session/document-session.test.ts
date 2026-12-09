@@ -232,6 +232,39 @@ describe('createDocumentSession in store mode', () => {
 });
 
 describe('template changes in quick succession', () => {
+  it('DOCE-SESSION-1.5 denies a pending and subsequent template change after edit permission is revoked', async () => {
+    const host = createMemoryHost({
+      documents: [{ id: 'doc', content: DOCUMENT }],
+      templates: [{ formatVersion: 1, id: 'memo' }],
+    });
+    const load = host.templates.load.bind(host.templates);
+    const asked = deferred<void>();
+    const finish = deferred<void>();
+    let memoReads = 0;
+    host.templates.load = async (...args) => {
+      if (args[0] === 'memo') {
+        memoReads += 1;
+        asked.resolve(undefined);
+        await finish.promise;
+      }
+      return load(...args);
+    };
+    const session = open(host);
+    await session.ready;
+    const pin = { id: 'memo', revision: 'rev-1' };
+    const change = session.setTemplate(pin);
+    await asked.promise;
+    host.memory.setCapabilities(READ_ONLY_CAPABILITIES);
+    finish.resolve(undefined);
+
+    expect(await change).toMatchObject({ ok: false, error: { kind: 'denied' } });
+    expect(await session.setTemplate(pin)).toMatchObject({ ok: false, error: { kind: 'denied' } });
+    expect(memoReads).toBe(1);
+    expect(shown(session).pin).toBeNull();
+    expect(session.hasUnsavedChanges()).toBe(false);
+    session.close();
+  });
+
   it('DOCE-SESSION-1.5 shows the template asked for last, whichever load ends last', async () => {
     const host = createMemoryHost({
       documents: [

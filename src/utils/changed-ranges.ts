@@ -55,18 +55,6 @@ function stepRanges(step: Step): ChangedRange[] {
   return pos === undefined ? [] : [{ from: pos, to: pos + 1 }];
 }
 
-// Whether a step's map moves no position: it has no range, as a mark's or an attribute's step, or
-// each of its ranges replaces at most one token by as many, as a node's type or attributes changed
-// with its markup do; mapping through it is the identity.
-function movesNothing(map: StepMap): boolean {
-  let moves = false;
-  map.forEach((...range: number[]) => {
-    const [oldStart = 0, oldEnd = 0, newStart = 0, newEnd = 0] = range;
-    if (oldEnd - oldStart > 1 || newEnd - newStart !== oldEnd - oldStart) moves = true;
-  });
-  return !moves;
-}
-
 // What a step's map changes: the least start of what it replaces, the greatest end, both in the
 // document it applies to, and how much it grows the document. A position after `end` moves by
 // `growth` whatever its side, and one before `start` stays.
@@ -76,17 +64,23 @@ interface Reach {
   readonly growth: number;
 }
 
-function reachOf(map: StepMap): Reach {
+// An empty map and a map that replaces one token at a time by one token move no position. Return
+// no reach for them, as for changes to marks and node markup.
+function reachOf(map: StepMap): Reach | null {
   let start = Infinity;
   let end = -Infinity;
   let growth = 0;
+  let moves = false;
   map.forEach((...range: number[]) => {
     const [oldStart = 0, oldEnd = 0, newStart = 0, newEnd = 0] = range;
+    const oldSize = oldEnd - oldStart;
+    const change = newEnd - newStart - oldSize;
+    if (oldSize > 1 || change !== 0) moves = true;
     start = Math.min(start, oldStart);
     end = Math.max(end, oldEnd);
-    growth += newEnd - newStart - (oldEnd - oldStart);
+    growth += change;
   });
-  return { start, end, growth };
+  return moves ? { start, end, growth } : null;
 }
 
 /** A range found in the document after one of a run of maps, the one at `after` (-1 for none). */
@@ -123,9 +117,9 @@ function following(sides: RangeSides) {
       widen(range);
     },
     follow(map: StepMap): void {
-      if (held.length === 0 || movesNothing(map)) return;
+      if (held.length === 0) return;
       const reach = reachOf(map);
-      if (reach.start > high) return;
+      if (!reach || reach.start > high) return;
       if (reach.end < low) {
         shift += reach.growth;
         low += reach.growth;

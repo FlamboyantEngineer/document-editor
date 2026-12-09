@@ -79,14 +79,18 @@ function placeIn(place: PastePlace, state: EditorState): Selection {
  * as when they insert it themselves; one who has written or moved on keeps their selection, or
  * their next key would replace it.
  */
-export function insertAt(view: EditorView, place: PastePlace, insert: Command): PastePlace {
+export function insertAt(
+  view: EditorView,
+  place: PastePlace,
+  commandAt: (selection: Selection) => Command,
+): PastePlace {
   const { state } = view;
   const selection = placeIn(place, state);
   const isUntouched = state.doc === place.doc && state.selection.eq(selection);
   let left: PastePlace = { doc: state.doc, selection };
   // The command reads the document and the selection alone, so it runs on a state of just those
   // with the place as its selection; the view's own state then takes the change it made.
-  insert(EditorState.create({ doc: state.doc, selection }), (tr) => {
+  commandAt(selection)(EditorState.create({ doc: state.doc, selection }), (tr) => {
     left = { doc: tr.doc, selection: tr.selection };
     view.dispatch(isUntouched ? tr : tr.setSelection(state.selection.map(tr.doc, tr.mapping)));
   });
@@ -102,6 +106,8 @@ export function insertFigureAt(
   place: PastePlace,
   { natural, ...source }: FigureSource & { readonly natural: ImageSize },
 ): PastePlace {
-  const size = newFigureBox(view, placeIn(place, view.state).from, natural);
-  return insertAt(view, place, insertFigure({ ...source, ...size }));
+  return insertAt(view, place, (selection) => {
+    const size = newFigureBox(view, selection.from, natural);
+    return insertFigure({ ...source, ...size });
+  });
 }

@@ -200,19 +200,26 @@ interface ReplaceableMatch {
   readonly marks: readonly Mark[];
 }
 
-// A match's text block read for it: whether the match holds only text, and its first character's
-// marks.
-function readMatchIn(block: ProseMirrorNode, start: number, match: SearchMatch) {
-  let plain = true;
-  let marks: readonly Mark[] = [];
-  block.forEach((child, offset) => {
-    const from = start + offset;
-    const to = from + child.nodeSize;
-    if (to <= match.from || from >= match.to) return;
-    if (!child.isText) plain = false;
-    if (from <= match.from) ({ marks } = child);
-  });
-  return { plain, marks };
+/** Reads replaceable matches in one editable block, returning the first character's marks. */
+export function readReplaceableInBlock(state: EditorState, block: ProseMirrorNode, start: number) {
+  // Ordered matches share a cursor, so no preview or replacement starts a new scan of the block.
+  let index = 0;
+  let first = block.maybeChild(index);
+  let end = start + (first?.nodeSize ?? 0);
+  return (match: SearchMatch): readonly Mark[] | null => {
+    const { from, to } = match;
+    while (first && end <= from) {
+      first = block.maybeChild(++index);
+      end += first?.nodeSize ?? 0;
+    }
+    if (!first?.isText) return null;
+    for (let at = end, next = index + 1; at < to; next += 1) {
+      const child = block.child(next);
+      if (!child.isText) return null;
+      at += child.nodeSize;
+    }
+    return isEditRangeLocked(state, match) ? null : first.marks;
+  };
 }
 
 /**
@@ -229,6 +236,7 @@ export function replaceableMatches(
     // What the host owns is never replaced, so its matches are passed over.
     if (holdsHostContent(node)) return false;
     if (!node.isTextblock) return true;
+    const read = readReplaceableInBlock(state, node, pos + 1);
     while ((matches[next]?.from ?? Infinity) < pos) next += 1;
     for (
       let match = matches[next];
@@ -236,8 +244,8 @@ export function replaceableMatches(
       match = matches[next]
     ) {
       next += 1;
-      const { plain, marks } = readMatchIn(node, pos + 1, match);
-      if (plain && !isEditRangeLocked(state, match)) found.push({ match, marks });
+      const marks = read(match);
+      if (marks) found.push({ match, marks });
     }
     return false;
   });

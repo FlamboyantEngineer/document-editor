@@ -73,7 +73,7 @@ The other props, from side panels (`panels`) to the zoom, each name a spec in th
 
 | Entry point                                    | Contents                                                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@flamboyantengineer/document-editor`          | Everything below.                                                                           |
+| `@flamboyantengineer/document-editor`          | Browser editor components, editing runtime, pagination, sessions and view-only decorations. |
 | `@flamboyantengineer/document-editor/host`     | Host adapter contracts, capabilities and an in-memory host.                                 |
 | `@flamboyantengineer/document-editor/model`    | The document schema and stored-markup helpers, safe to import on a server.                  |
 | `@flamboyantengineer/document-editor/document` | Operations on whole documents that need no editor view, safe on a server.                   |

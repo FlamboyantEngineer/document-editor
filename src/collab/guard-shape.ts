@@ -10,6 +10,7 @@ import {
 import { $insertOp, $textOp } from 'lib0/delta';
 import type { Attrs, NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
+import { isAttributedBlockSuggestion } from '../model/suggestion-identity.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
 import { isWholeRecordAttr, keyedAttrOf } from './delta.js';
@@ -55,14 +56,17 @@ function hasKnownRecords(type: Type, schema: Schema): boolean {
   );
 }
 
+// A block suggested whole names its suggestion as a stored document's reader requires
+// (DOCE-FORMAT-1.4).
 function hasKnownSplit(type: Type): boolean {
   const kind: unknown = type.getAttr('suggestionSplitKind');
-  if (kind === null || kind === undefined) return true;
-  if (kind !== 'insertion' && kind !== 'deletion') return false;
   const id: unknown = type.getAttr('suggestionSplitId');
-  if (!isString(id) || !id) return false;
   const author: unknown = type.getAttr('dataAuthor');
-  return kind !== 'insertion' || (isString(author) && author.length > 0);
+  return isAttributedBlockSuggestion({
+    suggestionSplitKind: kind,
+    suggestionSplitId: id,
+    dataAuthor: author,
+  });
 }
 
 // What only the pages set, as each type's value when whole: the attributes its fragment rule gives
@@ -153,6 +157,8 @@ interface ShapeOptions {
    * read whole (DOCE-COLLAB-6.10).
    */
   readonly fresh?: ReadonlyMap<Type, readonly Item[]>;
+  /** Told of each type whose own attributes, node type or formats are refused, innermost first. */
+  readonly refused?: ((type: Type) => void) | undefined;
 }
 
 // Whether an inserted item is content a type may hold: text, a known format or a known type.
@@ -190,8 +196,13 @@ function hasKnownAttrs(type: Type, node: NodeType, options: ShapeOptions): boole
 function hasKnownChildren(type: Type, options: ShapeOptions): boolean {
   const value = type.toDelta();
   for (let op = value.children.start; op !== null; op = op.next) {
-    if (!$insertOp.check(op) && !$textOp.check(op)) return false;
-    if (!hasKnownFormats(op.format, options.schema)) return false;
+    if (
+      (!$insertOp.check(op) && !$textOp.check(op)) ||
+      !hasKnownFormats(op.format, options.schema)
+    ) {
+      options.refused?.(type);
+      return false;
+    }
     if (
       $insertOp.check(op) &&
       op.insert.some((child) => !(child instanceof Type) || !hasKnownContent(child, options))
@@ -203,7 +214,10 @@ function hasKnownChildren(type: Type, options: ShapeOptions): boolean {
 
 function hasKnownContent(type: Type, options: ShapeOptions): boolean {
   const node = nodeTypeOf(type, options);
-  if (!node || !hasKnownAttrs(type, node, options)) return false;
+  if (!node || !hasKnownAttrs(type, node, options)) {
+    options.refused?.(type);
+    return false;
+  }
   const { fresh } = options;
   if (
     fresh &&
@@ -225,9 +239,11 @@ function hasKnownMetadata(scope: RoomScope): boolean {
   if (template === null || template === undefined) return true;
   if (!isFields(template)) return false;
   const pin = template;
+  // A pin without a revision names the template's latest (DOCE-TEMPLATES-11.1).
+  const { revision } = pin;
   return (
     isString(pin.id) &&
-    isString(pin.revision) &&
+    (revision === undefined || revision === null || isString(revision)) &&
     Object.keys(pin).every((key) => key === 'id' || key === 'revision')
   );
 }
@@ -304,4 +320,26 @@ export function hasGuardedShape(
     if (scope && !hasKnownContent(type, { schema: options.schema, root, fresh })) return false;
   }
   return placedCells(transaction).every((cell) => isPlacedCell(cell, transaction));
+}
+
+// How a refused shared type is named: its node type and element id.
+function nameOf(type: Type): string {
+  const name = String(type.name) === MARKER ? String(type.getAttr(TYPE_KEY)) : String(type.name);
+  const id: unknown = type.getAttr('dataId');
+  return isString(id) ? `${name} ${id}` : name;
+}
+
+/**
+ * What a room's write guard would refuse in a scope as it stands, read whole, or null when it
+ * refuses nothing: a seed's check, so a room never holds what refuses its honest writers'
+ * changes (DOCE-COLLAB-6.2).
+ */
+export function guardedShapeFault(scope: RoomScope, schema: Schema): string | null {
+  if (!hasKnownMetadata(scope))
+    return 'its meta, which holds only the format version and a template pin';
+  let refused: Type | null = null;
+  const options = { schema, root: scope.content, refused: (type: Type) => (refused ??= type) };
+  if (hasKnownContent(scope.content, options)) return null;
+  const found: Type | null = refused;
+  return found ? `its ${nameOf(found)}` : 'its content';
 }

@@ -245,9 +245,11 @@ describe('search', () => {
     const state = run(stateOf('a'.repeat(size), 'a'), setSearch('a'));
     const block = state.doc.resolve(firstTextAt(state)).parent;
     const children = vi.spyOn(Node.prototype, 'forEach');
+    const ranges = vi.spyOn(Node.prototype, 'nodesBetween');
     const results = listSearchResults(state);
     expect(children.mock.contexts.filter((node) => node === block)).toHaveLength(1);
-    expect(results[size - 1]).toMatchObject({ start: size - 1, end: size });
+    expect(ranges.mock.contexts.filter((node) => node === block).length).toBeLessThanOrEqual(1);
+    expect(results[size - 1]).toMatchObject({ start: size - 1, end: size, replaceable: true });
     expect(results[size]).toMatchObject({ source: 'a', start: 0, end: 1 });
   });
 
@@ -312,6 +314,13 @@ describe('search', () => {
     state = run(state, selectPreviousMatch);
     state = run(state, selectPreviousMatch);
     expect(searchKey.getState(state)?.current).toBe(2);
+  });
+
+  it('DOCE-SEARCH-1.1 starts at the next match when the previous one ends at the selection', () => {
+    const initial = stateOf('catcat');
+    const start = firstTextAt(initial) + 3;
+    const state = initial.apply(initial.tr.setSelection(TextSelection.create(initial.doc, start)));
+    expect(searchState(run(state, setSearch('cat')))?.current).toBe(1);
   });
 
   it('DOCE-SEARCH-1.3 replaces the current match or all of them', () => {
@@ -387,6 +396,31 @@ describe('search', () => {
         expect(replaceableMatches(state, matches), `${file} ${query}`).toEqual(oneByOne);
       }
     }
+  });
+
+  it('DOCE-SEARCH-1.3 replaces densely marked matches in one walk through their inline runs', () => {
+    const size = 300;
+    const inline = Array.from({ length: size }, (_, index) =>
+      documentSchema.text('a', index % 2 === 0 ? [documentSchema.mark('strong')] : []),
+    );
+    const block = documentSchema.node('paragraph', null, inline);
+    const doc = documentSchema.node('doc', null, block);
+    const state = EditorState.create({ doc, plugins: [createSearch()] });
+    const found = run(state, setSearch('a'));
+    const matches = searchState(found)?.matches ?? [];
+    const forEach = vi.spyOn(Node.prototype, 'forEach');
+    const replaceable = replaceableMatches(found, matches);
+    const scans = forEach.mock.contexts.filter((node) => node === block).length;
+    forEach.mockRestore();
+    expect(scans).toBeLessThanOrEqual(1);
+    expect(replaceable.map(({ marks }) => marks)).toEqual(inline.map(({ marks }) => marks));
+    const replaced = run(found, replaceAllMatches('X'));
+    expect(
+      replaced.doc.firstChild?.content.content.map((node) => ({
+        text: node.text,
+        marks: node.marks,
+      })),
+    ).toEqual(inline.map(({ marks }) => ({ text: 'X', marks })));
   });
 
   it('DOCE-SEARCH-1.3 goes on to the match after a replacement that holds the query', () => {

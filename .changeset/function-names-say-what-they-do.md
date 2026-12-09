@@ -186,4 +186,3 @@ Public functions are named by what they do (DOCE review API-3, coding guideline 
 - `viewOnlyNode` → `createViewOnlyNode`
 - `viewOnlyWidget` → `createViewOnlyWidget`
 - `wantsLayoutNow` → `isLayoutNowRequested`
-- `watchRoomChanges` → `createRoomChangeWatch`

@@ -19,6 +19,10 @@ const MARKS = new Map<string, readonly [string, string]>([
   ['superscript', ['<sup>', '</sup>']],
   ['subscript', ['<sub>', '</sub>']],
 ]);
+const HTML_EMPHASIS = new Map<string, readonly [string, string]>([
+  ['bold', ['<strong>', '</strong>']],
+  ['italic', ['<em>', '</em>']],
+]);
 
 // The formats a suggested format change changes.
 const FORMATS = new Set([...MARKS.keys(), 'code']);
@@ -38,7 +42,7 @@ const writtenMarks = (node: StoredNode, writing: Writing) =>
   );
 
 // A text node's Markdown, in its marks and its link.
-function markedText(node: StoredNode, writing: Writing): string {
+function markedText(node: StoredNode, writing: Writing, htmlEmphasis = false): string {
   const marks = node.marks ?? [];
   const isCode = marks.some((mark) => mark.type === 'code');
   // The spaces at the edges stay outside the markers: `**Hello **world` is not emphasis. Code
@@ -49,7 +53,7 @@ function markedText(node: StoredNode, writing: Writing): string {
   if (!core) return lead;
   let value = isCode ? codeSpan(inCell(core, writing)) : escapeText(core);
   for (const mark of marks) {
-    const wrap = MARKS.get(mark.type);
+    const wrap = (htmlEmphasis ? HTML_EMPHASIS.get(mark.type) : undefined) ?? MARKS.get(mark.type);
     if (wrap) value = `${wrap[0]}${value}${wrap[1]}`;
   }
   return `${lead}${linked(value, marks, writing)}${trail}`;
@@ -133,14 +137,55 @@ function inlineOf(node: StoredNode, writing: Writing): string {
   }
 }
 
+const hasEmphasis = (node: StoredNode) =>
+  node.type === 'text' && node.marks?.some((mark) => HTML_EMPHASIS.has(mark.type));
+
+const OPEN_BEFORE_PUNCTUATION = /^\*+(?!\*)[\p{P}\p{S}]/u;
+const CLOSE_AFTER_PUNCTUATION = /(?:\\\*|(?!\*)[\p{P}\p{S}])\*+$/u;
+const STARTS_WITH_WORD = /^[\p{L}\p{M}\p{N}]/u;
+const ENDS_WITH_WORD = /[\p{L}\p{M}\p{N}]$/u;
+
+interface InlineParts {
+  readonly parts: string[];
+  previous?: StoredNode;
+}
+
+function appendInline(node: StoredNode, writing: Writing, out: InlineParts): void {
+  let source = inlineOf(node, writing);
+  if (!source) return;
+  const { parts, previous } = out;
+  if (previous) {
+    const before = parts.at(-1) ?? '';
+    const previousEmphasis = hasEmphasis(previous);
+    const emphasis = hasEmphasis(node);
+    // Touching asterisks may parse as one delimiter. A delimiter between a word outside and
+    // punctuation inside also cannot open or close on that side.
+    const touches = previousEmphasis && emphasis && before.endsWith('*') && source.startsWith('*');
+    if (
+      touches ||
+      (previousEmphasis && STARTS_WITH_WORD.test(source) && CLOSE_AFTER_PUNCTUATION.test(before))
+    ) {
+      parts[parts.length - 1] = markedText(previous, writing, true);
+    }
+    if (
+      touches ||
+      (emphasis && ENDS_WITH_WORD.test(before) && OPEN_BEFORE_PUNCTUATION.test(source))
+    ) {
+      source = markedText(node, writing, true);
+    }
+  }
+  parts.push(source);
+  out.previous = node;
+}
+
 /** Inline content as Markdown. */
 export function inlines(content: readonly StoredNode[] | undefined, writing: Writing): string {
   const visible = (content ?? [])
     .filter((node) => !isLeftOut(node, writing.suggestions))
     .map((node) => (node.type === 'text' ? { ...node, marks: writtenMarks(node, writing) } : node));
-  const parts = joinText(visible)
-    .map((node) => inlineOf(node, writing))
-    .filter(Boolean);
+  const out: InlineParts = { parts: [] };
+  for (const node of joinText(visible)) appendInline(node, writing, out);
+  const { parts } = out;
   return parts
     .map((part, index) =>
       part.endsWith('!') && parts[index + 1]?.startsWith('[')
