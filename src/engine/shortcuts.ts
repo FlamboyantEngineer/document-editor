@@ -193,16 +193,37 @@ function codeOf(key: string): string | null {
   return null;
 }
 
+// Whether an event is the browser's key event, which holds modifiers. ProseMirror asks the key
+// handlers about an Enter or Backspace it reads from a change of the page's text, as a phone's
+// keyboard makes, with an event of its own making: an `Event` with a key, a code and a key code
+// only (`keyEvent` in prosemirror-view), which is a plain key, no modifier held (DOCE-EDITOR-6.41).
+const holdsModifiers = (event: Event): event is KeyboardEvent => 'getModifierState' in event;
+
+const NO_MODIFIERS = { ctrl: false, meta: false, alt: false, shift: false, altGraph: false };
+
+// The modifiers a key event holds.
+function modifiersOf(event: KeyboardEvent): typeof NO_MODIFIERS {
+  if (!holdsModifiers(event)) return NO_MODIFIERS;
+  return {
+    ctrl: event.ctrlKey,
+    meta: event.metaKey,
+    alt: event.altKey,
+    shift: event.shiftKey,
+    altGraph: event.getModifierState('AltGraph'),
+  };
+}
+
 // Whether a key event types a character through AltGr (µ, ś, ł, @): the writer means the character,
 // never a shortcut. Browsers flag AltGr as a modifier of its own, and Windows also reports it, as
 // it treats a held Ctrl+Alt, as Ctrl and Alt with the character in `key`. A held Cmd is never
 // AltGr, so the Mac's Cmd+Option keys stay shortcuts in every browser.
 function typesAltGraph(event: KeyboardEvent): boolean {
-  if (event.metaKey) return false;
-  if (event.getModifierState('AltGraph')) return true;
-  if (!event.ctrlKey || !event.altKey || Array.from(event.key).length !== 1) return false;
+  const held = modifiersOf(event);
+  if (held.meta) return false;
+  if (held.altGraph) return true;
+  if (!held.ctrl || !held.alt || Array.from(event.key).length !== 1) return false;
   // Shift turns a digit into a character of the layout's own (Ctrl+Alt+Shift+1 types `!`).
-  if (event.shiftKey && event.code.startsWith('Digit')) return false;
+  if (held.shift && event.code.startsWith('Digit')) return false;
   const base = /^(?:Key|Digit)(.)$/.exec(event.code)?.[1];
   return base !== undefined && event.key.toLowerCase() !== base.toLowerCase();
 }
@@ -241,11 +262,10 @@ const PLAIN_CHARACTER = /^[a-z0-9]$/i;
 // plain letter or digit (Shift on a digit, a held Alt on a Mac, a Cyrillic layout); a plain letter
 // always names itself, so Ctrl+Y on a German layout, where Y sits on the Z key, is never Ctrl+Z.
 function pressesKey(event: KeyboardEvent, keys: KeyOf): boolean {
-  if (keys.ctrl === 'either' ? !(event.ctrlKey || event.metaKey) : event.ctrlKey !== keys.ctrl) {
-    return false;
-  }
-  if (keys.meta !== 'either' && event.metaKey !== keys.meta) return false;
-  if (event.altKey !== keys.alt || event.shiftKey !== keys.shift) return false;
+  const held = modifiersOf(event);
+  if (keys.ctrl === 'either' ? !(held.ctrl || held.meta) : held.ctrl !== keys.ctrl) return false;
+  if (keys.meta !== 'either' && held.meta !== keys.meta) return false;
+  if (held.alt !== keys.alt || held.shift !== keys.shift) return false;
   const pressed = event.key === ' ' ? 'Space' : event.key;
   if (pressed.toLowerCase() === keys.key) return true;
   return !PLAIN_CHARACTER.test(pressed) && keys.code !== null && event.code === keys.code;

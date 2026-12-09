@@ -767,6 +767,13 @@ A key press shall run only the document's bindings whose keys it presses exactly
 Implementation: `src/engine/shortcuts.ts`
 Verification: `src/engine/shortcuts.test.ts`
 
+### DOCE-EDITOR-6.41 - Keys read from a change of the text
+
+When the browser changes the text without a key event the editor can read, as a phone's keyboard does, ProseMirror reads the change and, where it reads as Enter or Backspace, asks the key handlers with an event of its own making, which has a key, a code and a key code and no modifier state. Every key handler of the document's editing (`createDocumentEditing`) and of the editor (the unformatted paste, the editor's own keys, the footnote keys, the zoom keys and the equation input) shall take that event as a plain key with no modifier, without throwing: Enter then splits the block and Backspace joins it to the block before, as the keys do.
+
+Implementation: `src/engine/shortcuts.ts`
+Verification: `src/engine/shortcuts.test.ts`, `src/components/document-editor/made-up-keys.test.tsx`, `e2e/host-services.spec.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region
