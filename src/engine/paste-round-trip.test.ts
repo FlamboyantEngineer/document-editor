@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { clipboardEvent } from '../../test/clipboard-events.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import { readRegressionDocument, readTemplateFileAt } from '../../test/stored-fixtures.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import { readDocumentFile, writeDocumentFile } from '../model/index.js';
@@ -35,17 +36,6 @@ async function sessionView(name: string): Promise<EditorView> {
   const view = new EditorView(document.createElement('div'), { state });
   views.push(view);
   return view;
-}
-
-// The same numbers for the same seed, so a failing run can be replayed.
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d_2b_79_f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
-  };
 }
 
 // The positions inside text blocks, where a caret rests.
@@ -80,7 +70,7 @@ describe('what a paste leaves', () => {
     async (name) => {
       for (const seed of [1, 3, 4, 5, 7, 11]) {
         const view = await sessionView(name);
-        pasteAtRandom(view, seeded(seed * 7919 + name.length), 12);
+        pasteAtRandom(view, seededRandom(seed * 7919 + name.length), 12);
         const written = writeDocumentFile(view.state.doc);
         const read = readDocumentFile(structuredClone(written), documentSchema, {
           unknown: 'keep',
