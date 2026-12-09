@@ -24,7 +24,7 @@ import type { DocumentFile } from '../model/index.js';
 import type { JsonValue } from '../utils/value-guards.js';
 import { writeRoomComments } from './comment-seed.js';
 import { createRoomCommentStore } from './comment-store.js';
-import { documentToYjs } from './convert.js';
+import { encodeRoomDocument } from './convert.js';
 import { readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import {
@@ -89,7 +89,7 @@ function seedRoom(): Uint8Array {
     ],
   };
   const seed = new Doc();
-  applyUpdate(seed, documentToYjs(file, { schema }));
+  applyUpdate(seed, encodeRoomDocument(file, { schema }));
   writeRoomComments(seed, [graceThread]);
   const update = encodeStateAsUpdate(seed);
   seed.destroy();

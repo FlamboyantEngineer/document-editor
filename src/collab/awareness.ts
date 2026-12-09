@@ -21,7 +21,7 @@ import type { Writable } from '../utils/writable.js';
 import { authenticatedUser, cursorIn, peerSelection, userOf } from './awareness-peer.js';
 import { activityOf, followReader, type PlacementGate } from './presence-activity.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
-import { getCollabSync, readCollabChange } from './sync.js';
+import { getRoomSync, readRoomSyncChange } from './sync.js';
 
 /** The clients an awareness change touched. */
 export interface AwarenessChanges {
@@ -114,7 +114,7 @@ function readAwarenessPeers(
   state: EditorState,
   field?: string,
 ): Peer[] {
-  const sync = getCollabSync(state);
+  const sync = getRoomSync(state);
   const at = (json: Fields | null) => (sync ? fromRelativeJSON(sync, state.doc, json) : null);
   const peers: Peer[] = [];
   for (const [client, value] of awareness.getStates()) {
@@ -155,7 +155,7 @@ const samePeers = (a: readonly Peer[], b: readonly Peer[]): boolean =>
 
 // The reader's selection as relative positions, or null without a shared document.
 function cursorOf(state: EditorState): PublishedState['cursor'] {
-  const sync = getCollabSync(state);
+  const sync = getRoomSync(state);
   if (!sync) return null;
   const relative = (pos: number) => toRelativeJSON(sync, state.doc, pos);
   const head = relative(state.selection.head);
@@ -318,7 +318,7 @@ function presenceView(
  * publishes the reader (`user`), their selection as Yjs relative positions (`cursor`, once they
  * point, select or type in the content), their status (`status`) and the kind of their latest
  * input (`activity`, DOCE-COLLAB-1.6), and sets the other people on the presence plugin, which the state must also
- * run (`createPresence`), along with the sync plugin (`createCollabSync`).
+ * run (`createPresence`), along with the sync plugin (`createRoomSync`).
  */
 export function createAwarenessPresence(options: AwarenessPresenceOptions): Plugin<Activity> {
   // Kept by the plugin, so a reader who placed themselves stays placed when the layout makes a new
@@ -333,7 +333,7 @@ export function createAwarenessPresence(options: AwarenessPresenceOptions): Plug
       init: () => ({ local: 0, remote: 0, kind: 'viewing' }),
       apply(tr, value) {
         if (tr.getMeta(presenceKey) !== undefined) return value;
-        if (readCollabChange(tr) || isRemoteTransaction(tr)) {
+        if (readRoomSyncChange(tr) || isRemoteTransaction(tr)) {
           return tr.docChanged ? { ...value, remote: value.remote + 1 } : value;
         }
         const input = tr.docChanged ? isLocalEdit(tr) : tr.selectionSet;

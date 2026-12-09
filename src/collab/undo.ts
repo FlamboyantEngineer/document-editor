@@ -14,14 +14,14 @@ import type { HistoryDirection } from '../engine/edit-lock.js';
 import { ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { provideUndoCommands } from '../engine/undo-commands.js';
 import { markHistoryChange, provideHistorySend } from './history-sends.js';
-import { getCollabSync } from './sync.js';
+import { getRoomSync } from './sync.js';
 import { buildInverse, needsInverse } from './undo-inverse.js';
 import { collabUndoKey, type UndoState } from './undo-kept.js';
 import { linkTransaction, markMirrors } from './undo-log.js';
 import { createUndoRecords, type UndoRecords } from './undo-records.js';
 
 /** How a shared document's undo groups changes. */
-export interface CollabUndoOptions {
+export interface RoomUndoOptions {
   /**
    * Changes the editor sends within this many milliseconds of each other undo as one. Defaults to
    * 500, as the editing history groups typing.
@@ -109,7 +109,7 @@ function stepping(
     if (!dispatch) return true;
     if (!view) return own.manager[direction]() !== null;
     // Changes from the shared document that wait come first, so the undo maps through them.
-    getCollabSync(state)?.flush();
+    getRoomSync(state)?.flush();
     const before = view.state.doc;
     if (!stepBack(view, { ...own, direction })) return false;
     caretAtChange(view, before, dispatch);
@@ -119,13 +119,13 @@ function stepping(
 
 /**
  * The undo and redo of the editor's own changes in the shared document that the state's sync
- * plugin (`createCollabSync`) keeps. Run it after the sync plugin, with the editing history off
+ * plugin (`createRoomSync`) keeps. Run it after the sync plugin, with the editing history off
  * (`createDocumentEditing({ history: false })`).
  */
-export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {}): Plugin {
+export function createRoomUndo({ captureTimeout = 500 }: RoomUndoOptions = {}): Plugin {
   let manager: UndoManager | null = null;
   // The shared type the manager tracks, and whether a view keeps it.
-  let tracked: ReturnType<typeof getCollabSync> = null;
+  let tracked: ReturnType<typeof getRoomSync> = null;
   let kept = false;
   const records = createUndoRecords((state) => collabUndoKey.getState(state)?.link);
   const plugin = new Plugin<UndoState>({
@@ -144,9 +144,8 @@ export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {
     view(view) {
       // One view at a time keeps the undo manager, as the sync plugin binds one view at a time.
       if (kept) return {};
-      const sync = getCollabSync(view.state);
-      if (!sync)
-        throw new Error('createCollabUndo runs only with a sync plugin (createCollabSync).');
+      const sync = getRoomSync(view.state);
+      if (!sync) throw new Error('createRoomUndo runs only with a sync plugin (createRoomSync).');
       // A state that takes other plugins, as when the paged layout starts or stops, starts every
       // plugin view again: this view takes over the manager the last one left, so what the reader
       // may undo outlives the change of layout.

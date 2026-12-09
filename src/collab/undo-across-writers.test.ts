@@ -18,7 +18,7 @@ import { insertTable } from '../engine/index.js';
 import { redoCommand, undoCommand } from '../engine/undo-commands.js';
 import type { DocumentFile } from '../model/index.js';
 import { CONTENT_TYPE, writeContent } from './delta.js';
-import { createCollabUndo } from './undo.js';
+import { createRoomUndo } from './undo.js';
 import { undoKeptCount } from './undo-kept.js';
 
 const paragraph = (id: string, text: string) => ({
@@ -121,7 +121,7 @@ function writer(start: Node, doc: Doc, name: string): Writer {
     doc,
     isRemoteOrigin: (origin) => origin === 'network',
     // The room's own grouping, so a word typed at once undoes as one.
-    plugins: [...editing, createCollabUndo()],
+    plugins: [...editing, createRoomUndo()],
   });
   const dispatch = (tr: Transaction) => editor.dispatch(tr);
   // Backspace at a block's start asks the view whether the caret is at the block's edge.

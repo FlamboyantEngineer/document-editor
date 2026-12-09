@@ -6,7 +6,7 @@
 import type { Transaction, UndoManager } from '@y/y';
 import type { EditorState } from 'prosemirror-state';
 import { provideHistorySend } from './history-sends.js';
-import type { CollabSync } from './sync.js';
+import type { RoomSync } from './sync.js';
 import { createStepLog, type LogLink, type StepLog } from './undo-log.js';
 
 /** One of the undo manager's stack items. */
@@ -20,7 +20,7 @@ export interface UndoRecords {
   /** The log numbers of the own steps a stack item made, in order; null when they are not held. */
   of(item: StackItem): readonly number[] | null;
   /** Records the steps of each stack item the manager captures, and gives it the plugin's sends. */
-  watch(options: { manager: UndoManager; sync: CollabSync; state: () => EditorState }): () => void;
+  watch(options: { manager: UndoManager; sync: RoomSync; state: () => EditorState }): () => void;
 }
 
 interface UndoRecord {

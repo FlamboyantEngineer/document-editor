@@ -20,7 +20,7 @@ import {
   type PairedSocket,
 } from '@flamboyantengineer/collaboration-tools/testing';
 import { Doc } from '@y/y';
-import { documentToYjs } from '../src/collab/convert.js';
+import { encodeRoomDocument } from '../src/collab/convert.js';
 import { restoreRoomDraft } from '../src/collab/offline.js';
 import type { CollaborationAdapter } from '../src/host/session-adapters.js';
 import type { DocumentFile } from '../src/model/index.js';
@@ -79,7 +79,7 @@ export interface SessionRooms {
 
 /** A room's first state: the document's content and its template pin, as one Yjs update. */
 export function roomSeed(content: DocumentFile): Uint8Array {
-  return documentToYjs(content, { schema: documentSchema });
+  return encodeRoomDocument(content, { schema: documentSchema });
 }
 
 type ServerOptions = Pick<

@@ -2,7 +2,7 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { createSessionRooms } from '../../test/session-rooms.js';
-import { updateRoomDocument, yjsToDocument } from '../collab/convert.js';
+import { decodeRoomDocument, updateRoomDocument } from '../collab/convert.js';
 import type { EditorHost, VersionStoreAdapter } from '../host/adapters.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
@@ -90,7 +90,7 @@ describe('authoritative room version restore', () => {
         if (!historical.ok) return historical;
         const handle = await rooms.server.openRoom(documentId);
         try {
-          const before = yjsToDocument(handle.snapshot(), { schema: documentSchema });
+          const before = decodeRoomDocument(handle.snapshot(), { schema: documentSchema });
           expect(JSON.stringify(before)).toContain('Current!');
           expect(
             handle.transact({ actor: { id: 'restore-service' }, capabilities: [] }, (doc) => {
@@ -150,7 +150,7 @@ describe('authoritative room version restore', () => {
       const handle = await opened.rooms.server.openRoom('doc');
       try {
         expect(
-          JSON.stringify(yjsToDocument(handle.snapshot(), { schema: documentSchema })),
+          JSON.stringify(decodeRoomDocument(handle.snapshot(), { schema: documentSchema })),
         ).toContain('Current');
       } finally {
         handle.release();
@@ -168,7 +168,7 @@ describe('authoritative room version restore', () => {
       const handle = await opened.rooms.server.openRoom('doc');
       try {
         expect(
-          JSON.stringify(yjsToDocument(handle.snapshot(), { schema: documentSchema })),
+          JSON.stringify(decodeRoomDocument(handle.snapshot(), { schema: documentSchema })),
         ).toContain('Historical');
       } finally {
         handle.release();

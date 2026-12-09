@@ -57,11 +57,11 @@ import { createFigure } from '../model/schema/caption-content.js';
 import { type Fields, isFields, isString, type JsonValue } from '../utils/value-guards.js';
 import { createRoomCommentStore } from './comment-store.js';
 import {
-  documentToYjs,
+  decodeRoomDocument,
+  encodeRoomDocument,
   readRoomDocument,
   updateRoomDocument,
   writeRoomDocument,
-  yjsToDocument,
 } from './convert.js';
 import { nodeToDelta, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
@@ -159,7 +159,10 @@ async function setup(
         seed: async () => {
           if (options.empty) return null;
           const seed = new Doc();
-          applyUpdate(seed, documentToYjs(options.seeded?.file ?? file('Original'), { schema }));
+          applyUpdate(
+            seed,
+            encodeRoomDocument(options.seeded?.file ?? file('Original'), { schema }),
+          );
           if (options.seeded?.change) change(seed, options.seeded.change, options.seeded.raw);
           if (options.pending)
             change(seed, (state) => {
@@ -291,14 +294,14 @@ describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
       updateRoomDocument(room.doc, file('Unauthorized'), { schema });
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
       expect(await room.provider.whenStored()).toBe(false);
-      expect(yjsToDocument(encodeStateAsUpdate(room.observerDoc), { schema })).toEqual(
+      expect(decodeRoomDocument(encodeStateAsUpdate(room.observerDoc), { schema })).toEqual(
         file('Original'),
       );
       await room.server.flush();
       const stored = room.persistence.peek('guard');
-      expect(stored && yjsToDocument(stored.update, { schema })).toEqual(file('Original'));
+      expect(stored && decodeRoomDocument(stored.update, { schema })).toEqual(file('Original'));
     } finally {
       await room.close();
     }
@@ -330,13 +333,13 @@ describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
       );
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBeNull();
-      expect(yjsToDocument(room.handle.snapshot(), { schema })?.sections).not.toEqual(
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })?.sections).not.toEqual(
         file('Original').sections,
       );
       undo.undo();
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBeNull();
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
       undo.redo();
       await room.provider.whenStored();
       const pending = readContent(schema, room.doc.get('content'));
@@ -351,7 +354,7 @@ describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
       });
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
-      expect(yjsToDocument(room.handle.snapshot(), { schema })?.sections).not.toEqual(
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })?.sections).not.toEqual(
         file('Original proposed').sections,
       );
       undo.destroy();
@@ -695,7 +698,7 @@ it('DOCE-COLLAB-7.2 accepts an authorized first document in an empty room', asyn
     updateRoomDocument(room.doc, file('First document'), { schema });
     await room.provider.whenStored();
     expect(room.provider.getState().refusal).toBeNull();
-    expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('First document'));
+    expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('First document'));
   } finally {
     await room.close();
   }
@@ -758,7 +761,7 @@ it('DOCE-COLLAB-7.2 rejects unkeyed foreign attribution even for a direct editor
     });
     await room.provider.whenStored();
     expect(room.provider.getState().refusal).toBe('unauthorized-write');
-    expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+    expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
   } finally {
     await room.close();
   }
@@ -787,7 +790,7 @@ it('DOCE-COLLAB-7.2 refuses raw relocation of another authenticated author propo
       const held = readContent(schema, room.doc.get('content'));
       expect(held && listSuggestions(held)).toHaveLength(1);
     });
-    const before = yjsToDocument(room.handle.snapshot(), { schema });
+    const before = decodeRoomDocument(room.handle.snapshot(), { schema });
     change(room.doc, (state) => {
       let at = 0;
       state.doc.descendants((node, pos) => {
@@ -804,7 +807,7 @@ it('DOCE-COLLAB-7.2 refuses raw relocation of another authenticated author propo
     });
     await room.provider.whenStored();
     expect(room.provider.getState().refusal).toBe('unauthorized-write');
-    expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(before);
+    expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(before);
   } finally {
     await room.close();
   }
@@ -836,7 +839,7 @@ it.each([
       room.doc.get('content').applyDelta(nodeToDelta(marked));
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toBeNull();
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toBeNull();
     } finally {
       await room.close();
     }
@@ -865,7 +868,7 @@ it('DOCE-COLLAB-7.2 keeps edit and suggest independent in a populated room', asy
     });
     await room.provider.whenStored();
     expect(room.provider.getState().refusal).toBe('unauthorized-write');
-    expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Direct update'));
+    expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Direct update'));
   } finally {
     await room.close();
   }
@@ -1005,12 +1008,12 @@ it('DOCE-COLLAB-7.2 validates protected proposals when raw removal empties conte
     granted: { edit: true, suggest: false, comment: false, decide: false },
   });
   try {
-    const before = yjsToDocument(room.handle.snapshot(), { schema });
+    const before = decodeRoomDocument(room.handle.snapshot(), { schema });
     const content = room.doc.get('content');
     content.delete(0, content.length);
     await room.provider.whenStored();
     expect(room.provider.getState().refusal).toBe('unauthorized-write');
-    expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(before);
+    expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(before);
   } finally {
     await room.close();
   }
@@ -1036,7 +1039,7 @@ it('DOCE-COLLAB-7.2 refuses inserted foreign attribution hidden behind an own pr
     });
     await room.provider.whenStored();
     expect(room.provider.getState().refusal).toBe('unauthorized-write');
-    expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+    expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
   } finally {
     await room.close();
   }
@@ -1808,7 +1811,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
         insert(attack);
         await room.provider.whenStored();
         expect(room.provider.getState().refusal).toBe('unauthorized-write');
-        expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
       }
     } finally {
       await room.close();
@@ -1887,7 +1890,9 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
         });
         await room.provider.whenStored();
         expect(room.provider.getState().refusal, name).toBe('unauthorized-write');
-        expect(yjsToDocument(room.handle.snapshot(), { schema }), name).toEqual(file('Original'));
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema }), name).toEqual(
+          file('Original'),
+        );
       } finally {
         await room.close();
       }
@@ -1918,14 +1923,14 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
         );
         expect(await room.provider.whenStored()).toBe(true);
         expect(room.provider.getState().refusal).toBeNull();
-        const stored = yjsToDocument(room.handle.snapshot(), { schema });
+        const stored = decodeRoomDocument(room.handle.snapshot(), { schema });
         current = granted;
         const marker = markerOf(room.doc.get('content'));
         if (!marker) throw new Error('No footnote marker in the room.');
         room.doc.transact(() => marker.setAttr('footnoteNumber', 7));
         await room.provider.whenStored();
         expect(room.provider.getState().refusal, String(granted.edit)).toBe('unauthorized-write');
-        expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(stored);
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(stored);
         expect(JSON.stringify(room.handle.snapshot())).not.toMatch(/footnoteNumber/);
       } finally {
         await room.close();
@@ -1981,7 +1986,9 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
           const { refusal, refusedChanges } = room.provider.getState();
           expect(refusal === 'unauthorized-write' || refusedChanges === 1, name).toBe(true);
         });
-        expect(yjsToDocument(room.handle.snapshot(), { schema }), name).toEqual(file('Original'));
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema }), name).toEqual(
+          file('Original'),
+        );
       } finally {
         await room.close();
       }
@@ -2020,7 +2027,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       });
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
     } finally {
       await room.close();
     }
@@ -2184,7 +2191,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       await room.observer.whenStored();
       expect(room.provider.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
       expect(room.observer.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
-      const stored = JSON.stringify(yjsToDocument(room.handle.snapshot(), { schema }));
+      const stored = JSON.stringify(decodeRoomDocument(room.handle.snapshot(), { schema }));
       expect(stored).not.toContain('One');
       expect(stored).not.toContain('Two');
       expect(stored).not.toContain('bulletList');
@@ -2204,13 +2211,13 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       const secondDeleted = deletingItem(room.doc, 1);
       applyUpdate(room.doc, deletingItem(room.doc, 0));
       await room.provider.whenStored();
-      const admitted = yjsToDocument(room.handle.snapshot(), { schema });
+      const admitted = decodeRoomDocument(room.handle.snapshot(), { schema });
       // The second writer may only suggest.
       granted = permissions;
       applyUpdate(room.observerDoc, secondDeleted);
       await vi.waitFor(() => expect(room.observer.getState().refusal).toBe('unauthorized-write'));
       expect(room.observer.getState().refusedChanges).toBe(0);
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(admitted);
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(admitted);
     } finally {
       await room.close();
     }
@@ -2231,7 +2238,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       }
       withRaw(room.provider.doc, table);
       await vi.waitFor(() => expect(room.provider.getState().refusal).toBe('unauthorized-write'));
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
     } finally {
       await room.close();
     }
@@ -2252,7 +2259,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       });
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBeNull();
-      const stored = yjsToDocument(room.handle.snapshot(), { schema });
+      const stored = decodeRoomDocument(room.handle.snapshot(), { schema });
       expect(stored?.sections[0]?.content[1]?.content?.[0]).toMatchObject({
         type: 'caption',
         content: [{ type: 'text', text: 'Limits' }],
@@ -2451,7 +2458,9 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 code captions in a guarded room', () 
           const { refusal, refusedChanges } = room.provider.getState();
           expect(refusal === 'unauthorized-write' || refusedChanges === 1, name).toBe(true);
         });
-        expect(yjsToDocument(room.handle.snapshot(), { schema }), name).toEqual(file('Original'));
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema }), name).toEqual(
+          file('Original'),
+        );
       } finally {
         await room.close();
       }
@@ -2471,7 +2480,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 code captions in a guarded room', () 
       insertAfterParagraph(room.doc, heldCode(), insertion);
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
     } finally {
       await room.close();
     }
@@ -2483,7 +2492,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 code captions in a guarded room', () 
       insertAfterParagraph(room.doc, heldCode());
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBeNull();
-      const stored = yjsToDocument(room.handle.snapshot(), { schema });
+      const stored = decodeRoomDocument(room.handle.snapshot(), { schema });
       expect(stored?.sections[0]?.content[1]).toMatchObject({
         type: 'codeBlock',
         content: [{ type: 'caption', content: [{ type: 'text', text: 'Setup' }] }, text('x = 1')],
@@ -2511,7 +2520,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 code captions in a guarded room', () 
       for (const type of ['code_caption', 'code_block'])
         expect(ids[type]).toEqual([expect.stringMatching(/^[a-f0-9]{8}$/)]);
       // The same block with a caption that has no id of its own is refused, and nothing stored.
-      const before = yjsToDocument(room.handle.snapshot(), { schema });
+      const before = decodeRoomDocument(room.handle.snapshot(), { schema });
       const figure = heldCode();
       const caption = figure.firstChild;
       const block = figure.lastChild;
@@ -2533,7 +2542,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 code captions in a guarded room', () 
         true,
       );
       await vi.waitFor(() => expect(room.provider.getState().refusedChanges).toBe(1));
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(before);
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(before);
     } finally {
       await room.close();
     }
@@ -2782,7 +2791,7 @@ const paragraphAfterFirst = (state: EditorState, id: string, text: string) => {
 
 const idsOf = (room: Awaited<ReturnType<typeof setup>>) => {
   const ids: string[] = [];
-  const stored = yjsToDocument(room.handle.snapshot(), { schema });
+  const stored = decodeRoomDocument(room.handle.snapshot(), { schema });
   JSON.stringify(stored, (key: string, value: JsonValue) => {
     if (key === 'id' && isString(value)) ids.push(value);
     return value;
@@ -2827,11 +2836,11 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
   it('refuses a suggested block whose id copies an existing element’s, and keeps the writer', async () => {
     const room = await setup();
     try {
-      const before = yjsToDocument(room.handle.snapshot(), { schema });
+      const before = decodeRoomDocument(room.handle.snapshot(), { schema });
       suggestingIn(room.provider.doc, 'a0000001', 'Copy');
       await vi.waitFor(() => expect(room.provider.getState().refusedChanges).toBe(1));
       expect(room.provider.getState()).toMatchObject({ status: 'connected', refusal: null });
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(before);
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(before);
       // The same block with an id of its own is taken on the same connection.
       suggestingIn(room.provider.doc, 'a0000002', 'Own');
       await room.provider.whenStored();
@@ -2876,11 +2885,11 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
       const secondMove = moving(room.observerDoc);
       applyUpdate(room.doc, firstMove);
       await room.provider.whenStored();
-      const admitted = yjsToDocument(room.handle.snapshot(), { schema });
+      const admitted = decodeRoomDocument(room.handle.snapshot(), { schema });
       applyUpdate(room.observerDoc, secondMove);
       await vi.waitFor(() => expect(room.observer.getState().refusedChanges).toBe(1));
       expect(room.observer.getState()).toMatchObject({ status: 'connected', refusal: null });
-      expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(admitted);
+      expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(admitted);
       expect(idsOf(room).filter((id) => id === 'a0000001')).toHaveLength(1);
     } finally {
       await room.close();
@@ -2947,11 +2956,11 @@ describe('DOCE-COLLAB-7.5 blocks without an id of their own', () => {
           isRemoteOrigin: room.observer.isRemoteOrigin,
           plugins: [createElementIds({ author: () => 'other' })],
         });
-        const before = yjsToDocument(room.handle.snapshot(), { schema });
+        const before = decodeRoomDocument(room.handle.snapshot(), { schema });
         suggestWithId(room.doc, id);
         await vi.waitFor(() => expect(room.provider.getState().refusedChanges).toBe(1));
         expect(room.provider.getState()).toMatchObject({ status: 'connected', refusal: null });
-        expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(before);
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(before);
         // The other suggester presses Enter at the end of the first paragraph.
         const split = other.state.tr.split(afterFirstParagraph(other.state.doc) - 1);
         const proposal = suggestTransaction(split, other.state, {
@@ -2962,7 +2971,7 @@ describe('DOCE-COLLAB-7.5 blocks without an id of their own', () => {
         other.dispatch(proposal);
         await room.observer.whenStored();
         expect(room.observer.getState().refusal).toBeNull();
-        expect(yjsToDocument(room.handle.snapshot(), { schema })).not.toEqual(before);
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema })).not.toEqual(before);
       } finally {
         await room.close();
       }
@@ -2977,7 +2986,7 @@ describe('DOCE-COLLAB-7.5 blocks without an id of their own', () => {
     });
     try {
       const copies = () =>
-        JSON.stringify(yjsToDocument(room.handle.snapshot(), { schema })).split('"a0000001"')
+        JSON.stringify(decodeRoomDocument(room.handle.snapshot(), { schema })).split('"a0000001"')
           .length - 1;
       expect(copies()).toBe(2);
       change(
@@ -2986,7 +2995,9 @@ describe('DOCE-COLLAB-7.5 blocks without an id of their own', () => {
         true,
       );
       await room.provider.whenStored();
-      expect(JSON.stringify(yjsToDocument(room.handle.snapshot(), { schema }))).toContain('Typed');
+      expect(JSON.stringify(decodeRoomDocument(room.handle.snapshot(), { schema }))).toContain(
+        'Typed',
+      );
       change(room.doc, copyOfFirst, true);
       await vi.waitFor(() => expect(room.provider.getState().refusedChanges).toBe(1));
       expect(copies()).toBe(2);
@@ -3107,12 +3118,12 @@ describe('DOCE-COLLAB-7.5 ids in the drawn regions', () => {
         seeded: { file: file('Original'), change: withFootnote },
       });
       try {
-        const before = yjsToDocument(room.handle.snapshot(), { schema });
+        const before = decodeRoomDocument(room.handle.snapshot(), { schema });
         change(room.doc, marking(type), true);
         if (answer === 'conflict')
           await vi.waitFor(() => expect(room.provider.getState().refusedChanges).toBe(1));
         else await vi.waitFor(() => expect(room.provider.getState().refusal).toBe(answer));
-        expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(before);
+        expect(decodeRoomDocument(room.handle.snapshot(), { schema })).toEqual(before);
       } finally {
         await room.close();
       }
@@ -3210,7 +3221,7 @@ it('DOCE-COLLAB-7.2 DOCE-TEMPLATES-9.1 takes a direct editor’s render over blo
     change(editor.doc, renderName('Notes'));
     await editor.provider.whenStored();
     expect(editor.provider.getState().refusal).toBeNull();
-    const stored = yjsToDocument(editor.handle.snapshot(), { schema });
+    const stored = decodeRoomDocument(editor.handle.snapshot(), { schema });
     expect(stored?.values).toEqual({ 'document.name': 'Notes' });
     expect(stored?.sections[0]?.content?.[0]?.content?.[0]).toMatchObject({
       type: 'paragraph',
@@ -3222,11 +3233,11 @@ it('DOCE-COLLAB-7.2 DOCE-TEMPLATES-9.1 takes a direct editor’s render over blo
   // A suggester's editor renders nothing (`enabled` is false), and the room refuses a render.
   const suggester = await setup({ seeded: { file: templateFile } });
   try {
-    const before = yjsToDocument(suggester.handle.snapshot(), { schema });
+    const before = decodeRoomDocument(suggester.handle.snapshot(), { schema });
     change(suggester.doc, renderName('Notes'));
     await suggester.provider.whenStored();
     expect(suggester.provider.getState().refusal).toBe('unauthorized-write');
-    expect(yjsToDocument(suggester.handle.snapshot(), { schema })).toEqual(before);
+    expect(decodeRoomDocument(suggester.handle.snapshot(), { schema })).toEqual(before);
   } finally {
     await suggester.close();
   }

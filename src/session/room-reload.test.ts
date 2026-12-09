@@ -7,7 +7,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { positionOf } from '../../test/projection-fixtures.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
-import { documentToYjs } from '../collab/convert.js';
+import { encodeRoomDocument } from '../collab/convert.js';
 import { readContent, writeContent } from '../collab/delta.js';
 import { createRoomChangeGuard } from '../collab/room-change-guard.js';
 import { createRoomScope } from '../collab/room-scope.js';
@@ -276,7 +276,7 @@ describe('a room that refuses a change for its merge', () => {
     const shared = new Doc();
     applyUpdate(
       shared,
-      documentToYjs(
+      encodeRoomDocument(
         {
           ...DOCUMENT,
           template: replacement,
@@ -331,7 +331,7 @@ describe('a room that refuses a change for its merge', () => {
     expect(session.document.get()?.templateUpdate).not.toBeNull();
 
     const template = { id: next.id, revision: 'rev-1' };
-    const update = documentToYjs(
+    const update = encodeRoomDocument(
       {
         ...DOCUMENT,
         template,
@@ -387,7 +387,7 @@ describe('a room that refuses a change for its merge', () => {
       const shared = new Doc();
       applyUpdate(
         shared,
-        documentToYjs(
+        encodeRoomDocument(
           {
             ...DOCUMENT,
             template: { id: 'missing', revision: 'rev-1' },
@@ -470,7 +470,7 @@ describe('a room that refuses a change for its merge', () => {
       const shared = new Doc();
       applyUpdate(
         shared,
-        documentToYjs(
+        encodeRoomDocument(
           {
             ...DOCUMENT,
             sections: [
@@ -525,7 +525,7 @@ describe('a room that refuses a change for its merge', () => {
         ),
       );
       const shared = new Doc();
-      applyUpdate(shared, documentToYjs(content(after), { schema: documentSchema }));
+      applyUpdate(shared, encodeRoomDocument(content(after), { schema: documentSchema }));
       try {
         reload(shared);
         const { doc, selection } = stateOf(session);
@@ -608,7 +608,7 @@ describe('a room that refuses a change for its merge', () => {
         template,
         sections: [{ content: [paragraph('a0000001', text)] }],
       };
-      applyUpdate(doc, documentToYjs(content, { schema: documentSchema }));
+      applyUpdate(doc, encodeRoomDocument(content, { schema: documentSchema }));
     }
     const stop = session.document.subscribe((shown) => {
       if (shown?.state.doc.textContent !== 'First replacement') return;
@@ -656,7 +656,7 @@ describe('a room that refuses a change for its merge', () => {
       ...DOCUMENT,
       sections: [{ content: [paragraph('a0000001', 'Replacement')] }],
     };
-    applyUpdate(shared, documentToYjs(content, { schema: documentSchema }));
+    applyUpdate(shared, encodeRoomDocument(content, { schema: documentSchema }));
     try {
       reload(shared);
       expect(session.document.get()?.editingMode).toBe('read');

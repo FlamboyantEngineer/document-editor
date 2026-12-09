@@ -17,7 +17,7 @@ import {
 } from '../../test/projection-fixtures.js';
 import { readContent } from '../collab/delta.js';
 import { resolveRoomScope } from '../collab/room-scope.js';
-import { createCollabSync } from '../collab/sync.js';
+import { createRoomSync } from '../collab/sync.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import { BASE_TEMPLATE } from '../model/index.js';
 import type { Writable } from '../utils/writable.js';
@@ -367,7 +367,7 @@ async function suggestingInRoom() {
     applyUpdate(mirror, update);
     sent.push(readContent(documentSchema, resolveRoomScope(mirror).content));
   });
-  const sync = createCollabSync({ doc });
+  const sync = createRoomSync({ doc });
   const taken: EditorState[] = [];
   // As the editor's dispatch body while suggesting: the change rewritten as a suggestion of its
   // reader's, applied to the state the pages applied the change to.

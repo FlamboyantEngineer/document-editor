@@ -23,7 +23,7 @@ import { withElementIds } from '../engine/element-ids.js';
 import { undoCommand } from '../engine/undo-commands.js';
 import type { StoredNode } from '../model/index.js';
 import { CONTENT_TYPE, writeContent } from './delta.js';
-import { createCollabUndo } from './undo.js';
+import { createRoomUndo } from './undo.js';
 import { undoKeptCount } from './undo-kept.js';
 
 const cell = (value: string): StoredNode => ({
@@ -58,7 +58,7 @@ function writer(start: Node, doc: Doc, name: string) {
   const editor = headlessEditor(start, {
     doc,
     isRemoteOrigin: (origin) => origin === 'network',
-    plugins: [...editing, createCollabUndo()],
+    plugins: [...editing, createRoomUndo()],
   });
   const dispatch = (tr: Transaction) => editor.dispatch(tr);
   return Object.assign(editor, {

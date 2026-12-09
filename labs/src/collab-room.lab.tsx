@@ -1,5 +1,5 @@
 // Two writers edit one document in a shared room, on a room server in this page, each at their own
-// width and zoom: what either types reaches the other, the room's seed comes from `documentToYjs`,
+// width and zoom: what either types reaches the other, the room's seed comes from `encodeRoomDocument`,
 // and each writer's undo undoes only their own changes. Either can go offline and edit on their
 // own, then come back and merge, and either can switch between the pages and the web layout. The
 // page shows the harness the document each writer's editor holds (`window.collabRoom`). With

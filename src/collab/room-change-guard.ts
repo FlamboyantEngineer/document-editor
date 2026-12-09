@@ -26,7 +26,7 @@ import { replayChange } from './replay.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
 /** Authoritative server admission attached to a candidate already applied to the server's shadow. */
-export interface RoomGuardRequest {
+export interface RoomChangeGuardRequest {
   actor: { id: string };
   capabilities: ReadonlySet<string>;
   transaction: Transaction;
@@ -55,7 +55,7 @@ type RoomGuardAnswer = boolean | 'conflict';
 
 /** A room-server openGuard result, disposed when its shadow is replaced or unloaded. */
 export interface RoomChangeGuard {
-  check(change: RoomGuardRequest): RoomGuardAnswer;
+  check(change: RoomChangeGuardRequest): RoomGuardAnswer;
   /**
    * Reads the shadow's content from scratch and says whether the guard's kept reading still
    * matches it; the room server calls it every `verifyEvery` changes and on idle.

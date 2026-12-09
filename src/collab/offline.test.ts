@@ -19,7 +19,7 @@ import type { LifecycleEvent } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
-import { documentToYjs } from './convert.js';
+import { encodeRoomDocument } from './convert.js';
 import {
   captureRoomDraft,
   keepRoomDrafts,
@@ -334,13 +334,13 @@ describe('merging a room draft into a new generation', () => {
   const editorOf = (content: DocumentFile) =>
     EditorState.create({ doc: readDocumentFile(content, schema).doc });
   const draftOf = (mine: DocumentFile, confirmed: DocumentFile | null): RoomDraft => {
-    const state = documentToYjs(mine, { schema });
+    const state = encodeRoomDocument(mine, { schema });
     return {
       mode: 'room',
       generation: 'g1',
       state,
       unconfirmed: [state],
-      confirmed: confirmed && documentToYjs(confirmed, { schema }),
+      confirmed: confirmed && encodeRoomDocument(confirmed, { schema }),
       savedAt: '2026-01-01T00:00:00.000Z',
     };
   };
@@ -367,7 +367,7 @@ describe('merging a room draft into a new generation', () => {
       if (part === 'state') draft.unconfirmed = [missing];
       else
         draft.confirmed = mergeUpdates([
-          new Uint8Array(documentToYjs(file('Original'), { schema })),
+          new Uint8Array(encodeRoomDocument(file('Original'), { schema })),
           missing,
         ]);
       expect(() => mergeRoomDraft(state, draft, { schema })).toThrow(/incomplete/i);

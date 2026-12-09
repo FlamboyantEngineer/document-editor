@@ -27,7 +27,7 @@ import {
   columnsOf,
 } from '../model/table-columns.js';
 import { transactionMeta } from '../utils/transaction-meta.js';
-import { readCollabChange } from './sync.js';
+import { readRoomSyncChange } from './sync.js';
 import { readCollabRebase } from './sync-bring.js';
 import { narrowInverse } from './undo-narrow.js';
 import { restyledRange, restyleInverse } from './undo-restyle.js';
@@ -201,13 +201,13 @@ function isStructural(step: Step, before: Node): boolean {
 function localKind(tr: Transaction): LoggedKind {
   const root: unknown = tr.getMeta('appendedTransaction');
   const source = root instanceof Transaction ? root : tr;
-  if (readCollabChange(source)) return 'derived';
+  if (readRoomSyncChange(source)) return 'derived';
   return source.getMeta(DERIVED_META) === true || isReviewOnlyChange(source) ? 'derived' : 'own';
 }
 
 // Whose each step of a transaction is.
 function kindsOf(tr: Transaction): LoggedKind[] {
-  const change = readCollabChange(tr);
+  const change = readRoomSyncChange(tr);
   if (!change) return tr.steps.map(() => localKind(tr));
   const shared: LoggedKind = change.kind === 'undo' ? 'own' : 'other';
   const rebase = readCollabRebase(tr);
@@ -222,7 +222,7 @@ function kindsOf(tr: Transaction): LoggedKind[] {
 // Which steps of a transaction the editor's undo manager made by reverting shared items.
 function revertedSteps(tr: Transaction): boolean[] {
   const rebase = readCollabRebase(tr);
-  const reverted = readCollabChange(tr)?.kind === 'undo';
+  const reverted = readRoomSyncChange(tr)?.kind === 'undo';
   return tr.steps.map(
     (_, index) =>
       reverted && (!rebase || (index >= rebase.undone && index < rebase.undone + rebase.shared)),

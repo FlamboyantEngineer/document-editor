@@ -20,7 +20,7 @@ Verification: `test/node-entry.test.ts`
 
 ### DOCE-ENTRY-1.3 - Room conversion on a server
 
-`@flamboyantengineer/document-editor/collab` shall import in Node with no `document` or `window` global, and its `documentToYjs` and `yjsToDocument` (DOCE-COLLAB-6.2) shall seed a room from a document read with `./model` and read it back there.
+`@flamboyantengineer/document-editor/collab` shall import in Node with no `document` or `window` global, and its `encodeRoomDocument` and `decodeRoomDocument` (DOCE-COLLAB-6.2) shall seed a room from a document read with `./model` and read it back there.
 
 Implementation: `src/collab/index.ts`, `package.json`
 Verification: `test/node-entry.test.ts`

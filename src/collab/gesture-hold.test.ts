@@ -7,7 +7,7 @@ import { appendElement } from '../../test/elements.js';
 import type { DocumentFile } from '../model/index.js';
 import type { JsonValue } from '../utils/value-guards.js';
 import { holdDuringGestures } from './gesture-hold.js';
-import { createCollabSync } from './sync.js';
+import { createRoomSync } from './sync.js';
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -41,7 +41,7 @@ function room() {
   const view = new EditorView(host, {
     state: EditorState.create({
       doc: readFixture(FILE),
-      plugins: [createCollabSync({ doc: readerDoc })],
+      plugins: [createRoomSync({ doc: readerDoc })],
     }),
   });
   const writer = headlessEditor(readFixture(FILE), { doc: writerDoc });
@@ -104,7 +104,7 @@ describe('the others’ changes during a gesture', () => {
     view.updateState(
       EditorState.create({
         doc: replacement.state.doc,
-        plugins: [createCollabSync({ doc: replacement.doc })],
+        plugins: [createRoomSync({ doc: replacement.doc })],
       }),
     );
     appendToParagraph(view, ' current');

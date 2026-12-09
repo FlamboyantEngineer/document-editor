@@ -1,4 +1,4 @@
-// Rooms seeded from stored documents as a room server seeds them (`documentToYjs`): every
+// Rooms seeded from stored documents as a room server seeds them (`encodeRoomDocument`): every
 // document a room takes is one its write guard lets honest writers change, and a document holding
 // what the guard refuses is refused at the seed, by name (DOCE-COLLAB-6.2, DOCE-FORMAT-1.4).
 
@@ -12,7 +12,7 @@ import { documentSchema as schema } from '../../test/document-markup.js';
 import { guardedWritersOn, textAt } from '../../test/guarded-writers.js';
 import { readDocumentFileAt, readRegressionDocument } from '../../test/stored-fixtures.js';
 import type { DocumentFile, StoredNode } from '../model/format/document-format.js';
-import { documentToYjs, updateRoomDocument, writeRoomDocument } from './convert.js';
+import { encodeRoomDocument, updateRoomDocument, writeRoomDocument } from './convert.js';
 
 const ALL = { edit: true, suggest: true, decide: true, comment: true };
 const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
@@ -92,7 +92,7 @@ describe('DOCE-COLLAB-6.2 DOCE-COLLAB-7.2 rooms seeded from stored documents', (
   });
 
   it('refuses, by name, a document whose suggestion names no author', () => {
-    expect(() => documentToYjs(authorless, { schema, unknown: 'keep' })).toThrow(
+    expect(() => encodeRoomDocument(authorless, { schema, unknown: 'keep' })).toThrow(
       /insertion suggestion \(t-1\) names no author or id/,
     );
     expect(() => writeRoomDocument(new Doc(), authorless, { schema, unknown: 'keep' })).toThrow(
@@ -111,13 +111,13 @@ describe('DOCE-COLLAB-6.2 DOCE-COLLAB-7.2 rooms seeded from stored documents', (
       attrs: { suggestionKind: 'insertion', suggestionId: 's-1' },
       content: [{ type: 'text', text: 'New' }],
     });
-    expect(() => documentToYjs(block, { schema, unknown: 'keep' })).toThrow(
+    expect(() => encodeRoomDocument(block, { schema, unknown: 'keep' })).toThrow(
       /paragraph suggested whole names no author or id/,
     );
   });
 
   it('seeds the suggestion left out under drop, and refuses it under the default policy', () => {
-    expect(() => documentToYjs(authorless, { schema })).toThrow(/must name its author/);
-    expect(documentToYjs(authorless, { schema, unknown: 'drop' }).length).toBeGreaterThan(0);
+    expect(() => encodeRoomDocument(authorless, { schema })).toThrow(/must name its author/);
+    expect(encodeRoomDocument(authorless, { schema, unknown: 'drop' }).length).toBeGreaterThan(0);
   });
 });

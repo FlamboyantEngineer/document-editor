@@ -8,7 +8,12 @@ import { expectDocumentFile } from '../../test/stored-files.js';
 import { createMemoryHost } from '../host/index.js';
 import type { DocumentFile } from '../model/index.js';
 import { createRoomCommentStore } from './comment-store.js';
-import { documentToYjs, readRoomDocument, writeRoomDocument, yjsToDocument } from './convert.js';
+import {
+  decodeRoomDocument,
+  encodeRoomDocument,
+  readRoomDocument,
+  writeRoomDocument,
+} from './convert.js';
 import { mergeRoomDraft } from './offline.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
 import { createRoomScope, resolveRoomScope } from './room-scope.js';
@@ -73,9 +78,9 @@ it('DOCE-COLLAB-7.1 isolates two fields, undo, comments, relative positions and 
 it('DOCE-COLLAB-7.1 converts named field snapshots independently with full document defaults unchanged', () => {
   const doc = new Doc();
   const scope = createRoomScope(doc, 'quoted:key');
-  const update = documentToYjs(file('Field'), { schema, scope });
-  expect(yjsToDocument(update, { schema, scope })).toEqual(file('Field'));
-  expect(yjsToDocument(update, { schema })).toBeNull();
+  const update = encodeRoomDocument(file('Field'), { schema, scope });
+  expect(decodeRoomDocument(update, { schema, scope })).toEqual(file('Field'));
+  expect(decodeRoomDocument(update, { schema })).toBeNull();
   expect(createRoomScope(doc).content).toBe(doc.get('content'));
   expect(() => createRoomScope(doc, '')).toThrow('must not be empty');
   doc.destroy();

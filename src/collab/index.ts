@@ -16,14 +16,14 @@ export {
   getConnectionPhase,
 } from './connection.js';
 export {
-  documentToYjs,
+  decodeRoomDocument,
+  encodeRoomDocument,
   readRoomDocument,
   type RoomReadOptions,
   type RoomUpdateOptions,
   type RoomWriteOptions,
   updateRoomDocument,
   writeRoomDocument,
-  yjsToDocument,
 } from './convert.js';
 export {
   keepRoomDrafts,
@@ -38,17 +38,17 @@ export {
   createRoomChangeGuard,
   type RoomChangeGuard,
   type RoomChangeGuardOptions,
-  type RoomGuardRequest,
+  type RoomChangeGuardRequest,
   type RoomPermissions,
 } from './room-change-guard.js';
 export { createRoomScope, type RoomScope } from './room-scope.js';
 export {
-  type CollabChange,
-  type CollabChangeKind,
-  type CollabSync,
-  type CollabSyncOptions,
-  createCollabSync,
-  getCollabSync,
-  readCollabChange,
+  createRoomSync,
+  getRoomSync,
+  readRoomSyncChange,
+  type RoomSync,
+  type RoomSyncChange,
+  type RoomSyncChangeKind,
+  type RoomSyncOptions,
 } from './sync.js';
-export { type CollabUndoOptions, createCollabUndo } from './undo.js';
+export { createRoomUndo, type RoomUndoOptions } from './undo.js';
