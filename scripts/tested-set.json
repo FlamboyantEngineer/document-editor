@@ -9,6 +9,9 @@
     "@y/y": "14.0.0-rc.23",
     "lib0": "1.0.0-rc.22"
   },
+  "toolingOverrides": {
+    "vite-plus": "1.9.0"
+  },
   "pinned": ["@flamboyantengineer/ui-components", "@flamboyantengineer/collaboration-tools"],
   "shared": [
     "react",

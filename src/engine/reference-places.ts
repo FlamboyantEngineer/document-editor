@@ -13,6 +13,7 @@ import {
 } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { Mapping, ReplaceAroundStep, ReplaceStep } from 'prosemirror-transform';
+import { mapRangesToEnd, type RangeAfter } from '../utils/changed-ranges.js';
 
 /** The text blocks a reference may go in. */
 const BODY_TEXTBLOCKS = new Set(['paragraph', 'footnote_entry']);
@@ -124,14 +125,14 @@ function misplacedIn(doc: ProseMirrorNode, type: MarkType, [from, to]: readonly 
 
 // The ranges of the final document the changes touched.
 function touchedRanges(mapping: Mapping, size: number): [number, number][] {
-  const ranges: [number, number][] = [];
-  mapping.maps.forEach((map, index) => {
-    const after = mapping.slice(index + 1);
-    map.forEach((...[, , start, end]) => {
-      ranges.push([Math.max(0, after.map(start, -1)), Math.min(size, after.map(end, 1))]);
-    });
+  const touched: RangeAfter[] = [];
+  mapping.maps.forEach((map, after) => {
+    map.forEach((...[, , from, to]) => touched.push({ from, to, after }));
   });
-  return ranges;
+  return mapRangesToEnd(mapping.maps, touched).map(({ from, to }) => [
+    Math.max(0, from),
+    Math.min(size, to),
+  ]);
 }
 
 /**
