@@ -86,7 +86,7 @@ The package is ESM only. A CommonJS server on Node 22 can `require()` the server
 
 ## Tested set
 
-The library has no release yet, so a host installs it, the base component library and the collaboration tools from Git, by commit. `npm run check:consumer` packs the built package and installs it into an empty consumer beside the packages below with strict peers and no overrides, then installs again with `npm ci`. The check imports the packed client and server entries and requires one copy each of React, ProseMirror, Yjs, `lib0` and the base component library. CI runs it on every pull request.
+The library has no release yet, so a host installs it, the base component library and the collaboration tools from Git, by commit. `npm run check:consumer` packs the built package and installs it into an empty consumer beside the packages below with strict peers and no overrides of the packages it ships with or shares, then installs again with `npm ci`. Its one override (`toolingOverrides` in `scripts/tested-set.json`) holds `vite-plus`, which the base component library names only as an optional tooling peer, at 1.9.0: 1.10.0 requires `oxlint` 1.97.0, while the pinned base library's optional peer is 1.96.0. The check imports the packed client and server entries and requires one copy each of React, ProseMirror, Yjs, `lib0` and the base component library. CI runs it on every pull request.
 
 | Package                                   | Tested                              |
 | ----------------------------------------- | ----------------------------------- |

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { history, redo, undo } from 'prosemirror-history';
 import { Node } from 'prosemirror-model';
 import {
@@ -9,9 +11,11 @@ import {
 } from 'prosemirror-state';
 import { DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
+import { readFixture } from '../../test/collab-fixtures.js';
 import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
+import { parseDocumentFile } from '../../test/stored-files.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -37,7 +41,12 @@ import {
   setSearch,
 } from './search.js';
 import { listSearchResults } from './search-results.js';
-import { findMatches, searchedText } from './search-text.js';
+import {
+  findMatches,
+  isMatchReplaceable,
+  replaceableMatches,
+  searchedText,
+} from './search-text.js';
 import { suggestTransaction } from './suggestions.js';
 
 const paragraph = (value: string): StoredNode => ({
@@ -341,6 +350,44 @@ describe('search', () => {
       ]);
     },
   );
+
+  it('DOCE-SEARCH-1.3 finds each search again after a replace all, from where its match was', () => {
+    const plain = stateOf('a cat, a cat', 'cat and cat', 'one cat');
+    let state = plain.reconfigure({ plugins: [...plain.plugins, createSearch('pane')] });
+    state = run(state, setSearch('cat'));
+    state = run(state, setSearch('a', {}, 'pane'));
+    state = run(state, selectNextMatch);
+    state = run(state, selectNextMatch);
+    state = run(state, revealMatchAt(2, 'pane'));
+    state = run(state, replaceAllMatches('cats'));
+    expect(textOf(state)).toBe('a cats, a cats|cats and cats|one cats');
+    for (const scope of ['find', 'pane'] as const) {
+      const search = searchState(state, scope);
+      // The same matches as a search of the document after the change.
+      const query = { query: search?.query ?? '', options: {} };
+      expect(search?.matches, scope).toEqual(findMatches(state.doc, query));
+    }
+    // Each current match is the first at or after where it was: the third "cat", the third "a".
+    expect(searchState(state)?.current).toBe(2);
+    expect(selected(run(state, leaveSearch()))).toBe('cat');
+    expect(searchState(state, 'pane')?.current).toBe(2);
+  });
+
+  it('DOCE-SEARCH-1.3 DOCE-SEARCH-1.4 reads the matches a replace all replaces in one walk, as one by one', () => {
+    const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
+    for (const file of readdirSync(fixtures).filter((name) => name.endsWith('.json'))) {
+      const doc = readFixture(parseDocumentFile(readFileSync(join(fixtures, file), 'utf8'), file));
+      const lock = createEditLock({ isLocked: (_doc, pos) => pos % 11 === 0 });
+      const state = EditorState.create({ doc, plugins: [createSearch(), lock] });
+      for (const query of ['e', 'th', ' ', '1']) {
+        const matches = findMatches(doc, { query, options: {} });
+        const oneByOne = matches
+          .filter((match) => isMatchReplaceable(state, match))
+          .map((match) => ({ match, marks: doc.nodeAt(match.from)?.marks ?? [] }));
+        expect(replaceableMatches(state, matches), `${file} ${query}`).toEqual(oneByOne);
+      }
+    }
+  });
 
   it('DOCE-SEARCH-1.3 goes on to the match after a replacement that holds the query', () => {
     let state = run(stateOf('a cat and a cat'), setSearch('cat'));

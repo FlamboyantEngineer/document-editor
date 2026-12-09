@@ -1,5 +1,4 @@
-import { type Fields, isString } from '../../utils/value-guards.js';
-import type { DocumentFile, StoredNode } from './document-format.js';
+import { type Fields, isFields, isString } from '../../utils/value-guards.js';
 // Footnote ids for a stored document read into the editor. The editor keeps a footnote's marker
 // and its text together by id, so a footnote stored without one, as an import composes it, or with
 // one an earlier footnote holds, is read with an id of its own: the first free one of the element
@@ -11,32 +10,32 @@ export interface FootnoteIds {
   take(read: Fields): string;
 }
 
-// Each stored node of some content, depth first.
-function* storedNodes(content: readonly StoredNode[]): Generator<StoredNode> {
-  for (const node of content) {
-    yield node;
-    if (node.content) yield* storedNodes(node.content);
+// Each footnote id stored in some records and their content, depth first: a document's sections,
+// a section's content, a node's. Values of any other shape hold none, so a misshapen file is read
+// as far as it goes.
+function collectFootnoteIds(records: readonly Fields[], held: Set<string>): void {
+  for (const record of records) {
+    const id = isFields(record.attrs) ? record.attrs.id : undefined;
+    if (record.type === 'footnote' && isString(id)) held.add(id);
+    const content: unknown = record.content;
+    if (Array.isArray(content)) {
+      const children: readonly unknown[] = content;
+      collectFootnoteIds(children.filter(isFields), held);
+    }
   }
 }
 
-const footnoteIdOf = ({ type, attrs }: StoredNode): string | undefined => {
-  const id = type === 'footnote' ? attrs?.id : undefined;
-  return isString(id) ? id : undefined;
-};
-
-/** The footnote ids of a read of the stored `file`, or of stored content. */
+/**
+ * The footnote ids of a read of stored records, such as a document's sections or a holder of
+ * stored content, whatever the shape of what they hold.
+ */
 export function createFootnoteIds(
-  file: DocumentFile | readonly StoredNode[],
+  records: readonly Fields[],
   reservedIds?: Iterable<string>,
 ): FootnoteIds {
-  // Every footnote id stored anywhere in `file`: in its nodes' content and a document's sections.
+  // Every footnote id stored anywhere in `records`.
   const held = new Set<string>();
-  const contents = 'sections' in file ? file.sections.map(({ content }) => content) : [file];
-  for (const content of contents)
-    for (const node of storedNodes(content)) {
-      const id = footnoteIdOf(node);
-      if (id !== undefined) held.add(id);
-    }
+  collectFootnoteIds(records, held);
   let given: Set<string>;
   let next = 0;
   const fresh = () => {

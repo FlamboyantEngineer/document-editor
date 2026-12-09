@@ -21,13 +21,14 @@ import { followShown } from './search-shown.js';
 import {
   applySearch,
   NO_SEARCH,
+  noteReplacedAll,
   searchKey,
   searchKeys,
   type SearchMeta,
   type SearchScope,
   type SearchState,
 } from './search-state.js';
-import { isMatchReplaceable, type SearchOptions } from './search-text.js';
+import { isMatchReplaceable, replaceableMatches, type SearchOptions } from './search-text.js';
 
 export type { SearchScope, SearchState } from './search-state.js';
 export { SEARCH_MATCH_ATTR, SEARCH_RESULT_ATTR, searchKey, searchPaneKey } from './search-state.js';
@@ -179,13 +180,13 @@ export function replaceAllMatches(replacement: string, scope: SearchScope = 'fin
     const list = searchState(state, scope)?.list ?? NO_MATCHES;
     if (!dispatch) return anyReplaceable(state, list);
     const tr = state.tr;
-    for (const match of allMatches(list).toReversed()) {
-      if (!isMatchReplaceable(state, match)) continue;
+    for (const { match, marks } of replaceableMatches(state, allMatches(list)).toReversed()) {
       // A host policy may depend on content changed by a preceding replacement.
       if (tr.doc !== state.doc && isEditRangeLocked(state, match, tr.doc)) continue;
-      replaceMarkedText(tr, match, replacement);
+      replaceMarkedText(tr, { ...match, marks }, replacement);
     }
     if (!tr.docChanged) return false;
+    noteReplacedAll(tr);
     dispatchReplacement(scope === 'find' ? tr.scrollIntoView() : tr, dispatch, view);
     return true;
   };

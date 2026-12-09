@@ -12,6 +12,7 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../model/reference-format.js';
+import { mapRangesToEnd, mapsOf, type RangeAfter } from '../utils/changed-ranges.js';
 
 /** A citation of another document, as a reference records it. */
 export interface CitationText {
@@ -145,19 +146,16 @@ export function renderPastedCitations(
   tr: Transaction,
   { template, transactions }: { template: TemplateFile; transactions: readonly Transaction[] },
 ): boolean {
-  const ranges: { from: number; to: number }[] = [];
-  transactions.forEach((each, index) => {
-    if (each.getMeta('uiEvent') !== 'paste') return;
-    const later = transactions.slice(index + 1).map((next) => next.mapping);
-    each.steps.forEach((step, at) => {
-      const rest = [each.mapping.slice(at + 1), ...later];
-      const map = (pos: number, bias: number) =>
-        rest.reduce((mapped, mapping) => mapping.map(mapped, bias), pos);
-      step.getMap().forEach((...[, , from, to]) => {
-        ranges.push({ from: map(from, -1), to: map(to, 1) });
-      });
-    });
-  });
+  const pasted: RangeAfter[] = [];
+  let after = -1;
+  for (const each of transactions) {
+    const paste = each.getMeta('uiEvent') === 'paste';
+    for (const map of each.mapping.maps) {
+      after += 1;
+      if (paste) map.forEach((...[, , from, to]) => pasted.push({ from, to, after }));
+    }
+  }
+  const ranges = mapRangesToEnd(mapsOf(transactions), pasted);
   const references = ranges.flatMap(({ from, to }) =>
     from < to ? citationsBetween(tr.doc, from, to) : [],
   );

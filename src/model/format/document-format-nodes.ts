@@ -29,6 +29,7 @@ import {
 import { formatError, type Located, report } from './document-format-read-context.js';
 import { isStoredTyped, readFormatRecords, type StoredTyped } from './format-records.js';
 import { holderAttrsOf } from './stored-holder-suggestion.js';
+import { isStoredNode } from './stored-node-shape.js';
 
 const PAGE_TYPES = new Set([
   'page',
@@ -228,9 +229,11 @@ function createNode(
   }
 }
 
-// A stored node a lenient read cannot read: kept whole under `keep`, else dropped.
+// A stored node a lenient read cannot read: kept whole under `keep`, else dropped. A node whose own
+// shape is no stored node's, such as one whose content is not a list, is dropped under `keep` too,
+// so whatever is kept is written back as a stored node (DOCE-FORMAT-1.5).
 function unreadable(stored: Fields, at: Located, { inline, message }: Unreadable) {
-  const keep = at.context.policy === 'keep';
+  const keep = at.context.policy === 'keep' && isStoredNode(stored);
   report(at, message, keep);
   const kept = at.context.schema.nodes[inline ? 'kept_inline' : 'kept_block'];
   return keep && kept ? kept.create({ stored: cloneJson(stored) }) : null;

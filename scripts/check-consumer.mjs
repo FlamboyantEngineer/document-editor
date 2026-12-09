@@ -64,6 +64,8 @@ try {
         ...pins,
         ...tested.packages,
       },
+      // Only tooling the base component library names as optional peers (README, Tested set).
+      overrides: tested.toolingOverrides,
     }),
   );
   const strict = ['--strict-peer-deps', '--no-audit', '--no-fund'];

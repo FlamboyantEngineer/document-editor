@@ -6,6 +6,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { PluginKey, type Transaction } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
+import { mapRangesToEnd, type RangeAfter } from '../utils/changed-ranges.js';
 import { noteRedrawn } from '../utils/decoration-changes.js';
 import { isFields, isNumber } from '../utils/value-guards.js';
 import { createViewOnlyInline } from '../utils/view-only-decorations.js';
@@ -210,6 +211,16 @@ function applyMeta(scope: SearchScope, tr: Transaction, value: SearchFields): Se
   return searched(searching, { ...value, ...meta, hidden: false });
 }
 
+const REPLACED_ALL = 'searchReplacedAll';
+
+/**
+ * Notes that a change replaces every match of a search: each search finds its matches again in the
+ * document after it, rather than following its thousands of replacements as typing.
+ */
+export function noteReplacedAll(tr: Transaction): void {
+  tr.setMeta(REPLACED_ALL, true);
+}
+
 // The state after a change to the document. The current match stays current where it now starts.
 // After a replacement the search goes on behind it: by its start a match is never one the
 // replacement holds, nor the match before it.
@@ -220,22 +231,24 @@ function applyChange(scope: SearchScope, tr: Transaction, value: SearchFields): 
   const near = getMatchAt(value.list, value.current)?.from;
   const start = replaced ? replaced.after : near === undefined ? 0 : tr.mapping.map(near);
   const next = { ...value, drawn: mapDrawn(value.drawn, tr) };
-  if (!replaced && isInlineTextOnly(tr)) return typed({ tr, scope, start }, next);
+  const typing = !replaced && tr.getMeta(REPLACED_ALL) !== true && isInlineTextOnly(tr);
+  if (typing) return typed({ tr, scope, start }, next);
   return searched({ doc: tr.doc, scope, start }, next);
 }
 
 // The start of each text block a typing change touched, in the document after it.
 function typedBlocks(tr: Transaction): number[] {
-  const starts = new Set<number>();
-  tr.steps.forEach((step, index) => {
-    const rest = tr.mapping.slice(index + 1);
-    step.getMap().forEach((...[, , start, end]) => {
-      for (const pos of [rest.map(start, -1), rest.map(end, 1)]) {
-        const $pos = tr.doc.resolve(pos);
-        if ($pos.parent.isTextblock) starts.add($pos.before());
-      }
-    });
+  const replaced: RangeAfter[] = [];
+  tr.steps.forEach((step, after) => {
+    step.getMap().forEach((...[, , from, to]) => replaced.push({ from, to, after }));
   });
+  const starts = new Set<number>();
+  for (const { from, to } of mapRangesToEnd(tr.mapping.maps, replaced)) {
+    for (const pos of [from, to]) {
+      const $pos = tr.doc.resolve(pos);
+      if ($pos.parent.isTextblock) starts.add($pos.before());
+    }
+  }
   return [...starts].sort((one, other) => one - other);
 }
 

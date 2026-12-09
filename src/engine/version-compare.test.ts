@@ -1,7 +1,13 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { readFixture } from '../../test/collab-fixtures.js';
 import { decorationAttrsIfAny, isProseMirrorNode } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { seededRandom } from '../../test/seeded-random.js';
+import { parseDocumentFile } from '../../test/stored-files.js';
 import {
   assignStoredIds,
   createPreviousTemplatePreview,
@@ -595,4 +601,58 @@ describe('the template preview compared with its older version', () => {
       ]);
     },
   );
+});
+
+// The same document made of new nodes, sharing none with it.
+const copyOf = (doc: Node) => Node.fromJSON(doc.type.schema, doc.toJSON());
+
+// The text positions of a document, in order.
+function textPositions(doc: Node): number[] {
+  const found: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.isText) found.push(pos + 1);
+    return true;
+  });
+  return found;
+}
+
+// A newer version of one state: text typed in some places and a stretch deleted, the other
+// nodes shared with the older version.
+function edited(doc: Node, random: () => number): Node {
+  const tr = EditorState.create({ doc }).tr;
+  const places = textPositions(doc);
+  const pick = () => places[Math.floor(random() * places.length)] ?? 0;
+  for (const at of [pick(), pick(), pick()].sort((a, b) => b - a)) tr.insertText('new ', at);
+  const from = pick();
+  if (from + 2 <= tr.doc.content.size) tr.delete(from, from + 2);
+  return tr.doc;
+}
+
+describe('versions of one state', () => {
+  const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
+  const documents = readdirSync(fixtures)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => ({
+      file,
+      doc: readFixture(parseDocumentFile(readFileSync(join(fixtures, file), 'utf8'), file)),
+    }));
+  it('DOCE-VERSIONS-2.5 answers no change at once for a version compared with itself', () => {
+    for (const { file, doc } of documents) {
+      expect(compareVersions(doc, doc), file).toEqual([]);
+      expect(compareVersions(doc, copyOf(doc)), file).toEqual([]);
+    }
+  });
+
+  it('DOCE-VERSIONS-2.5 finds the changes between versions sharing nodes as between copies', () => {
+    for (const { file, doc } of documents) {
+      const random = seededRandom(file.length);
+      for (const suggestions of ['rejected', 'accepted'] as const) {
+        const older = readOlderVersion(doc, { suggestions });
+        const newer = edited(doc, random);
+        expect(compareWithOlder(older, newer), `${file} ${suggestions}`).toEqual(
+          compareWithOlder(older, copyOf(newer)),
+        );
+      }
+    }
+  });
 });

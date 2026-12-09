@@ -317,23 +317,53 @@ function containerId(node: ProseMirrorNode): string | null {
   return id;
 }
 
-/** The containers a block sits in, from its position, read with the versions' suggestions. */
+/** The containers read so far in one version, by where each container's content starts. */
+export type ContainersRead = Map<number, VersionContainers>;
+
+const NO_CONTAINERS: VersionContainers = {
+  container: '',
+  containerFormat: '',
+  generated: false,
+  parent: null,
+};
+
+// A container's reading after those around it.
+const join = (before: string, next: string) => (before ? `${before}>${next}` : next);
+
+// The containers down to a depth, read on those down to the depth above.
+function containersTo(
+  $pos: ResolvedPos,
+  depth: number,
+  { suggestions, read }: { suggestions: CompareSuggestions; read: ContainersRead },
+): VersionContainers {
+  if (depth === 0) return NO_CONTAINERS;
+  const start = $pos.start(depth);
+  const known = read.get(start);
+  if (known) return known;
+  const outer = containersTo($pos, depth - 1, { suggestions, read });
+  const node = $pos.node(depth);
+  let own = outer;
+  if (!isStructureNode(node)) {
+    const block = blockRead(node, suggestions);
+    own = {
+      container: join(outer.container, attrsContent(block)),
+      containerFormat: join(outer.containerFormat, attrsFormat(block)),
+      generated: outer.generated || GENERATED_CONTAINERS.has(node.type.name),
+      parent: containerId(node) ?? outer.parent,
+    };
+  }
+  read.set(start, own);
+  return own;
+}
+
+/**
+ * The containers a block sits in, from its position, read with the versions' suggestions. A
+ * version's blocks read in one go share `read`, so blocks in one container read it once.
+ */
 export function containersOf(
   $pos: ResolvedPos,
   suggestions: CompareSuggestions,
+  read: ContainersRead = new Map(),
 ): VersionContainers {
-  const built: string[] = [];
-  const shown: string[] = [];
-  let generated = false;
-  let parent: string | null = null;
-  for (let depth = 1; depth <= $pos.depth; depth += 1) {
-    const node = $pos.node(depth);
-    if (isStructureNode(node)) continue;
-    generated ||= GENERATED_CONTAINERS.has(node.type.name);
-    const read = blockRead(node, suggestions);
-    built.push(attrsContent(read));
-    shown.push(attrsFormat(read));
-    parent = containerId(node) ?? parent;
-  }
-  return { container: built.join('>'), containerFormat: shown.join('>'), generated, parent };
+  return containersTo($pos, $pos.depth, { suggestions, read });
 }
