@@ -8,12 +8,12 @@ import { isHistoryTransaction } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { ReplaceStep } from 'prosemirror-transform';
-import { isStructureNode } from '../model/schema/document-structure.js';
+import { getRegionKind, isStructureNode } from '../model/schema/document-structure.js';
+import { mapRangesToEnd, mapsOf, nodesInRanges, type RangeAfter } from '../utils/changed-ranges.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { isNumber, isString } from '../utils/value-guards.js';
 import { stringOrNull } from './attr-values.js';
 import { getAutomationActor } from './automation.js';
-import { isInPageRegion } from './block-place.js';
 import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
 
 /** Who writes the local changes: a person, or an automated session acting for one. */
@@ -38,12 +38,25 @@ interface Inserted {
   to: number;
 }
 
+// A range's ends kept inside what was inserted at them.
+const INWARD = { from: 1, to: -1 } as const;
+
 // The part of the document a replace step made new, after the step, found by comparing the
 // documents around it: a change that rewrites a whole node or page to type one character, as an
-// editor reading the DOM or a view following another may make, inserts only that character.
-function newPart(before: ProseMirrorNode, after: ProseMirrorNode): Inserted | null {
-  const diff = diffFragments(before.content, after.content);
-  return diff && diff.endB > diff.start ? { from: diff.start, to: diff.endB } : null;
+// editor reading the DOM or a view following another may make, inserts only that character. Only
+// the innermost node holding the whole step is compared, as everything around it is the same.
+function newPart(step: ReplaceStep, before: ProseMirrorNode, after: ProseMirrorNode) {
+  const $from = before.resolve(step.from);
+  const depth = $from.sharedDepth(step.to);
+  const start = $from.start(depth);
+  const $after = after.resolve(start);
+  const [older, newer] =
+    $after.depth === depth ? [$from.node(depth), $after.parent] : [before, after];
+  const offset = $after.depth === depth ? start : 0;
+  const diff = diffFragments(older.content, newer.content);
+  return diff && diff.endB > diff.start
+    ? { from: offset + diff.start, to: offset + diff.endB }
+    : null;
 }
 
 // Whether a step lays pages out rather than inserting the writer's content: a state following
@@ -75,30 +88,25 @@ export function noteCopiedStep(tr: Transaction): void {
   tr.setMeta(COPIED_STEPS, [...copied, tr.steps.length]);
 }
 
-// The ranges each of the writer's own changes inserted, in the document after every change.
+// The ranges each of the writer's own changes inserted, in the document after every change. Each
+// step's part is found in the document after it, then all are mapped to the end at once.
 function insertedRanges(transactions: readonly Transaction[], own: (tr: Transaction) => boolean) {
-  const ranges: Inserted[] = [];
-  transactions.forEach((tr, index) => {
-    if (!own(tr)) return;
-    const later = transactions.slice(index + 1);
+  const found: RangeAfter[] = [];
+  let after = -1;
+  for (const tr of transactions) {
+    const mine = own(tr);
     const copied = new Set(copiedSteps(tr));
     tr.steps.forEach((step, stepIndex) => {
-      if (!(step instanceof ReplaceStep) || step.slice.size === 0 || laysOut(step)) return;
-      if (copied.has(stepIndex)) return;
+      after += 1;
+      if (!mine || !(step instanceof ReplaceStep) || step.slice.size === 0) return;
+      if (copied.has(stepIndex) || laysOut(step)) return;
       const before = tr.docs[stepIndex];
-      const part = before && newPart(before, tr.docs[stepIndex + 1] ?? tr.doc);
-      if (!part) return;
-      const rest = tr.mapping.slice(stepIndex + 1);
-      let from = rest.map(part.from, 1);
-      let to = rest.map(part.to, -1);
-      for (const next of later) {
-        from = next.mapping.map(from, 1);
-        to = next.mapping.map(to, -1);
-      }
-      if (to > from) ranges.push({ from, to });
+      const part = before && newPart(step, before, tr.docs[stepIndex + 1] ?? tr.doc);
+      if (part) found.push({ ...part, after });
     });
-  });
-  return ranges;
+  }
+  const ranges = mapRangesToEnd(mapsOf(transactions), found, INWARD);
+  return ranges.filter((range) => range.to > range.from);
 }
 
 // Who a run of text reads as written by: its contributor mark's writer, else its block's writer,
@@ -128,29 +136,42 @@ interface Run extends Inserted {
   readonly block: Contributor | null;
 }
 
-// The runs of written text in a range that read as another known writer's.
-function misattributed(tr: Transaction, range: Inserted, writer: Contributor | null): Run[] {
+// The runs of written text in some ranges that read as another known writer's, found in one walk;
+// a page region's text is the template's, not the document's.
+function misattributed(
+  doc: ProseMirrorNode,
+  ranges: readonly Inserted[],
+  writer: Contributor | null,
+): Run[] {
   const runs: Run[] = [];
-  tr.doc.nodesBetween(range.from, range.to, (node, pos, parent) => {
-    if (!node.isText) return true;
+  nodesInRanges(doc, ranges, (node, pos, { parent, ranges: over }) => {
+    if (!node.isText) return !isPageRegion(node);
     if (node.marks.some((mark) => GENERATED.has(mark.type.name))) return false;
     const by = writtenBy(node, parent);
     if (!by || sameWriter(by, writer)) return false;
-    const from = Math.max(pos, range.from);
-    const to = Math.min(pos + node.nodeSize, range.to);
-    runs.push({ from, to, block: blockWriter(parent) });
+    for (const range of over) {
+      const from = Math.max(pos, range.from);
+      const to = Math.min(pos + node.nodeSize, range.to);
+      if (from < to) runs.push({ from, to, block: blockWriter(parent) });
+    }
     return false;
   });
   return runs;
 }
 
-// Makes the runs of a range that read as another known writer's, as the text after an agent's takes
-// its mark, read as the writer's: the foreign mark is removed, and the writer's added unless the
-// block is the writer's.
-function markRange(tr: Transaction, range: Inserted, writer: Contributor | null): void {
+// Whether a node is a page header, footer or footnote area.
+const isPageRegion = (node: ProseMirrorNode) => {
+  const kind = getRegionKind(node);
+  return kind !== null && kind !== 'content';
+};
+
+// Makes the runs of some ranges that read as another known writer's, as the text after an agent's
+// takes its mark, read as the writer's: the foreign mark is removed, and the writer's added unless
+// the block is the writer's.
+function markRanges(tr: Transaction, ranges: readonly Inserted[], writer: Contributor | null) {
   const type = tr.doc.type.schema.marks.contributor;
   if (!type) return;
-  for (const run of misattributed(tr, range, writer)) {
+  for (const run of misattributed(tr.doc, ranges, writer)) {
     tr.removeMark(run.from, run.to, type);
     if (writer && !sameWriter(run.block, writer)) {
       const attrs = { dataAuthor: writer.author, dataAiSession: writer.aiSession ?? null };
@@ -179,12 +200,7 @@ export function markContributors(
     !getAutomationActor(each);
   const ranges = insertedRanges(transactions, own);
   if (!ranges.length) return false;
-  const writer = contributor();
   const steps = tr.steps.length;
-  for (const range of ranges) {
-    // A page region's text is the template's, not the document's.
-    if (isInPageRegion(tr.doc.resolve(range.from))) continue;
-    markRange(tr, range, writer);
-  }
+  markRanges(tr, ranges, contributor());
   return tr.steps.length > steps;
 }

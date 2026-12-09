@@ -1,3 +1,4 @@
+import { Fragment, Slice } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -117,4 +118,44 @@ describe('Select All while suggesting', () => {
       'heading[deletion] -{Scope}',
     ]);
   });
+
+  // The two trails the random editing probe found (Mod-Backspace, then Select All and typing or
+  // Enter): the paragraph whose break Ada took away is suggested deleted whole by the same record.
+  it.each([
+    ['typing', (state: EditorState) => suggest(state, (tr) => tr.insertText('@'))],
+    [
+      'Enter',
+      (state: EditorState) =>
+        suggest(state, (tr) =>
+          tr.replaceSelection(
+            new Slice(
+              Fragment.from([documentSchema.node('paragraph'), documentSchema.node('paragraph')]),
+              0,
+              0,
+            ),
+          ),
+        ),
+    ],
+  ])(
+    'DOCE-SUGGESTIONS-1.11 rejecting all after %s over a taken-away break gives the document back',
+    (_name, replace) => {
+      const start = selectedAll();
+      let at = -1;
+      start.doc.descendants((node, pos) => {
+        if (node.textContent === 'Reports go to the log.') at = pos;
+        return at < 0;
+      });
+      expect(at).toBeGreaterThan(0);
+      const joined = suggest(start, (tr) => tr.join(at));
+      if (!joined) throw new Error('The join should be suggested.');
+      expect(listSuggestions(joined.doc)).toMatchObject([{ breaks: ['delete'] }]);
+      const replaced = replace(
+        joined.apply(joined.tr.setSelection(createBodySelection(joined.doc) ?? joined.selection)),
+      );
+      if (!replaced) throw new Error('The replacement should be suggested.');
+      const rejected = run(replaced, rejectAllSuggestions);
+      expect(listSuggestions(rejected.doc)).toEqual([]);
+      expect(rejected.doc.eq(start.doc)).toBe(true);
+    },
+  );
 });

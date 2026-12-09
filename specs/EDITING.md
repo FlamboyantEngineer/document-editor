@@ -239,7 +239,7 @@ Verification: `src/engine/document-editing.test.ts`
 
 ### DOCE-EDITING-5.1 - One paste pipeline
 
-`createClipboard({ filters, template })` shall run every paste and every drop through one pipeline. A paste, or a drop of content from elsewhere or of content dragged within the document with the platform's copy modifier held, becomes a copy (DOCE-EDITING-5.2); content dragged within the document without it is moved, and keeps what it is. Then filters run in order on every pasted and dropped slice, each given the state with the selection where the slice lands, and each returns the slice to paste: the library's own first, which fit footnote markers and entries (`flattenFootnotePaste`, DOCE-FOOTNOTES-1.6) and references (`repairPastedReferences`, DOCE-REFERENCES-1.6) to where they land and bring in a copy of part of an embed as its content (`unwrapPastedEmbeds`, DOCE-EMBEDS-2.2), then the given `filters`. Word processor HTML is cleaned first (DOCE-FORMAT-6.2). The editing extension installs the clipboard with the template and its `pasteFilters` option.
+`createClipboard(schema, { filters, template })` shall run every paste and every drop through one pipeline. A paste, or a drop of content from elsewhere or of content dragged within the document with the platform's copy modifier held, becomes a copy (DOCE-EDITING-5.2); content dragged within the document without it is moved, and keeps what it is. Then filters run in order on every pasted and dropped slice, each given the state with the selection where the slice lands, and each returns the slice to paste: the library's own first, which fit footnote markers and entries (`flattenFootnotePaste`, DOCE-FOOTNOTES-1.6) and references (`repairPastedReferences`, DOCE-REFERENCES-1.6) to where they land and bring in a copy of part of an embed as its content (`unwrapPastedEmbeds`, DOCE-EMBEDS-2.2), then the given `filters`, and last the check that the slice fits (DOCE-EDITING-5.7). Word processor HTML is cleaned first (DOCE-FORMAT-6.2). The editing extension installs the clipboard with the template and its `pasteFilters` option.
 
 Implementation: `src/engine/clipboard.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/clipboard.test.ts`, `src/engine/embeds.test.ts`
@@ -282,6 +282,13 @@ The `paste-plain` key of the shortcut table (by default Mod-Shift-V) shall arm t
 
 Implementation: `src/components/document-editor/plain-paste.ts`, `src/components/document-editor/editor-body.tsx`, `src/engine/clipboard-text.ts`
 Verification: `src/components/document-editor/plain-paste.test.ts`, `e2e/document-editor.spec.ts`
+
+### DOCE-EDITING-5.7 - Pastes that fit
+
+Every pasted and dropped slice shall fit the schema before it reaches the document: each of its nodes holds content its type allows at the depths the slice is open. A node that cannot hold what it was given, such as a code block's holder parsed into another holder when code lines copied across a line end land in an empty paragraph, gives its content to its parent instead; a closed node is filled as its type needs, a list item that starts with a list with an empty paragraph first. The clipboard's parser closes what it parses to the open depths the copy wrote, so ProseMirror has nothing left to close, and the pipeline checks the slice again after the filters (DOCE-EDITING-5.1). Those open depths (`data-pm-slice`) are read only from this editor's own copies, whose first element its clipboard serializer stamps (`data-doc-copy`); any other HTML, such as a fragment another ProseMirror editor cut open at depths of its own schema, loses them and is read as whole content. So no paste throws, and pasted code lines, table rows or columns land where the caret is. Nor does a paste leave a node only a host or the template makes (an embed, a script block, a template block or variable) around content ProseMirror had to wrap: whatever a paste leaves writes and reads back with no problem (DOCE-EMBEDS-1.1).
+
+Implementation: `src/engine/clipboard-fit.ts`, `src/engine/clipboard.ts`, `src/pagination/canonical-clipboard.ts`
+Verification: `src/engine/clipboard-fit.test.ts`, `src/engine/paste-round-trip.test.ts`, `src/pagination/canonical-clipboard.test.ts`, `e2e/paste-fit.spec.ts`
 
 ## DOCE-EDITING-6 - Typing shortcuts
 

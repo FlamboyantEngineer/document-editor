@@ -290,7 +290,9 @@ export function createDocumentEditingExtension<C = unknown>(
       {
         name: 'clipboard',
         priority: 510,
-        build: () => [createClipboard({ filters: options.pasteFilters, template })],
+        build: (_context, schema) => [
+          createClipboard(schema, { filters: options.pasteFilters, template }),
+        ],
       },
       // A selection across a table, caption or footnote edge never joins (DOCE-EDITING-2.10).
       { name: 'delete-in-place', priority: 511, build: () => [createDeleteInPlace()] },

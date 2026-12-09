@@ -2,7 +2,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
-import { parseMarkup, writeMarkup } from '../../test/document-markup.js';
+import { documentSchema, parseMarkup, writeMarkup } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { heldEngine } from '../../test/pages-fixtures.js';
 import { mount, pageCount, positionOf } from '../../test/projection-fixtures.js';
@@ -63,7 +63,7 @@ describe('the clipboard for Select All in the document body', () => {
     const state = EditorState.create({
       doc,
       selection: TextSelection.create(doc, positionOf(doc, 'first')),
-      plugins: [createClipboard()],
+      plugins: [createClipboard(documentSchema)],
     });
     const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
     const { projection } = mount({ state, textEngine: heldEngine(engine), pageHeight: 160 });
@@ -89,7 +89,7 @@ describe('the clipboard for Select All in the document body', () => {
       const state = EditorState.create({
         doc,
         selection: TextSelection.create(doc, positionOf(doc, 'First')),
-        plugins: [createClipboard()],
+        plugins: [createClipboard(documentSchema)],
       });
       const pages = surface === 'pages' ? mount({ state }) : null;
       const view = pages?.projection.view ?? new EditorView(document.body, { state });
@@ -184,7 +184,7 @@ describe('a clipboard range with partial list and quote edges in separate sectio
           `<ol start="${String(start)}"><li>Skip outer</li><li><p>Skip</p><ol start="7"><li>Skip inner</li><li>Chosen</li></ol></li><li>Next</li></ol><ol start="21"><li>Restart</li></ol>`,
         ) + section('B', '<p>LastStop</p>'),
       );
-      const state = EditorState.create({ doc, plugins: [createClipboard()] });
+      const state = EditorState.create({ doc, plugins: [createClipboard(documentSchema)] });
       const pages = paged ? mount({ state }) : null;
       const view = pages?.projection.view ?? new EditorView(document.body, { state });
       try {
@@ -213,7 +213,7 @@ describe('a clipboard range with partial list and quote edges in separate sectio
       (action) => {
         const state = EditorState.create({
           doc: partialDocument(),
-          plugins: [bodySelectionView(), createClipboard()],
+          plugins: [bodySelectionView(), createClipboard(documentSchema)],
         });
         const pages = surface === 'Pages' ? mount({ state }) : null;
         const view = pages?.projection.view ?? new EditorView(document.body, { state });

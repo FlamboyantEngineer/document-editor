@@ -9,7 +9,8 @@ import { isEmbed } from '../model/schema/embed-nodes.js';
 const SCRIPT_BLOCK = 'script_block';
 const TEMPLATE_BLOCK = 'dynamic_template';
 
-const holdsHostContent = (node: ProseMirrorNode): boolean =>
+/** Whether a node holds content the host owns or the document renders (`isHostContentAt`). */
+export const holdsHostContent = (node: ProseMirrorNode): boolean =>
   isEmbed(node) || node.type.name === SCRIPT_BLOCK || node.type.name === TEMPLATE_BLOCK;
 
 /**

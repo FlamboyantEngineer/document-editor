@@ -68,7 +68,7 @@ describe('reserved boxes of unbreakable items', () => {
 
   it('DOCE-PAGINATION-12.4 stops looking for fallback boxes once the whole atom takes one', () => {
     let checks = 0;
-    const embed = create('embed_inline', [], { text: '字'.repeat(256) });
+    const embed = create('embed_inline', [], { source: 'c1', text: '字'.repeat(256) });
     const table = laid(create('paragraph', [embed]), {
       reserve: () => {
         checks += 1;

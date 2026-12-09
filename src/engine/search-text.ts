@@ -1,13 +1,14 @@
 // The text search reads: each text block's characters, an inline node read whole as the text it
 // shows, and whether a match may be replaced; and the query the selection seeds a search with.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { LAYOUT_VARIABLES, storedValues } from '../model/document-values.js';
 import { type DocumentValues, getRegionKind, type RegionKind } from '../model/index.js';
+import { nodesInRanges } from '../utils/changed-ranges.js';
 import { isString } from '../utils/value-guards.js';
 import { isEditRangeLocked } from './edit-lock.js';
-import { isHostContentAt } from './host-content.js';
+import { holdsHostContent, isHostContentAt } from './host-content.js';
 
 /** How a query matches. */
 export interface SearchOptions {
@@ -191,6 +192,56 @@ export function isMatchReplaceable(
     return plain;
   });
   return plain;
+}
+
+/** A match the writer may replace, with the marks of its first character, which replace it. */
+interface ReplaceableMatch {
+  readonly match: SearchMatch;
+  readonly marks: readonly Mark[];
+}
+
+// A match's text block read for it: whether the match holds only text, and its first character's
+// marks.
+function readMatchIn(block: ProseMirrorNode, start: number, match: SearchMatch) {
+  let plain = true;
+  let marks: readonly Mark[] = [];
+  block.forEach((child, offset) => {
+    const from = start + offset;
+    const to = from + child.nodeSize;
+    if (to <= match.from || from >= match.to) return;
+    if (!child.isText) plain = false;
+    if (from <= match.from) ({ marks } = child);
+  });
+  return { plain, marks };
+}
+
+/**
+ * Each of some matches, in order, that the writer may replace (`isMatchReplaceable`), with its
+ * first character's marks, found in one walk of the document rather than one for each match.
+ */
+export function replaceableMatches(
+  state: EditorState,
+  matches: readonly SearchMatch[],
+): ReplaceableMatch[] {
+  const found: ReplaceableMatch[] = [];
+  let next = 0;
+  nodesInRanges(state.doc, matches, (node, pos) => {
+    // What the host owns is never replaced, so its matches are passed over.
+    if (holdsHostContent(node)) return false;
+    if (!node.isTextblock) return true;
+    while ((matches[next]?.from ?? Infinity) < pos) next += 1;
+    for (
+      let match = matches[next];
+      match && match.to < pos + node.nodeSize;
+      match = matches[next]
+    ) {
+      next += 1;
+      const { plain, marks } = readMatchIn(node, pos + 1, match);
+      if (plain && !isEditRangeLocked(state, match)) found.push({ match, marks });
+    }
+    return false;
+  });
+  return found;
 }
 
 /**

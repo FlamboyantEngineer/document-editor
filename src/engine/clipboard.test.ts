@@ -91,7 +91,7 @@ describe('the paste pipeline', () => {
       };
     const view = viewOf(
       read(paragraph(text('Target'))),
-      [createClipboard({ filters: [filter('first'), filter('second')] })],
+      [createClipboard(documentSchema, { filters: [filter('first'), filter('second')] })],
       'Target',
     );
     pasteHtml(view, '<p>Pasted</p>');
@@ -106,7 +106,7 @@ describe('the paste pipeline', () => {
       state: EditorState.create({
         doc: start.doc,
         selection: start.selection,
-        plugins: [createFootnotes(), createClipboard()],
+        plugins: [createFootnotes(), createClipboard(documentSchema)],
       }),
     });
     pasteHtml(view, '<h2>One</h2><p>Two</p>');
@@ -119,7 +119,7 @@ describe('the paste pipeline', () => {
     const view = viewOf(
       read(paragraph(text('Target'))),
       [
-        createClipboard(),
+        createClipboard(documentSchema),
         createElementIds({ author: () => 'cy', newId: () => `bbbb000${String((next += 1))}` }),
       ],
       'Target',
@@ -140,7 +140,11 @@ describe('the paste pipeline', () => {
   });
 
   it('DOCE-EDITING-5.2 pastes the surviving halves of a tracked split', () => {
-    const view = viewOf(read(paragraph(text('Target'))), [createClipboard()], 'Target');
+    const view = viewOf(
+      read(paragraph(text('Target'))),
+      [createClipboard(documentSchema)],
+      'Target',
+    );
     const split = 'data-suggestion-split-id="s1"';
     pasteHtml(
       view,
@@ -155,7 +159,7 @@ describe('the paste pipeline', () => {
   it('DOCE-EDITING-5.2 keeps content dragged within the document as it is, and still filters it', () => {
     const doc = read(paragraph(text('Target')));
     let filtered = 0;
-    const clipboard = createClipboard({
+    const clipboard = createClipboard(documentSchema, {
       filters: [
         (slice) => {
           filtered += 1;
@@ -199,7 +203,7 @@ describe('the paste pipeline', () => {
       documentSchema,
       { unknown: 'keep' },
     );
-    const view = viewOf(doc, [createClipboard()], 'Target');
+    const view = viewOf(doc, [createClipboard(documentSchema)], 'Target');
     const kept = (): unknown[] => {
       const found: unknown[] = [];
       view.state.doc.descendants((node) => {
@@ -231,7 +235,11 @@ describe('the paste pipeline', () => {
   });
 
   it('DOCE-EDITING-5.3 reads pasted plain text one paragraph per line, keeping empty lines', () => {
-    const view = viewOf(read(paragraph(text('Target'))), [createClipboard()], 'Target');
+    const view = viewOf(
+      read(paragraph(text('Target'))),
+      [createClipboard(documentSchema)],
+      'Target',
+    );
     pasteText(view, 'One\r\n\r\nTwo\n');
     expect(blocks(view.state.doc)).toEqual([
       'paragraph:One',
@@ -246,7 +254,7 @@ describe('the paste pipeline', () => {
     const struck = parseMarkup(
       '<p data-id="aaaa0001">Keep <strong><del data-id="s2" data-au="bea">gone</del></strong> rest</p>',
     );
-    const view = viewOf(struck, [createClipboard()], 'gone');
+    const view = viewOf(struck, [createClipboard(documentSchema)], 'gone');
     view.dispatch(view.state.tr.setSelection(TextSelection.create(struck, at(struck, 'gone', 2))));
     pasteText(view, 'new');
     expect(blocks(view.state.doc)).toEqual(['paragraph:Keep gonewne rest']);
@@ -259,7 +267,11 @@ describe('the paste pipeline', () => {
   });
 
   it('DOCE-FORMAT-6.2 cleans pasted word processor HTML, its tracked changes accepted', () => {
-    const view = viewOf(read(paragraph(text('Target'))), [createClipboard()], 'Target');
+    const view = viewOf(
+      read(paragraph(text('Target'))),
+      [createClipboard(documentSchema)],
+      'Target',
+    );
     pasteHtml(
       view,
       '<p class="MsoNormal">Kept <ins cite="mailto:a">new</ins><del cite="mailto:a">old</del>' +
@@ -332,7 +344,7 @@ describe('copied text', () => {
       attrs: { start: 0 },
       content: [item('First'), item('Second')],
     });
-    const view = viewOf(list, [createClipboard()], 'First');
+    const view = viewOf(list, [createClipboard(documentSchema)], 'First');
     view.dispatch(
       view.state.tr.setSelection(
         TextSelection.create(list, at(list, 'First'), at(list, 'Second', 6)),
@@ -355,7 +367,7 @@ describe('copied text', () => {
         content: cells.map((value) => ({ type: 'tableCell', content: [paragraph(text(value))] })),
       })),
     });
-    const view = viewOf(table, [createClipboard()], 'a1');
+    const view = viewOf(table, [createClipboard(documentSchema)], 'a1');
     for (const [first, last] of [
       ['b1', 'c2'],
       ['c2', 'b1'],
