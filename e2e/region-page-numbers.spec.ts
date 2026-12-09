@@ -3,10 +3,9 @@ import type { RegressionProbe } from '../labs/src/regression/regression-probe.js
 import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
-// Headers and footers that show the page's number take the room their text takes on each page
-// (DOCE-PAGINATION-11.10): `Report` and a run of letters before the number fit on one line up to
-// page 9 and wrap from page 10, or up to 99 and from 100, in the lab's served fonts, and every
-// page's content stays between its header and its footer, read from the boxes the browser draws.
+// Headers and footers keep one box for each page counter (DOCE-PAGINATION-11.10). With a long
+// label, the counter moves whole to its next line. The region's height stays the same through
+// page 10 and 100, and the body stays between the region boxes the browser draws.
 
 declare global {
   interface Window {
@@ -35,7 +34,7 @@ function template(letters: { header: string; footer: string }): TemplateFile {
       margins: { top: '8mm', right: '24mm', bottom: '8mm', left: '24mm' },
     },
     header: { content: [line(report(letters.header), variable('page.current'))] },
-    footer: { content: [line(report(letters.footer), variable('page.current'))] },
+    footer: { content: [line(report(letters.footer), variable('page.total'))] },
   };
 }
 
@@ -70,6 +69,9 @@ const sheets = (page: Page) =>
 async function regionsOf(page: Page, index: number) {
   const sheet = sheets(page).nth(index);
   await sheet.scrollIntoViewIfNeeded();
+  await expect(sheet.locator('.pm-page-header [data-template-variable]')).toHaveClass(
+    /de-forced-lines__reserved/,
+  );
   return sheet.evaluate((each) => {
     const header = each.querySelector('.pm-page-header')?.getBoundingClientRect();
     const footer = each.querySelector('.pm-page-footer')?.getBoundingClientRect();
@@ -77,12 +79,26 @@ async function regionsOf(page: Page, index: number) {
       block.getBoundingClientRect(),
     );
     if (!header || !footer || !blocks.length) throw new Error('a page without its regions');
+    const counters = [
+      ...each.querySelectorAll('[data-template-variable].de-forced-lines__reserved'),
+    ];
+    const counterRects = counters.map((counter) => {
+      const value = counter.querySelector('span');
+      if (!value) throw new Error('a page counter without a value');
+      const range = each.ownerDocument.createRange();
+      range.selectNodeContents(value);
+      return {
+        lines: range.getClientRects().length,
+        fits: range.getBoundingClientRect().width <= counter.getBoundingClientRect().width + 0.1,
+      };
+    });
     const box = each.getBoundingClientRect();
     const bottom = box.bottom - Number.parseFloat(getComputedStyle(each).paddingBottom);
     return {
       header: header.height,
       footer: footer.height,
       text: each.querySelector('.pm-page-header')?.textContent ?? '',
+      counterRects,
       past: Math.max(
         header.bottom - Math.min(...blocks.map((block) => block.top)),
         Math.max(...blocks.map((block) => block.bottom)) - footer.top,
@@ -94,23 +110,26 @@ async function regionsOf(page: Page, index: number) {
   });
 }
 
-// Each page around a number's new digit holds its content, and the region wraps on the later one.
+// Each page around a new digit holds its content and draws each counter on a single line.
 async function expectHeld(page: Page, around: number) {
   const before = await regionsOf(page, around - 2);
   const after = await regionsOf(page, around - 1);
   expect(before.text).toContain(String(around - 1));
   expect(after.text).toContain(String(around));
-  // The test reaches the case it guards: the longer number wraps both regions.
-  expect(after.header).toBeGreaterThan(before.header);
-  expect(after.footer).toBeGreaterThan(before.footer);
+  expect(after.header).toBe(before.header);
+  expect(after.footer).toBe(before.footer);
   for (const each of [before, after]) {
+    expect(each.counterRects).toEqual([
+      { lines: 1, fits: true },
+      { lines: 1, fits: true },
+    ]);
     expect(each.past).toBeLessThanOrEqual(1);
     expect(each.drawn).toBeGreaterThanOrEqual(each.planned - 1);
   }
 }
 
 test.describe('headers and footers showing page numbers', () => {
-  test('DOCE-PAGINATION-11.10 leaves pages 9 and 10 the header and footer room their numbers take', async ({
+  test('DOCE-PAGINATION-11.10 keeps headers and footers the same height on pages 9 and 10', async ({
     page,
   }) => {
     const fill = `${'A'.repeat(20)}ii`;
@@ -119,7 +138,7 @@ test.describe('headers and footers showing page numbers', () => {
     await expectHeld(page, 10);
   });
 
-  test('DOCE-PAGINATION-11.10 leaves pages 99 and 100 the header and footer room their numbers take', async ({
+  test('DOCE-PAGINATION-11.10 keeps headers and footers the same height on pages 99 and 100', async ({
     page,
   }) => {
     test.setTimeout(120_000);

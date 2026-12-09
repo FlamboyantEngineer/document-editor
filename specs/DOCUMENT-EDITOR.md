@@ -400,7 +400,7 @@ Verification: `src/components/document-editor/document-menu.test.tsx`, `e2e/docu
 
 When a menu, list or popover of the toolbar or the menubar that was opened by pointer closes and focus comes back to its button (by Escape, an outside click, or an entry that runs nothing in the document, such as zooming), focus shall return to the document (its view, or the document's scroller for a reader), so the writer goes on typing; opened by keyboard, focus stays on its button. A menu is opened by pointer when its button lost focus to it while the last input was a press. A bar that moves on to another of its menus keeps focus there.
 
-Implementation: `src/components/document-editor/menu-focus.ts`, `src/components/document-editor/document-focus.ts`
+Implementation: `src/components/document-editor/menu-focus.ts`, `src/utils/document-focus.ts`
 Verification: `e2e/chrome-keys.spec.ts`
 
 ### DOCE-EDITOR-4.32 - Reading shows what can apply
@@ -836,7 +836,7 @@ Verification: `src/components/document-editor/banners.test.tsx`, `e2e/page-regio
 
 A banner dismissed while focus was on it, by key or by pointer, shall hand focus on once it is gone (when the host stops passing it, or at once for the editor's own): to the first control of the banner that followed it, else of the one before it, else to the document (its view, or the document's scroller for a reader), never to the page's body. Focus the reader moved elsewhere while the host was removing the banner stays there.
 
-Implementation: `src/components/document-editor/banner-focus.ts`, `src/components/document-editor/banners.tsx`, `src/components/document-editor/document-focus.ts`
+Implementation: `src/components/document-editor/banner-focus.ts`, `src/components/document-editor/banners.tsx`, `src/utils/document-focus.ts`
 Verification: `src/components/document-editor/banners.test.tsx`, `e2e/document-editor.spec.ts`
 
 ## DOCE-EDITOR-8 - Side panels

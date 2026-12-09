@@ -10,8 +10,8 @@ import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect } from 'react';
 import { getShortcuts, isShortcutPress, type ShortcutId } from '../../engine/index.js';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
+import { focusDocument } from '../../utils/document-focus.js';
 import { isElement } from '../../utils/is-element.js';
-import { focusDocument } from './document-focus.js';
 
 const part = (root: Element, name: string) => root.querySelector(`.de-document-editor__${name}`);
 

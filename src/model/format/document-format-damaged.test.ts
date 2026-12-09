@@ -94,6 +94,7 @@ describe('readDocumentFile on damaged files', () => {
 
   it.each([
     ['values that are no record', { values: 'x' }, 'values'],
+    ['a template that is no pin', { template: { id: 'standard', revision: 4 } }, 'template'],
     ['a direction that is no direction', { direction: 'up' }, 'direction'],
     [
       'a section that is no record',
@@ -110,6 +111,7 @@ describe('readDocumentFile on damaged files', () => {
     const value = { formatVersion: 1, sections: [{ content: [] }], ...settings };
     const { problems } = readAndWrite(value, 'drop');
     expect(problems?.map((problem) => problem.path)).toContain(path);
+    expect(readAndWrite(value, 'keep').problems?.map((problem) => problem.path)).toContain(path);
     expect(readAndWrite(value, 'throw').error).toSatisfy(isDocumentFormatError);
   });
 

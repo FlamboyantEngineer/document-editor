@@ -81,6 +81,8 @@ function isEmptyDocument(doc: ProseMirrorNode): boolean {
 // How many saves a flush makes while other writers' saves keep refusing its own.
 const flushAttempts = 3;
 
+const doNothing = (): void => undefined;
+
 // What saving keeps between saves.
 interface SavingState {
   baseline: StoreBaseline;
@@ -118,6 +120,7 @@ const storedNow = (error: HostError | DocumentSaveError): StoredDocument | null 
 // It answers why the store refused it, or null.
 async function saveOnce(saver: Saver, automatic: boolean): Promise<HostError | null> {
   const { context, state } = saver;
+  if (state.closed) return null;
   const current = context.current();
   if (!current || !state.dirty || state.closed || state.held) return null;
   if (automatic && wouldEmpty(state.baseline, current.doc)) return null;
@@ -132,6 +135,7 @@ async function saveOnce(saver: Saver, automatic: boolean): Promise<HostError | n
     return null;
   }
   patchStatus(context, { save: 'saving', error: null });
+  if (state.closed) return null;
   const result = await hostResult(() =>
     context.host.documents.save(context.documentId, {
       content,
@@ -185,10 +189,26 @@ function remeasure({ context, state, schedule }: Saver) {
   if (dirty) schedule();
 }
 
+// A save never rejects: what throws reads as an unavailable host (DOCE-SESSION-2.2).
+async function runSave(
+  saver: Saver,
+  automatic: boolean,
+  settle: (error: HostError | null) => void,
+) {
+  const saved = await hostResult(async () => ({
+    ok: true,
+    value: await saveOnce(saver, automatic),
+  }));
+  if (saver.state.closed) return;
+  if (!saved.ok) patchStatus(saver.context, { save: 'error', error: saved.error });
+  if (!saver.state.closed) settle(saved.ok ? saved.value : saved.error);
+}
+
 /** Saving for a store-mode session, from the baseline it was loaded at. */
 export function createStoreSaving(context: StoreSavingContext, initial: StoreBaseline) {
   const state: SavingState = { baseline: initial, dirty: false, closed: false, held: false };
   let saving: Promise<void> | null = null;
+  let changes = 0;
   const pause = createTrailingTimer(context.autosaveDelay, () => void save(true));
   const retry = createSaveRetry(() => void save(true), context.host.lifecycle);
   const cancelTimer = () => {
@@ -206,27 +226,26 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
   const save = (automatic: boolean): Promise<void> => {
     cancelTimer();
     // A save waits for the one in flight, then saves what changed meanwhile.
-    // A save never rejects: what throws reads as an unavailable host (DOCE-SESSION-2.2).
-    const once = async () => {
-      const saved = await hostResult(async () => ({
-        ok: true,
-        value: await saveOnce(saver, automatic),
-      }));
-      if (state.closed) return;
-      if (!saved.ok) patchStatus(context, { save: 'error', error: saved.error });
-      retry.settle(saved.ok ? saved.value : saved.error);
-    };
-    const run = saving ? saving.then(once) : once();
+    const once = () => runSave(saver, automatic, retry.settle);
+    const ahead = saving;
+    let complete: (result: Promise<void>) => void = doNothing;
+    const run = new Promise<void>((resolve) => {
+      complete = resolve;
+    });
     const tracked = run.finally(() => {
       if (saving === tracked) saving = null;
     });
+    // Publishing `saving` or committing held edits can synchronously request another save.
     saving = tracked;
+    complete(ahead ? ahead.then(once) : once());
     return tracked;
   };
 
   return {
     /** What the store holds, as the session last read or saved it. */
     baseline: () => state.baseline,
+    /** Local changes, including ones saved since a draft restore started. */
+    changeCount: () => changes,
     /** The last queued save, if any. It settles after the ones ahead of it. */
     inFlight: () => saving,
     /**
@@ -248,6 +267,7 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
      * off the writer's keys: the save measures it first, and one changed back is then clean.
      */
     changed: () => {
+      changes += 1;
       retry.reset();
       if (!state.dirty) {
         state.dirty = true;

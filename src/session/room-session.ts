@@ -19,7 +19,13 @@ import type { DraftOffer } from './drafts.js';
 import { failure, loadPinnedTemplate, samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
 import { createRoomDrafts } from './room-drafts.js';
-import { followRoom, leaveRoom, mayRepairRoom, readConnection } from './room-follow.js';
+import {
+  failRoomOpen,
+  followRoom,
+  leaveRoom,
+  mayRepairRoom,
+  readConnection,
+} from './room-follow.js';
 import {
   type OpenedRoom,
   openRoom,
@@ -93,9 +99,6 @@ export interface RoomRun {
   current: { room: OpenedRoom | null; stops: (() => void)[]; stopPin: () => void };
 }
 
-// A room the session left takes nothing the reader does.
-const LEFT = { editable: false, locked: true };
-
 // How the session opens its room: first on the reader's draft, if any; again without it, merging
 // a draft of an older generation in (`merged`), or after a refusal for the reader's rights.
 interface RoomOpening {
@@ -136,9 +139,7 @@ async function loadRoom(run: RoomRun, how: RoomOpening): Promise<boolean> {
     : opened;
   if (signal.aborted || !opened.ok || !read.ok) {
     if (opened.ok) opened.value.connection.destroy();
-    if (!signal.aborted) {
-      status.set({ ...status.get(), load: 'failed', error: read.ok ? null : read.error });
-    }
+    if (!read.ok) failRoomOpen(run, stores.document.get(), read.error);
     return false;
   }
   const room = opened.value;
@@ -160,17 +161,13 @@ async function loadRoom(run: RoomRun, how: RoomOpening): Promise<boolean> {
 // Opens the room again; false when it could not, which fails the session unless it closed and
 // leaves the room.
 async function joinAgain(run: RoomRun, how: RoomOpening): Promise<boolean> {
-  const { status, document, connection } = run.stores;
-  const previous = document.get();
+  const previous = run.stores.document.get();
   try {
     return await loadRoom(run, how);
   } catch (error) {
     if (!run.signal.aborted) {
       leaveRoom(run);
-      // The document stays in view, but nothing the reader does reaches a room the session left.
-      document.set(previous && withCapabilities(previous, previous.capabilities, LEFT));
-      connection.set(CONNECTING);
-      status.set({ ...status.get(), load: 'failed', error: roomFailure(error) });
+      failRoomOpen(run, previous, roomFailure(error));
     }
     return false;
   }

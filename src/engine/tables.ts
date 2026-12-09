@@ -71,8 +71,26 @@ export function selectTableLine(line: TableLine): Command {
   };
 }
 
-// The position of a cell of a row or column that stays when the pages join: a row's first cell,
-// and a column's cell in the last row, which a later part never repeats as a header.
+// The position of a cell for a line command. A selection in a merged cell would give the
+// command every line it spans. For columns, scan from the end so body cells come before headers.
+function lineCellOffset(map: TableMap, { axis, index }: TableLine): number | undefined {
+  const row = axis === 'row';
+  const edge = row ? index * map.width : (map.height - 1) * map.width + index;
+  const count = row ? map.height : map.width;
+  const across = row ? map.width : map.height;
+  const stride = row ? 1 : -map.width;
+  const along = row ? map.width : 1;
+  let fromLine: number | undefined;
+  for (let cell = 0; cell < across; cell += 1) {
+    const at = edge + cell * stride;
+    const offset = map.map[at];
+    if (offset === undefined || (index > 0 && map.map[at - along] === offset)) continue;
+    if (index === count - 1 || map.map[at + along] !== offset) return offset;
+    fromLine ??= offset;
+  }
+  return fromLine ?? map.map[edge];
+}
+
 function lineCell(doc: ProseMirrorNode, line: TableLine): number | null {
   const table = tableAt(doc, line.table);
   if (
@@ -82,9 +100,7 @@ function lineCell(doc: ProseMirrorNode, line: TableLine): number | null {
     line.index >= tableLineCount(table, line.axis)
   )
     return null;
-  const map = TableMap.get(table);
-  const [row, column] = line.axis === 'row' ? [line.index, 0] : [map.height - 1, line.index];
-  const cell = map.map[row * map.width + column];
+  const cell = lineCellOffset(TableMap.get(table), line);
   return cell === undefined ? null : line.table + 1 + cell;
 }
 

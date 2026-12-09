@@ -6,7 +6,7 @@ import type { CommentEntry, CommentThread } from '../../host/comment-adapters.js
 import type { DocumentFile, StoredMark, StoredNode } from '../../model/format/document-format.js';
 import { isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
-import { childElements, findElements, type XmlElement } from '../xml-read.js';
+import { childElements, type XmlElement } from '../xml-read.js';
 
 /** A document's comments: the mark each comment's range takes, and the threads. */
 export interface DocxComments {
@@ -21,14 +21,19 @@ interface Comment {
   readonly entry: CommentEntry;
 }
 
-const textOf = (element: XmlElement) =>
-  childElements(element, 'w:p')
-    .map((p) =>
-      findElements(p, 'w:t')
-        .flatMap((t) => t.children)
-        .join(''),
-    )
-    .join('\n');
+function commentText(element: XmlElement): string {
+  switch (element.name) {
+    case 'w:t':
+      return element.children.filter(isString).join('');
+    case 'w:br':
+    case 'w:cr':
+      return '\n';
+    case 'w:tab':
+      return '\t';
+    default:
+      return childElements(element).map(commentText).join('');
+  }
+}
 
 // Each comment's text, author and date, with the id of its last paragraph, which replies name. Its
 // entry id is fresh, so the threads of two documents read never share one.
@@ -42,7 +47,7 @@ function commentsOf(root: XmlElement | null, newId: () => string): Comment[] {
       entry: {
         id: `comment-${newId()}`,
         author: element.attrs['w:author'] ?? '',
-        text: textOf(element),
+        text: childElements(element, 'w:p').map(commentText).join('\n'),
         createdAt: element.attrs['w:date'] ?? '',
       },
     };

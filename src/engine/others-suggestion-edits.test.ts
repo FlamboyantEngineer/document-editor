@@ -1,3 +1,4 @@
+import { joinBackward, splitBlock } from 'prosemirror-commands';
 import type { Command, EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -74,5 +75,23 @@ describe('editing another writer’s pending suggestion without the right to dec
       remote = start.apply(keepOthersSuggestions(markRemote(tr), start, { author: 'max' }));
     });
     expect(textOf(remote)).toBe('Reports go to the NXEW desk.');
+  });
+
+  it('DOCE-SUGGESTIONS-1.15 refuses joining away another writer’s suggested break even when its text stays', () => {
+    const start = suggestingState([paragraph('First')]);
+    const split = suggest(select(start, positionOf(start.doc, 'First') + 5), splitBlock, 'ada');
+    const typed = suggest(split, typing('Second'), 'ada');
+    expect(listSuggestions(typed.doc)).toMatchObject([
+      { author: 'ada', inserted: 'Second', breaks: ['insert'] },
+    ]);
+
+    const atBreak = select(typed, positionOf(typed.doc, 'Second'));
+    const after = edit(atBreak, joinBackward);
+    expect(after.doc.eq(typed.doc)).toBe(true);
+    expect(getSuggestionRefusal(after)?.reason).toBe('othersSuggestion');
+
+    const own = edit(atBreak, joinBackward, 'ada');
+    expect(listSuggestions(own.doc)).toMatchObject([{ inserted: 'Second', breaks: [] }]);
+    expect(getSuggestionRefusal(own)).toBeNull();
   });
 });

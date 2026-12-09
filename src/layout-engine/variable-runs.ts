@@ -64,10 +64,11 @@ export function variableItems(child: ProseMirrorNode, place: VariablePlace): Var
   const { marks, nodeSize } = child;
   const key = String(child.attrs.variableKey ?? '');
   const font = fontString(markedFont(place.typography, marks));
-  if (!variables && body && PAGE_VARIABLES.has(key)) {
-    const width = pageBoxWidth(body.digits(), font);
+  const counter = variables ? variables.get(key) : body?.digits();
+  if (PAGE_VARIABLES.has(key) && counter) {
+    const width = pageBoxWidth(counter, font, place.widthOfText);
     const reserved = { from: offset, to: offset + nodeSize, width };
-    return [{ item: { width }, offset, reserved, shown: false }];
+    return [{ item: markedBox(width, marks), offset, reserved, shown: true }];
   }
   const { text, value } = variableText(child, { key, variables, body });
   if (value) return valueItems(text, { ...place, marks, font });

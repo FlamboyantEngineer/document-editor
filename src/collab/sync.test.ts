@@ -12,9 +12,10 @@ import {
   undoManagerOf,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
-import { expectInstance } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { positionOf } from '../../test/projection-fixtures.js';
+import { addCommentAnchor, listCommentAnchors } from '../engine/comments.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { renumberFootnotes } from '../engine/footnote-numbers.js';
@@ -24,7 +25,8 @@ import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/tran
 import { BASE_TEMPLATE, type DocumentFile } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
-import { readRoomSyncChange } from './sync.js';
+import { toRelativeJSON } from './relative-positions.js';
+import { getRoomSync, readRoomSyncChange } from './sync.js';
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -293,20 +295,23 @@ describe('collab sync', () => {
     expect(readRoomSyncChange(a.state.tr)).toBeNull();
   });
 
-  it('DOCE-COLLAB-4.3 brings changes of the host’s own origins as system changes', async () => {
-    const { a, b } = pair();
-    const host = headlessEditor(start(), {
-      doc: a.doc,
-      isRemoteOrigin: (from) => from === 'network',
-    });
-    typeAtEnd(b, 1, ' restored');
-    applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), 'restored');
-    await settle();
-    const tr = host.dispatched.at(-1);
-    expect(tr && readRoomSyncChange(tr)).toEqual({ kind: 'system', origins: ['restored'] });
-    expect(tr && isSystemChange(tr)).toBe(true);
-    expect(tr && isRemoteTransaction(tr)).toBe(false);
-  });
+  it.each(['restored', Symbol('restored')])(
+    'DOCE-COLLAB-4.3 brings a host update with origin %s as a system change',
+    async (origin) => {
+      const { a, b } = pair();
+      const host = headlessEditor(start(), {
+        doc: a.doc,
+        isRemoteOrigin: (from) => from === 'network',
+      });
+      typeAtEnd(b, 1, ' restored');
+      applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), origin);
+      await settle();
+      const tr = host.dispatched.at(-1);
+      expect(tr && readRoomSyncChange(tr)).toEqual({ kind: 'system', origins: [origin] });
+      expect(tr && isSystemChange(tr)).toBe(true);
+      expect(tr && isRemoteTransaction(tr)).toBe(false);
+    },
+  );
 
   it('DOCE-COLLAB-4.3 brings the editor’s own undo at once, as an undo', () => {
     const editor = headlessEditor(start());
@@ -338,6 +343,106 @@ describe('collab sync', () => {
 });
 
 describe('collab sync coalescing', () => {
+  it.each(['dispatch', 'provider'])(
+    'DOCE-COLLAB-4.4 keeps peer items delivered by %s during a replay with separate typing and review sends',
+    (delivery) => {
+      const { a, b, sync } = pair({ manual: true });
+      const binding = expectPresent(getRoomSync(a.state));
+      const undo = undoManagerOf(a);
+      try {
+        typeAtEnd(b, 0, ' early');
+        sync();
+        typeAtEnd(a, 1, ' mine');
+        const { from } = block(a.state.doc, 2);
+        a.dispatch(a.state.tr.setSelection(TextSelection.create(a.state.doc, from + 7, from + 11)));
+        expect(addCommentAnchor('thread')(a.state, a.dispatch)).toBe(true);
+
+        b.dispatch(b.state.tr.insertText('Later ', block(b.state.doc, 2).from));
+        const incoming = encodeStateAsUpdate(b.doc, encodeStateVector(a.doc));
+        let delivered = false;
+        const deliver = () => {
+          if (delivered) return;
+          delivered = true;
+          applyUpdate(a.doc, incoming, 'network');
+        };
+        if (delivery === 'dispatch') {
+          const dispatch = a.view.dispatch.bind(a.view);
+          a.view.dispatch = (tr) => {
+            dispatch(tr);
+            if (readRoomSyncChange(tr)) deliver();
+          };
+        }
+        const localOrigins: unknown[] = [];
+        const peerPositions: ReturnType<typeof toRelativeJSON>[] = [];
+        a.doc.on('update', (_update, origin) => {
+          if (origin !== 'network') localOrigins.push(origin);
+          if (delivered) {
+            const shared = expectPresent(sharedDocument(a.doc));
+            const paragraph = block(shared, 2);
+            peerPositions.push(
+              textOf(paragraph.node).startsWith('Later ')
+                ? toRelativeJSON(binding, shared, paragraph.from + 2)
+                : null,
+            );
+          }
+          if (delivery === 'provider' && origin === binding.origin) deliver();
+        });
+        a.runScheduled();
+        sync();
+        b.runScheduled();
+
+        expectConverged(a, b);
+        expect(textOf(block(a.state.doc, 2).node)).toBe('Later Second bold paragraph.');
+        expect(localOrigins).toEqual([binding.origin, binding.derivedOrigin]);
+        expect(peerPositions.length).toBeGreaterThan(1);
+        const relative = expectPresent(peerPositions[0]);
+        expect(peerPositions).toEqual(peerPositions.map(() => relative));
+        undo.undo();
+        expect(textOf(block(a.state.doc, 1).node)).toBe('First paragraph.');
+        expect(listCommentAnchors(a.state.doc)).toMatchObject([{ thread: 'thread', text: 'bold' }]);
+      } finally {
+        undo.destroy();
+        a.destroy();
+        b.destroy();
+        a.doc.destroy();
+        b.doc.destroy();
+      }
+    },
+  );
+
+  it.each([true, false])(
+    'DOCE-COLLAB-4.4 takes an update delivered synchronously during a send with manual scheduling %s',
+    (manual) => {
+      const local = new Doc();
+      local.clientID = 1;
+      const peer = new Doc();
+      peer.clientID = 2;
+      const a = headlessEditor(start(), { doc: local, manual, schedule: (run) => run() });
+      applyUpdate(peer, encodeStateAsUpdate(local));
+      const b = headlessEditor(start(), { doc: peer, manual: true });
+      try {
+        typeAtEnd(b, 1, ' theirs');
+        const incoming = encodeStateAsUpdate(peer, encodeStateVector(local));
+        const origin = getRoomSync(a.state)?.origin;
+        local.on('update', (_update, from) => {
+          if (from === origin) applyUpdate(local, incoming, 'network');
+        });
+        typeAtEnd(a, 1, ' mine');
+        a.runScheduled();
+        applyUpdate(peer, encodeStateAsUpdate(local, encodeStateVector(peer)), 'network');
+        b.runScheduled();
+
+        expect(textOf(block(a.state.doc, 1).node)).toBe('First paragraph. mine theirs');
+        expectConverged(a, b);
+      } finally {
+        a.destroy();
+        b.destroy();
+        local.destroy();
+        peer.destroy();
+      }
+    },
+  );
+
   it('DOCE-COLLAB-4.4 schedules with the platform’s queueMicrotask called on its own', async () => {
     const platform = globalThis.queueMicrotask.bind(globalThis);
     // As browsers do, refuse a call with another receiver than the global object.

@@ -10,7 +10,7 @@ import { ContentType, Item, iterateStructsByIdSet, type Transaction, Type } from
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { isFlowContainer } from './room-layout.js';
-import { isVisible, parentOf, type SharedUnit, unitsOf } from './shared-units.js';
+import { isVisible, isWithin, parentOf, type SharedUnit, unitsOf } from './shared-units.js';
 
 // The child types a type holds that everyone sees, in order.
 function childTypes(type: Type): { unit: SharedUnit; type: Type }[] {
@@ -74,9 +74,11 @@ type Deletions = Map<Type, Set<number>>;
 export function emptyContainerDeletions({
   transaction,
   schema,
+  root,
 }: {
   transaction: Transaction;
   schema: Schema;
+  root: Type;
 }): Deletions {
   const deletions: Deletions = new Map();
   const done = new Set<Type>();
@@ -91,7 +93,7 @@ export function emptyContainerDeletions({
   };
   const changed = new Set<Type>();
   for (const type of transaction.changed.keys()) {
-    if (!(type instanceof Type) || type._item?.deleted) continue;
+    if (!(type instanceof Type) || type._item?.deleted || !isWithin(type, root)) continue;
     changed.add(type);
     if (isEmptyRefused(schema, type)) repair(type);
   }

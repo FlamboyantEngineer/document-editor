@@ -157,7 +157,7 @@ describe('store-mode drafts', () => {
     session.close();
   });
 
-  it.each(['saved', 'local'] as const)(
+  it.each(['saved', 'local', 'local and saved'] as const)(
     'DOCE-SESSION-6.4 protects a %s edit made while the draft template loads',
     async (change) => {
       const pin = { id: 'letter' };
@@ -192,7 +192,10 @@ describe('store-mode drafts', () => {
       if (change === 'saved') {
         await host.documents.save('doc', { content: body('Remote'), baseRevision: 'rev-1' });
         await vi.waitFor(() => expect(text(session)).toBe('Remote'));
-      } else typeText(session, ' local');
+      } else {
+        typeText(session, ' local');
+        if (change === 'local and saved') expect(await session.save()).toBe(true);
+      }
       held.resolve(loaded);
       if (change === 'saved') {
         expect(await restoring).toBe(true);
@@ -204,6 +207,7 @@ describe('store-mode drafts', () => {
         expect(session.document.get()?.pin).toBeNull();
         expect(text(session)).toContain(' local');
         expect(session.draft.get()).not.toBeNull();
+        if (change === 'local and saved') expect(await storedJson(host)).toContain(' local');
       }
       session.close();
     },

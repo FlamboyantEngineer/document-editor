@@ -141,8 +141,10 @@ A transaction that brings changes from the shared document shall stay out of the
 
 An undo manager that does not track the editor's origin shall be classified by `isRemoteOrigin` and scheduled with other incoming changes.
 
-Implementation: `src/collab/sync.ts`, `src/collab/sync-binding.ts`
-Verification: `src/collab/sync.test.ts`
+The binding preserves the identity of a host's symbol origin. While sending an undo replayed as steps, it recognizes its own undo manager's origin and still takes updates that arrive under other origins.
+
+Implementation: `src/collab/sync.ts`, `src/collab/sync-binding.ts`, `src/collab/sync-observer.ts`
+Verification: `src/collab/sync.test.ts`, `src/collab/undo-across-writers.test.ts`
 
 ### DOCE-COLLAB-4.4 - One render per burst
 
@@ -152,9 +154,11 @@ A body-wide Select All shall keep its scope across incoming changes and local re
 
 A partial selection across sections shall rebase both text endpoints and retain its direction. Its replacement shall preserve the intervening page regions on every peer.
 
-When a view closes with unsent local edits and incoming changes still queued, the binding shall send the rebased edits to its live shared document without dispatching into the closing view. If the view changes to a replacement room binding, the old binding leaves the two documents alone and the session follows its reload rules (DOCE-SESSION-3.11).
+An update delivered by a host during notification of a local write shall replay on the document with that write already applied. Updates that arrive during replay dispatch or between its typing and review writes shall stay in their original shared items. The remaining writes shall rebase over them, preserving review anchors and the separate undo and review origins.
 
-Implementation: `src/collab/sync-binding.ts`, `src/collab/rebase.ts`
+When a view closes with unsent local edits and incoming changes still queued, the binding shall send the rebased edits to its live shared document without dispatching into the closing view. If the view changes to a replacement room binding, including during dispatch of an incoming change, the old binding leaves the two documents alone and the session follows its reload rules (DOCE-SESSION-3.11).
+
+Implementation: `src/collab/sync-binding.ts`, `src/collab/sync-send-rebase.ts`, `src/collab/rebase.ts`
 Verification: `src/collab/sync.test.ts`, `src/collab/gesture-hold.test.ts`
 
 ### DOCE-COLLAB-4.5 - Convergence
@@ -177,7 +181,7 @@ When the shared document holds what the editor's schema cannot read, such as a b
 
 A failed binding shall leave no shared document or gesture listeners attached, including when the unreadable document is found on first binding.
 
-Implementation: `src/collab/sync.ts`, `src/collab/sync-binding.ts`
+Implementation: `src/collab/sync.ts`, `src/collab/sync-binding.ts`, `src/collab/sync-observer.ts`
 Verification: `src/collab/sync.test.ts`, `src/session/room-session.test.ts`, `e2e/session-room.spec.ts`
 
 ### DOCE-COLLAB-4.8 - Text that moves keeps its place
@@ -200,7 +204,7 @@ Verification: `src/collab/concurrent-moves.test.ts`, `src/collab/flow-order.test
 
 Two honest changes can merge into a shape the schema refuses, such as a list both writers emptied by lifting out its items. After each change from elsewhere the binding shall delete a container the shared document holds with no content its schema allows, or else the nearest ancestor whose parent can do without it: a table both writers emptied of rows goes with its figure and caption. A flow container is never deleted for it, since its reader settles a flow that holds no block, and a flow can do without any one of its blocks. A table cell is left, since the row would be shorter than the others without it; a merge that empties one stays a conflict for the room (DOCE-COLLAB-7.4). The binding repairs only after a change from elsewhere, never after its own. It reads the shared document rather than the editor's, which fills such a shape as it replays it. Every client finds the same container and deletes the same item, so clients repairing at once leave one result, and the editors keep matching the room.
 
-Implementation: `src/collab/shape-repair.ts`, `src/collab/sync-binding.ts`
+Implementation: `src/collab/shape-repair.ts`, `src/collab/sync-observer.ts`
 Verification: `src/collab/concurrent-moves.test.ts`, `src/session/room-reload.test.ts`, `e2e/session-room.spec.ts`
 
 ### DOCE-COLLAB-4.11 - Element ids two changes repeat
@@ -384,8 +388,10 @@ Verification: `src/collab/undo-across-writers.test.ts`, `src/collab/table-column
 
 `createRoomScope(doc, key)` selects independent content, metadata, discussion and awareness namespaces within one shared document and provider. Sync, conversion and discussion APIs accept the returned shared handles; room sessions accept `fieldKey`. Full-document defaults keep `content`, `meta`, `comments` and the existing awareness fields. Each field uses the same editing engine and controls in web layout, with optional chrome. Undo tracks only that field's type and origin. Relative positions outside a field never resolve inside it; disposing its presence leaves the other fields intact. Drafts retain the complete transport state and resolve only the selected field when merging into another generation. Hosts lease a shared connection and give independent session document ids to independently persisted field drafts. A resolver shall identify standard field handles by their names without scanning other fields. It shall also support host-supplied top-level handles with custom names.
 
-Implementation: `src/collab/room-scope.ts`, `src/collab/sync.ts`, `src/collab/convert.ts`, `src/collab/comment-store.ts`, `src/collab/awareness.ts`, `src/collab/relative-positions.ts`, `src/collab/offline.ts`, `src/session/room-binding.ts`, `src/session/document-session.ts`
-Verification: `src/collab/room-scope.test.ts`, `src/collab/awareness.test.ts`, `e2e/session-room.spec.ts`
+Each binding repairs only changes to its own content, even when one shared transaction updates several fields at once. An editable field cannot repair a neighboring field through its own editing permissions. A block insertion or id change only triggers a repeated-id check in the field it affects.
+
+Implementation: `src/collab/room-scope.ts`, `src/collab/sync.ts`, `src/collab/sync-observer.ts`, `src/collab/convert.ts`, `src/collab/comment-store.ts`, `src/collab/awareness.ts`, `src/collab/relative-positions.ts`, `src/collab/offline.ts`, `src/session/room-binding.ts`, `src/session/document-session.ts`
+Verification: `src/collab/room-scope.test.ts`, `src/collab/concurrent-moves.test.ts`, `src/collab/awareness.test.ts`, `e2e/session-room.spec.ts`
 
 ### DOCE-COLLAB-7.2 - Authoritative pre-application guard
 

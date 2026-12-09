@@ -196,8 +196,14 @@ export function WorkspacePreview({ workspace, labels, scope, layout, ...props }:
       ) : (
         <Suspense fallback={null}>
           <TemplatePreviewEditor
-            // A template, tab, layout or version of its own starts its preview afresh.
-            key={[resolved.id, scope ?? '', layout, viewing?.version.revision ?? ''].join('\n')}
+            // Opening or reloading a template starts its preview afresh, as do a tab, layout or version.
+            key={[
+              workspace.generation,
+              resolved.id,
+              scope ?? '',
+              layout,
+              viewing?.version.revision ?? '',
+            ].join('\n')}
             preview={preview}
             host={props.host}
             aria-label={labels.previewDocument}

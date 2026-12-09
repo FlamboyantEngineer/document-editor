@@ -40,7 +40,13 @@ const initial = () =>
     plugins: createDocumentEditing(documentSchema),
   });
 
-function Harness({ handleRef }: { handleRef: React.Ref<DocumentEditorHandle> }) {
+function Harness({
+  handleRef,
+  readOnly = false,
+}: {
+  handleRef: React.Ref<DocumentEditorHandle>;
+  readOnly?: boolean;
+}) {
   const [state, setState] = useState(initial);
   return (
     <DocumentEditor
@@ -52,6 +58,8 @@ function Harness({ handleRef }: { handleRef: React.Ref<DocumentEditorHandle> }) 
       handleRef={handleRef}
       panels={{ end: <DocumentSearchPane template={TEMPLATE} /> }}
       aria-label="Report"
+      isEditable={!readOnly}
+      isScrollable={readOnly}
     />
   );
 }
@@ -188,6 +196,23 @@ describe('DocumentSearchPane', () => {
     expect(view && searchState(view.state, 'pane')?.current).toBe(2);
     expect(view?.state.selection.from).toBe(caret);
     expect(view?.state.selection.empty).toBe(true);
+  });
+
+  it('DOCE-SEARCH-3.2 returns focus to the read-only document viewport on Escape', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(<Harness handleRef={handleRef} readOnly />);
+    const viewport = screen.getByRole('region', { name: 'Document view' });
+    viewport.style.overflowY = 'auto';
+    const query = screen.getByRole('searchbox');
+    await user.type(query, 'cat');
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    await user.keyboard('{Escape}');
+    expect(viewport).toHaveFocus();
+    expect(query).toHaveValue('cat');
+    expect(screen.getAllByRole('option')).toHaveLength(3);
   });
 
   it('DOCE-SEARCH-3.2 announces how many matches Replace all replaced', async () => {

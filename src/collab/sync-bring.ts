@@ -19,6 +19,8 @@ export interface Waiting {
   /** The shared document's changes since `confirmed`, as steps. */
   readonly tr: Transform;
   readonly origins: RoomOrigin[];
+  /** Whether a local part of an in-progress send could not be rebased after these changes. */
+  readonly lost?: boolean;
   kind: RoomSyncChangeKind;
 }
 
@@ -163,7 +165,7 @@ export function bringWaiting(
   const before =
     state.doc === confirmed ? 0 : (stepsSince(source, state, confirmed)?.length ?? null);
   markChange(tr, brought, source);
-  if (lost) markChangeNotMerged(tr);
+  if (lost || brought.lost) markChangeNotMerged(tr);
   dispatch(tr);
   const appended =
     before === null

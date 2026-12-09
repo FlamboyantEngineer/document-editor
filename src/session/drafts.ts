@@ -146,7 +146,10 @@ interface SessionDraftsContext {
     current: () => boolean,
   ): Promise<boolean>;
   /** The session's saving, once the document is loaded. */
-  saving: () => Pick<StoreSaving, 'baseline' | 'rebase' | 'changed' | 'hasUnsavedChanges'> | null;
+  saving: () => Pick<
+    StoreSaving,
+    'baseline' | 'rebase' | 'changed' | 'hasUnsavedChanges' | 'changeCount'
+  > | null;
 }
 
 type StoreSaving = ReturnType<typeof createStoreSaving>;
@@ -211,19 +214,11 @@ async function showDraft(
   if (!read.ok || !saver) return false;
   const pin = draft.content.template ?? null;
   const initial = saver.baseline();
-  const original = context.document.get();
+  const changes = saver.changeCount();
   const outdated = initial.revision !== draft.baseRevision;
   const base = outdated ? await outdatedBase(context, draft) : null;
   if (outdated && !base) return false;
-  const mayApply = () => {
-    const shown = context.document.get();
-    return (
-      current() &&
-      (!saver.hasUnsavedChanges() ||
-        (shown?.state.doc === original?.state.doc &&
-          samePin(shown?.pin ?? null, original?.pin ?? null)))
-    );
-  };
+  const mayApply = () => current() && saver.changeCount() === changes;
   if (!(await context.applyDraft(withElementIds(read.value.doc), pin, mayApply))) return false;
   // A store notification can arrive while a new template loads. Save against the original
   // revision so changes made to the same block go through the ordinary conflict resolution.
@@ -244,6 +239,7 @@ export function createSessionDrafts(context: SessionDraftsContext) {
   const { document, pending, saving } = context;
   const offer = createValueStore<DraftOffer | null>(null);
   let offered: StoreDraft | null = null;
+  let closed = false;
   const kept = createStoreDrafts({
     ...context,
     report: createDraftReport(context, context.status),
@@ -274,7 +270,7 @@ export function createSessionDrafts(context: SessionDraftsContext) {
       if (!status.dirty) kept.changed(false);
     }),
     context.host.lifecycle?.subscribe((event) => {
-      if (event === 'hidden' || event === 'leaving') keepNow();
+      if (!closed && (event === 'hidden' || event === 'leaving')) keepNow();
     }) ?? (() => undefined),
   ];
   const end = (discard: boolean) => {
@@ -304,10 +300,15 @@ export function createSessionDrafts(context: SessionDraftsContext) {
       offer.set(read?.offer ?? null);
     },
     close: () => {
+      if (closed) return;
+      closed = true;
       offered = null;
-      keepNow();
-      for (const stop of stops) stop();
-      kept.close();
+      try {
+        keepNow();
+      } finally {
+        for (const stop of stops) stop();
+        kept.close();
+      }
     },
   };
 }

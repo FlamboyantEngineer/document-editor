@@ -30,6 +30,7 @@ import {
   isString,
   requireDefined,
 } from '../utils/value-guards.js';
+import { isWithin } from './shared-units.js';
 
 export type Item = InstanceType<typeof YItem>;
 
@@ -291,13 +292,13 @@ export function runOf(marker: Item): { from: number; to: number } | null {
  * it governs and the format that run takes. Read while the transaction's deleted markers still
  * hold their content: in an observer or `afterTransaction`, before Yjs collects them.
  */
-export function staleRestores(transaction: Transaction): readonly StaleRestore[] {
+export function staleRestores(transaction: Transaction, root?: Type): readonly StaleRestore[] {
   let found = detected.get(transaction);
   if (!found) {
     found = [...formatParents(transaction)].flatMap((type) => staleIn(transaction, type));
     detected.set(transaction, found);
   }
-  return found;
+  return root ? found.filter(({ type }) => isWithin(type, root)) : found;
 }
 
 // What each transaction left stale, read once: its observers, its repair and a guard all ask.

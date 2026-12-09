@@ -150,7 +150,7 @@ function writeSections(file: DocumentFile, template: TemplateFile, options: Docx
     media: [],
     footnoteMedia: [],
     comments: createWordComments(content, { ...options.comments, suggestions }),
-    bookmarks: createBookmarks(content, listed),
+    bookmarks: createBookmarks(content, listed, suggestions),
     contents,
     structural: true,
     pageRegion: false,

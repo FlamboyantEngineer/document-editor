@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonValue } from '../../utils/value-guards.js';
-import { assignStoredIds, checkStoredIds, copyDocumentFile, type DocumentFile } from '../index.js';
+import {
+  assignStoredIds,
+  checkStoredIds,
+  copyDocumentFile,
+  type DocumentFile,
+  type StoredNode,
+} from '../index.js';
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -42,6 +48,9 @@ const counter = () => {
   let next = 0;
   return () => (next++).toString(16).padStart(8, '0');
 };
+
+const link = (href: string) => ({ type: 'link', attrs: { href, title: 'Jump' } });
+const jump = (href: string): StoredNode => ({ type: 'text', text: 'See', marks: [link(href)] });
 
 describe('stored element ids', () => {
   it('DOCE-EDITING-1.6 names each missing, invalid or repeated id in a stored document', () => {
@@ -150,6 +159,61 @@ describe('stored element ids', () => {
       { type: 'reference', attrs: { target: '00000003' } },
     ]);
     expect(marks[0]?.attrs.target).toBe(target);
+  });
+
+  it('DOCE-EDITING-1.6 retargets fragment links in regions, nested blocks and footnotes', () => {
+    const note: StoredNode = {
+      type: 'footnote',
+      attrs: { id: 'note', elementId: 'a0000001' },
+      content: [jump('#a0000002')],
+    };
+    const nested: StoredNode = {
+      type: 'paragraph',
+      content: [
+        jump('#a0000002'),
+        jump('/other#a0000002'),
+        jump('#00000004'),
+        {
+          type: 'text',
+          text: 'Edited',
+          marks: [{ type: 'formatChange', attrs: { before: [link('#a0000002')] } }],
+        },
+        note,
+      ],
+    };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          footer: { content: [{ type: 'paragraph', content: [jump('#a0000001')] }] },
+          content: [{ type: 'blockquote', content: [nested] }],
+        },
+        {
+          content: [
+            { type: 'heading', attrs: { id: 'a0000002' } },
+            { type: 'heading', attrs: { id: 'a0000002' } },
+          ],
+        },
+      ],
+    };
+    const copy = copyDocumentFile(file, { newId: counter() });
+    const [first, second] = copy.sections;
+    const runs = first?.content[0]?.content?.[0]?.content ?? [];
+    const [heading, duplicate] = second?.content ?? [];
+    const target = `#${String(heading?.attrs?.id)}`;
+    expect(runs.slice(0, 3).map((node) => node.marks?.[0])).toEqual([
+      link(target),
+      link('/other#a0000002'),
+      link('#00000004'),
+    ]);
+    expect(runs[3]?.marks?.[0]?.attrs?.before).toEqual([link(target)]);
+    expect(runs[4]?.attrs?.id).toBe('note');
+    expect(runs[4]?.content?.[0]?.marks).toEqual([link(target)]);
+    expect(first?.footer?.content?.[0]?.content?.[0]?.marks).toEqual([
+      link(`#${String(runs[4]?.attrs?.elementId)}`),
+    ]);
+    expect(duplicate?.attrs?.id).not.toBe('00000004');
+    expect(nested.content?.[0]?.marks).toEqual([link('#a0000002')]);
   });
 
   it('DOCE-EDITING-1.6 copies a document as a new one, with fresh ids and no comment highlights', () => {

@@ -29,6 +29,8 @@ Verification: `src/engine/tables.test.ts`
 
 `selectTableLine(line)` shall select a whole row or column as cells, and `withTableLine(line, command)` shall run a command that acts on the selected cell, such as inserting or deleting a row or column, on that row or column, as one change. A row or column outside the table is refused. A grid position covered by a merged cell selects the cell that covers it, including a row whose cells all begin above it.
 
+If any cell in the line spans just that line along the requested axis, `withTableLine` shall use one so a line command affects the requested line alone, including when the table's edge cell spans it and a neighboring line.
+
 Implementation: `src/engine/tables.ts`
 Verification: `src/engine/tables.test.ts`
 
@@ -58,6 +60,7 @@ Verification: `src/engine/tables.test.ts`
 When two writers change one table's rows and columns at the same moment, such as one adding or deleting a column while the other adds a row, every writer shall end with the same table, every row as wide as the others, and no column a writer deleted shall come back. Nothing is written to make the rows even: the shared document reads every table by its columns.
 
 - A table names its columns: its `columns` attribute maps each column's id to an order key, and each cell's `column` attribute names the column it starts in. Neither is stored in the document file (DOCE-FORMAT): a table is given them when it gets its element ids (`assignElementIds`, `withElementIds`, the element-id plugin after a change that adds, deletes or moves rows or cells). A table that names none takes ids made from its element id and its first row's cells, the same for every writer; a column a change adds takes a new id and a key between its neighbours'; a column that no cell starts in any more is dropped.
+- When updating a named table, column naming reads cell starts in one pass over its grid. Each merged cell is read at its top-left position. When the columns' existing keys are already in increasing order, column naming finds those keys in one pass over the columns.
 - The editor draws a table whose columns' ids change in place, so a caret in its rows stays where it is after a column is added, split or taken out.
 - A shared document keeps the columns one shared attribute per column (`columns.<id>`), so writers who add columns at once keep both, and an undo puts back only its own.
 - A row is read by column, in the columns' order: a column the row holds no cell of reads as an empty cell with an id made from the row's and the column's, which is written only when a writer types in it; a cell of a column no longer in the table is not read, so a word typed in a cell of a column another writer deletes at the same moment goes with the column, with no notice, as one typed in a row deleted at the same moment goes with the row; a span over a column the row no longer reaches is cut to the columns there.
@@ -71,7 +74,7 @@ When two writers change one table's rows and columns at the same moment, such as
 - A room's guard reads a table the same way (DOCE-COLLAB-7.2): a writer who may only suggest may type into an unwritten cell, and their text is their suggestion, but may not add, remove or reorder a column. The guard refuses a cell that names no column, a column the table never held, or one the same change takes out, which no reader would show; it admits a cell of a column another writer took out meanwhile, as a row added at that moment holds. Spans two writers' changes left crossing are read cut, so both writers' changes are admitted.
 
 Implementation: `src/model/table-columns.ts`, `src/engine/element-ids.ts`, `src/engine/object-views.ts`, `src/collab/table-read.ts`, `src/collab/table-diff.ts`, `src/collab/table-replay.ts`, `src/collab/delta.ts`, `src/collab/room-layout.ts`, `src/collab/replay.ts`, `src/collab/diff.ts`, `src/collab/guard-shape.ts`, `src/collab/sync-binding.ts`, `src/collab/undo-log.ts`, `src/collab/undo-inverse.ts`, `src/collab/undo-tables.ts`, `src/collab/guard-positions.ts`
-Verification: `src/collab/table-columns-room.test.ts`, `src/collab/table-headers-room.test.ts`, `e2e/session-room-tables.spec.ts`, `src/engine/object-views.test.ts`, `e2e/table-selection.spec.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-room-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`
+Verification: `src/collab/table-columns-room.test.ts`, `src/collab/table-headers-room.test.ts`, `e2e/session-room-tables.spec.ts`, `src/engine/object-views.test.ts`, `e2e/table-selection.spec.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-room-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`, `src/engine/tables.test.ts`
 
 ### DOCE-TABLES-1.9 - Pasting cells
 

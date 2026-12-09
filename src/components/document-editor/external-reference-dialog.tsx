@@ -48,11 +48,10 @@ function citationAt(view: DialogProps['view']) {
       id: `${baseline.documentId}#`,
       reference: {
         refType,
-        baseline: document,
+        baseline,
         label: formatCitationLabel({ refType, baseline: document }),
       },
     },
-    target: baseline.target,
     includeRevision: current.mark.attrs.includeRevision === true,
   };
 }
@@ -88,8 +87,9 @@ function useCitationTargets(
 function useCitationDraft(view: DialogProps['view']) {
   const [initial] = useState(() => citationAt(view));
   const [citation, setCitation] = useState<Citation | null>(initial?.citation ?? null);
-  const [kind, setKind] = useState<string>(initial?.target?.kind ?? WHOLE_DOCUMENT);
-  const [targetId, setTargetId] = useState<Key | null>(initial?.target?.id ?? null);
+  const initialTarget = initial?.citation.reference.baseline.target;
+  const [kind, setKind] = useState<string>(initialTarget?.kind ?? WHOLE_DOCUMENT);
+  const [targetId, setTargetId] = useState<Key | null>(initialTarget?.id ?? null);
   const [includeRevision, setIncludeRevision] = useState(initial?.includeRevision ?? false);
   return {
     initial,
@@ -141,7 +141,7 @@ function DocumentPicker({
       }}
       loadItems={async (query, signal) => {
         const result = await hostResult(() => source.search(query, { signal }));
-        if (!result.ok) return [];
+        if (signal.aborted || !result.ok) return [];
         return result.value.map((each, index) => {
           const id = `${each.baseline.documentId}#${each.baseline.target?.id ?? ''}#${String(index)}`;
           found.current.set(id, each);
@@ -215,7 +215,7 @@ export function ExternalReferenceDialog({
   const { initial, citation, kind, targetId, includeRevision } = draft;
   const targets = useCitationTargets(source, {
     documentId: citation?.reference.baseline.documentId ?? null,
-    known: citation?.reference.baseline.target ?? initial?.target ?? null,
+    known: citation?.reference.baseline.target ?? null,
   });
   const target = targets.find((each) => each.id === targetId && each.kind === kind) ?? null;
   const whole = kind === WHOLE_DOCUMENT;

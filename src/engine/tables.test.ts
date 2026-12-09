@@ -1,13 +1,21 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
-import { addRowBefore, CellSelection, findTable } from 'prosemirror-tables';
+import {
+  addRowBefore,
+  CellSelection,
+  deleteColumn,
+  deleteRow,
+  findTable,
+  TableMap,
+} from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { expectInstance } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode, TABLE_BORDER_1PX_CLASS } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { createDocumentEditing } from './document-editing.js';
+import { withElementIds } from './element-ids.js';
 import {
   createTableEditing,
   insertTable,
@@ -51,11 +59,12 @@ function run(state: EditorState, command: Command | undefined): EditorState {
   return next;
 }
 
-const tablePos = (state: EditorState) => findTable(state.doc.resolve(positionOf(state.doc, 'A1')));
+const tablePos = (state: EditorState, text = 'A1') =>
+  findTable(state.doc.resolve(positionOf(state.doc, text)));
 
 // The table's cells, row by row.
-function rows(state: EditorState): string[][] {
-  const found = tablePos(state);
+function rows(state: EditorState, text?: string): string[][] {
+  const found = tablePos(state, text);
   const lines: string[][] = [];
   found?.node.forEach((line) => {
     const texts: string[] = [];
@@ -269,6 +278,89 @@ describe('table lines', () => {
     expect(withTableLine({ table: at + 1, axis: 'row', index: 0 }, addRowBefore)(state)).toBe(
       false,
     );
+  });
+
+  it('DOCE-TABLES-1.4 deletes just the requested row when its first cell spans from above', () => {
+    const doc = read(
+      table(
+        row(cell('A1', { rowspan: 2 }), cell('B1')),
+        row(cell('B2')),
+        row(cell('A3'), cell('B3')),
+      ),
+    );
+    const state = stateAt(doc, 'B2');
+    const at = tablePos(state)?.pos ?? -1;
+    const after = run(state, withTableLine({ table: at, axis: 'row', index: 1 }, deleteRow));
+    expect(rows(after, 'B3')).toEqual([
+      ['A1', 'B1'],
+      ['A3', 'B3'],
+    ]);
+  });
+
+  it('DOCE-TABLES-1.4 deletes just the requested column when its bottom cell spans into it', () => {
+    const doc = read(
+      table(row(cell('A1'), cell('B1'), cell('C1')), row(cell('A2', { colspan: 2 }), cell('C2'))),
+    );
+    const state = stateAt(doc, 'B1');
+    const at = tablePos(state)?.pos ?? -1;
+    const after = run(state, withTableLine({ table: at, axis: 'column', index: 1 }, deleteColumn));
+    expect(rows(after, 'C1')).toEqual([
+      ['A1', 'C1'],
+      ['A2', 'C2'],
+    ]);
+  });
+
+  it.each([20, 80])(
+    'DOCE-TABLES-1.8 keeps column identities without repeated grid searches when moving a row in a %i-row table',
+    (height) => {
+      const width = 20;
+      const leading = row(
+        cell('A1', { colspan: 2 }),
+        ...Array.from({ length: width - 2 }, () => cell('Header')),
+      );
+      const others = Array.from({ length: height - 1 }, () =>
+        row(...Array.from({ length: width }, () => cell('Body'))),
+      );
+      const state = stateAt(withElementIds(read(table(leading, ...others))), 'A1');
+      const { node, pos } = expectPresent(tablePos(state));
+      const find = TableMap.prototype.findCell;
+      let searched = 0;
+      const search = vi.spyOn(TableMap.prototype, 'findCell').mockImplementation(function (
+        this: TableMap,
+        offset,
+      ) {
+        searched += this.map.indexOf(offset) + 1;
+        return find.call(this, offset);
+      });
+      const command = moveTableLine({ table: pos, axis: 'row', index: 0 }, height - 1);
+      const after = run(state, command);
+      search.mockRestore();
+
+      const moved = expectPresent(tablePos(after)).node;
+      expect(moved.attrs.columns).toEqual(node.attrs.columns);
+      expect(moved.lastChild?.eq(node.firstChild ?? node)).toBe(true);
+      expect(TableMap.get(moved).problems).toBeNull();
+      expect(searched).toBeLessThanOrEqual(8 * width * height);
+    },
+  );
+
+  it('DOCE-TABLES-1.8 keeps the keys of already ordered columns without scanning their prefixes', () => {
+    const width = 160;
+    const top = row(cell('A1'), ...Array.from({ length: width - 1 }, () => cell('Top')));
+    const bottom = row(...Array.from({ length: width }, () => cell('Bottom')));
+    const state = stateAt(withElementIds(read(table(top, bottom))), 'A1');
+    const { node, pos } = expectPresent(tablePos(state));
+
+    // Counting lookbacks catches a search of all per-column prefixes without a timing threshold.
+    const lookbacks = vi.spyOn(Array.prototype, 'at');
+    const after = run(state, moveTableLine({ table: pos, axis: 'row', index: 0 }, 1));
+    const reads = lookbacks.mock.calls.filter(([index]) => index === -1).length;
+    lookbacks.mockRestore();
+
+    const moved = expectPresent(tablePos(after)).node;
+    expect(moved.attrs.columns).toEqual(node.attrs.columns);
+    expect(moved.firstChild?.eq(node.child(1))).toBe(true);
+    expect(reads).toBeLessThanOrEqual(8 * width);
   });
 });
 

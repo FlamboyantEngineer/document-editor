@@ -23,14 +23,14 @@ const SUGGESTION_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion', 
 const isOthers = (mark: Mark, author: string | null) =>
   SUGGESTION_MARKS.has(mark.type.name) && (author === null || mark.attrs.dataAuthor !== author);
 
-// What a suggestion does, as the room compares it: who made it and what it inserts, deletes and
-// formats.
+// A change to a suggested break can leave all the suggestion's text untouched.
 const reading = (suggestion: Suggestion) =>
   JSON.stringify([
     suggestion.author,
     suggestion.inserted,
     suggestion.deleted,
     suggestion.formatted,
+    suggestion.breaks,
   ]);
 
 // Whether another writer's suggestion is gone or does something else after a change.

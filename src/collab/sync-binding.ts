@@ -4,35 +4,23 @@
 // burst of updates renders once; local changes made in between are moved after them. Changes
 // from the binding's own undo manager reach the editor at once.
 
-import type { Doc, Transaction as YTransaction, Type, YEvent } from '@y/y';
-import type { DeltaConf } from 'lib0/delta';
-import type { Node, Schema } from 'prosemirror-model';
+import type { Doc, Transaction as YTransaction, Type } from '@y/y';
+import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import type { HistoryDirection } from '../engine/edit-lock.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import type { RoomOrigin } from '../host/session-adapters.js';
-import { isFunction, isNumber, isObject, isString } from '../utils/value-guards.js';
-import { deepChangeOf, readContent, writeContent } from './delta.js';
+import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { applyDocumentChange } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
-import { repeatedIdRepairs } from './id-repair.js';
-import { withdrawInheritedAfter } from './inherited-deletions.js';
-import { replayChange, rereadTables } from './replay.js';
-import { readRepaired, restoreRuns } from './restore-readings.js';
-import { deleteUnits, emptyContainerDeletions } from './shape-repair.js';
-import { repairRestores, staleRestores } from './stale-restores.js';
+import { rereadTables } from './replay.js';
 import { changedRanges } from './step-ranges.js';
-import {
-  addWaiting,
-  bringWaiting,
-  kindOf,
-  originOfLocal,
-  stepsSince,
-  type Waiting,
-} from './sync-bring.js';
+import { addWaiting, bringWaiting, originOfLocal, stepsSince, type Waiting } from './sync-bring.js';
+import { watchChanges } from './sync-observer.js';
+import { rebaseSend } from './sync-send-rebase.js';
 import { tablesOf } from './table-diff.js';
 import { misreadTables } from './table-replay.js';
 
@@ -46,18 +34,6 @@ export interface RoomSyncChange {
   /** The Yjs transaction origins of the changes it brings, in order. */
   readonly origins: readonly RoomOrigin[];
 }
-
-/** Who made a Yjs transaction: its origin, null for one that is no room origin (`RoomOrigin`). */
-function originOf(transaction: YTransaction): RoomOrigin {
-  const origin: unknown = transaction.origin;
-  return isObject(origin) || isFunction(origin) || isString(origin) || isNumber(origin)
-    ? origin
-    : null;
-}
-
-/** A thrown value as an error: itself when it is one, else an error that names it. */
-export const asError = (cause: unknown): Error =>
-  cause instanceof Error ? cause : new Error(String(cause), { cause });
 
 /** What a binding needs from the plugin that made it. */
 export interface BindingSource {
@@ -132,62 +108,23 @@ function sendChange(
     to,
     by,
     steps,
-  }: { from: Node; to: Node; by: WeakKey; steps?: readonly Step[] | undefined },
+    applied,
+  }: {
+    from: Node;
+    to: Node;
+    by: WeakKey;
+    steps?: readonly Step[] | undefined;
+    applied: (transaction?: YTransaction) => void;
+  },
 ): void {
-  if (to.eq(from)) return;
+  if (to.eq(from)) return applied();
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
   const change = diffNodes(from, to, { places, tables: tablesOf(type), shared: type });
-  doc.transact(() => {
+  doc.transact((transaction) => {
     applyDocumentChange(type, to.type.schema, change);
+    // Observers can deliver another writer's update during this send. It follows this change.
+    applied(transaction);
   }, by);
-}
-
-// The repairs every reader makes after a change from elsewhere: a container the change left empty
-// (DOCE-COLLAB-4.10), an element id it repeated, and a restore it left stale (DOCE-COLLAB-4.14).
-// Only a reader who may change content directly repairs other writers' content: a suggester's or
-// a commenter's repair would be refused by a room's guard and cut them off.
-function repairChange(
-  source: BindingSource,
-  { transaction, schema }: { transaction: YTransaction; schema: Schema },
-  by: WeakKey,
-): void {
-  const mayEdit = source.mayEdit?.() ?? true;
-  const empty = mayEdit ? emptyContainerDeletions({ transaction, schema }) : new Map();
-  const ids = mayEdit ? repeatedIdRepairs(transaction, source.type) : [];
-  // Every reader repairs a stale restore, the same way: a guard reads the repair as no change.
-  const restores = staleRestores(transaction);
-  if (empty.size === 0 && ids.length === 0 && restores.length === 0) return;
-  source.doc.transact(() => {
-    // First, as a format change moves no unit the other repairs count.
-    repairRestores(restores);
-    deleteUnits(empty);
-    for (const { type, id } of ids) type.setAttr('dataId', id);
-  }, by);
-}
-
-// Repairs after each change from elsewhere that the observer replayed, once the change is in:
-// typing inside the reader's own suggested deletion (DOCE-COLLAB-4.15), then the repairs of
-// `repairChange`.
-function watchRepairs(source: BindingSource, schema: Schema) {
-  const by = {};
-  const replayed = new WeakSet<YTransaction>();
-  const repair = (transaction: YTransaction) => {
-    // Only a change from elsewhere that the observer replayed: the editor's own sends, which
-    // every origin being remote by default would count, and the repairs themselves are not.
-    if (!replayed.has(transaction) || transaction.origin === by) return;
-    withdrawInheritedAfter(transaction, { by });
-    repairChange(source, { transaction, schema }, by);
-  };
-  source.doc.on('afterTransaction', repair);
-  return {
-    /** Notes a change from elsewhere the observer replays; whether the reader repairs it. */
-    remember: (transaction: YTransaction, kind: RoomSyncChangeKind): boolean => {
-      if (kind !== 'remote' || transaction.origin === by) return false;
-      replayed.add(transaction);
-      return true;
-    },
-    stop: () => source.doc.off('afterTransaction', repair),
-  };
 }
 
 // What the editor takes from the shared document as it binds: the content it holds, or, when it is
@@ -219,46 +156,19 @@ function joinChange(
   return { kind: 'system', replay };
 }
 
-// Replays a change of the shared document as steps, with the runs of the restores it left stale as
-// their repair leaves them when the reader repairs it (DOCE-COLLAB-4.14); the reader's own repair,
-// an undo and a change under the host's own origin stay as the shared document holds them. Throws
-// on what the schema cannot read.
-function replayEvent(
-  schema: Schema,
-  event: YEvent<DeltaConf>,
-  { shared, repaired }: { shared: Type; repaired: boolean },
-) {
-  const runs = repaired ? restoreRuns(staleRestores(event.transaction), shared) : [];
-  return (tr: Transform) => {
-    replayChange({ tr, schema, at: -1, shared, wide: true }, deepChangeOf(event));
-    readRepaired(tr, schema, runs);
-  };
-}
-
-// Dispatches a change the binding brings, flagged as under way while the view applies it, so the
-// plugin view's update sends nothing in the middle of it.
-function dispatchFlagged(view: EditorView, tr: Transaction, flag: (on: boolean) => void): void {
-  flag(true);
-  try {
-    view.dispatch(tr);
-  } finally {
-    flag(false);
-  }
-}
-
 // Sends changes to the shared document: the undo plugin's own undo or redo, the local changes since
 // `confirmed` when all of the editor's own are one, as the undo manager's (DOCE-COLLAB-6.11), which
 // the binding then does not take back as a change of the shared document.
 function createSender(source: BindingSource) {
-  let sendingHistory = false;
+  const sentHistory = new WeakSet<YTransaction>();
   const historyOf = (state: EditorState, confirmed: Node) => {
     const tracked = source.tracked(state);
     return tracked.base === confirmed ? (tracked.history ?? null) : null;
   };
   return {
     /** Whether a change of the shared document is one this binding is sending or has sent. */
-    isOwn: (origin: RoomOrigin) =>
-      origin === source.origin || origin === source.derivedOrigin || sendingHistory,
+    isOwn: (origin: RoomOrigin, transaction: YTransaction) =>
+      origin === source.origin || origin === source.derivedOrigin || sentHistory.has(transaction),
     /**
      * Sends a change, and gives the replay that reads again each table it left otherwise than the
      * room reads it, such as a row with two cells of one column (DOCE-TABLES-1.8); null for none.
@@ -271,14 +181,17 @@ function createSender(source: BindingSource) {
         change.by === source.origin ? historyOf(local.state, local.confirmed) : null;
       const history = direction ? historySendOf(source.origin) : null;
       if (!history || !direction) sendChange(source, change);
-      else {
-        sendingHistory = true;
-        try {
-          history(direction, (by) => sendChange(source, { ...change, by }));
-        } finally {
-          sendingHistory = false;
-        }
-      }
+      else
+        history(direction, (by) =>
+          sendChange(source, {
+            ...change,
+            by,
+            applied: (transaction) => {
+              if (transaction) sentHistory.add(transaction);
+              change.applied();
+            },
+          }),
+        );
       const misread = misreadTables(change.from, change.to, source.type);
       const { schema } = change.to.type;
       const root = source.type;
@@ -311,13 +224,12 @@ function sendWaiting(
  * Throws on a shared document the schema cannot read.
  */
 export function bindView(view: EditorView, source: BindingSource): Binding {
-  const { type } = source;
   let confirmed = view.state.doc;
   let synced = confirmed;
   let waiting: Waiting | null = null;
   let scheduled = false;
   let flushing = false;
-  let destroyed = false;
+  let phase: 'bound' | 'closing' | 'stopped' = 'bound';
   const sender = createSender(source);
 
   // Sends under the origin of the local changes unless told another; `steps`, when known, lead
@@ -326,10 +238,17 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     next: Node,
     { by = originOfLocal(source, view.state, confirmed), steps }: SendOptions = {},
   ) => {
-    const change = { from: synced, to: next, by, steps: waiting ? undefined : steps };
-    const reread = sender.send(change, { state: view.state, confirmed });
-    [confirmed, synced] = [next, next];
-    if (destroyed || !reread) return;
+    // Dispatching a replay can replace the room binding before the replay finishes.
+    if (phase === 'stopped' || source.doc.isDestroyed) return;
+    const rebased = waiting && rebaseSend(next, steps, waiting);
+    const to = rebased?.to ?? next;
+    const change = { from: synced, to, by, steps: rebased ? rebased.steps : steps };
+    const applied = () => {
+      [confirmed, synced] = [next, to];
+      waiting = rebased?.waiting ?? null;
+    };
+    const reread = sender.send({ ...change, applied }, { state: view.state, confirmed });
+    if (phase !== 'bound' || !reread) return;
     wait('system', null, reread);
     later();
   };
@@ -342,19 +261,23 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   };
 
   const flush = (closing = false) => {
+    if (flushing || !waiting || (phase !== 'bound' && !closing)) return;
     scheduled = false;
-    if (!waiting || (destroyed && !closing)) return;
-    if (flushing) return later();
     const brought = waiting;
     waiting = null;
-    const dispatch = (tr: Transaction) => dispatchFlagged(view, tr, (on) => void (flushing = on));
-    const options = { confirmed, brought, send, dispatch: closing ? undefined : dispatch };
-    sendWaiting(view, source, options);
+    const dispatch = closing ? undefined : (tr: Transaction) => view.dispatch(tr);
+    flushing = true;
+    try {
+      sendWaiting(view, source, { confirmed, brought, send, dispatch });
+    } finally {
+      flushing = false;
+      if (waiting && phase === 'bound') later();
+    }
   };
 
   // A scheduled flush waits while the reader's gesture holds it: the gesture's end flushes.
   const later = () => {
-    if (scheduled) return;
+    if (scheduled || flushing) return;
     scheduled = true;
     source.schedule(() => (source.held?.() ? undefined : flush()));
   };
@@ -362,42 +285,28 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   const joined = joinChange(view, source);
   if (joined) wait(joined.kind, null, joined.replay);
   if (joined) later();
-  const repairs = watchRepairs(source, view.state.schema);
-  const observer = (event: YEvent<DeltaConf>, transaction: YTransaction) => {
-    const from = originOf(transaction);
-    if (sender.isOwn(from)) return;
-    const kind = kindOf(from, source);
-    const repaired = repairs.remember(transaction, kind);
-    try {
-      wait(kind, from, replayEvent(view.state.schema, event, { shared: type, repaired }));
-    } catch (error) {
-      // The shared document holds what the schema cannot read, such as a block of a newer schema:
-      // the editor no longer shows what it holds, so nothing more is taken from it or sent to it,
-      // where the editor's changes would land in the wrong places.
-      destroyed = true;
-      type.unobserveDeep(observer);
-      repairs.stop();
-      return source.onUnreadable(asError(error));
-    }
-    (kind === 'undo' ? flush : later)();
-  };
-
-  type.observeDeep(observer);
-
+  const stop = watchChanges(source, view.state.schema, {
+    isOwn: sender.isOwn,
+    wait,
+    ready: (kind) => (kind === 'undo' ? flush : later)(),
+    unreadable: (error) => {
+      phase = 'stopped';
+      source.onUnreadable(error);
+    },
+  });
   return {
     get confirmed() {
       return confirmed;
     },
     update() {
-      if (flushing || destroyed || waiting) return;
+      if (flushing || phase !== 'bound' || waiting) return;
       if (view.state.doc !== confirmed) send(view.state.doc, { steps: ownSteps() });
     },
     flush,
     destroy(sending = true) {
-      if (destroyed) return;
-      destroyed = true;
-      type.unobserveDeep(observer);
-      repairs.stop();
+      if (phase !== 'bound') return;
+      phase = sending ? 'closing' : 'stopped';
+      stop();
       if (source.doc.isDestroyed || !sending || flushing || view.state.doc === confirmed) return;
       if (waiting) flush(true);
       else send(view.state.doc, { steps: ownSteps() });

@@ -375,6 +375,25 @@ describe('reading the structure of word processing documents', () => {
     expect(codes(result)).toContain('skipped contents-skipped 2');
   });
 
+  it('DOCE-IMPORT-2.2 DOCE-IMPORT-2.11 leaves links and references to an omitted contents heading as text', async () => {
+    const result = await read([
+      paragraph(bookmark('removedContents', run('Contents')), style('Heading1')),
+      paragraph('<w:fldSimple w:instr=" TOC "/>'),
+      paragraph(`<w:hyperlink w:anchor="removedContents">${run('Link')}</w:hyperlink>`),
+      paragraph(field('REF removedContents', 'Reference')),
+    ]);
+    expect(blocks(result)).toEqual([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Link' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Reference' }] },
+    ]);
+    expect(result.value.warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'content-left-out', detail: 'bookmark link' }),
+        expect.objectContaining({ code: 'field-as-text', detail: 'REF' }),
+      ]),
+    );
+  });
+
   it('DOCE-IMPORT-2.7 accepts tracked changes and leaves comments out by default', async () => {
     const result = await readDocx(
       buildDocx({

@@ -4,7 +4,7 @@
 // editor's keys never arrive.
 
 import type { EditorView } from 'prosemirror-view';
-import { scrollerOf } from '../../utils/scroll-frame.js';
+import { scrollerOf } from './scroll-frame.js';
 
 /** Focuses the document a view shows, without scrolling it. */
 export function focusDocument(view: EditorView): void {

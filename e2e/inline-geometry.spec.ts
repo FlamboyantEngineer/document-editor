@@ -182,6 +182,60 @@ test.describe('inline geometry on the engine’s lines', () => {
     expect(heights).toEqual(['0px', '0px', '0px']);
   });
 
+  for (const { mark, tag, font, size, zoom } of [
+    { mark: 'superscript', tag: 'sup', font: 'Georgia', size: '8pt', zoom: 100 },
+    { mark: 'subscript', tag: 'sub', font: 'Arial', size: '11pt', zoom: 50 },
+  ]) {
+    test(`DOCE-PAGINATION-9.3 draws a ${mark} without growing a tight line`, async ({ page }) => {
+      await page.goto(`regression.html?document=minimal-paragraph&debug&zoom=${String(zoom)}`);
+      await waitForLab(page);
+      const template: TemplateFile = {
+        formatVersion: 1,
+        id: 'script-geometry',
+        styles: { paragraph: { font, size, lineHeight: 1 } },
+      };
+      const file: DocumentFile = {
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [
+              {
+                ...line(words('Body '), { ...words('xx'), marks: [{ type: mark }] }),
+                attrs: { id: '1aded001' },
+              },
+            ],
+          },
+        ],
+      };
+      await page.evaluate(([stored, own]) => window.regressionLab.load(stored, own), [
+        file,
+        template,
+      ] as const);
+      await drawLoaded(page, `p[data-id="1aded001"] ${tag}`);
+      const block = paragraph(page, '1aded001');
+      await expect(block).toHaveAttribute('data-lines', '1');
+      await expect(async () => {
+        const { height, planned, offset } = await block.evaluate((element, tag) => {
+          const regular = element.firstChild;
+          const script = element.querySelector(tag);
+          if (!regular || !script) throw new Error('A regular and a marked text run are required.');
+          const range = document.createRange();
+          range.selectNodeContents(regular);
+          const baseline = range.getBoundingClientRect().bottom;
+          range.selectNodeContents(script);
+          return {
+            height: element.getBoundingClientRect().height,
+            planned: Number(element.getAttribute('data-debug-height')),
+            offset: range.getBoundingClientRect().bottom - baseline,
+          };
+        }, tag);
+        expect(Math.abs(height / (zoom / 100) - planned)).toBeLessThan(0.1);
+        expect(offset * (tag === 'sup' ? -1 : 1)).toBeGreaterThan(0.5);
+      }).toPass({ timeout: 3000 });
+    });
+  }
+
   test('DOCE-PAGINATION-13.1 starts an aligned numbered heading’s first line before its number', async ({
     page,
   }) => {

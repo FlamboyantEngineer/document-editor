@@ -25,3 +25,11 @@ export function unitsOf(type: Type): SharedUnit[] {
 /** The type that holds an item, when it is a type. */
 export const parentOf = (item: Item): Type | null =>
   item.parent instanceof Type ? item.parent : null;
+
+/** Whether a shared type is the root itself or belongs to its content. */
+export function isWithin(type: Type, root: Type): boolean {
+  for (let at: Type | null = type; at; at = at._item ? parentOf(at._item) : null) {
+    if (at === root) return true;
+  }
+  return false;
+}

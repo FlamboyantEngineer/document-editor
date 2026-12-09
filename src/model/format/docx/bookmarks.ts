@@ -5,6 +5,7 @@
 import { isString } from '../../../utils/value-guards.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import type { StoredMark, StoredNode } from '../document-format.js';
+import { type SuggestionsMode, writtenFormats } from '../left-out.js';
 
 /** The bookmarks a document's targets take, and the ones written so far. */
 export interface Bookmarks {
@@ -38,9 +39,13 @@ export function referenceTarget(mark: StoredMark | undefined): string | null {
 }
 
 // The targets of a node's marks and of everything it holds, into a set.
-function collect(nodes: readonly StoredNode[] | undefined, into: Set<string>): void {
+function collect(
+  nodes: readonly StoredNode[] | undefined,
+  into: Set<string>,
+  suggestions: SuggestionsMode,
+): void {
   for (const node of nodes ?? []) {
-    for (const mark of node.marks ?? []) {
+    for (const mark of writtenFormats(node, suggestions)) {
       const target =
         mark.type === 'link'
           ? linkTarget(mark)
@@ -49,7 +54,7 @@ function collect(nodes: readonly StoredNode[] | undefined, into: Set<string>): v
             : null;
       if (target) into.add(target);
     }
-    collect(node.content, into);
+    collect(node.content, into, suggestions);
   }
 }
 
@@ -59,10 +64,11 @@ function collect(nodes: readonly StoredNode[] | undefined, into: Set<string>): v
  */
 export function createBookmarks(
   content: readonly StoredNode[],
-  listed: Iterable<string> = [],
+  listed: Iterable<string>,
+  suggestions: SuggestionsMode,
 ): Bookmarks {
   const targets = new Set<string>(listed);
-  collect(content, targets);
+  collect(content, targets, suggestions);
   return { targets, written: [] };
 }
 

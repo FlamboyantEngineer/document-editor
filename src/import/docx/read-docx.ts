@@ -46,13 +46,7 @@ import {
   openPackage,
   relationshipKind,
 } from './docx-package.js';
-import {
-  type DocxCounts,
-  fitPictures,
-  readSummary,
-  resolveBookmarkLinks,
-  resolveReferences,
-} from './docx-resolve.js';
+import { type DocxCounts, fitPictures, readSummary, resolveBookmarks } from './docx-resolve.js';
 import { type ImportedPage, readSectionPage, sectionRegionIds } from './docx-sections.js';
 import { readStyles } from './docx-styles.js';
 
@@ -317,9 +311,7 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
     : null;
   const sections = split?.sections ?? read.sections;
   const pages = split ? split.from.map((index) => read.pages[index] ?? null) : read.pages;
-  const references = { bookmarks: shared.bookmarks, warnings, newId };
-  resolveReferences(sections, references);
-  resolveBookmarkLinks(sections, references);
+  resolveBookmarks(sections, { bookmarks: shared.bookmarks, warnings, newId });
   fitPictures(sections, pages, warnings);
   const file: DocumentFile = {
     formatVersion: DOCUMENT_FORMAT_VERSION,

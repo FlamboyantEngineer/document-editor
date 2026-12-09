@@ -65,9 +65,9 @@ function link(element: PrintElement, href: string, kind: string) {
 }
 
 // Each element of a tree with the index of the page it is drawn on, in order; -1 before any page.
-function* pagedElements(trees: readonly PrintTree[]) {
+function* pagedElements(elements: Iterable<PrintElement>) {
   let page = -1;
-  for (const element of printElements(trees)) {
+  for (const element of elements) {
     if (element.attrs.get('data-pm-page') === 'true') page += 1;
     yield { element, page };
   }
@@ -105,7 +105,7 @@ export function numberFootnotes(
   for (const { node, number, pos } of parts)
     numbers.set(footnoteKey(pageOf(pos), idOf(node) ?? ''), String(number));
   const tooltip: unknown = doc.type.schema.nodes.footnote_reference?.spec.tooltipAttribute;
-  for (const { element, page } of pagedElements(trees)) {
+  for (const { element, page } of pagedElements(printElements(trees))) {
     const number = numbers.get(footnoteKey(page, element.attrs.get('data-footnote-id') ?? ''));
     if (number === undefined) continue;
     const marker = element.attrs.has('data-footnote-reference');
@@ -123,8 +123,11 @@ export function numberFootnotes(
 }
 
 // Each footnote marker and entry linked to its own page's part and back (DOCE-PAGINATION-13.11).
-function linkFootnotes(trees: PrintTree[], anchor: (element: PrintElement, id: string) => boolean) {
-  const found = [...pagedElements(trees)].flatMap(({ element, page }) => {
+function linkFootnotes(
+  elements: Iterable<PrintElement>,
+  anchor: (element: PrintElement, id: string) => boolean,
+) {
+  const found = [...pagedElements(elements)].flatMap(({ element, page }) => {
     const id = element.attrs.get('data-footnote-id');
     const marker = element.attrs.has('data-footnote-reference');
     if (!id || (!marker && !element.attrs.has('data-footnote-entry'))) return [];
@@ -148,7 +151,7 @@ const keepsNumber = ({ attrs }: PrintElement) =>
 export function addLinks(
   trees: PrintTree[],
   numbers: ReadonlyMap<string, string>,
-  options: Pick<PrintLinkOptions, 'citationHref'>,
+  options: Pick<PrintLinkOptions, 'citationHref'> & { readonly markup?: PrintMarkup | undefined },
 ) {
   const taken = new Set<string>();
   const anchor = (element: PrintElement, id: string) => {
@@ -164,7 +167,7 @@ export function addLinks(
       attrs.set('data-number', numbers.get(id) ?? '');
     if (attrs.get('data-reference') === 'true') referenceLink(element, options.citationHref);
   }
-  linkFootnotes(trees, anchor);
+  linkFootnotes(allowedElements(trees, options.markup ?? 'all'), anchor);
   linkContents(trees, taken);
   linkAbbreviations(trees);
 }
@@ -276,17 +279,28 @@ export function allow(trees: readonly PrintTree[], markup: PrintMarkup): PrintTr
   });
 }
 
+// The elements the drawing keeps, in document order, without changing the tree.
+function* allowedElements(
+  trees: readonly PrintTree[],
+  markup: PrintMarkup,
+): Generator<PrintElement> {
+  for (const tree of trees) {
+    if (!isPrintElement(tree)) continue;
+    const kept = allowing(tree, markup);
+    if (kept === 'drop') continue;
+    if (kept === 'keep') yield tree;
+    yield* allowedElements(tree.children, markup);
+  }
+}
+
 /** The ids the tree's elements keep once held to the allow-list, without holding it to it. */
 export function allowedIds(trees: readonly PrintTree[], markup: PrintMarkup): string[] {
-  return trees.flatMap((tree): string[] => {
-    if (!isPrintElement(tree)) return [];
-    const kept = allowing(tree, markup);
-    if (kept === 'drop') return [];
-    const inside = allowedIds(tree.children, markup);
+  const ids: string[] = [];
+  for (const tree of allowedElements(trees, markup)) {
     const id = tree.attrs.get('id');
-    const own = kept === 'keep' && id !== undefined && isAllowedAttribute('id', id) ? [id] : [];
-    return [...own, ...inside];
-  });
+    if (id !== undefined && isAllowedAttribute('id', id)) ids.push(id);
+  }
+  return ids;
 }
 
 /** A static render's page around its root: its title, rules and the host's stylesheets. */

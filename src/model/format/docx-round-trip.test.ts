@@ -187,6 +187,32 @@ const listWith = (start: number, ...content: StoredNode[]): StoredNode => ({
 });
 
 describe('round trips of individual blocks', () => {
+  it('DOCE-FORMAT-5.7 DOCE-IMPORT-2.7 preserves multiline comment entries and replies', async () => {
+    const content: StoredNode[] = [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'Quoted',
+            marks: [{ type: 'comment', attrs: { thread: 'review' } }],
+          },
+        ],
+      },
+    ];
+    const file: DocumentFile = { formatVersion: 1, sections: [{ content }] };
+    const entries = [
+      { author: 'Ada', text: 'First line\n\nLast line\n' },
+      { author: 'Jo', text: '\nReply line\nSecond line' },
+    ];
+    const read = await readDocx(
+      writeDocx(file, { comments: { threads: [{ id: 'review', state: 'open', entries }] } }),
+      { review: 'keep' },
+    );
+    if (!read.ok) throw new Error(read.error.message);
+    expect(read.value.comments).toMatchObject([{ quote: 'Quoted', entries }]);
+  });
+
   it('DOCE-FORMAT-5.8 keeps both spans of a merged cell without adding cells', async () => {
     const wide = cellWith('Merged', { colspan: 2, rowspan: 2, colwidth: [90, 130] });
     const first = cellWith('First row', { colwidth: [140] });
@@ -220,5 +246,42 @@ describe('round trips of individual blocks', () => {
     expect(accepted[0]?.content?.[0]?.marks).toEqual(expect.arrayContaining(after));
     expect(rejected[0]?.content?.[0]?.marks).toEqual(expect.arrayContaining(before));
     expect(rejected[0]?.content?.[0]?.marks).toHaveLength(before.length);
+  });
+
+  it('DOCE-FORMAT-5.8 DOCE-FORMAT-5.10 points a restored internal link at its original target', async () => {
+    const content: StoredNode[] = [
+      {
+        type: 'heading',
+        attrs: { level: 1, id: '0000000a' },
+        content: [{ type: 'text', text: 'Original' }],
+      },
+      {
+        type: 'heading',
+        attrs: { level: 1, id: '0000000b' },
+        content: [{ type: 'text', text: 'Changed' }],
+      },
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'Jump',
+            marks: [
+              { type: 'link', attrs: { href: '#0000000b' } },
+              {
+                type: 'formatChange',
+                attrs: { before: [{ type: 'link', attrs: { href: '#0000000a' } }] },
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    const [original, , paragraph] = await roundTrip(content, 'rejected');
+    const target = original?.attrs?.id;
+    expect(target).toEqual(expect.any(String));
+    expect(paragraph?.content?.[0]?.marks).toEqual([
+      { type: 'link', attrs: { href: `#${String(target)}` } },
+    ]);
   });
 });

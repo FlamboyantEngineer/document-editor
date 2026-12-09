@@ -6,6 +6,7 @@ import type { Writable } from '../../utils/writable.js';
 import { cloneJson } from '../clone-json.js';
 import { ELEMENT_ID_PATTERN } from '../element-id.js';
 import type { DocumentFile, StoredMark, StoredNode } from './document-format.js';
+import { isStoredMark } from './stored-node-shape.js';
 
 /** An element whose id is missing, not of the id form, or one an earlier element holds. */
 export interface StoredIdProblem {
@@ -101,27 +102,44 @@ export function assignStoredIds(
   return copy;
 }
 
-// Drop comment highlights and collect the internal references to each source id before copying
-// any target. A reference can come before the target, or its target can be missing altogether.
-function collectCopyReferences(
-  nodes: readonly StoredNode[] | undefined,
-  references: Map<string, StoredMark[]>,
-): void {
+type CopyTargets = Map<string, StoredMark[]>;
+
+function rememberTarget(targets: CopyTargets, id: string, mark: StoredMark): void {
+  const marks = targets.get(id);
+  if (marks) marks.push(mark);
+  else targets.set(id, [mark]);
+}
+
+function rememberLink(targets: CopyTargets, mark: StoredMark): void {
+  const href = mark.attrs?.href;
+  if (isString(href) && href.startsWith('#') && href.length > 1)
+    rememberTarget(targets, href.slice(1), mark);
+}
+
+function rememberMark(targets: CopyTargets, mark: StoredMark): void {
+  if (mark.type === 'link') return rememberLink(targets, mark);
+  if (mark.type === 'reference') {
+    const target = mark.attrs?.target;
+    const type = mark.attrs?.referenceType ?? 'internal-heading';
+    if (isString(target) && isString(type) && type.startsWith('internal-'))
+      rememberTarget(targets, target, mark);
+  }
+  if (mark.type !== 'formatChange' || !Array.isArray(mark.attrs?.before)) return;
+  const previous: readonly unknown[] = mark.attrs.before;
+  for (const format of previous)
+    if (isStoredMark(format) && format.type === 'link') rememberLink(targets, format);
+}
+
+// Drop comment highlights and collect the marks pointing to each source id. Reserving even missing
+// targets keeps a previously unresolved mark from pointing to an unrelated element in the copy.
+function collectCopyTargets(nodes: readonly StoredNode[] | undefined, targets: CopyTargets): void {
   for (const node of nodes ?? []) {
     if (node.marks) {
       node.marks = node.marks.filter((mark) => mark.type !== 'comment');
       if (!node.marks.length) delete node.marks;
     }
-    for (const mark of node.marks ?? []) {
-      const target = mark.attrs?.target;
-      if (mark.type !== 'reference' || !isString(target)) continue;
-      const type = mark.attrs?.referenceType ?? 'internal-heading';
-      if (!isString(type) || !type.startsWith('internal-')) continue;
-      const pending = references.get(target);
-      if (pending) pending.push(mark);
-      else references.set(target, [mark]);
-    }
-    collectCopyReferences(node.content, references);
+    for (const mark of node.marks ?? []) rememberMark(targets, mark);
+    collectCopyTargets(node.content, targets);
   }
 }
 
@@ -135,13 +153,13 @@ export function copyDocumentFile(
   { newId, author = null }: StoredIdOptions,
 ): DocumentFile {
   const copy = cloneJson(file);
-  const references = new Map<string, StoredMark[]>();
+  const targets: CopyTargets = new Map();
   for (const section of copy.sections) {
-    collectCopyReferences(section.content, references);
-    collectCopyReferences(section.header?.content ?? [], references);
-    collectCopyReferences(section.footer?.content ?? [], references);
+    collectCopyTargets(section.content, targets);
+    collectCopyTargets(section.header?.content ?? [], targets);
+    collectCopyTargets(section.footer?.content ?? [], targets);
   }
-  const taken = new Set<unknown>(references.keys());
+  const taken = new Set<unknown>(targets.keys());
   forEachElement(copy, ({ node }) => taken.add(node.attrs?.[idKey(node)]));
   forEachElement(copy, ({ node }) => {
     let fresh = newId();
@@ -150,8 +168,13 @@ export function copyDocumentFile(
     const key = idKey(node);
     const old = node.attrs?.[key];
     if (isString(old) && old) {
-      for (const mark of references.get(old) ?? []) mark.attrs = { ...mark.attrs, target: fresh };
-      references.delete(old);
+      for (const mark of targets.get(old) ?? []) {
+        mark.attrs =
+          mark.type === 'link'
+            ? { ...mark.attrs, href: `#${fresh}` }
+            : { ...mark.attrs, target: fresh };
+      }
+      targets.delete(old);
     }
     const attrs: Writable<Fields> = { ...node.attrs, [key]: fresh, author };
     delete attrs.aiSession;

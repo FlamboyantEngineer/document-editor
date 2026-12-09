@@ -10,6 +10,7 @@ import type { TemplatePin } from '../model/format/template-format.js';
 import type { SessionConnection, SessionDocument } from './document-session.js';
 import type { RoomBinding } from './room-binding.js';
 import type { OpenedRoom, RoomDraft } from './room-open.js';
+import { CONNECTING } from './room-pause.js';
 import type { RoomRun } from './room-session.js';
 import { roomRefusal, roomSavePhase } from './room-status.js';
 import { withCapabilities } from './session-follow.js';
@@ -28,10 +29,26 @@ interface ConnectionFollowing {
   reloading: ValueStore<boolean>;
   /** Whether this connection still belongs to the session. */
   isCurrent: () => boolean;
+  /** Registers a subscription's cleanup with the active room. */
+  keep: (stop: () => void) => void;
 }
 
 // Nothing the reader does would reach a room the editor no longer follows.
 const LOCKED = { editable: false, locked: true };
+
+/** Keeps an earlier document locked while a failed opening has no connection. */
+export function failRoomOpen(run: RoomRun, previous: SessionDocument | null, error: HostError) {
+  const { signal, stores } = run;
+  const { connection, document, status } = stores;
+  if (signal.aborted) return;
+  // Future grants still pass through this gate until another connection is ready.
+  connection.set(previous ? { ...CONNECTING, gate: LOCKED } : CONNECTING);
+  if (signal.aborted) return;
+  document.set(
+    previous && withCapabilities(previous, run.follow.granted(previous.capabilities), LOCKED),
+  );
+  if (!signal.aborted) status.set({ ...status.get(), load: 'failed', error });
+}
 
 /** The phase a room connection is in, and its gate, for a session opened on a draft or not. */
 export function readConnection(
@@ -43,15 +60,15 @@ export function readConnection(
 }
 
 /**
- * Follows a room connection until the returned function is called: the session's status, its
- * `connection` store, and the document's capabilities and editing mode as the gate narrows the
+ * Follows a room connection until the session leaves it: the session's status, its `connection`
+ * store, and the document's capabilities and editing mode as the gate narrows the
  * ones the host grants (`granted`). A room whose content the editor cannot read is an error, and
  * locks every surface.
  */
 function followConnection(
   connection: RoomConnection,
   { status, document, connection: shownConnection }: SessionStores,
-  { cached, granted, unreadable, reloading, isCurrent }: ConnectionFollowing,
+  { cached, granted, unreadable, reloading, isCurrent, keep }: ConnectionFollowing,
 ) {
   let hasSynced = !cached;
   let version = 0;
@@ -74,12 +91,11 @@ function followConnection(
     if (shown && isCurrent() && shownConnection.get() === next)
       document.set(withCapabilities(shown, granted(), next.gate));
   };
+  keep(connection.subscribe(show));
+  if (!isCurrent()) return;
+  keep(unreadable.subscribe(show));
+  keep(reloading.subscribe(show));
   show();
-  if (!isCurrent()) return () => undefined;
-  const stops = [connection.subscribe(show), unreadable.subscribe(show), reloading.subscribe(show)];
-  return () => {
-    for (const stop of stops) stop();
-  };
 }
 
 const sameGate = (one: SessionConnection, other: SessionConnection) =>
@@ -144,8 +160,15 @@ export function followRoom(
     else stop();
   };
   const granted = () => run.follow.granted(room.capabilities);
-  const following = { cached: room.draft !== null, granted, unreadable, reloading, isCurrent };
-  keep(followConnection(connection, stores, following));
+  const following = {
+    cached: room.draft !== null,
+    granted,
+    unreadable,
+    reloading,
+    isCurrent,
+    keep,
+  };
+  followConnection(connection, stores, following);
   if (!isCurrent()) return;
   document.set(withCapabilities(shown, granted(), stores.connection.get()?.gate));
   if (!isCurrent()) return;

@@ -395,6 +395,42 @@ describe('store-mode saving', () => {
     expect(await storedText(host)).toContain('HAh Oh ello');
   });
 
+  it('DOCE-SESSION-2.2 queues a save requested while publishing the saving status', async () => {
+    const host = hostWith();
+    const session = open(host, 60_000);
+    expect(await session.ready).toBe(true);
+    const finish = deferred<void>();
+    const save = host.documents.save;
+    const revisions: string[] = [];
+    host.documents.save = async (id, request) => {
+      revisions.push(request.baseRevision);
+      await finish.promise;
+      return save(id, request);
+    };
+    const second = deferred<boolean>();
+    const stop = session.status.subscribe((status) => {
+      if (status.save !== 'saving') return;
+      stop();
+      typeText(session, 'New ');
+      void session.save().then(second.resolve);
+    });
+    try {
+      typeText(session, 'First ');
+      const first = session.save();
+      expect(revisions).toEqual(['rev-1']);
+      finish.resolve();
+      await first;
+      expect(await second.promise).toBe(true);
+      expect(revisions).toEqual(['rev-1', 'rev-2']);
+      expect(await storedText(host)).toContain('HNew First ello');
+      expect(session.status.get()).toMatchObject({ save: 'saved', dirty: false });
+    } finally {
+      stop();
+      finish.resolve();
+      session.close();
+    }
+  });
+
   it('DOCE-SESSION-2.6 commits what the editor holds back before it saves, until released', async () => {
     const host = hostWith();
     const session = open(host);
@@ -603,9 +639,13 @@ describe('unsaved-changes guard', () => {
     typeText(session, 'Oh ');
     for (const listener of events) listener('hidden');
     await vi.waitFor(async () => expect(await storedText(host)).toContain('HOh ello'));
+    const commit = vi.fn();
+    session.holdPendingEdits(commit);
     session.close();
+    const committed = commit.mock.calls.length;
     typeText(session, 'Ah ');
     for (const listener of events) listener('leaving');
+    expect(commit).toHaveBeenCalledTimes(committed);
     expect(await storedText(host)).not.toContain('Ah ');
   });
 });
