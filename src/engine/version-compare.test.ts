@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { readFixture, seededRandom } from '../../test/collab-fixtures.js';
+import { readFixture } from '../../test/collab-fixtures.js';
 import { decorationAttrsIfAny, isProseMirrorNode } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { seededRandom } from '../../test/seeded-random.js';
 import { parseDocumentFile } from '../../test/stored-files.js';
 import {
   assignStoredIds,
