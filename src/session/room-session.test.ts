@@ -11,13 +11,14 @@ import { positionOf } from '../../test/projection-fixtures.js';
 import { roomSynced } from '../../test/room-synced.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
+import { diffNodes } from '../collab/diff.js';
 import { createRoomScope } from '../collab/room-scope.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { listPeers } from '../engine/presence.js';
 import { undoCommand } from '../engine/undo-commands.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost, type MemoryHostOptions } from '../host/memory-host.js';
-import type { CollaborationAdapter } from '../host/session-adapters.js';
+import type { CollaborationAdapter, RoomState } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { isFields } from '../utils/value-guards.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
@@ -227,6 +228,116 @@ describe('createDocumentSession in room mode', () => {
     expect(ada.document.get()).toBeNull();
   });
 
+  it('DOCE-SESSION-1.2 DOCE-SESSION-3.2 reports editor state preparation failures and closes the connection', async () => {
+    const room = roomsFor();
+    const adapter = room.adapter('ada');
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+      createState: () => {
+        throw new Error('Cannot prepare the editor state.');
+      },
+    });
+    sessions.push(session);
+    await expect(session.ready).resolves.toBe(false);
+    expect(session.status.get()).toMatchObject({
+      load: 'failed',
+      error: { kind: 'unavailable', message: 'Cannot prepare the editor state.' },
+    });
+    expect(session.document.get()).toBeNull();
+    expect(room.providerOf('ada')?.getState().status).toBe('disconnected');
+  });
+
+  it.each(['state', 'reload'])(
+    'DOCE-SESSION-1.2 DOCE-SESSION-3.2 closes the connection when its %s subscription throws',
+    async (failurePoint) => {
+      const room = roomsFor();
+      const real = room.adapter('ada');
+      const message = 'Cannot follow the connection.';
+      const fail = () => {
+        throw new Error(message);
+      };
+      let subscriptions = 0;
+      const adapter: typeof real = {
+        connect: async (...args) => {
+          const connected = await real.connect(...args);
+          if (!connected.ok) return connected;
+          const connection = connected.value;
+          const getState = () => {
+            const state = connection.getState();
+            return failurePoint === 'state' ? { ...state, synced: false } : state;
+          };
+          const subscribe: typeof connection.subscribe = (listener) => {
+            if (failurePoint === 'state') return fail();
+            const stop = connection.subscribe(listener);
+            subscriptions += 1;
+            return () => {
+              subscriptions -= 1;
+              stop();
+            };
+          };
+          return { ok: true, value: { ...connection, getState, subscribe, onReload: fail } };
+        },
+      };
+      const session = createDocumentSession({
+        host: { ...createMemoryHost(), collaboration: adapter },
+        documentId: 'doc',
+        mode: 'room',
+      });
+      sessions.push(session);
+      expect(await session.ready).toBe(false);
+      expect(session.status.get()).toMatchObject({
+        load: 'failed',
+        error: { kind: 'unavailable', message },
+      });
+      expect(session.document.get()).toBeNull();
+      expect(subscriptions).toBe(0);
+      expect(room.providerOf('ada')?.getState().status).toBe('disconnected');
+    },
+  );
+
+  it.each([true, false])(
+    'DOCE-SESSION-1.4 DOCE-COLLAB-4.9 uses the live edit capability (%s) for remote id repairs',
+    async (mayEdit) => {
+      const room = roomsFor();
+      const host = createMemoryHost({
+        capabilities: mayEdit ? READ_ONLY_CAPABILITIES : FULL_CAPABILITIES,
+      });
+      const reader = createDocumentSession({
+        host: { ...host, collaboration: room.adapter('ada') },
+        documentId: 'doc',
+        mode: 'room',
+      });
+      sessions.push(reader);
+      const writer = openAs('grace');
+      await Promise.all([writer.ready, reader.ready]);
+      const view = mount(reader);
+      host.memory.setCapabilities(mayEdit ? FULL_CAPABILITIES : READ_ONLY_CAPABILITIES);
+      const shared = expectPresent(room.providerOf('grace')?.doc);
+      const { content } = createRoomScope(shared);
+      const start = shown(writer).state;
+      const hello = start.doc.resolve(positionOf(start.doc, 'Hello'));
+      const duplicate = start.schema.node(
+        'paragraph',
+        { dataId: 'a0000001' },
+        start.schema.text('Again'),
+      );
+      const changed = start.tr.insert(hello.after(), duplicate).doc;
+      content.applyDelta(diffNodes(start.doc, changed));
+
+      await vi.waitFor(() => expect(textOf(view.state)).toBe('HelloAgain'));
+      await reader.flush();
+      const actual = expectPresent(readContent(documentSchema, content));
+      const ids: string[] = [];
+      actual.descendants((node) => {
+        if (node.type.name === 'paragraph') ids.push(String(node.attrs.dataId));
+      });
+      expect(ids).toHaveLength(2);
+      expect(new Set(ids).size).toBe(mayEdit ? 2 : 1);
+    },
+  );
+
   it('DOCE-SESSION-3.2 keeps two readers of a room on the same document', async () => {
     roomsFor();
     const ada = openAs('ada');
@@ -251,6 +362,32 @@ describe('createDocumentSession in room mode', () => {
     const adaView = mount(ada);
     await ada.flush();
     expect(textOf(adaView.state)).toBe('Well, Hello');
+  });
+
+  it('DOCE-SESSION-3.2 DOCE-COLLAB-6.10 preserves the next paragraph when editing an unmarked first paragraph', async () => {
+    const single = DOCUMENT.sections[0]?.content[0];
+    if (!single) throw new Error('Missing first paragraph.');
+    const second = {
+      type: 'paragraph',
+      attrs: { id: 'a0000002' },
+      content: [{ type: 'text', text: 'Second' }],
+    };
+    const room = roomsFor({ ...DOCUMENT, sections: [{ content: [single, second] }] });
+    const session = openAs('ada');
+    expect(await session.ready).toBe(true);
+    const shared = expectPresent(room.providerOf('ada')?.doc);
+    const { content } = createRoomScope(shared);
+    below(below(below(content, 0), 0), 1).delete(0, 1);
+    session.update((state) => {
+      const end = positionOf(state.doc, 'Hello') + 'Hello'.length;
+      return state.apply(state.tr.insertText('!', end));
+    });
+
+    const paragraphs: string[] = [];
+    expectPresent(readContent(documentSchema, content)).descendants((node) => {
+      if (node.type.name === 'paragraph') paragraphs.push(node.textContent);
+    });
+    expect(paragraphs).toEqual(['Hello!', 'Second']);
   });
 
   it('DOCE-SESSION-3.2 publishes the first edit before an editor is mounted in an empty room', async () => {
@@ -438,10 +575,14 @@ describe('createDocumentSession in room mode', () => {
     const ada = openAs('ada', { templates });
     const grace = openAs('grace', { templates });
     await Promise.all([ada.ready, grace.ready]);
-    expect(await ada.setTemplate({ id: 'memo', revision: null })).toEqual({
+    const pin = { id: 'memo', revision: null };
+    const changed = ada.setTemplate(pin);
+    pin.id = 'changed after requesting';
+    expect(await changed).toEqual({
       ok: true,
       value: null,
     });
+    expect(shown(ada).pin?.id).toBe('memo');
     expect(shown(ada).template.page?.size).toBe('US Letter');
     await vi.waitFor(() => expect(shown(grace).pin?.id).toBe('memo'));
     await vi.waitFor(() => expect(shown(grace).template.page?.size).toBe('US Letter'));
@@ -655,6 +796,84 @@ describe('createDocumentSession in room mode', () => {
     });
     await expect(session.flush()).resolves.toBe(false);
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('DOCE-SESSION-3.4 preserves the newest gate when a status subscriber reports a new connection state', async () => {
+    const room = roomsFor();
+    const real = room.adapter('ada');
+    const listeners = new Set<(state: RoomState) => void>();
+    let override: RoomState | null = null;
+    const adapter: typeof real = {
+      connect: async (...args) => {
+        const connected = await real.connect(...args);
+        if (!connected.ok) return connected;
+        const connection = connected.value;
+        const subscribe: typeof connection.subscribe = (listener) => {
+          const stop = connection.subscribe(listener);
+          listeners.add(listener);
+          return () => {
+            stop();
+            listeners.delete(listener);
+          };
+        };
+        const getState = () => override ?? connection.getState();
+        return { ok: true, value: { ...connection, subscribe, getState } };
+      },
+    };
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    const start = expectPresent(room.providerOf('ada')).getState();
+    const notify = (state: RoomState) => {
+      override = state;
+      for (const listener of listeners) listener(state);
+    };
+    const stop = session.status.subscribe((status) => {
+      if (status.save === 'saving') notify({ ...start, access: 'read-only' });
+    });
+    notify({ ...start, hasUnconfirmedChanges: true, status: 'connecting' });
+    stop();
+
+    expect(session.connection.get()).toMatchObject({ phase: 'read-only' });
+    expect(shown(session).editingMode).toBe('comment');
+  });
+
+  it('DOCE-SESSION-3.6 DOCE-SESSION-6.10 keeps a local composition in the draft when the session closes', async () => {
+    const room = roomsFor();
+    const host = createMemoryHost();
+    const openReader = (offline?: boolean) => {
+      const reader = createDocumentSession({
+        host: { ...host, collaboration: room.adapter('ada', { offline }) },
+        documentId: 'doc',
+        mode: 'room',
+      });
+      sessions.push(reader);
+      return reader;
+    };
+    const reader = openReader();
+    const writer = openAs('grace');
+    await Promise.all([reader.ready, writer.ready]);
+    const view = mount(reader);
+    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    writer.update((state) => state.apply(state.tr.insertText('Remote ', 1)));
+    const shared = expectPresent(room.providerOf('ada')?.doc);
+    const { content } = createRoomScope(shared);
+    await vi.waitFor(() =>
+      expect(readContent(documentSchema, content)?.textContent).toBe('Remote Hello'),
+    );
+    expect(textOf(view.state)).toBe('Hello');
+    const end = positionOf(view.state.doc, 'Hello') + 'Hello'.length;
+    view.dispatch(view.state.tr.insertText(' local', end));
+    view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    reader.close();
+
+    const reopened = openReader(true);
+    expect(await reopened.ready).toBe(true);
+    expect(textOf(shown(reopened).state)).toBe('Remote Hello local');
   });
 
   it('DOCE-SESSION-3.10 retains unconfirmed edits when history opens offline without a draft adapter', async () => {

@@ -16,7 +16,7 @@ import type { RoomOrigin } from '../host/session-adapters.js';
 import { isFunction, isNumber, isObject, isString } from '../utils/value-guards.js';
 import { deepChangeOf, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
-import { settleFlowsOnPath } from './flow-settle.js';
+import { applyDocumentChange } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
 import { repeatedIdRepairs } from './id-repair.js';
 import { withdrawInheritedAfter } from './inherited-deletions.js';
@@ -137,10 +137,8 @@ function sendChange(
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
   const change = diffNodes(from, to, { places, tables: tablesOf(type) });
-  const schema = to.type.schema;
   doc.transact(() => {
-    settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
-    type.applyDelta(change);
+    applyDocumentChange(type, to.type.schema, change);
   }, by);
 }
 
@@ -289,12 +287,31 @@ function createSender(source: BindingSource) {
   };
 }
 
+// Sends the reader's own edits first when review-only steps wait with them (DOCE-COMMENTS-2.42).
+function sendWaiting(
+  view: EditorView,
+  source: BindingSource,
+  {
+    send,
+    ...options
+  }: {
+    confirmed: Node;
+    brought: Waiting;
+    send: (next: Node, options: SendOptions) => void;
+    dispatch?: ((tr: Transaction) => void) | undefined;
+  },
+) {
+  const { by, local, own, doc, steps } = bringWaiting(view, source, options);
+  if (local && own) send(own.doc, { by: source.origin, steps: own.steps });
+  send(doc, { by: local && !own ? by : source.derivedOrigin, steps });
+}
+
 /**
  * Binds a view to the shared document: the shared content wins, and an empty one takes the view's.
  * Throws on a shared document the schema cannot read.
  */
 export function bindView(view: EditorView, source: BindingSource): Binding {
-  const { type, origin, derivedOrigin } = source;
+  const { type } = source;
   let confirmed = view.state.doc;
   let synced = confirmed;
   let waiting: Waiting | null = null;
@@ -302,7 +319,6 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   let flushing = false;
   let destroyed = false;
   const sender = createSender(source);
-  const repairs = watchRepairs(source, view.state.schema);
 
   // Sends under the origin of the local changes unless told another; `steps`, when known, lead
   // from what was sent last to `next`, unless a table was read again since (DOCE-TABLES-1.8).
@@ -313,8 +329,9 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     const change = { from: synced, to: next, by, steps: waiting ? undefined : steps };
     const reread = sender.send(change, { state: view.state, confirmed });
     [confirmed, synced] = [next, next];
-    if (reread) wait('system', null, reread);
-    if (reread) later();
+    if (destroyed || !reread) return;
+    wait('system', null, reread);
+    later();
   };
 
   const ownSteps = () => stepsSince(source, view.state, confirmed);
@@ -324,19 +341,15 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     synced = waiting.tr.doc;
   };
 
-  const flush = () => {
+  const flush = (closing = false) => {
     scheduled = false;
-    if (!waiting || destroyed) return;
+    if (!waiting || (destroyed && !closing)) return;
     if (flushing) return later();
     const brought = waiting;
     waiting = null;
     const dispatch = (tr: Transaction) => dispatchFlagged(view, tr, (on) => void (flushing = on));
-    const options = { confirmed, brought, dispatch };
-    const { by, local, own, steps } = bringWaiting(view, source, options);
-    // The reader's own steps go out under the origin the undo manager tracks, then the review-only
-    // steps queued with them under the derived one (DOCE-COMMENTS-2.42).
-    if (local && own) send(own.doc, { by: origin, steps: own.steps });
-    send(view.state.doc, { by: local && !own ? by : derivedOrigin, steps });
+    const options = { confirmed, brought, send, dispatch: closing ? undefined : dispatch };
+    sendWaiting(view, source, options);
   };
 
   // A scheduled flush waits while the reader's gesture holds it: the gesture's end flushes.
@@ -346,6 +359,10 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     source.schedule(() => (source.held?.() ? undefined : flush()));
   };
 
+  const joined = joinChange(view, source);
+  if (joined) wait(joined.kind, null, joined.replay);
+  if (joined) later();
+  const repairs = watchRepairs(source, view.state.schema);
   const observer = (event: YEvent<DeltaConf>, transaction: YTransaction) => {
     const from = originOf(transaction);
     if (sender.isOwn(from)) return;
@@ -365,9 +382,6 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     (kind === 'undo' ? flush : later)();
   };
 
-  const joined = joinChange(view, source);
-  if (joined) wait(joined.kind, null, joined.replay);
-  if (joined) later();
   type.observeDeep(observer);
 
   return {
@@ -381,11 +395,12 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     flush,
     destroy(sending = true) {
       if (destroyed) return;
-      if (sending && !waiting && !flushing && view.state.doc !== confirmed)
-        send(view.state.doc, { steps: ownSteps() });
       destroyed = true;
       type.unobserveDeep(observer);
       repairs.stop();
+      if (source.doc.isDestroyed || !sending || flushing || view.state.doc === confirmed) return;
+      if (waiting) flush(true);
+      else send(view.state.doc, { steps: ownSteps() });
     },
   };
 }

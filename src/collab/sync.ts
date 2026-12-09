@@ -182,15 +182,15 @@ export function createCollabSync({
         isRemoteOrigin,
         schedule,
         held: hold.held,
-        onUnreadable: stop,
+        onUnreadable: (error) => {
+          hold.destroy();
+          stop(error);
+        },
         mayEdit,
         tag: (tr, change) => changeMeta.set(tr, change),
         tracked: (state) => collabSyncKey.getState(state) ?? NOT_TRACKING,
       });
-      if (!bound) {
-        hold.destroy();
-        return {};
-      }
+      if (!bound) return {};
       binding = bound;
       return {
         update: () => bound.update(),
@@ -198,8 +198,11 @@ export function createCollabSync({
           hold.destroy();
           // A view that now shows a state without this plugin, such as one bound to a reloaded
           // shared document, has nothing left to send here.
-          bound.destroy(view.state.plugins.includes(plugin));
-          if (binding === bound) binding = null;
+          try {
+            bound.destroy(view.state.plugins.includes(plugin));
+          } finally {
+            if (binding === bound) binding = null;
+          }
         },
       };
     },

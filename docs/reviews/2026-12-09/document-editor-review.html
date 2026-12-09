@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Document editor review · December 2026</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #192e31;
+        --muted: #496063;
+        --accent: #0c605e;
+        --border: #cbd7d3;
+        --paper: #fff;
+        --wash: #f3f7f5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          1rem/1.58 'Source Sans 3',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 67rem;
+        margin: auto;
+        padding: clamp(1rem, 4vw, 3.5rem);
+      }
+      p {
+        margin: 0.45rem 0 1rem;
+      }
+      h1,
+      h2 {
+        font-family: 'Spectral', Georgia, serif;
+        font-weight: normal;
+        line-height: 1.13;
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 0.35rem 0 0.75rem;
+        font-size: clamp(2.8rem, 7vw, 5.2rem);
+      }
+      h2 {
+        font-size: clamp(1.85rem, 4vw, 2.65rem);
+        margin: 0 0 0.8rem;
+      }
+      h3 {
+        font-size: 1.08rem;
+        margin: 0 0 0.3rem;
+        line-height: 1.4;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.18em;
+        text-decoration-thickness: 0.07em;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 4px;
+      }
+      header {
+        border-top: 0.35rem solid var(--accent);
+        padding-top: 1.2rem;
+      }
+      .meta,
+      .links {
+        font-size: 0.89rem;
+        color: var(--muted);
+      }
+      .summary {
+        max-width: 52rem;
+        font-size: 1.18rem;
+      }
+      .quick {
+        display: flex;
+        gap: 0.45rem 1.3rem;
+        flex-wrap: wrap;
+        border-block: 1px solid var(--border);
+        padding: 1rem 0;
+        margin: 1.25rem 0 0;
+      }
+      .quick a {
+        font-weight: 650;
+      }
+      .section {
+        padding-top: 2.5rem;
+        scroll-margin-top: 1rem;
+      }
+      .finding {
+        border-top: 1px solid var(--border);
+        padding: 0.85rem 0;
+        display: grid;
+        grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 1.7fr);
+        gap: 1.4rem;
+      }
+      .finding p {
+        margin: 0;
+      }
+      .links {
+        margin-top: 0.4rem !important;
+      }
+      .links a + a {
+        margin-inline-start: 1rem;
+      }
+      .metric {
+        background: var(--wash);
+        padding: 1rem clamp(1rem, 3vw, 1.8rem);
+        border-inline-start: 3px solid var(--accent);
+        margin: 1rem 0;
+      }
+      li {
+        margin: 0.45rem 0;
+      }
+      ul {
+        padding-left: 1.3rem;
+      }
+      code {
+        font-family: 'IBM Plex Mono', ui-monospace, monospace;
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        color: var(--muted);
+        margin: 2rem 0 0;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.9rem;
+      }
+      @media (max-width: 620px) {
+        .finding {
+          grid-template-columns: 1fr;
+          gap: 0.2rem;
+        }
+        .section {
+          padding-top: 1.7rem;
+        }
+      }
+      @media screen and (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --ink: #e4efeb;
+          --muted: #b1c8c2;
+          --accent: #9bded0;
+          --border: #3e5853;
+          --paper: #152522;
+          --wash: #213832;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      @media print {
+        main {
+          max-width: none;
+          padding: 0;
+        }
+        .quick {
+          display: none;
+        }
+        .section {
+          padding-top: 1.1rem;
+        }
+        .finding {
+          break-inside: avoid;
+        }
+        .links {
+          font-size: 0.8rem;
+        }
+        a {
+          color: inherit;
+        }
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="meta">FlamboyantEngineer / document-editor &nbsp;·&nbsp; December 9, 2026</div>
+        <h1>Document editor review</h1>
+        <p class="summary">
+          The highest-impact fixes preserve text during shared edits, prevent stale work from
+          changing a document, and keep imported structure and links intact. Search and pagination
+          now do less work on large documents.
+        </p>
+        <p class="meta">
+          Reviewed from
+          <a
+            href="https://github.com/FlamboyantEngineer/document-editor/commit/d009a8f60ee8f77c5a1c56bde0a6be206eca9c5d"
+            >dev at d009a8f</a
+          >.
+          <a
+            href="https://github.com/FlamboyantEngineer/document-editor/tree/review/editor-correctness-and-performance"
+            >Review branch</a
+          >
+          · <a href="document-editor-review.html" download>Download HTML</a>
+        </p>
+      </header>
+      <nav aria-label="Report sections" class="quick">
+        <a href="#files">Documents and imports</a>
+        <a href="#editing">Editing and search</a>
+        <a href="#layout">Pagination and layout</a>
+        <a href="#interface">Editor interface</a>
+        <a href="#sessions">Sessions and permissions</a>
+        <a href="#collaboration">Shared editing</a>
+        <a href="#tooling">Verification tooling</a>
+        <a href="#checks">Verification</a>
+      </nav>
+      <section class="section" id="files">
+        <h2>Documents and imports</h2>
+        <article class="finding">
+          <h3>Unsupported file versions could be rewritten as v1</h3>
+          <div>
+            <p>
+              A file with readable sections and a missing or future format number opened under all
+              three read policies. A subsequent save could label it as version 1. The reader now
+              raises a DocumentFormatError at formatVersion before interpreting its contents.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/format/document-format-convert.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/format/document-format-damaged.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Footnotes survived discarded content</h3>
+          <div>
+            <p>
+              When lenient reading dropped a malformed parent or kept it as an opaque block, its
+              decoded footnotes could still appear on the page. The recovery path retains entries
+              reachable from surviving citations, including nested citations. Healthy sections keep
+              their existing read path.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/format/document-format-convert.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/format/document-format-convert.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Composed sections changed order</h3>
+          <div>
+            <p>
+              When several imported sections flowed into the template’s default section, the editor
+              grouped exact-name matches ahead of earlier unmatched content. It now assigns the
+              destination in a single pass through the source sections.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/templates/template-sections.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/templates/template-compose.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Inherited Word headers lost bookmark links</h3>
+          <div>
+            <p>
+              An inherited header shared its content with the previous section. The importer
+              resolved its internal bookmark twice, erasing the link for both sections. It now
+              visits each shared header or footer once during resolution.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/import/docx/docx-resolve.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/import/docx/read-docx-structure.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Less copying during import and ID repair</h3>
+          <div>
+            <p>
+              Selecting a heading now copies only its selected range. Stored-ID assignment reserves
+              original IDs and collects the elements needing a replacement in one tree traversal,
+              preserving assignment order and collision handling.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/import/select-content.ts"
+                >Heading selection</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/format/document-format-ids.ts"
+                >ID assignment</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Accepted text joined across unrelated blocks</h3>
+          <div>
+            <p>
+              The server-side text reader could merge words across an empty paragraph, a quote or a
+              section after accepting a suggested paragraph-break deletion. Joining now follows
+              sibling text blocks within their parent.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/document/accepted-text.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/document/stored-text.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Emphasis delimiters could become literal Markdown</h3>
+          <div>
+            <p>
+              Adjacent bold and italic runs or certain punctuation inside a word could emit
+              asterisks that the Markdown reader displayed literally. The writer uses supported
+              inline emphasis tags where Markdown delimiters would collide or cannot open or close.
+              Ordinary emphasis keeps its existing spelling.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/format/markdown/inlines.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/model/format/markdown-fidelity.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="editing">
+        <h2>Editing and search</h2>
+        <article class="finding">
+          <h3>Undo could scroll to the wrong place</h3>
+          <div>
+            <p>
+              A plugin can append a change to the transaction produced by undo or redo. The editor
+              now carries the reveal request through those appended changes and consumes it once per
+              view.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/history-reveal.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/history-reveal.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Adjacent search results picked the previous match</h3>
+          <div>
+            <p>
+              At the shared boundary between two matches, activating the next match could select its
+              neighbor. The engine distinguishes a match starting at that position from one ending
+              there.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/search-matches.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/search.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Replace All repeatedly scanned the same paragraph</h3>
+          <div>
+            <p>
+              Checking replacement eligibility and first-character formatting walked every inline
+              child once per match. A forward cursor now shares that work across ordered matches and
+              preserves inline objects and marks.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/search-text.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/search.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A plain-text paste affected another editor</h3>
+          <div>
+            <p>
+              A host callback could trigger a formatted paste in a second editor while a plain-text
+              paste was active in the first. The request now belongs to the initiating editor
+              surface.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/clipboard-text.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/clipboard.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Search previews repeated the same eligibility checks</h3>
+          <div>
+            <p>
+              Dense previews now use the ordered per-block cursor. For 600 alternating marked and
+              plain runs containing 600 matches, constructing the preview went from 360,600 child
+              reads to 1,200. A single late match in 300 runs stayed at 899 reads.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/search-results.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/engine/search.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="layout">
+        <h2>Pagination and layout</h2>
+        <p class="metric">
+          In a synthetic 20,000-page document with alternating header geometry, shifting the content
+          by one page copied 200,010,000 page references before the change and zero after it. Both
+          runs produced 20,001 output pages. The measurement counts copied page references.
+        </p>
+        <article class="finding">
+          <h3>Resolved equations could keep a provisional width</h3>
+          <div>
+            <p>
+              Quotes, page regions and footnote entries cached their first layout even when their
+              equations were still loading. These caches now wait for stable measurements, so a
+              later read picks up the resolved geometry.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/pagination/region-lines.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/pagination/text-engine-provisional.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Failed page-reuse checks copied the remaining pages</h3>
+          <div>
+            <p>
+              When header or footer geometry prevented reuse after an edit, each candidate could
+              allocate a copy of the entire remaining page array. Geometry is now checked before the
+              suffix is copied.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/pagination/incremental-layout.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/pagination/incremental-layout.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A node type change left an obsolete layout warning</h3>
+          <div>
+            <p>
+              A paragraph converted to a heading can retain its element ID. When both types failed
+              host sizing, diagnostics retained both errors. They now match the live node type and
+              its ID.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/layout-engine/rule-sizes.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/layout-engine/rule-sizes.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="interface">
+        <h2>Editor interface</h2>
+        <article class="finding">
+          <h3>An old glossary response could modify the document</h3>
+          <div>
+            <p>
+              A pending opening refresh could write after the host replaced the glossary or disabled
+              the operation. Requests now follow the active view, glossary and editing settings. An
+              adapter supplied after mount can start the refresh.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/opening-abbreviations.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/opening-abbreviations.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Rapid refocus emitted an extra notification</h3>
+          <div>
+            <p>
+              Deferred focus callbacks could outlive a blur or a host callback replacement. The
+              editor cancels pending mouse and timer work and delivers the current focus event to
+              the current callback.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/use-host-events.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/use-host-events.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Ordinary typing prepared unused shortcuts</h3>
+          <div>
+            <p>
+              The keyboard handler used to probe whether the current selection could open every
+              insertion dialog on each keystroke. It now matches the pressed shortcut first,
+              preserving key priority and disabled-command fallthrough.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/editor-keys.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/editor-keys.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Delayed image paste used the wrong section width</h3>
+          <div>
+            <p>
+              For file and HTML image pastes, moving the caret during the operation could size the
+              figure for the newly selected section. The editor resolves the mapped insertion
+              position and uses its section to size the figure.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/figure-paste.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/components/document-editor/figure-paste.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="sessions">
+        <h2>Sessions and permissions</h2>
+        <article class="finding">
+          <h3>Template switches bypassed edit permission</h3>
+          <div>
+            <p>
+              Store-backed sessions could switch a template while read-only or finish a switch after
+              permission was revoked. They now check permission both before loading the template and
+              before applying it.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/store-session.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/document-session.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Shared-room repairs used an outdated permission</h3>
+          <div>
+            <p>
+              A room binding could repair duplicate IDs or document structure according to the
+              permission from the initial join. Repair eligibility now follows the active binding
+              and the current permission to edit.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/room-session.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/room-session.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A failed room opening leaked resources</h3>
+          <div>
+            <p>
+              Exceptions while preparing editor state or installing listeners could reject the ready
+              promise and leave a connection or listeners attached. Failed openings now release
+              acquired resources and publish a failed session state.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/room-open.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/room-session.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>An incoming revision could race a local save</h3>
+          <div>
+            <p>
+              A refresh could load an external update and publish it while a local save was still
+              resolving a conflict. The refresh waits for the write and checks the current baseline
+              again before it publishes.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/store-refresh.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/store-refresh.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Synchronous notifications could restore stale editing rights</h3>
+          <div>
+            <p>
+              A host listener could change the connection to read-only while an earlier notification
+              was being delivered. The earlier notification now yields to the newer state,
+              preserving the lock.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/room-follow.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/session/room-session.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A newly created glossary entry could overwrite a seeded entry</h3>
+          <div>
+            <p>
+              The memory host could generate an identifier already present in a seeded glossary. It
+              now reserves existing IDs and records the current reader as the creator.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/host/memory-host.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/host/memory-host.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Identity records leaked between memory hosts</h3>
+          <div>
+            <p>
+              Sharing the same identity options between two hosts, or mutating a record returned by
+              a lookup, could change later results. Memory hosts now snapshot the inputs and return
+              fresh records.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/host/memory-host.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/host/memory-host.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="collaboration">
+        <h2>Shared editing</h2>
+        <article class="finding">
+          <h3>A composed edit could disappear when the editor closed</h3>
+          <div>
+            <p>
+              If remote text arrived during IME composition, closing immediately after committing
+              the local text could drop the local insertion. Teardown rebases the insertion into the
+              original room, and an explicit session close flushes it before capturing a recovery
+              draft. Tests cover both closing the view and switching rooms.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/sync-binding.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/gesture-hold.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Service edits could land in the next paragraph</h3>
+          <div>
+            <p>
+              After concurrent edits removed a paragraph marker, an unbound session or server write
+              intended to append “!” to “First” could insert it before “Second”. These writers now
+              settle the flow structure and apply the edit in the same shared transaction.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/flow-settle.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/flow.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Host undo was mistaken for this editor’s undo</h3>
+          <div>
+            <p>
+              An unrelated Yjs undo manager took the immediate local-undo path. Classification now
+              checks whether the manager tracks this binding’s origin, so other incoming changes
+              follow the normal scheduler.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/sync-bring.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/sync.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Failed bindings retained listeners</h3>
+          <div>
+            <p>
+              An unreadable room could leave gesture or shared-document listeners attached after
+              binding stopped. Cleanup now runs on the failure path.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/sync-binding.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/gesture-hold.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Equivalent settings replaced rendered regions</h3>
+          <div>
+            <p>
+              Reordering properties in a section’s header or footer settings could replace shared
+              derived regions. Semantic comparison now preserves those regions and reuses the room’s
+              equivalent settings.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/convert.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/convert.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Room template pins were mutable by reference</h3>
+          <div>
+            <p>
+              A caller could change room metadata by mutating the template pin it had supplied or
+              received. Seed, update and read now take detached snapshots at the conversion
+              boundary.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/convert.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/convert.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Less repeated work in change processing</h3>
+          <div>
+            <p>
+              The shared conversion path resolves its room scope once per operation. Changed-range
+              mapping now checks whether a step moves anything and finds its affected span in the
+              same pass.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/convert.ts"
+                >Room conversion</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/utils/changed-ranges.ts"
+                >Changed ranges</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Block matching and undo did unnecessary work</h3>
+          <div>
+            <p>
+              The collaboration diff consumes repeated block matches without shifting an array for
+              each one. Undo sorts the affected positions once before processing them.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/diff.ts"
+                >Block diff</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/src/collab/undo-inverse.ts"
+                >Undo</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="tooling">
+        <h2>Verification tooling</h2>
+        <article class="finding">
+          <h3>An incomplete mutation record could crash CI reporting</h3>
+          <div>
+            <p>
+              The workflow accepted a stored run record missing fields needed for its report,
+              including counts or the run URL. The reader now validates what the report consumes so
+              a damaged record follows the existing unreadable-result path.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/scripts/lib/mutation-freshness.mjs"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/test/mutation-freshness.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>The README sent users to the wrong package entry</h3>
+          <div>
+            <p>
+              The root entry was described as exporting everything. Its description now identifies
+              the browser components, editing runtime, pagination, sessions and view decorations.
+              Document, model, import, host and collaboration APIs have their own entry points.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/README.md#entry-points"
+                >Package entry table</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-and-performance/specs/ENTRY-POINTS.md"
+                >Entry contract</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="checks">
+        <h2>Verification and scope</h2>
+        <article class="finding">
+          <h3>Review coverage</h3>
+          <p>
+            Six reviewers using GPT-6.2 Sol with high reasoning covered every top-level source area.
+            Additional review traced the fixes through the user interface, session lifecycle,
+            package exports, build scripts, labs and CI. The change includes 26 test files and 11
+            specification files.
+          </p>
+        </article>
+        <article class="finding">
+          <h3>Combined tests</h3>
+          <p>
+            On Node 22.23.5, the related suite passed 6,331 tests across 593 files, with the
+            repository’s format-name freeze test skipped by its configuration. All 23 isolated guard
+            and performance cases passed. One earlier run hit the five-second test timeout during
+            calibration. The isolated rerun measured 6.10 ms per keystroke in a 1,000-paragraph room
+            against a 16.8 ms budget. The same test on the dev commit measured 6.12 ms.
+          </p>
+        </article>
+        <article class="finding">
+          <h3>Regression runs</h3>
+          <p>
+            The format and import review passed 367 focused cases across stored documents, DOCX,
+            Markdown, template composition, ID handling and text projection. Eight layout files
+            passed 82 focused cases. A 253-case collaboration run exercised undo, convergence,
+            conversion and teardown after the IME fix.
+          </p>
+        </article>
+        <article class="finding">
+          <h3>Compile and package checks</h3>
+          <p>
+            TypeScript, the library build and the 39-lab build passed. The entry checker counted 778
+            browser exports and validated all five subpaths. Both linters, formatting, specification
+            references and the export check passed. The export check scanned 1,142 library modules.
+          </p>
+        </article>
+        <article class="finding">
+          <h3>Browser workflows</h3>
+          <p>
+            All 47 targeted Chromium cases passed for equations, page regions, search,
+            import/export, collaboration and room sessions. Local runs used Debian Chromium 156. The
+            pull request also triggers the repository’s full browser matrix. The shared-edit
+            teardown tests used real ProseMirror views and composition events in jsdom. Native input
+            methods on individual operating systems remain outside that test.
+          </p>
+        </article>
+        <article class="finding">
+          <h3>Performance evidence</h3>
+          <p>
+            Page reuse and dense search previews were compared by counting operations on the same
+            inputs. Replace All eligibility on a paragraph with 300 marked matches previously
+            scanned the full paragraph 300 times. These measurements isolate the changed work.
+          </p>
+        </article>
+        <article class="finding">
+          <h3>Host integration boundary</h3>
+          <p>
+            If a host reuses the same editor view and plugin instances for an unrelated document
+            during an image upload, the editor has no explicit document identifier with which to
+            distinguish that replacement from ordinary edits. The paste regression covers moving the
+            caret within a document.
+          </p>
+        </article>
+      </section>
+      <footer>
+        <a
+          href="https://github.com/FlamboyantEngineer/document-editor/compare/dev...review/editor-correctness-and-performance"
+          >Compare the review branch with dev</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

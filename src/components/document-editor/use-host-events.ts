@@ -197,35 +197,67 @@ function pointerPressed(view: EditorView): boolean {
 function afterClick(view: EditorView, notify: () => void) {
   const owner = view.dom.ownerDocument.defaultView;
   if (!owner) return;
-  const later = () =>
-    owner.setTimeout(() => {
+  let timer: number | undefined;
+  let cancelled = false;
+  const later = () => {
+    timer = owner.setTimeout(() => {
       if (view.isDestroyed || !view.hasFocus()) return;
       readDomSelection(view);
-      notify();
+      if (!cancelled && !view.isDestroyed && view.hasFocus()) notify();
     }, 0);
+  };
   if (pointerPressed(view)) {
     owner.addEventListener('mouseup', later, { once: true });
   } else later();
+  return () => {
+    cancelled = true;
+    owner.removeEventListener('mouseup', later);
+    owner.clearTimeout(timer);
+  };
 }
 
 /** The view props the notifications and the host's keys need. */
 export function useHostViewProps(host: DocumentEditorNotifications) {
   const { onFocusChange, keymap } = host;
+  const latest = useRef(onFocusChange);
+  const pending = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    latest.current = onFocusChange;
+  }, [onFocusChange]);
+  const tracksFocus = onFocusChange !== undefined;
+  useLayoutEffect(
+    () => () => {
+      pending.current?.();
+      pending.current = undefined;
+    },
+    [tracksFocus],
+  );
   return useMemo(() => {
     const keys = keymap ? keydownHandler(keymap) : null;
     return {
       handleKeyDown: keys
         ? (view: EditorView, event: KeyboardEvent) => keys(view, event)
         : undefined,
-      focus: onFocusChange
+      focus: tracksFocus
         ? (view: EditorView) => {
-            afterClick(view, () => onFocusChange(true));
+            pending.current?.();
+            pending.current = afterClick(view, () => {
+              pending.current = undefined;
+              latest.current?.(true);
+            });
             return false;
           }
         : undefined,
-      blur: onFocusChange ? () => (onFocusChange(false), false) : undefined,
+      blur: tracksFocus
+        ? () => {
+            pending.current?.();
+            pending.current = undefined;
+            latest.current?.(false);
+            return false;
+          }
+        : undefined,
     };
-  }, [onFocusChange, keymap]);
+  }, [tracksFocus, keymap]);
 }
 
 /**

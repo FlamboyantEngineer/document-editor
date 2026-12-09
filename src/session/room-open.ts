@@ -91,6 +91,7 @@ export async function openRoom(
     skipDraft = false,
     fieldKey,
     reader,
+    mayEdit,
   }: {
     documentId: string;
     schema: Schema;
@@ -98,6 +99,7 @@ export async function openRoom(
     skipDraft?: boolean;
     fieldKey?: string | undefined;
     reader?: Pick<AwarenessPresenceOptions, 'isReader' | 'placed'> | undefined;
+    mayEdit: (doc: Doc) => boolean;
   },
   onConnected: () => void,
 ): Promise<HostResult<OpenedRoom>> {
@@ -117,40 +119,43 @@ export async function openRoom(
   ]);
   if (!connected.ok) return connected;
   const connection = connected.value;
-  if (!isSharedConnection(connection)) {
-    connection.destroy();
-    return { ok: false, error: failure('unavailable', 'The room holds no shared document.') };
+  let bound = false;
+  try {
+    if (!isSharedConnection(connection))
+      return { ok: false, error: failure('unavailable', 'The room holds no shared document.') };
+    if (signal.aborted) return { ok: false, error: ABORTED };
+    onConnected();
+    const error = draft ? null : await firstSync(connection, signal, ABORTED);
+    if (error) return { ok: false, error };
+    const unreadable = createValueStore<HostError | null>(null);
+    const rebind = (doc: Doc) =>
+      bindRoom(doc, {
+        schema,
+        fieldKey,
+        isRemoteOrigin: (origin) => connection.isRemoteOrigin(origin),
+        mayEdit: () => mayEdit(doc),
+        awareness: connection.awareness,
+        presence: { ...reader, user: presenceUser(host), lifecycle: host.lifecycle },
+        onUnreadable: (error) => unreadable.set(roomFailure(error)),
+      });
+    const binding = rebind(connection.doc);
+    bound = true;
+    return {
+      ok: true,
+      value: {
+        connection,
+        binding,
+        rebind,
+        capabilities,
+        draft: draft ?? null,
+        unreadable,
+        reloading: createValueStore(false),
+        refusedTyping: { pending: [], restored: new Set<string>() },
+      },
+    };
+  } finally {
+    if (!bound) connection.destroy();
   }
-  let error: HostError | null = signal.aborted ? ABORTED : null;
-  if (!error) onConnected();
-  if (!error && !draft) error = await firstSync(connection, signal, ABORTED);
-  if (error) {
-    connection.destroy();
-    return { ok: false, error };
-  }
-  const unreadable = createValueStore<HostError | null>(null);
-  const rebind = (doc: Doc) =>
-    bindRoom(doc, {
-      schema,
-      fieldKey,
-      isRemoteOrigin: (origin) => connection.isRemoteOrigin(origin),
-      mayEdit: () => capabilities.edit,
-      awareness: connection.awareness,
-      presence: { ...reader, user: presenceUser(host), lifecycle: host.lifecycle },
-      onUnreadable: (error) => unreadable.set(roomFailure(error)),
-    });
-  const binding = rebind(connection.doc);
-  const opened = {
-    connection,
-    binding,
-    rebind,
-    capabilities,
-    draft: draft ?? null,
-    unreadable,
-    reloading: createValueStore(false),
-    refusedTyping: { pending: [], restored: new Set<string>() },
-  };
-  return { ok: true, value: opened };
 }
 
 /**

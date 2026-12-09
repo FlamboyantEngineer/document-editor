@@ -9,10 +9,10 @@ const NOT_LOADED = failure('unavailable', 'The document is not loaded.');
 // How many template changes each session's stores were asked for: only the last one asked shows.
 const templateAsks = new WeakMap<SessionStores, number>();
 
-/** A live room's permission check and the synchronous write of a loaded template. */
+/** The permission check and optional synchronous write before publishing a loaded template. */
 export interface TemplateCommit {
   allowed(): boolean;
-  apply(template: TemplateFile): EditorState | undefined;
+  apply?(template: TemplateFile): EditorState | undefined;
 }
 
 /** A template change shown: the document as it now is, and the template's saved state. */
@@ -58,7 +58,7 @@ export async function changeTemplate(
     return { ok: false, error: failure('denied', 'The reader may not change the template.') };
   if (!loaded.ok) return loaded;
   if (!document.get()) return { ok: false, error: NOT_LOADED };
-  const state = commit?.apply(loaded.value.template);
+  const state = commit?.apply?.(loaded.value.template);
   const shown = document.get();
   // Publishing to the shared room can synchronously change what the session shows.
   const after = shown ? stale() : NOT_LOADED;

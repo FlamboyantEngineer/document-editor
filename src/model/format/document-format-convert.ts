@@ -15,11 +15,12 @@ import { cloneJson } from '../clone-json.js';
 import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { orderDocumentMarks } from '../schema/mark-order.js';
 import { isRegionSettings } from './document-file-shape.js';
-import type {
-  DocumentFile,
-  DocumentRead,
-  DocumentReadOptions,
-  StoredNode,
+import {
+  DOCUMENT_FORMAT_VERSION,
+  type DocumentFile,
+  type DocumentRead,
+  type DocumentReadOptions,
+  type StoredNode,
 } from './document-format.js';
 import { allowedChildren, childrenIn, isRead, readContent } from './document-format-nodes.js';
 import {
@@ -73,9 +74,25 @@ function schemaNode(schema: Schema, name: string): NodeType {
   return type;
 }
 
+// A dropped or kept block may have produced entries while its children were read. Only a
+// surviving marker can make its entry visible. Nested markers are read before their outer entry.
+function citedFootnotes(body: ProseMirrorNode, entries: ProseMirrorNode[]): ProseMirrorNode[] {
+  const cited = new Set<unknown>();
+  const cite = (node: ProseMirrorNode) => {
+    if (node.type.name === 'footnote_reference') cited.add(node.attrs.footnoteId);
+  };
+  body.descendants(cite);
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index];
+    if (entry && cited.has(entry.attrs.footnoteId)) entry.descendants(cite);
+  }
+  return entries.filter((entry) => cited.has(entry.attrs.footnoteId));
+}
+
 // A stored section.
 function readSection(stored: Fields, at: Located): ProseMirrorNode {
   const context: ReadContext = { ...at.context, footnotes: [] };
+  const problemCount = context.problems.length;
   const contentAt = { context, path: `${at.path}.content` };
   const blocks = readContent(childrenIn({ content: stored.content }, contentAt), contentAt, false);
   const { schema } = context;
@@ -83,10 +100,15 @@ function readSection(stored: Fields, at: Located): ProseMirrorNode {
     schemaNode(schema, name).create(null, content);
   const pageContent = schemaNode(schema, 'page_content');
   const kept = allowedChildren(pageContent, blocks, { context, path: at.path });
+  const body = pageContent.create(null, kept.length ? kept : [node('paragraph')]);
+  const footnotes =
+    context.footnotes.length && context.problems.length !== problemCount
+      ? citedFootnotes(body, context.footnotes)
+      : context.footnotes;
   const page = node('page', [
     node('page_header'),
-    pageContent.create(null, kept.length ? kept : [node('paragraph')]),
-    node('page_footnotes', context.footnotes),
+    body,
+    node('page_footnotes', footnotes),
     node('page_footer'),
   ]);
   return schemaNode(schema, 'page_section').create(readSectionAttrs(stored, at), [page]);
@@ -155,9 +177,9 @@ function readDocumentAttrs(file: Fields, context: ReadContext): Attrs {
 /**
  * The editor document of a stored one, `{ doc, problems }`: each section on one page, for the editor
  * to lay out. It reads any parsed value and throws nothing but a `DocumentFormatError` naming where
- * (`isDocumentFormatError`): for a value that is no record holding a list of sections, and, under
- * the strict policy, for anything it cannot read. A lenient read leaves out or keeps what it
- * cannot read and lists it (DOCE-FORMAT-1.5).
+ * (`isDocumentFormatError`): for a value that is no record of the current version holding a list
+ * of sections, and, under the strict policy, for anything it cannot read. A lenient read leaves
+ * out or keeps what it cannot read and lists it (DOCE-FORMAT-1.5).
  */
 export function readDocumentFile(
   file: DocumentFile | JsonValue,
@@ -167,6 +189,8 @@ export function readDocumentFile(
   if (!isFields(file)) throw formatError('document', 'a stored document must be an object');
   const listed: unknown = file.sections;
   if (!Array.isArray(listed)) throw formatError('sections', 'sections must be an array');
+  if (file.formatVersion !== DOCUMENT_FORMAT_VERSION)
+    throw formatError('formatVersion', 'the stored document must use the current format version');
   const stored: readonly unknown[] = listed;
   const context: ReadContext = {
     schema,

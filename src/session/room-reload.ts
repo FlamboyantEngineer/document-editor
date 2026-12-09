@@ -7,10 +7,11 @@ import type { TemplateFile, TemplatePin } from '../model/format/template-format.
 import type { SessionDocument } from './document-session.js';
 import { loadPinnedTemplate, samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
+import { watchRoomPin } from './room-follow.js';
 import { type OpenedRoom, roomContent } from './room-open.js';
 import { withRefusedTyping } from './room-refused-typing.js';
 import { keepRoomSelection } from './room-selection.js';
-import { type RoomRun, watchRoomPin } from './room-session.js';
+import type { RoomRun } from './room-session.js';
 import { defaultState } from './store-session.js';
 
 interface ReloadingRoom {

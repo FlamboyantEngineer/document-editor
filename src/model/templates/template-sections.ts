@@ -163,19 +163,20 @@ function withFirstEditable(template: TemplateFile, also: ReadonlySet<string>): S
 function distributeContent(
   incoming: readonly Pick<StoredSection, 'name' | 'content'>[],
   named: (name: string | null | undefined) => StoredSection | undefined,
+  target: StoredSection | undefined,
 ) {
   const filled = new Set<StoredSection>();
-  const rest: StoredNode[] = [];
+  const body: StoredNode[] = [];
   for (const section of incoming) {
-    const into = named(section.name) ?? null;
+    const into = named(section.name);
     if (into && !filled.has(into)) {
-      into.content = [];
+      if (into !== target) into.content = [];
       filled.add(into);
     }
-    const destination = into?.content ?? rest;
+    const destination = into && into !== target ? into.content : body;
     for (const block of section.content) destination.push(block);
   }
-  return { filled, rest };
+  return { body, namedTarget: target !== undefined && filled.has(target) };
 }
 
 /**
@@ -201,7 +202,7 @@ export function composeDocumentFile(
     ),
   );
   const created = templateDocument(options, withFirstEditable(template, also));
-  const sections = created.sections.map((section) => ({ ...section }));
+  const { sections } = created;
   const editable = sections.filter((section) => !isLocked(section));
   const named = (name: string | null | undefined) =>
     name ? editable.find((section) => section.name === name) : undefined;
@@ -209,27 +210,15 @@ export function composeDocumentFile(
     throw new Error(`The template has no editable section named ${options.section}.`);
   }
   const target = named(options.section) ?? editable[0];
-  const { filled, rest } = distributeContent(incoming, named);
+  const { body, namedTarget } = distributeContent(incoming, named, target);
   const shown = showsTitle(
     sections.filter((section) => section !== target),
     options.titleVariables ?? [],
   );
-  fillTarget(sections, target, { filled, rest, shown });
-  return withIds({ ...created, sections: sections.map((each) => fitted(each, options)) }, options);
-}
-
-// Named source content and unassigned content fill the same destination. Remove its duplicate
-// title after combining them, retaining the starter when neither source contributes anything.
-function fillTarget(
-  sections: StoredSection[],
-  target: StoredSection | undefined,
-  { filled, rest, shown }: { filled: Set<StoredSection>; rest: StoredNode[]; shown: boolean },
-): void {
-  const namedTarget = target && filled.has(target);
-  const imported = namedTarget ? [...target.content, ...rest] : rest;
-  const kept = shown ? withoutTitle(imported) : imported;
+  const kept = shown ? withoutTitle(body) : body;
   if (target && (namedTarget || kept.length)) target.content = kept;
   else if (kept.length) sections.push({ content: kept });
+  return withIds({ ...created, sections: sections.map((each) => fitted(each, options)) }, options);
 }
 
 // A section with its tables fitted to its pages' content width, less the inset; a locked one as

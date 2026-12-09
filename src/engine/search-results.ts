@@ -4,9 +4,15 @@
 import type { EditorState } from 'prosemirror-state';
 import { storedValues } from '../model/document-values.js';
 import type { DocumentValues, TemplateFile } from '../model/index.js';
+import { isHostContentAt } from './host-content.js';
 import { listOutline } from './outline.js';
-import { isMatchReplaceable, type SearchScope, searchState } from './search.js';
-import { searchedText, searchRangeReader } from './search-text.js';
+import { type SearchScope, searchState } from './search.js';
+import {
+  readReplaceableInBlock,
+  searchedText,
+  type SearchMatch,
+  searchRangeReader,
+} from './search-text.js';
 
 /** A match as a results list shows it: the text of its block, where it is, and whether it may change. */
 export interface SearchResult {
@@ -31,7 +37,14 @@ export interface SearchResultsOptions {
 function resultBlock(state: EditorState, pos: number, values: DocumentValues) {
   const $pos = state.doc.resolve(pos);
   const { text, spans } = searchedText($pos.parent, $pos.before(), values);
-  return { text, limit: $pos.end(), toDisplay: searchRangeReader(spans, 'document') };
+  const hostContent = isHostContentAt(state.doc, pos);
+  const read = readReplaceableInBlock(state, $pos.parent, $pos.start());
+  return {
+    text,
+    limit: $pos.end(),
+    toDisplay: searchRangeReader(spans, 'document'),
+    replaceable: (match: SearchMatch) => !hostContent && read(match) !== null,
+  };
 }
 
 /**
@@ -63,7 +76,7 @@ export function listSearchResults(
       start: offsets?.from ?? 0,
       end: offsets?.to ?? 0,
       heading,
-      replaceable: isMatchReplaceable(state, match),
+      replaceable: block.replaceable(match),
     };
   });
 }

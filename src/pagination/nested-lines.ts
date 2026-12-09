@@ -22,6 +22,8 @@ interface NestedSource {
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   /** What the template variables anywhere in a node show, as a key (`bodyVariablesKey`). */
   readonly variablesKey?: ((node: ProseMirrorNode) => string) | undefined;
+  /** How many provisional atoms the engine has sized. */
+  readonly provisional: () => number;
 }
 
 /**
@@ -76,6 +78,7 @@ export function createNestedLines(source: NestedSource) {
       const key = `${scope ?? ''}|${footnoteNumbersKey(container, source.footnoteOf)}|${source.markupKey(container)}${source.variablesKey?.(container) ?? ''}|${shown}|${insertedKey}|${parts}`;
       const found = kept.get(container);
       if (found?.key === key) return found.lines;
+      const before = source.provisional();
       const { laid, lines: recorded } = source.recording.record(
         () =>
           source.words.with(inserted, () =>
@@ -84,7 +87,7 @@ export function createNestedLines(source: NestedSource) {
         { labelOf, next },
       );
       const lines: ReadonlyMap<ProseMirrorNode, DrawnLines> = laid.ok ? recorded : new Map();
-      kept.set(container, { key, lines });
+      if (source.provisional() === before) kept.set(container, { key, lines });
       return lines;
     },
     forget() {

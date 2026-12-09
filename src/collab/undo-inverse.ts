@@ -95,11 +95,12 @@ export function needsInverse(log: StepLog, own: readonly number[]): boolean {
 // The text inside text blocks between two positions, as ranges, without the kept ranges.
 function textPieces(doc: Node, [from, to]: Range, kept: readonly Range[]): Range[] {
   const pieces: Range[] = [];
+  const ordered = [...kept].sort((a, b) => a[0] - b[0]);
   doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true;
     let start = Math.max(from, pos + 1);
     const end = Math.min(to, pos + node.nodeSize - 1);
-    for (const [keepFrom, keepTo] of [...kept].sort((a, b) => a[0] - b[0])) {
+    for (const [keepFrom, keepTo] of ordered) {
       if (keepTo <= start || keepFrom >= end) continue;
       if (keepFrom > start) pieces.push([start, keepFrom]);
       start = Math.max(start, keepTo);
