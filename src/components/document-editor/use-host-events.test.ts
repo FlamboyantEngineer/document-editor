@@ -40,6 +40,36 @@ describe('host notifications', () => {
     vi.runAllTimers();
     expect(onFocusChange.mock.calls).toEqual([[true], [false]]);
   });
+
+  it('DOCE-EDITOR-6.1 reports only the latest focus after a blur and refocus in one tick', () => {
+    vi.useFakeTimers();
+    const onFocusChange = vi.fn<(focused: boolean) => void>();
+    const { result } = renderHook(() => useHostViewProps({ onFocusChange }));
+    const shown = viewWithFocus(() => true);
+    result.current.focus?.(shown);
+    result.current.blur?.();
+    result.current.focus?.(shown);
+    vi.runAllTimers();
+    expect(onFocusChange.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('DOCE-EDITOR-6.1 sends pending focus to the current notification callback', () => {
+    vi.useFakeTimers();
+    const first = vi.fn<(focused: boolean) => void>();
+    const next = vi.fn<(focused: boolean) => void>();
+    const { result, rerender } = renderHook(
+      (onFocusChange) => useHostViewProps({ onFocusChange }),
+      {
+        initialProps: first,
+      },
+    );
+    const shown = viewWithFocus(() => true);
+    result.current.focus?.(shown);
+    rerender(next);
+    vi.runAllTimers();
+    expect(first).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledExactlyOnceWith(true);
+  });
 });
 
 // A view of a document whose paragraph holds `{{key}}` text, which the repair makes a variable.

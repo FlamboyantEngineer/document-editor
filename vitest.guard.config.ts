@@ -9,6 +9,7 @@ export default defineConfig({
     include: [
       'src/collab/room-change-guard.test.ts',
       'src/collab/room-change-guard-perf.test.ts',
+      'src/collab/room-change-guard-typing-perf.test.ts',
       'src/engine/edit-lock-perf.test.ts',
       'src/engine/comment-anchors-perf.test.ts',
       'src/engine/search-perf.test.ts',

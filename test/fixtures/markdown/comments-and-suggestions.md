@@ -22,7 +22,7 @@ A paragraph split by a suggestion.
 
 ## Suggestions
 
-- Insert "an insertion"
-- Delete "a deletion"
-- Insert "Overlapping"
-- Insert "A paragraph split by a suggestion."
+- Insert "an insertion" (Avery)
+- Delete "a deletion" (Blake)
+- Insert "Overlapping" (Avery)
+- Insert "A paragraph split by a suggestion." (Blake)

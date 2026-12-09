@@ -170,7 +170,7 @@ export function touching(matches: MatchList, range: DocumentRange) {
 
 /**
  * The index of the match a search goes on from: the first starting at or after `pos`, or with
- * `holding` the first ending there or after it, so one holding `pos` too; else the first of all.
+ * `holding` the first ending after `pos`, which also includes a match holding it; else the first of all.
  */
 export function currentFrom(
   matches: MatchList,
@@ -178,7 +178,7 @@ export function currentFrom(
   { holding = false }: { holding?: boolean } = {},
 ): number {
   if (matches.length === 0) return -1;
-  const index = holding ? firstEndingAt(matches, pos) : firstStartingAt(matches, pos);
+  const index = holding ? firstEndingAt(matches, pos + 1) : firstStartingAt(matches, pos);
   return index < matches.length ? index : 0;
 }
 

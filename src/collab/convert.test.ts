@@ -14,7 +14,7 @@ import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { headlessEditor, readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import { expectInstance } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { parseDocumentFile } from '../../test/stored-files.js';
 import { createDocumentSections, documentSectionsKey } from '../engine/document-sections.js';
 import { withElementIds } from '../engine/element-ids.js';
@@ -196,6 +196,19 @@ describe('room conversion', () => {
     expect(readRoomDocument(doc, { schema })).toEqual(file);
   });
 
+  it('DOCE-COLLAB-6.2 keeps the room’s template pin independent of stored document copies', () => {
+    const template = { id: 'report', revision: '3' };
+    const file = { ...small([paragraph('a0000001', 'Alpha')]), template };
+    const doc = new Doc();
+    writeRoomDocument(doc, file, { schema });
+    template.revision = '4';
+    const read = expectPresent(readRoomDocument(doc, { schema })?.template);
+    expect(read.revision).toBe('3');
+    read.revision = '5';
+    expect(readRoomDocument(doc, { schema })?.template?.revision).toBe('3');
+    doc.destroy();
+  });
+
   it('DOCE-COLLAB-6.2 reads a room changed after its seed', () => {
     const doc = new Doc();
     writeRoomDocument(doc, small([paragraph('a0000001', 'Alpha')]), { schema });
@@ -353,6 +366,15 @@ describe('room updates', () => {
     editor.destroy();
   });
 
+  it('DOCE-COLLAB-6.5 keeps a replacement template pin independent of the caller’s file', () => {
+    const doc = seeded(three);
+    const template = { id: 'report', revision: '4' };
+    updateRoomDocument(doc, { ...changed, template }, { schema });
+    template.revision = '5';
+    expect(readRoomDocument(doc, { schema })?.template?.revision).toBe('4');
+    doc.destroy();
+  });
+
   it('DOCE-COLLAB-6.5 keeps the page headers and footers the writers set, while their settings hold', () => {
     const doc = seeded(three);
     const editor = headlessEditor(readFixture(three), { doc, manual: true });
@@ -400,6 +422,35 @@ describe('room updates', () => {
       editor.runScheduled();
       expect(headers(editor.state)).toEqual(before);
       editor.destroy();
+    });
+
+    it('DOCE-COLLAB-6.5 keeps derived headers when a server reorders a section’s settings', () => {
+      const body = section(null, 'b0000001');
+      const content = [plain('Own header')];
+      const before = file([{ ...body, header: { inherit: true, content } }]);
+      const { doc, editor } = writer(before, () => named);
+      expect(headers(editor.state)).toEqual([['Main', false]]);
+      const reordered = file([{ ...body, header: { content, inherit: true } }]);
+      const priorUpdate = encodeStateAsUpdate(doc);
+      updateRoomDocument(doc, reordered, { schema, origin: 'server' });
+      editor.runScheduled();
+      expect(headers(editor.state)).toEqual([['Main', false]]);
+      expect(encodeStateAsUpdate(doc)).toEqual(priorUpdate);
+      const changed = file([
+        {
+          ...body,
+          header: { content, inherit: true },
+          content: [paragraph('b0000001', 'Updated body')],
+        },
+      ]);
+      updateRoomDocument(doc, changed, { schema, origin: 'server' });
+      editor.runScheduled();
+      expect(headers(editor.state)).toEqual([['Main', false]]);
+      const saved = expectPresent(readRoomDocument(doc, { schema })?.sections[0]);
+      expect(Object.keys(saved.header ?? {})).toEqual(['inherit', 'content']);
+      expect(saved.content).toEqual([paragraph('b0000001', 'Updated body')]);
+      editor.destroy();
+      doc.destroy();
     });
 
     it('DOCE-COLLAB-6.5 takes a renamed section’s header from the template', () => {

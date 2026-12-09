@@ -22,6 +22,7 @@ import type {
 import { createSessionDrafts } from './drafts.js';
 import type { MergeConflict } from './merge.js';
 import {
+  failure,
   openCurrentDocument,
   type OpenedDocument,
   openStoredDocument,
@@ -299,8 +300,17 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
           },
         }),
     update: (update) => commitState({ document, saving }, update),
-    setTemplate: async (pin) => {
-      const changed = await changeTemplate({ host, signal: controller.signal }, stores, pin);
+    setTemplate: async (requestedPin) => {
+      const { signal } = controller;
+      if (signal.aborted)
+        return { ok: false, error: failure('unavailable', 'The session was closed.') };
+      if (!document.get())
+        return { ok: false, error: failure('unavailable', 'The document is not loaded.') };
+      const allowed = () => document.get()?.capabilities.edit === true;
+      if (!allowed())
+        return { ok: false, error: failure('denied', 'The reader may not change the template.') };
+      const pin = requestedPin ? { ...requestedPin } : null;
+      const changed = await changeTemplate({ host, signal, commit: { allowed } }, stores, pin);
       if (!changed.ok) return changed;
       follow.followTemplate(pin, changed.value.saved);
       saving?.changed();

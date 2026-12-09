@@ -4,6 +4,7 @@ import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { type JsonValue, requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, deepChangeOf, readContent } from './delta.js';
+import type { FlowPlacements } from './flow-replay.js';
 import { captureGuardAnchors, createGuardAnchorCache, type GuardAnchor } from './guard-anchors.js';
 import { checkReading } from './guard-check.js';
 import { guardPositionsOf } from './guard-kept-positions.js';
@@ -31,10 +32,13 @@ export type GuardReplay = typeof replayChange;
 
 // Replays a change of a scope's shared content on the reading it held, strictly or fitted to the
 // schema.
+// The guard replays every change of the shared content, so it keeps each flow's placements from one
+// change to the next (`FlowPlacements`).
 function replayOn(scope: RoomScope, { schema, replay }: { schema: Schema; replay: GuardReplay }) {
+  const placements: FlowPlacements = new WeakMap();
   return (held: Node, delta: AnyDelta, strict: boolean): Node => {
     const tr = new Transform(held);
-    replay({ tr, schema, at: -1, strict, shared: scope.content }, delta);
+    replay({ tr, schema, at: -1, strict, shared: scope.content, placements }, delta);
     return tr.doc;
   };
 }

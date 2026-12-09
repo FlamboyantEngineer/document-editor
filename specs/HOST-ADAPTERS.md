@@ -294,7 +294,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-3.2 - Isolated values
 
-The in-memory stores shall return copies, so a caller that mutates a loaded document, template or thread does not change what is stored, and two hosts shall share nothing. Thread creation and updates shall also detach their stored data from the request.
+The in-memory stores shall return copies, so a caller that mutates a loaded document, template or thread does not change what is stored, and two hosts shall share nothing. Thread creation and updates shall also detach their stored data from the request. The identity adapter shall copy its input and return copies of every person it reports, including the current reader.
 
 Implementation: `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -329,7 +329,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-3.7 - In-memory glossary and citations
 
-The in-memory host's glossary shall start with `options.glossary`, find unarchived entries whose abbreviation or expansion holds the query, ignoring case, add entries with new ids, trimmed, created at `options.now`, and resolve the ids it holds; its reference source shall find the citations of `options.citations` whose label holds the query.
+The in-memory host's glossary shall start with `options.glossary`, find unarchived entries whose abbreviation or expansion holds the query, ignoring case, add trimmed entries attributed to the current reader at `options.now`, and resolve the ids it holds. Generated ids shall be distinct from existing entries, including seeded ones. Its reference source shall find the citations of `options.citations` whose label holds the query.
 
 Implementation: `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`

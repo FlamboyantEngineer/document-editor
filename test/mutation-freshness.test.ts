@@ -141,6 +141,12 @@ describe('DOCE-LABS-11.3 Mutation freshness decisions', () => {
     expect(isMutationRecord(structuredClone(record))).toBe(true);
     expect(isMutationRecord({ ...record, conclusion: 'reused' })).toBe(false);
     expect(isMutationRecord({ ...record, completedAt: 'yesterday' })).toBe(false);
+    expect(isMutationRecord({ ...record, runUrl: undefined })).toBe(false);
+    expect(isMutationRecord({ ...record, counts: undefined })).toBe(false);
+    expect(isMutationRecord({ ...record, counts: { ...record.counts, timedOut: '0' } })).toBe(
+      false,
+    );
+    expect(isMutationRecord({ ...record, testedSha: undefined })).toBe(false);
     expect(isMutationRecord(null)).toBe(false);
   });
 

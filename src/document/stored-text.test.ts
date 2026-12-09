@@ -43,6 +43,34 @@ describe('getStoredText', () => {
     expect(getStoredText(file, documentSchema)).toBe('First joined.\nSplit.');
   });
 
+  it('DOCE-FORMAT-9.2 DOCE-SUGGESTIONS-2.2 joins accepted breaks only within the same parent', () => {
+    const taken = { suggestionBreak: { change: 'delete', id: 'b1', author: 'ada' } };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        { content: [paragraph('First section.')] },
+        {
+          content: [
+            paragraph('Second section.', taken),
+            { type: 'paragraph' },
+            paragraph('After blank sibling.', taken),
+            { type: 'blockquote', content: [paragraph('Inside quote.', taken)] },
+            paragraph('Outside quote.', taken),
+          ],
+        },
+      ],
+    };
+    expect(getStoredText(file, documentSchema)).toBe(
+      [
+        'First section.',
+        'Second section.',
+        'After blank sibling.',
+        'Inside quote.',
+        'Outside quote.',
+      ].join('\n'),
+    );
+  });
+
   it('DOCE-FORMAT-9.2 includes the stored text of fixed variables in a server projection', () => {
     const file: DocumentFile = {
       formatVersion: 1,
@@ -117,7 +145,7 @@ describe('getStoredText', () => {
   });
 
   it('DOCE-FORMAT-9.2 leaves out a deleted table and keeps a note only where it is still cited', () => {
-    const deletion = [{ type: 'deletion', attrs: { id: 'd0000002' } }];
+    const deletion = [{ type: 'deletion', attrs: { id: 'd0000002', author: 'p-01' } }];
     const file: DocumentFile = {
       formatVersion: 1,
       sections: [

@@ -22,20 +22,7 @@ import type { ToolbarMenus } from './document-toolbar.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { CommentRefs } from './editor-handle.js';
 
-/**
- * The editor's own keys beside the document's, by their ids in the shortcut table, while each can
- * act at the selection of `state`: starting a comment, copying a link, and the reference, figure,
- * display math and script dialogs.
- */
-export function editorKeys({
-  startComment,
-  cannotComment,
-  onDialog,
-  scripts,
-  copyLink,
-  state,
-  run,
-}: {
+interface EditorKeyOptions {
   startComment: (() => void) | null;
   /** Says why the comment key starts no comment where the selection is (DOCE-COMMENTS-2.47). */
   cannotComment?: (() => void) | undefined;
@@ -45,57 +32,52 @@ export function editorKeys({
   state: EditorState;
   /** Runs a command on the view, as the script key's insertion. */
   run: (command: Command) => void;
-}): (readonly [ShortcutId, () => void])[] {
-  // Outside a script block the script key puts an empty one in at once, then edits it there.
-  const editing = findScriptBlockAt(state) !== null;
-  const insertScript = editing ? null : insertScriptBlock('');
-  const dialogs: (readonly [ShortcutId, ObjectDialog, boolean, Command | null])[] = onDialog
-    ? [
-        ['reference', { kind: 'reference' }, canInsertReference(state), null],
-        [
-          'figure',
-          { kind: 'figure' },
-          setFigure({ src: 'about:blank', width: 1, height: 1 })(state),
-          null,
-        ],
-        [
-          'display-math',
-          { kind: 'math', display: true },
-          insertMath('x', { display: true })(state),
-          null,
-        ],
-        [
-          'script',
-          { kind: 'script' },
-          scripts && (editing || Boolean(insertScript?.(state))),
-          insertScript,
-        ],
-      ]
-    : [];
-  return [
-    ...(startComment
-      ? [
-          [
-            'comment',
-            canStartComment(state) ? startComment : (cannotComment ?? startComment),
-          ] as const,
-        ]
-      : []),
-    ...(copyLink ? [['copy-link', copyLink] as const] : []),
-    ...dialogs.flatMap(([id, dialog, can, before]) =>
-      can
-        ? [
-            [
-              id,
-              () => {
-                if (before) run(before);
-                onDialog?.(dialog);
-              },
-            ] as const,
-          ]
-        : [],
-    ),
-  ];
+}
+
+// Outside a script block the script key puts an empty one in at once, then edits it there.
+function scriptKey(
+  state: EditorState,
+  run: EditorKeyOptions['run'],
+  openDialog: NonNullable<EditorKeyOptions['onDialog']>,
+): (() => void) | null {
+  if (findScriptBlockAt(state)) return () => openDialog({ kind: 'script' });
+  const insert = insertScriptBlock('');
+  if (!insert(state)) return null;
+  return () => {
+    run(insert);
+    openDialog({ kind: 'script' });
+  };
+}
+
+function dialogKey(
+  matches: (id: ShortcutId) => boolean,
+  { onDialog, scripts, state, run }: EditorKeyOptions,
+): (() => void) | null {
+  if (!onDialog) return null;
+  if (matches('reference') && canInsertReference(state)) {
+    return () => onDialog({ kind: 'reference' });
+  }
+  if (matches('figure') && setFigure({ src: 'about:blank', width: 1, height: 1 })(state)) {
+    return () => onDialog({ kind: 'figure' });
+  }
+  if (matches('display-math') && insertMath('x', { display: true })(state)) {
+    return () => onDialog({ kind: 'math', display: true });
+  }
+  if (scripts && matches('script')) return scriptKey(state, run, onDialog);
+  return null;
+}
+
+/** The first pressed editor shortcut that can act at the selection. */
+export function editorKey(
+  matches: (id: ShortcutId) => boolean,
+  options: EditorKeyOptions,
+): (() => void) | null {
+  const { startComment, cannotComment, copyLink, state } = options;
+  if (startComment && matches('comment')) {
+    return canStartComment(state) ? startComment : (cannotComment ?? startComment);
+  }
+  if (copyLink && matches('copy-link')) return copyLink;
+  return dialogKey(matches, options);
 }
 
 /**

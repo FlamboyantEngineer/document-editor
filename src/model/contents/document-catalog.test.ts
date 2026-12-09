@@ -584,12 +584,12 @@ describe('document catalog', () => {
                   {
                     type: 'text',
                     text: 'Old ',
-                    marks: [{ type: 'deletion', attrs: { id: 's1' } }],
+                    marks: [{ type: 'deletion', attrs: { id: 's1', author: 'p-01' } }],
                   },
                   {
                     type: 'text',
                     text: 'New ',
-                    marks: [{ type: 'insertion', attrs: { id: 's2' } }],
+                    marks: [{ type: 'insertion', attrs: { id: 's2', author: 'p-01' } }],
                   },
                   text('scope'),
                 ],

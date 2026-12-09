@@ -23,6 +23,7 @@ function footerRegions() {
     recording: createLineRecording(),
     widthOf: () => 100,
     footnoteOf: () => undefined,
+    provisional: () => 0,
   });
   const lay = (page: number, pages?: number) => {
     const variables = new Map([['page.current', String(page)]]);
@@ -100,6 +101,7 @@ describe('the laid header and footer regions', () => {
       recording: createLineRecording(),
       widthOf: () => 100,
       footnoteOf: () => number,
+      provisional: () => 0,
     });
     const entry = documentSchema.node('footnote_entry', { footnoteId: 'n1' }, [
       documentSchema.text('A note'),
@@ -128,6 +130,7 @@ describe('a layout that throws', () => {
       recording,
       widthOf: () => 100,
       footnoteOf: () => undefined,
+      provisional: () => 0,
     });
     const footer = documentSchema.node('paragraph', null, documentSchema.text('Page'));
     expect(() => regions.lay(footer, null)).toThrow('a host rule failed');
@@ -148,6 +151,7 @@ describe('a layout that throws', () => {
       recording,
       widthOf: () => 100,
       footnoteOf: () => undefined,
+      provisional: () => 0,
     });
     const quote = documentSchema.node('blockquote', null, [
       documentSchema.node('paragraph', null, documentSchema.text('Quoted')),
@@ -188,6 +192,7 @@ describe('a layout that throws', () => {
       recording,
       widthOf: () => 100,
       footnoteOf: (node) => String(node.attrs.footnoteId),
+      provisional: () => 0,
     });
     const first = regions.lay(areaOf(entries), null);
     expect(laidEntries).toHaveLength(600);

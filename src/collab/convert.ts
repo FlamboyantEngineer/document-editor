@@ -7,6 +7,7 @@ import { applyUpdate, Doc, encodeStateAsUpdate, type Type } from '@y/y';
 import { Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { withElementIds } from '../engine/element-ids.js';
+import { cloneJson } from '../model/clone-json.js';
 import {
   DOCUMENT_FORMAT_VERSION,
   type DocumentFile,
@@ -18,11 +19,17 @@ import {
   writeDocumentFile,
 } from '../model/format/document-format-write.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
+import {
+  isAttributedBlockSuggestion,
+  isAttributedSuggestionMark,
+} from '../model/suggestion-identity.js';
 import { setPageRegions } from '../model/templates/page-regions.js';
 import { stableKey } from '../utils/stable-key.js';
 import { isFields, isString } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { applyDocumentChange } from './flow-settle.js';
+import { guardedShapeFault } from './guard-shape.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 import { tablesOf } from './table-diff.js';
 
@@ -89,8 +96,8 @@ function withHeldRegions(
     return (
       before.type === section.type &&
       before.attrs.sectionName === section.attrs.sectionName &&
-      JSON.stringify(before.attrs.pageHeader) === JSON.stringify(section.attrs.pageHeader) &&
-      JSON.stringify(before.attrs.pageFooter) === JSON.stringify(section.attrs.pageFooter)
+      stableKey(before.attrs.pageHeader) === stableKey(section.attrs.pageHeader) &&
+      stableKey(before.attrs.pageFooter) === stableKey(section.attrs.pageFooter)
     );
   };
   if (!samePin || node.childCount !== held.childCount) return node;
@@ -111,7 +118,13 @@ function withHeldRegions(
       });
       pages.push(page.copy(Fragment.from(regions)));
     });
-    sections.push(section.copy(Fragment.from(pages)));
+    // The settings describe the same regions. Keep the room's copy so a change elsewhere never
+    // rewrites an equivalent setting whose keys were sent in another order.
+    const pageHeader: unknown = before.attrs.pageHeader;
+    const pageFooter: unknown = before.attrs.pageFooter;
+    sections.push(
+      section.type.create({ ...section.attrs, pageHeader, pageFooter }, pages, section.marks),
+    );
   });
   return node.copy(Fragment.from(sections));
 }
@@ -142,23 +155,39 @@ function checkFormatVersion(meta: Type): void {
   }
 }
 
+// A room holds only suggestions that name their writer and have an id, as its write guard requires
+// of every change (DOCE-COLLAB-7.2): a document read leniently that keeps one is refused here, by
+// name, before anything is written (DOCE-COLLAB-6.2).
+function checkSuggestions(node: ProseMirrorNode): void {
+  node.descendants((child) => {
+    const mark = child.marks.find((each) => !isAttributedSuggestionMark(each));
+    const block = !isAttributedBlockSuggestion(child.attrs);
+    if (!mark && !block) return true;
+    const thread: unknown = mark ? (mark.attrs.commentId ?? mark.attrs.dataId) : child.attrs.dataId;
+    const where = isString(thread) ? ` (${thread})` : '';
+    const what = mark ? `A ${mark.type.name} suggestion` : `A ${child.type.name} suggested whole`;
+    throw new Error(`${what}${where} names no author or id, which a room cannot hold.`);
+  });
+}
+
 /**
  * Writes a stored document into a Yjs document that holds none yet, in one transaction: its
  * content into `content` and its format version and template pin into `meta`. An element without
  * its own valid id gets one here, as the editor would give it.
  */
 export function writeRoomDocument(doc: Doc, file: DocumentFile, options: RoomWriteOptions): void {
-  const content = resolveRoomScope(doc, options.scope).content;
+  const { content, meta } = resolveRoomScope(doc, options.scope);
   if (content.length > 0) throw new Error('The room already holds a document.');
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
+  checkSuggestions(read.doc);
   // The ids the editor would give its elements on the first change: a room seeded without them
   // would have every writer send them, each with ids of their own.
   const node = withElementIds(read.doc, { newId: options.newId });
+  const template = cloneJson(file.template ?? null);
   doc.transact(() => {
     writeContent(content, node);
-    const meta = resolveRoomScope(doc, options.scope).meta;
     meta.setAttr(FORMAT_VERSION_KEY, DOCUMENT_FORMAT_VERSION);
-    meta.setAttr(TEMPLATE_KEY, file.template ?? null);
+    meta.setAttr(TEMPLATE_KEY, template);
   });
 }
 
@@ -170,13 +199,13 @@ export function writeRoomDocument(doc: Doc, file: DocumentFile, options: RoomWri
  * changes nothing, when the room holds what the schema cannot read.
  */
 export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUpdateOptions): void {
-  const content = resolveRoomScope(doc, options.scope).content;
+  const { content, meta } = resolveRoomScope(doc, options.scope);
   const held = readContent(options.schema, content);
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
+  checkSuggestions(read.doc);
   const node = withElementIds(read.doc, { newId: options.newId });
-  const meta = resolveRoomScope(doc, options.scope).meta;
   checkFormatVersion(meta);
-  const template = file.template ?? null;
+  const template = cloneJson(file.template ?? null);
   const samePin = stableKey(meta.getAttr(TEMPLATE_KEY) ?? null) === stableKey(template);
   doc.transact(() => {
     if (!held) writeContent(content, node);
@@ -186,7 +215,10 @@ export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUp
         held,
         samePin,
       );
-      if (!held.eq(kept)) content.applyDelta(diffNodes(held, kept, { tables: tablesOf(content) }));
+      if (!held.eq(kept)) {
+        const change = diffNodes(held, kept, { tables: tablesOf(content) });
+        applyDocumentChange(content, options.schema, change);
+      }
     }
     if (meta.getAttr(FORMAT_VERSION_KEY) !== DOCUMENT_FORMAT_VERSION)
       meta.setAttr(FORMAT_VERSION_KEY, DOCUMENT_FORMAT_VERSION);
@@ -196,24 +228,27 @@ export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUp
 
 /** The stored document a Yjs document holds, or `null` when its `content` is empty. */
 export function readRoomDocument(doc: Doc, options: RoomReadOptions): DocumentFile | null {
-  const node = readContent(options.schema, resolveRoomScope(doc, options.scope).content);
+  const { content, meta } = resolveRoomScope(doc, options.scope);
+  const node = readContent(options.schema, content);
   if (!node) return null;
-  const meta = resolveRoomScope(doc, options.scope).meta;
   checkFormatVersion(meta);
   node.check();
   const pin: unknown = meta.getAttr(TEMPLATE_KEY);
-  const template = isTemplatePin(pin) ? pin : null;
+  const template = isTemplatePin(pin) ? cloneJson(pin) : null;
   return writeDocumentFile(node, { template, fragmentRules: options.fragmentRules });
 }
 
 /**
  * `documentToYjs`: the Yjs update that builds a room holding a stored document, for a room
- * server's seed.
+ * server's seed. Throws, naming it, where the room would hold what its write guard refuses, which
+ * would refuse every honest writer's change near it.
  */
 export function documentToYjs(file: DocumentFile, options: RoomWriteOptions): Uint8Array {
   const doc = new Doc();
   try {
     writeRoomDocument(doc, file, options);
+    const fault = guardedShapeFault(resolveRoomScope(doc, options.scope), options.schema);
+    if (fault) throw new Error(`The room's write guard would refuse ${fault}.`);
     return encodeStateAsUpdate(doc);
   } finally {
     doc.destroy();

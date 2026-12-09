@@ -102,7 +102,7 @@ function bring(
 
 // The kind of change a Yjs transaction origin makes.
 export function kindOf(from: RoomOrigin, source: BindingSource): CollabChangeKind {
-  if (from instanceof UndoManager) return 'undo';
+  if (from instanceof UndoManager && from.trackedOrigins.has(source.origin)) return 'undo';
   return source.isRemoteOrigin(from) ? 'remote' : 'system';
 }
 
@@ -145,10 +145,8 @@ export function stepsSince(source: BindingSource, state: EditorState, confirmed:
   return tracked.base === confirmed ? tracked.steps : undefined;
 }
 
-// Brings what waits into the view, and gives what goes out after it: the origin of the local
-// changes, whether there were any, the own steps to send first when review-only steps wait with
-// them, and the steps from the shared document to the view's document when they are known: the
-// local steps rebased, then what the editor's plugins appended.
+// Rebases the local edits after what waits. A live view takes the result and may append more
+// steps to send. A closing view sends the rebased edits without dispatching a transaction.
 export function bringWaiting(
   view: EditorView,
   source: BindingSource,
@@ -156,12 +154,14 @@ export function bringWaiting(
     confirmed,
     brought,
     dispatch,
-  }: { confirmed: Node; brought: Waiting; dispatch: (tr: Transaction) => void },
+  }: { confirmed: Node; brought: Waiting; dispatch?: ((tr: Transaction) => void) | undefined },
 ) {
-  const { by, own } = localSends(source, view.state, { confirmed, waiting: brought });
+  const { state } = view;
+  const { by, own } = localSends(source, state, { confirmed, waiting: brought });
+  const { tr, local, rebased, lost } = bring(state, brought, { confirmed, source });
+  if (!dispatch) return { by, local, own, doc: tr.doc, steps: own ? undefined : rebased };
   const before =
-    view.state.doc === confirmed ? 0 : (stepsSince(source, view.state, confirmed)?.length ?? null);
-  const { tr, local, rebased, lost } = bring(view.state, brought, { confirmed, source });
+    state.doc === confirmed ? 0 : (stepsSince(source, state, confirmed)?.length ?? null);
   markChange(tr, brought, source);
   if (lost) markChangeNotMerged(tr);
   dispatch(tr);
@@ -169,5 +169,6 @@ export function bringWaiting(
     before === null
       ? undefined
       : stepsSince(source, view.state, confirmed)?.slice(before + tr.steps.length);
-  return { by, local, own, steps: !own && appended ? [...rebased, ...appended] : undefined };
+  const steps = !own && appended ? [...rebased, ...appended] : undefined;
+  return { by, local, own, doc: view.state.doc, steps };
 }

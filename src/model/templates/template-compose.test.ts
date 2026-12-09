@@ -65,6 +65,27 @@ describe('composing imported documents', () => {
     expect(body?.at(-1)?.content?.[0]?.text).toBe('Last');
   });
 
+  it('DOCE-IMPORT-3.2 preserves source order for every block routed to the same section', () => {
+    const file = composeDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [
+          { content: [paragraph('First')] },
+          { name: 'main', content: [paragraph('Second')] },
+          { name: 'annexes', content: [paragraph('Appendix')] },
+          { name: 'cover', content: [paragraph('Third')] },
+          { name: 'main', content: [paragraph('Fourth')] },
+        ],
+      },
+      { template: TEMPLATE([paragraph('Fixed cover')]), newId: counter() },
+    );
+    expect(file.sections.map((section) => [section.name, texts(section.content)])).toEqual([
+      ['cover', ['paragraph:Fixed cover']],
+      ['main', ['paragraph:First', 'paragraph:Second', 'paragraph:Third', 'paragraph:Fourth']],
+      ['annexes', ['paragraph:Appendix']],
+    ]);
+  });
+
   it('DOCE-IMPORT-3.5 leaves out the title and its title page when another section shows the title', () => {
     const content = [
       { type: 'paragraph' },

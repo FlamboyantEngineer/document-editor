@@ -108,6 +108,39 @@ describe('reading the structure of word processing documents', () => {
     });
   });
 
+  it('DOCE-IMPORT-2.2 DOCE-IMPORT-2.5 keeps bookmark links in an inherited header', async () => {
+    const result = await readDocx(
+      buildDocx({
+        body: [
+          paragraph(bookmark('Target', run('First section'))),
+          paragraph(
+            '',
+            '<w:sectPr><w:headerReference w:type="default" r:id="rIdheader1"/></w:sectPr>',
+          ),
+          paragraph(run('Second section')),
+        ].join(''),
+        regions: {
+          header1: paragraph(`<w:hyperlink w:anchor="Target">${run('Go to start')}</w:hyperlink>`),
+        },
+      }),
+      { newId: counter() },
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    const sections = result.value.file.sections;
+    const target = sections[0]?.content[0]?.attrs?.id;
+    expect(target).toBe('00000001');
+    expect(sections.map((section) => section.header?.content?.[0]?.content)).toEqual(
+      [1, 2].map(() => [
+        {
+          type: 'text',
+          text: 'Go to start',
+          marks: [{ type: 'link', attrs: { href: `#${target}` } }],
+        },
+      ]),
+    );
+    expect(result.value.warnings.map(({ detail }) => detail)).not.toContain('bookmark link');
+  });
+
   it('DOCE-IMPORT-2.10 joins Word captions to the figure above and the table below, label and number taken off', async () => {
     const result = await read([
       figure,

@@ -221,7 +221,9 @@ Verification: `e2e/objects.spec.ts`, `src/components/document-editor/dialog-life
 
 With the host's `assets`, images pasted or dropped into an editable document shall be uploaded and inserted as figures where they were pasted or dropped, each its own figure after the one before, in order (`insertFigure`), once all of them are uploaded, each at the size a new figure of its image takes there (`newFigureBox`, DOCE-OBJECTS-1.9), from its natural size, read for every file before any is uploaded: the one its bytes give (`imageSizeOf`, DOCE-SCHEMA-3.14), or else the one the browser decodes it at, as for AVIF or an SVG that states none (`fileImageSize`); a file larger than `assets.maxUploadBytes` is refused before it is read. If a file is too large, gives no size either way (`imageUnreadable`, naming the file), or fails to upload, none is inserted and the host's `feedback` says why. The place shall follow what changes the document while they upload: a writer who has written or moved on meanwhile keeps their selection, and one who has done nothing has the figure selected. An image whose upload ends once the document can no longer be edited shall not be inserted. A paste whose HTML holds text is that content with a picture of it beside, as an application writes copied cells: the content shall be pasted and its image files left out (DOCE-EDITING-5.5).
 
-Implementation: `src/components/document-editor/figure-paste.ts`, `src/components/document-editor/paste-place.ts`, `src/components/document-editor/natural-size.ts`, `src/model/schema/image-size.ts`
+When the caret moves during an upload, the figure still takes its default size and page width limit from the section where it is inserted. This applies to both pasted image files and the uploaded images in pasted HTML.
+
+Implementation: `src/components/document-editor/figure-paste.ts`, `src/components/document-editor/figure-size.ts`, `src/components/document-editor/paste-place.ts`, `src/components/document-editor/natural-size.ts`, `src/model/schema/image-size.ts`
 Verification: `src/components/document-editor/figure-paste.test.ts`, `src/components/document-editor/editor-body.test.tsx`, `e2e/objects.spec.ts`
 
 ### DOCE-EDITOR-4.7 - Adding sections
@@ -480,6 +482,8 @@ Verification: `e2e/full-editor.spec.ts`
 ### DOCE-EDITOR-6.1 - Notifications
 
 The editor shall tell its host when the shown selection moves (`onSelectionChange`), when the document takes or loses focus (`onFocusChange`, once a click that moved focus has placed the caret, so a host that renders then never redraws an older selection over it, and only while the document still has focus then, so the host never hears of focus after its loss), and when its content changes (`onContentChange`), every change but the editor's own layouts of the pages and proofing marks (`isContentChange`), with its cause (`getContentChangeCause`): `remote` for another writer's change and `repair` for the editor's repair of `{{key}}` text (`repairVariableTokens`, DOCE-TEMPLATES-8.7). A review-only change (DOCE-COMMENTS-1.13) shall also be told as one (`onReviewChange`, with the threads and suggestions it touched), and is never made a suggestion while suggesting; the comments' changes go through the editor's dispatch, so the host hears of them and the edit lock applies.
+
+Losing focus cancels a pending focus notification, even when the document takes focus again before it would run. A notification calls the callback the host supplies when it runs.
 
 Implementation: `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-comments/comment-controls.ts`, `labs/src/host-panel.tsx`
 Verification: `e2e/document-editor.spec.ts`, `e2e/full-editor.spec.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/use-host-events.test.ts`

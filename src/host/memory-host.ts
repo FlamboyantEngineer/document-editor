@@ -85,17 +85,20 @@ export interface MemoryHostOptions {
 const DEFAULT_PERSON: EditorPerson = { id: 'reader', name: 'Reader' };
 
 function createMemoryIdentity(person: EditorPerson, people: readonly EditorPerson[]) {
-  const everyone = [person, ...people.filter((other) => other.id !== person.id)];
+  const reader = { ...person };
+  const others = people.flatMap((other) => (other.id === reader.id ? [] : [{ ...other }]));
+  const everyone = [reader, ...others];
   const identity: IdentityAdapter = {
-    currentPerson: () => person,
+    currentPerson: () => ({ ...reader }),
     findPeople: (query) => {
       const needle = query.trim().toLowerCase();
       const found = everyone.filter((other) => other.name.toLowerCase().includes(needle));
-      return Promise.resolve({ ok: true, value: found });
+      return Promise.resolve({ ok: true, value: found.map((other) => ({ ...other })) });
     },
     resolvePeople: (ids) => {
       const wanted = new Set(ids);
-      return Promise.resolve({ ok: true, value: everyone.filter((other) => wanted.has(other.id)) });
+      const found = everyone.filter((other) => wanted.has(other.id));
+      return Promise.resolve({ ok: true, value: found.map((other) => ({ ...other })) });
     },
   };
   return identity;
@@ -127,8 +130,12 @@ const copy = (entry: GlossaryEntry): GlossaryEntry => ({ ...entry });
  * Keeps a glossary in memory: entries found by their abbreviation or expansion, added with ids, an
  * entry that reads as one it has refused as a conflict.
  */
-function createMemoryGlossary(initial: readonly GlossaryEntry[], now: () => Date): GlossaryAdapter {
+function createMemoryGlossary(
+  initial: readonly GlossaryEntry[],
+  { now, author }: { now: () => Date; author: () => string },
+): GlossaryAdapter {
   const entries = new Map(initial.map((entry) => [entry.id, { ...entry }]));
+  let sequence = entries.size;
   return {
     search: (query) =>
       Promise.resolve({
@@ -148,12 +155,14 @@ function createMemoryGlossary(initial: readonly GlossaryEntry[], now: () => Date
       );
       if (taken) return Promise.resolve({ ok: false, error: { kind: 'conflict' } });
       const at = now().toISOString();
+      let id = `glossary-${String(++sequence)}`;
+      while (entries.has(id)) id = `glossary-${String(++sequence)}`;
       const entry: GlossaryEntry = {
-        id: `glossary-${String(entries.size + 1)}`,
+        id,
         abbreviation: abbreviation.trim(),
         expansion: expansion.trim(),
         archivedAt: null,
-        createdBy: 'reader',
+        createdBy: author(),
         createdAt: at,
         updatedAt: at,
       };
@@ -267,12 +276,10 @@ function withFaults(
 export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
   const identity = createMemoryIdentity(options.person ?? DEFAULT_PERSON, options.people ?? []);
   const now = options.now ?? (() => new Date());
+  const author = () => identity.currentPerson().id;
   const comments = createMemoryComments(identity, options.comments);
-  const templates = createMemoryTemplates(options.templates ?? [], {
-    author: () => identity.currentPerson().id,
-    now,
-  });
-  const history = createMemoryHistory(() => identity.currentPerson().id, now, {
+  const templates = createMemoryTemplates(options.templates ?? [], { author, now });
+  const history = createMemoryHistory(author, now, {
     discussion: comments.snapshot,
     template: (content) => templates.snapshot(content.template ?? null),
   });
@@ -295,7 +302,7 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
     memory: session.controls,
     assets: createMemoryAssets(),
     codeSource: createMemoryCodeSource(options.code ?? {}),
-    glossary: createMemoryGlossary(options.glossary ?? [], now),
+    glossary: createMemoryGlossary(options.glossary ?? [], { now, author }),
     references: createMemoryReferences(options),
     comments,
   };

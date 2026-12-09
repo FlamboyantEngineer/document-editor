@@ -1,4 +1,4 @@
-import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, Type } from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, Type, UndoManager } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import { Plugin, TextSelection, type Transaction } from 'prosemirror-state';
@@ -318,6 +318,23 @@ describe('collab sync', () => {
     expect(tr && isRemoteTransaction(tr)).toBe(false);
     expect(textOf(editor.state.doc)).not.toMatch(/ mine/);
   });
+
+  it('DOCE-COLLAB-4.3 batches a host’s undo and classifies it by the host’s origin rule', () => {
+    const editor = headlessEditor(start(), { manual: true, isRemoteOrigin: () => false });
+    const content = editor.doc.get('content');
+    const undo = new UndoManager(content, { trackedOrigins: new Set(['host']) });
+    editor.doc.transact(() => content.setAttr('language', 'fr'), 'host');
+    editor.runScheduled();
+    expect(editor.state.doc.attrs.language).toBe('fr');
+    undo.undo();
+    expect(editor.state.doc.attrs.language).toBe('fr');
+    editor.runScheduled();
+    expect(editor.state.doc.attrs.language).toBeNull();
+    const tr = editor.dispatched.at(-1);
+    expect(tr && readCollabChange(tr)).toEqual({ kind: 'system', origins: [undo] });
+    undo.destroy();
+    editor.destroy();
+  });
 });
 
 describe('collab sync coalescing', () => {
@@ -559,6 +576,7 @@ describe('collab sync on a shared document its schema cannot read', () => {
       onUnreadable: (error) => told.push(error),
     });
     expect(told).toHaveLength(1);
+    expect(newer._observers.has('afterTransaction')).toBe(false);
     const held = encodeStateAsUpdate(newer);
     typeAtEnd(editor, 0, '!');
     expect(encodeStateAsUpdate(newer)).toEqual(held);

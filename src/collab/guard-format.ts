@@ -1,4 +1,5 @@
 import type { Mark, Schema } from 'prosemirror-model';
+import { isAttributedSuggestionMark } from '../model/suggestion-identity.js';
 import { type Fields, isFields, isString } from '../utils/value-guards.js';
 
 const review = new Set([
@@ -48,10 +49,8 @@ export function isGuardFormatRecord(value: unknown, schema: Schema): value is Gu
 /** Proposal marks always carry attributable identities and schema-readable formatting records. */
 export function isGuardProposalMark(mark: Mark, schema: Schema): boolean {
   if (!['insertion', 'deletion', 'format_change'].includes(mark.type.name)) return true;
-  const identified = [mark.attrs.dataId, mark.attrs.commentId].some(
-    (value) => isString(value) && value.length > 0,
-  );
-  if (!identified || !isString(mark.attrs.dataAuthor) || !mark.attrs.dataAuthor) return false;
+  // Who made it and which one it is, as a stored document's reader requires (DOCE-FORMAT-1.4).
+  if (!isAttributedSuggestionMark(mark)) return false;
   if (mark.type.name !== 'format_change') return true;
   const before: unknown = mark.attrs.before;
   const changed: unknown = mark.attrs.changed;

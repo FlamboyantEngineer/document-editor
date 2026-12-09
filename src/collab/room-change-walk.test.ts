@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { Doc, type Transaction, UndoManager } from '@y/y';
 import { joinBackward, splitBlock } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
@@ -8,7 +7,7 @@ import { documentSchema as schema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { seededRandom } from '../../test/seeded-random.js';
 import { addCommentAnchor, setCommentState } from '../engine/comments.js';
-import { assignElementIds } from '../engine/element-ids.js';
+import { assignElementIds, withElementIds } from '../engine/element-ids.js';
 import {
   acceptSuggestion,
   listSuggestions,
@@ -16,10 +15,8 @@ import {
 } from '../engine/suggestion-decisions.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/format/document-format.js';
-import { COMMENTS_TYPE, META_TYPE, writeRoomDocument } from './convert.js';
-import { CONTENT_TYPE, readContent } from './delta.js';
-import { diffNodes } from './diff.js';
-import { createRoomChangeWatch, type RoomChange } from './room-changes.js';
+import { readDocumentFile } from '../model/format/document-format-convert.js';
+import { type ContentChange, readContentChange } from './room-change-walk.js';
 
 const file = (...texts: string[]): DocumentFile => ({
   formatVersion: 1,
@@ -59,45 +56,32 @@ interface Run {
   suggesting?: string;
 }
 
-// A room seeded with a document, a watch on it, and one writer's editor state that sends each of
-// its changes to the room as the binding does, recording what the watch says each update needs.
-// What an update needs, as one label: its permissions in order, `outside` when it changes a type
-// outside the layout, and null when it needs nothing.
-function labelOf({ needs, outside }: RoomChange): string | null {
-  const parts: string[] = [...needs].sort();
-  if (outside) parts.push('outside');
-  return parts.length > 0 ? parts.join('+') : null;
+// What a content change needs from its writer, as one label: its permissions in order, null when
+// it needs nothing. The writer's own suggestions are theirs to propose and withdraw; proposing in
+// another writer's name is an edit, and withdrawing another writer's suggestion rejects it.
+function labelOf({ needs, proposed, withdrawn }: ContentChange, author: string | null) {
+  const isOwn = (each: string | null) => each !== null && each === author;
+  const parts = new Set<string>(needs);
+  proposed.forEach((each) => parts.add(isOwn(each) ? 'suggest' : 'edit'));
+  withdrawn.forEach((each) => parts.add(isOwn(each) ? 'suggest' : 'decide'));
+  return parts.size > 0 ? [...parts].sort().join('+') : null;
 }
 
+// A document a writer changes command by command, each change read against the content as it
+// stood before it, as a room's write guard reads it.
 function createRoom(...texts: string[]) {
-  const doc = new Doc();
   const newId = counter();
-  writeRoomDocument(doc, file(...texts), { schema, newId });
-  const watch = createRoomChangeWatch(doc, { schema });
-  // The writer opens the room's document, with the ids its seed gave the elements.
-  let state = EditorState.create({ doc: readContent(schema, doc.get(CONTENT_TYPE)) ?? undefined });
-  const tiers: { tier: string | null; author: string | null }[] = [];
+  const { doc } = readDocumentFile(file(...texts), schema);
+  let state = EditorState.create({ doc: withElementIds(doc, { newId }) });
   let author: string | null = null;
-  doc.on('afterTransaction', (transaction: Transaction) => {
-    tiers.push({ tier: labelOf(watch.classify(transaction, { author })), author });
-  });
-  const send = (next: EditorState) => {
-    const change = diffNodes(state.doc, next.doc);
-    doc.transact(() => {
-      doc.get(CONTENT_TYPE).applyDelta(change);
-    }, 'writer');
-    state = next;
-  };
   return {
-    doc,
-    watch,
     get state() {
       return state;
     },
     as(name: string | null) {
       author = name;
     },
-    // Runs a command on the writer's state and gives what its update needs; one that does nothing
+    // Runs a command on the writer's state and gives what its change needs; one that does nothing
     // between positions gives undefined.
     run(command: Command, { select, at, suggesting }: Run = {}) {
       let start = state;
@@ -123,10 +107,10 @@ function createRoom(...texts: string[]) {
         if (at) return undefined;
         throw new Error('The command did nothing.');
       }
-      send(next);
-      return tiers.at(-1)?.tier ?? null;
+      const before = state.doc;
+      state = next;
+      return labelOf(readContentChange(before, state.doc), author);
     },
-    tiers,
   };
 }
 
@@ -150,19 +134,15 @@ const bold: Command = (state, dispatch) => {
   return true;
 };
 
-describe('room change classification', () => {
-  it('DOCE-COLLAB-6.6 sorts a thread change and a comment highlight as a comment', () => {
+describe('what a change of a room’s content needs', () => {
+  it('DOCE-COLLAB-6.6 reads a comment highlight as a comment', () => {
     const room = createRoom('hello world');
     room.as('reader');
     expect(room.run(addCommentAnchor('t1'), { select: ['world', 5] })).toBe('comment');
     expect(room.run(setCommentState('t1', 'resolved'))).toBe('comment');
-    room.doc.transact(() => {
-      room.doc.get(COMMENTS_TYPE).setAttr('t1', { text: 'A note' });
-    });
-    expect(room.tiers.at(-1)?.tier).toBe('comment');
   });
 
-  it('DOCE-COLLAB-6.6 sorts the writer’s own suggestions as suggest', () => {
+  it('DOCE-COLLAB-6.6 reads the writer’s own suggestions as suggest', () => {
     const room = createRoom('hello world');
     room.as('w1');
     expect(room.run(typing('new '), { select: ['world'], suggesting: 'w1' })).toBe('suggest');
@@ -175,7 +155,7 @@ describe('room change classification', () => {
     expect(room.run(joinBackward, { select: ['rld', 0], suggesting: 'w1' })).toBe('suggest');
   });
 
-  it('DOCE-COLLAB-6.6 sorts a suggested join as suggest, and deciding it as decide', () => {
+  it('DOCE-COLLAB-6.6 reads a suggested join as suggest, and deciding it as decide', () => {
     const room = createRoom('hello world', 'second line', 'third line', 'fourth line');
     room.as('w1');
     expect(room.run(joinBackward, { select: ['second', 0], suggesting: 'w1' })).toBe('suggest');
@@ -189,7 +169,7 @@ describe('room change classification', () => {
     expect(suggestionIds(room.state.doc)).toEqual([]);
   });
 
-  it('DOCE-COLLAB-6.6 sorts suggested text in another writer’s name as an edit', () => {
+  it('DOCE-COLLAB-6.6 reads suggested text in another writer’s name as an edit', () => {
     const room = createRoom('hello world');
     room.as('w2');
     expect(room.run(typing('new '), { select: ['world'], suggesting: 'w1' })).toBe('edit');
@@ -197,7 +177,7 @@ describe('room change classification', () => {
     expect(room.run(typing('more '), { select: ['world'], suggesting: 'w1' })).toBe('edit');
   });
 
-  it('DOCE-COLLAB-6.6 sorts accepting and rejecting suggestions as decide', () => {
+  it('DOCE-COLLAB-6.6 reads accepting and rejecting suggestions as decide', () => {
     const room = createRoom('hello world', 'second line');
     room.as('w1');
     room.run(typing('new '), { select: ['world'], suggesting: 'w1' });
@@ -228,29 +208,13 @@ describe('room change classification', () => {
     expect(room.run(acceptAndBold)).toBe('decide+edit');
   });
 
-  it('DOCE-COLLAB-6.6 sorts typing, formatting and deleting as an edit', () => {
+  it('DOCE-COLLAB-6.6 reads typing, formatting and deleting as an edit', () => {
     const room = createRoom('hello world', 'second line');
     room.as('w1');
     expect(room.run(typing('X'), { select: ['world'] })).toBe('edit');
     expect(room.run(bold, { select: ['hello', 5] })).toBe('edit');
     expect(room.run(deleting, { select: ['second', 3] })).toBe('edit');
     expect(room.run(splitBlock, { select: ['ond', 0] })).toBe('edit');
-  });
-
-  it('DOCE-COLLAB-6.6 gives every permission an update needs, and marks types outside the layout', () => {
-    const room = createRoom('hello world');
-    room.as('w1');
-    room.doc.transact(() => {
-      room.doc.get(COMMENTS_TYPE).setAttr('t1', { text: 'A note' });
-      room.doc.get(META_TYPE).setAttr('template', null);
-    });
-    expect(room.tiers.at(-1)?.tier).toBe('comment+edit');
-    room.doc.transact(() => {
-      room.doc.get('elsewhere').setAttr('key', 1);
-    });
-    expect(room.tiers.at(-1)?.tier).toBe('outside');
-    room.doc.transact(() => {});
-    expect(room.tiers.at(-1)?.tier).toBeNull();
   });
 
   it('DOCE-COLLAB-6.6 reads each update against the content as it stood before it', () => {
@@ -264,25 +228,7 @@ describe('room change classification', () => {
     expect(room.run(deleting, { select: ['zero', 4] })).toBe('edit');
   });
 
-  it('DOCE-COLLAB-6.6 lets a guard revert what a writer may not change', () => {
-    const room = createRoom('hello world');
-    const undo = new UndoManager(room.doc.get(CONTENT_TYPE), {
-      trackedOrigins: new Set(['writer']),
-      captureTimeout: 0,
-    });
-    room.doc.on('afterTransaction', (transaction: Transaction) => {
-      if (transaction.origin !== 'writer') return;
-      if (room.watch.classify(transaction, { author: 'w1' }).needs.has('edit')) undo.undo();
-    });
-    room.as('w1');
-    room.run(typing('X'), { select: ['world'] });
-    expect(readContent(schema, room.doc.get(CONTENT_TYPE))?.textContent).toBe('hello world');
-    expect(room.tiers.map((each) => each.tier)).toEqual(['edit', 'edit']);
-    room.watch.destroy();
-    undo.destroy();
-  });
-
-  it.each([3, 11, 29])('DOCE-COLLAB-6.6 sorts generated suggestions and edits, seed %i', (seed) => {
+  it.each([3, 11, 29])('DOCE-COLLAB-6.6 reads generated suggestions and edits, seed %i', (seed) => {
     const random = seededRandom(seed);
     const room = createRoom('one two three', 'four five six', 'seven eight nine');
     const commands: Command[] = [typing('ab'), deleting, splitBlock];

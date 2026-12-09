@@ -425,6 +425,38 @@ const note = (text: string, id?: string): StoredNode => {
 };
 
 describe('footnote ids on reading', () => {
+  it.each(['drop', 'keep'] as const)(
+    'DOCE-FORMAT-1.5 omits footnote entries whose markers are lost under %s',
+    (unknown) => {
+      const malformedFigure: StoredNode = {
+        type: 'figure',
+        content: [{ type: 'caption', content: [note('In a figure without a size', 'caption')] }],
+      };
+      const retained: StoredNode = { type: 'paragraph', content: [note('Retained', 'body')] };
+      const file: DocumentFile = {
+        formatVersion: 1,
+        sections: [
+          {
+            content: [
+              {
+                type: 'listItem',
+                content: [{ type: 'paragraph', content: [note('In a stray list item', 'list')] }],
+              },
+              malformedFigure,
+              retained,
+            ],
+          },
+        ],
+      };
+      const { doc } = readDocumentFile(file, documentSchema, { unknown });
+      expect(ids(doc, 'footnote_reference')).toEqual(['body']);
+      expect(ids(doc, 'footnote_entry')).toEqual(['body']);
+      expect(writeDocumentFile(doc).sections[0]?.content).toEqual(
+        unknown === 'keep' ? [malformedFigure, retained] : [retained],
+      );
+    },
+  );
+
   it('DOCE-FORMAT-1.2 gives a footnote stored without an id, or with a repeated one, an id of its own', () => {
     const file: DocumentFile = {
       formatVersion: 1,
