@@ -6,6 +6,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 import {
+  createShortcuts,
   DEFAULT_SHORTCUTS,
   formatShortcut,
   formatShortcutLabel,
@@ -295,5 +296,119 @@ describe('the shortcut table', () => {
     expect(content.childCount).toBe(3);
     expect(content.child(1).type.name).toBe('paragraph');
     expect(state.selection.$from.parent.type.name).toBe('paragraph');
+  });
+});
+
+// A press as a browser gives it with Caps Lock on: Shift held, the letter lower-case.
+const capsLock = (name: string, mac: boolean): KeyboardEventInit => {
+  const parts = name.split(/-(?!$)/);
+  const key = parts.pop() ?? '';
+  const has = (modifier: string) => parts.includes(modifier);
+  return {
+    key: key.toLowerCase(),
+    code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : '',
+    ctrlKey: has('Ctrl') || (has('Mod') && !mac),
+    metaKey: has('Meta') || has('Cmd') || (has('Mod') && mac),
+    altKey: has('Alt'),
+    shiftKey: has('Shift'),
+  };
+};
+
+describe('the document keymap', () => {
+  it('DOCE-EDITOR-6.40 never runs the key without Shift when the one with Shift refuses', () => {
+    for (const platform of ['windows', 'mac'] as const) {
+      const table = getPlatformShortcuts(platform);
+      const names = new Set(Object.values(table).flat());
+      // Every letter key of the table that has a twin without Shift, as Mod-Shift-z has Mod-z.
+      const twins = [...names].filter(
+        (name) => /(^|-)Shift-[a-z]$/i.test(name) && names.has(name.replace('Shift-', '')),
+      );
+      expect(twins).toEqual(expect.arrayContaining(['Mod-Shift-z', 'Mod-Shift-s', 'Mod-Shift-k']));
+      const ran: string[] = [];
+      const bindings = Object.fromEntries(
+        [...names].map((name): [string, Command] => [
+          name,
+          () => {
+            ran.push(name);
+            return !name.includes('Shift-');
+          },
+        ]),
+      );
+      const keymap = createShortcuts(table, bindings, platform);
+      const view = new EditorView(null, { state: EditorState.create({ doc: read() }) });
+      for (const name of twins) {
+        ran.length = 0;
+        const handled = keymap.props.handleKeyDown?.call(
+          keymap,
+          view,
+          press(capsLock(name, platform === 'mac')),
+        );
+        expect({ name, platform, handled, ran }).toEqual({
+          name,
+          platform,
+          handled: false,
+          ran: [name],
+        });
+      }
+      view.destroy();
+    }
+  });
+
+  it('DOCE-EDITOR-6.40 redoes with Ctrl+Shift+Z under Caps Lock and never undoes', () => {
+    let state = EditorState.create({
+      doc: read(paragraph('Alpha')),
+      plugins: createDocumentEditing(documentSchema, { shortcuts: {} }),
+    });
+    const view = new EditorView(null, {
+      state,
+      dispatchTransaction: (tr) => {
+        state = state.apply(tr);
+        view.updateState(state);
+      },
+    });
+    view.dispatch(view.state.tr.insertText(' Beta', TextSelection.atEnd(view.state.doc).from));
+    const keymap = view.state.plugins.find((plugin) => plugin.spec.key === shortcutsKey);
+    const keyDown = (init: KeyboardEventInit) =>
+      keymap?.props.handleKeyDown?.call(keymap, view, press(init));
+    const text = () => view.state.doc.textContent;
+    expect(keyDown({ key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(true);
+    expect(text()).toBe('Alpha');
+    const redo = { key: 'z', code: 'KeyZ', ctrlKey: true, shiftKey: true };
+    expect(keyDown(redo)).toBe(true);
+    expect(text()).toBe('Alpha Beta');
+    // Nothing left to redo: the press does nothing, where it used to undo again.
+    expect(keyDown(redo)).toBe(false);
+    expect(text()).toBe('Alpha Beta');
+    view.destroy();
+  });
+
+  it('DOCE-EDITOR-6.40 matches a plain letter by itself, not by the key it sits on', () => {
+    // Ctrl+Y on a German layout, where Y is on the Z key, is redo and never undo.
+    expect(
+      isShortcutPress(DEFAULT_SHORTCUTS, 'undo', press({ key: 'y', code: 'KeyZ', ctrlKey: true })),
+    ).toBe(false);
+    expect(
+      isShortcutPress(DEFAULT_SHORTCUTS, 'redo', press({ key: 'y', code: 'KeyZ', ctrlKey: true })),
+    ).toBe(true);
+    // A layout without Latin letters matches by the physical key.
+    expect(
+      isShortcutPress(DEFAULT_SHORTCUTS, 'undo', press({ key: 'я', code: 'KeyZ', ctrlKey: true })),
+    ).toBe(true);
+  });
+
+  it('DOCE-EDITOR-6.40 binds Mod as Cmd on a Mac, leaving Ctrl keys to the platform', () => {
+    const ran: string[] = [];
+    const keymap = createShortcuts(
+      DEFAULT_SHORTCUTS,
+      { 'Mod-a': () => (ran.push('Mod-a'), true) },
+      'mac',
+    );
+    const view = new EditorView(null, { state: EditorState.create({ doc: read() }) });
+    const keyDown = (init: KeyboardEventInit) =>
+      keymap.props.handleKeyDown?.call(keymap, view, press(init));
+    expect(keyDown({ key: 'a', code: 'KeyA', ctrlKey: true })).toBe(false);
+    expect(keyDown({ key: 'a', code: 'KeyA', metaKey: true })).toBe(true);
+    expect(ran).toEqual(['Mod-a']);
+    view.destroy();
   });
 });
