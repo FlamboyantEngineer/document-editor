@@ -64,6 +64,13 @@ Every element of a lab's sample documents shall hold an element id of the form t
 Implementation: `labs/src/sample-ids.ts`, `labs/src/version-cases.ts`, `labs/src/versions.lab.tsx`, `labs/src/pagination.lab.ts`, `labs/src/layout-rules.lab.ts`, `labs/src/spikes/spike-projection.lab.tsx`, `labs/src/spikes/pretext/fixtures.ts`, `e2e/fixtures.ts`
 Verification: `labs/src/sample-documents.test.ts`, `e2e/versions.spec.ts`
 
+### DOCE-LABS-1.9 - Labs that load cleanly
+
+Every lab shall load without a console warning, and every editable view it shows shall have the `white-space` ProseMirror expects (not `normal`, `nowrap` or `pre-line`), so an input method or a run of spaces behaves in a lab as in the editor. The labs that show a projection of their own (`showOnPages`) give its view the editor's content class (`de-document-editor__content`, through `createProjectionView`'s `attributes`), whose reference rule sets `white-space: pre-wrap`.
+
+Implementation: `labs/src/lab-pages.ts`, `src/pagination/projection-view.ts`
+Verification: `e2e/labs.spec.ts`
+
 ## DOCE-LABS-2 - Stress labs
 
 ### DOCE-LABS-2.1 - Stress documents

@@ -62,6 +62,11 @@ describe('projection view', () => {
     expect(projection.stats()).toMatchObject({ layouts: 1, refused: 0, relaid: 0 });
   });
 
+  it('DOCE-PAGINATION-7.10 gives its view the attributes given, such as the class a stylesheet styles', () => {
+    const { projection } = mount({ attributes: { class: 'pages-content' } });
+    expect(projection.view.dom).toHaveClass('ProseMirror', 'pages-content');
+  });
+
   it('DOCE-PAGINATION-7.17 renders the document only on its pages, laid out from a state with no view', () => {
     const { projection, drain } = mount();
     expect(views()).toBe(1);
