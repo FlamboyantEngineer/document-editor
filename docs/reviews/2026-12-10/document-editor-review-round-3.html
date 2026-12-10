@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Document editor review, round three</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #192e31;
+        --muted: #496063;
+        --accent: #0c605e;
+        --border: #cbd7d3;
+        --paper: #fff;
+        --wash: #f3f7f5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          1rem/1.58 'Source Sans 3',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 67rem;
+        margin: auto;
+        padding: clamp(1rem, 4vw, 3.5rem);
+      }
+      p {
+        margin: 0.45rem 0 1rem;
+      }
+      h1,
+      h2 {
+        font-family: 'Spectral', Georgia, serif;
+        font-weight: normal;
+        line-height: 1.13;
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 0.35rem 0 0.75rem;
+        font-size: clamp(2.8rem, 7vw, 5.2rem);
+      }
+      h2 {
+        font-size: clamp(1.85rem, 4vw, 2.65rem);
+        margin: 0 0 0.8rem;
+      }
+      h3 {
+        font-size: 1.08rem;
+        margin: 0 0 0.3rem;
+        line-height: 1.4;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.18em;
+        text-decoration-thickness: 0.07em;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 4px;
+      }
+      header {
+        border-top: 0.35rem solid var(--accent);
+        padding-top: 1.2rem;
+      }
+      .meta,
+      .links {
+        font-size: 0.89rem;
+        color: var(--muted);
+      }
+      .summary {
+        max-width: 52rem;
+        font-size: 1.18rem;
+      }
+      .quick {
+        display: flex;
+        gap: 0.45rem 1.3rem;
+        flex-wrap: wrap;
+        border-block: 1px solid var(--border);
+        padding: 1rem 0;
+        margin: 1.25rem 0 0;
+      }
+      .quick a {
+        font-weight: 650;
+      }
+      .section {
+        padding-top: 2.5rem;
+        scroll-margin-top: 1rem;
+      }
+      .finding {
+        border-top: 1px solid var(--border);
+        padding: 0.85rem 0;
+        display: grid;
+        grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 1.7fr);
+        gap: 1.4rem;
+      }
+      .finding p {
+        margin: 0;
+      }
+      .links {
+        margin-top: 0.4rem !important;
+      }
+      .links a + a {
+        margin-inline-start: 1rem;
+      }
+      .metric {
+        background: var(--wash);
+        padding: 1rem clamp(1rem, 3vw, 1.8rem);
+        border-inline-start: 3px solid var(--accent);
+        margin: 1rem 0;
+      }
+      li {
+        margin: 0.45rem 0;
+      }
+      ul {
+        padding-left: 1.3rem;
+      }
+      code {
+        font-family: 'IBM Plex Mono', ui-monospace, monospace;
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        color: var(--muted);
+        margin: 2rem 0 0;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.9rem;
+      }
+      @media (max-width: 620px) {
+        .finding {
+          grid-template-columns: 1fr;
+          gap: 0.2rem;
+        }
+        .section {
+          padding-top: 1.7rem;
+        }
+      }
+      @media screen and (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --ink: #e4efeb;
+          --muted: #b1c8c2;
+          --accent: #9bded0;
+          --border: #3e5853;
+          --paper: #152522;
+          --wash: #213832;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      @media print {
+        main {
+          max-width: none;
+          padding: 0;
+        }
+        .quick {
+          display: none;
+        }
+        .section {
+          padding-top: 1.1rem;
+        }
+        .finding {
+          break-inside: avoid;
+        }
+        .links {
+          font-size: 0.8rem;
+        }
+        a {
+          color: inherit;
+        }
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+      }
+    </style>
+    <style>
+      .intro {
+        max-width: 64ch;
+      }
+      .finding p {
+        max-width: 68ch;
+      }
+      .finding h3 {
+        font-size: 1.12rem;
+      }
+      .quick {
+        gap: 0.8rem 1.5rem;
+      }
+      .check {
+        max-width: 76ch;
+        margin-block: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="meta">FlamboyantEngineer / document-editor · 10 December 2026</div>
+        <h1>Document editor review, round three</h1>
+        <p class="summary">
+          Recovering a deleted block could erase another writer’s edit. Other fixes keep
+          input-method text, footnotes, page regions and template saves consistent across the editor
+          and its export formats.
+        </p>
+        <p class="meta">
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/823"
+            >Draft pull request #823 → dev</a
+          >
+          ·
+          <a
+            href="https://github.com/FlamboyantEngineer/document-editor/commit/bffc4f51eb1d3d5715ee355ea639df31ac08fe64"
+            >Reviewed dev revision</a
+          >
+          · <a href="../2026-12-09/document-editor-review-round-2.html">Second review</a> ·
+          <a download href="document-editor-review-round-3.html">Download HTML</a>
+        </p>
+      </header>
+      <nav class="quick" aria-label="Report sections">
+        <a href="#sessions">Shared editing and recovery</a
+        ><a href="#editing">Typing, review and host controls</a
+        ><a href="#templates">Page regions and template editing</a
+        ><a href="#formats">Interchange and document fidelity</a
+        ><a href="#pagination">Pagination, printing and browser checks</a
+        ><a href="#verification">Verification</a>
+      </nav>
+      <section class="section" id="sessions">
+        <h2>Shared editing and recovery</h2>
+        <article class="finding">
+          <h3>Recover a deleted block without erasing a peer edit</h3>
+          <div>
+            <p>
+              An offline recovery restored the chosen block but also replaced a peer’s later change
+              to another paragraph. Recovery now applies the choice to the live shared content. The
+              regression checks that both the recovered paragraph and the newer peer text survive.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-drafts.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-drafts.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep the open document consistent with the room</h3>
+          <div>
+            <p>
+              Without an editor mounted, a whole-state update could show text the room had rejected.
+              A synchronous provider reload during a write could also put the previous document back
+              on screen. The update verifies its binding before publishing the result.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-update.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-reload.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Honor suspension during the first connection</h3>
+          <div>
+            <p>
+              A suspend request made while the initial room connection was pending could leave the
+              session connected. Suspension and resumption now track that opening operation.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-pause.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-session.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep edits made after a recovery draft is offered</h3>
+          <div>
+            <p>
+              Discarding the offered draft could leave subsequent edits without a recoverable draft.
+              The recovered session now protects the edits that still belong to its current
+              document.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/drafts.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/drafts.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Order saves and draft writes during callbacks</h3>
+          <div>
+            <p>
+              A document subscriber could flush while a changed body or template pin still appeared
+              saved. A host draft adapter could also trigger a second write before the first had
+              entered the queue. The new ordering makes the current revision and draft visible to
+              those operations.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/store-saving.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/document-session.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Preserve reentrant edits to the same shared document</h3>
+          <div>
+            <p>
+              A peer change that arrived during an unmounted editor’s update or send could be lost
+              even if the provider kept the same shared document object. Updates now verify the
+              exact binding, account for intervening edits and read back the final shared content.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-update.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/session/room-session.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="editing">
+        <h2>Typing, review and host controls</h2>
+        <article class="finding">
+          <h3>Compose over a selection with an input method</h3>
+          <div>
+            <p>
+              Some input methods begin composition without a keydown. In Chromium the first interim
+              text could remain beside the final Japanese text. Tests check the replacement, the
+              suggestion that retains the original selection and the result of undo.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/engine/composition-start.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/composition.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Apply the transaction the host accepted</h3>
+          <div>
+            <p>
+              A host dispatch hook that called applyDefault() could commit the original edit after
+              the editor had converted it to a suggestion or a refusal. Host change notifications
+              now follow the transaction accepted by the dispatch hook.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/use-editor-engine.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/edit-locked-banner.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Show the first refusal in a replacement editor state</h3>
+          <div>
+            <p>
+              Dismissing one review notice could hide the first refusal in another editor state when
+              both counters had the same value. Dismissal now tracks the particular refusal.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/state-banners.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/edit-locked-banner.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep comments and open dialogs with their document</h3>
+          <div>
+            <p>
+              A late reply, retry or typing update from a replaced comments store could appear in
+              its successor even with the same document ID. An open drawing dialog could insert its
+              result in a replacement session. The handlers now follow store ownership while
+              ordinary rerenders preserve ongoing work.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-comments/use-thread-activity.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/object-dialogs.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Avoid moving content after a failed template switch</h3>
+          <div>
+            <p>
+              After an unsuccessful template update, a later unrelated template could trigger a
+              content migration. Migration now follows the specific outstanding request and its
+              intended template revision.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/template-update-banner.tsx"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/banners.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Respect an edit lock on a container type</h3>
+          <div>
+            <p>
+              Changing the type of a container could bypass a lock on its opening position even
+              though typing at the same position was refused. The lock now recognizes that
+              structural change.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/engine/edit-lock.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/engine/edit-lock.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Reduce repeated work on keyboard input</h3>
+          <div>
+            <p>
+              The shortcut matcher now reads modifier state once per event. Suggestion ownership
+              checks use set membership across text runs. Existing key behavior, including AltGr and
+              synthetic keys, is covered by the shortcut tests.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/engine/shortcuts.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/engine/shortcuts.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="templates">
+        <h2>Page regions and template editing</h2>
+        <article class="finding">
+          <h3>Keep configured blank space on every page</h3>
+          <div>
+            <p>
+              An empty header or footer previously collapsed, even when its template set a height or
+              a gap to the body. The layout and the rendered pages now reserve the configured room.
+              Zero settings still allow an empty region to collapse. This implements the requested
+              rule.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/layout-engine/blocks/regions.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/region-geometry.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep generated-list tokens available for correction</h3>
+          <div>
+            <p>
+              A standalone list token such as {{table_of_contents}} could expand in a repeating
+              header or footer. Template validation and the HTML editor now identify it as
+              body-only. Its authored text remains available in the region.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/region-content.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-editor/region-source.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Preserve required blocks while cleaning region markup</h3>
+          <div>
+            <p>
+              Removing a body-only node from a quote or a table cell could leave a container with no
+              required child. The HTML region editor now restores a valid empty paragraph and
+              reports the removed content.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/region-content.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-editor/region-source.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Accept a header that fits exactly</h3>
+          <div>
+            <p>
+              On an A6 page with 14 mm top and bottom margins, a 40 mm region fits exactly one third
+              of the available page. Independent length conversions could push it just over the
+              limit. Validation now accounts for floating-point precision at the boundary.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/template-format-room.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/template-format.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep the HTML draft attached to its original template</h3>
+          <div>
+            <p>
+              Switching templates while the source dialog was open could apply the previous region’s
+              HTML to the replacement template. Dialog synchronization now follows the template
+              being edited.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-editor/region-source-dialog.tsx"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-editor/region-source.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Check every workspace save path</h3>
+          <div>
+            <p>
+              Save As and Keep my changes could persist a draft that the regular Save action
+              rejected. Workspace writes now validate the selected draft even when a custom layout
+              hides the properties panel. Edits made during a conflict lookup remain available for
+              the next save.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-workspace/workspace-requests.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-workspace/template-workspace-drafts.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Spend validation time on page geometry</h3>
+          <div>
+            <p>
+              Page-room validation previously copied complete section bodies, headers and footers as
+              it resolved the settings. A benchmark with 40 sections of 250 paragraphs and a
+              100-block header measured a median drop from 34.1 to 7.7 ms over 50 iterations. This
+              measures validation of that fixture.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/template-format-room.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/template-format.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Honor a stored section’s own region dimensions</h3>
+          <div>
+            <p>
+              Two document sections can choose the same template section and store different header
+              or footer settings. Geometry, cached measurement and print styles now account for the
+              individual section’s height and spacing overrides.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/pagination/layout-scope.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/region-geometry.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Recheck inherited settings when the parent changes</h3>
+          <div>
+            <p>
+              Reloading a template with the same ID could reuse an obsolete parent revision. The
+              workspace now validates the current inherited geometry. Relative paragraph sizes also
+              use the renderer’s 12 px reference in the validator.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-workspace/template-requests.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/template-workspace/template-workspace-requests.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep parser code out of the initial workspace download</h3>
+          <div>
+            <p>
+              A reused label table made the workspace load the region sanitizer and parts of
+              ProseMirror before the source editor opened. Moving the labels into a dependency-free
+              module reduced the measured build from 436.7 to 404.5 KB gzipped. All three measured
+              consumer bundles meet their existing budgets.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/region-body-only.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/scripts/check-bundle-size.mjs"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="formats">
+        <h2>Interchange and document fidelity</h2>
+        <article class="finding">
+          <h3>Round-trip footnotes in HTML section fragments</h3>
+          <div>
+            <p>
+              The HTML writer exported a footnote marker without its body. The reader could turn an
+              orphan entry into an ordinary body paragraph. Fragments now use the existing
+              page-footnote markup and reconnect entries to the markers that reference them.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/html.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/html.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Recognize Office markup in attributes</h3>
+          <div>
+            <p>
+              Ordinary HTML prose containing “mso-list:” triggered the Word importer and could lose
+              a deletion mark. The reader now checks Office-specific HTML attributes before applying
+              Word cleanup.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/html.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/html.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Retain Word bookmarks linked from repeating regions</h3>
+          <div>
+            <p>
+              The DOCX writer looked for links in the body when deciding which destinations needed
+              bookmarks. It now includes references from page headers and footers, so their links
+              work after export.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/docx.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/docx-round-trip.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Preserve touching Markdown formats</h3>
+          <div>
+            <p>
+              Strikethrough touching another format or punctuation could read back as ordinary text.
+              The writer handles ambiguous delimiters explicitly. Checks covered 4,096
+              adjacent-format combinations and 448 punctuation or word boundaries, including 82
+              cases that failed before the fix.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown/inlines.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown-round-trip.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep hard breaks and multiline captions</h3>
+          <div>
+            <p>
+              Standalone or trailing hard breaks could disappear, including in footnotes, and
+              multiline captions could detach from their figure, code block or table. The reader now
+              preserves their structure.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown-read-captions.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown-round-trip.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Reimport math beside a digit and code with unusual language tags</h3>
+          <div>
+            <p>
+              A digit immediately after the closing dollar made inline math read as prose. The
+              writer encodes that digit in Markdown. Code blocks whose language contains a backtick
+              now use a tilde fence longer than the matching runs in their contents.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown/escape.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown-fidelity.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Preserve inline LaTeX whose dollar delimiters are ambiguous</h3>
+          <div>
+            <p>
+              Spaces at the source edges or a trailing backslash could turn a formula into prose
+              after Markdown export and import. The approved inline HTML representation preserves
+              the exact source for those cases. Ordinary inline math continues to use dollar
+              delimiters.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown/inlines.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/model/format/markdown-round-trip.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="pagination">
+        <h2>Pagination, printing and browser checks</h2>
+        <article class="finding">
+          <h3>Keep cached layout for a template rename</h3>
+          <div>
+            <p>
+              Metadata-only changes could restart the text engine or mark settled fonts as pending.
+              The layout compares resolved settings and keeps the engine when they match. The
+              portable fingerprint still identifies the complete current template.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/pagination/template-layout-key.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/components/document-editor/template-layout.test.tsx"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Distinguish different layout inputs</h3>
+          <div>
+            <p>
+              The old layout-input encoding could treat an embedded comma like a field separator or
+              confuse a number with the same text. Distinct settings now serialize distinctly, with
+              a version change for persisted fingerprints.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/pagination/layout-inputs.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/pagination/layout-inputs.test.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Read a PDF once per extraction mode</h3>
+          <div>
+            <p>
+              Print checks used to create temporary directories and launch a text extraction for
+              each page. They now stream the PDF to the tools and separate the pages from one
+              extraction per mode. On a 12-page control, the extracted text matched the old output
+              in all three modes.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/print-fidelity.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/print-lines.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Select the mixed-font test in the weekly systems job</h3>
+          <div>
+            <p>
+              The macOS and Windows job selector still used wording from an old test name and ran
+              zero cases. It now selects the test by its requirement IDs. Listing the tests selects
+              one, and its Linux Chromium run passed.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/.github/workflows/systems.yml"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/inline-geometry.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Keep the caret beside a wide inline object</h3>
+          <div>
+            <p>
+              Chromium added a visible empty row when a split list paragraph ended in a wide
+              abbreviation. The editor now keeps its caret helper at the trailing edge. Browser
+              tests click there and type after the object in both text directions.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/labs/reference/document.css"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/inline-geometry.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Measure the browser’s actual zoom</h3>
+          <div>
+            <p>
+              At 100% zoom the page was 419.53125 px wide, but the test used its integer width of
+              420 to infer the scale. A 2289.47 px table consequently appeared to measure 2292.03
+              px. The checks use the browser’s effective CSS zoom. The geometry tolerance is
+              unchanged.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/block-geometry.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/block-geometry.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Read graphemes and overlapping line boxes correctly</h3>
+          <div>
+            <p>
+              A drawn-line check split emoji, including a family emoji, when a raised character
+              appeared earlier on the row. A second diagnostic merged two tightly spaced code rows
+              starting at the same horizontal position. Both cases have regressions alongside a
+              control that still detects a real unwanted wrap.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/src/pagination/layout-validation.ts"
+                >Implementation</a
+              >
+              ·
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/93bd3994048f6ddffbf2a712f3a87e2391d032b9/e2e/random-documents.spec.ts"
+                >Regression coverage</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="verification">
+        <h2>Verification and scope</h2>
+        <div class="check">
+          <h3>Scope</h3>
+          <p>
+            Six GPT‑6.2 Sol High reviewers covered collaborative sessions, editing and input
+            methods, editor controls, templates, layout and print, and document interchange. Each
+            finding above links to the implementation and regression coverage.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Unit tests and timing budgets</h3>
+          <p>
+            The affected suite passed 6,559 tests in 603 files with one existing skip. All 25
+            isolated timing and guard tests passed in nine files.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Weekly checks</h3>
+          <p>
+            The remaining non-default-zoom case is tracked with the random-document sweep in issue
+            #803. The same 77-line table measured 2289.47 px at 100%. Chromium’s fractional line
+            metrics accumulated a 2.41 px difference at 50% and 1.20 px at 200%. Other tables in
+            that seed also exceeded tolerance at 200%. The gate continues to flag them.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Systems coverage</h3>
+          <p>
+            The repaired mixed-font selector was exercised on Linux Chromium. The separate weekly
+            macOS and Windows jobs will exercise their system fonts on their next run.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Input methods and document interchange</h3>
+          <p>
+            Chromium exercised actual composition events in paged and Web layouts. Native Safari and
+            Firefox input methods were outside the tested matrix. The final Markdown checks passed
+            86 tests, including the agreed inline HTML fallback. Every normal and exceptional sample
+            was read back through the public format reader.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Physical print checks</h3>
+          <p>
+            A 12-page PDF retained identical text in reading, layout and stream order. Separate
+            checks exercised a blank final sheet, a wrong sheet count, a removed counter and
+            Poppler’s error path. Chromium confirmed that the editor, viewer, layout print and
+            snapshot print agree on blank-region dimensions.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Reproduced weekly cases</h3>
+          <p>
+            Six of seven selected 100% zoom cases failed before this pass. All seven subsequently
+            passed on the rebuilt editor, including the notes, lists and tall-table cases. The
+            marked-text, standalone-atom and deliberate wrapping controls were run separately.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Browser coverage</h3>
+          <p>
+            All 166 cases in the focused print and page-region sweep passed across the integrated
+            runs and targeted retries. The tests include genuine overflow and missing-counter
+            controls. A separate production workspace test opened, saved and resolved a template
+            conflict with the live editor preview.
+          </p>
+        </div>
+        <div class="check">
+          <h3>Package and static checks</h3>
+          <p>
+            The package installed strictly in the consumer fixture and shared all nine expected
+            dependencies. The code passed TypeScript, ESLint, Oxlint, formatting, references,
+            specification coverage and package entry checks. The linked pull request reports the
+            hosted check status for its current head.
+          </p>
+        </div>
+      </section>
+      <footer>
+        <a href="https://github.com/FlamboyantEngineer/document-editor/pull/823/checks"
+          >Pull request checks</a
+        >
+        ·
+        <a href="https://github.com/FlamboyantEngineer/document-editor/issues/803"
+          >Weekly random-document sweep</a
+        >
+        ·
+        <a href="https://github.com/FlamboyantEngineer/document-editor/issues/557"
+          >Weekly systems checks</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>
