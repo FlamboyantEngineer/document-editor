@@ -3,6 +3,7 @@ import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { madeUpBackspace, madeUpEnter } from '../../test/made-up-keys.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 import {
@@ -410,5 +411,70 @@ describe('the document keymap', () => {
     expect(keyDown({ key: 'a', code: 'KeyA', metaKey: true })).toBe(true);
     expect(ran).toEqual(['Mod-a']);
     view.destroy();
+  });
+});
+
+// A view over two paragraphs with the document's editing, the caret in the first's middle, or
+// at the second's start.
+function viewAt(where: 'middle' | 'second') {
+  const doc = read(paragraph('One two'), paragraph('Three'));
+  const state = EditorState.create({ doc, plugins: createDocumentEditing(documentSchema) });
+  const view = new EditorView(document.createElement('div'), { state });
+  const starts: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.isTextblock) starts.push(pos + 1);
+    return !node.isTextblock;
+  });
+  const [first = 0, next = 0] = starts;
+  const at = where === 'middle' ? first + 4 : next;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+  return view;
+}
+
+const texts = (view: EditorView) => {
+  const found: string[] = [];
+  view.state.doc.descendants((node) => {
+    if (node.isTextblock) found.push(node.textContent);
+    return !node.isTextblock;
+  });
+  return found;
+};
+
+describe('the keys ProseMirror makes up', () => {
+  it('DOCE-EDITOR-6.41 matches no shortcut with a made-up Enter or Backspace', () => {
+    for (const event of [madeUpEnter(), madeUpBackspace()]) {
+      const pressed = Object.keys(DEFAULT_SHORTCUTS)
+        .filter(isShortcutId)
+        .filter((id) => isShortcutPress(DEFAULT_SHORTCUTS, id, event));
+      expect(pressed).toEqual([]);
+    }
+  });
+
+  it('DOCE-EDITOR-6.41 runs every key handler of the editing on them without throwing', () => {
+    const view = viewAt('middle');
+    const asked: string[] = [];
+    for (const event of [madeUpEnter(), madeUpBackspace()]) {
+      for (const plugin of view.state.plugins) {
+        const { handleKeyDown, handleDOMEvents } = plugin.props;
+        if (handleKeyDown) {
+          handleKeyDown.call(plugin, view, event);
+          asked.push(event.key);
+        }
+        handleDOMEvents?.keydown?.call(plugin, view, event);
+      }
+    }
+    expect(asked.filter((key) => key === 'Enter').length).toBeGreaterThan(1);
+    view.destroy();
+  });
+
+  it('DOCE-EDITOR-6.41 splits the block on a made-up Enter and joins it on a made-up Backspace', () => {
+    const split = viewAt('middle');
+    expect(split.someProp('handleKeyDown', (handle) => handle(split, madeUpEnter()))).toBe(true);
+    expect(texts(split)).toEqual(['One ', 'two', 'Three']);
+    split.destroy();
+    const join = viewAt('second');
+    expect(join.someProp('handleKeyDown', (handle) => handle(join, madeUpBackspace()))).toBe(true);
+    expect(texts(join)).toEqual(['One twoThree']);
+    join.destroy();
   });
 });

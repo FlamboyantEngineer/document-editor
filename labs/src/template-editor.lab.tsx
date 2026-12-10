@@ -159,6 +159,14 @@ function Lab() {
       ?.whenSettled()
       .then(() => handle.current?.revealElement(id, { behavior: 'instant' }));
   }, [state]);
+  useEffect(() => {
+    window.templateEditorLab = {
+      layouts: () => handle.current?.debug.layoutStats()?.layouts ?? null,
+      whenSettled: async () => {
+        await handle.current?.whenSettled();
+      },
+    };
+  }, []);
   const [zoom, setZoom] = useState(100);
   const [layout, setLayout] = useState<DocumentLayout>('page');
   const resolved = useMemo(() => resolve(own), [own]);
@@ -307,6 +315,13 @@ function Lab() {
       />
     </div>
   );
+}
+
+declare global {
+  interface Window {
+    /** The preview's layouts so far, which the browser tests count. */
+    templateEditorLab?: { layouts(): number | null; whenSettled(): Promise<void> };
+  }
 }
 
 const container = document.querySelector('#lab-editor');

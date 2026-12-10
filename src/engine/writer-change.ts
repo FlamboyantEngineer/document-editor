@@ -7,9 +7,10 @@
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { getAutomationActor } from './automation.js';
 import { suggestedInPlace } from './delete-in-place.js';
+import { editLockKey, isRefusedBy } from './edit-lock.js';
 import { keepOthersSuggestions } from './others-suggestion-edits.js';
 import { isReviewOnlyChange } from './review-changes.js';
-import { keepStruckBlocks, markSuggestionRefused } from './suggestion-refusal.js';
+import { keepStruckBlocks, markSuggestionRefused, refusedChange } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
 import { createTypedAsWritten } from './typed-as-written.js';
 
@@ -23,16 +24,34 @@ interface WriterChangeOptions {
   readonly decides: boolean;
 }
 
-/** The change to commit for a writer's local change `tr` on `state`. */
+/**
+ * The change to commit for a writer's local change `tr` on `state`. One the edit lock refuses,
+ * as typing over a selection that reaches a locked block, records that in its place, so the editor
+ * tells the writer nothing changed (DOCE-EDITING-4.1).
+ */
 export function writerChange(
   tr: Transaction,
   state: EditorState,
-  { suggesting, author, decides }: WriterChangeOptions,
+  options: WriterChangeOptions,
 ): Transaction {
   // An automation change is direct or a suggestion as its caller chose, and a review-only change,
   // such as anchoring a comment, is never a suggestion.
   const writers = !getAutomationActor(tr) && !isReviewOnlyChange(tr);
   if (!writers) return tr;
+  // The change itself first: while suggesting, one a suggestion cannot record would otherwise give
+  // that reason, though the lock refuses it anyway.
+  const lock = editLockKey.getState(state);
+  if (lock && isRefusedBy(lock, tr)) return refusedChange(state, 'locked');
+  const made = madeChange(tr, state, options);
+  return lock && made !== tr && isRefusedBy(lock, made) ? refusedChange(state, 'locked') : made;
+}
+
+// The writer's change as suggest mode and the pending suggestions make it.
+function madeChange(
+  tr: Transaction,
+  state: EditorState,
+  { suggesting, author, decides }: WriterChangeOptions,
+): Transaction {
   if (suggesting) {
     const suggest = (change: Transaction) => suggestTransaction(change, state, { author });
     // A deletion across homes of text deletes text alone, which the suggestion strikes.

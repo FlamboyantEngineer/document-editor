@@ -1,5 +1,15 @@
+import { readdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test, waitForLab } from './fixtures.js';
+
+// Every lab the build serves, by name.
+const LABS = readdirSync(new URL('../labs/', import.meta.url))
+  .filter((file) => file.endsWith('.html'))
+  .map((file) => file.slice(0, -'.html'.length))
+  .sort();
+
+// The white-space values ProseMirror warns about on an editable view's first change.
+const UNWRAPPED = new Set(['normal', 'nowrap', 'pre-line']);
 
 const chrome = (page: Page) => page.getByRole('banner', { name: 'Lab settings' });
 const root = (page: Page) => page.locator('html');
@@ -186,4 +196,24 @@ test.describe('lab chrome', () => {
     await expect(root(page)).toHaveAttribute('data-lab-stylesheet-state', 'loaded');
     await expect(page).toHaveURL(/\?stylesheet=reference%2Fdocument\.css$/);
   });
+});
+
+test.describe('labs that load cleanly', () => {
+  for (const name of LABS) {
+    test(`DOCE-LABS-1.9 loads ${name} without a warning, its views wrapping as ProseMirror expects`, async ({
+      lab,
+      page,
+    }) => {
+      const warnings: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'warning') warnings.push(message.text());
+      });
+      await lab.open(name);
+      const spacing = await page
+        .locator('.ProseMirror')
+        .evaluateAll((views) => views.map((view) => getComputedStyle(view).whiteSpace));
+      expect(spacing.filter((value) => UNWRAPPED.has(value))).toEqual([]);
+      expect(warnings).toEqual([]);
+    });
+  }
 });

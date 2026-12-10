@@ -58,6 +58,33 @@ describe('the header’s and footer’s HTML source', () => {
   );
 
   it(
+    'DOCE-TEMPLATE-EDITOR-1.4 leaves out the page break, lists and footnote markers only the body holds, and says so',
+    async () => {
+      const user = userEvent.setup();
+      const written: TemplateFile[] = [];
+      render(<Host written={written} />);
+      await openSections(user, 'Header & footer');
+      await user.click(screen.getByRole('button', { name: 'Header HTML' }));
+      const field = await screen.findByRole('textbox', { name: 'HTML' });
+      expect(screen.queryByText(/leaves out/)).not.toBeInTheDocument();
+      await user.clear(field);
+      await user.click(field);
+      await user.paste(
+        '<p>Notes<sup data-footnote-id="n1">1</sup></p><hr data-page-break="manual">' +
+          '<div data-toc-block="true" data-toc-type="toc"></div><p>End</p>',
+      );
+      expect(
+        await screen.findByText(
+          'Applying leaves out what only the body holds: a footnote marker, a page break and a list of contents.',
+        ),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Apply' }));
+      expect(written.at(-1)?.header?.content).toEqual([paragraph('Notes'), paragraph('End')]);
+    },
+    SLOW,
+  );
+
+  it(
     'DOCE-TEMPLATE-EDITOR-1.4 shows a section the header it inherits, and no source while it takes its parent’s',
     async () => {
       const user = userEvent.setup();

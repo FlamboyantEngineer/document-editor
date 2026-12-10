@@ -20,10 +20,10 @@ Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/do
 
 ### DOCE-EDITOR-1.3 - Page layout
 
-In page layout (the default) the editor shall lay the document out with the layout engine, from its state with the state's plugins and with nothing rendered or measured besides the pages, and keep each section on pages of its template scope's height inside the margins after every change and when the template changes (DOCE-PAGINATION-7). A new state the host hands in, such as another document, is laid out the same way.
+In page layout (the default) the editor shall lay the document out with the layout engine, from its state with the state's plugins and with nothing rendered or measured besides the pages, and keep each section on pages of its template scope's height inside the margins after every change and when the template changes (DOCE-PAGINATION-7). A new state the host hands in, such as another document, is laid out the same way. A new template object whose settings that reach the pages are the same, one that changes only its `id`, `name`, `parent` (the template is given resolved) or the host's own `extensions`, such as a template renamed or moved to another folder in the template editor, shall restyle and lay out nothing.
 
 Implementation: `src/components/document-editor/use-document-layout.ts`
-Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/stress.spec.ts`
+Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/stress.spec.ts`, `e2e/template-editor.spec.ts`
 
 ### DOCE-EDITOR-1.4 - The caret the writer placed
 
@@ -767,6 +767,13 @@ A key press shall run only the document's bindings whose keys it presses exactly
 Implementation: `src/engine/shortcuts.ts`
 Verification: `src/engine/shortcuts.test.ts`
 
+### DOCE-EDITOR-6.41 - Keys read from a change of the text
+
+When the browser changes the text without a key event the editor can read, as a phone's keyboard does, ProseMirror reads the change and, where it reads as Enter or Backspace, asks the key handlers with an event of its own making, which has a key, a code and a key code and no modifier state. Every key handler of the document's editing (`createDocumentEditing`) and of the editor (the unformatted paste, the editor's own keys, the footnote keys, the zoom keys and the equation input) shall take that event as a plain key with no modifier, without throwing: Enter then splits the block and Backspace joins it to the block before, as the keys do.
+
+Implementation: `src/engine/shortcuts.ts`
+Verification: `src/engine/shortcuts.test.ts`, `src/components/document-editor/made-up-keys.test.tsx`, `e2e/host-services.spec.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region
@@ -820,10 +827,10 @@ Verification: `src/components/document-editor/script-entries.test.tsx`
 
 ### DOCE-EDITOR-7.8 - A change suggest mode refused
 
-While suggesting, when the writer makes a change a suggestion cannot record, which is not made (DOCE-SUGGESTIONS-1.5), the editor shall show a `warning` banner first among its own (`suggestion-refused`, `suggestionRefused`) saying why (`suggestionRefusedDetail(reason)`): a change of structure around blocks, such as a list, a split of a list item or of a block laid out across pages, a join of blocks a suggestion cannot join, a block that cannot be suggested, formatting a suggestion cannot record, an object whose deletion nothing in it names as the writer's, a split of a block suggested for deletion or by another writer, paragraphs pasted over another writer's suggestion (DOCE-SUGGESTIONS-1.12), or text typed in a block suggested for deletion, formatting a suggestion cannot record over the other writers' suggestions there (DOCE-SUGGESTIONS-4.6), typing or deleting inside an equation's source or a variable (the reason `unmarked`), or another change, and that the writer may stop suggesting to make it directly. Without suggesting, the same banner says why an edit inside a block suggested for deletion was not made (the reason `struck`, DOCE-SUGGESTIONS-1.8): accepting the suggestion would remove it, so the writer edits the blocks suggested in its place or decides the suggestion first. A writer who may edit but not decide is told the same way why an edit of another writer's pending suggestion was not made (the reason `othersSuggestion`, DOCE-SUGGESTIONS-1.15): only someone who may accept and reject suggestions may change it, so the writer edits beside it or asks for it to be decided. In a shared room, the same banner says that a local change made while another writer's change waited no longer fitted after it and was not made (the reason `merge`, DOCE-COLLAB-4.13), so the writer checks the text and makes it again. The banner goes at the writer's next change of the document, and dismissed it stays hidden until the next refusal. A host reads the same reason from the state (`getSuggestionRefusal`).
+While suggesting, when the writer makes a change a suggestion cannot record, which is not made (DOCE-SUGGESTIONS-1.5), the editor shall show a `warning` banner first among its own (`suggestion-refused`, `suggestionRefused`) saying why (`suggestionRefusedDetail(reason)`): a change of structure around blocks, such as a list, a split of a list item or of a block laid out across pages, a join of blocks a suggestion cannot join, a block that cannot be suggested, formatting a suggestion cannot record, an object whose deletion nothing in it names as the writer's, a split of a block suggested for deletion or by another writer, paragraphs pasted over another writer's suggestion (DOCE-SUGGESTIONS-1.12), or text typed in a block suggested for deletion, formatting a suggestion cannot record over the other writers' suggestions there (DOCE-SUGGESTIONS-4.6), typing or deleting inside an equation's source or a variable (the reason `unmarked`), or another change, and that the writer may stop suggesting to make it directly. Without suggesting, the same banner says why an edit inside a block suggested for deletion was not made (the reason `struck`, DOCE-SUGGESTIONS-1.8): accepting the suggestion would remove it, so the writer edits the blocks suggested in its place or decides the suggestion first. A writer who may edit but not decide is told the same way why an edit of another writer's pending suggestion was not made (the reason `othersSuggestion`, DOCE-SUGGESTIONS-1.15): only someone who may accept and reject suggestions may change it, so the writer edits beside it or asks for it to be decided. In a shared room, the same banner says that a local change made while another writer's change waited no longer fitted after it and was not made (the reason `merge`, DOCE-COLLAB-4.13), so the writer checks the text and makes it again. A change the edit lock refuses (the reason `locked`, DOCE-EDITING-4.1), suggested or not, is told by the same banner under its own title (`editLocked`, "Part of the selection is locked, so nothing changed"), saying that locked content cannot be changed and to select only what is not locked. The banner goes at the writer's next change of the document, and dismissed it stays hidden until the next refusal. A host reads the same reason from the state (`getSuggestionRefusal`).
 
-Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`
-Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx`, `src/collab/rebase.test.ts`
+Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/engine/writer-change.ts`
+Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx`, `src/components/document-editor/edit-locked-banner.test.tsx`, `src/collab/rebase.test.ts`, `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITOR-7.9 - A page header or footer cut off
 

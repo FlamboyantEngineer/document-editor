@@ -1,7 +1,8 @@
 // The HTML source of the header and the footer, each edited in a dialog with a code editor beside
 // the in-place editing: the scope's own content, or the one it inherits while it has none, as the
 // markup its blocks write. Applying reads the markup as pasted content is read, through the schema,
-// so nothing the schema does not know survives, and sets it as the scope's own content. A region
+// so nothing the schema does not know survives, leaves out what only the body holds (a page break,
+// a list, a footnote marker), and sets it as the scope's own content. A region
 // that takes its parent's has no source of its own to edit.
 
 import { Button } from '@flamboyantengineer/ui-components/button';
@@ -9,6 +10,7 @@ import { CodeGlyph } from '@flamboyantengineer/ui-components/core';
 import { PropertyRow } from '@flamboyantengineer/ui-components/property-panel';
 import { useState } from 'react';
 import { isStoredTyped } from '../../model/format/format-records.js';
+import { BODY_ONLY_NAMES, type BodyOnlyKind } from '../../model/format/region-content.js';
 import type { StoredContent } from '../../model/index.js';
 import type { JsonValue } from '../../utils/value-guards.js';
 import type { RegionSourceDialog } from './region-source-dialog.js';
@@ -21,14 +23,22 @@ export interface RegionSourceLabels {
   readonly regionSource: (region: string) => string;
   readonly regionSourceField: string;
   readonly applyRegionSource: string;
+  /** Says what applying leaves out: content only the body holds, by its kinds. */
+  readonly regionLeftOut: (kinds: readonly BodyOnlyKind[]) => string;
   readonly regionNames: Readonly<Record<RegionKey, string>>;
 }
+
+// Names joined as English lists them: `a`, `a and b`, `a, b and c`.
+const listOf = (names: readonly string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
 
 /** The English text of the header's and footer's HTML source. */
 export const DEFAULT_REGION_SOURCE_LABELS: RegionSourceLabels = {
   regionSource: (region) => `${region} HTML`,
   regionSourceField: 'HTML',
   applyRegionSource: 'Apply',
+  regionLeftOut: (kinds) =>
+    `Applying leaves out what only the body holds: ${listOf(kinds.map((kind) => BODY_ONLY_NAMES[kind]))}.`,
   regionNames: { header: 'Header', footer: 'Footer' },
 };
 
@@ -79,6 +89,7 @@ function RegionSourceRow({ context, region }: { context: Rows; region: RegionKey
           title={name}
           fieldLabel={labels.regionSourceField}
           applyLabel={labels.applyRegionSource}
+          leftOutLabel={labels.regionLeftOut}
           content={shownContent(context, region)}
           owner={owner}
           onApply={(content) => target.set([region, 'content'], jsonOf(content))}

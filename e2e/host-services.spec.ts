@@ -6,6 +6,33 @@ const embed = (page: Page) => content(page).locator('.de-embed').first();
 const log = (page: Page) => page.getByRole('list', { name: 'Host log' });
 
 test.describe('host services', () => {
+  test('DOCE-EDITOR-6.41 takes the Enter ProseMirror reads from a change of the text without an error', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('host-services');
+    const menubar = (name: string) => page.getByRole('menubar').getByRole('menuitem', { name });
+    const item = (name: RegExp) => page.getByRole('menu').last().getByRole('menuitem', { name });
+    // A list of figures after the first heading, then a code block from the Insert menu, and a tab
+    // typed where the selection then is: the browser changes the page's text, which ProseMirror
+    // reads as an Enter and hands to the key handlers as a key event of its own making.
+    await menubar('Insert').click();
+    await item(/^List of contents/).click();
+    await item(/^List of figures/).click();
+    await expect(content(page).locator('[data-contents-type="figures"]')).toHaveCount(1);
+    await menubar('Insert').click();
+    await item(/^Code/).click();
+    await item(/^Code block/).click();
+    await expect(content(page).locator('.doc-code-figure')).toHaveCount(1);
+    const second = content(page).locator('.pm-page-content').first().locator(':scope > *').nth(1);
+    await expect(second).toHaveAttribute('data-contents-type', 'figures');
+    await page.keyboard.type('\t');
+    // The Enter added an empty paragraph after the heading, and the page reported no error (the
+    // fixture's check).
+    await expect(second).toHaveText('');
+    await expect(second).toHaveJSProperty('tagName', 'P');
+  });
+
   test('DOCE-LABS-3.3 marks embedded data the host changed, removed or denied, and takes its update', async ({
     lab,
     page,

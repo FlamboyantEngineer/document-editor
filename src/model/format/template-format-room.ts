@@ -1,13 +1,16 @@
 // Whether a template's pages leave room for text. Down, a page's height less its margins and the
 // least room its header and footer take must hold three lines of its paragraph text; across, its
-// width less its left and right margins must hold ten characters of it. A header or footer takes
-// room only when it holds content, then at least its least height and its spacing to the content.
-// Their content's own height is the layout's to find; this reads only what the settings fix. Each
-// scope's text settings then keep their bounds within that room (`textBoundProblems`).
+// width less its left and right margins must hold ten characters of it. A header or footer takes at
+// least its set height and its spacing to the content, which the pages keep whether or not it
+// holds content, and those may take at most what its content may: a third of the page between its
+// margins (`regionMaxHeight`). Their content's own height is the layout's to find; this reads only
+// what the settings fix. Each scope's text settings then keep their bounds within that room
+// (`textBoundProblems`).
 
 import { isFields } from '../../utils/value-guards.js';
 import { BASE_TEMPLATE } from '../templates/base-template.js';
 import { lengthToCssPx, PAGE_SIZE_DIMENSIONS } from '../templates/template-css-values.js';
+import { regionMaxHeight } from '../templates/template-properties.js';
 import type { PageSettings, TemplateFile, TemplateSection } from './template-format.js';
 import {
   type BoundProblem,
@@ -31,15 +34,14 @@ const LEAST_LINES = 3;
 const pixels = (length: string | null | undefined) =>
   Number.parseFloat(lengthToCssPx(length) ?? '0') || 0;
 
-// The least room a header or footer takes: none when it holds nothing.
+// The least room a header or footer takes: its set height and its spacing to the content.
 function regionRoom(
   template: TemplateFile,
   section: TemplateSection | null,
   name: 'header' | 'footer',
 ) {
   const region = resolveSectionRegion(template, section, name);
-  if (!Array.isArray(region?.content) || region.content.length === 0) return 0;
-  return pixels(region.height) + pixels(region.spacingToContent);
+  return { height: pixels(region?.height), spacing: pixels(region?.spacingToContent) };
 }
 
 // A page's height less its top and bottom margins, and its width less its left and right ones;
@@ -57,11 +59,13 @@ function pageRoom(page: PageSettings) {
   };
 }
 
-// The room a scope's pages leave for text, with its paragraph text's size, and its resolved
-// styles and footnote settings.
+// The room a scope's pages leave for text, with its paragraph text's size, its header's and
+// footer's least room and the most they may take, and its resolved styles and footnote settings.
 function scopeOf(template: TemplateFile, section: TemplateSection | null) {
   const page = pageRoom(mergeTemplateSettings(template.page ?? {}, section?.page));
-  const regions = regionRoom(template, section, 'header') + regionRoom(template, section, 'footer');
+  const header = regionRoom(template, section, 'header');
+  const footer = regionRoom(template, section, 'footer');
+  const regions = header.height + header.spacing + footer.height + footer.spacing;
   const styles = mergeTemplateSettings(template.styles ?? {}, section?.styles);
   const paragraph = styles.paragraph ?? {};
   // A size too small to read, reported as such, measures nothing.
@@ -73,15 +77,41 @@ function scopeOf(template: TemplateFile, section: TemplateSection | null) {
     text,
   };
   const footnotes = mergeTemplateSettings(template.footnotes ?? {}, section?.footnotes);
-  return { room, line: text * readableLineHeight(paragraph.lineHeight), styles, footnotes };
+  const most = page.height === null ? Number.POSITIVE_INFINITY : regionMaxHeight(page.height);
+  return {
+    room,
+    line: text * readableLineHeight(paragraph.lineHeight),
+    styles,
+    footnotes,
+    regions: { header, footer, most },
+  };
+}
+
+const REGION_SPACES = { header: 'the space below it', footer: 'the space above it' } as const;
+
+// The header's or footer's settings that take more than a third of the page between its margins,
+// at the setting that passes it: the height, or the space to the content after it.
+function regionProblems({ header, footer, most }: ReturnType<typeof scopeOf>['regions']) {
+  const basis = JSON.stringify(Math.round(most * 100) / 100);
+  return (['header', 'footer'] as const).flatMap((name): BoundProblem[] => {
+    const { height, spacing } = name === 'header' ? header : footer;
+    if (height + spacing <= most) return [];
+    if (height > most) {
+      const message = 'takes more than a third of the page between its margins';
+      return [{ path: `${name}.height`, message, basis }];
+    }
+    const message = `with ${REGION_SPACES[name]} takes more than a third of the page between its margins`;
+    return [{ path: `${name}.spacingToContent`, message, basis }];
+  });
 }
 
 // What keeps a scope's pages from leaving room for text, by path in the scope.
 function scopeProblems(template: TemplateFile, section: TemplateSection | null): BoundProblem[] {
-  const { room, line, styles, footnotes } = scopeOf(template, section);
-  const problems: BoundProblem[] = [];
+  const { room, line, styles, footnotes, regions } = scopeOf(template, section);
+  // A header or footer past its share is reported by its own setting, not again as the page's.
+  const problems: BoundProblem[] = regionProblems(regions);
   const basis = JSON.stringify([room, line]);
-  if (room.height !== null && room.height < LEAST_LINES * line) {
+  if (!problems.length && room.height !== null && room.height < LEAST_LINES * line) {
     problems.push({
       path: 'page',
       message: 'leaves no room for three lines of text between its margins, header and footer',
@@ -96,9 +126,10 @@ function scopeProblems(template: TemplateFile, section: TemplateSection | null):
     });
   }
   // A side with no room for text is reported once, not again by every length that exceeds it.
+  const short = problems.some(({ path }) => path !== 'page.margins');
   const bounded: TextRoom = {
     ...room,
-    height: problems.some(({ path }) => path === 'page') ? null : room.height,
+    height: short ? null : room.height,
     width: problems.some(({ path }) => path === 'page.margins') ? null : room.width,
   };
   return [...problems, ...textBoundProblems({ styles, footnotes }, bounded)];
