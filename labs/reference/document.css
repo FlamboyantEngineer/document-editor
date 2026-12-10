@@ -701,7 +701,8 @@ div.de-host-view {
 /* The empty end after an inline node takes back more room than any line takes, so its line always
    fits at it: the browser never breaks between a node wider than its column and its end, which
    would draw an empty line. So does the space ending a part's last line inside inline code, which
-   a later part continues, so the code's padding after it never wraps its last word. */
+   a later part continues, or a line before a break among inserted words, such as a variable's
+   value, so the code's padding after it never wraps its last word or the break. */
 :where(.de-document-editor) .de-forced-lines__end:empty::before,
 :where(.de-document-editor) .de-forced-lines__part-end::after {
   content: '';
@@ -716,6 +717,13 @@ div.de-host-view {
 
 :where(.de-document-editor) .de-forced-lines__start {
   padding-inline-start: var(--de-line-indent, 0);
+}
+
+/* A line holding a tab is moved in by its indent, which the browser lays out as if it were not, so
+   its tab stops count from the line's start, as the engine counts them. */
+:where(.de-document-editor) .de-forced-lines__shifted {
+  position: relative;
+  inset-inline-start: var(--de-line-indent, 0);
 }
 
 /* A line that starts among words drawn in the block that are not its content, such as a
@@ -972,6 +980,15 @@ div.de-host-view {
   li[data-orphaned-list-continuation]
   > .de-task-content
   > p:first-child:not([data-id]) {
+  display: none;
+}
+
+/* So does the empty paragraph a layout section's split leaves in a column with nothing on that
+   side: the column takes only its padding (DOCE-PAGINATION-4.7). */
+:where(.de-document-editor)
+  .pm-page-content
+  .doc-layout-column
+  > p[data-continuation-placeholder]:only-child {
   display: none;
 }
 
@@ -1647,9 +1664,13 @@ div.de-host-view {
    (DOCE-PAGINATION-7.2): its marker's and its entry's number is drawn in a box one digit wide,
    centred on it, a number of more digits compressed toward that width and overhanging it a little
    on both sides, so no line moves. The box is an em tall with as much margin taken off, so it adds
-   nothing to its line, which a marker's takes no height of, yet a link around it has a box to click. */
+   nothing to its line, which a marker's takes no height of, yet a link around it has a box to click.
+   Its number is centred in the box's height too, so the box's baseline is the number's and the
+   point its margins leave sits where the number's own text would put it, the middle of its
+   glyphs, not below the baseline, where it would deepen a line set tighter than the number's font. */
 :where(.de-document-editor) .de-forced-lines__digits {
   display: inline-flex;
+  align-items: center;
   justify-content: center;
   inline-size: 1ch;
   block-size: 1em;

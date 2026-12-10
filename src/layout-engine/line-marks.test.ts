@@ -14,6 +14,15 @@ import type { TextLine } from './line-table.js';
 const paragraph = (text: string) =>
   documentSchema.node('paragraph', null, text ? [documentSchema.text(text)] : []);
 
+// The break before a line that starts at 8 among a value's words, at `side`.
+const breakAt = (side: number) => ({
+  from: 8,
+  to: 8,
+  class: 'de-forced-lines__break',
+  side,
+  style: undefined,
+});
+
 // Lines of `perLine` characters, each 10px wide, starting `left` in from the content edge.
 function table(size: number, perLine: number, options: Partial<JustifiedLines> = {}) {
   const lines: TextLine[] = [];
@@ -79,6 +88,34 @@ describe('lineMarks', () => {
       { from: 0, to: 1, class: 'de-forced-lines__start', style: '--de-line-indent: 5.000px' },
       { from: 2, to: 3, class: 'de-forced-lines__end' },
       { from: 9, to: 10, class: 'de-forced-lines__start', style: '--de-line-indent: 5.000px' },
+    ]);
+  });
+
+  it('DOCE-PAGINATION-11.2 moves a line holding a tab in by its indent, its tab stops left where they are', () => {
+    // Right-aligned lines: the first holds a tab and is drawn moved whole, the second starts at
+    // its indent. A line that ends at a hard break is moved up to the break.
+    const node = documentSchema.node('paragraph', null, [
+      documentSchema.text('a\tbcdefgh'),
+      documentSchema.node('hard_break'),
+      documentSchema.text('ij\tk'),
+    ]);
+    const at = { width: 10, left: 30, top: 0, height: 20 };
+    const broken: TextLine[] = [
+      { ...at, from: 0, to: 10, end: 'break' },
+      { ...at, from: 10, to: 15, end: 'end' },
+    ];
+    expect(lineMarks(node, { ...table(15, 5), lines: broken })).toEqual([
+      { from: 0, to: 9, class: 'de-forced-lines__shifted', style: '--de-line-indent: 30.000px' },
+      { from: 10, to: 15, class: 'de-forced-lines__shifted', style: '--de-line-indent: 30.000px' },
+    ]);
+    const wrapped = lineMarks(paragraph('ab\tcdefghij'), {
+      ...table(12, 6),
+      lines: table(12, 6).lines.map((each) => ({ ...each, left: 30 })),
+    });
+    expect(wrapped).toEqual([
+      { from: 0, to: 6, class: 'de-forced-lines__shifted', style: '--de-line-indent: 30.000px' },
+      { from: 5, to: 6, class: 'de-forced-lines__end' },
+      { from: 6, to: 7, class: 'de-forced-lines__start', style: '--de-line-indent: 30.000px' },
     ]);
   });
 
@@ -172,6 +209,39 @@ describe('lineMarks', () => {
         style: '--de-line-indent: 4.000px',
       },
     ]);
+  });
+
+  it("DOCE-PAGINATION-11.11 keeps a line ending with a space in inline code fitting before a variable's value starts the next", () => {
+    // `aaaa`, code `bb ` and a variable whose value's words `A` and `B` are drawn at 8, sides 1 and
+    // 3, the next line starting at its break at side 0, before them.
+    const code = documentSchema.marks.code?.create();
+    if (!code) throw new Error('code');
+    const variable = documentSchema.node('template_variable', { variableKey: 'document.title' });
+    const node = documentSchema.node('paragraph', null, [
+      documentSchema.text('aaaa'),
+      documentSchema.text('bb ', [code]),
+      variable,
+    ]);
+    const [first] = table(8, 8).lines;
+    if (!first) throw new Error('one line');
+    const valueWords = [
+      { at: 8, side: 1, spaces: 1 },
+      { at: 8, side: 3, spaces: 0 },
+    ];
+    const broken = (side: number) => [
+      { ...first, end: 'wrap' as const },
+      { ...first, from: 8, to: 8, side },
+    ];
+    const marks = (lines: TextLine[]) => lineMarks(node, { ...table(8, 8), lines, valueWords });
+    // The code's space ends the line, after which the stylesheet keeps it fitting.
+    expect(marks(broken(0))).toEqual([
+      { from: 6, to: 7, class: 'de-forced-lines__part-end' },
+      breakAt(0),
+    ]);
+    // The value's first word ends the line: the space is inside it, and takes no mark.
+    expect(marks(broken(2))).toEqual([breakAt(2)]);
+    // A value not drawn by words takes none either.
+    expect(lineMarks(node, { ...table(8, 8), lines: broken(0) })).toEqual([breakAt(0)]);
   });
 
   it('DOCE-PAGINATION-13.1 ends and starts a line at the edges of math, never inside it', () => {

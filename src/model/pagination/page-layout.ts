@@ -200,12 +200,20 @@ function ruleFor(rules: LayoutRules, node: ProseMirrorNode): LayoutRule {
   return rule.size ? { ...rule, split: undefined } : rule;
 }
 
-/** The height blocks take stacked, with each pair's margins collapsed and no outer margins. */
+// A page break is a marker that ends its page: the block before it is the page's last, so no
+// margin parts them (DOCE-PAGINATION-2.2).
+const endsMarker = (block: LayoutBlock) => block.node.type.name === 'page_break';
+
+/**
+ * The height blocks take stacked, with each pair's margins collapsed and no outer margins; a page
+ * break after a block leaves that block's bottom margin outer.
+ */
 export function measureStackedHeight(blocks: readonly LayoutBlock[]): number {
   let height = 0;
   blocks.forEach((block, index) => {
     const previous = index > 0 ? blocks[index - 1] : undefined;
-    const gap = previous ? Math.max(previous.marginBottom, block.marginTop, 0) : 0;
+    const parted = previous && !endsMarker(block);
+    const gap = parted ? Math.max(previous.marginBottom, block.marginTop, 0) : 0;
     height += gap + Math.max(0, block.height);
   });
   return snap(height);

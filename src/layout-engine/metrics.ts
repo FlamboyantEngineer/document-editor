@@ -109,18 +109,29 @@ export function createStruts({
   };
 }
 
-// A font's ascent and descent as Chromium's layout takes them: in whole device pixels at the
-// ratio `scale`, and, where Chromium positions glyphs at subpixels (unhinted text, as the pages
-// draw theirs, or any ratio other than 1), with a pixel moved from the ascent to a descent that
-// rounding shortened.
+/** The steps of a size Chromium's font cache keeps a font at: hundredths of a device pixel. */
+const SIZE_STEPS = 100;
+
+// The size Chromium reads a font's metrics at: its font cache keys a font by its size in device
+// pixels cut to hundredths, in single precision, and makes the font at that size, so text drawn
+// at 10.6667px takes the ascent and descent of 10.66px (DOCE-PAGINATION-9.5).
+function cachedSize(size: number): number {
+  return Math.trunc(Math.fround(Math.fround(size) * SIZE_STEPS)) / SIZE_STEPS;
+}
+
+// A font's ascent and descent as Chromium's layout takes them: at the size its font cache keeps
+// the font at, in whole device pixels at the ratio `scale`, and, where Chromium positions glyphs
+// at subpixels (unhinted text, as the pages draw theirs, or any ratio other than 1), with a pixel
+// moved from the ascent to a descent that rounding shortened.
 function fontMetrics(
   perPixel: Strut | null,
   size: number,
   { scale, subpixel }: { readonly scale: number; readonly subpixel: boolean },
 ): Strut {
   const unit = perPixel ?? { ascent: FALLBACK_ASCENT, descent: 1 - FALLBACK_ASCENT };
-  const exactDescent = unit.descent * size * scale;
-  let ascent = Math.round(unit.ascent * size * scale);
+  const pixels = cachedSize(size * scale);
+  const exactDescent = unit.descent * pixels;
+  let ascent = Math.round(unit.ascent * pixels);
   let descent = Math.round(exactDescent);
   if (subpixel && descent < exactDescent && ascent >= 1) {
     ascent -= 1;

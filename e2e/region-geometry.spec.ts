@@ -254,6 +254,60 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
     expect(await readRegionGeometry(page)).toEqual([]);
   });
 
+  test("DOCE-PAGINATION-7.2 an entry numbered on its page takes no depth from its number's box at line height 1", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+    await open(page, 'minimal-paragraph', 100);
+    // Numbered on each page, the entry's number is drawn in a one-digit box in its own font, which
+    // stood below the baseline of an entry set tighter than that font and deepened its line.
+    const template: TemplateFile = {
+      formatVersion: 1,
+      id: 'tight-page-numbered-notes',
+      parent: 'regression-base',
+      footnotes: {
+        numbering: 'page',
+        text: { font: 'Lab Geist', size: '7pt', lineHeight: 1 },
+      },
+    };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      template: { id: 'tight-page-numbered-notes' },
+      sections: [
+        {
+          name: 'main',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'A paragraph with a note.' },
+                {
+                  type: 'footnote',
+                  attrs: { id: 'fn-tight', elementId: 'note-tight' },
+                  content: [{ type: 'text', text: 'A note on one line.' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    await page.evaluate(
+      async ([doc, tpl]) => {
+        window.regressionLab.load(doc, tpl);
+        await new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        });
+        window.regressionLab.drawAllLines(true);
+        await document.fonts.ready;
+        return window.stressLab.whenSettled();
+      },
+      [file, template] as const,
+    );
+    await expect(page.locator('.pm-footnote-entry-number .de-forced-lines__digits')).toHaveCount(1);
+    expect(await readRegionGeometry(page)).toEqual([]);
+  });
+
   test('DOCE-PAGINATION-11.9 a caption in a header or footer draws no number, as the engine lays it out', async ({
     page,
   }, testInfo) => {

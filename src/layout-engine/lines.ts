@@ -32,8 +32,15 @@ interface RunLine {
 
 /** Prepared runs and their lines, kept between layouts. */
 export interface LineCache {
-  /** Lays a run of a block out at its first line's width and the other lines' width. */
-  readonly lines: (run: TextRun, widths: LineWidths, block: WeakKey) => readonly RunLine[];
+  /**
+   * Lays a run of a block out at its first line's width and the other lines' width, its tabs'
+   * stops counted in the block's font when given.
+   */
+  readonly lines: (
+    run: TextRun,
+    widths: LineWidths,
+    block: { readonly key: WeakKey; readonly font?: string | undefined },
+  ) => readonly RunLine[];
   /** How many runs were found prepared, and how many had to be prepared. */
   readonly stats: () => CacheStats;
 }
@@ -67,6 +74,11 @@ interface LineLayoutInput {
   readonly restStart: number;
   /** The block the runs are of, which keeps them prepared while it lives. */
   readonly block: WeakKey;
+  /**
+   * The block's font, in which Chromium counts every tab's stops and least advance, whatever the
+   * font of the text holding the tab; each item's own when not given.
+   */
+  readonly font?: string | undefined;
   /** A caption's label: its item in the first run, and its text. */
   readonly label?: { readonly item: number; readonly text: string } | undefined;
 }
@@ -123,8 +135,8 @@ export function createLineCache(language: string | undefined): LineCache {
   };
   return {
     stats: () => ({ hits, misses }),
-    lines(run, widths, block) {
-      const key = JSON.stringify(run.items);
+    lines(run, widths, { key: block, font }) {
+      const key = `${font ?? ''}\n${JSON.stringify(run.items)}`;
       let own = byBlock.get(block);
       if (!own) {
         own = new Map();
@@ -137,7 +149,7 @@ export function createLineCache(language: string | undefined): LineCache {
         misses += 1;
         setLocale(language);
         entry = {
-          run: prepareRichInline([...run.items], { whiteSpace: 'pre-wrap' }),
+          run: prepareRichInline([...run.items], { whiteSpace: 'pre-wrap', blockFont: font }),
           widths: new Map(),
         };
       }
@@ -185,7 +197,8 @@ function runLines(
   const { width, leading, firstStart, restStart } = input;
   const opening = first ? firstStart : restStart;
   const widths = { first: width - opening, rest: width - restStart };
-  const lines = run.items.length ? cache.lines(run, widths, input.block) : [];
+  const block = { key: input.block, font: input.font };
+  const lines = run.items.length ? cache.lines(run, widths, block) : [];
   if (!lines.length) {
     const empty = { from: run.start, side: undefined, inWord: false, width: 0, height: leading };
     return [{ ...empty, start: opening, lastOfRun: true, run }];

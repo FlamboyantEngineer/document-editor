@@ -153,6 +153,17 @@ const forced = (id: string, lines: number) => {
   return block;
 };
 
+// A numbered heading drawn on forced lines, `lines` of them 30 pixels tall.
+const numbered = (id: string, number: string, lines: number) => {
+  const block = forced(id, lines);
+  const heading = document.createElement('h2');
+  heading.className = block.className;
+  Object.assign(heading.dataset, block.dataset, { number });
+  heading.textContent = block.textContent;
+  heading.getBoundingClientRect = () => new DOMRect(0, 0, 300, 30 * lines);
+  return heading;
+};
+
 // Draws every range's boxes on lines 20 pixels apart, `lines` of them.
 function drawLines(lines: number) {
   const boxes = Array.from({ length: lines }, (_, line) => new DOMRect(0, line * 20, 100, 18));
@@ -219,6 +230,34 @@ describe('findWrappedLines', () => {
     expect(findWrappedLines(root)).toEqual([]);
   });
 
+  it('DOCE-PAGINATION-11.4 reads the hard break ending a line drawn moved in by its indent on that line', () => {
+    // A right-aligned line holding a tab is drawn moved in by 60 pixels, raised text on it; its
+    // break is not moved, so it is drawn 60 pixels before the line's end, where the line would be.
+    const boxes = new Map([
+      ['tab\tbed ', new DOMRect(60, 0, 40, 16)],
+      ['raised', new DOMRect(100, -4, 40, 12)],
+      ['after', new DOMRect(0, 20, 50, 16)],
+    ]);
+    Object.assign(Range.prototype, {
+      getClientRects(this: Range) {
+        return [boxes.get(this.startContainer.textContent ?? '') ?? new DOMRect(0, 0, 0, 0)];
+      },
+    });
+    const block = forced('moved', 2);
+    const shifted = document.createElement('span');
+    shifted.className = 'de-forced-lines__shifted';
+    shifted.style.setProperty('--de-line-indent', '60px');
+    const sup = document.createElement('sup');
+    sup.textContent = 'raised';
+    shifted.append('tab\tbed ', sup);
+    const end = lineBreak(0);
+    end.getClientRects = () => rectList(new DOMRect(80, 0, 0, 16));
+    block.replaceChildren(shifted, end, 'after');
+    const root = document.createElement('div');
+    root.append(block);
+    expect(findWrappedLines(root)).toEqual([]);
+  });
+
   it('DOCE-PAGINATION-11.4 counts a superscript followed by a subscript on one row, at a line start too', () => {
     // `x` with a superscript then a subscript that barely overlap, starting a line, then the text
     // after them, then the next line.
@@ -262,11 +301,93 @@ describe('findWrappedLines', () => {
     expect(findWrappedLines(root)).toEqual([{ elementId: 'marks', computed: 1, drawn: 2 }]);
   });
 
+  it('DOCE-PAGINATION-11.4 starts a row at a one-glyph line drawn under the last glyph of the line before it', () => {
+    // The boxes Chromium draws a narrow cell's `ry/long/path` and `?` lines in, the second
+    // aligned to the end: glyphs taller than the lines overlap the row above, and the `?` starts
+    // inside the `h` above it, further on than that line starts.
+    const boxes = [
+      new DOMRect(6.14, 166, 81.88, 21),
+      new DOMRect(88.02, 166, 9.32, 21),
+      new DOMRect(89.13, 184.7, 8.28, 21),
+    ];
+    Object.assign(Range.prototype, { getClientRects: () => boxes });
+    const root = document.createElement('div');
+    root.append(forced('cell', 2));
+    expect(findWrappedLines(root)).toEqual([]);
+    root.firstElementChild?.setAttribute('data-lines', '1');
+    expect(findWrappedLines(root)).toEqual([{ elementId: 'cell', computed: 1, drawn: 2 }]);
+  });
+
+  it('DOCE-PAGINATION-11.4 counts the first line of a heading whose number stands alone on it', () => {
+    const style = document.createElement('style');
+    style.textContent =
+      'h2.de-forced-lines { line-height: 30px; font-size: 20px } h2[data-number]::before { content: attr(data-number) }';
+    document.head.append(style);
+    // A long word that does not fit beside the number starts on the second line, 30 pixels down,
+    // then wraps once more; a subscript alone on the first line starts lower, but on its line.
+    const tops = [33.5, 63.5];
+    Object.assign(Range.prototype, {
+      getClientRects: () => tops.map((top) => new DOMRect(0, top, 300, 23)),
+    });
+    const root = document.createElement('div');
+    root.append(numbered('alone', '3.1 ', 3));
+    document.body.append(root);
+    expect(findWrappedLines(root)).toEqual([]);
+    // At a zoom of 50 percent the boxes are drawn at half their size, the styles' lengths kept.
+    tops.splice(0, 2, 16.75, 31.75);
+    const zoomed = numbered('zoomed', '3.1 ', 3);
+    zoomed.getBoundingClientRect = () => new DOMRect(0, 0, 150, 45);
+    Object.defineProperty(zoomed, 'offsetHeight', { value: 90 });
+    root.replaceChildren(zoomed);
+    expect(findWrappedLines(root)).toEqual([]);
+    tops.splice(0, 2, 6);
+    root.replaceChildren(numbered('lowered', '1. ', 1));
+    expect(findWrappedLines(root)).toEqual([]);
+    root.remove();
+    style.remove();
+  });
+
+  it('DOCE-PAGINATION-11.4 reads no row from the empty widget that ends a line after an inline node', () => {
+    // At a zoom of 50 percent: an image alone on its line, the empty widget after it drawn lower,
+    // reaching into the next line, and that line's text starting just before the widget.
+    const text = new DOMRect(27.69, 220.59, 21, 10);
+    Object.assign(Range.prototype, { getClientRects: () => [text] });
+    const image = document.createElement('img');
+    image.contentEditable = 'false';
+    image.getClientRects = () => rectList(new DOMRect(0, 196.77, 29, 21.5));
+    const widget = document.createElement('span');
+    widget.contentEditable = 'false';
+    widget.getClientRects = () => rectList(new DOMRect(29, 211.27, 0, 10));
+    const block = forced('image', 2);
+    block.replaceChildren(image, widget, '$9.99');
+    const root = document.createElement('div');
+    root.append(block);
+    document.body.append(root);
+    expect(findWrappedLines(root)).toEqual([]);
+    root.remove();
+  });
+
   it('DOCE-PAGINATION-11.4 counts a short code row before a row that starts at the same edge', () => {
     const boxes = [new DOMRect(0, 0, 9.6, 18), new DOMRect(0, 16.8, 76.8, 18)];
     Object.assign(Range.prototype, { getClientRects: () => boxes });
     const root = document.createElement('div');
     root.append(forced('code-rows', 1));
     expect(findWrappedLines(root)).toEqual([{ elementId: 'code-rows', computed: 1, drawn: 2 }]);
+  });
+
+  it('DOCE-PAGINATION-11.4 counts an empty code line whose row overlaps the next', () => {
+    // The boxes Chromium draws a code block in that starts with an empty line, at 100 percent:
+    // Courier New's 22 pixel box on rows 21.47 pixels apart. The empty line's line feed has no
+    // width; the line after it, and that line's own line feed at its end, follow.
+    const boxes = [
+      new DOMRect(326.73, 379.38, 0, 22),
+      new DOMRect(326.73, 400.84, 302.28, 22),
+      new DOMRect(629.01, 400.84, 0, 22),
+      new DOMRect(326.73, 422.31, 403.05, 22),
+    ];
+    Object.assign(Range.prototype, { getClientRects: () => boxes });
+    const root = document.createElement('div');
+    root.append(forced('empty-code-line', 3));
+    expect(findWrappedLines(root)).toEqual([]);
   });
 });

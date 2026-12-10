@@ -130,9 +130,13 @@ export function readDrawnLines(
         const endOf = (rect: DOMRect) => (rtl ? -rect.left : rect.right);
         // The line being read, from its highest top to its lowest bottom, and the box drawn last.
         let row: { top: number; bottom: number } | null = null;
+        // The first line's row, once read.
+        const firstRows: { top: number; bottom: number }[] = [];
         let last: DOMRect | null = null;
         type BoxKind = 'text' | 'atom' | 'break';
         let lastKind: BoxKind = 'text';
+        // How far the box drawn last was moved in with a line holding a tab (de-forced-lines__shifted).
+        let lastMoved = 0;
         // A grapheme, or a hard break, starts the next line where it goes back before the box
         // drawn last and down, or lies wholly below the line, as the next line's first does; a
         // superscript followed by text or a subscript stays on its line whatever their heights, as
@@ -140,24 +144,46 @@ export function readDrawnLines(
         // the next, wherever it is drawn along it: after words the block does not hold, as a
         // caption's label in parts. One drawn nowhere, such as a collapsed space, stays on the
         // line it follows.
-        const place = (rect: DOMRect | undefined, kind: BoxKind = 'text') => {
-          if (!rect) return;
+        const place = (drawn: DOMRect | undefined, kind: BoxKind = 'text', moved = 0) => {
+          if (!drawn) return;
+          // A hard break is not moved with the line it ends (de-forced-lines__shifted): it is
+          // read where that line is drawn.
+          const by = kind === 'break' && moved === 0 ? (rtl ? -lastMoved : lastMoved) : 0;
+          const rect = by ? new DOMRect(drawn.x + by, drawn.y, drawn.width, drawn.height) : drawn;
           if (row && last) {
             const shift = startOf(rect) - startOf(last);
-            const sameStart = Math.abs(shift) <= 0.5 && last.width > 1.5 && rect.top > last.top + 2;
+            // An empty line's break is drawn without width where the next line starts: what follows
+            // it at its start and lower is on the next line, though rows overlap where the line
+            // height is below the font's box (code at 1.15).
+            const sameStart =
+              Math.abs(shift) <= 0.5 &&
+              (last.width > 1.5 || lastKind === 'break') &&
+              rect.top > last.top + 2;
             // A wide atom can stand alone, with the next line indented into its width.
             const belowAtom =
               lastKind === 'atom' && shift < last.width - 1.5 && rect.top > last.top + 2;
-            const back = (shift < -1.5 || sameStart || belowAtom) && rect.top > row.top + 2;
+            // Two boxes on one row never overlap along it: one drawn lower that starts before the
+            // box before it ends is the next line's, as a short line aligned to the end whose one
+            // glyph lies under the last glyph of the line before it.
+            const inside = startOf(rect) < endOf(last) - 1.5 && rect.top > last.top + 2;
+            const back =
+              (shift < -1.5 || sameStart || belowAtom || inside) && rect.top > row.top + 2;
             const below =
               rect.top >= row.bottom - 0.5 &&
               (kind === 'break' ||
                 startOf(rect) <= endOf(last) + 0.5 ||
                 rect.top >= row.bottom + 2);
             if (back || below) {
+              if (!lines.length) firstRows.push(row);
               lines.push(line);
               line = '';
               row = null;
+            } else if (kind === 'break') {
+              // A hard break that ends the line it is on draws nothing there, and is not moved
+              // with a line drawn moved in by its indent: what follows is read against the box
+              // drawn before it.
+              row = { top: Math.min(row.top, rect.top), bottom: Math.max(row.bottom, rect.bottom) };
+              return;
             }
           }
           row = row
@@ -165,6 +191,7 @@ export function readDrawnLines(
             : { top: rect.top, bottom: rect.bottom };
           last = rect;
           lastKind = kind;
+          lastMoved = moved;
         };
         // Text the writer cannot edit is drawn beside the block's own: an atom's node view, a widget
         // inside the block. A block that is locked as a whole, such as a template's, is still read.
@@ -228,12 +255,43 @@ export function readDrawnLines(
             continue;
           }
           const text = node.nodeValue ?? '';
+          const shifted = node.parentElement?.closest('.de-forced-lines__shifted');
+          const moved =
+            shifted instanceof HTMLElement
+              ? Number.parseFloat(shifted.style.getPropertyValue('--de-line-indent')) || 0
+              : 0;
           for (const { index, segment } of graphemes.segment(text)) {
-            place(boxOf(node, index, segment.length));
+            // A line feed in preformatted text, such as code's, ends its line as a hard break does.
+            const kind = segment === '\n' ? 'break' : 'text';
+            place(boxOf(node, index, segment.length), kind, moved);
             line += segment.replaceAll('\u00a0', ' ');
           }
         }
+        if (!lines.length && row) firstRows.push(row);
         lines.push(line);
+        const [firstRow] = firstRows;
+        // What the block generates before its content, such as a heading's number, is drawn but
+        // not read: where the content's first row lies a row below the block's first line, that
+        // line holds the generated content alone, an empty line of the block's own text. A line's
+        // boxes start less than three quarters of a line below its top, a lowered subscript too.
+        const before = getComputedStyle(block, '::before');
+        const generated =
+          !['none', 'normal', ''].includes(before.content) && before.display.startsWith('inline');
+        if (firstRow && generated) {
+          const style = getComputedStyle(block);
+          // The styles' lengths are the block's own, drawn scaled by the page's zoom.
+          const box = block.getBoundingClientRect();
+          const scale =
+            block instanceof HTMLElement && block.offsetHeight > 0
+              ? box.height / block.offsetHeight
+              : 1;
+          const edge =
+            Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.paddingTop);
+          const lineHeight = style.lineHeight.endsWith('px')
+            ? Number.parseFloat(style.lineHeight)
+            : Number.parseFloat(style.fontSize) * 1.2;
+          if (firstRow.top - box.top - edge * scale > lineHeight * 0.75 * scale) lines.unshift('');
+        }
         return lines;
       });
     },

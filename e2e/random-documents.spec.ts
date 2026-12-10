@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
 import { keysOf } from '../src/components/keys-of.js';
+import type { StoredNode, TemplateFile, TextSettings } from '../src/model/index.js';
 import { readBlockGeometry } from './block-geometry.js';
 import { mismatchedLines, readDrawnLines, readDrawnPages } from './drawn-lines.js';
 import { expect, test, waitForLab } from './fixtures.js';
@@ -41,12 +42,12 @@ const KINDS: readonly TemplateKind[] = ['base', 'random', 'sections'];
  */
 const LISTED: Readonly<Record<ProfileName, Readonly<Record<TemplateKind, readonly number[]>>>> = {
   text: { base: [1, 2], random: [1, 2], sections: [1, 2] },
-  marks: { base: [2, 8], random: [7], sections: [4, 7] },
+  marks: { base: [2, 8], random: [3, 7], sections: [4, 7] },
   notes: { base: [1, 2], random: [3, 4], sections: [6, 8] },
-  tables: { base: [1], random: [4], sections: [6] },
+  tables: { base: [1, 2], random: [4, 12], sections: [6, 9] },
   lists: { base: [1, 2], random: [1, 3], sections: [4, 6] },
   objects: { base: [1, 2], random: [2, 5], sections: [1, 2] },
-  all: { base: [1, 2], random: [8], sections: [7] },
+  all: { base: [1, 2], random: [8, 10], sections: [7, 16] },
 };
 
 // The zooms to run, and the range of seeds to sweep beside the listed ones, for the weekly run:
@@ -128,6 +129,38 @@ async function differences(page: Page) {
 
 const NONE = { pages: 0, forced: [], lines: [], wrapped: [], geometry: [], regions: [], ends: [] };
 
+// A document of the given blocks in one section, on the base template with this paragraph style:
+// the minimal documents the seeds of issue 803's block heights were reduced to.
+function minimalDocument(
+  content: StoredNode[],
+  paragraph: TextSettings,
+  footnotes?: TemplateFile['footnotes'],
+): RandomDocument {
+  const { file, template } = randomDocument(1, 'text', 'base', 0);
+  return {
+    file: { ...file, sections: [{ name: 'body', content }] },
+    template: {
+      ...template,
+      styles: { ...template.styles, paragraph },
+      ...(footnotes && { footnotes }),
+    },
+  };
+}
+
+const text = (words: string): StoredNode => ({ type: 'text', text: words });
+const words = (count: number) =>
+  Array.from({ length: count }, (_, at) => `word${String(at % 7)}`).join(' ');
+const paragraph = (id: string, count: number): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: [text(words(count))],
+});
+const column = (id: string, content: StoredNode[]): StoredNode => ({
+  type: 'column',
+  attrs: { id },
+  content,
+});
+
 test.describe('DOCE-LABS-8.14 random documents are drawn as planned', () => {
   for (const profile of keysOf(PROFILES)) {
     for (const kind of KINDS) {
@@ -199,6 +232,74 @@ test.describe('DOCE-LABS-8.14 random documents are drawn as planned', () => {
     expect(await readDrawnLines(page, [{ page: 0, elementId: '82b10004', part: 0 }])).toEqual([
       ['Before', '', 'After'],
     ]);
+  });
+
+  test('DOCE-LABS-8.14 DOCE-PAGINATION-7.2 a footnote number adds no height to a tight line', async ({
+    page,
+  }) => {
+    const footnote = (id: string): StoredNode => ({
+      type: 'footnote',
+      attrs: { id: `fn-${id}`, elementId: id },
+      content: [text('A note.')],
+    });
+    const cited: StoredNode[] = [text(words(6)), footnote('a0000002'), text(words(30))];
+    cited.push(footnote('a0000003'), text(words(20)));
+    await open(
+      page,
+      minimalDocument(
+        [{ type: 'paragraph', attrs: { id: 'a0000001' }, content: cited }],
+        { font: 'Georgia', size: '9pt', lineHeight: 1 },
+        // Numbered on each page, a marker's number is drawn in its one-digit box.
+        { numbering: 'page' },
+      ),
+      100,
+    );
+    expect(await differences(page)).toEqual(NONE);
+  });
+
+  test('DOCE-LABS-8.14 DOCE-PAGINATION-9.5 a line of 8pt text holding math is as tall as planned', async ({
+    page,
+  }) => {
+    const math: StoredNode = { type: 'math', attrs: { source: String.raw`\sum_{i=1}^{n} i` } };
+    await open(
+      page,
+      minimalDocument(
+        [{ type: 'paragraph', attrs: { id: 'a0000001' }, content: [text('x '), math, text(' y')] }],
+        { font: 'Serif', size: '8pt', lineHeight: 1.15 },
+      ),
+      100,
+    );
+    expect(await differences(page)).toEqual(NONE);
+  });
+
+  test('DOCE-LABS-8.14 DOCE-PAGINATION-4.7 a column with nothing on a page takes only its padding', async ({
+    page,
+  }) => {
+    // The section splits after the fourth paragraph of its last column, so the next page holds
+    // only that column's last, small paragraph, shorter than a line of the empty paragraphs the
+    // other columns hold there.
+    const filler = Array.from({ length: 18 }, (_, at) => paragraph(`b00000${String(10 + at)}`, 40));
+    const long = Array.from({ length: 4 }, (_, at) => paragraph(`c00000${String(10 + at)}`, 12));
+    long.push({
+      type: 'paragraph',
+      attrs: { id: 'a0000008', style: 'small' },
+      content: [text('word0')],
+    });
+    const columns: StoredNode = {
+      type: 'columns',
+      attrs: { id: 'a0000002', preset: 'thirds' },
+      content: [
+        column('a0000003', [paragraph('a0000004', 4)]),
+        column('a0000005', [paragraph('a0000006', 4)]),
+        column('a0000007', long),
+      ],
+    };
+    await open(page, minimalDocument([...filler, columns], { size: '12pt', lineHeight: 1.5 }), 100);
+    const placeholders = page.locator(
+      '.pm-page .doc-layout-column > p[data-continuation-placeholder]',
+    );
+    await expect(placeholders).not.toHaveCount(0);
+    expect(await differences(page)).toEqual(NONE);
   });
 
   test('DOCE-LABS-8.14 a page drawn taller or wider than planned fails the check', async ({
