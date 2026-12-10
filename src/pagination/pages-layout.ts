@@ -21,7 +21,13 @@ import type { PrintedContents } from '../engine/contents.js';
 import { isMath, type TypesetMath } from '../engine/math-typeset.js';
 import { typesetMathOf } from '../engine/math-views.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
-import { drawnBlock, firstLineIndent, labelParts, lineMarks } from '../layout-engine/line-marks.js';
+import {
+  drawnBlock,
+  firstLineIndent,
+  labelParts,
+  lineMarks,
+  linesHeight,
+} from '../layout-engine/line-marks.js';
 import {
   getDocumentDirection,
   type ResolvedFootnoteSettings,
@@ -81,13 +87,16 @@ function jsonDoc(doc: ProseMirrorNode): PagesLayout['doc'] {
 function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutBlock[] {
   const rtl = getDocumentDirection(state.doc, engine.template) === 'rtl';
   return pagesForcedBlocks(state, engine, NO_INSERTED).flatMap((page) =>
-    page.flatMap(({ block: { node, pos, table, prefix, prefixed } }) => {
+    page.flatMap(({ block: { node, owner, pos, table, prefix, prefixed } }) => {
       if (!table) return [];
       const indent = prefixed ? firstLineIndent(table) : null;
+      // Drawn at its lines' planned height, but for code, whose gutter is drawn beside its lines.
+      const height = owner || node.type.spec.code === true ? null : linesHeight(table);
+      const style = [indent, height].filter(Boolean).join('; ');
       const marks = lineMarks(drawnBlock(node, table), table, { prefixed: Boolean(prefixed) });
       const block: Writable<PagesLayoutBlock> = { pos, lines: table.lines.length, marks };
       if (prefix) block.number = prefix;
-      if (indent) block.style = indent;
+      if (style) block.style = style;
       if (rtl) block.direction = 'rtl';
       if (table.text !== undefined) block.text = table.text;
       // A caption's label in its parts, where its lines break inside or after it.

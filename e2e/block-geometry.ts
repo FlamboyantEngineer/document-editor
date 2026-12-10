@@ -3,16 +3,20 @@
 // its planned height and top (`data-debug-height`, `data-debug-top`) and each page its room
 // (`data-debug-used` plus `data-debug-free`). The reader compares each block's drawn box with its
 // plan, the gap before it with the planned gap, the margin the last block draws below it with none,
-// and the lowest drawn bottom with the page's room.
+// and the lowest drawn bottom with the page's room. The pages draw each block on the engine's lines
+// at the lines' planned height (`--de-lines-height`, DOCE-PAGINATION-10.10), so the reader also lays
+// each such block, nested ones too, out without it and compares the height its lines take by
+// themselves with the plan: a line the browser draws taller than planned is not hidden by it.
 // Lengths are unscaled CSS pixels, so the zoom does not matter.
 
 import type { Page } from '@playwright/test';
 
 /**
  * What differs: a block's height, the gap above it, the margin a page's last block draws below it
- * (planned as none, DOCE-PAGINATION-2.2), or a page's content reaching past its room.
+ * (planned as none, DOCE-PAGINATION-2.2), a page's content reaching past its room, or the height a
+ * block's lines take drawn by themselves (`lines`).
  */
-export type GeometryKind = 'height' | 'gap' | 'end' | 'overflow';
+export type GeometryKind = 'height' | 'gap' | 'end' | 'overflow' | 'lines';
 
 /** One place where the drawn geometry is not the planned one. */
 export interface GeometryMismatch {
@@ -57,11 +61,48 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
         .find((child) => getComputedStyle(child).display !== 'none');
       return open && last ? Math.max(own, endMargin(last)) : own;
     };
+    const PAGES = ':not(.de-document-viewer) > .de-document-editor__content .pm-page';
     const found: GeometryMismatch[] = [];
+    // Each block drawn at its lines' planned height, laid out without it: its lines' own height.
+    // A line grown by an image, math or another font takes the fonts' ascents and descents
+    // rounded to whole device pixels, so away from one device pixel per CSS pixel each line may
+    // differ from its plan by a device pixel above its baseline and one below; at one, by nothing
+    // beyond the slack.
+    const unpinned = document.createElement('style');
+    unpinned.textContent = '.de-forced-lines[data-lines] { block-size: auto !important; }';
+    document.head.append(unpinned);
+    document
+      .querySelectorAll<HTMLElement>(`${PAGES} .de-forced-lines[data-lines]`)
+      .forEach((element) => {
+        const planned = Number.parseFloat(element.style.getPropertyValue('--de-lines-height'));
+        if (!Number.isFinite(planned)) return;
+        const style = getComputedStyle(element);
+        const scale = element.currentCSSZoom;
+        const edges = [
+          'paddingTop',
+          'paddingBottom',
+          'borderTopWidth',
+          'borderBottomWidth',
+        ] as const;
+        const inner = edges.reduce((sum, edge) => sum + (Number.parseFloat(style[edge]) || 0), 0);
+        const drawn = element.getBoundingClientRect().height / scale - inner;
+        const device = scale * window.devicePixelRatio;
+        const rounding =
+          Math.abs(device - 1) < 0.001 ? 0 : (2 * Number(element.dataset.lines)) / device;
+        if (Math.abs(drawn - planned) <= allowed(planned) + rounding) return;
+        const pageOf = element.closest('.pm-page');
+        const pages = [...document.querySelectorAll(PAGES)];
+        found.push({
+          page: pageOf ? pages.indexOf(pageOf) : -1,
+          block: `${element.dataset.id ?? element.tagName.toLowerCase()}#${element.dataset.splitPartIndex ?? '0'}`,
+          kind: 'lines',
+          planned: round(planned),
+          drawn: round(drawn),
+        });
+      });
+    unpinned.remove();
     const counts = new Map<string, number>();
-    const pages = document.querySelectorAll<HTMLElement>(
-      ':not(.de-document-viewer) > .de-document-editor__content .pm-page',
-    );
+    const pages = document.querySelectorAll<HTMLElement>(PAGES);
     pages.forEach((sheet, index) => {
       const content = sheet.querySelector<HTMLElement>(':scope > .pm-page-content');
       if (!content || !sheet.dataset.debugUsed) return;

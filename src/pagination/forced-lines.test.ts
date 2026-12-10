@@ -283,13 +283,25 @@ const heading = (text: string) => create('heading', { level: 1 }, [documentSchem
 const quoteOfQ = (part: number, child: Node) =>
   create('blockquote', { dataId: 'q', splitPartIndex: part }, [child]);
 
+// A caption's hooks, its first line 4px in before its label, on lines of the stub's 20px.
+const labelIndent = (lines: number) => ({
+  style: `--de-first-indent: 4.000px; --de-lines-height: ${String(lines * 20)}px`,
+});
+
 describe('forcedLines', () => {
   it('DOCE-PAGINATION-11.2 marks each top-level paragraph and ends each wrapped line', () => {
     const doc = pagesDoc([[paragraph('aaaaaaaaaabbbbbbbbbbcc', { dataId: 'p1' })]]);
     const state = stateWith(doc, stubEngine().engine);
     const at = positionOf(doc, 'aaaaaaaaaabbbbbbbbbbcc');
     expect(drawn(state)).toEqual([
-      { from: at, to: at + 24, class: 'de-forced-lines', 'data-lines': '3', dir: 'ltr' },
+      {
+        from: at,
+        to: at + 24,
+        class: 'de-forced-lines',
+        'data-lines': '3',
+        dir: 'ltr',
+        style: '--de-lines-height: 60px',
+      },
       { from: at + 10, to: at + 11, class: 'de-forced-lines__end' },
       { from: at + 20, to: at + 21, class: 'de-forced-lines__end' },
     ]);
@@ -544,9 +556,23 @@ describe('forcedLines', () => {
     const second = positionOf(doc, 'cc');
     const state = stateWith(doc, stubEngine().engine);
     expect(drawn(state)).toEqual([
-      { from: first, to: first + 14, class: 'de-forced-lines', 'data-lines': '2', dir: 'ltr' },
+      {
+        from: first,
+        to: first + 14,
+        class: 'de-forced-lines',
+        'data-lines': '2',
+        dir: 'ltr',
+        style: '--de-lines-height: 40px',
+      },
       { from: first + 10, to: first + 11, class: 'de-forced-lines__end' },
-      { from: second, to: second + 4, class: 'de-forced-lines', 'data-lines': '1', dir: 'ltr' },
+      {
+        from: second,
+        to: second + 4,
+        class: 'de-forced-lines',
+        'data-lines': '1',
+        dir: 'ltr',
+        style: '--de-lines-height: 20px',
+      },
     ]);
     const [page] = pageTextLines(state);
     expect(
@@ -588,7 +614,14 @@ describe('forcedLines', () => {
     const at = positionOf(doc, 'dd');
     const state = stateWith(doc, stubEngine().engine);
     expect(drawn(state)).toEqual([
-      { from: at, to: at + 4, class: 'de-forced-lines', 'data-lines': '1', dir: 'ltr' },
+      {
+        from: at,
+        to: at + 4,
+        class: 'de-forced-lines',
+        'data-lines': '1',
+        dir: 'ltr',
+        style: '--de-lines-height: 20px',
+      },
     ]);
     const [page] = pageTextLines(state);
     expect(page?.blocks.map(({ elementId, nested }) => ({ elementId, nested }))).toEqual([
@@ -619,7 +652,15 @@ describe('forcedLines', () => {
       .find((each) => each.from === at);
     expect(block?.spec).toEqual({ forcedLines: engine.lines(code, { scope: 'Body' }) });
     expect(drawn(state)).toEqual([
-      { from: label, to: label + 9, class: 'de-forced-lines', 'data-lines': '1', dir: 'ltr' },
+      {
+        from: label,
+        to: label + 9,
+        class: 'de-forced-lines',
+        'data-lines': '1',
+        dir: 'ltr',
+        style: '--de-lines-height: 20px',
+      },
+      // The code's view draws its gutter beside its lines, so its height is its own.
       { from: at, to: at + 18, class: 'de-forced-lines', 'data-lines': '2', dir: 'ltr' },
       { from: at + 10, to: at + 11, class: 'de-forced-lines__end' },
     ]);
@@ -649,7 +690,6 @@ describe('forcedLines', () => {
       positionOf(doc, 'dd'),
       positionOf(doc, 'cc'),
     ];
-    const indent = { style: '--de-first-indent: 4.000px' };
     const line = { class: 'de-forced-lines__start', style: '--de-line-indent: 4.000px' };
     expect(drawn(state)).toEqual([
       {
@@ -658,7 +698,7 @@ describe('forcedLines', () => {
         class: 'de-forced-lines',
         'data-lines': '2',
         dir: 'ltr',
-        ...indent,
+        ...labelIndent(2),
       },
       { from: first + 10, to: first + 11, class: 'de-forced-lines__end' },
       { from: first + 11, to: first + 12, ...line },
@@ -668,9 +708,16 @@ describe('forcedLines', () => {
         class: 'de-forced-lines',
         'data-lines': '1',
         dir: 'ltr',
-        ...indent,
+        ...labelIndent(1),
       },
-      { from: third, to: third + 4, class: 'de-forced-lines', 'data-lines': '1', dir: 'ltr' },
+      {
+        from: third,
+        to: third + 4,
+        class: 'de-forced-lines',
+        'data-lines': '1',
+        dir: 'ltr',
+        style: '--de-lines-height: 20px',
+      },
       { from: third + 1, to: third + 2, ...line },
     ]);
   });
@@ -823,9 +870,23 @@ describe('forcedLines', () => {
     const second = positionOf(doc, 'bb');
     const state = stateWith(doc, stubEngine().engine);
     expect(drawn(state)).toEqual([
-      { from: first, to: first + 13, class: 'de-forced-lines', 'data-lines': '2', dir: 'ltr' },
+      {
+        from: first,
+        to: first + 13,
+        class: 'de-forced-lines',
+        'data-lines': '2',
+        dir: 'ltr',
+        style: '--de-lines-height: 40px',
+      },
       { from: first + 10, to: first + 11, class: 'de-forced-lines__end' },
-      { from: second, to: second + 4, class: 'de-forced-lines', 'data-lines': '1', dir: 'ltr' },
+      {
+        from: second,
+        to: second + 4,
+        class: 'de-forced-lines',
+        'data-lines': '1',
+        dir: 'ltr',
+        style: '--de-lines-height: 20px',
+      },
     ]);
     const [page] = pageTextLines(state);
     expect(page?.blocks.map(({ elementId, nested }) => ({ elementId, nested }))).toEqual([
@@ -866,7 +927,14 @@ describe('forcedLines', () => {
     const at = positionOf(doc, 'qq');
     const state = stateWith(doc, stubEngine().engine);
     expect(drawn(state)).toEqual([
-      { from: at, to: at + 4, class: 'de-forced-lines', 'data-lines': '1', dir: 'ltr' },
+      {
+        from: at,
+        to: at + 4,
+        class: 'de-forced-lines',
+        'data-lines': '1',
+        dir: 'ltr',
+        style: '--de-lines-height: 20px',
+      },
     ]);
     const [page] = pageTextLines(state);
     expect(page?.blocks.map(({ elementId, nested }) => ({ elementId, nested }))).toEqual([
@@ -1149,7 +1217,7 @@ describe('forcedLines', () => {
         class: 'de-forced-lines',
         'data-lines': '2',
         dir: 'ltr',
-        style: '--de-first-indent: 4.000px',
+        style: '--de-first-indent: 4.000px; --de-lines-height: 40px',
       },
       { from: at + 10, to: at + 11, class: 'de-forced-lines__end' },
       {

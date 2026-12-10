@@ -26,8 +26,9 @@ export interface PagesLayoutBlock {
   /** A numbered heading's number, with its space, on its first part. */
   readonly number?: string | undefined;
   /**
-   * Its measured first line indent (`--de-first-indent`), such as the indent before a numbered
-   * heading's or paragraph's number.
+   * Its measured properties: its first line indent (`--de-first-indent`), such as the indent
+   * before a numbered heading's or paragraph's number, and its lines' planned height
+   * (`--de-lines-height`), but for code.
    */
   readonly style?: string | undefined;
   /** `rtl` when it is drawn right to left (DOCE-PAGINATION-9.12); absent when left to right. */
