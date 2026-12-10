@@ -264,6 +264,15 @@ describe('writeMarkdown', () => {
     expect(written(paragraph(text('a'), text(' ', 'bold'), text('b')))).toBe('a b\n');
   });
 
+  it('DOCE-FORMAT-4.2 finds the edges of marked text holding a long run of spaces at once', () => {
+    // Read with a pattern that tries the end of every space again, this run takes minutes.
+    const run = ' '.repeat(200_000);
+    const markdown = written(paragraph(text(` a${run}b `, 'bold'), text('c')));
+    expect(markdown.startsWith('**a ')).toBe(true);
+    expect(markdown.endsWith('b** c\n')).toBe(true);
+    expect(markdown).toHaveLength(run.length + 9);
+  });
+
   it('DOCE-FORMAT-4.2 escapes a pipe in code and math inside a table', () => {
     const row = (...cells: StoredNode[]): StoredNode => ({
       type: 'tableRow',
