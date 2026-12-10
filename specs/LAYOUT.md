@@ -43,7 +43,7 @@ Verification: `src/engine/layout-sections.test.ts`
 
 ### DOCE-LAYOUT-2.3 - Adding and moving sections
 
-`insertLayoutSectionBelow` shall insert an empty section of the same preset below the one holding the selection, with the caret in its first column. `moveLayoutSection(direction)` shall move the section past the block above (-1) or below (1) by moving that block, so the section and the selection in it keep their place in the steps; at the end of the content it shall refuse.
+`insertLayoutSectionBelow` shall insert an empty section of the same preset below the one holding the selection, with the caret in its first column; under a preset the library does not know, which a stored document may name, it has as many columns as the section holding the selection. `moveLayoutSection(direction)` shall move the section past the block above (-1) or below (1) by moving that block, so the section and the selection in it keep their place in the steps; at the end of the content it shall refuse.
 
 Implementation: `src/engine/layout-sections.ts`
 Verification: `src/engine/layout-sections.test.ts`

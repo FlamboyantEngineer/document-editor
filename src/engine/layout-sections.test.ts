@@ -98,6 +98,12 @@ describe('layout section commands', () => {
     expect(moveLayoutSection(1)(down)).toBe(false);
   });
 
+  it('DOCE-LAYOUT-2.3 adds a section below one of a preset the library does not know, with as many columns', () => {
+    const doc = read(columns('two-equal', 'Left', 'Right'), paragraph('After'));
+    const added = run(stateAt(doc, 'Left'), insertLayoutSectionBelow);
+    expect(outline(added)).toEqual(['two-equal[Left|Right]', 'two-equal[|]', 'After']);
+  });
+
   it('DOCE-LAYOUT-2.4 removes a section, leaving an empty one-column section in place of the last', () => {
     const doc = read(columns('halves', 'A', 'B'), paragraph('After'));
     expect(outline(run(stateAt(doc, 'A'), removeLayoutSection))).toEqual(['After']);
