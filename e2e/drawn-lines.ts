@@ -144,7 +144,13 @@ export function readDrawnLines(
           if (!rect) return;
           if (row && last) {
             const shift = startOf(rect) - startOf(last);
-            const sameStart = Math.abs(shift) <= 0.5 && last.width > 1.5 && rect.top > last.top + 2;
+            // An empty line's break is drawn without width where the next line starts: what follows
+            // it at its start and lower is on the next line, though rows overlap where the line
+            // height is below the font's box (code at 1.15).
+            const sameStart =
+              Math.abs(shift) <= 0.5 &&
+              (last.width > 1.5 || lastKind === 'break') &&
+              rect.top > last.top + 2;
             // A wide atom can stand alone, with the next line indented into its width.
             const belowAtom =
               lastKind === 'atom' && shift < last.width - 1.5 && rect.top > last.top + 2;
@@ -229,7 +235,8 @@ export function readDrawnLines(
           }
           const text = node.nodeValue ?? '';
           for (const { index, segment } of graphemes.segment(text)) {
-            place(boxOf(node, index, segment.length));
+            // A line feed in preformatted text, such as code's, ends its line as a hard break does.
+            place(boxOf(node, index, segment.length), segment === '\n' ? 'break' : 'text');
             line += segment.replaceAll('\u00a0', ' ');
           }
         }
