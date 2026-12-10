@@ -12,6 +12,7 @@ import type { BodyVariables } from './body-variables.js';
 import { codeGutterWidth } from './code-gutter.js';
 import { type ContentsLayout, createContentsLayout } from './contents-layout.js';
 import { continuedCaption } from './continued-caption.js';
+import { cssSizeOf } from './font-sizes.js';
 import type { InsertedText } from './inserted-text.js';
 import { keptTypography } from './kept-typography.js';
 import { floorUnit } from './layout-units.js';
@@ -247,10 +248,10 @@ function fontBoxes(strutOf: ReturnType<typeof createStruts>) {
   const boxes = new Map<string, { width: number; height: number; baseline: number }>();
   return (style: BlockTypography) => (font: FontStyle) => {
     const leading = floorUnit(font.size * style.lineHeight);
-    const key = `${fontString(font)} ${String(leading)}`;
+    const key = `${fontString(font)} ${String(cssSizeOf(font))} ${String(leading)}`;
     let box = boxes.get(key);
     if (!box) {
-      const strut = strutOf(fontString(font), font.size, leading);
+      const strut = strutOf(fontString(font), cssSizeOf(font), leading);
       box = { width: 0, height: strut.ascent + strut.descent, baseline: strut.ascent };
       boxes.set(key, box);
     }
@@ -375,7 +376,7 @@ function layOut(
     runs: runs.runs,
     width: lineWidth,
     leading: style.leading,
-    strut: strutOf(font, style.font.size, style.leading),
+    strut: strutOf(font, cssSizeOf(style.font), style.leading),
     align: place.align ?? style.align,
     padding: style.padding,
     firstStart: starts.firstStart,

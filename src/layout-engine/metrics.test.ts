@@ -51,4 +51,14 @@ describe('createStruts', () => {
       descent: 6,
     });
   });
+
+  it('DOCE-PAGINATION-9.5 reads the ascent and descent at the size Chromium keeps the font at, cut to hundredths', () => {
+    // 10.5556px: an ascent of 9.50004 would round to 10, taken as 9 with a descent of 3. Chromium
+    // keeps the font at 10.55px: 9.495 rounds to 9 and 2.11 to 2, taken as 8 and 3. Of the 3px
+    // leading left in a 14px line, 1 whole pixel goes above, so the baseline is 9px from the top.
+    expect(createStruts({ context })('10.5556px "Face"', 10.5556, 14)).toEqual({
+      ascent: 9,
+      descent: 5,
+    });
+  });
 });

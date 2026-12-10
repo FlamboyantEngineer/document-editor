@@ -975,6 +975,15 @@ div.de-host-view {
   display: none;
 }
 
+/* So does the empty paragraph a layout section's split leaves in a column with nothing on that
+   side: the column takes only its padding (DOCE-PAGINATION-4.7). */
+:where(.de-document-editor)
+  .pm-page-content
+  .doc-layout-column
+  > p[data-continuation-placeholder]:only-child {
+  display: none;
+}
+
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) table {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
 }
@@ -1647,13 +1656,17 @@ div.de-host-view {
    (DOCE-PAGINATION-7.2): its marker's and its entry's number is drawn in a box one digit wide,
    centred on it, a number of more digits compressed toward that width and overhanging it a little
    on both sides, so no line moves. The box is an em tall with as much margin taken off, so it adds
-   nothing to its line, which a marker's takes no height of, yet a link around it has a box to click. */
+   nothing to its line, which a marker's takes no height of, yet a link around it has a box to click.
+   Its own line is an em tall, so its baseline lies half its ascent less descent below its middle:
+   the box of no height sits where the marker's own does, never below the baseline of a tight line
+   it would deepen (DOCE-PAGINATION-7.2). */
 :where(.de-document-editor) .de-forced-lines__digits {
   display: inline-flex;
   justify-content: center;
   inline-size: 1ch;
   block-size: 1em;
   margin-block: -0.5em;
+  line-height: 1em;
   text-indent: 0;
   white-space: nowrap;
 }
