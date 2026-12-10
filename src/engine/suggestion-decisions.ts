@@ -37,7 +37,9 @@ export interface Suggestion {
   readonly breaks: readonly BreakChange[];
 }
 
-// Joins the keys of parts that belong together, by the thread they share.
+// Joins the keys of parts that belong together, by the thread they share. A part with no id of its
+// own takes its thread's name as its suggestion's id, so it joins the parts whose id is that name:
+// two suggestions never share an id.
 function joinParts(pieces: readonly Piece[]): (key: string) => string {
   const parent = new Map<string, string>();
   const find = (key: string): string => {
@@ -53,6 +55,8 @@ function joinParts(pieces: readonly Piece[]): (key: string) => string {
     if (!piece.thread) continue;
     const [a, b] = [find(piece.key), find(`thread:${piece.thread}`)];
     if (a !== b) parent.set(b, a);
+    const named = find(`id:${piece.thread}`);
+    if (named !== find(piece.key)) parent.set(named, find(piece.key));
   }
   return find;
 }
