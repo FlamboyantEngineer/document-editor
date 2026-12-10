@@ -2,6 +2,7 @@
 // for deletion as one block, named the writer's by the deletion marks on its text.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { holdsHostContent } from './host-content.js';
 
 /** Whether a block can be suggested whole, as it has the suggestion attributes. */
 export const hasKindAttrs = (node: ProseMirrorNode) =>
@@ -77,10 +78,18 @@ function cutsTable(doc: ProseMirrorNode, from: number, to: number): boolean {
   return false;
 }
 
+// Whether text takes a deletion mark where it is.
+const marksDeletion = (node: ProseMirrorNode, parent: ProseMirrorNode | null) => {
+  const { deletion } = node.type.schema.marks;
+  return node.isText && Boolean(deletion && parent?.type.allowsMarkType(deletion));
+};
+
 /**
  * Whether a deletion of a range cannot be suggested: it covers a whole figure, table or layout
  * section, not the writer's own suggested block, and no text in the range takes the writer's
- * deletion mark, which names the suggestion the block joins as theirs (DOCE-SUGGESTIONS-1.4).
+ * deletion mark, which names the suggestion the block joins as theirs (DOCE-SUGGESTIONS-1.4); or
+ * it covers a whole block no suggestion records, as a list of contents or a script block, and no
+ * text the deletion can mark, a script's output aside, so the suggestion would change nothing.
  */
 export function cannotSuggestDeleting(
   doc: ProseMirrorNode,
@@ -90,6 +99,8 @@ export function cannotSuggestDeleting(
   if (cutsTable(doc, from, to)) return true;
   let block = false;
   let named = false;
+  let unrecorded = false;
+  let marked = false;
   doc.nodesBetween(from, to, (node, pos, parent) => {
     const whole = pos >= from && pos + node.nodeSize <= to;
     if (whole && isWholeBlock(node)) {
@@ -97,8 +108,13 @@ export function cannotSuggestDeleting(
       if (isOwnBlock(node, author)) return false;
       if (!node.attrs.suggestionSplitKind) block = true;
     }
+    const unrecordable = node.isBlock && !node.isTextblock && !hasKindAttrs(node);
+    unrecorded ||= whole && unrecordable;
+    // A script's output takes no writer's marks: its plugin drops a change that marks it.
+    if (unrecordable && holdsHostContent(node)) return false;
+    marked ||= marksDeletion(node, parent);
     if (takesWritersMark(node, parent, author)) named = true;
     return true;
   });
-  return block && !named;
+  return (block && !named) || (unrecorded && !marked);
 }
