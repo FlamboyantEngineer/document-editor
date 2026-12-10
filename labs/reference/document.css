@@ -693,6 +693,18 @@ div.de-host-view {
   margin-inline-end: -8px;
 }
 
+/* A block on the engine's lines is as tall as its lines were planned (`--de-lines-height`), at every
+   zoom and device pixel ratio: a line an image, math or another font grows takes those fonts'
+   ascents and descents rounded to whole device pixels at the zoom it is drawn at, which may draw it
+   a device pixel off its plan inside the block, never moving what follows (DOCE-PAGINATION-10.10).
+   Padding, such as a code block's, is drawn around it. The browser cuts a zoomed length down to its
+   layout unit, so half a unit more keeps the height from losing a unit at each block of a long
+   table; at 100 percent it cuts back to the planned height. */
+:where(.de-document-editor) .de-forced-lines[data-lines] {
+  box-sizing: content-box;
+  block-size: calc(var(--de-lines-height) + 1px / 128);
+}
+
 :where(.de-document-editor) .de-forced-lines__end::after {
   content: '\A';
   white-space: pre;

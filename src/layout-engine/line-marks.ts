@@ -295,6 +295,12 @@ export function firstLineIndent(table: JustifiedLines): string | null {
 }
 
 /**
+ * A block's lines' planned height as its measured property (`--de-lines-height`), the content
+ * height it is drawn at at every zoom and device pixel ratio (DOCE-PAGINATION-10.10).
+ */
+export const linesHeight = (table: LineTable) => `--de-lines-height: ${String(table.height)}px`;
+
+/**
  * The indent of an empty block's only line as the block's measured property (`--de-first-indent`),
  * as an empty centred or right-aligned paragraph takes it, so the caret is drawn where its first
  * character will be (DOCE-PAGINATION-11.2); null for a block with content or no indent.
