@@ -56,6 +56,7 @@ const REFUSAL_REASONS = [
   'othersFormatting',
   'struck',
   'othersSuggestion',
+  'othersMove',
   'merge',
   'unmarked',
   'locked',

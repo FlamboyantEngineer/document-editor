@@ -165,6 +165,27 @@ describe('pasting cells', () => {
     view.destroy();
   });
 
+  it("DOCE-TABLES-1.9 splits a cell spanning rows across the pasted cells' edge, in the table", () => {
+    const merged: StoredNode = {
+      type: 'tableCell',
+      attrs: { rowspan: 2 },
+      content: [paragraph('M')],
+    };
+    const doc = read(paragraph('Before'), {
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('A', true), cell('B', true)] },
+        { type: 'tableRow', content: [merged, cell('D')] },
+        { type: 'tableRow', content: [cell('F')] },
+      ],
+    });
+    const view = viewOf(doc, 'A');
+    view.pasteHTML(SPREADSHEET, pasteEvent());
+    // The lower part of the merged cell stays in its row, an empty cell beside F.
+    expect(outline(view.state.doc)).toEqual(['p:Before', 'h:1 h:2', 'c:3 c:4', 'c: c:F']);
+    view.destroy();
+  });
+
   it('DOCE-TABLES-1.9 keeps a table pasted outside a table a table', () => {
     const view = viewOf(read(paragraph('Before')), 'Before');
     view.pasteHTML(SPREADSHEET, pasteEvent());

@@ -168,10 +168,17 @@ export function setLayoutPreset(preset: string): Command {
   };
 }
 
-/** Inserts an empty section of the same preset below the one holding the selection. */
+/**
+ * Inserts an empty section of the same preset below the one holding the selection, with as many
+ * columns as it has under a preset this library does not know, which edits as equal columns.
+ */
 export const insertLayoutSectionBelow: Command = (state, dispatch) => {
   const at = findLayoutSection(state);
-  const section = at && sectionOf(state.schema, String(at.node.attrs.preset));
+  const preset = String(at?.node.attrs.preset);
+  const columns = findDocumentLayoutPreset(preset)
+    ? []
+    : emptyColumns(state.schema, at?.node.childCount ?? 0);
+  const section = at && sectionOf(state.schema, preset, columns);
   if (!at || !section) return false;
   if (!dispatch) return true;
   const pos = at.pos + at.node.nodeSize;

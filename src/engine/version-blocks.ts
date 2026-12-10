@@ -30,6 +30,8 @@ export interface VersionBlockReading {
   readonly runs: readonly FormatRun[];
   /** Its kind and the attributes that say what it holds, its inline objects' among them. */
   readonly content: string;
+  /** The part of `content` its inline objects give, which a block joined to it adds. */
+  readonly inlineContent: string;
   /** Where its links point, in order. */
   readonly links: string;
   /** What its references cite, in order. */
@@ -183,6 +185,13 @@ export interface FormatRun {
   readonly length: number;
 }
 
+/** The targets of two blocks read as one, in order, each once for a run under one target. */
+export function joinedTargets(first: string, second: string): string {
+  const targets = first ? first.split('\n') : [];
+  for (const target of second ? second.split('\n') : []) addTarget(targets, target);
+  return targets.join('\n');
+}
+
 /** The format runs of two blocks read as one, as a paragraph break taken away joins them. */
 export function joinedRuns(first: readonly FormatRun[], second: readonly FormatRun[]): FormatRun[] {
   const [head, ...rest] = second;
@@ -214,6 +223,7 @@ const generatedReading = (
   presentation: '',
   runs: [],
   content: '',
+  inlineContent: '',
   links: '',
   references: '',
   generated: read.text + format,
@@ -233,7 +243,7 @@ export function readVersionBlock(
   const references: string[] = [];
   const block = blockRead(node, suggestions);
   const values: string[] = [JSON.stringify(attrsOf(block, true))];
-  const content: string[] = [attrsContent(block)];
+  const content: string[] = [];
   const objects: (string | null)[] = [];
   const objectValues: string[] = [];
   const objectNodes: ProseMirrorNode[] = [];
@@ -278,7 +288,8 @@ export function readVersionBlock(
     format,
     presentation,
     runs,
-    content: content.join(''),
+    content: attrsContent(block) + content.join(''),
+    inlineContent: content.join(''),
     links: links.join('\n'),
     references: references.join('\n'),
     generated: values.join(''),

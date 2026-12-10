@@ -14,7 +14,7 @@ import { noteCopiedStep } from './provenance.js';
 import { insertedBlock, isOwnInserted, isSplit, markBlocksInserted } from './suggested-blocks.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
 import { type Block, siblingBlocks } from './suggested-joins.js';
-import { hasKindAttrs } from './suggested-objects.js';
+import { hasKindAttrs, inUnmarkedText } from './suggested-objects.js';
 import { markInserted, suggestDeleting, type Suggesting } from './suggestions.js';
 
 /**
@@ -136,6 +136,11 @@ function pasteInOwnBreak(
   return map.map(to, 1);
 }
 
+// Whether pasted blocks can be suggested at a place: in text, not in an equation's source, which
+// takes no suggestion marks.
+const takesPastedBlocks = ($pos: ResolvedPos): boolean =>
+  $pos.parent.isTextblock && !inUnmarkedText($pos.doc, $pos.pos);
+
 /**
  * Suggests pasting blocks (`isBlocksPaste`) over the range from `from` to `to` in sibling text
  * blocks, copying no text (DOCE-SUGGESTIONS-1.12): at the end or the start of a block, the pasted
@@ -144,7 +149,7 @@ function pasteInOwnBreak(
  * selection is suggested for deletion and the paste goes where it ends. The writer's own suggested
  * blocks take the paste outright. Returns the caret, after the pasted text, or null when it cannot
  * be suggested: across blocks that are not siblings, where the deletion or the split cannot be, or
- * with a pasted block no suggestion can insert.
+ * with a pasted block no suggestion can insert, or in an equation's source.
  */
 export function suggestPaste(
   suggesting: Suggesting,
@@ -154,7 +159,7 @@ export function suggestPaste(
   const { tr, author } = suggesting;
   const $from = tr.doc.resolve(from);
   const $to = tr.doc.resolve(to);
-  if (!$from.parent.isTextblock || !$to.parent.isTextblock) return null;
+  if (!takesPastedBlocks($from) || !takesPastedBlocks($to)) return null;
   const blocks = siblingBlocks($from, $to);
   if (!blocks?.length) return null;
   if (blocks.every(({ node }) => isOwnInserted(node, author)))

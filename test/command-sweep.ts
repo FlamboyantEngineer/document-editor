@@ -22,15 +22,16 @@ import {
 import { keysOf } from '../src/components/keys-of.js';
 import { createDocumentKeys } from '../src/engine/index.js';
 import { createMemoryHost } from '../src/host/index.js';
-import type { DocumentFile } from '../src/model/index.js';
+import type { DocumentFile, StoredNode } from '../src/model/index.js';
 import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
 import { headlessView } from './collab-fixtures.js';
 import { documentSchema } from './document-markup.js';
 import { type GuardedWriter, guardedWritersOn, type WriterRights } from './guarded-writers.js';
 import { readDocumentFixture } from './stored-file-fixtures.js';
+import { inputActions, suggestionPlacesOf } from './sweep-inputs.js';
 
-/** Where an action is offered. */
-export type ActionSource = 'toolbar' | 'menubar' | 'context' | 'key';
+/** Where an action is offered, or `input` for what a writer types, pastes or drags. */
+export type ActionSource = 'toolbar' | 'menubar' | 'context' | 'key' | 'input';
 
 /** An action a writer is offered at a place, by where it is offered and its path of ids. */
 interface SweepAction {
@@ -85,12 +86,27 @@ function textPlaces(path: string, pos: number, node: Node): [string, Place['sele
   ];
 }
 
-/** One place of each kind a document has, and the whole document. */
-export function placesOf(doc: Node): Place[] {
+/** Which places of a document a sweep runs at. */
+export type SweptPlaces = 'all' | 'suggestions';
+
+/**
+ * One place of each kind a document has, those in and around other writers' pending suggestions
+ * among them, and the whole document; with `only` `suggestions`, those and the whole document.
+ */
+export function placesOf(doc: Node, only: SweptPlaces = 'all'): Place[] {
   const places = new Map<string, Place['select']>();
   const add = (name: string, select: Place['select']) => {
     if (!places.has(name)) places.set(name, select);
   };
+  for (const place of suggestionPlacesOf(doc, (pos, node) => pathOf(doc, pos, node)))
+    add(`at a suggestion: ${place.name}`, place.select);
+  if (only === 'all') everyKindOfPlace(doc, add);
+  add('everything', (writer) => selectWith(writer, (current) => new AllSelection(current)));
+  return [...places].map(([name, select]) => ({ name, select }));
+}
+
+// The places of each kind of node and text of a document, and a range over its first blocks.
+function everyKindOfPlace(doc: Node, add: (name: string, select: Place['select']) => void) {
   doc.descendants((node, pos) => {
     const path = pathOf(doc, pos, node);
     if (node.isTextblock)
@@ -111,8 +127,6 @@ export function placesOf(doc: Node): Place[] {
         TextSelection.between(current.resolve(1), current.resolve(first + 2)),
       ),
     );
-  add('everything', (writer) => selectWith(writer, (current) => new AllSelection(current)));
-  return [...places].map(([name, select]) => ({ name, select }));
 }
 
 // Each enabled entry of a menu, by its path of ids, submenus' entries included.
@@ -231,6 +245,11 @@ function actionsAt(
     id: name,
     run: () => writer.key(name),
   }));
+  const inputs = inputActions(writer).map(({ id, run }): SweepAction => ({
+    source: 'input',
+    id,
+    run,
+  }));
   const toolbar = toolbarActions(groups, context);
   // A menubar entry of a toolbar item runs the item as the toolbar does: it is run there.
   const items = new Set(groups.flatMap((group) => group.items.map((item) => item.id)));
@@ -242,6 +261,7 @@ function actionsAt(
     ...menubar,
     ...groupsAtCaret.flatMap((group) => menuActions('context', group.entries, `${group.id} > `)),
     ...(withKeys ? keys : []),
+    ...(withKeys ? inputs : []),
   ];
 }
 
@@ -254,15 +274,19 @@ const settled = () =>
 /**
  * Runs every action the writer `rights` give is offered, at every kind of place of `file`, in a
  * guarded room beside another writer, each once from the same document, and says what it did;
- * without `keys`, the editing keys are left out.
+ * without `keys`, the editing keys and what the writer types, pastes and drags are left out, and
+ * with `places` `suggestions`, it runs only at other writers' pending suggestions.
  */
 export async function sweepActions(
   file: DocumentFile,
   rights: WriterRights,
-  { keys = true }: { keys?: boolean } = {},
+  { keys = true, places = 'all' }: { keys?: boolean; places?: SweptPlaces } = {},
 ): Promise<SweepRow[]> {
   const mode = { suggesting: rights.suggesting ?? false, decides: rights.decide, withKeys: keys };
+  // Whether the last run left the room holding another document than the writer's.
+  let diverged = false;
   const make = () => {
+    diverged = false;
     const made = guardedWritersOn(file, { writer: rights, other: OTHER });
     made.sync();
     return made;
@@ -275,8 +299,9 @@ export async function sweepActions(
   const openDialog = () => {
     opened.dialog = true;
   };
-  const fresh = () => room.writers.writer.state.doc.eq(start) && room.refused.length === 0;
-  for (const place of placesOf(start)) {
+  const fresh = () =>
+    !diverged && room.writers.writer.state.doc.eq(start) && room.refused.length === 0;
+  for (const place of placesOf(start, places)) {
     if (!fresh()) room = make();
     place.select(room.writers.writer);
     const offered = actionsAt(room.writers.writer, mode, openDialog);
@@ -313,6 +338,7 @@ export async function sweepActions(
         cutOff,
         diverged: !(room.room()?.eq(after) ?? false) || !room.writers.other.state.doc.eq(after),
       });
+      diverged = rows.at(-1)?.diverged ?? false;
       if (!after.eq(before) && !cutOff) {
         writer.undo();
         room.sync();
@@ -372,8 +398,10 @@ export const EDITOR_SUGGESTING: WriterRights = { ...OTHER, suggesting: true };
  * kind of content, and the long mixed one left out, whose places the others have.
  */
 export const SWEPT_DOCUMENTS = {
-  tables: ['table-rich-cells', 'footnotes-in-structures'],
+  tables: ['table-rich-cells', 'footnotes-in-structures', 'table-merged-cells'],
   references: ['nested-lists', 'cross-references', 'columns', 'scripts'],
+  // The longest swept document, swept by a writer who may only suggest alone.
+  numbers: ['block-numbers'],
   objects: [
     'figures',
     'people-and-abbreviations',
@@ -387,6 +415,48 @@ export const SWEPT_DOCUMENTS = {
 
 const documents = join(import.meta.dirname, 'fixtures/documents');
 
-/** A regression document by its name. */
-export const sweptDocument = (name: string): DocumentFile =>
-  readDocumentFixture(join(documents, `${name}.json`));
+// The rows of a long table a sweep keeps, its caption aside: as many kinds of place as all of them,
+// at a fraction of the cost of running each action against them.
+const TABLE_ROWS = 6;
+
+// A top-level block with a long table's later rows left out.
+const excerpt = (node: StoredNode): StoredNode =>
+  node.type === 'table' && (node.content?.length ?? 0) > TABLE_ROWS + 1
+    ? { ...node, content: node.content?.slice(0, TABLE_ROWS + 1) }
+    : node;
+
+/** A regression document by its name, its long tables cut to their first rows. */
+export function sweptDocument(name: string): DocumentFile {
+  const file = readDocumentFixture(join(documents, `${name}.json`));
+  return {
+    ...file,
+    sections: file.sections.map((section) => ({
+      ...section,
+      content: section.content.map(excerpt),
+    })),
+  };
+}
+
+// The writers swept at other writers' pending suggestions besides one who may only suggest, by
+// what they may do.
+const OTHER_WRITERS: readonly (readonly [string, WriterRights])[] = [
+  ['an editor who edits directly', OTHER],
+  ['a writer who may edit but not decide', { ...OTHER, decide: false }],
+  ['an editor who suggests', EDITOR_SUGGESTING],
+  [
+    'a writer who may edit but not decide, suggesting',
+    { ...OTHER, decide: false, suggesting: true },
+  ],
+];
+
+/**
+ * The writers swept at other writers' pending suggestions in a regression document: one who may
+ * only suggest, and one of the other four kinds, in turn from one document to the next, so each
+ * kind meets several documents and the sweep's run time stays in hand.
+ */
+export function writersAtSuggestions(name: string): (readonly [string, WriterRights])[] {
+  const names: readonly string[] = Object.values(SWEPT_DOCUMENTS).flat();
+  const index = names.indexOf(name);
+  const other = OTHER_WRITERS[Math.max(0, index) % OTHER_WRITERS.length];
+  return [['a writer who may only suggest', SUGGEST_ONLY], ...(other ? [other] : [])];
+}

@@ -175,12 +175,26 @@ function currentMark(reference: ReferenceAt, target: ReferenceTarget | undefined
   return reference.mark.type.create({ ...attrs, broken: !target, referenceBaseline });
 }
 
+// Whether part of a reference's text is a pending suggested insertion or deletion, which rewriting
+// it would change: it is brought up to date once that is decided (DOCE-SUGGESTIONS-1.19).
+function holdsSuggestedText(doc: ProseMirrorNode, { from, to }: { from: number; to: number }) {
+  let held = false;
+  doc.nodesBetween(from, to, (node) => {
+    held ||= node.marks.some(
+      (mark) => mark.type.name === 'insertion' || mark.type.name === 'deletion',
+    );
+    return !held;
+  });
+  return held;
+}
+
 /**
  * Brings each internal reference in body text up to date in a transaction: its text as its target
  * reads now, recording the target's number and title, or marked broken, its text kept, when the
  * target is gone. A reference where none may go (`isReferencePlace`), as in a heading, is left as
  * it reads, so a heading that cites itself never grows, and so is one in a script block's output,
- * which only its script changes. Returns whether any changed.
+ * which only its script changes, and one part of whose text is a pending suggestion. Returns
+ * whether any changed.
  */
 export function updateReferences(
   tr: Transaction,
@@ -191,7 +205,8 @@ export function updateReferences(
     (each) =>
       internalTargetId(each.mark) &&
       isReferencePlace(tr.doc.resolve(each.from)) &&
-      !isScriptOutputAt(tr.doc, each.from),
+      !isScriptOutputAt(tr.doc, each.from) &&
+      !holdsSuggestedText(tr.doc, each),
   );
   if (references.length === 0) return false;
   const targets = new Map(listReferenceTargets(tr.doc, template).map((each) => [each.id, each]));

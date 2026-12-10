@@ -27,13 +27,17 @@ const markers = (slice: Slice) => {
 };
 
 describe('pasting where footnotes have rules', () => {
-  it('DOCE-FOOTNOTES-1.6 flattens what is pasted into an entry to one run of text', () => {
+  it('DOCE-FOOTNOTES-1.6 flattens what is pasted into an entry to one run of text, open in an entry', () => {
     const state = caretAt(footnoteState([paragraph(text('Body'), note('n1', 'Note'))]), 'Note');
     const flat = flattenFootnotePaste(copied(), state);
-    expect(flat.openStart).toBe(0);
-    expect(flat.content.childCount).toBe(2);
-    expect(flat.content.textBetween(0, flat.content.size)).toBe('Alpha Beta');
-    expect(flat.content.firstChild?.marks.map((mark) => mark.type.name)).toEqual(['strong']);
+    // One entry, open on both sides, so the run joins the entry's text and takes none of its marks.
+    expect([flat.openStart, flat.openEnd]).toEqual([1, 1]);
+    expect(flat.content.childCount).toBe(1);
+    const entry = flat.content.firstChild;
+    expect(entry?.type.name).toBe('footnote_entry');
+    expect(entry?.childCount).toBe(2);
+    expect(entry?.textContent).toBe('Alpha Beta');
+    expect(entry?.firstChild?.marks.map((mark) => mark.type.name)).toEqual(['strong']);
     expect(markers(flat)).toBe(0);
   });
 

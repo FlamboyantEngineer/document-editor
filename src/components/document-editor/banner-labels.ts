@@ -80,6 +80,8 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
     'This paragraph is suggested for deletion, so accepting the suggestion would remove what you change in it. Edit the paragraphs suggested in its place, or decide the suggestion first.',
   othersSuggestion:
     'This would change another writer’s pending suggestion, which only someone who may accept and reject suggestions can do. Edit beside it, or ask for it to be decided first.',
+  othersMove:
+    'This would move part of another writer’s pending suggestion away from the rest of it. Accept or reject it first, or move the text beside it.',
   merge:
     'Another writer changed the same place at the same moment, so your last change no longer fitted there. Check the text and make it again.',
   unmarked:
@@ -92,6 +94,7 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
 const NOT_SUGGESTING: ReadonlySet<SuggestionRefusalReason> = new Set([
   'struck',
   'othersSuggestion',
+  'othersMove',
   'merge',
   'locked',
 ]);

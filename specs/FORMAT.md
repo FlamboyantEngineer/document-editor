@@ -71,6 +71,13 @@ The kinds of content that only mean something in a section's own flow (`region-c
 Implementation: `src/model/format/region-content.ts`, `src/model/format/document-format-nodes.ts`, `src/model/format/document-format-read-context.ts`, `src/engine/page-break-paste.ts`, `src/engine/clipboard.ts`
 Verification: `src/model/format/body-only-content.test.ts`, `src/engine/page-break-paste.test.ts`
 
+### DOCE-FORMAT-1.10 - Column widths
+
+A table's column widths are stored on its cells (`colwidth`, a width in pixels for each column a cell spans, 0 or none for a width not known). `readDocumentFile` shall read a table as the table editing keeps its widths: a column some of its cells give a width gives the width the table editing reads for it (`TableMap`) in every cell that covers it, a cell spanning a column with no width holding 0 for it, and a column no cell gives a width keeps none, as a table of mixed widths does (DOCE-PAGINATION-10.5). So the table editing has nothing to write on a writer's first change, in that writer's name, which the room refuses from a writer who may only suggest (DOCE-COLLAB-7.2).
+
+Implementation: `src/model/format/stored-table-widths.ts`, `src/model/format/document-format-nodes.ts`
+Verification: `src/model/format/stored-table-widths.test.ts`
+
 ## DOCE-FORMAT-2 - Templates
 
 ### DOCE-FORMAT-2.1 - Stored template
@@ -164,7 +171,7 @@ Verification: `src/model/format/markdown.test.ts`
 
 ### DOCE-FORMAT-4.2 - Suggestions and escapes
 
-The suggestions shall be written as if accepted, or rejected when asked (`suggestions`), and the characters Markdown reads as formatting escaped in text, a dollar sign and a double brace among them, so that text never reads back as math or a variable. What Markdown would read at the start of a line as a block, a heading's number sign, a list item's marker or number, or a rule, shall be escaped there, also after a line break; the spaces at the edges of formatted or linked text shall be written outside its markers; and a pipe in code or math inside a table shall be escaped, so it does not end the cell. Adjacent text with identical written formats shall use one set of delimiters, including runs split by a comment anchor.
+The suggestions shall be written as if accepted, or rejected when asked (`suggestions`), and the characters Markdown reads as formatting escaped in text, a dollar sign and a double brace among them, so that text never reads back as math or a variable. What Markdown would read at the start of a line as a block, a heading's number sign, a list item's marker or number, or a rule, shall be escaped there, also after a line break; the spaces at the edges of formatted or linked text shall be written outside its markers, found in time that grows with the text's length, however many spaces it holds; and a pipe in code or math inside a table shall be escaped, so it does not end the cell. Adjacent text with identical written formats shall use one set of delimiters, including runs split by a comment anchor.
 
 Adjacent text runs whose bold, italic or strikethrough delimiters would touch shall use HTML formatting tags for those marks, so the delimiters cannot change their formats or read back as text. The writer shall also use those tags when punctuation inside a delimiter touches a word character outside it, preventing the delimiter from opening or closing. Elsewhere it shall use Markdown delimiters.
 

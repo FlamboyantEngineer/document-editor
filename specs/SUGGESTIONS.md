@@ -132,6 +132,19 @@ While the writer suggests, the editor shall not offer an action whose change sug
 Implementation: `src/engine/writer-change.ts`, `src/engine/suggestion-refusal.ts`, `src/engine/suggested-objects.ts`, `src/components/document-editor/toolbar-items.ts`, `src/components/document-editor/command-entries.ts`, `src/components/document-editor/context-entries.ts`
 Verification: `src/collab/action-sweep-tables.test.ts`, `src/collab/action-sweep-references.test.ts`, `src/collab/action-sweep-objects.test.ts`, `src/collab/suggested-actions-room.test.ts`, `src/components/document-editor/toolbar-items.test.ts`
 
+### DOCE-SUGGESTIONS-1.19 - Writing at another writer's pending suggestion
+
+Whatever a writer types, pastes, drags or runs at another writer's pending insertion, deletion, change of formatting or suggested split shall leave that suggestion as the room holds it (DOCE-COLLAB-7.2), or be refused by the editor with its reason, never sent and cut off (DOCE-COLLAB-7.10):
+
+- Text typed or pasted right after or over the whole of another writer's change of text formatting takes that change's formatting, which the room holds over what follows its end (`formatChangeTyping`); a paste of paragraphs, a table or a code block there, which would leave text between the change and the place the room holds its end, is refused (`othersMove`). Enter there is kept.
+- Replacing whole blocks while suggesting, as typing or pasting over everything does, puts the new blocks at the start of the first page's content when the range starts at a page's structure, and suggests them as an insertion of their own, beside the deletion rather than in place of it, when a block it strikes whole holds another writer's insertion or deletion, so deciding it decides nothing of theirs (DOCE-SUGGESTIONS-1.11).
+- A writer who may edit and decide, editing directly: blocks pasted at a caret inside another writer's insertion or deletion land after it, and a drop that would move part of another writer's insertion, deletion or change of formatting is refused (`othersMove`).
+- A writer who may edit but not decide shall not move another writer's suggestion, wrap the blocks holding one in a list or quote, change the block parts they suggested (a paragraph break or a block format) or copy them while suggesting, as moving a layout section past them does: refused (`othersSuggestion`, `pending`). Their typing, lists, variables, footnotes, pastes and Enter beside such suggestions are judged as any other writer's.
+- A footnote's text pasted while suggesting, with a marker the entry does not belong to, is suggested with its marker, every block of it, so it comes and goes with it.
+
+Implementation: `src/engine/format-change-typing.ts`, `src/engine/suggested-replacement.ts`, `src/engine/others-suggestion-paste.ts`, `src/engine/others-suggestion-places.ts`, `src/engine/others-suggestion-edits.ts`, `src/engine/footnote-reconcile.ts`, `src/engine/writer-change.ts`, `src/engine/suggestion-refusal.ts`, `src/components/document-editor/banner-labels.ts`
+Verification: `src/collab/others-suggestion-writing.test.ts`, `src/collab/action-sweep-tables.test.ts`, `src/collab/action-sweep-references.test.ts`, `src/collab/action-sweep-objects.test.ts`
+
 ## DOCE-SUGGESTIONS-2 - Deciding suggestions
 
 ### DOCE-SUGGESTIONS-2.1 - One suggestion

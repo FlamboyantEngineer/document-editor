@@ -8,7 +8,9 @@ import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { getAutomationActor } from './automation.js';
 import { suggestedInPlace } from './delete-in-place.js';
 import { editLockKey, isRefusedBy } from './edit-lock.js';
-import { keepOthersSuggestions } from './others-suggestion-edits.js';
+import { copiesOthersBlocks, keepOthersSuggestions } from './others-suggestion-edits.js';
+import { besideOthersSuggestions } from './others-suggestion-paste.js';
+import { breaksOthersFormat } from './others-suggestion-places.js';
 import { isReviewOnlyChange } from './review-changes.js';
 import {
   isRefusalRecord,
@@ -58,6 +60,7 @@ function madeChange(
   { suggesting, author, decides }: WriterChangeOptions,
 ): Transaction {
   if (suggesting) {
+    if (!decides && copiesOthersBlocks(tr, author)) return refusedChange(state, 'pending');
     const suggest = (change: Transaction) => suggestTransaction(change, state, { author });
     // A deletion across homes of text deletes text alone, which the suggestion strikes.
     const made = suggestedInPlace(tr, state);
@@ -67,10 +70,16 @@ function madeChange(
       return written && suggest(written);
     };
     // A change a suggestion cannot record is not made: the editor tells the writer why instead.
-    return suggest(made) ?? typed() ?? markSuggestionRefused(state, made, { author });
+    const suggested = suggest(made) ?? typed();
+    if (!suggested) return markSuggestionRefused(state, made, { author });
+    return !decides && breaksOthersFormat(suggested, state.doc, author)
+      ? refusedChange(state, 'othersMove')
+      : suggested;
   }
   const kept = keepStruckBlocks(tr, state);
-  return decides ? kept : keepOthersSuggestions(kept, state, { author });
+  return decides
+    ? besideOthersSuggestions(kept, state, author)
+    : keepOthersSuggestions(kept, state, { author });
 }
 
 /**

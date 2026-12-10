@@ -33,8 +33,13 @@ const FORMATS = new Set([...MARKS.keys(), 'code']);
 const inCell = (value: string, writing: Writing) =>
   writing.inTable ? value.replaceAll('|', String.raw`\|`) : value;
 
-// A text's spaces at its edges and the text between them.
-const edges = (value: string) => /^(\s*)(.*?)(\s*)$/s.exec(value) ?? ['', '', value, ''];
+// A text's spaces at its edges and the text between them, found without a pattern that tries the
+// end of every run of spaces inside the text again, which grows with the square of the run.
+function edges(value: string): readonly [string, string, string, string] {
+  const start = value.length - value.trimStart().length;
+  const core = value.slice(start).trimEnd();
+  return ['', value.slice(0, start), core, value.slice(start + core.length)];
+}
 
 const writtenMarks = (node: StoredNode, writing: Writing) =>
   writtenFormats(node, writing.suggestions).filter(

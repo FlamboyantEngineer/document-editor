@@ -4,6 +4,7 @@ import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { insertFootnote } from './footnotes.js';
 import { acceptAllSuggestions, rejectAllSuggestions } from './suggestion-decisions.js';
 import { suggestTransaction } from './suggestions.js';
 import { type CompareSuggestions, compareVersions } from './version-compare.js';
@@ -118,6 +119,33 @@ describe('pending suggestions in a comparison', () => {
     const state = suggested(older, joinBackward, [at, at]);
     expect(brief(older, state.doc, 'rejected')).toEqual([]);
     expect(brief(older, state.doc, 'accepted')).not.toEqual([]);
+    expectReadAsDecided(older, state);
+  });
+
+  it('DOCE-VERSIONS-1.6 shows no change for a pending footnote read rejected, either way compared', () => {
+    const older = read(paragraph('a0000001', 'alpha beta gamma'));
+    const at = positionOf(older, ' beta');
+    const state = suggested(older, insertFootnote({ newId: () => 'f0000001' }), [at, at]);
+    expect(state.doc.eq(older)).toBe(false);
+    expect(brief(older, state.doc, 'rejected')).toEqual([]);
+    expect(brief(state.doc, older, 'rejected')).toEqual([]);
+  });
+
+  it('DOCE-VERSIONS-1.6 shows no change for a pending split of a paragraph holding math read rejected', () => {
+    const older = read({
+      type: 'paragraph',
+      attrs: { id: 'a0000001' },
+      content: [
+        { type: 'text', text: 'alpha ' },
+        { type: 'math', attrs: { source: 'x^2' } },
+        { type: 'text', text: ' beta gamma' },
+      ],
+    });
+    const at = positionOf(older, 'pha');
+    const state = suggested(older, splitBlock, [at, at]);
+    expect(state.doc.eq(older)).toBe(false);
+    expect(brief(older, state.doc, 'rejected')).toEqual([]);
+    expect(brief(state.doc, older, 'rejected')).toEqual([]);
     expectReadAsDecided(older, state);
   });
 });

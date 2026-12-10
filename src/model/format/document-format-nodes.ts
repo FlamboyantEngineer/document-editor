@@ -33,6 +33,7 @@ import { valueProblem } from './stored-attr-rules.js';
 import { holderAttrsOf } from './stored-holder-suggestion.js';
 import { isStoredNode, storedMathProblem } from './stored-node-shape.js';
 import { attributedAttrs, attributedMark, createdMark } from './stored-suggestion-identity.js';
+import { settledTable } from './stored-table-widths.js';
 
 const PAGE_TYPES = new Set([
   'page',
@@ -52,8 +53,6 @@ const SCHEMA_MARK_NAMES = new Map(
   Object.entries(STORED_MARK_TYPES).map(([name, mapping]) => [mapping.type, name]),
 );
 
-const isRecord = isFields;
-
 interface ReadTarget {
   type: { name: string; spec: StoredTypeSpec };
   mappings: Readonly<Record<string, StoredTypeMapping>>;
@@ -61,7 +60,7 @@ interface ReadTarget {
 
 // A stored node's or mark's attributes; none, reported, where they are not a record.
 function attrsIn({ attrs }: Fields, at: Located): Fields | undefined {
-  if (attrs === undefined || isRecord(attrs)) return attrs;
+  if (attrs === undefined || isFields(attrs)) return attrs;
   report(at, 'attrs must be an object');
   return undefined;
 }
@@ -73,7 +72,7 @@ function readAttrs(stored: Fields | undefined, target: ReadTarget, at: Located):
   const attrs: Writable<Fields> = {};
   for (const [storedName, given] of Object.entries(stored)) {
     const name = schemaAttrName(mapping, storedName, type.spec);
-    const value = name === 'referenceBaseline' && isRecord(given) ? JSON.stringify(given) : given;
+    const value = name === 'referenceBaseline' && isFields(given) ? JSON.stringify(given) : given;
     const problem = name
       ? (kindProblem(type.spec.attrs?.[name], value) ?? valueProblem(type.name, name, value))
       : null;
@@ -248,7 +247,7 @@ interface Unreadable {
 }
 
 function readMath(stored: Fields, type: NodeType, at: Located): ProseMirrorNode | null {
-  const { source, ...rest } = isRecord(stored.attrs) ? stored.attrs : {};
+  const { source, ...rest } = isFields(stored.attrs) ? stored.attrs : {};
   const problem = storedMathProblem(stored);
   if (problem) {
     if (at.context.policy === 'keep') return null;
@@ -349,7 +348,7 @@ function readCaptioned(stored: Fields, type: NodeType, at: Located): ProseMirror
       at: { ...at, firstIndex: firstIndex - 1 },
     });
   }
-  const object = createNode(type, attrs, { content, at: bodyAt });
+  const object = settledTable(createNode(type, attrs, { content, at: bodyAt }));
   return object && createNode(holder, whole, { content: [caption, object], at });
 }
 

@@ -80,11 +80,10 @@ export function flattenFootnotePaste(slice: Slice, state: EditorState): Slice {
   if (entry && $from.parent.type === entry) {
     const space = state.schema.text(' ');
     const runs = inlineRuns(slice.content, entry);
-    return new Slice(
-      Fragment.from(runs.flatMap((run, index) => (index > 0 ? [space, ...run] : run))),
-      0,
-      0,
-    );
+    const text = runs.flatMap((run, index) => (index > 0 ? [space, ...run] : run));
+    // Open on both sides, as text copied from inside a block is, so it joins the entry's text and
+    // takes none of the marks around the caret, another writer's suggestion among them.
+    return new Slice(Fragment.from(entry.create(null, text)), 1, 1);
   }
   const places = citingPlacesOf(state);
   const joining = canInsertFootnote(state) ? places : null;
