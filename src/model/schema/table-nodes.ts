@@ -155,6 +155,14 @@ const verticalAlignOf = <V>(value: V) =>
 /** The most rows or columns a cell spans: the most columns HTML lets a cell span. */
 export const MAX_SPAN = 1000;
 
+/**
+ * A stored cell's span as a writer of stored content reads it: a whole number up to `MAX_SPAN`, or
+ * 1. A writer takes a stored file as it is, without the reader's checks, so a span past the limit
+ * must not make it build a row that long.
+ */
+export const storedSpan = <V>(value: V): number =>
+  isNumber(value) && Number.isInteger(value) && value > 1 ? Math.min(MAX_SPAN, value) : 1;
+
 // A span from markup: a whole number within the limits, or 1 when it is not a number.
 function readSpan(dom: HTMLElement, name: 'colspan' | 'rowspan'): number {
   const span = Math.trunc(Number(dom.getAttribute(name)));

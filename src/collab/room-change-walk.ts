@@ -3,11 +3,10 @@
 // a change may express the same edit in several ways, as marking the next equal character and
 // inserting a plain one after it for a character typed before its twin.
 
-import type { Attrs, Mark, Node } from 'prosemirror-model';
+import type { Mark, Node } from 'prosemirror-model';
 import { UNTRACKED_MARKS } from '../engine/format-change-marks.js';
 import { breakOf, type SuggestedBreak } from '../engine/suggested-breaks.js';
-import { isString, requireDefined } from '../utils/value-guards.js';
-import { readOncePerNode } from './node-readings.js';
+import { requireDefined } from '../utils/value-guards.js';
 import {
   entryFootnote,
   type FootnoteSuggestions,
@@ -22,6 +21,7 @@ import {
   type UnitCosts,
   unitsOf,
 } from './room-change-units.js';
+import { authorOf, deletionWriters, suggestionAuthor } from './room-change-writers.js';
 
 /** A permission a change of a room may need. */
 type RoomChangePermission = 'edit' | 'suggest' | 'decide' | 'comment';
@@ -103,40 +103,6 @@ const hasMark = (marks: readonly Mark[], names: ReadonlySet<string>): boolean =>
   marks.some((mark) => names.has(mark.type.name));
 
 const sameValue = <V>(a: V, b: V): boolean => JSON.stringify(a) === JSON.stringify(b);
-
-const authorOf = (attrs: Attrs): string | null =>
-  isString(attrs.dataAuthor) ? attrs.dataAuthor : null;
-
-// The writer of a block's suggestion: the block's own author for a suggested insertion; for a
-// block suggested for deletion, which keeps its original author, the writer of its deletion marks,
-// or, for a block with none, as an equation or an empty paragraph deleted with others, the writer of
-// its suggestion's deletion marks elsewhere (DOCE-SUGGESTIONS-1.14).
-function suggestionAuthor(writers: ReadonlyMap<string, string | null>, node: Node): string | null {
-  if (node.attrs.suggestionSplitKind !== 'deletion') return authorOf(node.attrs);
-  let author: string | null = null;
-  node.descendants((child) => {
-    const mark = child.marks.find((each) => each.type.name === 'deletion');
-    if (mark && author === null) author = authorOf(mark.attrs);
-    return author === null;
-  });
-  return author ?? writers.get(String(node.attrs.suggestionSplitId)) ?? null;
-}
-
-// The writers of the suggested deletions in a document, by suggestion id: null for an id two
-// writers' marks share, which names no one.
-const deletionWriters = readOncePerNode((doc: Node): ReadonlyMap<string, string | null> => {
-  const writers = new Map<string, string | null>();
-  doc.descendants((node) => {
-    for (const mark of node.marks) {
-      if (mark.type.name !== 'deletion' || !isString(mark.attrs.dataId)) continue;
-      const author = authorOf(mark.attrs);
-      const known = writers.get(mark.attrs.dataId);
-      writers.set(mark.attrs.dataId, known === undefined || known === author ? author : null);
-    }
-    return true;
-  });
-  return writers;
-});
 
 // A node's attribute change: setting a suggestion's attributes proposes it; clearing them accepts
 // a suggested insertion (a decision) or withdraws a suggested deletion; any other attribute is an
@@ -316,11 +282,19 @@ function isSuggestedBlock(node: Node): boolean {
   return suggested && node.content.size > 0;
 }
 
-// A block a change inserts: the writer's suggested block, all of whose text is suggested.
+// A block a change inserts: the writer's suggested block, all of whose text is suggested. Text in
+// a block that takes no suggestion marks, as an equation's source, comes with the suggested block
+// that holds it (DOCE-COLLAB-7.2).
 function readInserted(tally: Tally, node: Node): void {
-  const units = [{ text: null, node, isBlock: true, marks: node.marks }];
-  node.descendants((child) => {
-    if (child.isInline) units.push({ text: null, node: child, isBlock: false, marks: child.marks });
+  const block: Unit = { text: null, node, isBlock: true, marks: node.marks };
+  const units = [block];
+  const insertion = node.type.schema.marks.insertion;
+  const suggested = comeAuthor(block, tally.footnotes) !== undefined;
+  const withBlock = (parent: Node) =>
+    suggested && insertion !== undefined && !parent.type.allowsMarkType(insertion);
+  node.descendants((child, _pos, parent) => {
+    if (child.isInline && !(parent && withBlock(parent)))
+      units.push({ text: null, node: child, isBlock: false, marks: child.marks });
     return !child.isInline;
   });
   readUnits(tally, { pairs: [], gone: [], come: units });
@@ -340,14 +314,31 @@ function readTextRun(tally: Tally, gone: readonly Node[], come: readonly Node[])
 }
 
 // A run of changed children between two that stay: pairs by place when it holds as many children
-// of the same types, as one text when it is all text blocks, and is replaced otherwise.
+// of the same types, as one text when it is all text blocks, and is replaced otherwise. A run of
+// as many children that keeps some of them as they were in their places, as a block with no
+// element id among retyped headings, is read in the stretches between those.
 function readRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): void {
-  if (gone.length === come.length && gone.every((node, index) => node.type === come[index]?.type))
+  const paired = gone.length === come.length;
+  if (paired && gone.every((node, index) => node.type === come[index]?.type))
     gone.forEach((node, index) => readNode(tally, node, requireDefined(come[index], 'come')));
+  else if (paired && gone.some((node, index) => node.eq(requireDefined(come[index], 'come'))))
+    readAroundKept(tally, gone, come);
   else if (!readTextRun(tally, gone, come)) {
     for (const node of gone) readGoneBlock(tally, node);
     for (const node of come) readInserted(tally, node);
   }
+}
+
+// A run of as many children before and after, read in the stretches between the children it
+// keeps as they were in their places.
+function readAroundKept(tally: Tally, gone: readonly Node[], come: readonly Node[]): void {
+  let from = 0;
+  gone.forEach((node, index) => {
+    if (!node.eq(requireDefined(come[index], 'come'))) return;
+    if (index > from) readRun(tally, gone.slice(from, index), come.slice(from, index));
+    from = index + 1;
+  });
+  if (from < gone.length) readRun(tally, gone.slice(from), come.slice(from));
 }
 
 // The changed children: text blocks as one text when short enough, which follows text from block

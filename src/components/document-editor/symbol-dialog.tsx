@@ -6,10 +6,10 @@ import { SpecialCharacterGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
 import { useState } from 'react';
 import { insertCharacter } from '../../engine/index.js';
+import { runCommand } from './command-entries.js';
 import { type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
 import { lookAtCaret, SymbolGrid } from './symbol-button.js';
-import { runCommand } from './table-actions.js';
 
 /** The symbol dialog: picking a character inserts it at the selection and closes the dialog. */
 export function SymbolDialog({

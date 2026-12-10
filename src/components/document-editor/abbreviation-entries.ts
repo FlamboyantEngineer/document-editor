@@ -19,9 +19,9 @@ import {
   setAbbreviationDisplay,
   unlinkAbbreviation,
 } from '../../engine/index.js';
+import { commandEntry } from './command-entries.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { commandEntry } from './table-actions.js';
 
 /** What the abbreviation entries are made from. */
 interface AbbreviationEntriesOptions {

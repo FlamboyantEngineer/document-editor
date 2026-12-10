@@ -157,6 +157,19 @@ describe('writeMarkdown fidelity', () => {
     expect(written([heading])).toBe('## In C \\#\n');
   });
 
+  it('DOCE-FORMAT-4.4 writes a stored span past the limit as the most a cell spans', () => {
+    // A writer takes a stored file as it is, without the reader's checks (`readDocumentFile`).
+    const table: StoredNode = {
+      type: 'table',
+      content: [row(cell('Wide', { colspan: 1e9 })), row(cell('A'), cell('B', { rowspan: 1e308 }))],
+    };
+    const lines = written([table]).trimEnd().split('\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]?.split(' | ')).toHaveLength(1000);
+    expect(lines[0]?.startsWith('| Wide |  |')).toBe(true);
+    expect(lines[2]?.startsWith('| A | B |')).toBe(true);
+  });
+
   it('DOCE-FORMAT-4.4 writes a merged cell in its first place and leaves the places it covers empty', () => {
     const table: StoredNode = {
       type: 'table',

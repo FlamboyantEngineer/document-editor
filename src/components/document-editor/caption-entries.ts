@@ -5,10 +5,10 @@
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
 import { editCaption, findCaptionedAt, toggleCaption } from '../../engine/index.js';
+import { commandEntry } from './command-entries.js';
 import { titleOf } from './dialog-parts.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { commandEntry } from './table-actions.js';
 
 interface CaptionEntriesOptions {
   readonly labels: DocumentEditorLabels;

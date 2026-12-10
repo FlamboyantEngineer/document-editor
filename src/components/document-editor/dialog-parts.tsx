@@ -10,8 +10,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useCallback, useRef } from 'react';
+import { runCommand } from './command-entries.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { runCommand } from './table-actions.js';
 
 /** What each dialog is given. */
 export interface DialogProps {

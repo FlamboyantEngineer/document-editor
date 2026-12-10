@@ -15,9 +15,9 @@ import {
   replaceAllProofingIssues,
   replaceProofingIssue,
 } from '../../engine/index.js';
+import { commandEntry } from './command-entries.js';
 import type { ContextTarget } from './context-target.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { commandEntry } from './table-actions.js';
 
 /** The most suggestions the menu offers for a proofing issue. */
 const PROOFING_SUGGESTIONS = 5;

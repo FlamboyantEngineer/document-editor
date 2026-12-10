@@ -318,6 +318,7 @@ export function insertItems(
       label: labels.contents,
       icon: TableOfContentsGlyph,
       entries: contentsEntries,
+      suggestable: false,
     },
     ...hostItems(labels, features, shortcuts),
     sectionItem(labels, features),

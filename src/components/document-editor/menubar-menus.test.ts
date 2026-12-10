@@ -1,8 +1,8 @@
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
-import { EditorState } from 'prosemirror-state';
+import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
-import { documentSchema } from '../../../test/document-markup.js';
+import { documentSchema, parseMarkup } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { appendElement } from '../../../test/elements.js';
 import { createEditLock } from '../../engine/index.js';
@@ -238,5 +238,41 @@ describe('createMenubarMenus', () => {
     expect(openDialog).toHaveBeenCalledWith({ kind: 'symbol' });
     expect(ids('format')).toEqual(expect.arrayContaining(['inline-code', 'clear-formatting']));
     expect(ids('format')).not.toContain('link');
+  });
+});
+
+// Format's text styles, by id, with whether each is disabled, at the start of `html`'s first text.
+function stylesAt(html: string) {
+  const doc = parseMarkup(html);
+  const state = EditorState.create({ doc, selection: TextSelection.atStart(doc) });
+  const view = new EditorView(appendElement(document.body, 'div'), { state });
+  const context = createEditorContext(view, state, {
+    isEditable: true,
+    labels: DEFAULT_EDITOR_LABELS,
+  });
+  const menus = createMenubarMenus(context, { view, groups: [], openFind: null, zoom: null });
+  const styles = menus
+    .find((menu) => menu.id === 'format')
+    ?.entries(context)
+    .find((entry) => entry.id === 'text-style');
+  view.destroy();
+  const items = styles?.type === undefined ? (styles?.items ?? []) : [];
+  return Object.fromEntries(
+    items.map((item) => [item.id, item.type === undefined && item.isDisabled === true]),
+  );
+}
+
+describe('text styles in Format', () => {
+  it('DOCE-EDITOR-4.10 offers only the styles that change the block, as a heading in a list item', () => {
+    expect(stylesAt('<h1>Title</h1>')).toMatchObject({
+      paragraph: false,
+      'heading-1': true,
+      'heading-2': false,
+    });
+    expect(stylesAt('<ul><li><p>Item</p></li></ul>')).toMatchObject({
+      paragraph: true,
+      'heading-1': true,
+      'heading-6': true,
+    });
   });
 });

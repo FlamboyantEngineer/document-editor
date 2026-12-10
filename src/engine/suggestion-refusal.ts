@@ -257,6 +257,9 @@ export function markChangeNotMerged<T extends Transaction>(tr: T): T {
 const inStruckBlock = (doc: ProseMirrorNode, pos: number) =>
   doc.resolve(pos).parent.attrs.suggestionSplitKind === 'deletion';
 
+/** Whether a change only records a refusal, made in place of a refused one. */
+export const isRefusalRecord = (tr: Transaction): boolean => tr.getMeta(refusalKey) !== undefined;
+
 /** A change that records a refusal, to dispatch in place of the refused one. */
 export const refusedChange = (state: EditorState, reason: SuggestionRefusalReason): Transaction =>
   state.tr.setMeta(refusalKey, reason).setMeta('addToHistory', false);

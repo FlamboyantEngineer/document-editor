@@ -10,8 +10,8 @@ import { useRef, useState } from 'react';
 import { linkAt, setLink } from '../../engine/index.js';
 import { safeHref } from '../../model/schema/dom-attributes.js';
 import { isFunction } from '../../utils/value-guards.js';
+import { runCommand } from './command-entries.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
-import { runCommand } from './table-actions.js';
 
 // The schemes whose addresses name a host to reach.
 const HOSTED = new Set(['http:', 'https:']);

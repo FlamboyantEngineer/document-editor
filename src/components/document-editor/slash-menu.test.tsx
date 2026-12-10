@@ -229,7 +229,9 @@ describe('the slash menu', () => {
     await screen.findByRole('listbox', { name: 'Insert' });
     expect(groupNames()).toEqual(['Text', 'Lists', 'Objects', 'References']);
     const text = screen.getByRole('group', { name: 'Text' });
-    expect(within(text).getByRole('option', { name: 'Paragraph' })).toBeInTheDocument();
+    expect(within(text).getByRole('option', { name: 'Heading 1' })).toBeInTheDocument();
+    // The paragraph the menu opens in is a paragraph already: that style would not act there.
+    expect(within(text).queryByRole('option', { name: 'Paragraph' })).not.toBeInTheDocument();
     const objects = screen.getByRole('group', { name: 'Objects' });
     expect(within(objects).getByRole('option', { name: 'Table' })).toBeInTheDocument();
     expect(within(objects).getByRole('option', { name: 'Symbol…' })).toBeInTheDocument();

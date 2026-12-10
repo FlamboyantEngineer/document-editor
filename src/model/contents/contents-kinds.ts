@@ -101,6 +101,9 @@ const isExternal = (_node: ProseMirrorNode, mark?: Mark) =>
 // same rows in the same order on every machine (DOCE-CONTENTS-1.4).
 const orderCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
+/** Compares two texts in the fixed language entries are ordered in, ignoring case and accents. */
+export const compareInFixedOrder = (a: string, b: string): number => orderCollator.compare(a, b);
+
 /** Compares two entries by their `order`, part by part, ignoring case and accents. */
 export function compareOrder(a: CatalogEntry, b: CatalogEntry): number {
   const left = a.order ?? [];

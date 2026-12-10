@@ -1,8 +1,10 @@
-// What a page header or footer holds of stored content. A region repeats on every page beside the
-// body, so the blocks that only mean something in the body's flow are not for it: a manual page
-// break (the region does not break pages), a list of contents, figures or tables (the whole list on
-// every page) and a footnote marker (its note is the body's). Content read for a region, such as
-// its HTML source, leaves those nodes out and names them. A list token stays as authored.
+// What a page header or footer holds of stored content, and where the body-only kinds may stand in
+// the body. A region repeats on every page beside the body, so the blocks that only mean something
+// in the body's flow are not for it: a manual page break (the region does not break pages), a list
+// of contents, figures or tables (the whole list on every page) and a footnote marker (its note is
+// the body's). Content read for a region, such as its HTML source, leaves those nodes out and names
+// them. A list token stays as authored. In the body, a page break stands in no table cell or list
+// item, and a footnote, a script or a template block never in its own kind.
 
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../../utils/value-guards.js';
@@ -54,6 +56,32 @@ export function firstBodyOnly(content: StoredContent): { path: string; name: str
     if (token) return { path, name: `the list token {{${token}}}` };
   }
   return null;
+}
+
+// The nodes a node of their own kind may not hold, at any depth, by their schema type: a footnote's
+// text holds no footnote marker, a script's output no script and a template block no template block.
+const NOT_IN_OWN_KIND = new Map([
+  ['footnote_reference', 'a footnote marker'],
+  ['script_block', 'a script block'],
+  ['dynamic_template', 'a template block'],
+]);
+
+// The nodes a page break breaks no page in, at any depth: a table's cell and a list's item.
+const NO_PAGE_BREAK = new Set(['table_cell', 'table_header', 'list_item']);
+
+/**
+ * Why a node of schema type `type` may not stand where it is read, `within` the schema types
+ * holding it, outermost first, as `a page break cannot stand in table_cell`, or null where it may:
+ * a page break in a table cell or a list item, where it breaks no page, and a footnote marker, a
+ * script or a template block inside one of its own kind (DOCE-FORMAT-1.9).
+ */
+export function misplacedBodyOnly(type: string, within: readonly string[]): string | null {
+  const own = NOT_IN_OWN_KIND.get(type);
+  if (own !== undefined && within.includes(type)) return `${own} cannot stand in ${type}`;
+  const holder = within.findLast((each) => NO_PAGE_BREAK.has(each));
+  return type === 'page_break' && holder !== undefined
+    ? `${BODY_ONLY_NAMES.pageBreak} cannot stand in ${holder}`
+    : null;
 }
 
 function withKeptChildren(node: ProseMirrorNode, inner: Fragment): ProseMirrorNode | null {
