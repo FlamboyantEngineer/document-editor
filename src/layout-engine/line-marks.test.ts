@@ -14,6 +14,15 @@ import type { TextLine } from './line-table.js';
 const paragraph = (text: string) =>
   documentSchema.node('paragraph', null, text ? [documentSchema.text(text)] : []);
 
+// The break before a line that starts at 8 among a value's words, at `side`.
+const breakAt = (side: number) => ({
+  from: 8,
+  to: 8,
+  class: 'de-forced-lines__break',
+  side,
+  style: undefined,
+});
+
 // Lines of `perLine` characters, each 10px wide, starting `left` in from the content edge.
 function table(size: number, perLine: number, options: Partial<JustifiedLines> = {}) {
   const lines: TextLine[] = [];
@@ -200,6 +209,39 @@ describe('lineMarks', () => {
         style: '--de-line-indent: 4.000px',
       },
     ]);
+  });
+
+  it("DOCE-PAGINATION-11.11 keeps a line ending with a space in inline code fitting before a variable's value starts the next", () => {
+    // `aaaa`, code `bb ` and a variable whose value's words `A` and `B` are drawn at 8, sides 1 and
+    // 3, the next line starting at its break at side 0, before them.
+    const code = documentSchema.marks.code?.create();
+    if (!code) throw new Error('code');
+    const variable = documentSchema.node('template_variable', { variableKey: 'document.title' });
+    const node = documentSchema.node('paragraph', null, [
+      documentSchema.text('aaaa'),
+      documentSchema.text('bb ', [code]),
+      variable,
+    ]);
+    const [first] = table(8, 8).lines;
+    if (!first) throw new Error('one line');
+    const valueWords = [
+      { at: 8, side: 1, spaces: 1 },
+      { at: 8, side: 3, spaces: 0 },
+    ];
+    const broken = (side: number) => [
+      { ...first, end: 'wrap' as const },
+      { ...first, from: 8, to: 8, side },
+    ];
+    const marks = (lines: TextLine[]) => lineMarks(node, { ...table(8, 8), lines, valueWords });
+    // The code's space ends the line, after which the stylesheet keeps it fitting.
+    expect(marks(broken(0))).toEqual([
+      { from: 6, to: 7, class: 'de-forced-lines__part-end' },
+      breakAt(0),
+    ]);
+    // The value's first word ends the line: the space is inside it, and takes no mark.
+    expect(marks(broken(2))).toEqual([breakAt(2)]);
+    // A value not drawn by words takes none either.
+    expect(lineMarks(node, { ...table(8, 8), lines: broken(0) })).toEqual([breakAt(0)]);
   });
 
   it('DOCE-PAGINATION-13.1 ends and starts a line at the edges of math, never inside it', () => {

@@ -701,7 +701,8 @@ div.de-host-view {
 /* The empty end after an inline node takes back more room than any line takes, so its line always
    fits at it: the browser never breaks between a node wider than its column and its end, which
    would draw an empty line. So does the space ending a part's last line inside inline code, which
-   a later part continues, so the code's padding after it never wraps its last word. */
+   a later part continues, or a line before a break among inserted words, such as a variable's
+   value, so the code's padding after it never wraps its last word or the break. */
 :where(.de-document-editor) .de-forced-lines__end:empty::before,
 :where(.de-document-editor) .de-forced-lines__part-end::after {
   content: '';

@@ -88,6 +88,24 @@ interface LineMarksOptions {
 const endsAmongInserted = (next: TextLine | undefined) =>
   next !== undefined && (next.side !== undefined || next.inWord === true);
 
+// The mark on the space in inline code that ends a line before a line starting among a value's
+// words, which the stylesheet keeps fitting as a part's last space: the line's range holds the
+// variable, whose first word starts the next line. None where a word of the value ends the line,
+// the value is not drawn by words, or the line ends otherwise; the words are read only then.
+function codeSpaceEnd(
+  node: ProseMirrorNode,
+  table: LineTable,
+  { line, next }: { line: TextLine; next: TextLine | undefined },
+): LineMark[] {
+  if (next?.side === undefined) return [];
+  const { from, side } = next;
+  const end = atomAt(node, from - 1)?.from ?? from;
+  if (!endsInCodeSpace(node, line.from, end)) return [];
+  const words = table.valueWords;
+  if (!words || words.some((word) => word.at === from && word.side < side)) return [];
+  return [{ from: end - 1, to: end, class: 'de-forced-lines__part-end' }];
+}
+
 // Visit starts and words together in drawing order. At a value's offset, only a start between
 // its elements can take the word; a start inside a word still counts at a later offset.
 function valueWordsByLine({ lines, valueWords }: LineTable): ValueWordAt[][] {
@@ -204,8 +222,12 @@ function marksOfLine(
   marks.push(...justifiedMarks(node, table, { line, text, values }));
   // A line that ends at a line feed, as a code block's lines do, is broken there by the browser.
   // A line followed by one that starts inside an inserted word ends inside that word's widget,
-  // where no mark can break it: the browser breaks it there, inside its 8px overhang.
-  if (endsAmongInserted(next) || text.endsWith('\n')) return marks;
+  // where no mark can break it: the browser breaks it there, inside its 8px overhang. One followed
+  // by a line that starts among inserted words, such as a variable's value, is broken by that
+  // line's break; where it ends with a space in inline code, the space is marked as a part's last
+  // one is, so the code's end padding never wraps the line before that break, drawing an empty line.
+  if (text.endsWith('\n')) return marks;
+  if (endsAmongInserted(next)) return [...marks, ...codeSpaceEnd(node, table, { line, next })];
   const hyphen = text.endsWith(SOFT_HYPHEN);
   // A part's last line, which a later part continues, ends where its block ends: it needs no line
   // feed, which would draw an empty line before what a view puts after a block's last inline node
