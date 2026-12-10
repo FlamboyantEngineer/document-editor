@@ -269,4 +269,20 @@ describe('findWrappedLines', () => {
     root.append(forced('code-rows', 1));
     expect(findWrappedLines(root)).toEqual([{ elementId: 'code-rows', computed: 1, drawn: 2 }]);
   });
+
+  it('DOCE-PAGINATION-11.4 counts an empty code line whose row overlaps the next', () => {
+    // The boxes Chromium draws a code block in that starts with an empty line, at 100 percent:
+    // Courier New's 22 pixel box on rows 21.47 pixels apart. The empty line's line feed has no
+    // width; the line after it, and that line's own line feed at its end, follow.
+    const boxes = [
+      new DOMRect(326.73, 379.38, 0, 22),
+      new DOMRect(326.73, 400.84, 302.28, 22),
+      new DOMRect(629.01, 400.84, 0, 22),
+      new DOMRect(326.73, 422.31, 403.05, 22),
+    ];
+    Object.assign(Range.prototype, { getClientRects: () => boxes });
+    const root = document.createElement('div');
+    root.append(forced('empty-code-line', 3));
+    expect(findWrappedLines(root)).toEqual([]);
+  });
 });

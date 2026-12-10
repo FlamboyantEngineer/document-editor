@@ -210,10 +210,13 @@ const ROW_SLACK = 1.5;
 const ROW_DROP = 2;
 const ROW_TOUCH = 0.5;
 
+// A box without width is an empty line's line feed or break, drawn where its line starts: what
+// drops below it at that edge is on the next row, though rows overlap where the line height is
+// below the font's box, as code's is.
 const isLowerAtSameStart = (last: DOMRect | null, rect: DOMRect, shift: number) =>
   last !== null &&
   Math.abs(shift) <= ROW_TOUCH &&
-  last.width > ROW_SLACK &&
+  (last.width > ROW_SLACK || last.width === 0) &&
   rect.top > last.top + ROW_DROP;
 
 // The rows an element's content is drawn on, read from its boxes in content order: a row starts
