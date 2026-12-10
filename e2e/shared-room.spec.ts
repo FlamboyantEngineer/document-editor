@@ -13,8 +13,7 @@ const editor = (page: Page, name: string) =>
   page.getByRole('textbox', { name: `${name}'s document` });
 const pane = (page: Page, name: string) => page.getByRole('region', { name });
 
-// Types at the end of a heading in a writer's document, placing the caret by clicking past its text;
-// the first heading whose name holds `heading` unless `exact`.
+// Types at the end of the first matching heading in a writer's document.
 async function typeAfter(
   page: Page,
   name: string,
@@ -23,10 +22,8 @@ async function typeAfter(
   { exact = true }: { exact?: boolean } = {},
 ) {
   const target = editor(page, name).getByRole('heading', { name: heading, exact }).first();
-  await target.scrollIntoViewIfNeeded();
-  const box = await target.boundingBox();
-  if (!box) throw new Error(`The heading ${heading} is not shown.`);
-  await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+  // The other writer's edit can reflow and scroll these pages while the heading comes into view.
+  await target.click();
   // A click soon after one at the same place is a double click, which selects the heading's text.
   await page.keyboard.press('End');
   await page.keyboard.type(value);

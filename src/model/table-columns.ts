@@ -106,25 +106,31 @@ interface PlacedCell {
   readonly left: number;
 }
 
-function cellsOf(table: Node): PlacedCell[] {
-  const map = TableMap.get(table);
-  const seen = new Set<number>();
+function gridOf(table: Node) {
+  const { width, map } = TableMap.get(table);
+  const byPos = new Map<number, Node>();
+  table.forEach((row, at) => row.forEach((cell, offset) => byPos.set(at + 1 + offset, cell)));
   const cells: PlacedCell[] = [];
-  for (const pos of map.map) {
-    if (seen.has(pos)) continue;
-    seen.add(pos);
-    const node = table.nodeAt(pos);
-    if (node) cells.push({ pos, node, left: map.findCell(pos).left });
+  // The first slot for an offset in the row-major map is the cell's top left. Removing that
+  // offset from the lookup skips later slots covered by its colspan or rowspan, and any gap.
+  for (const [index, pos] of map.entries()) {
+    const node = byPos.get(pos);
+    if (!node) continue;
+    cells.push({ pos, node, left: index % width });
+    byPos.delete(pos);
   }
-  return cells;
+  return { width, cells };
 }
 
 // The id of each grid column: the one most of the cells starting in it name, of the table's
 // columns and not taken by a column before it; else a new one.
-function idsOfGrid(table: Node, held: TableColumns, newId: () => string): string[] {
-  const { width } = TableMap.get(table);
+function idsOfGrid(
+  { width, cells }: ReturnType<typeof gridOf>,
+  held: TableColumns,
+  newId: () => string,
+): string[] {
   const named = Array.from({ length: width }, () => new Map<string, number>());
-  for (const { node, left } of cellsOf(table)) {
+  for (const { node, left } of cells) {
     const id = columnOfCell(node);
     const counts = named[left];
     if (id !== null && Object.hasOwn(held, id) && counts) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -140,8 +146,23 @@ function idsOfGrid(table: Node, held: TableColumns, newId: () => string): string
   });
 }
 
+// If every existing key increases, all of them belong to the longest run.
+function orderedKeyIndexes(keys: readonly (string | null)[]): Set<number> | null {
+  const indexes = new Set<number>();
+  let previous: string | null = null;
+  for (const [index, key] of keys.entries()) {
+    if (key === null) continue;
+    if (previous !== null && previous >= key) return null;
+    indexes.add(index);
+    previous = key;
+  }
+  return indexes;
+}
+
 // The longest run of indexes, in order, whose keys increase.
 function increasingKeys(keys: readonly (string | null)[]): Set<number> {
+  const ordered = orderedKeyIndexes(keys);
+  if (ordered) return ordered;
   const runs: number[][] = [];
   keys.forEach((key, index) => {
     if (key === null) return;
@@ -210,7 +231,8 @@ export function namedColumns(
   newId: () => string = createElementId,
 ): NamedColumns | null {
   const held = columnsOf(table);
-  const ids = held ? idsOfGrid(table, held, newId) : derivedIds(table);
+  const grid = gridOf(table);
+  const ids = held ? idsOfGrid(grid, held, newId) : derivedIds(table);
   const keys = keysOf(ids, held ?? {});
   // A table without columns names none, as the room reads it.
   if (ids.length === 0) return held === null ? null : { columns: null, cells: [] };
@@ -219,7 +241,7 @@ export function namedColumns(
       ids.map((each, index) => [each, requireDefined(keys[index], 'keys[index]')]),
     ),
   );
-  const cells = cellsOf(table)
+  const cells = grid.cells
     .filter(({ node, left }) => columnOfCell(node) !== ids[left])
     .map(({ pos, left }) => ({ pos, column: requireDefined(ids[left], 'ids[left]') }));
   const same =

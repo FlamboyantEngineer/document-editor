@@ -21,6 +21,7 @@ import {
 } from '../../engine/index.js';
 import { searchState } from '../../engine/search.js';
 import type { TemplateFile } from '../../model/index.js';
+import { focusDocument } from '../../utils/document-focus.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import { useEditorPanesContext } from './document-panels.js';
@@ -208,7 +209,7 @@ function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: 
         // document and takes the writer there, at the current match.
         pending.drop();
         run(leaveSearch('pane'));
-        view?.focus();
+        if (view) focusDocument(view);
         props.onClose?.();
       }}
     />

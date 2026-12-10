@@ -16,6 +16,7 @@ import {
 } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import { isString } from '../utils/value-guards.js';
+import { isWithin } from './shared-units.js';
 
 type Item = InstanceType<typeof YItem>;
 
@@ -112,13 +113,14 @@ function addMovedIn(type: Type, heldBefore: (item: Item) => boolean, moved: Move
 // deletion it already had as one such run, which nobody typed inside it.
 type Moved = Map<string, string[]>;
 
-function movedUnder(transaction: Transaction): Moved {
+function movedUnder(transaction: Transaction, root?: Type): Moved {
   const { insertSet, deleteSet } = transaction;
   const heldBefore = (item: Item) =>
     !insertSet.has(item.id.client, item.id.clock) &&
     (!item.deleted || deleteSet.has(item.id.client, item.id.clock));
   const moved: Moved = new Map();
-  for (const type of emptiedParents(transaction)) addMovedIn(type, heldBefore, moved);
+  for (const type of emptiedParents(transaction))
+    if (!root || isWithin(type, root)) addMovedIn(type, heldBefore, moved);
   return moved;
 }
 
@@ -198,12 +200,15 @@ function inheritedIn({ transaction, takes, moved }: Reading, type: Type) {
 export function inheritedDeletions(
   transaction: Transaction,
   client: number,
+  root?: Type,
 ): readonly InheritedDeletion[] {
   const takes: Takes = (item, marker) => item.id.client !== client && marker.id.client === client;
   const marked = deletionsOpenedBy(transaction, client);
-  const typed = [...typedParents(transaction)].filter((type) => marked.has(type));
+  const typed = [...typedParents(transaction)].filter(
+    (type) => marked.has(type) && (!root || isWithin(type, root)),
+  );
   if (typed.length === 0) return [];
-  const reading: Reading = { transaction, takes, moved: movedUnder(transaction) };
+  const reading: Reading = { transaction, takes, moved: movedUnder(transaction, root) };
   return typed.flatMap((type) => inheritedIn(reading, type));
 }
 
@@ -231,9 +236,12 @@ function withdrawInherited(runs: readonly InheritedDeletion[]): void {
  * Takes the deletion off text a change from elsewhere typed inside the reader's own suggested
  * deletion before it reached its writer, in one transaction of origin `by`.
  */
-export function withdrawInheritedAfter(transaction: Transaction, { by }: { by: object }): void {
+export function withdrawInheritedAfter(
+  transaction: Transaction,
+  { by, root }: { by: object; root: Type },
+): void {
   if (!(transaction.doc instanceof Doc)) return;
-  const inherited = inheritedDeletions(transaction, transaction.doc.clientID);
+  const inherited = inheritedDeletions(transaction, transaction.doc.clientID, root);
   if (inherited.length === 0) return;
   transaction.doc.transact(() => withdrawInherited(inherited), by);
 }

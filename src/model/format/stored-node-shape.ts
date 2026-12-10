@@ -6,7 +6,8 @@ import type { StoredMark, StoredNode } from './document-format.js';
 
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
-const isStoredMark = (value: unknown): value is StoredMark =>
+/** Whether a value is a stored mark with a type and optional attributes. */
+export const isStoredMark = (value: unknown): value is StoredMark =>
   isFields(value) && isString(value.type) && (value.attrs === undefined || isFields(value.attrs));
 
 /** Whether a value is a stored node: a typed record whose content and marks are stored too. */

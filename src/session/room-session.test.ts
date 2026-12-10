@@ -803,49 +803,65 @@ describe('createDocumentSession in room mode', () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it('DOCE-SESSION-3.4 preserves the newest gate when a status subscriber reports a new connection state', async () => {
-    const room = roomsFor();
-    const real = room.adapter('ada');
-    const listeners = new Set<(state: RoomState) => void>();
-    let override: RoomState | null = null;
-    const adapter: typeof real = {
-      connect: async (...args) => {
-        const connected = await real.connect(...args);
-        if (!connected.ok) return connected;
-        const connection = connected.value;
-        const subscribe: typeof connection.subscribe = (listener) => {
-          const stop = connection.subscribe(listener);
-          listeners.add(listener);
-          return () => {
-            stop();
-            listeners.delete(listener);
+  it.each(['during opening', 'after opening'] as const)(
+    'DOCE-SESSION-3.4 preserves the newest gate when a status subscriber reports a new connection state %s',
+    async (when) => {
+      const room = roomsFor();
+      const real = room.adapter('ada');
+      const listeners = new Set<(state: RoomState) => void>();
+      let override: RoomState | null = null;
+      const adapter: typeof real = {
+        connect: async (...args) => {
+          const connected = await real.connect(...args);
+          if (!connected.ok) return connected;
+          const connection = connected.value;
+          const subscribe: typeof connection.subscribe = (listener) => {
+            const stop = connection.subscribe(listener);
+            listeners.add(listener);
+            return () => {
+              stop();
+              listeners.delete(listener);
+            };
           };
-        };
-        const getState = () => override ?? connection.getState();
-        return { ok: true, value: { ...connection, subscribe, getState } };
-      },
-    };
-    const session = createDocumentSession({
-      host: { ...createMemoryHost(), collaboration: adapter },
-      documentId: 'doc',
-      mode: 'room',
-    });
-    sessions.push(session);
-    expect(await session.ready).toBe(true);
-    const start = expectPresent(room.providerOf('ada')).getState();
-    const notify = (state: RoomState) => {
-      override = state;
-      for (const listener of listeners) listener(state);
-    };
-    const stop = session.status.subscribe((status) => {
-      if (status.save === 'saving') notify({ ...start, access: 'read-only' });
-    });
-    notify({ ...start, hasUnconfirmedChanges: true, status: 'connecting' });
-    stop();
+          const getState = () => override ?? connection.getState();
+          return { ok: true, value: { ...connection, subscribe, getState } };
+        },
+      };
+      const session = createDocumentSession({
+        host: { ...createMemoryHost(), collaboration: adapter },
+        documentId: 'doc',
+        mode: 'room',
+      });
+      sessions.push(session);
+      const getState = () => expectPresent(room.providerOf('ada')).getState();
+      const notify = (state: RoomState) => {
+        override = state;
+        for (const listener of listeners) listener(state);
+      };
+      let syncing = false;
+      const stop = session.status.subscribe((status) => {
+        if (when === 'during opening' && status.load === 'syncing') {
+          if (!syncing) {
+            syncing = true;
+            return;
+          }
+          stop();
+          notify({ ...getState(), access: 'read-only' });
+        } else if (status.save === 'saving') {
+          stop();
+          notify({ ...getState(), access: 'read-only' });
+        }
+      });
+      expect(await session.ready).toBe(true);
+      if (when === 'after opening') {
+        notify({ ...getState(), hasUnconfirmedChanges: true, status: 'connecting' });
+      }
+      stop();
 
-    expect(session.connection.get()).toMatchObject({ phase: 'read-only' });
-    expect(shown(session).editingMode).toBe('comment');
-  });
+      expect(session.connection.get()).toMatchObject({ phase: 'read-only' });
+      expect(shown(session).editingMode).toBe('comment');
+    },
+  );
 
   it('DOCE-SESSION-3.6 DOCE-SESSION-6.10 keeps a local composition in the draft when the session closes', async () => {
     const room = roomsFor();
@@ -936,34 +952,50 @@ describe('createDocumentSession in room mode', () => {
     expect(session.connection.get()?.phase).toBe('connecting');
   });
 
-  it('DOCE-SESSION-3.10 shows the document read-only after a rejoin throws', async () => {
-    const real = roomsFor().adapter('ada');
-    let failNext = false;
-    const adapter: typeof real = {
-      connect: async (...args) => {
-        const connected = await real.connect(...args);
-        if (!connected.ok || !failNext) return connected;
-        failNext = false;
-        return { ok: true, value: { ...connected.value, onReload: failToFollow } };
-      },
-    };
-    const session = createDocumentSession({
-      host: { ...createMemoryHost(), collaboration: adapter },
-      documentId: 'doc',
-      mode: 'room',
-    });
-    sessions.push(session);
-    expect(await session.ready).toBe(true);
-    expect(session.document.get()?.capabilities.edit).toBe(true);
-    await session.suspend();
-    failNext = true;
-    await expect(session.resume()).resolves.toBe(false);
-    expect(session.status.get()).toMatchObject({ load: 'failed' });
-    expect(session.document.get()).toMatchObject({ editingMode: 'read' });
-    expect(session.document.get()?.capabilities.edit).toBe(false);
-    expect(await session.resume()).toBe(true);
-    expect(session.document.get()?.capabilities.edit).toBe(true);
-  });
+  it.each(['throws', 'fails'] as const)(
+    'DOCE-SESSION-3.10 keeps the document locked when a rejoin %s',
+    async (outcome) => {
+      const real = roomsFor().adapter('ada');
+      const host = createMemoryHost();
+      let failNext = false;
+      const adapter: typeof real = {
+        connect: async (...args) => {
+          if (failNext && outcome === 'fails') {
+            failNext = false;
+            return { ok: false, error: { kind: 'unavailable' } };
+          }
+          const connected = await real.connect(...args);
+          if (!connected.ok || !failNext) return connected;
+          failNext = false;
+          return { ok: true, value: { ...connected.value, onReload: failToFollow } };
+        },
+      };
+      const session = createDocumentSession({
+        host: { ...host, collaboration: adapter },
+        documentId: 'doc',
+        mode: 'room',
+      });
+      sessions.push(session);
+      expect(await session.ready).toBe(true);
+      expect(session.document.get()?.capabilities.edit).toBe(true);
+      await session.suspend();
+      failNext = true;
+      await expect(session.resume()).resolves.toBe(false);
+      expect(session.status.get()).toMatchObject({ load: 'failed' });
+      expect(session.document.get()).toMatchObject({
+        editingMode: 'read',
+        capabilities: { edit: false, comment: false },
+      });
+      host.memory.setCapabilities(FULL_CAPABILITIES);
+      expect(session.connection.get()?.gate).toEqual({ editable: false, locked: true });
+      expect(session.document.get()).toMatchObject({
+        editingMode: 'read',
+        capabilities: { edit: false, comment: false },
+      });
+      expect(await session.resume()).toBe(true);
+      expect(session.document.get()?.capabilities).toMatchObject({ edit: true, comment: true });
+    },
+  );
 
   it('DOCE-SESSION-3.10 retries a rejoin after the adapter rejects the connection', async () => {
     const adapter = roomsFor().adapter('ada');

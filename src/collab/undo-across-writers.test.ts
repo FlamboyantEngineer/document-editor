@@ -1,7 +1,7 @@
 // Each writer's undo in a room where another writer changed the same place since (DOCE-COLLAB-6.11):
 // one writer acts at a time and everything is delivered in between, as two people take turns.
 
-import { Doc } from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -233,6 +233,29 @@ describe('undo after another writer changed the same place', () => {
     expect(blocks(ada).slice(0, 2)).toEqual([
       'paragraph: one two ',
       'paragraph: three four five six',
+    ]);
+  });
+
+  it('DOCE-COLLAB-4.3 takes a peer update delivered during an undo replayed as steps', async () => {
+    const { ada, grace, sync } = await room();
+    ada.caret('five');
+    ada.write('NEW ');
+    await sync();
+    grace.caret('three');
+    grace.press('Enter');
+    await sync();
+    grace.caret('six');
+    grace.write('GRACE ');
+    const incoming = encodeStateAsUpdate(grace.doc, encodeStateVector(ada.doc));
+    ada.doc.on('update', (_update, origin) => {
+      if (origin instanceof UndoManager) applyUpdate(ada.doc, incoming, 'network');
+    });
+
+    expect(ada.undo()).toBe(true);
+    await sync();
+    expect(blocks(ada).slice(0, 2)).toEqual([
+      'paragraph: one two ',
+      'paragraph: three four five GRACE six',
     ]);
   });
 

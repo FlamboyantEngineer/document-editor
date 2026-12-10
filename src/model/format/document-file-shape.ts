@@ -31,7 +31,8 @@ export const isRegionSettings = (value: unknown): value is RegionSettings =>
   optional(value.spacingToContent, isString) &&
   optional(value.inherit, isBoolean);
 
-const isTemplatePin = (value: unknown): value is TemplatePin =>
+/** Whether a value pins a template by id and optionally by revision. */
+export const isTemplatePin = (value: unknown): value is TemplatePin =>
   isFields(value) && isString(value.id) && optional(value.revision, isString);
 
 const isStoredSection = (value: unknown): value is StoredSection =>

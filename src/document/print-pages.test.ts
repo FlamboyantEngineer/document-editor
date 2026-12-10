@@ -17,6 +17,7 @@ import { canonicalDecorations } from '../pagination/canonical-decorations.js';
 import { engineMath } from '../pagination/engine-math.js';
 import { engineNumbers } from '../pagination/engine-numbers.js';
 import { engineObjects } from '../pagination/engine-objects.js';
+import { forcedRegions } from '../pagination/forced-regions.js';
 import { pagesLayout } from '../pagination/pages-layout.js';
 import { createProjectionMap } from '../pagination/projection-map.js';
 import { createPagesTextEngine } from '../pagination/text-engine.js';
@@ -32,6 +33,18 @@ const text = (value: string, marks: string[] = []) =>
     marks.map((name) => documentSchema.mark(name)),
   );
 const paragraph = (content: Node[], attrs: Attrs = {}) => node('paragraph', attrs, content);
+const counterRegion = (key: string) => [
+  paragraph([text('Report '), node('template_variable', { variableKey: key })]),
+];
+
+const countersIn = (root: ParentNode) =>
+  [...root.querySelectorAll<HTMLElement>('[data-template-variable].de-forced-lines__reserved')].map(
+    (counter) => ({
+      digits: counter.textContent,
+      width: Number.parseFloat(counter.style.getPropertyValue('--de-reserved-width')),
+      lines: counter.parentElement?.getAttribute('data-lines'),
+    }),
+  );
 
 const views: EditorView[] = [];
 afterEach(() => {
@@ -51,6 +64,77 @@ function bothDrawings(doc: Node, engine = stubEngine(), template: TemplateFile =
   );
   return { view: view.dom, printed, rules: printed.head.textContent };
 }
+
+it('DOCE-PAGINATION-11.2 DOCE-PAGINATION-13.3 draws stored template output on the measured lines', () => {
+  installFakeCanvas();
+  const template: TemplateFile = {
+    ...BASE_TEMPLATE,
+    page: { size: 'US Letter', margins: { left: '370px', right: '370px' } },
+  };
+  const output = node('dynamic_template', { templateHtml: '<p>{{document.name}}</p>' }, [
+    paragraph([text('Annual operations review')]),
+  ]);
+  const doc = pagesDocument([page([output])]);
+  const engine = createPagesTextEngine({ template });
+  try {
+    engine.number(doc);
+    const { view, printed } = bothDrawings(doc, engine, template);
+    const editorBlock = view.querySelector('.template-output p');
+    const printedBlock = printed.querySelector('.template-output p');
+    const lines = engine.nestedLines(output, null).get(output.child(0))?.lines.length ?? 0;
+    expect(lines).toBeGreaterThan(1);
+    expect(editorBlock?.getAttribute('data-lines')).toBe(String(lines));
+    expect(printedBlock?.getAttribute('data-lines')).toBe(String(lines));
+    expect(printedBlock?.innerHTML).toBe(editorBlock?.innerHTML);
+  } finally {
+    engine.destroy();
+  }
+});
+
+it('DOCE-PAGINATION-11.10 draws the same indivisible region counters in editor, print and viewer', () => {
+  installFakeCanvas();
+  const template: TemplateFile = {
+    ...BASE_TEMPLATE,
+    page: { size: 'US Letter', margins: { left: '384px', right: '384px' } },
+  };
+  const header = counterRegion('page.current');
+  const footer = counterRegion('page.total');
+  const doc = pagesDocument(
+    [9, 10, 10_000].map((pageNumber) =>
+      page([paragraph([text('Body')])], {
+        header,
+        footer,
+        pageNumber,
+        totalPages: 10_000,
+      }),
+    ),
+  );
+  const engine = createPagesTextEngine({ template });
+  try {
+    engine.number(doc);
+    const state = pagesState(doc, engine, [forcedRegions()]);
+    const view = new EditorView(document.createElement('div'), { state, editable: () => false });
+    views.push(view);
+    const layout = pagesLayout(state);
+    if (!layout) throw new Error('no layout');
+    const shown = countersIn(view.dom);
+    expect(shown.map(({ digits, lines }) => [digits, lines])).toEqual([
+      ['9', '2'],
+      ['10000', '2'],
+      ['10', '2'],
+      ['10000', '2'],
+      ['10000', '2'],
+      ['10000', '2'],
+    ]);
+    expect(shown[0]?.width).toBe(shown[2]?.width);
+    expect(shown[4]?.width).toBeGreaterThan(shown[2]?.width ?? 0);
+    expect(countersIn(parse(renderLayoutPrintPage(layout, template)))).toEqual(shown);
+    const sheets = drawLayoutPages(layout, template).sections[0]?.pages ?? [];
+    expect(sheets.flatMap((each) => countersIn(parse(each.html())))).toEqual(shown);
+  } finally {
+    engine.destroy();
+  }
+});
 
 const directions = (root: ParentNode) =>
   [...root.querySelectorAll<HTMLElement>('p.de-forced-lines')].map((each) => each.dir);
@@ -1067,6 +1151,37 @@ const drawnNotes = (footnoteNumbering: 'document' | 'page') => {
 const notes = (anchors: readonly string[] = []) => anchors.filter((id) => id.startsWith('fn'));
 
 describe('footnotes drawn on more than one page', () => {
+  it.each([
+    ['final', 'deletion'],
+    ['original', 'insertion'],
+  ] as const)(
+    'DOCE-PAGINATION-13.11 links the first visible citation in %s markup',
+    (markup, suggestion) => {
+      const hidden = marker('note').mark([documentSchema.mark(suggestion, { dataId: 'change' })]);
+      const entry = node('footnote_entry', { footnoteId: 'note' }, [text('Note text.')]);
+      const doc = pagesDocument([
+        page([paragraph([text('Earlier '), hidden])]),
+        page([paragraph([hidden, text('Visible '), marker('note')])], { footnotes: [entry] }),
+        page([paragraph([text('Repeated '), marker('note')])]),
+      ]);
+      const layout = pagesLayout(pagesState(doc, stubEngine()), { markup });
+      if (!layout) throw new Error('no layout');
+      const printed = parse(renderLayoutPrintPage(layout, BASE_TEMPLATE));
+      const links = [...printed.querySelectorAll('sup.footnote-reference')].map((node) => [
+        node.id,
+        node.querySelector('a')?.getAttribute('href'),
+      ]);
+      expect(links).toEqual([
+        ['fnref-note', '#fn-note'],
+        ['fnref-note~2', '#fn-note'],
+      ]);
+      expect(printed.querySelector('#fn-note a')?.getAttribute('href')).toBe('#fnref-note');
+      expect(
+        drawLayoutPages(layout, BASE_TEMPLATE).sections[0]?.pages.map((page) => page.anchors),
+      ).toEqual([[], ['fnref-note', 'fn-note'], ['fnref-note~2']]);
+    },
+  );
+
   it('DOCE-PAGINATION-13.11 numbers a repeated header’s note by the page each occurrence is on', () => {
     const [first, second] = drawnNotes('page');
     expect(first?.markers.map((each) => each.number)).toEqual(['1', '2']);

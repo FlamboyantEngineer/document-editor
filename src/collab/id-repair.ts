@@ -4,9 +4,9 @@
 // gives the later one an id made from its shared item, the same on every client, so clients
 // repairing at once write one value and the room keeps unique ids.
 
-import { ContentType, Item, iterateStructsByIdSet, type Transaction, type Type } from '@y/y';
+import { ContentType, Item, iterateStructsByIdSet, type Transaction, Type } from '@y/y';
 import { isString } from '../utils/value-guards.js';
-import { isVisible, unitsOf } from './shared-units.js';
+import { isVisible, isWithin, parentOf, unitsOf } from './shared-units.js';
 
 const ID = 'dataId';
 
@@ -21,11 +21,15 @@ const childTypes = (type: Type): Type[] =>
     .flatMap(({ item }) => (item.content instanceof ContentType ? [item.content.type] : []));
 
 // Whether a change can have given a block an id another holds: it inserted a block or set an id.
-function mayRepeat(transaction: Transaction): boolean {
-  for (const keys of transaction.changed.values()) if (keys.has(ID)) return true;
+function mayRepeat(transaction: Transaction, root: Type): boolean {
+  // A room transaction can change several fields together. Only this field can trigger its scan.
+  for (const [type, keys] of transaction.changed)
+    if (type instanceof Type && keys.has(ID) && isWithin(type, root)) return true;
   let inserted = false;
   iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
-    inserted ||= struct instanceof Item && struct.content instanceof ContentType;
+    if (inserted || !(struct instanceof Item) || !(struct.content instanceof ContentType)) return;
+    const parent = parentOf(struct);
+    inserted = parent !== null && isWithin(parent, root);
   });
   return inserted;
 }
@@ -62,7 +66,7 @@ export function repeatedIdRepairs(
   transaction: Transaction,
   root: Type,
 ): { type: Type; id: string }[] {
-  if (!mayRepeat(transaction)) return [];
+  if (!mayRepeat(transaction, root)) return [];
   const seen = new Set<string>();
   const repairs: { type: Type; id: string }[] = [];
   const walk = (type: Type) => {

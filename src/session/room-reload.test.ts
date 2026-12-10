@@ -1,4 +1,4 @@
-import { applyUpdate, Doc } from '@y/y';
+import { applyUpdate, Doc, type IdSet, type Transaction } from '@y/y';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,9 @@ import { readContent, writeContent } from '../collab/delta.js';
 import { createRoomChangeGuard } from '../collab/room-change-guard.js';
 import { createRoomScope } from '../collab/room-scope.js';
 import { selectBody } from '../engine/editing-commands.js';
-import { READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
+import { listSuggestions } from '../engine/suggestion-decisions.js';
+import { suggestTransaction } from '../engine/suggestions.js';
+import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { RoomReload } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
@@ -163,11 +165,11 @@ function replaceable(room: SessionRooms) {
   };
   return {
     adapter,
-    reload: (doc: Doc) => {
+    reload: (doc: Doc, refused?: IdSet) => {
       const previous = replacement ?? room.providerOf('ada')?.doc;
       if (!previous) throw new Error('The room did not open.');
       replacement = doc;
-      replay?.({ reason: 'conflict', doc, previous });
+      replay?.({ reason: 'conflict', doc, previous, refused });
       return previous;
     },
   };
@@ -242,6 +244,23 @@ const content = (text: string): DocumentFile => ({
   ...DOCUMENT,
   sections: [{ content: [paragraph('a0000001', text)] }],
 });
+
+// Captures the inserted ids a provider can return in a refusal.
+function refusedTyping(doc: Doc, type: () => void): IdSet {
+  const captures: IdSet[] = [];
+  const capture = ({ insertSet }: Transaction) => {
+    if (!insertSet.isEmpty()) captures.push(insertSet);
+  };
+  doc.on('afterTransaction', capture);
+  try {
+    type();
+  } finally {
+    doc.off('afterTransaction', capture);
+  }
+  const [refused] = captures;
+  if (!refused) throw new Error('The room did not receive the typing.');
+  return refused;
+}
 
 describe('a room that refuses a change for its merge', () => {
   it('DOCE-SESSION-3.2 opens the replacement room when its first template load was still pending', async () => {
@@ -361,6 +380,131 @@ describe('a room that refuses a change for its merge', () => {
     });
     session.close();
     shared.destroy();
+  });
+
+  it.each(['suggest', 'read', 'suggest offline from a draft'] as const)(
+    'DOCE-SESSION-3.11 applies the latest grant to refused typing after the replacement template loads (%s)',
+    async (mode) => {
+      const original = content('Intro');
+      const room = createSessionRooms({ documents: [{ id: 'doc', content: original }] });
+      rooms = room;
+      const { adapter, reload } = replaceable(room);
+      const pin = { id: 'letter', revision: 'rev-1' };
+      const host = createMemoryHost({ templates: [{ formatVersion: 1, id: pin.id }] });
+      const load = host.templates.load;
+      const finish = deferred<void>();
+      host.templates.load = async (...args) => {
+        await finish.promise;
+        return load(...args);
+      };
+      const open = () => {
+        const session = createDocumentSession({
+          host: { ...host, collaboration: adapter },
+          documentId: 'doc',
+          mode: 'room',
+        });
+        sessions.push(session);
+        return session;
+      };
+      const offline = mode === 'suggest offline from a draft';
+      if (offline) {
+        const initial = open();
+        expect(await initial.ready).toBe(true);
+        initial.close();
+        const kept = await host.drafts.get('doc', 'room');
+        expect(kept.ok && kept.value?.mode).toBe('room');
+      }
+      const session = open();
+      expect(await session.ready).toBe(true);
+      const provider = room.providerOf('ada');
+      if (!provider) throw new Error('The room did not open.');
+      await vi.waitFor(() => expect(provider.getState().synced).toBe(true));
+      const replacement = new Doc();
+      applyUpdate(
+        replacement,
+        encodeRoomDocument({ ...original, template: pin }, { schema: documentSchema }),
+      );
+      try {
+        const refused = refusedTyping(provider.doc, () => {
+          session.update((state) => {
+            const change = state.tr.insertText('Restored ', positionOf(state.doc, 'Intro'));
+            const typed =
+              mode === 'read' ? suggestTransaction(change, state, { author: 'reader' }) : change;
+            if (!typed) throw new Error('The editor refused the typing.');
+            return state.apply(typed);
+          });
+        });
+        reload(replacement, refused);
+        host.memory.setCapabilities(
+          mode === 'read' ? READ_ONLY_CAPABILITIES : { ...FULL_CAPABILITIES, edit: false },
+        );
+        if (offline) provider.disconnect();
+        expect(session.document.get()?.editingMode).toBe('read');
+        finish.resolve();
+        await vi.waitFor(() => expect(session.lastReload.get()?.reason).toBe('conflict'));
+        expect(session.document.get()?.editingMode).toBe(mode === 'read' ? 'read' : 'suggest');
+        expect(textOf(stateOf(session))).toBe(mode === 'read' ? 'Intro' : 'Restored Intro');
+        const stored = readContent(documentSchema, createRoomScope(replacement).content);
+        if (!stored) throw new Error('The replacement room has no document.');
+        expect(listSuggestions(stored)).toMatchObject(
+          mode === 'read' ? [] : [{ author: 'reader', inserted: 'Restored ' }],
+        );
+        if (offline) expect(session.connection.get()?.phase).toBe('offline');
+      } finally {
+        finish.resolve();
+        session.close();
+        replacement.destroy();
+      }
+    },
+  );
+
+  it('DOCE-SESSION-3.11 does not repeat typing refused again during its replay write', async () => {
+    const original = content('Intro');
+    const room = createSessionRooms({ documents: [{ id: 'doc', content: original }] });
+    rooms = room;
+    const { adapter, reload } = replaceable(room);
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    const provider = room.providerOf('ada');
+    if (!provider) throw new Error('The room did not open.');
+    const refused = refusedTyping(provider.doc, () => {
+      session.update((state) =>
+        state.apply(state.tr.insertText('Local ', positionOf(state.doc, 'Intro'))),
+      );
+    });
+    const first = new Doc();
+    const second = new Doc();
+    const update = encodeRoomDocument(original, { schema: documentSchema });
+    applyUpdate(first, update);
+    applyUpdate(second, update);
+    const refuseReplay = ({ insertSet }: Transaction) => {
+      if (insertSet.isEmpty()) return;
+      first.off('afterTransaction', refuseReplay);
+      reload(second, insertSet);
+    };
+    const notices: RoomReloadNotice[] = [];
+    followReloads(session, (notice) => notices.push(notice));
+    try {
+      first.on('afterTransaction', refuseReplay);
+      reload(first, refused);
+      expect(readContent(documentSchema, createRoomScope(first).content)?.textContent).toBe(
+        'Local Intro',
+      );
+      expect(readContent(documentSchema, createRoomScope(second).content)?.textContent).toBe(
+        'Intro',
+      );
+      expect(textOf(stateOf(session))).toBe('Intro');
+      expect(notices).toHaveLength(1);
+    } finally {
+      session.close();
+      first.destroy();
+      second.destroy();
+    }
   });
 
   it.each(['failed', 'pending'] as const)(

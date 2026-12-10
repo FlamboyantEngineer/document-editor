@@ -14,7 +14,7 @@ import {
 import { cloneJson } from '../clone-json.js';
 import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { orderDocumentMarks } from '../schema/mark-order.js';
-import { isRegionSettings } from './document-file-shape.js';
+import { isRegionSettings, isTemplatePin } from './document-file-shape.js';
 import {
   DOCUMENT_FORMAT_VERSION,
   type DocumentFile,
@@ -201,6 +201,7 @@ export function readDocumentFile(
   };
   for (const key of Object.keys(file))
     if (!FILE_KEYS.has(key)) report({ context, path: key }, `unknown key ${key}`);
+  settingOf(file, 'template', { is: isTemplatePin, at: { context, path: '' } });
   const sections: ProseMirrorNode[] = [];
   stored.forEach((section, index) => {
     const at = { context, path: `sections[${String(index)}]` };

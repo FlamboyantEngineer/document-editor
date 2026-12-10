@@ -59,7 +59,7 @@ function eachNode(sections: readonly StoredSection[], visit: (node: StoredNode) 
 
 // Cross-references pointed at the blocks their bookmarks mark, each such block given an element id;
 // a cross-reference to anything else keeps its text, with a `field-as-text` warning.
-export function resolveReferences(
+function resolveReferences(
   sections: readonly StoredSection[],
   { bookmarks, warnings, newId }: References,
 ): void {
@@ -94,7 +94,7 @@ export function resolveReferences(
  * block given one; a link to a bookmark no block holds keeps its text without the link, with a
  * `content-left-out` warning `bookmark link`, as nothing would answer it.
  */
-export function resolveBookmarkLinks(
+function resolveBookmarkLinks(
   sections: readonly StoredSection[],
   { bookmarks, warnings, newId }: References,
 ): void {
@@ -123,6 +123,27 @@ export function resolveBookmarkLinks(
     if (!node.content?.some((child) => child.type === 'text')) return;
     node.content = joinText(node.content.map(pointed));
   });
+}
+
+function retainedBookmarks(
+  sections: readonly StoredSection[],
+  bookmarks: ReadonlyMap<string, StoredNode>,
+): ReadonlyMap<string, StoredNode> {
+  if (!bookmarks.size) return bookmarks;
+  const targets = new Set(bookmarks.values());
+  const retained = new Set<StoredNode>();
+  eachNode(sections, (node) => {
+    if (targets.has(node)) retained.add(node);
+  });
+  return new Map([...bookmarks].filter(([, target]) => retained.has(target)));
+}
+
+/** Resolve references and links only to bookmarks whose blocks were retained by the reader. */
+export function resolveBookmarks(sections: readonly StoredSection[], references: References): void {
+  const bookmarks = retainedBookmarks(sections, references.bookmarks);
+  const resolved = { ...references, bookmarks };
+  resolveReferences(sections, resolved);
+  resolveBookmarkLinks(sections, resolved);
 }
 
 /** The text width a page leaves a picture, in CSS pixels, when a section sets no page: 6.5 in. */

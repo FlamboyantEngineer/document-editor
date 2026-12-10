@@ -126,6 +126,22 @@ describe('writeMarkdown fidelity', () => {
     expect(written([paragraph(code)])).toBe('[`run()`](#run)\n');
   });
 
+  it('DOCE-FORMAT-4.4 keeps an angle bracket at the start of a link or image destination', () => {
+    const image: StoredNode = {
+      type: 'image',
+      attrs: { src: '<literal.png>', alt: 'Map', width: 4, height: 3 },
+    };
+    const source = written([paragraph(linked('<reference>'), text(' '), image)]);
+    const { file, warnings } = readMarkdown(source, { imageSize: () => ({ width: 4, height: 3 }) });
+    expect(warnings).toEqual([]);
+    expect(file.sections[0]?.content).toEqual([
+      paragraph(linked('%3Creference%3E'), text(' '), {
+        ...image,
+        attrs: { ...image.attrs, src: '%3Cliteral.png%3E' },
+      }),
+    ]);
+  });
+
   it('DOCE-FORMAT-4.4 escapes an entity and a closing run of number signs in a heading', () => {
     expect(written([paragraph(text('Fish &amp; chips & peas'))])).toBe(
       'Fish \\&amp; chips & peas\n',

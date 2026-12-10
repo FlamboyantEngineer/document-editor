@@ -1,10 +1,9 @@
 // The text blocks a page draws on forced lines (DOCE-PAGINATION-11.2): each paragraph, heading and
 // code block directly in its content, and each in a table's cells, a list, a quote, a layout
-// section's columns, a script's output, an embed or a code figure, the captions of figures, tables
-// and code that the pages show, and linked code's code, on the
-// lines the engine laid it out on with its container. The pages' decorations, the computed lines a
-// test compares with, and the layout handed to a viewer or a print all read them from here; that
-// layout leaves linked code out, since a static drawing draws it from its markup.
+// section's columns, a template block's or script's output, an embed or a code figure, the captions
+// of figures, tables and code, and linked code's code, on the lines the engine laid it out on with
+// its container. The pages' decorations, diagnostics and the layout for a viewer or print all read
+// the same lines.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
@@ -40,6 +39,7 @@ const NESTED_TYPES: ReadonlySet<string> = new Set([
   'ordered_list',
   'blockquote',
   'layout_section',
+  'dynamic_template',
   'script_block',
   'embed',
   'code_figure',

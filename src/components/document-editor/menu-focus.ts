@@ -7,8 +7,8 @@
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect } from 'react';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
+import { focusDocument } from '../../utils/document-focus.js';
 import { isElement } from '../../utils/is-element.js';
-import { focusDocument } from './document-focus.js';
 
 const BARS = '.de-document-editor__toolbar, .de-document-editor__menubar';
 

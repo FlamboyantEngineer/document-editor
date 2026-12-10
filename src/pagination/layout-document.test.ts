@@ -32,8 +32,7 @@ const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const variable = (key: string): StoredNode => ({ type: 'variable', attrs: { key } });
 const line = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 
-// Under the fake Canvas, a header of `Report`, 92 letters and the page's number takes one line on
-// page 9 and two from page 10; with 91 letters, one on page 99 and two from page 100.
+// A long heading that leaves room for some single-digit numerals, but not the counter's box.
 const report = (letters: number) => text(`Report ${'A'.repeat(letters)} `);
 
 function templateWith(regions: { header?: StoredNode[]; footer?: StoredNode[] }): TemplateFile {
@@ -139,8 +138,8 @@ describe('footnote room', () => {
     real.destroy();
   });
 });
-// A footer whose count takes two lines at 9 pages and one at 10, as a font whose `10` is
-// narrower than its `9` can: 9 pages' tall footers make 10 pages, 10 pages' short ones 9.
+// Synthetic footer geometry to exercise count-dependent rooms with a short document: the taller
+// footer at 9 pages makes 10 pages, and the shorter one at 10 makes 9.
 const regionRoom: RegionRoomBy = (texts) => {
   const total = texts?.get('page.total');
   const height = total === '9' ? 2 * LINE : LINE;
@@ -212,14 +211,13 @@ describe('headers and footers showing page numbers', () => {
     },
   );
 
-  it('DOCE-PAGINATION-11.10 gives each page the header room its own number takes, 9 to 10', () => {
+  it('DOCE-PAGINATION-11.10 reserves the same header room on pages 9 and 10', () => {
     const template = templateWith({ header: [line(report(92), variable('page.current'))] });
     const pages = layOut(template, 12 * 4, 4 * LINE + 36);
     expect(pages.length).toBeGreaterThanOrEqual(10);
     const rooms = pages.map((page) => page.header);
-    expect(rooms[8]).toBeLessThan(rooms[9] ?? 0);
-    expect(new Set(rooms.slice(0, 9)).size).toBe(1);
-    expect(new Set(rooms.slice(9)).size).toBe(1);
+    expect(rooms[8]).toBe(rooms[9]);
+    expect(new Set(rooms).size).toBe(1);
     for (const page of pages) {
       expect(page.used).toBeLessThanOrEqual(page.available);
       expect(page.available + page.header + page.footer).toBe(4 * LINE + 36);
@@ -284,19 +282,19 @@ describe('headers and footers showing page numbers', () => {
     real.destroy();
   });
 
-  it('DOCE-PAGINATION-11.10 gives each page the footer room its own number takes, 99 to 100', () => {
+  it('DOCE-PAGINATION-11.10 reserves the same footer room on pages 99 and 100', () => {
     const template = templateWith({ footer: [line(report(91), variable('page.current'))] });
     const pages = layOut(template, 102, LINE + 34);
     expect(pages.length).toBeGreaterThanOrEqual(100);
     const rooms = pages.map((page) => page.footer);
-    expect(rooms[98]).toBeLessThan(rooms[99] ?? 0);
+    expect(rooms[98]).toBe(rooms[99]);
+    expect(new Set(rooms).size).toBe(1);
     expect(new Set(rooms.slice(0, 99)).size).toBe(1);
     for (const page of pages) expect(page.used).toBeLessThanOrEqual(page.available);
   });
 
   it('DOCE-PAGINATION-11.10 lays the pages out again with the page count they come to', () => {
-    // The count's width decides the room: 9 pages leave the footer one line, 10 give it two, and
-    // the pages that a two-line footer leaves come to at least 10.
+    // Each footer reserves enough room for a four-digit counter even with fewer pages.
     const template = templateWith({ footer: [line(report(92), variable('page.total'))] });
     const pages = layOut(template, 9 * 2 + 1, 2 * LINE + 34);
     expect(pages.length).toBeGreaterThanOrEqual(10);
@@ -305,6 +303,17 @@ describe('headers and footers showing page numbers', () => {
     const [room] = rooms;
     const single = layOut(templateWith({ footer: [line(report(92), text('1'))] }), 1, 400);
     expect(room).toBeGreaterThan(single[0]?.footer ?? Infinity);
+  });
+
+  it('DOCE-PAGINATION-5.5 DOCE-PAGINATION-11.10 matches a cold layout after removing body text under a footer counter', () => {
+    const template = templateWith({ footer: [line(report(92), variable('page.total'))] });
+    const memory = createLayoutMemory();
+    const height = 2 * LINE + 36;
+    expect(layOut(template, 28, height, { memory })).toHaveLength(14);
+
+    const cold = layOut(template, 27, height);
+    expect(cold).toHaveLength(14);
+    expect(layOut(template, 27, height, { memory })).toEqual(cold);
   });
 
   it('DOCE-PAGINATION-11.10 reuses every page of a layout that settled on its page count', () => {

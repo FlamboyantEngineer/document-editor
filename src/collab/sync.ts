@@ -14,13 +14,13 @@ import { holdDuringGestures } from './gesture-hold.js';
 import { readHistoryChange } from './history-sends.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 import {
-  asError,
   type Binding,
   type BindingSource,
   bindView,
   type LocalSteps,
   type RoomSyncChange,
 } from './sync-binding.js';
+import { asError } from './sync-observer.js';
 
 /** How an editor joins a shared document. */
 export interface RoomSyncOptions {

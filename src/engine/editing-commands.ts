@@ -188,12 +188,13 @@ export const clearFormatting: Command = (state, dispatch) => {
   if (!formatted && !headings.length) return false;
   if (dispatch) {
     const tr = state.tr;
-    if (empty) tr.setStoredMarks(marks.filter((mark) => !types.includes(mark.type)));
     for (const range of ranges)
       for (const type of types) tr.removeMark(range.$from.pos, range.$to.pos, type);
     if (paragraph) {
       for (const pos of headings) tr.setNodeMarkup(pos, paragraph, tr.doc.nodeAt(pos)?.attrs);
     }
+    // Changing the block type clears the transaction's stored typing marks.
+    if (empty) tr.setStoredMarks(marks.filter((mark) => !types.includes(mark.type)));
     dispatch(tr.scrollIntoView());
   }
   return true;

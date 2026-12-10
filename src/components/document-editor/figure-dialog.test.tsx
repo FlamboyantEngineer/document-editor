@@ -427,6 +427,28 @@ describe('Figure sizes', () => {
     expect(figureAttrs(view)).toMatchObject({ fileAssetId: 'chart', width: 120, height: 90 });
   });
 
+  it('DOCE-OBJECTS-1.4 reads the natural size of an address chosen after an upload', async () => {
+    const user = userEvent.setup();
+    const view = editorView();
+    const url = 'https://example.com/replacement.png';
+    render(
+      <FigureDialog
+        view={view}
+        labels={DEFAULT_EDITOR_LABELS}
+        onClose={() => {}}
+        assets={{ ...ASSETS, upload: () => Promise.resolve(uploadResult('chart')) }}
+      />,
+    );
+    await user.upload(uploadInput(), pngFile('chart.png', 120, 90));
+    const insert = screen.getByRole('button', { name: 'Insert' });
+    await waitFor(() => expect(insert).toBeEnabled());
+    await user.click(screen.getByRole('textbox', { name: 'Image address' }));
+    await user.paste(url);
+    await waitFor(() => expect(insert).toBeEnabled());
+    await user.click(insert);
+    expect(figureAttrs(view)).toMatchObject({ src: url, fileAssetId: '', width: 64, height: 32 });
+  });
+
   it('DOCE-OBJECTS-1.4 refuses an upload whose bytes give no size, before any request', async () => {
     // Neither its bytes nor the browser, which decodes no image here, give it a size.
     restoreImages();

@@ -116,6 +116,24 @@ describe('the others’ changes during a gesture', () => {
     expect(otherText()).toBe('Remote Text');
   });
 
+  it('DOCE-COLLAB-4.4 leaves both rooms alone when dispatch switches the view during a replay', async () => {
+    const { view, writerTypes, text, otherText } = room();
+    const replacement = headlessEditor(readFixture(FILE));
+    cleanups.push(() => replacement.destroy());
+    appendToParagraph(replacement.view, ' replacement');
+    const state = EditorState.create({
+      doc: replacement.state.doc,
+      plugins: [createRoomSync({ doc: replacement.doc })],
+    });
+    view.setProps({ dispatchTransaction: () => view.updateState(state) });
+    writerTypes('Remote ');
+    await settle();
+
+    expect(text()).toBe('Text replacement');
+    expect(replacement.state.doc.eq(state.doc)).toBe(true);
+    expect(otherText()).toBe('Remote Text');
+  });
+
   it('DOCE-COLLAB-2.3 holds them while the pointer is pressed in the content and applies them on release', async () => {
     const { view, writerTypes, text } = room();
     await settle();

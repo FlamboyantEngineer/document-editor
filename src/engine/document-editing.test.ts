@@ -138,6 +138,20 @@ describe('document keys', () => {
     expect(hasStrong(state)).toBe(false);
   });
 
+  it('DOCE-EDITING-2.1 clears the typing marks when a heading becomes a paragraph at the caret', () => {
+    let state = stateAt(read(paragraph('Alpha', { id: 'a0000001' })), ['Alpha', 'Alpha']);
+    state = run(state, key('Mod-b'));
+    state = run(state, key('Mod-Shift-2'));
+    const caret = positionOf(state.doc, 'Alpha') + 2;
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, caret)));
+
+    state = run(state, key('Mod-\\'));
+    const typed = state.apply(state.tr.insertText('X'));
+    expect(outline(typed)).toEqual(['paragraph:AlXpha']);
+    expect(typed.doc.nodeAt(caret)?.marks.map((mark) => mark.type.name)).not.toContain('strong');
+    expect(typed.doc.nodeAt(caret - 1)?.marks.map((mark) => mark.type.name)).toContain('strong');
+  });
+
   it('DOCE-EDITING-2.1 keeps the id and author of a block whose type changes', () => {
     const doc = read(
       paragraph('Alpha', { id: '0000abcd', author: 'person-1', style: 'note', level: 3 }),

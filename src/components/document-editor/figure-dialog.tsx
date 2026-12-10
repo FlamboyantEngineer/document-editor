@@ -138,7 +138,7 @@ function diagramFields(diagram: StoredDiagram, fields: FigureFields, bounds: Fig
 function pickedFields(picked: PickedAsset, bounds: FigureBounds): Partial<FigureFields> {
   const { asset, alt, size, locked } = picked;
   const clamped = clampFigureSize(size, { locked, ratio: sizeRatio(size), bounds });
-  return { asset, src: '', alt, ...clamped, locked };
+  return { asset, src: '', alt, ...clamped, locked, natural: null };
 }
 
 type FigureDialogProps = DialogProps & {
@@ -224,7 +224,7 @@ function SourceFields({
             uploading={uploading}
             src={fields.src}
             onPick={(picked) => change(pickedFields(picked, bounds))}
-            onAddress={(src) => change(src.trim() ? { src, asset: null } : { src })}
+            onAddress={(src) => change(src.trim() ? { src, asset: null, natural: null } : { src })}
           />
           <TextField
             label={labels.altText}

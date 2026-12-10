@@ -125,6 +125,8 @@ function resume<Kept>(previous: SectionLayout<Kept> | undefined, blocks: readonl
 interface OldPages<Kept> {
   readonly pages: readonly PageRecord<Kept>[];
   readonly starts: ReadonlyMap<number | string, readonly number[]>;
+  /** First mismatching old page at each index shift last checked, or the end if all matched. */
+  readonly geometryChecked: Map<number, number>;
 }
 
 // Pages within one long block share a start index. Its remaining height distinguishes the
@@ -151,7 +153,7 @@ function oldStarts<Kept>(
     if (found) found.push(index);
     else starts.set(key, [index]);
   });
-  return { pages: previous?.pages ?? [], starts };
+  return { pages: previous?.pages ?? [], starts, geometryChecked: new Map() };
 }
 
 // Split measurements are records of numeric geometry, child arrays and the text measurer itself.
@@ -201,24 +203,40 @@ function sameHead(old: readonly LayoutBlock[], next: readonly LayoutBlock[]): bo
   );
 }
 
+interface PageGeometry {
+  readonly index: number;
+  readonly geometry: (index: number) => string;
+}
+
+// For the same shift, candidates advance in old page order: they fail at the previous mismatch
+// until they pass it, after which only the rest needs a check.
+function sameSuffixGeometry<Kept>(old: OldPages<Kept>, from: number, at: PageGeometry): boolean {
+  const { pages, geometryChecked } = old;
+  const shift = at.index - from;
+  let end = geometryChecked.get(shift) ?? -1;
+  if (end < from) {
+    end = from;
+    while (end < pages.length && pages[end]?.geometry === at.geometry(end + shift)) end += 1;
+    geometryChecked.set(shift, end);
+  }
+  return end === pages.length;
+}
+
 // The old pages from the one a page about to be laid out meets: one that started at the same
 // block, in the blocks the change left alike, with the same fragments before it, in the same state,
 // and every one from there with the header and footer it would have at its new index, so each is
 // the page a layout from there gives. None when it meets no old page.
 function meetsOld<Kept>(
-  { pages, starts }: OldPages<Kept>,
+  old: OldPages<Kept>,
   next: { readonly head: readonly LayoutBlock[]; readonly start: number; readonly state: string },
-  at: { readonly index: number; readonly geometry: (index: number) => string },
+  at: PageGeometry,
 ): readonly PageRecord<Kept>[] | null {
+  const { starts, pages } = old;
   const from = starts.get(startKey(next.start, next.head))?.find((index) => {
-    const old = pages[index];
-    return old !== undefined && old.state === next.state && sameHead(old.head, next.head);
+    const page = pages[index];
+    return page !== undefined && page.state === next.state && sameHead(page.head, next.head);
   });
-  if (from === undefined) return null;
-  for (let index = from; index < pages.length; index += 1) {
-    if (pages[index]?.geometry !== at.geometry(at.index + (index - from))) return null;
-  }
-  return pages.slice(from);
+  return from !== undefined && sameSuffixGeometry(old, from, at) ? pages.slice(from) : null;
 }
 
 /** Lays a section out, reusing the pages of its previous layout that the change leaves alike. */

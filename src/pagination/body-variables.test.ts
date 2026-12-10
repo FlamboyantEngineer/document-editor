@@ -72,16 +72,17 @@ describe('the template variables of the body text', () => {
     engine.destroy();
   });
 
-  it('DOCE-PAGINATION-11.13 lays the page count out in a box of room for its digits, at least three', () => {
+  it('DOCE-PAGINATION-11.13 reserves four digits and grows the box when the count needs more', () => {
     const engine = engineOf();
     const paragraph = paragraphOf(documentOf());
     const width = () => engine.lines(paragraph, { scope: null })?.reserved?.[0]?.width ?? 0;
-    const three = width();
-    expect(three).toBeGreaterThan(0);
+    const four = width();
+    expect(four).toBeGreaterThan(0);
     expect(engine.lines(paragraph, { scope: null })?.reserved).toHaveLength(1);
-    // A count of 1000 pages keeps room for four digits.
     engine.pageDigits(1000);
-    expect(width()).toBeCloseTo((three * 4) / 3, 1);
+    expect(width()).toBe(four);
+    engine.pageDigits(10_000);
+    expect(width()).toBeCloseTo((four * 5) / 4, 1);
     engine.destroy();
   });
 
@@ -91,8 +92,8 @@ describe('the template variables of the body text', () => {
     expect(hasBodyPageVariable(doc)).toBe(false);
   });
 
-  it('DOCE-PAGINATION-11.13 settles the page variables past page 999 as a list of contents does', () => {
-    const doc = documentOf(1000);
+  it('DOCE-PAGINATION-11.13 settles the page variables past page 9999 as a list of contents does', () => {
+    const doc = documentOf(10_000);
     const state = EditorState.create({ doc });
     const engine = engineOf();
     const reasons: string[] = [];
@@ -101,11 +102,11 @@ describe('the template variables of the body text', () => {
       engine,
       onUnsettled: (reason) => reasons.push(reason),
     });
-    expect(pages.flat().length).toBeGreaterThanOrEqual(1000);
+    expect(pages.flat().length).toBeGreaterThanOrEqual(10_000);
     expect(reasons).toEqual([]);
-    // The layout kept room for four digits.
+    // The layout kept room for five digits.
     const fresh = engineOf();
-    fresh.pageDigits(1000);
+    fresh.pageDigits(10_000);
     const paragraph = paragraphOf(state.doc);
     const box = (each: typeof engine) => each.lines(paragraph, { scope: null })?.reserved?.[0];
     expect(box(engine)).toEqual(box(fresh));
@@ -114,7 +115,7 @@ describe('the template variables of the body text', () => {
   });
 
   it('DOCE-PAGINATION-11.13 settles the digits when only a footnote shows the page count', () => {
-    const breaks = Array.from({ length: 1000 }, (): StoredNode => ({ type: 'pageBreak' }));
+    const breaks = Array.from({ length: 10_000 }, (): StoredNode => ({ type: 'pageBreak' }));
     const state = footnoteState([
       paragraph(text('Body'), {
         type: 'footnote',
@@ -129,11 +130,11 @@ describe('the template variables of the body text', () => {
       engine.regionLines(area, null).get(area.child(0))?.reserved?.[0]?.width ?? 0;
     try {
       engine.number(state.doc);
-      const three = width();
-      expect(three).toBeGreaterThan(0);
+      const four = width();
+      expect(four).toBeGreaterThan(0);
       const pages = layoutDocument(state, { pageHeight: 2000, engine });
-      expect(pages.flat().length).toBeGreaterThanOrEqual(1000);
-      expect(width()).toBeCloseTo((three * 4) / 3, 1);
+      expect(pages.flat().length).toBeGreaterThanOrEqual(10_000);
+      expect(width()).toBeCloseTo((four * 5) / 4, 1);
     } finally {
       engine.destroy();
     }

@@ -150,9 +150,6 @@ function mathElement(tree: MathTree): PrintElement {
   );
 }
 
-// The first element a node draws, which carries its hooks.
-const rootOf = (drawn: PrintTree[]) => drawn.find(isPrintElement);
-
 /** The drawing of a layout's pages: its nodes' hooks, lines and variable values by position. */
 function layoutDrawing(
   doc: ProseMirrorNode,
@@ -171,7 +168,7 @@ function layoutDrawing(
   const drawing: NodeDrawing = {
     draw(node, drawn, pos) {
       const own = options.draw(node, drawn, pos);
-      const element = rootOf(own);
+      const element = own.find(isPrintElement);
       if (!element) return own;
       const name = node.type.name;
       if (name === 'page_section') sectionHooks(element, node, options.template);
@@ -262,7 +259,8 @@ function linkedLayout(layout: PagesLayout, template: TemplateFile, options: Layo
   const trees: PrintTree[] = [];
   doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
   numberFootnotes(trees, doc, layout.footnoteNumbering);
-  addLinks(trees, elementNumbers(joinDocumentPages(doc).doc, template), options);
+  const links = { ...options, markup: layout.markup };
+  addLinks(trees, elementNumbers(joinDocumentPages(doc).doc, template), links);
   return { doc, trees };
 }
 

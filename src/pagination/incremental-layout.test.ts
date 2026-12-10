@@ -46,6 +46,9 @@ function random(seed: number) {
 // Even pages are 40px shorter, as a template whose even pages have a taller header.
 const heightOf = (index: number) => PAGE_HEIGHT - (index % 2 ? 0 : 40);
 
+// The footer's geometry changes at the last index of a long shifted suffix.
+const footerHeight = (index: number) => (index >= 999 ? 40 : 0);
+
 const freshAlternating = (list: readonly LayoutBlock[]) => {
   const queue = [...list];
   const pages: LayoutBlock[][] = [];
@@ -280,4 +283,32 @@ describe('incremental layout', () => {
       layout = result.layout;
     }
   }, 20_000);
+
+  it('DOCE-PAGINATION-5.5 checks a shifted suffix once through a change in footer geometry', () => {
+    const sheets = Array.from({ length: 999 }, (_, index) => block(index === 998 ? 270 : 180));
+    let reads = 0;
+    const lay = (blocks: readonly LayoutBlock[], previous?: SectionLayout) =>
+      layoutSectionIncrementally({
+        blocks,
+        key: 'numbered footer',
+        previous,
+        state: () => '',
+        geometry: (index) => {
+          reads += 1;
+          return String(footerHeight(index));
+        },
+        next: (queue, index) =>
+          layoutNextPage(queue, index, { pageHeight: PAGE_HEIGHT - footerHeight(index) }),
+        page: () => undefined,
+      });
+    const before = lay(sheets);
+    expect(before.pages).toHaveLength(999);
+    const edited = [block(180), ...sheets];
+    const cold = lay(edited);
+    reads = 0;
+    const warm = lay(edited, before.layout);
+    expect(warm.pages).toEqual(cold.pages);
+    expect(warm.layout.pages.at(-1)?.geometry).toBe('40');
+    expect(reads).toBeLessThan(edited.length * 4);
+  });
 });

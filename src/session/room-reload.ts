@@ -1,13 +1,13 @@
 import type { Doc } from '@y/y';
 import type { EditorState } from 'prosemirror-state';
+import { gateCapabilities } from '../collab/connection.js';
 import type { HostError, SavedState } from '../host/adapters.js';
-import type { EditorCapabilities } from '../host/capabilities.js';
 import type { RoomReload } from '../host/session-adapters.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import type { SessionDocument } from './document-session.js';
 import { loadPinnedTemplate, samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
-import { watchRoomPin } from './room-follow.js';
+import { readConnection, watchRoomPin } from './room-follow.js';
 import { type OpenedRoom, roomContent } from './room-open.js';
 import { withRefusedTyping } from './room-refused-typing.js';
 import { keepRoomSelection } from './room-selection.js';
@@ -45,26 +45,30 @@ function completeReload(context: ReloadingRoom) {
 // The shown state with what the writer typed in their own insertion that the room refused, in the
 // reloads not shown yet, written again as new insertions of theirs and sent to the room as one
 // change (DOCE-SESSION-3.11). Called only for the reload that is shown.
-function restoreRefused(
-  { run, room, binding }: ReloadingRoom,
-  state: EditorState,
-  capabilities: EditorCapabilities,
-): EditorState {
+function restoreRefused({ run, room, binding }: ReloadingRoom, state: EditorState): EditorState {
   const { pending, restored } = room.refusedTyping;
+  if (!pending.length) return state;
+  // The visible document is locked during template loading. Replay uses the current host grant
+  // and the room connection's gate, independent of that temporary lock.
+  const cached = room.draft !== null;
+  const { gate } = readConnection(room.connection.getState(), { cached, hasSynced: !cached });
+  const capabilities = gateCapabilities(run.follow.granted(room.capabilities), gate);
   const suggestsOnly = !capabilities.edit && capabilities.suggest;
   const edits = capabilities.edit;
   const author = run.options.host.identity.currentPerson().id;
-  if (!pending.length || !author) return state;
+  const readings = pending.splice(0);
+  if (!author || (!edits && !suggestsOnly)) return state;
   let next = state;
   const added: string[] = [];
-  for (const reading of pending.splice(0)) {
+  for (const reading of readings) {
     const made = withRefusedTyping(next, reading, { author, suggestsOnly, edits, restored });
     next = made.state;
     added.push(...made.added);
   }
   if (next === state) return state;
-  binding.write(next);
+  // A provider can report a second refusal while the write is still notifying listeners.
   for (const id of added) restored.add(id);
+  binding.write(next);
   return next;
 }
 
@@ -88,9 +92,10 @@ function showReload(
     create(doc, { ...stores.context, room: { plugins: binding.plugins } }),
   );
   const kept = keepRoomSelection(made, previous.state.selection);
+  if (!isCurrentReload(context) || !samePin(binding.pin(), pin)) return;
+  const state = restoreRefused(context, kept);
   const shown = stores.document.get();
   if (!shown || !isCurrentReload(context) || !samePin(binding.pin(), pin)) return;
-  const state = restoreRefused(context, kept, shown.capabilities);
   const changed = !samePin(shown.pin, pin);
   watchRoomPin(run, binding);
   stores.document.set({

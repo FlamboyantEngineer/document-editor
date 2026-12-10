@@ -59,6 +59,8 @@ const reserve = (cluster: string, font: string) =>
 
 const small = () => ({ width: 30, height: 10 });
 
+const proportionalDigitWidth = (digit: string) => (digit === '8' ? 12 : 5);
+
 const embed = (text: string) =>
   documentSchema.nodes.embed_inline?.create({ kind: 'cell', source: 'book!B2', text });
 
@@ -603,11 +605,40 @@ describe('createTextLayout', () => {
       const written = table(block('<p>aaaa bbcc 0</p>'), 600);
       expect(shown.table.lines).toHaveLength(written.lines.length);
     }
-    expect(pageBoxWidth(4, font)).toBeGreaterThan(pageBoxWidth(3, font));
+    expect(pageBoxWidth(4, font)).toBe(pageBoxWidth(3, font));
     // In a region, never the body's values: with none given, the text each variable holds.
     const inRegion = layoutWith(3).layoutText(paragraph, { width: 600, inRegion: true });
     if (!inRegion.ok) throw new Error(inRegion.reason);
     expect(inRegion.table.reserved ?? []).toEqual([]);
+  });
+
+  it('DOCE-PAGINATION-11.10 keeps both page counters indivisible and reserves the widest digits', () => {
+    const layout = createTextLayout({ template: BASE_TEMPLATE });
+    for (const key of ['page.current', 'page.total']) {
+      const counter = variableBox(key);
+      const node = paragraph(documentSchema.text('aaaa '), counter);
+      const lines = (value: string) => {
+        const measured = layout.layoutText(node, {
+          width: 24,
+          inRegion: true,
+          variables: new Map([[key, value]]),
+        });
+        if (!measured.ok) throw new Error(measured.reason);
+        return measured.table;
+      };
+      const short = lines('9');
+      expect(short.lines).toHaveLength(2);
+      expect(short.lines[1]).toMatchObject({ from: 5, to: 7 });
+      for (const value of ['10', '99', '100', '9999']) expect(lines(value)).toEqual(short);
+      const long = lines('12345');
+      expect(long.lines).toHaveLength(2);
+      expect(long.lines[1]).toMatchObject({ from: 5, to: 7 });
+      expect(long.reserved?.[0]?.width).toBeGreaterThan(short.reserved?.[0]?.width ?? 0);
+    }
+    expect(pageBoxWidth('1111', '12px serif', proportionalDigitWidth)).toBe(48);
+    expect(pageBoxWidth('8888', '12px serif', proportionalDigitWidth)).toBe(48);
+    expect(pageBoxWidth('11811', '12px serif', proportionalDigitWidth)).toBe(48);
+    expect(pageBoxWidth('88888', '12px serif', proportionalDigitWidth)).toBe(60);
   });
 
   it('DOCE-PAGINATION-9.5 lays reserved value rows at their explicit breaks and keeps their spaces', () => {

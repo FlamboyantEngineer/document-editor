@@ -563,10 +563,20 @@ div.de-host-view {
   line-height: var(--doc-paragraph-line-height, 1.5);
 }
 
-/* Subscripts and superscripts, footnote markers included, are drawn without growing their line, as
-   the layout engine lays them out (DOCE-PAGINATION-9.3). */
+/* Keep the script's zero-height box on the baseline so it cannot enlarge a tight line. Move
+   its drawing, including footnote markers, after line layout (DOCE-PAGINATION-9.3). */
 :where(.de-document-editor) :is(.pm-page, .pm-page-content) :is(sup, sub) {
   line-height: 0;
+  vertical-align: baseline;
+  position: relative;
+}
+
+:where(.de-document-editor) :is(.pm-page, .pm-page-content) sup {
+  inset-block-start: -0.4em;
+}
+
+:where(.de-document-editor) :is(.pm-page, .pm-page-content) sub {
+  inset-block-start: 0.35em;
 }
 
 /*
@@ -791,7 +801,7 @@ div.de-host-view {
   white-space: pre;
 }
 
-/* A body page number or page count takes one box over the variable and draws its digits at the
+/* A page number or page count takes one box over the variable and draws its digits at the
    right (DOCE-PAGINATION-11.13). At a forced end or indented start its value takes the box inside
    the inline variable, leaving the line end or indent outside. A projected text value takes its
    reserved row boxes inside the variable too, each followed by its own explicit break. */
@@ -804,6 +814,14 @@ div.de-host-view {
 }
 
 .de-document-editor
+  :is([data-template-variable='page.current'], [data-template-variable='page.total']) {
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-variant-numeric: normal;
+  white-space: nowrap;
+}
+
+.de-document-editor
   :is(
     [data-template-variable='page.current'],
     [data-template-variable='page.total']
@@ -811,7 +829,6 @@ div.de-host-view {
   > :only-child {
   display: block;
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .de-document-editor

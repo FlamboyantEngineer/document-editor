@@ -175,7 +175,7 @@ interface ForcedLinesSource {
 }
 
 // How often an engine's footnotes were numbered otherwise, and the digits its page boxes keep room
-// for, which a body page variable's box widens with past 999 pages (DOCE-PAGINATION-11.13).
+// for, which a body page counter's box widens with past 9,999 pages (DOCE-PAGINATION-11.13).
 const numbersOf = (engine: PagesTextEngine | null) =>
   `${String(engine?.numbersVersion() ?? 0)}|${String(engine?.digits() ?? '')}`;
 

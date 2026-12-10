@@ -4,7 +4,11 @@
 // with the page count as a list of contents' page boxes do.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type BodyVariables, PAGE_VARIABLES } from '../layout-engine/body-variables.js';
+import {
+  type BodyVariables,
+  PAGE_COUNTER_DIGITS,
+  PAGE_VARIABLES,
+} from '../layout-engine/body-variables.js';
 import { fixedVariableText } from './page-variables.js';
 
 const NONE: readonly string[] = [];
@@ -28,7 +32,7 @@ function variableKeysOf(node: ProseMirrorNode): readonly string[] {
 
 /**
  * What the body text's variables show: the texts the document the pages are numbered with stores
- * (DOCE-FORMAT-1.7), and the digits the lists of contents' page boxes keep room for.
+ * (DOCE-FORMAT-1.7), and the document's page-count digits, with at least four for page counters.
  */
 export function bodyVariablesOf(
   numbered: () => { readonly doc: ProseMirrorNode | null },
@@ -39,7 +43,7 @@ export function bodyVariablesOf(
       const { doc } = numbered();
       return doc ? (fixedVariableText(key, doc) ?? '') : '';
     },
-    digits: () => contents.digits(),
+    digits: () => Math.max(PAGE_COUNTER_DIGITS, contents.digits()),
   };
 }
 

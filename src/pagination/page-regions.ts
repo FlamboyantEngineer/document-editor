@@ -1,6 +1,6 @@
 // The room a section's page header and footer take on each page, and its footnote area. A header
 // or footer showing the page's number or the page count takes the room its text takes on that
-// page: `Page 9` and `Page 10` can wrap differently (DOCE-PAGINATION-11.10).
+// page. The counter's box stays the same through 9,999 (DOCE-PAGINATION-11.10).
 
 import type { EditorState } from 'prosemirror-state';
 import { type FootnoteArea, footnoteAreaOf } from './footnote-area.js';

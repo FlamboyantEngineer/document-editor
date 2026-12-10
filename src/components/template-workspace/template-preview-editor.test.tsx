@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { TEST_FONTS } from '../../../test/served-fonts.js';
-import { LOADED, saveButton, SLOW, storeOf } from '../../../test/template-workspace.js';
+import { LOADED, rename, saveButton, SLOW, storeOf } from '../../../test/template-workspace.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import type { AssetAdapter, ScriptRunnerAdapter } from '../../host/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -28,6 +28,18 @@ const REPORT: TemplateFile = {
     { name: 'body' },
   ],
 };
+
+const reportWithCover = (name: string, text: string): TemplateFile => ({
+  ...REPORT,
+  name,
+  sections: [
+    {
+      name: 'cover',
+      label: 'Cover page',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    },
+  ],
+});
 
 const ASSETS: AssetAdapter = {
   upload: () => Promise.resolve({ ok: false, error: { kind: 'unavailable' } }),
@@ -101,6 +113,50 @@ describe('the workspace’s own preview', () => {
         () => expect(partsShown()).toEqual(['content', 'placeholder', 'sample']),
         LOADED,
       );
+    },
+    SLOW,
+  );
+
+  it(
+    'DOCE-TEMPLATE-EDITOR-3.2 DOCE-TEMPLATE-EDITOR-3.16 reloads the preview from the newly stored template',
+    async () => {
+      const user = userEvent.setup();
+      const templates = storeOf(reportWithCover('Original report', 'Original cover text'));
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          host={{ templates }}
+          layoutOf={() => 'web'}
+          renderLayout={({ toolbar, messages, preview, properties }) => (
+            <>
+              {toolbar}
+              {messages}
+              {preview}
+              {properties}
+            </>
+          )}
+        />,
+      );
+      const preview = await screen.findByRole('region', { name: 'Template preview' }, LOADED);
+      expect(
+        await within(preview).findByText('Original cover text', {}, LOADED),
+      ).toBeInTheDocument();
+      await expect(
+        templates.save('report', {
+          template: reportWithCover('Updated report', 'Updated cover text'),
+          baseRevision: 'rev-1',
+        }),
+      ).resolves.toMatchObject({ ok: true });
+      await rename(user, 'My draft');
+      await user.click(saveButton());
+      await user.click(await screen.findByRole('button', { name: 'Reload' }, LOADED));
+      await waitFor(
+        () => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Updated report'),
+        LOADED,
+      );
+      expect(within(preview).getByText('Updated cover text')).toBeInTheDocument();
+      expect(within(preview).queryByText('Original cover text')).not.toBeInTheDocument();
+      expect(saveButton()).toBeDisabled();
     },
     SLOW,
   );

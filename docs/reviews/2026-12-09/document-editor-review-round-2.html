@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Document editor review, round two</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #192e31;
+        --muted: #496063;
+        --accent: #0c605e;
+        --border: #cbd7d3;
+        --paper: #fff;
+        --wash: #f3f7f5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          1rem/1.58 'Source Sans 3',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 67rem;
+        margin: auto;
+        padding: clamp(1rem, 4vw, 3.5rem);
+      }
+      p {
+        margin: 0.45rem 0 1rem;
+      }
+      h1,
+      h2 {
+        font-family: 'Spectral', Georgia, serif;
+        font-weight: normal;
+        line-height: 1.13;
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 0.35rem 0 0.75rem;
+        font-size: clamp(2.8rem, 7vw, 5.2rem);
+      }
+      h2 {
+        font-size: clamp(1.85rem, 4vw, 2.65rem);
+        margin: 0 0 0.8rem;
+      }
+      h3 {
+        font-size: 1.08rem;
+        margin: 0 0 0.3rem;
+        line-height: 1.4;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.18em;
+        text-decoration-thickness: 0.07em;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 4px;
+      }
+      header {
+        border-top: 0.35rem solid var(--accent);
+        padding-top: 1.2rem;
+      }
+      .meta,
+      .links {
+        font-size: 0.89rem;
+        color: var(--muted);
+      }
+      .summary {
+        max-width: 52rem;
+        font-size: 1.18rem;
+      }
+      .quick {
+        display: flex;
+        gap: 0.45rem 1.3rem;
+        flex-wrap: wrap;
+        border-block: 1px solid var(--border);
+        padding: 1rem 0;
+        margin: 1.25rem 0 0;
+      }
+      .quick a {
+        font-weight: 650;
+      }
+      .section {
+        padding-top: 2.5rem;
+        scroll-margin-top: 1rem;
+      }
+      .finding {
+        border-top: 1px solid var(--border);
+        padding: 0.85rem 0;
+        display: grid;
+        grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 1.7fr);
+        gap: 1.4rem;
+      }
+      .finding p {
+        margin: 0;
+      }
+      .links {
+        margin-top: 0.4rem !important;
+      }
+      .links a + a {
+        margin-inline-start: 1rem;
+      }
+      .metric {
+        background: var(--wash);
+        padding: 1rem clamp(1rem, 3vw, 1.8rem);
+        border-inline-start: 3px solid var(--accent);
+        margin: 1rem 0;
+      }
+      li {
+        margin: 0.45rem 0;
+      }
+      ul {
+        padding-left: 1.3rem;
+      }
+      code {
+        font-family: 'IBM Plex Mono', ui-monospace, monospace;
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        color: var(--muted);
+        margin: 2rem 0 0;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.9rem;
+      }
+      @media (max-width: 620px) {
+        .finding {
+          grid-template-columns: 1fr;
+          gap: 0.2rem;
+        }
+        .section {
+          padding-top: 1.7rem;
+        }
+      }
+      @media screen and (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --ink: #e4efeb;
+          --muted: #b1c8c2;
+          --accent: #9bded0;
+          --border: #3e5853;
+          --paper: #152522;
+          --wash: #213832;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      @media print {
+        main {
+          max-width: none;
+          padding: 0;
+        }
+        .quick {
+          display: none;
+        }
+        .section {
+          padding-top: 1.1rem;
+        }
+        .finding {
+          break-inside: avoid;
+        }
+        .links {
+          font-size: 0.8rem;
+        }
+        a {
+          color: inherit;
+        }
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+      }
+    </style>
+    <style>
+      .impact {
+        margin: 1.5rem 0;
+      }
+      .impact h2 {
+        font-size: 1.5rem;
+      }
+      .impact ul {
+        padding-left: 1.3rem;
+        max-width: 54rem;
+      }
+      .impact strong {
+        font-weight: 650;
+      }
+      .checks {
+        max-width: 56rem;
+      }
+      .checks article {
+        border-top: 1px solid var(--border);
+        padding: 0.85rem 0;
+      }
+      .checks article p {
+        margin: 0;
+      }
+      .links a {
+        white-space: nowrap;
+      }
+      .finding {
+        gap: 0.65rem 1.4rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="meta">FlamboyantEngineer / document-editor · December 9, 2026</div>
+        <h1>Document editor review, round two</h1>
+        <p class="summary">
+          This review found and fixed 33 issues across the editor. The largest changes address page
+          counts that depended on editing history, shared edits that could lose text or comment
+          anchors, and document copies whose links pointed back to old element IDs.
+        </p>
+        <p class="meta">
+          <a
+            href="https://github.com/FlamboyantEngineer/document-editor/commit/4a814e2b20d897674a85138476ec2f56fd1d7707"
+            >Reviewed from dev at 4a814e2b</a
+          >
+          ·
+          <a
+            href="https://github.com/FlamboyantEngineer/document-editor/tree/review/editor-correctness-round-two"
+            >Review branch</a
+          >
+          ·
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/815">First review</a>
+          · <a href="document-editor-review-round-2.html" download>Download HTML</a>
+        </p>
+      </header>
+      <section class="impact">
+        <h2>Changes to review first</h2>
+        <ul>
+          <li>
+            <strong>Layout while editing and reopening.</strong> A page counter reserves space for
+            four digits, so gaining a digit no longer changes the space left for the body.
+          </li>
+          <li>
+            <strong>Data and permissions in shared rooms.</strong> A peer update can arrive during a
+            local write, a room can change during replay, and a host can revoke rights while a
+            template loads. The regressions verify the resulting text and access.
+          </li>
+          <li>
+            <strong>Document fidelity.</strong> Tests cover copied internal links, DOCX bookmarks
+            and comments, Markdown destinations, and footnote links in printed suggestion views.
+          </li>
+        </ul>
+      </section>
+      <nav aria-label="Report sections" class="quick">
+        <a href="#pages">Pagination and rendering</a>
+        <a href="#collaboration">Shared editing</a>
+        <a href="#sessions">Sessions and recovery</a>
+        <a href="#editing">Editing and tables</a>
+        <a href="#interface">Editor interface</a>
+        <a href="#files">Document interchange</a>
+        <a href="#tooling">Package checks</a>
+        <a href="#verification">Verification</a>
+      </nav>
+      <section class="section" id="pages">
+        <h2>Pagination and rendering</h2>
+        <article class="finding">
+          <h3>Editing and reopening could give the same content different page counts</h3>
+          <div>
+            <p>
+              The old result depended on whether a one- or two-digit total wrapped in the footer.
+              The same 27 paragraphs could take 14 pages while editing and 9 after reopening.
+              Current-page and total-page counters now reserve four digits from the first layout
+              pass and stay together. The layout engine measures the reservation using the counter’s
+              font. Longer numbers keep all their digits and grow the box when needed. They retain
+              the four-digit minimum even when five narrow glyphs would take less space. The
+              original 27-paragraph reproduction now gives 14 pages on both paths. A counter wider
+              than the entire available line remains indivisible and can extend past that line.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/layout-engine/page-box.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/pagination/layout-document.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>One late footer mismatch caused repeated scans</h3>
+          <div>
+            <p>
+              Inserting a page shifted 999 sheets. A change in the last footer’s geometry made each
+              page-reuse candidate walk to the same mismatch again. The engine remembers where the
+              check failed for each page offset and resumes after that point. On this input,
+              geometry reads fell from 501,499 to fewer than 4,000, with identical warm and cold
+              page layouts.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/pagination/incremental-layout.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/pagination/incremental-layout.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Footnote backlinks could lead to a hidden citation</h3>
+          <div>
+            <p>
+              When two citations used one footnote, filtering out the first citation could leave the
+              printed footnote pointing at a removed anchor. Print and viewer output now assign the
+              backlink to the first visible citation on that page. The regression exercises both
+              original and final suggestion views.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/document/print-content.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/document/print-pages.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Subscripts and superscripts grew tightly spaced lines</h3>
+          <div>
+            <p>
+              Two failures from the weekly browser run reduced to a single paragraph. A subscript in
+              Arial at 50% zoom and a superscript in Georgia at 100% each made the browser draw a
+              taller line than planned. The reference stylesheet now positions the glyphs after line
+              layout, keeping them visibly lowered or raised.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/labs/reference/document.css"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/e2e/inline-geometry.spec.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Template output could ignore its measured line breaks</h3>
+          <div>
+            <p>
+              The layout engine planned three lines for a stored template block, but the editor and
+              print renderer could draw its paragraph without those breaks. Both paths now visit the
+              template output and draw the measured lines.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/pagination/forced-blocks.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/document/print-pages.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="collaboration">
+        <h2>Shared editing</h2>
+        <article class="finding">
+          <h3>Repairing one field could change another</h3>
+          <div>
+            <p>
+              A single incoming Yjs transaction could contain work in two fields. A binding allowed
+              to edit the first could apply automatic repairs in the second. Repair checks now
+              follow the bound content root, even when the fields share a connection and
+              transaction.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/shape-repair.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/concurrent-moves.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A peer update could arrive before the last local edit was recorded</h3>
+          <div>
+            <p>
+              A host can deliver a peer’s edit synchronously while Yjs notifies it about a local
+              write. The next replay used to apply the peer delta to the document as it stood before
+              the local edit and could throw. The binding records its new baseline before observers
+              run. Regression tests cover ordinary writes and undo.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/sync-binding.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/sync.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Changing rooms during replay could overwrite the old room</h3>
+          <div>
+            <p>
+              During a replay callback, the host could replace the editor view’s room. The old
+              binding then sent the replacement room’s document back into the original. The binding
+              now verifies that it still owns the view before sending the replay result.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/sync-binding.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/gesture-hold.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Symbol transaction origins lost their identity</h3>
+          <div>
+            <p>
+              A host-supplied symbol came back as a null origin, preventing the host from
+              recognizing its own remote updates. The binding now passes through supported symbol
+              origins.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/sync-observer.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/sync.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A replay could replace text just inserted by a peer</h3>
+          <div>
+            <p>
+              A peer could insert text while a local replay was sending typing and a review change
+              separately. The text could look right afterward while a comment lost its anchor
+              because the underlying shared characters had been replaced. The binding now rebases
+              each remaining send over the arriving edits. Tests follow the same shared position
+              through both sends and through undo.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/sync-send-rebase.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/collab/sync.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="sessions">
+        <h2>Sessions and recovery</h2>
+        <article class="finding">
+          <h3>A synchronous save listener could start the same write twice</h3>
+          <div>
+            <p>
+              An observer could request another save as soon as it saw the saving status. The active
+              write is now registered before the status notification, so the requests share one
+              write and one base revision.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/store-saving.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/document-session.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Queued typing could disappear while a replacement template loaded</h3>
+          <div>
+            <p>
+              A room reload locks the old view while it waits for the new template. Replaying
+              refused typing formerly used that temporary lock and could discard the text. The
+              session now checks the current host permission and connection state, including changes
+              to suggestion-only or read-only.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-reload.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-reload.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A failed rejoin could leave editing or comments enabled</h3>
+          <div>
+            <p>
+              Returned connection errors and thrown failures followed different paths. Both now
+              leave the displayed document and its permission gate locked. A later grant
+              notification can no longer unlock a document whose room failed to open.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-session.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-session.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>A connection change during the first notification could be lost</h3>
+          <div>
+            <p>
+              The session now listens to room changes before it publishes its first status. A
+              synchronous host response during that notification is reflected in the live session.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-follow.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-session.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>An old lifecycle event could commit edits after close</h3>
+          <div>
+            <p>
+              A host callback already queued when a session closed could flush held edits afterward.
+              Closing now marks draft handling as closed before the final flush and unsubscribes its
+              listeners.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/drafts.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/drafts.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Finishing a draft restore could overwrite a newer saved edit</h3>
+          <div>
+            <p>
+              If a local edit was saved while its replacement draft template loaded, the view could
+              appear clean again and accept the stale draft. Restore now checks whether an edit
+              occurred since it began, even when the edit has already been saved.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/drafts.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/drafts.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>The same refused edit could be replayed twice</h3>
+          <div>
+            <p>
+              A provider could refuse a write synchronously while the editor was replaying
+              previously refused typing. The editor now records that it has attempted the replay
+              before the provider can call back, so a second refusal cannot duplicate the text.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-reload.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/session/room-reload.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="editing">
+        <h2>Editing and tables</h2>
+        <article class="finding">
+          <h3>Backspace could remove someone else’s proposed paragraph break</h3>
+          <div>
+            <p>
+              When suggested text and a proposed break shared an insertion, joining the paragraphs
+              could preserve the text while removing the break. Suggestion protection now checks the
+              break itself before allowing the command.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/engine/others-suggestion-edits.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/engine/others-suggestion-edits.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Deleting a row or column could also remove its neighbor</h3>
+          <div>
+            <p>
+              Table handle commands could use a merged edge cell spanning two lines. When the
+              requested row or column has a cell confined to it, the command now uses that cell and
+              deletes only the intended line. A line entirely covered by merged cells keeps its
+              documented spanning-cell selection.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/engine/tables.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/engine/tables.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Clear Formatting could leave the next character marked</h3>
+          <div>
+            <p>
+              Turning a heading into a paragraph reset the typing marks after the editor had cleared
+              them. The command now applies the final typing marks after the block conversion.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/engine/editing-commands.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/engine/document-editing.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Moving a named table row repeatedly searched the whole grid</h3>
+          <div>
+            <p>
+              Column naming looked up the location of each cell more than once. It now indexes
+              stored cells by offset and walks the grid once. In a row move on an 80 × 20 table, the
+              number of slots searched fell from 2,561,617 to 3,181. Merged cells retained their
+              spans, contents and column IDs. A separate 160-column row move already had its column
+              keys in order. Recognizing that case in one pass reduced array lookbacks from 12,722
+              to 2.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/table-columns.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/engine/tables.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="interface">
+        <h2>Editor interface</h2>
+        <article class="finding">
+          <h3>An old lookup could replace the metadata for a current reference</h3>
+          <div>
+            <p>
+              An external search adapter may finish after cancellation. The reference dialog now
+              applies results from the active request only, so selecting a visible result uses its
+              matching metadata.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-editor/external-reference-dialog.tsx"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-editor/external-reference-dialog.test.tsx"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Editing a citation could offer a heading from its previous document</h3>
+          <div>
+            <p>
+              The reference dialog used a previously selected heading while editing a citation to a
+              different document. It now retains that choice only while it belongs to the current
+              document.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-editor/external-reference-dialog.tsx"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-editor/external-reference-dialog.test.tsx"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Replacing an image URL could reuse the old image size</h3>
+          <div>
+            <p>
+              A figure dialog that had measured a 120 × 90 image could use those dimensions for a
+              different 64 × 32 image. A change of source now clears the previous dimensions.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-editor/figure-dialog.tsx"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-editor/figure-dialog.test.tsx"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Escape could leave focus in the search pane in read-only mode</h3>
+          <div>
+            <p>
+              A read-only editing surface cannot receive normal editor focus. The search pane now
+              returns focus to the document’s scroll container through the same focus helper as the
+              find bar.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-panels/document-search-pane.tsx"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/document-panels/document-search-pane.test.tsx"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Reloading a template could leave its preview on the old revision</h3>
+          <div>
+            <p>
+              When a host reloaded a template with the same ID, its properties could update while
+              the preview still showed the previous version. The preview now starts again when that
+              load completes.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/template-workspace/workspace-parts.tsx"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/components/template-workspace/template-preview-editor.test.tsx"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="files">
+        <h2>Document interchange</h2>
+        <article class="finding">
+          <h3>DOCX comments and replies lost line breaks</h3>
+          <div>
+            <p>
+              The Word writer emits explicit line breaks, but the reader collected only text.
+              Multiline comment bodies and replies now retain the authored separation on a round
+              trip.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/import/docx/docx-comments.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/docx-round-trip.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Links could point to a Word heading omitted on import</h3>
+          <div>
+            <p>
+              A Word bookmark could belong to content that the import option omitted. The importer
+              now resolves links and reference fields against retained bookmarks, preserving text
+              when the target was left out.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/import/docx/docx-resolve.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/import/docx/read-docx-structure.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Restoring an original link could omit the destination bookmark</h3>
+          <div>
+            <p>
+              Exporting rejected link formatting could write the original hyperlink but omit the
+              bookmark it named. The writer now considers the link that the chosen suggestion view
+              will actually emit.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/docx/bookmarks.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/docx-round-trip.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Angle brackets in Markdown destinations lost characters</h3>
+          <div>
+            <p>
+              Link and image addresses beginning with a literal angle bracket could be read back
+              with a different address. The writer escapes the destination so the reader recovers
+              its original value.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/markdown/escape.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/markdown-fidelity.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Invalid template pins were silently accepted</h3>
+          <div>
+            <p>
+              The stored-file validator and the reader disagreed about malformed template
+              identifiers. Strict reading now diagnoses a malformed template pin and the lenient
+              modes report that they dropped it.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/document-format-convert.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/document-format-damaged.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+        <article class="finding">
+          <h3>Copying a document could leave its internal hyperlinks broken</h3>
+          <div>
+            <p>
+              A whole-document copy gives the copied elements fresh IDs. Ordinary fragment links now
+              follow matching elements to their new IDs. External URLs and fragments without a
+              copied target retain their original addresses.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/document-format-ids.ts"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/src/model/format/document-format-ids.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="section" id="tooling">
+        <h2>Package checks</h2>
+        <article class="finding">
+          <h3>The public entry checker crashed on TSX re-exports</h3>
+          <div>
+            <p>
+              A .js specifier may resolve to a .tsx source in the project’s TypeScript build. The
+              checker now uses TypeScript resolution so valid barrels pass and invalid star exports
+              identify the offending file.
+            </p>
+            <p class="links">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/scripts/lib/entry-names.mjs"
+                >Implementation</a
+              >
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/review/editor-correctness-round-two/test/node-entry.test.ts"
+                >Regression test</a
+              >
+            </p>
+          </div>
+        </article>
+      </section>
+      <section id="verification" class="section checks">
+        <h2>Verification and scope</h2>
+        <article>
+          <h3>Scope</h3>
+          <p>
+            Six GPT-6.2 Sol reviewers with high reasoning independently reviewed the engine,
+            components, document formats, storage and sessions, collaboration, and layout. They also
+            checked the new entry validator and compared selected changes across subsystem
+            boundaries.
+          </p>
+        </article>
+        <article>
+          <h3>Repository checks</h3>
+          <p>
+            The related unit run covered 595 files. Six cases failed in the first run while other
+            checks were using the machine. All six passed on a one-worker rerun at their original
+            time limits, and one existing test was skipped. All 25 isolated guard tests passed. Type
+            checking, ESLint, Oxlint, formatting, specification references, exports, package entry
+            checks and the build passed.
+          </p>
+        </article>
+        <article>
+          <h3>Browser and print</h3>
+          <p>
+            A Chromium fixture checked all 48 page counters in a 12-page document across the editor,
+            viewer, layout print and snapshot export. The editor and viewer kept the same
+            reservation at 50% zoom. A PDF text check retained the header, body and footer labels on
+            page 12. In PDFs with a code gutter, Poppler’s default reading-order heuristic can group
+            the spaced footer tokens with the code columns. Position-based extraction and the PDF
+            stream both put “Page 1 of 3” together on the correct physical row.
+          </p>
+        </article>
+        <article>
+          <h3>Weekly geometry failures</h3>
+          <p>
+            Both original cases from the weekly random-document run passed on the rebuilt editor.
+            The two reproductions cover seed 2 on the base template at 50% and seed 6 on a random
+            template at 100%. Other seeds and platforms remain within the scope of the weekly issue.
+          </p>
+        </article>
+        <article>
+          <h3>Browser test corrections</h3>
+          <p>
+            A trace showed the shared-room test clicked an old screen coordinate after the heading
+            moved. Clicking the heading through its locator passed 20 parallel repetitions and the
+            full nine-test room suite. The PDF check now validates whole physical rows when default
+            extraction splits a page into columns. All 23 print cases passed, including controls
+            that remove a counter or introduce an unintended wrap.
+          </p>
+        </article>
+        <article>
+          <h3>Focused regressions</h3>
+          <p>
+            All 189 tests across 14 collaboration suites passed. A separate 327-test editing and
+            table run passed. The browser runs covered 89 geometry cases and 74 pagination and
+            footnote cases, with overlap between the selections.
+          </p>
+        </article>
+        <article>
+          <h3>Performance measurements</h3>
+          <p>
+            The table and pagination counts measure work performed on specific regression inputs.
+            Each test also verifies the resulting document or layout.
+          </p>
+        </article>
+        <article>
+          <h3>Limits</h3>
+          <p>
+            The editor has no universal document identifier when a host reuses the exact same editor
+            view and plugins for an unrelated document during an image upload. That host integration
+            case remains open.
+          </p>
+        </article>
+      </section>
+      <footer>
+        <a
+          href="https://github.com/FlamboyantEngineer/document-editor/compare/dev...review/editor-correctness-round-two"
+          >Compare with dev</a
+        >
+        ·
+        <a href="https://github.com/FlamboyantEngineer/document-editor/issues/803"
+          >Weekly random-document issue</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

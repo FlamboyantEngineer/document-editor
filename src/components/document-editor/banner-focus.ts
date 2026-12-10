@@ -5,8 +5,8 @@
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import { isFocusLost } from '../../utils/composed-focus.js';
+import { focusDocument } from '../../utils/document-focus.js';
 import type { DocumentBanner } from './banners.js';
-import { focusDocument } from './document-focus.js';
 
 const CONTROL = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]';
 

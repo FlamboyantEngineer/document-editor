@@ -152,14 +152,18 @@ export function pdfFontNames(pdf: Buffer): string[] {
   return [...new Set(names.map((name) => name.replace(/^[A-Z]{6}\+/u, '')))].sort();
 }
 
-// The text of each page of a PDF, by poppler's `pdftotext`, which the CI runner installs.
-export function pdfPageTexts(pdf: Buffer, pages: number, streamOrder = false): string[] {
+// The text of each page of a PDF, by Poppler's `pdftotext`, which the CI runner installs.
+export function pdfPageTexts(
+  pdf: Buffer,
+  pages: number,
+  order: 'reading' | 'layout' | 'stream' = 'reading',
+): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'print-fidelity-'));
   const file = join(dir, 'print.pdf');
   writeFileSync(file, pdf);
   return Array.from({ length: pages }, (_, index) => {
     const page = String(index + 1);
-    const mode = streamOrder ? ['-raw'] : [];
+    const mode = order === 'reading' ? [] : [order === 'layout' ? '-layout' : '-raw'];
     execFileSync('pdftotext', [...mode, '-f', page, '-l', page, file, join(dir, `${page}.txt`)]);
     return readFileSync(join(dir, `${page}.txt`), 'utf8');
   });

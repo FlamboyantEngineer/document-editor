@@ -22,10 +22,10 @@ import {
 } from '../../engine/index.js';
 import { anyReplaceable, searchState } from '../../engine/search.js';
 import { isKeyTaken } from '../../engine/taken-keys.js';
+import { focusDocument } from '../../utils/document-focus.js';
 import { nodeOf } from '../../utils/is-element.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import type { EditorPanes } from '../document-panels/document-panels.js';
-import { focusDocument } from './document-focus.js';
 import type { EditorContext } from './editor-context.js';
 import { useEditorPart } from './editor-store.js';
 import { flushTypedSearch, type TypedSearch, useTypedSearch } from './find-bar-search.js';

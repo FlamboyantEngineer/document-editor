@@ -239,6 +239,37 @@ describe('whole-module exports', () => {
     }
   });
 
+  it('DOCE-ENTRY-3.2 allows a TSX barrel reached through an emitted .js path and reports a TSX implementation', () => {
+    const root = mkdtempSync(join(tmpdir(), 'entries-'));
+    try {
+      mkdirSync(join(root, 'src'));
+      const write = (path: string, text: string) => writeFileSync(join(root, 'src', path), text);
+      write('component.tsx', 'export const Panel = () => <p>Panel</p>;\n');
+      write('barrel.tsx', "export { Panel } from './component.js';\n");
+      write('index.ts', "export * from './barrel.js';\nexport * from './component.js';\n");
+      expect(wholeModuleExports(root)).toEqual(['src/index.ts: src/component.tsx']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('DOCE-ENTRY-3.2 reports external and unresolved star exports by their import path', () => {
+    const root = mkdtempSync(join(tmpdir(), 'entries-'));
+    try {
+      mkdirSync(join(root, 'src'));
+      writeFileSync(
+        join(root, 'src', 'index.ts'),
+        "export * from 'react';\nexport * from './missing.js';\n",
+      );
+      expect(wholeModuleExports(root)).toEqual([
+        'src/index.ts: ./missing.js',
+        'src/index.ts: react',
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('DOCE-ENTRY-3.2 takes all of only barrels in the package sources', () => {
     expect(wholeModuleExports(fileURLToPath(new URL('../', import.meta.url)))).toEqual([]);
   });

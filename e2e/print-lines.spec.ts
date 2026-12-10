@@ -62,12 +62,16 @@ const squashEmojiSpaces = (text: string) =>
  * from that page of the PDF, in order, and each forced block whose lines the print document, laid
  * out for print, draws otherwise, read from its characters' line boxes as the editor's are
  * (DOCE-LABS-8.1), so a line the browser wrapped by itself is found though its text is all there.
- * `restyle` adds a stylesheet to the print document before it is read.
+ * `printStyles` applies before printing the PDF. `restyle` applies only before reading line boxes.
  */
 async function printedLines(
   page: Page,
   kind: Print,
-  { restyle, streamOrder = false }: { restyle?: string; streamOrder?: boolean } = {},
+  {
+    printStyles,
+    restyle,
+    streamOrder = false,
+  }: { printStyles?: string; restyle?: string; streamOrder?: boolean } = {},
 ) {
   const computed = await page.evaluate(() => window.regressionLab.textLines());
   const pages = computed.map((each) =>
@@ -75,7 +79,11 @@ async function printedLines(
   );
   const printed = await page.context().newPage();
   await printed.setViewportSize(ROOMY);
-  const result = await printSnapshot(printed, await printOf(page, kind));
+  const html = await printOf(page, kind);
+  const result = await printSnapshot(
+    printed,
+    printStyles ? html.replace('</head>', `<style>${printStyles}</style></head>`) : html,
+  );
   if (!result.ok) throw new Error(`The print did not finish: ${result.error.kind}`);
   await printed.emulateMedia({ media: 'print' });
   if (restyle) await printed.addStyleTag({ content: restyle });
@@ -91,9 +99,11 @@ const SERVED = /^(?:Arimo|Cousine|Tinos|Geist)/u;
 const unserved = (fonts: readonly string[]) => fonts.filter((font) => !SERVED.test(font));
 
 // Each page's computed lines missing from that page of the PDF, in order.
-function missingFrom(pdf: Buffer, pages: readonly (readonly string[])[], streamOrder: boolean) {
-  const normalize = streamOrder ? squashEmojiSpaces : squash;
-  const texts = pdfPageTexts(pdf, pages.length, streamOrder).map(normalize);
+function missingFromPages(
+  pages: readonly (readonly string[])[],
+  texts: readonly string[],
+  normalize: (text: string) => string,
+) {
   return pages.flatMap((lines, index) => {
     let from = 0;
     return lines.flatMap((line) => {
@@ -104,6 +114,41 @@ function missingFrom(pdf: Buffer, pages: readonly (readonly string[])[], streamO
       return [];
     });
   });
+}
+
+// The physical extraction may space words apart, but a computed line must fit within one row.
+function containsRows(lines: readonly string[], physical: string): boolean {
+  const rows = physical.split('\n').map(squash);
+  let index = 0;
+  let from = 0;
+  for (const line of lines) {
+    const text = squash(line);
+    let at = (rows[index] ?? '').indexOf(text, from);
+    while (at < 0 && index + 1 < rows.length) {
+      index += 1;
+      at = (rows[index] ?? '').indexOf(text);
+    }
+    if (at < 0) return false;
+    from = at + text.length;
+  }
+  return true;
+}
+
+function missingFrom(pdf: Buffer, pages: readonly (readonly string[])[], streamOrder: boolean) {
+  const normalize = streamOrder ? squashEmojiSpaces : squash;
+  const texts = pdfPageTexts(pdf, pages.length, streamOrder ? 'stream' : 'reading').map(normalize);
+  const missing = missingFromPages(pages, texts, normalize);
+  if (!missing.length || streamOrder) return missing;
+  // Reading-order extraction can divide a footer around the space reserved for its counters
+  // and group its pieces with different columns. Its physical layout must then still show all
+  // the page's lines together and in order. The browser's line-box check also verifies the wraps.
+  const physical = pdfPageTexts(pdf, pages.length, 'layout');
+  const failed = new Set(
+    [...new Set(missing.map(({ page }) => page))].filter(
+      (page) => !containsRows(pages[page - 1] ?? [], physical[page - 1] ?? ''),
+    ),
+  );
+  return missing.filter(({ page }) => failed.has(page));
 }
 
 test.describe('print on the layout engine lines', () => {
@@ -161,6 +206,14 @@ test.describe('print on the layout engine lines', () => {
     expect(wrapped.length).toBeGreaterThan(0);
     const [first] = wrapped;
     expect(first?.drawn?.length ?? 0).toBeGreaterThan(first?.computed.length ?? 0);
+  });
+
+  test('DOCE-PAGINATION-13.4 rejects a counter missing from the PDF', async ({ page }) => {
+    await open(page, 'linked-code');
+    const { missing } = await printedLines(page, 'layoutPrint', {
+      printStyles: `.pm-page-footer [data-template-variable='page.total'] { visibility: hidden; }`,
+    });
+    expect(missing).toEqual([{ page: 1, line: 'Page 1 of 1' }]);
   });
 
   test('DOCE-PAGINATION-13.5 keeps the numbers headings were laid out with in print', async ({

@@ -59,13 +59,13 @@ export function codeFence(code: string, language: string): string {
 }
 
 /**
- * A link or image address as Markdown reads it: a space, a control character or a backslash
- * encoded, and a parenthesis escaped, so none of them ends the address.
+ * A link or image address as Markdown reads it: spaces, control characters, backslashes and angle
+ * brackets encoded, and parentheses escaped, so none of them changes the address boundaries.
  */
 export const linkAddress = (value: string): string =>
   escapeEntities(
     value
-      .replaceAll(/[\s\\\p{Cc}]/gu, (character) => encodeURIComponent(character))
+      .replaceAll(/[\s\\<>\p{Cc}]/gu, (character) => encodeURIComponent(character))
       .replaceAll(/[()]/g, String.raw`\$&`),
   );
 

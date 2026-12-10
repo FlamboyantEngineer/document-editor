@@ -108,7 +108,7 @@ Verification: `test/node-entry.test.ts`
 
 ### DOCE-ENTRY-3.2 - Public names are named in a spec
 
-A name an entry exports shall be public: a spec names it, or it is a type that the declaration of a public name shows a caller, such as the options a public function takes or the props of a public component. Every other name is internal and no entry exports it. The barrels list the names they export; `export *` re-exports only another barrel. `npm run check:entries` shall fail on an exported name that is not public, and on an `export *` anywhere in the sources that takes all of a module that is not a barrel.
+A name an entry exports shall be public: a spec names it, or it is a type that the declaration of a public name shows a caller, such as the options a public function takes or the props of a public component. Every other name is internal and no entry exports it. The barrels list the names they export; `export *` re-exports only another local barrel. `npm run check:entries` shall fail on an exported name that is not public, and on an `export *` anywhere in the sources that takes all of a module that is not a barrel. The check resolves `.js` specifiers to their TypeScript sources, including `.tsx`, and reports external or unresolved star exports using their written specifier.
 
 Implementation: `src/index.ts`, `src/engine/index.ts`, `src/engine/features.ts`, `src/model/index.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`
 Verification: `test/node-entry.test.ts`

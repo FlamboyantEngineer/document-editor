@@ -2,7 +2,7 @@
 // are built from: the names more than one entry exports, and the names no spec makes public.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import ts from 'typescript';
 
 /** The entries of `package.json` with their types, each with the source file it is built from. */
@@ -191,7 +191,7 @@ export function readSpecWords(root) {
  * The `export *` of the package's sources that re-export a module other than a barrel, a module
  * made only of re-exports that name what they take, or that take all of another barrel. Such an
  * `export *` would make public every name the module exports (DOCE-ENTRY-3.2). Each is
- * `file: target`.
+ * `file: target`, using the written specifier when it is external or cannot be resolved.
  */
 export function wholeModuleExports(root) {
   const files = new Map();
@@ -202,15 +202,20 @@ export function wholeModuleExports(root) {
     }
     return files.get(path);
   };
-  const starTargets = (path) =>
+  const starSpecifiers = (path) =>
     read(path).statements.flatMap((statement) =>
       ts.isExportDeclaration(statement) &&
       !statement.exportClause &&
       statement.moduleSpecifier &&
       ts.isStringLiteral(statement.moduleSpecifier)
-        ? [join(dirname(path), statement.moduleSpecifier.text.replace(/\.js$/u, '.ts'))]
+        ? [statement.moduleSpecifier.text]
         : [],
     );
+  const starTargets = (path) =>
+    starSpecifiers(path).map((specifier) => ({
+      specifier,
+      target: resolveLocalExport(specifier, path),
+    }));
   const barrels = new Map();
   const isBarrel = (path) => {
     if (!barrels.has(path)) {
@@ -218,7 +223,10 @@ export function wholeModuleExports(root) {
       const reexports = read(path).statements.every(
         (statement) => ts.isExportDeclaration(statement) && statement.moduleSpecifier,
       );
-      barrels.set(path, reexports && starTargets(path).every(isBarrel));
+      barrels.set(
+        path,
+        reexports && starTargets(path).every(({ target }) => Boolean(target && isBarrel(target))),
+      );
     }
     return barrels.get(path);
   };
@@ -229,12 +237,28 @@ export function wholeModuleExports(root) {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) visit(path);
       else if (/(?<!\.test)\.tsx?$/u.test(entry.name)) {
-        for (const target of starTargets(path)) {
-          if (!isBarrel(target)) found.push(`${relative(root, path)}: ${relative(root, target)}`);
+        for (const { specifier, target } of starTargets(path)) {
+          if (!target || !isBarrel(target)) {
+            found.push(`${relative(root, path)}: ${target ? relative(root, target) : specifier}`);
+          }
         }
       }
     }
   };
   visit(join(root, 'src'));
   return found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+// Read emitted .js paths the same way as the NodeNext build, including .tsx sources.
+function resolveLocalExport(specifier, path) {
+  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return undefined;
+  return ts.resolveModuleName(
+    specifier,
+    path,
+    { moduleResolution: ts.ModuleResolutionKind.NodeNext, jsx: ts.JsxEmit.ReactJSX },
+    ts.sys,
+    undefined,
+    undefined,
+    ts.ModuleKind.ESNext,
+  ).resolvedModule?.resolvedFileName;
 }

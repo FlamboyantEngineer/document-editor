@@ -16,7 +16,8 @@ export function watchStaleRestores(scope: RoomScope, schema: Schema) {
   return {
     /** Notes the restores a transaction left stale, while its deleted markers hold their content. */
     note(transaction: Transaction): void {
-      for (const restore of staleRestores(transaction)) held.set(restore.marker, restore);
+      for (const restore of staleRestores(transaction, scope.content))
+        held.set(restore.marker, restore);
     },
     /** A reading of the scope's content with each stale restore's run as its repair leaves it. */
     read(reading: Node | null | undefined): Node | null | undefined {

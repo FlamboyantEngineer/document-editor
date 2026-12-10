@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { hasContents } from '../engine/contents-presence.js';
+import { PAGE_COUNTER_DIGITS } from '../layout-engine/body-variables.js';
 import {
   type LayoutBlock,
   layoutNextPage,
@@ -332,10 +333,13 @@ const DIGIT_PASSES = 3;
 // and the room only grows.
 function settleDigits(state: EditorState, options: DocumentLayoutOptions) {
   const { engine } = options;
-  let digits = engine.pageDigits(0);
+  const lists = hasContents(state.doc);
+  const counters = hasBodyPageVariable(state.doc);
+  const minimum = counters && !lists ? 10 ** (PAGE_COUNTER_DIGITS - 1) : 0;
+  let digits = engine.pageDigits(minimum);
   let fills = sectionFills(state, options);
   let settled = settlePasses(fills, options);
-  if (!(hasContents(state.doc) || hasBodyPageVariable(state.doc))) return { fills, settled };
+  if (!lists && !counters) return { fills, settled };
   for (let count = 1; ; count += 1) {
     const needed = engine.pageDigits(Math.max(settled.pass.counted, 10 ** (digits - 1)));
     if (needed === digits) break;

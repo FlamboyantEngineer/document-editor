@@ -9,9 +9,9 @@ import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { DATA_ID_ATTR, SPLIT_PART_INDEX_ATTR } from '../../model/schema/dom-attributes.js';
 import type { LayoutState } from '../../pagination/index.js';
+import { focusDocument } from '../../utils/document-focus.js';
 import { isElement } from '../../utils/is-element.js';
 import { scrollerOf } from '../../utils/scroll-frame.js';
-import { focusDocument } from './document-focus.js';
 import type { DocumentLayout } from './use-document-layout.js';
 
 /** A block of the document, by its element id, and its top's distance from the area's top. */

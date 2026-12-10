@@ -4,7 +4,7 @@
 // deletes or formats inside it. Every word must survive exactly once where it was typed, on both
 // sides and in the room, whichever change the room takes first (DOCE-COLLAB-4.8, 4.9, 4.10).
 
-import { Doc, type Transaction } from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type Transaction } from '@y/y';
 import type { Attrs, Node } from 'prosemirror-model';
 import { liftListItem } from 'prosemirror-schema-list';
 import { TextSelection } from 'prosemirror-state';
@@ -13,6 +13,7 @@ import {
   createRelayRoom,
   type HeadlessEditor,
   headlessEditor,
+  readFixture,
   sharedDocument,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
@@ -23,6 +24,7 @@ import { isObject, isString } from '../utils/value-guards.js';
 import { CONTENT_TYPE, readContent, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { createRoomChangeGuard } from './room-change-guard.js';
+import { createRoomScope } from './room-scope.js';
 
 type Content = DocumentFile['sections'][number]['content'];
 
@@ -505,6 +507,26 @@ const deleteRow = (editor: HeadlessEditor, word: string) =>
     return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
   });
 
+const tableRow = (id: string, text: string) => ({
+  type: 'tableRow',
+  attrs: { id: `r${id}` },
+  content: [{ type: 'tableCell', attrs: { id: `c${id}` }, content: [paragraph(`p${id}`, text)] }],
+});
+
+const TWO_ROW_TABLE: Content = [
+  paragraph('0000000a', 'one two three'),
+  {
+    type: 'table',
+    attrs: { id: '0000000t' },
+    content: [
+      { type: 'caption', content: [{ type: 'text', text: 'Readings' }] },
+      tableRow('000001', 'First row'),
+      tableRow('000002', 'Second row'),
+    ],
+  },
+  paragraph('0000000c', 'omega psi'),
+];
+
 describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
   it('deletes a list both writers emptied, once, so editors and room agree', () => {
     for (const first of ['ada', 'grace'] as const) {
@@ -527,32 +549,67 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
     }
   });
 
+  it('DOCE-COLLAB-7.1 does not repair a second field through a first field’s binding', () => {
+    const receiver = new Doc();
+    const sender = new Doc();
+    const first = createRoomScope(receiver, 'first');
+    const second = createRoomScope(receiver, 'second');
+    const firstStart = readFixture({
+      formatVersion: 1,
+      sections: [{ name: null, content: PARAGRAPHS }],
+    });
+    const secondStart = readFixture({
+      formatVersion: 1,
+      sections: [{ name: null, content: TWO_ROW_TABLE }],
+    });
+    writeContent(first.content, firstStart);
+    writeContent(second.content, secondStart);
+    applyUpdate(sender, encodeStateAsUpdate(receiver));
+    const base = encodeStateVector(sender);
+    const editable = headlessEditor(firstStart, { doc: receiver, scope: first, manual: true });
+    let mayEditSecond = true;
+    const reader = headlessEditor(secondStart, {
+      doc: receiver,
+      scope: second,
+      manual: true,
+      mayEdit: () => mayEditSecond,
+    });
+    const otherFirst = headlessEditor(firstStart, {
+      doc: sender,
+      scope: createRoomScope(sender, 'first'),
+      manual: true,
+    });
+    const otherSecond = headlessEditor(secondStart, {
+      doc: sender,
+      scope: createRoomScope(sender, 'second'),
+      manual: true,
+    });
+    try {
+      deleteRow(reader, 'First');
+      mayEditSecond = false;
+      replaceText(otherFirst, 'one', 'updated');
+      deleteRow(otherSecond, 'Second');
+      let repairs = 0;
+      second.content.observeDeep((_event, transaction) => {
+        if (transaction.local) repairs += 1;
+      });
+
+      applyUpdate(receiver, encodeStateAsUpdate(sender, base));
+      editable.runScheduled();
+      reader.runScheduled();
+
+      expect(textsOf(editable.state.doc)[0]).toBe('updated two three four');
+      expect(repairs).toBe(0);
+    } finally {
+      for (const editor of [editable, reader, otherFirst, otherSecond]) editor.destroy();
+      receiver.destroy();
+      sender.destroy();
+    }
+  });
+
   it('DOCE-COLLAB-4.10 DOCE-COLLAB-6.10 deletes a table both writers emptied of rows, with its figure, so editors and room agree', () => {
-    const cell = (id: string, text: string) => ({
-      type: 'tableCell',
-      attrs: { id: `c${id}` },
-      content: [paragraph(`p${id}`, text)],
-    });
-    const row = (id: string, text: string) => ({
-      type: 'tableRow',
-      attrs: { id: `r${id}` },
-      content: [cell(id, text)],
-    });
-    const table: Content = [
-      paragraph('0000000a', 'one two three'),
-      {
-        type: 'table',
-        attrs: { id: '0000000t' },
-        content: [
-          { type: 'caption', content: [{ type: 'text', text: 'Readings' }] },
-          row('000001', 'First row'),
-          row('000002', 'Second row'),
-        ],
-      },
-      paragraph('0000000c', 'omega psi'),
-    ];
     for (const first of ['ada', 'grace'] as const) {
-      const room = openRoom(table);
+      const room = openRoom(TWO_ROW_TABLE);
       deleteRow(room.ada, 'First');
       deleteRow(room.grace, 'Second');
       const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
