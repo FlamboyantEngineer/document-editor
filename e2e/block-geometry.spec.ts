@@ -205,6 +205,29 @@ test.describe('DOCE-LABS-8.10 planned block geometry is the drawn one', () => {
     }
   }
 
+  test('DOCE-LABS-8.10 detects a continued table whose cells outgrow the plan at 50%', async ({
+    page,
+  }) => {
+    await open(page, 'block-numbers', 50);
+    await page.addStyleTag({
+      content: '.lab-document-editor .pm-page { content-visibility: visible !important; }',
+    });
+    const sheets = page.locator('.lab-document-editor .pm-page');
+    const figure = sheets.nth(7).locator('.doc-table-figure');
+    await expect(figure.locator('tbody > tr')).toHaveCount(30);
+    expect(await readBlockGeometry(page)).toEqual([]);
+
+    await page.addStyleTag({
+      content: '.pm-page-content .doc-table-figure :is(td, th) { padding-block-end: 40px; }',
+    });
+    const found = await readBlockGeometry(page);
+    expect(found).toContainEqual(
+      expect.objectContaining({ block: 'table_figure 6#1', kind: 'height' }),
+    );
+    // The continuation is alone on its page, where an oversized block is allowed to overflow.
+    expect(found).toContainEqual(expect.objectContaining({ page: 0, kind: 'overflow' }));
+  });
+
   test('DOCE-PAGINATION-3.6 draws each part of a paragraph split after its hard breaks as planned', async ({
     page,
   }) => {
