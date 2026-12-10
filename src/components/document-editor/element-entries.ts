@@ -33,11 +33,11 @@ import type { LinkAdapter } from '../../host/index.js';
 import { internalTargetId } from '../../model/citation-identifiers.js';
 import { abbreviationEntries } from './abbreviation-entries.js';
 import { captionEntries } from './caption-entries.js';
+import { commandEntry } from './command-entries.js';
 import { contentsEntries } from './contents-entries.js';
 import type { ObjectDialog, ReferenceKind } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { linkReadingEntries } from './link-entries.js';
-import { commandEntry } from './table-actions.js';
 
 /** The languages a code block's language menu offers by default. */
 export const CODE_LANGUAGES: readonly string[] = [
@@ -144,14 +144,17 @@ function codeEntries(view: EditorView, options: ElementEntriesOptions): MenuEntr
     {
       id: 'code-language',
       label: labels.codeLanguage,
-      items: languages.map((language) => ({
-        ...commandEntry(
+      items: languages.map((language) =>
+        commandEntry(
           view,
-          { id: `language-${language}`, label: labels.codeLanguageNames[language] ?? language },
+          {
+            id: `language-${language}`,
+            label: labels.codeLanguageNames[language] ?? language,
+            isSelected: language === current,
+          },
           setCodeLanguage(language),
         ),
-        isSelected: language === current,
-      })),
+      ),
     },
     ...linked,
   ];
@@ -232,14 +235,11 @@ export function alignEntry(
     items: LAYOUTS.map((layout) => {
       const isSelected =
         object.attrs.objectLayout === (layout === 'fit' ? 'fit-page-width' : layout);
-      return {
-        ...commandEntry(
-          view,
-          { id: `align-${layout}`, label: names[layout], icon: LAYOUT_GLYPHS[layout] },
-          setObjectLayout(isSelected ? null : layout),
-        ),
-        isSelected,
-      };
+      return commandEntry(
+        view,
+        { id: `align-${layout}`, label: names[layout], icon: LAYOUT_GLYPHS[layout], isSelected },
+        setObjectLayout(isSelected ? null : layout),
+      );
     }),
   };
 }

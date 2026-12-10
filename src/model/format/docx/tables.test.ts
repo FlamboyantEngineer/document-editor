@@ -46,6 +46,18 @@ describe('table widths', () => {
   });
 });
 
+describe('stored spans', () => {
+  it('DOCE-FORMAT-5.9 writes a stored span past the limit as the most a cell spans', () => {
+    // A writer takes a stored file as it is, without the reader's checks (`readDocumentFile`).
+    const xml = tableXml({
+      type: 'table',
+      content: [row(cell('Wide', { colspan: 1e9 })), row(cell('A', { colspan: 1e308 }))],
+    });
+    expect(xml.match(/<w:gridCol /g)).toHaveLength(1000);
+    expect(xml).toContain('<w:gridSpan w:val="1000"/>');
+  });
+});
+
 const lines = (border?: string) =>
   /<w:tblBorders>.*?<\/w:tblBorders>/.exec(
     tableXml({ type: 'table', attrs: border ? { border } : {}, content: [row(cell('x'))] }),

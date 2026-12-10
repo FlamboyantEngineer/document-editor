@@ -7,6 +7,7 @@
 import { FitWidthGlyph, TableGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
+import type { Command } from 'prosemirror-state';
 import {
   formatShortcutLabel,
   getShortcuts,
@@ -211,6 +212,13 @@ function viewEntries(context: EditorContext, features: MenubarFeatures): MenuEnt
   );
 }
 
+// A text style's entry: it runs the style, and is disabled where the style changes no block, as
+// on blocks already in it or in a list item that takes no heading (DOCE-EDITOR-4.10).
+const styleCommand = (context: EditorContext, command: Command) => ({
+  ...unavailable(context, !context.canRun(command)),
+  onAction: () => context.run(command),
+});
+
 function formatEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels } = context;
   const shortcuts = getShortcuts(context.state);
@@ -222,7 +230,7 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
             id: 'paragraph',
             label: labels.paragraph,
             shortcut: formatShortcutLabel(shortcuts, 'paragraph'),
-            onAction: () => context.run(setTextblockType(paragraph)),
+            ...styleCommand(context, setTextblockType(paragraph)),
           },
         ]
       : []),
@@ -231,7 +239,7 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
           id: `heading-${String(level)}`,
           label: labels.heading(level),
           shortcut: formatShortcutLabel(shortcuts, headingShortcut(level)),
-          onAction: () => context.run(setTextblockType(heading, { level })),
+          ...styleCommand(context, setTextblockType(heading, { level })),
         }))
       : []),
   ];

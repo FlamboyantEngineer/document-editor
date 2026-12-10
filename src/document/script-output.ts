@@ -4,6 +4,7 @@
 
 import type { StoredMark, StoredNode } from '../model/index.js';
 import { storedCaption } from '../model/schema/caption-content.js';
+import { MAX_SPAN } from '../model/schema/table-nodes.js';
 import { isString } from '../utils/value-guards.js';
 
 // A stored node's or mark's attributes, as the schema reads them.
@@ -208,7 +209,7 @@ function tableRow(
       colspan: span = 1,
       align: own,
     } = isCell(cell) ? cell : { paragraphs: [cell] };
-    const colspan = Math.max(1, Math.round(span) || 1);
+    const colspan = Math.min(MAX_SPAN, Math.max(1, Math.round(span) || 1));
     const align = own ?? options.align?.[column];
     const attrs = cellAttrs({ colspan, align }, { column, widths: options.widths });
     column += colspan;

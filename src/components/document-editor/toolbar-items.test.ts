@@ -12,6 +12,7 @@ import { builtInToolbarGroups } from './toolbar-groups.js';
 import {
   disabledReasonOf,
   isItemEnabled,
+  itemAvailability,
   TOOLBAR_GROUPS,
   type ToolbarButtonItem,
 } from './toolbar-items.js';
@@ -183,5 +184,50 @@ describe('text styles', () => {
         heading = { level: node.attrs.level, docTitle: node.attrs.docTitle };
     });
     expect(heading).toEqual({ level: 1, docTitle: true });
+  });
+});
+
+// A context in which the writer suggests.
+const suggesting = (editable: boolean) =>
+  createEditorContext(null, EditorState.create({ schema: documentSchema }), {
+    isEditable: editable,
+    isSuggesting: true,
+    labels: DEFAULT_EDITOR_LABELS,
+  });
+
+describe('items while suggesting', () => {
+  const item: ToolbarButtonItem = {
+    kind: 'button',
+    id: 'page-break',
+    label: 'Page break',
+    run: () => undefined,
+  };
+  it('DOCE-SUGGESTIONS-1.18 disables an item no suggestion records while suggesting, saying why', () => {
+    const held = { ...item, suggestable: false };
+    expect(itemAvailability(held, suggesting(true))).toEqual({
+      enabled: false,
+      reason: DEFAULT_EDITOR_LABELS.reasonSuggesting,
+    });
+    expect(isItemEnabled(item, suggesting(true))).toBe(true);
+    expect(isItemEnabled(held, contextOf({ isEditable: true }))).toBe(true);
+  });
+
+  it('DOCE-SUGGESTIONS-1.18 marks the page break, lists of contents, variables and lists', () => {
+    const groups = builtInToolbarGroups(documentSchema, DEFAULT_EDITOR_LABELS, {
+      templateStyle: {},
+      optional: ['checklist'],
+      features: {
+        linkedCode: false,
+        symbols: DEFAULT_SYMBOLS,
+        glossary: false,
+        variables: { value: () => null, catalog: () => [] },
+      },
+    });
+    const held = groups.flatMap((group) =>
+      group.items.filter((each) => each.suggestable === false).map((each) => each.id),
+    );
+    expect(held.sort()).toEqual(
+      ['bullet-list', 'checklist', 'contents', 'numbered-list', 'page-break', 'variable'].sort(),
+    );
   });
 });

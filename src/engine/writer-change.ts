@@ -4,13 +4,18 @@
 // deletion (DOCE-SUGGESTIONS-1.8) or, from a writer who may not decide suggestions, changes another
 // writer's pending suggestion (DOCE-SUGGESTIONS-1.15), which the room would refuse.
 
-import type { EditorState, Transaction } from 'prosemirror-state';
+import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { getAutomationActor } from './automation.js';
 import { suggestedInPlace } from './delete-in-place.js';
 import { editLockKey, isRefusedBy } from './edit-lock.js';
 import { keepOthersSuggestions } from './others-suggestion-edits.js';
 import { isReviewOnlyChange } from './review-changes.js';
-import { keepStruckBlocks, markSuggestionRefused, refusedChange } from './suggestion-refusal.js';
+import {
+  isRefusalRecord,
+  keepStruckBlocks,
+  markSuggestionRefused,
+  refusedChange,
+} from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
 import { createTypedAsWritten } from './typed-as-written.js';
 
@@ -66,4 +71,29 @@ function madeChange(
   }
   const kept = keepStruckBlocks(tr, state);
   return decides ? kept : keepOthersSuggestions(kept, state, { author });
+}
+
+/**
+ * Whether a command run at `state` by a writer who suggests as `author` makes its change: its dry
+ * run, without dispatching. False where suggest mode would refuse the change it makes (a change
+ * no suggestion records, DOCE-SUGGESTIONS-1.5) or where the suggestion it makes leaves the
+ * document as it is, as a command that applies yet makes no change when run; true for a command
+ * that edits nothing, as one moving the selection, or that needs the editor's view to make its
+ * change, which then runs as the writer chooses (DOCE-SUGGESTIONS-1.18).
+ */
+export function makesSuggestion(
+  command: Command,
+  state: EditorState,
+  options: Pick<WriterChangeOptions, 'author' | 'decides'>,
+): boolean {
+  let made: Transaction | null = null;
+  const applies = command(state, (tr) => {
+    made ??= tr;
+  });
+  // A command that dispatches nothing makes no change: offered as far as it applies.
+  if (made === null) return applies;
+  const change: Transaction = made;
+  if (!change.docChanged) return true;
+  const suggested = writerChange(change, state, { ...options, suggesting: true });
+  return !isRefusalRecord(suggested) && !suggested.doc.eq(state.doc);
 }

@@ -74,11 +74,17 @@ function markChain(marks: EdgeMarks, block: Placed | undefined, edge: Edge) {
   }
 }
 
-// The first and last block of a page's content or a column.
+// A page break ends its page as a marker that takes no room, so the block before it is the last
+// one, as the engine stacks them (`measureStackedHeight`).
+const isPageBreak = ({ node }: Placed) => node.type.name === 'page_break';
+
+// The first and last block of a page's content or a column, the last before a page break.
 function markEnds(marks: EdgeMarks, container: Placed) {
   const inside = children(container);
   markChain(marks, inside[0], 'start');
-  markChain(marks, inside.at(-1), 'end');
+  const last = inside.at(-1);
+  const ended = last && isPageBreak(last) && inside.length > 1 ? inside.at(-2) : last;
+  markChain(marks, ended, 'end');
 }
 
 // A page's regions: its content's ends and its columns' ends, and both ends of every header and

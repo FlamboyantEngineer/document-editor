@@ -5,11 +5,8 @@
 import { isNumber } from '../../utils/value-guards.js';
 import type { StoredNode } from '../format/document-format.js';
 import { storedBodyOf } from '../schema/caption-content.js';
-import { MAX_SPAN } from '../schema/table-nodes.js';
+import { storedSpan as spanOf } from '../schema/table-nodes.js';
 import { fillColumns, scaleColumns } from './column-widths.js';
-
-const spanOf = <V>(value: V): number =>
-  isNumber(value) && Number.isInteger(value) && value > 1 ? Math.min(MAX_SPAN, value) : 1;
 
 // A table's column widths from its first row's cells; null while one is unset.
 function widthsOf(table: StoredNode): number[] | null {

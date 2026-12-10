@@ -60,6 +60,20 @@ describe('block edges', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-2.2 marks the block before the page break that ends a page as its last', () => {
+    const doc = pagesDocument([
+      page([paragraph('First'), list(item(paragraph('Ends'))), node('page_break', null)]),
+      page([node('page_break', null)]),
+    ]);
+    expect(marked(doc)).toEqual([
+      'First: start',
+      'bullet_list: end',
+      'list_item: end',
+      'Ends: end',
+      'page_break: start end',
+    ]);
+  });
+
   it('DOCE-PAGINATION-2.2 stops at a checklist item, whose content keeps its margins', () => {
     const task = node('list_item', { checked: false }, [paragraph('Task')]);
     const doc = pagesDocument([page([list(task), paragraph('After')])]);

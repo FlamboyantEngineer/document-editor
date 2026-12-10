@@ -158,6 +158,19 @@ describe('page layout', () => {
     expect(heights(layoutPages(blocks, { pageHeight: 34 }))).toEqual([[10, 10]]);
   });
 
+  it('DOCE-PAGINATION-2.2 DOCE-PAGINATION-2.4 leaves out the margin before the page break that ends a page', () => {
+    // A block that fits only without its bottom margin, then a page break: the break ends the page
+    // after it, and the margin still parts nothing.
+    const blocks = [
+      paragraph(10, { marginBottom: 8 }),
+      paragraph(20, { marginTop: 4, marginBottom: 10 }),
+      block('page_break', 0),
+      paragraph(10),
+    ];
+    expect(measureStackedHeight(blocks.slice(0, 3))).toBe(38);
+    expect(heights(layoutPages(blocks, { pageHeight: 38 }))).toEqual([[10, 20, 0], [10]]);
+  });
+
   it('DOCE-PAGINATION-2.2 rounds a page’s total without rounding each addition', () => {
     const blocks = Array.from({ length: 3 }, () => paragraph(0.0006));
     expect(measureStackedHeight(blocks)).toBe(0.002);

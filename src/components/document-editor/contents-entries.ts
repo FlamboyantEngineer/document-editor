@@ -5,8 +5,8 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { listContentsGroupsAt, setContentsDepth, setContentsGroups } from '../../engine/index.js';
+import { commandEntry } from './command-entries.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { commandEntry } from './table-actions.js';
 
 // The groups a grouped list shows, each a check item that shows or hides it.
 function groupEntries(view: EditorView, pos: number, labels: DocumentEditorLabels): MenuEntry[] {
@@ -18,17 +18,16 @@ function groupEntries(view: EditorView, pos: number, labels: DocumentEditorLabel
     {
       id: 'contents-groups',
       label: labels.contentsGroups,
-      items: groups.map(({ group, title, shown: isShown }) => ({
-        ...commandEntry(
+      items: groups.map(({ group, title, shown: isShown }) =>
+        commandEntry(
           view,
-          { id: `group-${group}`, label: title },
+          { id: `group-${group}`, label: title, isSelected: isShown },
           setContentsGroups(
             isShown ? shown.filter((each) => each !== group) : [...shown, group],
             every,
           ),
         ),
-        isSelected: isShown,
-      })),
+      ),
     },
   ];
 }
@@ -46,14 +45,17 @@ export function contentsEntries(
     {
       id: 'contents-depth',
       label: labels.contentsDepth,
-      items: [1, 2, 3, 4, 5, 6].map((level) => ({
-        ...commandEntry(
+      items: [1, 2, 3, 4, 5, 6].map((level) =>
+        commandEntry(
           view,
-          { id: `depth-${String(level)}`, label: labels.depthLevel(level) },
+          {
+            id: `depth-${String(level)}`,
+            label: labels.depthLevel(level),
+            isSelected: level === depth,
+          },
           setContentsDepth(level),
         ),
-        isSelected: level === depth,
-      })),
+      ),
     },
   ];
 }

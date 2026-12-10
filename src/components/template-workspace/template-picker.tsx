@@ -2,7 +2,7 @@
 // (by id alone without a name),
 // such as for opening one in the template workspace or picking a document's template.
 
-import type { Key } from '@flamboyantengineer/ui-components/core';
+import { type Key, useLocale } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import type { TemplateSummary } from '../../host/adapters.js';
 import { createHooks } from '../../utils/hooks.js';
@@ -28,8 +28,10 @@ export interface TemplatePickerProps {
 
 /** Picks a stored template, listed by name in alphabetical order, each with its id. */
 export function TemplatePicker(props: TemplatePickerProps) {
+  // In the reader's language, as the provider gives it, not the machine's.
+  const collator = new Intl.Collator(useLocale());
   const options = [...props.templates]
-    .sort((one, other) => (one.name ?? one.id).localeCompare(other.name ?? other.id))
+    .sort((one, other) => collator.compare(one.name ?? one.id, other.name ?? other.id))
     .map((template) =>
       template.name === null
         ? { id: template.id, label: template.id }

@@ -1654,9 +1654,13 @@ div.de-host-view {
    (DOCE-PAGINATION-7.2): its marker's and its entry's number is drawn in a box one digit wide,
    centred on it, a number of more digits compressed toward that width and overhanging it a little
    on both sides, so no line moves. The box is an em tall with as much margin taken off, so it adds
-   nothing to its line, which a marker's takes no height of, yet a link around it has a box to click. */
+   nothing to its line, which a marker's takes no height of, yet a link around it has a box to click.
+   Its number is centred in the box's height too, so the box's baseline is the number's and the
+   point its margins leave sits where the number's own text would put it, the middle of its
+   glyphs, not below the baseline, where it would deepen a line set tighter than the number's font. */
 :where(.de-document-editor) .de-forced-lines__digits {
   display: inline-flex;
+  align-items: center;
   justify-content: center;
   inline-size: 1ch;
   block-size: 1em;

@@ -145,6 +145,7 @@ function itemsByGroup(
           label: labels.pageBreak,
           icon: PageBreakGlyph,
           shortcut: formatShortcutLabel(shortcuts, 'page-break'),
+          suggestable: false,
         },
         insertPageBreak,
       ),

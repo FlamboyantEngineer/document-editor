@@ -1,6 +1,11 @@
 // Filters and orders catalog entries, reading a footnote where its marker appears.
 
-import type { CatalogEntry, ContentsKind, DocumentCatalog } from './contents-kinds.js';
+import {
+  type CatalogEntry,
+  compareInFixedOrder,
+  type ContentsKind,
+  type DocumentCatalog,
+} from './contents-kinds.js';
 
 // Each kind's entries: after the first table of contents if it asks, without those it drops, then
 // its first one of each identity alone if it asks, in the order it asks, group by group if it groups them.
@@ -42,12 +47,13 @@ export function arrangeEntries(
 }
 
 // Orders entries group by group, the groups a kind names first, in its order, then the others by
-// their names; an entry keeps its place in its group.
+// their names in the fixed language entries are ordered in, never the machine's (DOCE-CONTENTS-1.4);
+// an entry keeps its place in its group.
 function byGroup(groups: readonly string[]) {
   const rank = (entry: CatalogEntry) => {
     const index = groups.indexOf(entry.group ?? '');
     return index < 0 ? groups.length : index;
   };
   return (a: CatalogEntry, b: CatalogEntry) =>
-    rank(a) - rank(b) || (a.group ?? '').localeCompare(b.group ?? '');
+    rank(a) - rank(b) || compareInFixedOrder(a.group ?? '', b.group ?? '');
 }
