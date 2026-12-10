@@ -99,7 +99,7 @@ export function toolsEntries(context: EditorContext, features: ToolsFeatures): M
             id: 'update-references',
             label: labels.updateReferences,
             // References are brought up to date in place, which no suggestion records
-            // (DOCE-REFERENCES-6.4); the automatic upkeep waits while suggesting too.
+            // (DOCE-EDITOR-4.17); nor does a suggestion bring one up to date (DOCE-REFERENCES-1.3).
             suggestable: false,
             run: () => {
               context.run(refreshReferences(template));

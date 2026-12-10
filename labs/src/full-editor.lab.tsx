@@ -350,6 +350,8 @@ function initialState(): EditorState {
       createReferences({
         template: () => TEMPLATE,
         onBroken: () => NOTICES.current('A reference lost its target'),
+        // A writer who suggests rewrites no reference (DOCE-REFERENCES-1.3).
+        enabled: () => !SUGGESTING.current,
       }),
       ...(HOST.references
         ? [
