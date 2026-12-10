@@ -46,7 +46,7 @@ const read = (rows: StoredNode[][]) =>
   readDocumentFile(fileOf(rows), documentSchema, { unknown: 'drop' });
 
 describe('a stored table’s column widths', () => {
-  it('DOCE-FORMAT-1.10 gives every cell its columns’ widths when each column has one', () => {
+  it('DOCE-FORMAT-1.10 gives every cell its column’s width when some cells give it', () => {
     const { doc, problems } = read([
       [cell({ colwidth: [120] }), cell()],
       [cell({ colwidth: [100] }), cell({ colwidth: [140] })],
@@ -57,21 +57,20 @@ describe('a stored table’s column widths', () => {
       [[120], [140]],
       [[120], [140]],
     ]);
-    expect(problems).toContainEqual(
-      expect.objectContaining({ message: expect.stringContaining('column widths') }),
-    );
+    expect(problems).toEqual([]);
   });
 
-  it('DOCE-FORMAT-1.10 keeps no widths when a column has none, a width of 0 counting as none', () => {
-    const { doc, problems } = read([
-      [cell({ colwidth: [120] }), cell({ colwidth: [0] })],
+  it('DOCE-FORMAT-1.10 keeps a column no cell gives a width without one, 0 in a cell spanning it', () => {
+    const mixed = read([
       [cell({ colwidth: [120] }), cell()],
+      [cell(), cell()],
     ]);
-    expect(widthsOf(doc)).toEqual([
-      [null, null],
-      [null, null],
+    expect(widthsOf(mixed.doc)).toEqual([
+      [[120], null],
+      [[120], null],
     ]);
-    expect(problems).toHaveLength(1);
+    const spanning = read([[cell({ colspan: 2 })], [cell({ colwidth: [80] }), cell()]]);
+    expect(widthsOf(spanning.doc)).toEqual([[[80, 0]], [[80], null]]);
   });
 
   it('DOCE-FORMAT-1.10 reads complete widths, a spanning cell’s among them, and no widths as they are', () => {

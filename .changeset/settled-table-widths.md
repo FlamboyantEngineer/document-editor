@@ -2,4 +2,4 @@
 '@flamboyantengineer/document-editor': patch
 ---
 
-The stored-file reader keeps a table's column widths only when every column has one, and otherwise drops them with a problem, so the editor no longer evens them out in the name of the first writer who changes the table.
+The stored-file reader gives every cell of a column the width the table editing reads for that column, so the editor no longer evens out a table's widths in the name of the first writer who changes it, which a shared room refused from a writer who may only suggest.

@@ -73,7 +73,7 @@ Verification: `src/model/format/body-only-content.test.ts`, `src/engine/page-bre
 
 ### DOCE-FORMAT-1.10 - Column widths
 
-A table's column widths are stored on its cells (`colwidth`, a width in pixels for each column a cell spans, 0 or none for a width not known). `readDocumentFile` shall read a table whose widths are given for some of its columns or cells only as a table every cell of which gives each column's width, the width most of its cells give it, when every column has one, and as a table that gives none otherwise, listing the problem (`column widths are given for some cells or columns only`), so the editor's table repair has nothing to write and no width of 0 reaches the room.
+A table's column widths are stored on its cells (`colwidth`, a width in pixels for each column a cell spans, 0 or none for a width not known). `readDocumentFile` shall read a table as the table editing keeps its widths: a column some of its cells give a width gives the width the table editing reads for it (`TableMap`) in every cell that covers it, a cell spanning a column with no width holding 0 for it, and a column no cell gives a width keeps none, as a table of mixed widths does (DOCE-PAGINATION-10.5). So the table editing has nothing to write on a writer's first change, in that writer's name, which the room refuses from a writer who may only suggest (DOCE-COLLAB-7.2).
 
 Implementation: `src/model/format/stored-table-widths.ts`, `src/model/format/document-format-nodes.ts`
 Verification: `src/model/format/stored-table-widths.test.ts`

@@ -98,6 +98,7 @@
                 {
                   "type": "tableHeader",
                   "attrs": {
+                    "colwidth": [120],
                     "id": "ceaee1ac"
                   },
                   "content": [
@@ -118,6 +119,7 @@
                 {
                   "type": "tableHeader",
                   "attrs": {
+                    "colwidth": [140],
                     "id": "6f63a8a5"
                   },
                   "content": [

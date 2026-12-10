@@ -348,7 +348,7 @@ function readCaptioned(stored: Fields, type: NodeType, at: Located): ProseMirror
       at: { ...at, firstIndex: firstIndex - 1 },
     });
   }
-  const object = settledTable(createNode(type, attrs, { content, at: bodyAt }), at);
+  const object = settledTable(createNode(type, attrs, { content, at: bodyAt }));
   return object && createNode(holder, whole, { content: [caption, object], at });
 }
 
