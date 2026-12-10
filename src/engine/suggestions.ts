@@ -11,6 +11,7 @@ import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-
 import { addMarkInOrder } from '../model/index.js';
 import { isMissing, isNumber } from '../utils/value-guards.js';
 import { createElementId } from './element-ids.js';
+import { insertAsTyped } from './format-change-typing.js';
 import {
   isOwnInserted,
   isOwnInsertedText,
@@ -247,7 +248,7 @@ function suggestInline(
   // A block suggested for deletion takes no text: a decision on it would drop or keep it unread.
   if (tr.doc.resolve(at).parent.attrs.suggestionSplitKind === 'deletion') return null;
   const group = insertionGroup(suggesting, at, deleted);
-  tr.insert(at, inline);
+  insertAsTyped(tr, at, { inline, author: suggesting.author });
   markInserted(suggesting, [at, at + inline.size], group);
   // Inline content the insertion mark cannot hold, such as a variable, cannot be suggested.
   return everyInlineMarked(tr.doc, [at, at + inline.size], suggesting.insertion)
