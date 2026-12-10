@@ -27,6 +27,7 @@ import {
 import { copiedText, parsePastedText } from './clipboard-text.js';
 import { unwrapPastedEmbeds } from './embeds.js';
 import { flattenFootnotePaste } from './footnote-paste.js';
+import { flattenLoneBlockPaste } from './lone-block-paste.js';
 import { dropHeldPageBreaks } from './page-break-paste.js';
 import { repairPastedReferences } from './reference-places.js';
 
@@ -37,10 +38,12 @@ import { repairPastedReferences } from './reference-places.js';
 export type PasteFilter = (slice: Slice, state: EditorState) => Slice;
 
 // The library's own filters: footnote entries take one run of text and markers land only where a
-// footnote may be cited (DOCE-FOOTNOTES-1.6), references only where one may go (D13), and a copy
-// of part of an embed comes in as its content (DOCE-EMBEDS-2.2).
+// footnote may be cited (DOCE-FOOTNOTES-1.6), a caption takes one run of text (DOCE-EDITING-5.7),
+// references only where one may go (D13), and a copy of part of an embed comes in as its content
+// (DOCE-EMBEDS-2.2).
 const libraryFilters: readonly PasteFilter[] = [
   flattenFootnotePaste,
+  flattenLoneBlockPaste,
   dropHeldPageBreaks,
   repairPastedReferences,
   (slice) => unwrapPastedEmbeds(slice),
