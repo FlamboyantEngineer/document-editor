@@ -1,3 +1,4 @@
+import { UiProvider } from '@flamboyantengineer/ui-components/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -554,5 +555,28 @@ describe('TemplatePicker', () => {
     expect(options.map((option) => option.textContent)).toEqual(['a', 'Alpha c', 'Beta b']);
     await user.click(expectPresent(options[2]));
     expect(onSelectionChange).toHaveBeenCalledWith('b');
+  });
+
+  it('DOCE-TEMPLATE-EDITOR-3.8 orders the names in the provider’s language', async () => {
+    const user = userEvent.setup();
+    const summary = { revision: 'rev-1', sequence: 1, parent: null };
+    // Swedish orders Ä after Z; English beside A.
+    render(
+      <UiProvider locale="sv-SE">
+        <TemplatePicker
+          label="Template"
+          templates={[
+            { ...summary, id: 'z', name: 'Zeta' },
+            { ...summary, id: 'a', name: 'Äpple' },
+            { ...summary, id: 'b', name: 'Beta' },
+          ]}
+          selectedKey={null}
+          onSelectionChange={() => undefined}
+        />
+      </UiProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Template/ }));
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Beta b', 'Zeta z', 'Äpple a']);
   });
 });

@@ -231,7 +231,7 @@ Verification: `src/components/template-workspace/template-workspace.test.tsx`, `
 
 ### DOCE-TEMPLATE-EDITOR-3.8 - The template picker
 
-`TemplatePicker` (`de-template-picker`) shall offer the templates given, as a template store lists them, in a select field, by name in alphabetical order with the id under it, or by id alone for one without a name, and hand the id of the one picked to `onSelectionChange`.
+`TemplatePicker` (`de-template-picker`) shall offer the templates given, as a template store lists them, in a select field, by name in alphabetical order in the provider's language (`useLocale`, never the machine's) with the id under it, or by id alone for one without a name, and hand the id of the one picked to `onSelectionChange`.
 
 Implementation: `src/components/template-workspace/template-picker.tsx`
 Verification: `src/components/template-workspace/template-workspace.test.tsx`, `e2e/template-workspace.spec.ts`
@@ -273,7 +273,7 @@ Verification: `src/components/template-workspace/template-workspace-layout.test.
 
 ### DOCE-TEMPLATE-EDITOR-3.14 - The open dialog
 
-Open shall show a dialog (`open-dialog`, titled by `openTitle`) listing the stored templates on the base library's `Tree` (named by `templates`): the templates the host pins first (`catalog.pinned`, in its order), then each template in the folders the host places it in (`catalog.pathOf`, outermost first), folders before templates and each by name, with the icon the host gives a template (`catalog.iconOf`). A search field (`searchTemplates`) keeps the templates whose name, id or folder path holds every word typed, with their folders. Open is enabled once a template is selected and opens it; a double click or Enter on a template's row opens it too.
+Open shall show a dialog (`open-dialog`, titled by `openTitle`) listing the stored templates on the base library's `Tree` (named by `templates`): the templates the host pins first (`catalog.pinned`, in its order), then each template in the folders the host places it in (`catalog.pathOf`, outermost first), folders before templates and each by name in the provider's language, with the icon the host gives a template (`catalog.iconOf`). A search field (`searchTemplates`) keeps the templates whose name, id or folder path holds every word typed, with their folders. Open is enabled once a template is selected and opens it; a double click or Enter on a template's row opens it too.
 
 Implementation: `src/components/template-workspace/template-open-dialog.tsx`, `src/components/template-workspace/template-open-list.tsx`, `src/components/template-workspace/workspace-toolbar.tsx`
 Verification: `src/components/template-workspace/template-workspace-layout.test.tsx`, `e2e/template-workspace.spec.ts`

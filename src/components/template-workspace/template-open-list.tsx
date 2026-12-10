@@ -3,7 +3,7 @@
 // templates whose name, id or folder path holds what is typed. A double click or Enter on a
 // template opens it. It loads the first time the dialog opens.
 
-import { FolderGlyph, type Key } from '@flamboyantengineer/ui-components/core';
+import { FolderGlyph, type Key, useLocale } from '@flamboyantengineer/ui-components/core';
 import { SearchField } from '@flamboyantengineer/ui-components/search-field';
 import { Tree } from '@flamboyantengineer/ui-components/tree';
 import type { TemplateSummary } from '../../host/adapters.js';
@@ -23,14 +23,13 @@ interface CatalogRow {
 }
 
 const nameOf = (template: TemplateSummary) => template.name ?? template.id;
-const byLabel = (one: CatalogRow, other: CatalogRow) => one.label.localeCompare(other.label);
-
-// A folder's rows: its folders by name, then its templates by name.
-function sorted(rows: readonly CatalogRow[]): CatalogRow[] {
+// A folder's rows: its folders by name, then its templates by name, in the reader's language.
+function sorted(rows: readonly CatalogRow[], collator: Intl.Collator): CatalogRow[] {
+  const byLabel = (one: CatalogRow, other: CatalogRow) => collator.compare(one.label, other.label);
   const folders = rows.filter((row) => !row.template).sort(byLabel);
   const templates = rows.filter((row) => row.template).sort(byLabel);
   return [
-    ...folders.map((row) => ({ ...row, children: sorted(row.children ?? []) })),
+    ...folders.map((row) => ({ ...row, children: sorted(row.children ?? [], collator) })),
     ...templates,
   ];
 }
@@ -39,6 +38,7 @@ function sorted(rows: readonly CatalogRow[]): CatalogRow[] {
 function catalogRows(
   templates: readonly TemplateSummary[],
   catalog: TemplateCatalog,
+  collator: Intl.Collator,
 ): CatalogRow[] {
   const pinned = new Set(catalog.pinned ?? []);
   const top: CatalogRow[] = [];
@@ -66,7 +66,7 @@ function catalogRows(
   }
   const order = catalog.pinned ?? [];
   first.sort((one, other) => order.indexOf(String(one.id)) - order.indexOf(String(other.id)));
-  return [...first, ...sorted(top)];
+  return [...first, ...sorted(top, collator)];
 }
 
 interface OpenListProps {
@@ -84,7 +84,7 @@ interface OpenListProps {
 /** The search and the tree of templates. */
 export function TemplateOpenList(props: OpenListProps) {
   const { templates, catalog, labels, search, selected } = props;
-  const rows = catalogRows(templates, catalog);
+  const rows = catalogRows(templates, catalog, new Intl.Collator(useLocale()));
   const ids = new Set(templates.map((template) => template.id));
   return (
     <div {...workspaceHooks.slot('open-dialog')}>
