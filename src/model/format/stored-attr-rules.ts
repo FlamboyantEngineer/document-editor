@@ -1,9 +1,10 @@
 // What a stored attribute's value may be beyond the kind its type takes: a whole number in a range,
-// a size in pixels, a flag, or a short name (DOCE-FORMAT-1.8). The reader checks every attribute it
+// a size in pixels, a flag, a short name, or a colour (DOCE-FORMAT-1.8). The reader checks every attribute it
 // reads against this one table, so a value out of range is a problem, as a cell span past its limit
 // is, never kept and written back.
 
 import { isBoolean, isNumber, isString } from '../../utils/value-guards.js';
+import { isCssColor } from '../schema/css-color.js';
 import { MAX_PARAGRAPH_LEVEL } from '../schema/element-attributes.js';
 
 /** The longest id, writer, session, thread or style name a stored attribute holds. */
@@ -41,6 +42,12 @@ const NAME: AttrRule = {
   says: `text of at most ${String(MAX_NAME_LENGTH)} characters`,
 };
 
+// A colour as the colour controls write it: a hex colour, a colour's name or a colour function.
+const COLOR: AttrRule = {
+  holds: isCssColor,
+  says: 'a colour: a hex colour, a colour’s name or a colour function of numbers',
+};
+
 // An attribute whose default is null: null, or its rule.
 const orNull = (rule: AttrRule): AttrRule => ({
   holds: <V>(value: V) => value === null || rule.holds(value),
@@ -63,7 +70,11 @@ const IDENTITY = rulesOf([
   ['suggestionSplitId', NAME_OR_NULL],
 ]);
 
-const CELL = rulesOf([['rowHeight', orNull(pixels(MAX_ROW_HEIGHT))]]);
+const CELL = rulesOf([
+  ['rowHeight', orNull(pixels(MAX_ROW_HEIGHT))],
+  ['textColor', orNull(COLOR)],
+  ['backgroundColor', orNull(COLOR)],
+]);
 
 // Each type's own rules, by its schema name and its attributes' schema names.
 const RULES = new Map<string, ReadonlyMap<string, AttrRule>>([
