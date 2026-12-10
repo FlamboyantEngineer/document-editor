@@ -718,6 +718,13 @@ div.de-host-view {
   padding-inline-start: var(--de-line-indent, 0);
 }
 
+/* A line holding a tab is moved in by its indent, which the browser lays out as if it were not, so
+   its tab stops count from the line's start, as the engine counts them. */
+:where(.de-document-editor) .de-forced-lines__shifted {
+  position: relative;
+  inset-inline-start: var(--de-line-indent, 0);
+}
+
 /* A line that starts among words drawn in the block that are not its content, such as a
    comparison's deleted words, breaks between two of them, and starts after its indent
    (DOCE-PAGINATION-11.11). */

@@ -82,6 +82,34 @@ describe('lineMarks', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-11.2 moves a line holding a tab in by its indent, its tab stops left where they are', () => {
+    // Right-aligned lines: the first holds a tab and is drawn moved whole, the second starts at
+    // its indent. A line that ends at a hard break is moved up to the break.
+    const node = documentSchema.node('paragraph', null, [
+      documentSchema.text('a\tbcdefgh'),
+      documentSchema.node('hard_break'),
+      documentSchema.text('ij\tk'),
+    ]);
+    const at = { width: 10, left: 30, top: 0, height: 20 };
+    const broken: TextLine[] = [
+      { ...at, from: 0, to: 10, end: 'break' },
+      { ...at, from: 10, to: 15, end: 'end' },
+    ];
+    expect(lineMarks(node, { ...table(15, 5), lines: broken })).toEqual([
+      { from: 0, to: 9, class: 'de-forced-lines__shifted', style: '--de-line-indent: 30.000px' },
+      { from: 10, to: 15, class: 'de-forced-lines__shifted', style: '--de-line-indent: 30.000px' },
+    ]);
+    const wrapped = lineMarks(paragraph('ab\tcdefghij'), {
+      ...table(12, 6),
+      lines: table(12, 6).lines.map((each) => ({ ...each, left: 30 })),
+    });
+    expect(wrapped).toEqual([
+      { from: 0, to: 6, class: 'de-forced-lines__shifted', style: '--de-line-indent: 30.000px' },
+      { from: 5, to: 6, class: 'de-forced-lines__end' },
+      { from: 6, to: 7, class: 'de-forced-lines__start', style: '--de-line-indent: 30.000px' },
+    ]);
+  });
+
   it("DOCE-PAGINATION-11.2 stretches only the spaces after a justified line's last tab", () => {
     // A tab in the middle: `a b` before it keeps its spaces, `c d e ` after it shares the room.
     expect(justified('a b\tc d e ZZ', 10)).toEqual([
