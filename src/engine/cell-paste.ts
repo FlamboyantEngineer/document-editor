@@ -13,6 +13,7 @@ import {
   selectedRect,
   TableMap,
 } from 'prosemirror-tables';
+import { pasteOverSpannedRows } from './cell-paste-spans.js';
 import { tableHeaders } from './table-headers.js';
 
 // The table a slice holds as its only block, captioned or not; null for any other slice.
@@ -77,7 +78,8 @@ export function createCellPaste(): Plugin {
     props: {
       handlePaste(view, event, slice) {
         const cells = fitPastedCells(slice, view.state);
-        return cells !== null && handlePaste(view, event, cells);
+        if (cells === null) return false;
+        return pasteOverSpannedRows(view, cells) || handlePaste(view, event, cells);
       },
     },
   });
