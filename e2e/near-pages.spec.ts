@@ -196,8 +196,11 @@ test.describe('DOCE-LABS-8.12 pages near the screen while scrolling', () => {
     ).toBeGreaterThan(compared.length);
 
     // The control: a column narrower than the one the engine fitted the lines to wraps the forced
-    // blocks again, so the next move finds other lines and taller blocks.
-    await page.addStyleTag({ content: 'p.de-forced-lines { inline-size: 60%; }' });
+    // blocks again, so the next move finds other lines and, once their planned height is released
+    // (DOCE-PAGINATION-10.10), taller blocks.
+    await page.addStyleTag({
+      content: 'p.de-forced-lines { inline-size: 60%; block-size: auto !important; }',
+    });
     await visit(step, 'the control');
     expect(faults.some((fault) => fault.includes('draws other lines than computed'))).toBe(true);
     expect(faults.some((fault) => fault.includes(' is now '))).toBe(true);
