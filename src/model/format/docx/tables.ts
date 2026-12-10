@@ -7,6 +7,7 @@
 
 import { isString } from '../../../utils/value-guards.js';
 import { storedBodyOf, storedCaptionOf } from '../../schema/caption-content.js';
+import { storedSpan as span } from '../../schema/table-nodes.js';
 import type { StoredNode } from '../document-format.js';
 import { keepAcceptedContent } from '../left-out.js';
 import { countObject } from './counting.js';
@@ -20,11 +21,6 @@ import type { Writing } from './writing.js';
 type CellBlocks = (content: readonly StoredNode[] | undefined, writing: Writing) => string;
 
 const text = <V>(value: V): string => (isString(value) ? value : '');
-
-const span = <V>(value: V): number => {
-  const count = Number(value);
-  return Number.isInteger(count) && count > 1 ? Math.min(count, 1000) : 1;
-};
 
 // A cell's column widths in twips, one per column it spans; empty when it sets none.
 function widthsOf(cell: StoredNode): number[] {
