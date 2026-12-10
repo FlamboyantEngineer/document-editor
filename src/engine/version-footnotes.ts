@@ -23,6 +23,24 @@ export function footnoteOfEntry(node: ProseMirrorNode): string | null {
   return node.type.name === FOOTNOTE_ENTRY && isString(id) ? id : null;
 }
 
+/**
+ * The footnotes a reading leaves out with their markers (DOCE-VERSIONS-1.4): those whose every
+ * marker a suggestion inserts, with suggestions read rejected, or deletes, read accepted.
+ */
+export function leftOutFootnotes(doc: ProseMirrorNode, suggestions: 'rejected' | 'accepted') {
+  const mark = suggestions === 'rejected' ? 'insertion' : 'deletion';
+  const goes = new Map<string, boolean>();
+  doc.descendants((node) => {
+    if (node.type.name !== FOOTNOTE_MARKER) return true;
+    const id: unknown = node.attrs.footnoteId;
+    if (!isString(id)) return false;
+    const left = node.marks.some((each) => each.type.name === mark);
+    goes.set(id, (goes.get(id) ?? true) && left);
+    return false;
+  });
+  return new Set([...goes].flatMap(([id, left]) => (left ? [id] : [])));
+}
+
 /** The key a footnote's entry is compared by. */
 export const footnoteKey = (id: string): string => `@footnote:${id}`;
 

@@ -13,6 +13,7 @@ import {
   formatOf,
   type FormatRun,
   joinedRuns,
+  joinedTargets,
   readVersionBlock,
   type VersionBlockReading,
 } from './version-blocks.js';
@@ -20,6 +21,7 @@ import {
   footnoteKey,
   footnoteOfEntry,
   isFootnoteArea,
+  leftOutFootnotes,
   readFootnoteTexts,
 } from './version-footnotes.js';
 import { tableOf, type VersionTable } from './version-tables.js';
@@ -36,6 +38,8 @@ export interface VersionBlock extends VersionBlockReading {
   authored: string;
   generated: string;
   content: string;
+  links: string;
+  references: string;
   format: string;
   runs: readonly FormatRun[];
   /** For a footnote's entry: its footnote's id. */
@@ -143,6 +147,9 @@ function joinTakenBreak(
   part: { from: number; to: number },
 ) {
   joinPart(last, read, part);
+  last.content += read.inlineContent;
+  last.links = joinedTargets(last.links, read.links);
+  last.references = joinedTargets(last.references, read.references);
   last.runs = joinedRuns(last.runs, read.runs);
   last.format = formatOf(last.presentation, last.runs);
 }
@@ -192,6 +199,10 @@ const ownBlock = (read: VersionBlockReading) => ({
   objectNodes: [...read.objectNodes],
 });
 
+// Whether a block is the entry of a footnote the reading leaves out.
+const leftOutEntry = (node: ProseMirrorNode, leftOut: ReadonlySet<string>) =>
+  leftOut.has(footnoteOfEntry(node) ?? '');
+
 /**
  * A version's blocks in reading order: text blocks and leaf blocks, split parts joined, with their
  * suggestions rejected unless they are to count as accepted. Each block's reading is kept in
@@ -207,6 +218,7 @@ export function collectVersionBlocks(
   const seen = new Map<string, number>();
   const splits = splitIdentities(suggestions);
   const containers: ContainersRead = new Map();
+  const leftOut = leftOutFootnotes(doc, suggestions);
   doc.descendants((node, pos) => {
     if (isPageChrome(node)) return false;
     // A block suggested whole, such as a table, or a block a split replaces, goes with all it holds.
@@ -229,6 +241,8 @@ export function collectVersionBlocks(
       joining(last, read, part);
       return false;
     }
+    // An entry goes with its markers, which the reading leaves out.
+    if (leftOutEntry(node, leftOut)) return false;
     const note = footnoteOfEntry(node) ?? undefined;
     const base = id ?? keyWithoutId(read, { parent, note });
     const count = seen.get(base) ?? 0;
