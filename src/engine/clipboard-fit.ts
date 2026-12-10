@@ -124,6 +124,22 @@ export function fitSlice(
   return new Slice(part.content, part.openStart, part.openEnd);
 }
 
+/**
+ * The slice closed at its end above the outermost node open there whose content its type does not
+ * take as it is, such as a figure cut open in its caption: a paste over the whole document has
+ * nothing after it for that node to join, and ProseMirror would close it without what its type
+ * needs after the caption (DOCE-EDITING-5.7). The node is then filled as its type needs.
+ */
+export function closeUnfinishedEnd(slice: Slice): Slice {
+  let node = slice.content.lastChild;
+  for (let depth = 1; node && depth <= slice.openEnd; depth += 1) {
+    if (!node.isTextblock && !node.type.validContent(node.content))
+      return fitSlice(slice, { openEnd: depth - 1 });
+    node = node.lastChild;
+  }
+  return slice;
+}
+
 // The open depths a copy wrote in pasted HTML, on the parsed element, one around it, or one in it.
 function writtenDepths(dom: globalThis.Node): { openStart: number; openEnd: number } | null {
   if (!isElement(dom)) return null;

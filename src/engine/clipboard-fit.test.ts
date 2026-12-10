@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { Fragment, type Node as ProseMirrorNode, type NodeType, Slice } from 'prosemirror-model';
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { AllSelection, EditorState, TextSelection } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -188,6 +188,29 @@ const PLACE_TEXTS = [
 ];
 const caretIn = (doc: ProseMirrorNode, place: string) =>
   place === 'an empty paragraph' ? emptyParagraph(doc) : at(doc, place, 2);
+
+describe('pastes over the whole document', () => {
+  it.each(['Table caption', 'Code caption'])(
+    'DOCE-EDITING-5.7 pastes a copy that ends inside a %s over everything, the figure filled',
+    (caption) => {
+      const source = editor();
+      select(source, at(source.state.doc, 'Plain text', 2), at(source.state.doc, caption, 3));
+      const html = copy(source);
+      const view = editor([paragraph('Other text')]);
+      view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+      expect(paste(view, html)).toBe(true);
+      const { doc } = view.state;
+      expect(() => doc.check()).not.toThrow();
+      expect(occurrences(doc, 'Other text')).toBe(0);
+      expect(occurrences(doc, 'ain text')).toBe(1);
+      // The figure cut open in its caption is closed with the table or code its type needs, which
+      // the table rules then take out with its figure, as a table without a cell holds nothing.
+      expect(count(doc, 'code_figure')).toBe(count(doc, 'code_block'));
+      expect(count(doc, 'table_figure')).toBe(count(doc, 'table'));
+      expect(count(doc, 'code_block')).toBe(caption === 'Code caption' ? 1 : 0);
+    },
+  );
+});
 
 describe('pasted slices that fit', () => {
   it.each(['an empty paragraph', ...PLACE_TEXTS])(

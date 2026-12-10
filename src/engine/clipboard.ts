@@ -6,12 +6,24 @@
 // footnote entry or the places a reference may go, for pastes and drops alike.
 
 import type { Node as ProseMirrorNode, Schema, Slice } from 'prosemirror-model';
-import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
+import {
+  AllSelection,
+  type EditorState,
+  Plugin,
+  PluginKey,
+  TextSelection,
+} from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { cleanWordHtml, isWordHtml, type TemplateFile } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
 import { commentThreadsIn, copyPastedSlice, keptStoredText } from './clipboard-copies.js';
-import { clipboardParser, clipboardSerializer, fitSlice, ownSliceDepths } from './clipboard-fit.js';
+import {
+  clipboardParser,
+  clipboardSerializer,
+  closeUnfinishedEnd,
+  fitSlice,
+  ownSliceDepths,
+} from './clipboard-fit.js';
 import { copiedText, parsePastedText } from './clipboard-text.js';
 import { unwrapPastedEmbeds } from './embeds.js';
 import { flattenFootnotePaste } from './footnote-paste.js';
@@ -136,7 +148,9 @@ export function createClipboard(
           (current, filter) => filter(current, state),
           pasted,
         );
-        return fitSlice(filtered);
+        const fitted = fitSlice(filtered);
+        // Over the whole document, a node left open at the end has nothing to join.
+        return state.selection instanceof AllSelection ? closeUnfinishedEnd(fitted) : fitted;
       },
     },
   });
