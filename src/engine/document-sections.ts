@@ -7,6 +7,7 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   type Command,
+  type EditorState,
   Plugin,
   PluginKey,
   Selection,
@@ -45,6 +46,14 @@ export interface DocumentSectionsOptions {
   template: () => TemplateFile;
   /** Whether a change came from elsewhere, its regions already set there. Defaults to `isRemoteTransaction`. */
   isRemote?: ((tr: Transaction) => boolean) | undefined;
+  /**
+   * Whether this editor sets the page headers and footers; always by default. In a room, the editor
+   * passes whether its writer edits directly: a writer who may only comment or suggest may not
+   * change them (DOCE-COLLAB-7.2), and sees them as an editor or the room's seed set them. While not,
+   * a change of the writer's own that reaches a page header or footer, as a block format over
+   * everything does, leaves them as they were.
+   */
+  enabled?: (() => boolean) | undefined;
 }
 
 /** The sections plugin; a transaction with its meta sets every section's values again. */
@@ -136,14 +145,48 @@ function isBodyTyping(tr: Transaction): boolean {
   });
 }
 
+// The page headers and footers of a document, in order.
+function headersAndFooters(doc: ProseMirrorNode) {
+  const found: { node: ProseMirrorNode; pos: number }[] = [];
+  doc.descendants((node, pos) => {
+    if (HEADER_FOOTER.has(getRegionKind(node))) found.push({ node, pos });
+    else return isStructureNode(node);
+    return false;
+  });
+  return found;
+}
+
+// The writer's own changes put back as they were in each page header and footer they reached, in
+// the same step of the history; none after a change from elsewhere, which may set them.
+function keepHeadersAndFooters(
+  transactions: readonly Transaction[],
+  { before, after, isRemote }: { before: EditorState; after: EditorState; isRemote: Remote },
+): Transaction | null {
+  const changes = transactions.filter((tr) => tr.docChanged);
+  if (changes.length === 0 || changes.some(isRemote)) return null;
+  const was = headersAndFooters(before.doc);
+  const now = headersAndFooters(after.doc);
+  if (was.length !== now.length) return null;
+  const tr = after.tr;
+  for (const [index, { node, pos }] of [...now.entries()].reverse()) {
+    const kept = was[index]?.node;
+    if (kept && !kept.eq(node)) tr.replaceWith(pos, pos + node.nodeSize, kept);
+  }
+  return tr.docChanged ? tr : null;
+}
+
+type Remote = (tr: Transaction) => boolean;
+
 /**
  * Shows each named section in its template section's scope, in every view it runs in, and keeps
- * each page's header and footer its section's (`setPageRegions`), outside the history. After the
+ * each page's header and footer its section's (`setPageRegions`), outside the history, while
+ * `enabled`; while not, keeps them as they were through the writer's own changes. After the
  * template changes, a host dispatches a transaction with `documentSectionsKey` meta.
  */
 export function createDocumentSections({
   template,
   isRemote = isRemoteTransaction,
+  enabled = () => true,
 }: DocumentSectionsOptions): Plugin {
   // A change the regions follow: one asking for them, or the writer's own change but typing.
   const asked = (tr: Transaction) =>
@@ -159,7 +202,8 @@ export function createDocumentSections({
         return isBodyTyping(tr) ? value.map(tr.mapping, tr.doc) : decorate(tr.doc, template());
       },
     },
-    appendTransaction(transactions, _before, after) {
+    appendTransaction(transactions, before, after) {
+      if (!enabled()) return keepHeadersAndFooters(transactions, { before, after, isRemote });
       if (!transactions.some(asked)) return null;
       const tr = setPageRegions(after.tr, template(), {
         editable: editsRegions(after),

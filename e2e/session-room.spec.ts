@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.js';
+import { expect, test, waitForLab } from './fixtures.js';
 import { holdPress } from './held-press.js';
 
 const status = (page: Page, name: string) => page.getByLabel(`${name}'s status`);
@@ -364,6 +364,23 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
     await expect(roomLog(page)).not.toContainText('grace: A connection sent a change');
     for (const name of ['Ada', 'Grace'])
       await expect(page.getByLabel(`${name}'s connection`)).toHaveText('synced');
+  });
+
+  test('DOCE-COLLAB-6.2 DOCE-SECTIONS-1.2 keeps a writer who never had edit rights connected when they open the room first', async ({
+    page,
+  }) => {
+    await page.goto('session-room.html?suggester-first');
+    await waitForLab(page);
+    await expect(modeItem(page, 'Grace')).toHaveText('Suggesting');
+    await expect(page.getByLabel("Grace's connection")).toHaveText('synced');
+    await typeAtEnd(page, 'Grace', ' Suggested.');
+    await expect.poll(() => textOf(page, 'Grace')).toContain('Suggested.');
+    await expect(page.getByLabel("Grace's connection")).toHaveText('synced');
+    await page.getByRole('button', { name: 'Open Ada’s document' }).click();
+    await expect(page.getByLabel("Ada's connection")).toHaveText('synced');
+    await expect.poll(() => textOf(page, 'Ada')).toBe(await textOf(page, 'Grace'));
+    await expect(roomLog(page)).not.toContainText('grace: A connection sent a change');
+    await expect(page.getByLabel("Grace's connection")).toHaveText('synced');
   });
 
   test('DOCE-COLLAB-7.4 DOCE-SESSION-3.11 reloads a writer whose change does not merge, keeping them connected', async ({

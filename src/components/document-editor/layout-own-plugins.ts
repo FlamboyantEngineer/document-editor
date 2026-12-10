@@ -30,8 +30,23 @@ import type { DocumentLayoutOptions } from './use-document-layout.js';
 // The count the host's telemetry is told of a template block another editor renders otherwise.
 const TEMPLATE_UNSETTLED = 'document-editor.template-block-unsettled';
 
+/** What the layout's own plugins read of the layout's options. */
+type LayoutPluginSource = Pick<
+  DocumentLayoutOptions,
+  | 'template'
+  | 'contents'
+  | 'compare'
+  | 'debug'
+  | 'host'
+  | 'isEditable'
+  | 'isSuggesting'
+  | 'shared'
+  | 'onRegionChange'
+  | 'onTemplatePartChange'
+>;
+
 /** The plugins the layout adds to the editor's own, reading the options as they are now. */
-export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plugin[] {
+export function layoutOwnPlugins(latest: RefObject<LayoutPluginSource>): Plugin[] {
   return [
     createPageDebug({
       shown: () => latest.current.debug ?? {},
@@ -76,7 +91,14 @@ export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plug
       enabled: () => Boolean(latest.current.onTemplatePartChange),
       runner: () => latest.current.host?.scripts,
     }),
-    createDocumentSections({ template: () => latest.current.template }),
+    // In a room, a writer who reads, comments or suggests sets no page header or footer, which the
+    // room's guard refuses them (DOCE-COLLAB-7.2); alone, the editor shows them to every reader.
+    createDocumentSections({
+      template: () => latest.current.template,
+      enabled: () =>
+        latest.current.shared !== true ||
+        (latest.current.isEditable !== false && latest.current.isSuggesting !== true),
+    }),
     ...createTemplateEditDefaults(() => latest.current.template),
     createChangeLines(),
     createVersionChanges({

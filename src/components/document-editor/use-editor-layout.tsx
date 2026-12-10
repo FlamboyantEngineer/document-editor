@@ -96,6 +96,7 @@ export function useEditorLayout(
     onLayoutStateChange,
     onCanonical: paging.onCanonical,
     onLayout: clipped.onLayout,
+    shared: Boolean(props.session?.connection),
   });
   const view = usePagedView(progress.paged, engine.view, { state, ...paging });
   useEffect(() => {

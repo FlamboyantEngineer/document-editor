@@ -5,7 +5,9 @@
 // guard refuses what the rights do not allow. The room keeps its threads (`createRoomCommentStore`),
 // seeded with `writeRoomComments`; two changes that do not merge make the room reload one writer's
 // document; the guard's self-check can be made to fail; a service can write a block the editors
-// cannot read. Below them, each reader opens two fields of one room.
+// cannot read. Below them, each reader opens two fields of one room. With `?suggester-first`, Grace
+// may only suggest from the start and opens the room alone, before Ada, as a writer who never had
+// edit rights would (DOCE-COLLAB-6.2).
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -54,8 +56,12 @@ type Reader = (typeof READERS)[number];
 // Everyone the readers' hosts can name: the readers and the assistant that suggested words.
 const PEOPLE = [...READERS, { id: 'drafting-assistant', name: 'Drafting assistant' }];
 
+const SUGGESTER_FIRST = new URLSearchParams(window.location.search).has('suggester-first');
+const SUGGESTER_RIGHTS: RoomRights = { ...WRITER_RIGHTS, edit: false, decide: false };
+const GRACE_RIGHTS = SUGGESTER_FIRST ? SUGGESTER_RIGHTS : WRITER_RIGHTS;
+
 const LOG = createRoomLog();
-const GUARD = createGuardControls({ ada: WRITER_RIGHTS, grace: WRITER_RIGHTS });
+const GUARD = createGuardControls({ ada: WRITER_RIGHTS, grace: GRACE_RIGHTS });
 
 const ROOMS = createSessionRooms({
   documents: [{ id: DOCUMENT_ID, seed: roomSeedWithThreads() }],
@@ -98,6 +104,8 @@ const capabilitiesOf = (rights: RoomRights, follows: boolean) =>
         history: true,
       }
     : FULL_CAPABILITIES;
+
+MEMORY.get('grace')?.memory.setCapabilities(capabilitiesOf(GRACE_RIGHTS, true));
 
 function StatusLine({ session, name }: { session: DocumentSession; name: string }) {
   const status = useSessionValue(session.status);
@@ -322,9 +330,14 @@ interface Grant {
 function Lab() {
   const [grants, setGrants] = useState<Record<string, Grant>>(() =>
     Object.fromEntries(
-      READERS.map((person) => [person.id, { rights: WRITER_RIGHTS, follows: true }]),
+      READERS.map((person) => [
+        person.id,
+        { rights: person.id === 'grace' ? GRACE_RIGHTS : WRITER_RIGHTS, follows: true },
+      ]),
     ),
   );
+  // Whether Ada has opened the room: at once, but after Grace with `?suggester-first`.
+  const [adaOpen, setAdaOpen] = useState(!SUGGESTER_FIRST);
   const grant = (person: Reader) => (rights: RoomRights, follows: boolean) => {
     GUARD.rights.set(person.id, rights);
     // The host tells the open session its new capabilities (DOCE-HOST-1.16).
@@ -343,6 +356,12 @@ function Lab() {
       <RoomLogView />
       {READERS.map((person) => {
         const { rights, follows } = grants[person.id] ?? { rights: WRITER_RIGHTS, follows: true };
+        if (person.id === 'ada' && !adaOpen)
+          return (
+            <button key={person.id} type="button" onClick={() => setAdaOpen(true)}>
+              Open Ada’s document
+            </button>
+          );
         return (
           <ReaderPane
             key={person.id}

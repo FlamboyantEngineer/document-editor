@@ -51,20 +51,22 @@ export interface RoomWriteOptions {
   unknown?: DocumentReadOptions['unknown'];
   /** Makes the id of an element that has none; random by default, as the editor's. */
   newId?: (() => string) | undefined;
+  /**
+   * The template the written document's pin names. Given, each page header and footer the room
+   * does not already keep comes from it, read-only, as a writer's editor shows it, so no writer's
+   * editor has a region to set, which a writer who may only comment or suggest may not do
+   * (DOCE-COLLAB-6.2); without it, such a section's regions are as the stored document reads them,
+   * editable, until an editor of a writer who edits directly sets them. A template whose id is not
+   * the pin's is not used; a template file carries no revision, so the host passes the pinned
+   * revision.
+   */
+  pageTemplate?: TemplateFile | undefined;
 }
 
 /** How a stored document's changes go into a room that holds one. */
 export interface RoomUpdateOptions extends RoomWriteOptions {
   /** The Yjs transaction's origin, such as the host's own server origin; `null` by default. */
   origin?: unknown;
-  /**
-   * The template the written document's pin names. Given, a section whose page headers and footers
-   * the room cannot keep gets them from it, read-only, as a writer's editor shows them; without
-   * it, such a section's regions are as the stored document reads them, editable, until a writer's
-   * own change sets them again. A template whose id is not the pin's is not used; a template file
-   * carries no revision, so the host passes the pinned revision.
-   */
-  pageTemplate?: TemplateFile | undefined;
 }
 
 /** How a room's document is read back as a stored one. */
@@ -185,7 +187,7 @@ export function writeRoomDocument(doc: Doc, file: DocumentFile, options: RoomWri
   const node = withElementIds(read.doc, { newId: options.newId });
   const template = cloneJson(file.template ?? null);
   doc.transact(() => {
-    writeContent(content, node);
+    writeContent(content, withTemplateRegions(node, options.pageTemplate, template));
     meta.setAttr(FORMAT_VERSION_KEY, DOCUMENT_FORMAT_VERSION);
     meta.setAttr(TEMPLATE_KEY, template);
   });
@@ -208,7 +210,7 @@ export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUp
   const template = cloneJson(file.template ?? null);
   const samePin = stableKey(meta.getAttr(TEMPLATE_KEY) ?? null) === stableKey(template);
   doc.transact(() => {
-    if (!held) writeContent(content, node);
+    if (!held) writeContent(content, withTemplateRegions(node, options.pageTemplate, template));
     else {
       const kept = withHeldRegions(
         withTemplateRegions(node, options.pageTemplate, template),
