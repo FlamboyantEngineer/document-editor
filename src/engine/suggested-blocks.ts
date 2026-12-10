@@ -1,15 +1,41 @@
 // Suggested blocks: a block split as Enter does, suggested as a paragraph break the block after it
 // records, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
 
-import { type Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { isMissing } from '../utils/value-guards.js';
+import { isStoredElement } from './element-id-counts.js';
 import { noteCopiedStep } from './provenance.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
 import { blockBeforeFormatChange, blockFormatOf } from './suggested-formatting.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns, markInserted, type Suggesting } from './suggestions.js';
 
-/** A copy of a block suggested as an insertion, without the original's id. */
+// Content without the element ids its elements hold, which the element ids plugin gives afresh.
+function withoutIds(content: Fragment): Fragment {
+  let changed = false;
+  const children: ProseMirrorNode[] = [];
+  content.forEach((child) => {
+    const inner = child.isText ? child.content : withoutIds(child.content);
+    const named = !child.isText && isStoredElement(child) && child.attrs.dataId !== null;
+    const next =
+      named || inner !== child.content
+        ? child.type.create(
+            named ? { ...child.attrs, dataId: null } : child.attrs,
+            inner,
+            child.marks,
+          )
+        : child;
+    changed ||= next !== child;
+    children.push(next);
+  });
+  return changed ? Fragment.fromArray(children) : content;
+}
+
+/**
+ * A copy of a block suggested as an insertion, without the ids of the original and of the elements
+ * in it: the block it copies, struck where it is, keeps them until the suggestion is decided, so a
+ * section moved past another while suggesting leaves the struck section as it was (DOCE-COLLAB-7.2).
+ */
 export function insertedBlock(
   suggesting: Suggesting,
   node: ProseMirrorNode,
@@ -23,7 +49,7 @@ export function insertedBlock(
     suggestionSplitKind: 'insertion',
     suggestionSplitId: id,
   };
-  return node.type.create(attrs, content, node.marks);
+  return node.type.create(attrs, withoutIds(content), node.marks);
 }
 
 /** Whether a block is the writer's own suggested insertion. */
