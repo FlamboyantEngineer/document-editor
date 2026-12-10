@@ -10,7 +10,7 @@ import { CodeGlyph } from '@flamboyantengineer/ui-components/core';
 import { PropertyRow } from '@flamboyantengineer/ui-components/property-panel';
 import { useState } from 'react';
 import { isStoredTyped } from '../../model/format/format-records.js';
-import { BODY_ONLY_NAMES, type BodyOnlyKind } from '../../model/format/region-content.js';
+import { BODY_ONLY_NAMES, type BodyOnlyKind } from '../../model/format/region-body-only.js';
 import type { StoredContent } from '../../model/index.js';
 import type { JsonValue } from '../../utils/value-guards.js';
 import type { RegionSourceDialog } from './region-source-dialog.js';
@@ -25,6 +25,8 @@ export interface RegionSourceLabels {
   readonly applyRegionSource: string;
   /** Says what applying leaves out: content only the body holds, by its kinds. */
   readonly regionLeftOut: (kinds: readonly BodyOnlyKind[]) => string;
+  /** Names the list tokens that must be corrected in the source. */
+  readonly regionListTokens: (tokens: readonly string[]) => string;
   readonly regionNames: Readonly<Record<RegionKey, string>>;
 }
 
@@ -39,6 +41,8 @@ export const DEFAULT_REGION_SOURCE_LABELS: RegionSourceLabels = {
   applyRegionSource: 'Apply',
   regionLeftOut: (kinds) =>
     `Applying leaves out what only the body holds: ${listOf(kinds.map((kind) => BODY_ONLY_NAMES[kind]))}.`,
+  regionListTokens: (tokens) =>
+    `Remove the body-only list tokens from the source: ${listOf(tokens.map((token) => `{{${token}}}`))}.`,
   regionNames: { header: 'Header', footer: 'Footer' },
 };
 
@@ -65,11 +69,14 @@ function shownContent({ target }: Rows, key: RegionKey): StoredContent {
 
 function RegionSourceRow({ context, region }: { context: Rows; region: RegionKey }) {
   const { labels, target, props } = context;
-  // The document the dialog parses in, while it is open.
-  const [owner, setOwner] = useState<Document | null>(null);
+  const [draft, setDraft] = useState<{ owner: Document; target: Rows['target']['own'] } | null>(
+    null,
+  );
   const Dialog = loadedDialog;
   const name = labels.regionSource(labels.regionNames[region]);
   const inherits = settingAt(target.own, [region, 'inherit']) === true;
+  const disabled = props.isDisabled === true || inherits;
+  if (draft && (draft.target !== target.own || disabled)) setDraft(null);
   return (
     <PropertyRow label={name}>
       <Button
@@ -78,22 +85,23 @@ function RegionSourceRow({ context, region }: { context: Rows; region: RegionKey
         icon={CodeGlyph}
         label={name}
         tooltip={name}
-        isDisabled={props.isDisabled === true || inherits}
+        isDisabled={disabled}
         onPress={(event) => {
-          const document = event.target.ownerDocument;
-          void loadDialog().then(() => setOwner(document));
+          const owner = event.target.ownerDocument;
+          void loadDialog().then(() => setDraft({ owner, target: target.own }));
         }}
       />
-      {owner && Dialog ? (
+      {draft && Dialog ? (
         <Dialog
           title={name}
           fieldLabel={labels.regionSourceField}
           applyLabel={labels.applyRegionSource}
           leftOutLabel={labels.regionLeftOut}
+          listTokensLabel={labels.regionListTokens}
           content={shownContent(context, region)}
-          owner={owner}
+          owner={draft.owner}
           onApply={(content) => target.set([region, 'content'], jsonOf(content))}
-          onClose={() => setOwner(null)}
+          onClose={() => setDraft(null)}
         />
       ) : null}
     </PropertyRow>

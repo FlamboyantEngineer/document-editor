@@ -16,6 +16,7 @@ import { applyDocumentChange } from '../collab/flow-settle.js';
 import { readRefused, type RefusedReading } from '../collab/refused-content.js';
 import { createRoomScope, resolveRoomScope, type RoomScope } from '../collab/room-scope.js';
 import { createRoomSync, getRoomSync } from '../collab/sync.js';
+import { rebaseUnboundSend } from '../collab/sync-send-rebase.js';
 import { tablesOf } from '../collab/table-diff.js';
 import { createRoomUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
@@ -23,6 +24,7 @@ import { markRemote } from '../engine/transaction-kind.js';
 import type { RoomConnection, RoomOrigin, RoomReload } from '../host/session-adapters.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { isFields, isFunction, isNumber, isString } from '../utils/value-guards.js';
+import { keepRoomSelection } from './room-selection.js';
 
 const TEMPLATE_ATTR = 'template';
 
@@ -30,6 +32,8 @@ const TEMPLATE_ATTR = 'template';
 export interface RoomBinding {
   /** The shared document this binding's plugins read and write. */
   readonly shared: Doc;
+  /** Whether the state runs this binding's sync plugin. */
+  owns(state: EditorState): boolean;
   /** The document the room holds, or null while it holds none; throws on one it cannot read. */
   content(): ProseMirrorNode | null;
   /**
@@ -54,10 +58,10 @@ export interface RoomBinding {
   /** Sends edits already committed in the matching editor state before leaving or waiting for a save. */
   flush(state: EditorState): void;
   /**
-   * Writes the document of a state made from one `held` gave to the room, as one local change the
-   * connection sends and the editor takes once it binds. A bound editor sends its changes itself.
+   * Writes the state as a local change, rebased from `base` when given, and takes edits received
+   * during the send. A bound editor keeps the state and the room in sync itself.
    */
-  write(state: EditorState): void;
+  write(state: EditorState, base?: EditorState): EditorState;
   /**
    * The content of a reload's previous document, with and without the insertions the room
    * refused (`RoomReload.refused`), or null when the reload does not name them.
@@ -96,6 +100,19 @@ const isPin = (value: unknown): value is TemplatePin =>
 function readPin(meta: Type): TemplatePin | null {
   const value: unknown = meta.getAttr(TEMPLATE_ATTR);
   return isPin(value) ? { ...value } : null;
+}
+
+function followPin(meta: Type, origin: RoomOrigin, onPin: (pin: TemplatePin | null) => void) {
+  let following = true;
+  const observer = (_event: YEvent<Type>, tr: Transaction) => {
+    if (tr.origin !== origin) onPin(readPin(meta));
+  };
+  meta.observe(observer);
+  return () => {
+    if (!following) return;
+    following = false;
+    meta.unobserve(observer);
+  };
 }
 
 /** How a session binds to its room. */
@@ -148,35 +165,42 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
     unreadable = true;
     options.onUnreadable(error);
   };
+  const plugin = createRoomSync({ doc, scope, isRemoteOrigin, onUnreadable, mayEdit });
+  const sync = getRoomSync({ plugins: [plugin] });
+  const owns = (state: EditorState) => state.plugins.includes(plugin);
   // An unbound state's room content: null for an empty room, undefined when the session cannot
   // read or write on the state's behalf.
   const heldFor = (state: EditorState) => {
-    const sync = getRoomSync(state);
-    if (!sync || sync.bound || sync.type !== scope.content || unreadable) return undefined;
+    if (!owns(state) || sync?.bound || unreadable) return undefined;
     try {
       return content();
     } catch {
       return undefined;
     }
   };
+  const heldState = (state: EditorState) => {
+    const held = heldFor(state);
+    if (!held || held.eq(state.doc)) return state;
+    return keepRoomSelection(withContent(state, held), state.selection);
+  };
   return {
     shared: doc,
+    owns,
     content,
     flush: (state) => {
-      const sync = getRoomSync(state);
-      if (!unreadable && sync?.type === scope.content) sync.flush();
+      if (!unreadable && owns(state)) sync?.flush();
     },
-    held: (state) => {
+    held: heldState,
+    write: (state, base) => {
       const held = heldFor(state);
-      return held && !held.eq(state.doc) ? withContent(state, held) : state;
-    },
-    write: (state) => {
-      const held = heldFor(state);
-      if (held === undefined || held?.eq(state.doc)) return;
-      doc.transact(() => {
-        if (held) applyChange(held, state.doc);
-        else writeContent(scope.content, state.doc);
-      });
+      if (held === undefined || held?.eq(state.doc)) return state;
+      const next = held && base ? rebaseUnboundSend(base.doc, state.doc, held) : state.doc;
+      if (!held?.eq(next))
+        doc.transact(() => {
+          if (held) applyChange(held, next);
+          else writeContent(scope.content, next);
+        });
+      return heldState(state);
     },
     refused: (reload) =>
       readRefused(reload, (other) => readContent(schema, resolveRoomScope(other, scope).content)),
@@ -185,7 +209,7 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
         ...options,
         presence: { ...options.presence, field: scope.presence || undefined },
       }),
-      createRoomSync({ doc, scope, isRemoteOrigin, onUnreadable, mayEdit }),
+      plugin,
       createRoomUndo(),
     ],
     pin: pinHeld,
@@ -197,17 +221,6 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
         if (held && moved && !moved.eq(held)) applyChange(held, moved);
       }, origin);
     },
-    followPin: (onPin) => {
-      let following = true;
-      const observer = (_event: YEvent<Type>, tr: Transaction) => {
-        if (tr.origin !== origin) onPin(pinHeld());
-      };
-      meta.observe(observer);
-      return () => {
-        if (!following) return;
-        following = false;
-        meta.unobserve(observer);
-      };
-    },
+    followPin: (onPin) => followPin(meta, origin, onPin),
   };
 }

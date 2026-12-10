@@ -12,7 +12,6 @@ import type { DocumentEditorProps } from './document-editor.js';
 import { useFirstLayout } from './first-layout.js';
 import { useLayoutPlace } from './layout-place.js';
 import { debugParts } from './root-data.js';
-import { suggestionAuthor } from './suggestion-policy.js';
 import { useDocumentLayout } from './use-document-layout.js';
 import { useDispatchBody, type useEngineView } from './use-editor-engine.js';
 import { type useLayoutTap, useMountTelemetry } from './use-editor-telemetry.js';
@@ -76,16 +75,13 @@ export function useEditorLayout(
   engine: ReturnType<typeof useEngineView>,
   { root, fonts, ready }: EditorLayoutRefs,
 ) {
-  const { state, isEditable = true } = props;
+  const { state } = props;
   const paging = usePagedEditor({
     state,
     onStateChange: props.onStateChange,
-    body: useDispatchBody(
-      props,
-      isEditable && (props.isSuggesting ?? false),
-      suggestionAuthor(props),
-    ),
+    body: useDispatchBody(props, engine.applyChange),
     events: engine.events,
+    trackCommit: engine.trackCommit,
   });
   const { layoutState, onLayoutStateChange } = useLayoutState(root);
   const clipped = useClippedRegions(paging.onLayout);

@@ -14,7 +14,9 @@ function captionContent(node: StoredNode | undefined): StoredNode[] | null {
   if (node?.type !== 'paragraph' || !node.content?.length) return null;
   const texts = node.content.filter((child) => child.type === 'text');
   const plain = texts.some((child) => !isItalic(child) && child.text?.trim());
-  const other = node.content.some((child) => !['text', 'footnote'].includes(child.type));
+  const other = node.content.some(
+    (child) => !['text', 'footnote', 'lineBreak'].includes(child.type),
+  );
   if (!texts.some(isItalic) || plain || other) return null;
   return joinText(node.content.map(withoutItalics));
 }

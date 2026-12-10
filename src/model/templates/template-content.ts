@@ -68,24 +68,44 @@ function expandText(node: ProseMirrorNode, schema: Schema): ProseMirrorNode[] {
 
 type Tokens = Readonly<Record<string, string>>;
 
+// The known list token the entire text spells, if any.
+function listToken(text: string, tokens: Tokens): string | undefined {
+  if (!text) return undefined;
+  const key = ONLY_TOKEN.exec(text.trim())?.[1];
+  return key && Object.hasOwn(tokens, key) ? key : undefined;
+}
+
+/** The list token that a stored paragraph holds alone, as its one text node. */
+export function storedListToken(
+  node: StoredNode,
+  tokens: Tokens = CONTENTS_TOKENS,
+): string | undefined {
+  const only = node.type === 'paragraph' && node.content?.length === 1 ? node.content[0] : null;
+  return only?.type === 'text' ? listToken(only.text ?? '', tokens) : undefined;
+}
+
+// The text of a paragraph that holds a single text node.
+const onlyParagraphText = (node: ProseMirrorNode) =>
+  node.type.name === 'paragraph' && node.childCount === 1 ? node.firstChild?.text : null;
+
 // The list of contents a paragraph that is only a list token stands for, or null.
 function contentsFor(node: ProseMirrorNode, schema: Schema, tokens: Tokens) {
   const toc = schema.nodes.toc_block;
-  const text =
-    node.type.name === 'paragraph' && node.childCount === 1 ? node.firstChild?.text : null;
-  const key = text && ONLY_TOKEN.exec(text.trim())?.[1];
-  return toc && key && Object.hasOwn(tokens, key) ? toc.create({ tocType: tokens[key] }) : null;
+  const key = listToken(onlyParagraphText(node) ?? '', tokens);
+  return toc && key ? toc.create({ tocType: tokens[key] }) : null;
 }
 
 // A node with the tokens of its own content live, as far as its type allows.
-function expand(node: ProseMirrorNode, schema: Schema, tokens: Tokens): ProseMirrorNode {
+function expand(node: ProseMirrorNode, schema: Schema, tokens: Tokens | null): ProseMirrorNode {
   if (node.isText || node.isLeaf) return node;
+  // Null is a page region: a list token stays visible as authored for the writer to correct.
+  if (tokens === null && listToken(onlyParagraphText(node) ?? '', CONTENTS_TOKENS)) return node;
   const children: ProseMirrorNode[] = [];
   let match: ContentMatch | null = node.type.contentMatch;
   node.forEach((child) => {
     const expanded = child.isText ? null : expand(child, schema, tokens);
     const live = expanded
-      ? [contentsFor(child, schema, tokens) ?? expanded]
+      ? [(tokens && contentsFor(child, schema, tokens)) ?? expanded]
       : expandText(child, schema);
     const fits = match?.matchFragment(Fragment.fromArray(live)) ?? null;
     // A token stays as it is where its parent cannot hold what it stands for: a code block and
@@ -108,9 +128,8 @@ export function expandContentsTokens(
   { contentsTokens = CONTENTS_TOKENS }: TemplateContentOptions = {},
 ): StoredContent {
   return content.map((node) => {
-    const [only] = node.type === 'paragraph' && node.content?.length === 1 ? node.content : [];
-    const key = (only?.type === 'text' && ONLY_TOKEN.exec((only.text ?? '').trim())?.[1]) || '';
-    const kind = Object.hasOwn(contentsTokens, key) ? contentsTokens[key] : undefined;
+    const key = storedListToken(node, contentsTokens);
+    const kind = key ? contentsTokens[key] : undefined;
     return kind ? { type: 'contents', attrs: { kind } } : node;
   });
 }
@@ -122,6 +141,12 @@ export function readTemplateContent(
   options: TemplateContentOptions = {},
 ): ProseMirrorNode[] {
   return readTemplateParts(content, schema, options).blocks;
+}
+
+/** Region text with its live variables and with any standalone list tokens still visible. */
+export function readTemplateRegionBlocks(content: readonly StoredNode[], schema: Schema): Fragment {
+  const { blocks } = readStoredParts(content, schema);
+  return Fragment.fromArray(blocks.map((node) => expand(node, schema, null)));
 }
 
 /** A template section's blocks and the entries its markers cite, both with their tokens expanded. */

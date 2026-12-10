@@ -19,6 +19,7 @@ import type { LayoutBlock } from '../model/index.js';
 import type { ContentsLists } from './contents-lists.js';
 import { refusedAsDrawn, reportUnplacedWords } from './host-rules.js';
 import { blockInsertedKey, type InsertedTexts } from './inserted-texts.js';
+import { blockPlace, type LayoutScope, layoutScopeKey } from './layout-scope.js';
 import { markerKey, type NodeNumbers } from './node-numbers.js';
 import type { createObjectRecorder } from './object-recorder.js';
 import { partId } from './part-ids.js';
@@ -28,7 +29,7 @@ interface KeptBlock {
   readonly key: string;
   readonly block: LayoutBlock;
   /** The numbers and scope it was laid out under, with no inserted words; null with some. */
-  readonly plain: { readonly counted: object; readonly scope: string | null } | null;
+  readonly plain: { readonly counted: object; readonly scope: string } | null;
   /** The figure and table boxes it was laid out with (DOCE-PAGINATION-10.12). */
   readonly boxes: ReadonlyMap<ProseMirrorNode, ObjectBox>;
 }
@@ -168,7 +169,7 @@ interface BlockInputs extends KeptInputs {
 
 /** A section's page content laid out, and what its blocks were laid out under. */
 interface KeptContent {
-  readonly scope: string | null;
+  readonly scope: string;
   readonly counted: NodeNumbers['counted'];
   readonly hostViews: ReadonlySet<string>;
   readonly blocks: readonly LayoutBlock[];
@@ -179,7 +180,7 @@ export function keptBlocks(inputs: BlockInputs) {
   let kept = new WeakMap<ProseMirrorNode, KeptBlock>();
   let contents = new WeakMap<ProseMirrorNode, KeptContent>();
   const entry = measuring(inputs, () => kept);
-  const measure = (node: ProseMirrorNode, scope: string | null, inserted: InsertedTexts) =>
+  const measure = (node: ProseMirrorNode, scope: LayoutScope, inserted: InsertedTexts) =>
     entry(node, scope, inserted).block;
   // Whether a block's key reads nothing outside its node and the numbering: no list of contents,
   // template variable or suggestion markup, which its node alone decides under the host's rules now:
@@ -205,21 +206,22 @@ export function keptBlocks(inputs: BlockInputs) {
     },
     measure,
     /** The figure and table boxes of the layout kept for a block (DOCE-PAGINATION-10.12). */
-    boxesOf: (node: ProseMirrorNode, scope: string | null, inserted: InsertedTexts) =>
+    boxesOf: (node: ProseMirrorNode, scope: LayoutScope, inserted: InsertedTexts) =>
       entry(node, scope, inserted).boxes,
     /**
      * A section's page content's blocks, kept by its node while it was laid out under the same
      * numbering, scope and host views, and none of its blocks reads anything outside its node, holds
      * inserted words or was laid out with provisional math (DOCE-PAGINATION-11.15).
      */
-    measureContent(content: ProseMirrorNode, scope: string | null, inserted: InsertedTexts) {
+    measureContent(content: ProseMirrorNode, scope: LayoutScope, inserted: InsertedTexts) {
       const hostViews = inputs.hostViews();
+      const scopeKey = layoutScopeKey(scope);
       const counted = inputs.numbers().counted;
       const plain = !inserted.byBlock.size && !inserted.outside.size;
       const found = contents.get(content);
       if (
         plain &&
-        found?.scope === scope &&
+        found?.scope === scopeKey &&
         found.counted === counted &&
         found.hostViews === hostViews
       )
@@ -232,12 +234,12 @@ export function keptBlocks(inputs: BlockInputs) {
       content.forEach((node) => {
         const alone = isAlone(node);
         const found = plain && alone ? kept.get(node) : undefined;
-        const same = found?.plain?.counted === counted && found.plain.scope === scope;
+        const same = found?.plain?.counted === counted && found.plain.scope === scopeKey;
         blocks.push(found && same ? found.block : measure(node, scope, inserted));
         keep &&= alone;
       });
       if (keep && inputs.provisional() === before && inputs.hostViews() === hostViews)
-        contents.set(content, { scope, counted, hostViews, blocks });
+        contents.set(content, { scope: scopeKey, counted, hostViews, blocks });
       else contents.delete(content);
       return blocks;
     },
@@ -247,7 +249,7 @@ export function keptBlocks(inputs: BlockInputs) {
 // Lays a top-level block out, or gives the one kept for its node and key.
 function measuring(inputs: BlockInputs, keptOf: () => WeakMap<ProseMirrorNode, KeptBlock>) {
   const { geometry, contents, numbers, variablesKey, widthOf, refuse } = inputs;
-  return (node: ProseMirrorNode, scope: string | null, inserted: InsertedTexts): KeptBlock => {
+  return (node: ProseMirrorNode, scope: LayoutScope, inserted: InsertedTexts): KeptBlock => {
     // Read first: rules that size otherwise forget every kept block.
     const hostViews = inputs.hostViews();
     const kept = keptOf();
@@ -255,10 +257,11 @@ function measuring(inputs: BlockInputs, keptOf: () => WeakMap<ProseMirrorNode, K
     // Words inserted outside its text blocks take no room, but are reported when it is laid out.
     const outside = inserted.outside.has(node) ? '!' : '';
     const words = blockInsertedKey(node, inserted) + outside;
-    const key = `${scope ?? ''}|${numbers().keyOf(node)}|${words}|${inputs.markupKey(node)}${listed}`;
+    const scopeKey = layoutScopeKey(scope);
+    const key = `${scopeKey}|${numbers().keyOf(node)}|${words}|${inputs.markupKey(node)}${listed}`;
     const found = kept.get(node);
     if (found?.key === key) return found;
-    const plain = words ? null : { counted: numbers().counted, scope };
+    const plain = words ? null : { counted: numbers().counted, scope: scopeKey };
     // A block that cannot be laid out is kept as one too, and counted once (DOCE-PAGINATION-14.6).
     const refused = (at: ProseMirrorNode, reason: string) => {
       refuse(at, reason);
@@ -272,7 +275,7 @@ function measuring(inputs: BlockInputs, keptOf: () => WeakMap<ProseMirrorNode, K
         reportUnplacedWords(node, inserted, refuse);
         const { laid: result, boxes } = inputs.objects.boxesOf(() =>
           inputs.withInserted(inserted, () =>
-            geometry.layoutBlock(node, { width: widthOf(scope), scope }),
+            geometry.layoutBlock(node, blockPlace(scope, widthOf)),
           ),
         );
         if (!result.ok) return refused(result.node, result.reason);

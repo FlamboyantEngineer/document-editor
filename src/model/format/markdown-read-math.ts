@@ -10,6 +10,7 @@
 // no later opening in that text looks again, and reading takes work in proportion to the text.
 
 import type { MarkdownIt, StateBlock, StateInline } from 'markdown-it';
+import { readMathHtml } from './markdown/math-html.js';
 
 const DOLLAR = 0x24;
 const BACKSLASH = 0x5c;
@@ -66,6 +67,15 @@ function inlineMath(state: StateInline, silent: boolean, unclosed: Unclosed): bo
   return true;
 }
 
+function inlineMathHtml(state: StateInline, silent: boolean): boolean {
+  if (state.src.charCodeAt(state.pos) !== 0x3c) return false;
+  const math = readMathHtml(state.src, state.pos, state.posMax);
+  if (!math) return false;
+  if (!silent) state.push('math_inline', '', 0).content = math.source;
+  state.pos = math.end;
+  return true;
+}
+
 // A line, from its first non-space character, at `line` in the block's source.
 const lineText = (state: StateBlock, line: number) =>
   state.src.slice((state.bMarks[line] ?? 0) + (state.tShift[line] ?? 0), state.eMarks[line]);
@@ -106,6 +116,7 @@ export function math(md: MarkdownIt): void {
   md.inline.ruler.before('escape', 'math_inline', (state: StateInline, silent: boolean) =>
     inlineMath(state, silent, unclosed),
   );
+  md.inline.ruler.before('html_inline', 'math_html', inlineMathHtml);
   md.block.ruler.before('fence', 'math_block', mathBlock, {
     alt: ['paragraph', 'reference', 'blockquote', 'list'],
   });

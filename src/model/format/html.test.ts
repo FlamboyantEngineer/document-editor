@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { StoredContent } from './document-format.js';
 import { writeDocumentFile } from './document-format-write.js';
 import {
   cleanWordHtml,
@@ -54,6 +55,7 @@ describe('HTML interchange', () => {
 
   it('DOCE-FORMAT-6.2 cleans word processor HTML, its list paragraphs becoming lists', () => {
     expect(isWordHtml(WORD)).toBe(true);
+    expect(isWordHtml("<p class = 'MsoNormal'>Text</p>")).toBe(true);
     expect(isWordHtml('<p>Plain</p>')).toBe(false);
     const clean = cleanWordHtml(WORD, document);
     expect(clean).not.toMatch(/Mso|mso-|o:p|<style/);
@@ -61,6 +63,21 @@ describe('HTML interchange', () => {
     expect(clean.replaceAll(/\s+/g, '')).toContain(
       '<ul><li><p>One</p><ul><li><p>Nested</p></li></ul></li><li><p>Two</p></li></ul>',
     );
+  });
+
+  it('DOCE-FORMAT-6.2 keeps ordinary review markup beside text about Office markup', () => {
+    const html =
+      '<p>Compare mso-list: Ignore with <del data-id="00000001" data-au="ada">the previous wording</del>.</p>';
+    expect(isWordHtml(html)).toBe(false);
+    expect(isWordHtml('<p title="Example: class=MsoNormal">Text</p>')).toBe(false);
+    const content = readHtmlContent(html, documentSchema, document);
+    expect(content[0]?.content?.[1]).toEqual({
+      type: 'text',
+      text: 'the previous wording',
+      marks: [{ type: 'deletion', attrs: { id: '00000001', author: 'ada' } }],
+    });
+    const written = writeHtmlContent(content, documentSchema, document);
+    expect(readHtmlContent(written, documentSchema, document)).toEqual(content);
   });
 
   it('DOCE-FORMAT-6.2 starts a list of its own for another list or another kind of list', () => {
@@ -143,6 +160,57 @@ describe('HTML interchange', () => {
     expect(html).toContain('data-template-variable="page.current"');
     expect(readHtmlContent(html, documentSchema, document)).toEqual(content);
     expect(writeHtmlContent([], documentSchema, document)).toBe('');
+  });
+
+  it('DOCE-FORMAT-6.3 keeps a section footnote’s text and marks with its citation', () => {
+    const content: StoredContent = [
+      {
+        type: 'blockquote',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'See note' },
+              {
+                type: 'footnote',
+                attrs: { id: '00000001' },
+                content: [
+                  { type: 'text', text: 'First' },
+                  { type: 'lineBreak' },
+                  {
+                    type: 'text',
+                    text: 'Details',
+                    marks: [{ type: 'link', attrs: { href: '#00000002' } }, { type: 'bold' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'heading',
+        attrs: { id: '00000002', level: 2 },
+        content: [{ type: 'text', text: 'Details' }],
+      },
+    ];
+    const html = writeHtmlContent(content, documentSchema, document);
+    expect(html).toContain('data-pm-page-footnotes="true"');
+    expect(readHtmlContent(html, documentSchema, document)).toEqual(content);
+  });
+
+  it('DOCE-FORMAT-6.3 reads a citation with no entry and ignores uncited footnote entries', () => {
+    const html = [
+      '<p><sup data-footnote-id="00000001"></sup></p>',
+      '<div class="pm-page-footnotes" data-pm-page-footnotes="true">',
+      '<p class="pm-footnote-entry" data-footnote-id="00000002">Uncited text</p></div>',
+    ].join('');
+    expect(readHtmlContent(html, documentSchema, document)).toEqual([
+      {
+        type: 'paragraph',
+        content: [{ type: 'footnote', attrs: { id: '00000001' } }],
+      },
+    ]);
   });
 
   it("DOCE-FORMAT-6.3 keeps only what the schema knows of a writer's markup", () => {

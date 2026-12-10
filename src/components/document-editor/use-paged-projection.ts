@@ -225,6 +225,10 @@ export function useProjectionEvents(
 /** What DocumentEditor gives its projection. */
 interface PagedEditorOptions extends CanonicalCommit {
   readonly state: EditorState;
+  /** Associates the accepted transaction with the update before held keys can defer it. */
+  readonly trackCommit?:
+    | ((update: (state: EditorState) => EditorState) => (state: EditorState) => EditorState)
+    | undefined;
 }
 
 /**
@@ -260,10 +264,10 @@ export function usePagedEditor(options: PagedEditorOptions) {
       ): CanonicalTaken | undefined => {
         const { view, host: held } = targetRef.current;
         if (!view) return undefined;
-        const { body, events, onStateChange: send } = latestRef.current;
+        const { body, events, onStateChange: send, trackCommit } = latestRef.current;
         events.onTransaction?.(tr, view);
         const onStateChange: CanonicalCommit['onStateChange'] = (update) =>
-          holdUpdate(update, send, view);
+          holdUpdate(trackCommit?.(update) ?? update, send, view);
         const host = hostCommit(tr, { onStateChange, resync, made, own });
         // The body sees the state the transaction was made on: the host's, or, while the host has
         // not yet drawn the one the pages made it on, that one (DOCE-PAGINATION-7.26).

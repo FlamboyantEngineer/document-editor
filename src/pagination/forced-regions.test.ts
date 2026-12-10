@@ -7,6 +7,7 @@ import { node, page, pagesDocument, stubEngine } from '../../test/pages-fixtures
 import { decorationAttrs } from './decoration-parts.js';
 import { forcedLines } from './forced-lines.js';
 import { forcedRegions } from './forced-regions.js';
+import { layoutScopeName } from './layout-scope.js';
 import { createPageVariables } from './page-variables.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
 import { pageTextLines } from './text-lines.js';
@@ -38,10 +39,11 @@ function regionEngine() {
   const engine: PagesTextEngine = {
     ...base,
     regionLines(region, scope, texts) {
-      calls.push({ scope, texts: [...(texts ?? [])] });
+      const name = layoutScopeName(scope);
+      calls.push({ scope: name, texts: [...(texts ?? [])] });
       const lines = new Map<Node, DrawnLines>();
       region.forEach((child) => {
-        const table = base.lines(child, { scope });
+        const table = base.lines(child, { scope: name });
         if (table) lines.set(child, table);
       });
       return lines;
@@ -150,7 +152,7 @@ describe('forcedRegions', () => {
         const engine = scope === 'narrow' ? narrow : wide;
         const lines = new Map<Node, DrawnLines>();
         region.forEach((child) => {
-          const table = engine.lines(child, { scope });
+          const table = engine.lines(child, { scope: layoutScopeName(scope) });
           if (table) lines.set(child, table);
         });
         return lines;
@@ -191,7 +193,7 @@ describe('forcedRegions', () => {
         const lines = new Map<Node, DrawnLines>();
         const base = numbersVersion ? wide : narrow;
         region.forEach((child) => {
-          const table = base.lines(child, { scope });
+          const table = base.lines(child, { scope: layoutScopeName(scope) });
           if (table) lines.set(child, table);
         });
         return lines;

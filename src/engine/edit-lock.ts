@@ -106,13 +106,14 @@ function isRetyping(step: ReplaceAroundStep): boolean {
 // The ranges a structure change changes: the edges it replaces around the content it keeps, and
 // that content too when the change moves it into or out of a block, as a wrap, a lift and an
 // indent do. Their edges are points between blocks, which no lock of a block covers, yet the
-// block reads differently afterwards. A block retyped around its content changes only itself.
+// block reads differently afterwards. A retyped block changes its own opening position, just
+// inside it as for an attribute step, without changing any of the blocks it holds.
 function structureRanges(step: ReplaceAroundStep): Range[] {
-  const edges = [
+  return [
     { from: step.from, to: step.gapFrom },
     { from: step.gapTo, to: step.to },
+    { from: step.gapFrom, to: isRetyping(step) ? step.gapFrom : step.gapTo },
   ];
-  return isRetyping(step) ? edges : [...edges, { from: step.gapFrom, to: step.gapTo }];
 }
 
 // The ranges a step changes: what it replaces, what a structure change replaces and moves, or the

@@ -66,7 +66,8 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
       const content = sheet.querySelector<HTMLElement>(':scope > .pm-page-content');
       if (!content || !sheet.dataset.debugUsed) return;
       const box = content.getBoundingClientRect();
-      const scale = content.offsetWidth > 0 ? box.width / content.offsetWidth : 1;
+      // A fractional page width rounds in offsetWidth and would scale every measured height.
+      const scale = content.currentCSSZoom;
       const room = Number(sheet.dataset.debugUsed) + Number(sheet.dataset.debugFree);
       let plannedBottom = 0;
       let drawnBottom = 0;
@@ -79,9 +80,6 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
         if (part === 0) counts.set(type, (counts.get(type) ?? 0) + 1);
         const block = `${type} ${String(counts.get(type) ?? 1)}#${String(part)}`;
         const rect = element.getBoundingClientRect();
-        const brokenImage = [...element.querySelectorAll('img')].some(
-          (image) => image.complete && image.naturalWidth === 0,
-        );
         const height = Number(element.dataset.debugHeight);
         const top = Number(element.dataset.debugTop);
         const drawnHeight = rect.height / scale;
@@ -92,26 +90,33 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
         // A block with no height, such as an empty template block whose margins collapse through
         // it, has no top of its own to check: the next block's gap is read from the block before.
         if (height < 0.5 && drawnHeight < 0.5) continue;
-        if (Math.abs(drawnHeight - height) > allowed(height))
-          found.push({
-            page: index,
-            block,
-            kind: 'height',
-            planned: round(height),
-            drawn: round(drawnHeight),
-            brokenImage,
-          });
         const gap = top - plannedBottom;
         const drawnGap = drawnTop - drawnBottom;
-        if (Math.abs(drawnGap - gap) > allowed(0))
-          found.push({
-            page: index,
-            block,
-            kind: 'gap',
-            planned: round(gap),
-            drawn: round(drawnGap),
-            brokenImage,
-          });
+        const wrongHeight = Math.abs(drawnHeight - height) > allowed(height);
+        const wrongGap = Math.abs(drawnGap - gap) > allowed(0);
+        if (wrongHeight || wrongGap) {
+          const brokenImage = Array.from(
+            element.querySelectorAll<HTMLImageElement>('img:not(.ProseMirror-separator)'),
+          ).some((image) => image.complete && image.naturalWidth === 0);
+          if (wrongHeight)
+            found.push({
+              page: index,
+              block,
+              kind: 'height',
+              planned: round(height),
+              drawn: round(drawnHeight),
+              brokenImage,
+            });
+          if (wrongGap)
+            found.push({
+              page: index,
+              block,
+              kind: 'gap',
+              planned: round(gap),
+              drawn: round(drawnGap),
+              brokenImage,
+            });
+        }
         plannedBottom = top + height;
         drawnBottom = drawnTop + drawnHeight;
         lowest = Math.max(lowest, drawnBottom);

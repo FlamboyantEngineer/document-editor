@@ -20,6 +20,7 @@ import { ReplaceAroundStep, type Step } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { bodyReplacement, isBodySelection } from '../engine/body-selection.js';
 import { isSectionTextSelection } from '../engine/section-text-selection.js';
+import { keepInputTiming } from '../engine/transaction-kind.js';
 import { isFields, isNumber } from '../utils/value-guards.js';
 import { characterWidth } from './graphemes.js';
 import type { ProjectionMap } from './projection-map.js';
@@ -195,7 +196,7 @@ function routedSelection(tr: Transaction, target: RoutedEdit, browser: Projectio
  */
 export function routeDomChange(tr: Transaction, source: InputSource): RoutedEdit | null {
   const target = {
-    canonical: source.canonical.tr,
+    canonical: keepInputTiming(source.canonical.tr, tr),
     projection: source.projection.tr,
     map: source.map,
     atBreak: false,

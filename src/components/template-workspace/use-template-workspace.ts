@@ -11,7 +11,7 @@ import {
   type TemplateFile,
 } from '../../model/index.js';
 import { createSectionName } from '../template-editor/template-editor.js';
-import { isChanged, loadInherited, valueOf } from './template-requests.js';
+import { isChanged, loadInherited, validateWrite, valueOf } from './template-requests.js';
 import { useOpenTemplate } from './use-open-template.js';
 import { useTemplateCatalog } from './use-template-catalog.js';
 import {
@@ -35,6 +35,7 @@ interface TemplateWorkspaceOptions {
   readonly defaultRevision?: string | null | undefined;
   readonly onTemplateIdChange?: ((templateId: string | null) => void) | undefined;
   readonly onRevisionChange?: ((revision: string | null) => void) | undefined;
+  readonly referenceTypes?: readonly { type: string }[] | undefined;
   /** Whether a template inherits nothing, not even the base template, such as a web-layout one. */
   readonly isRoot?: ((template: TemplateFile) => boolean) | undefined;
 }
@@ -46,8 +47,12 @@ interface TemplateRequest {
   readonly revision?: string | null | undefined;
 }
 
-// What the template shown inherits, loaded again when its parent changes; a root inherits nothing.
-function useInherited(store: TemplateStoreAdapter, shown: TemplateFile | null, isRoot: boolean) {
+// What the template shown inherits, refreshed when its parent or the saved view changes.
+function useInherited(
+  store: TemplateStoreAdapter,
+  shown: TemplateFile | null,
+  { isRoot, refresh }: { isRoot: boolean; refresh: string },
+) {
   const [inherited, setInherited] = useState<{
     store: TemplateStoreAdapter;
     key: string;
@@ -68,8 +73,8 @@ function useInherited(store: TemplateStoreAdapter, shown: TemplateFile | null, i
     return () => {
       current = false;
     };
-  }, [store, key, id, parent, isRoot]);
-  return inherited?.store === store && inherited.key === key ? inherited.template : null;
+  }, [store, key, id, parent, isRoot, refresh]);
+  return inherited?.store === store && inherited.key === key ? inherited.template : undefined;
 }
 
 // The saved version of a template at a revision, as the store lists it.
@@ -210,9 +215,10 @@ export function useTemplateWorkspace(options: TemplateWorkspaceOptions) {
   const isRoot = shown !== null && (options.isRoot?.(shown) ?? false);
   const editingStore = open?.store ?? store;
   const { templates, parents, relist } = useTemplateCatalog(store, editingStore);
-  const inherited = useInherited(editingStore, shown, isRoot);
+  const refresh = `${String(opened.generation)}\n${viewing?.version.revision ?? ''}`;
+  const inherited = useInherited(editingStore, shown, { isRoot, refresh });
   const resolved = useMemo(
-    () => (shown ? mergeTemplateFiles(inherited, shown) : null),
+    () => (shown ? mergeTemplateFiles(inherited ?? null, shown) : null),
     [inherited, shown],
   );
   const isDirty = useMemo(() => open !== null && (open.saved === null || isChanged(open)), [open]);
@@ -220,8 +226,18 @@ export function useTemplateWorkspace(options: TemplateWorkspaceOptions) {
     setLoading(false);
     return opened.navigate();
   };
+  const checkDraft = (draft: TemplateFile) =>
+    validateWrite(draft, {
+      store: editingStore,
+      inherited: options.isRoot?.(draft)
+        ? null
+        : draft === shown && !isRoot
+          ? inherited
+          : undefined,
+      referenceTypes: options.referenceTypes,
+    });
   const setters = { store, opened, setViewing, setConflict, setProblem, relist, beginNavigation };
-  const callbacks = { onTemplateIdChange, onRevisionChange };
+  const callbacks = { onTemplateIdChange, onRevisionChange, checkDraft };
   const { request, requestedId } = useRequestedTemplate(
     { ...setters, ...callbacks, setLoading },
     { id: options.defaultTemplateId ?? null, revision: options.defaultRevision ?? null },

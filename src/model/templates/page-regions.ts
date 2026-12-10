@@ -10,12 +10,13 @@ import {
   type Schema,
 } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
-import { isObject } from '../../utils/value-guards.js';
 import type { StoredNode } from '../format/document-format.js';
-import type { RegionSettings, TemplateFile } from '../format/template-format.js';
+import { regionBlocksOf } from '../format/region-content.js';
+import type { TemplateFile } from '../format/template-format.js';
 import { resolveSectionRegion } from '../format/template-format-resolve.js';
 import { sectionScope } from '../pagination/document-pages.js';
-import { readTemplateContent } from './template-content.js';
+import { ownSectionRegion } from './section-region-overrides.js';
+import { readTemplateRegionBlocks } from './template-content.js';
 import { findTemplateSection } from './template-sections.js';
 
 const REGIONS = { page_header: 'header', page_footer: 'footer' } as const;
@@ -30,12 +31,6 @@ interface RegionTarget {
   readonly content: Fragment;
 }
 
-// A document section's own region, as stored (DOCE-FORMAT-1.6), or null.
-function ownRegion(section: ProseMirrorNode, region: 'header' | 'footer'): RegionSettings | null {
-  const own: unknown = section.attrs[region === 'header' ? 'pageHeader' : 'pageFooter'];
-  return isObject(own) ? own : null;
-}
-
 // A region's content as its page region holds it, or null when the region cannot hold it: content
 // that cannot be read, or that a header or footer does not allow, such as a column layout.
 function regionFragment(
@@ -44,7 +39,7 @@ function regionFragment(
 ): Fragment | null {
   if (!type) return null;
   try {
-    const fragment = Fragment.from(readTemplateContent(content, type.schema));
+    const fragment = regionBlocksOf(readTemplateRegionBlocks(content, type.schema));
     return type.validContent(fragment) ? fragment : null;
   } catch {
     return null;
@@ -57,7 +52,10 @@ function regionContents(template: TemplateFile, schema: Schema) {
   const known = new Map<string | null, RegionContents>();
   return (section: ProseMirrorNode): RegionContents => {
     const sectionName = sectionScope(section);
-    const own = { header: ownRegion(section, 'header'), footer: ownRegion(section, 'footer') };
+    const own = {
+      header: ownSectionRegion(section, 'header'),
+      footer: ownSectionRegion(section, 'footer'),
+    };
     const shared = !own.header && !own.footer;
     const cached = shared ? known.get(sectionName) : undefined;
     if (cached) return cached;
@@ -83,7 +81,7 @@ function regionContents(template: TemplateFile, schema: Schema) {
 // template section sets one, so an edit of the document's region stands over it too.
 function inherits(template: TemplateFile, section: ProseMirrorNode, region: 'header' | 'footer') {
   const sectionName = sectionScope(section);
-  if (sectionName === null || ownRegion(section, region)) return false;
+  if (sectionName === null || ownSectionRegion(section, region)) return false;
   const own = findTemplateSection(template, sectionName)?.[region];
   return !own || own.inherit === true;
 }

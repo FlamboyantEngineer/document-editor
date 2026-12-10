@@ -20,10 +20,10 @@ Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/do
 
 ### DOCE-EDITOR-1.3 - Page layout
 
-In page layout (the default) the editor shall lay the document out with the layout engine, from its state with the state's plugins and with nothing rendered or measured besides the pages, and keep each section on pages of its template scope's height inside the margins after every change and when the template changes (DOCE-PAGINATION-7). A new state the host hands in, such as another document, is laid out the same way. A new template object whose settings that reach the pages are the same, one that changes only its `id`, `name`, `parent` (the template is given resolved) or the host's own `extensions`, such as a template renamed or moved to another folder in the template editor, shall restyle and lay out nothing.
+In page layout (the default) the editor shall lay the document out with the layout engine, from its state with the state's plugins and with nothing rendered or measured besides the pages, and keep each section on pages of its template scope's height inside the margins after every change and when the template changes (DOCE-PAGINATION-7). A new state the host hands in, such as another document, is laid out the same way. A replacement template with the same page settings shall keep the engine and its measurements without restyling or laying out the pages again. This includes reordered object fields, changed template identity (`id`, `name`, `parent`), and changed host `extensions` at either template or section scope. Font readiness follows the set of requested font families.
 
-Implementation: `src/components/document-editor/use-document-layout.ts`
-Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/stress.spec.ts`, `e2e/template-editor.spec.ts`
+Implementation: `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/use-pages-fonts.ts`, `src/pagination/template-layout-key.ts`, `src/pagination/text-engine-holder.ts`
+Verification: `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/template-layout.test.tsx`, `src/components/document-editor/use-pages-fonts.test.tsx`, `src/pagination/text-engine.test.ts`, `e2e/stress.spec.ts`, `e2e/template-editor.spec.ts`
 
 ### DOCE-EDITOR-1.4 - The caret the writer placed
 
@@ -293,7 +293,9 @@ Verification: `e2e/full-editor.spec.ts`
 
 `dialogs` shall register the host's own dialogs by name, each a component given the view, the editor's labels, closing and the data it was opened with (`HostDialogProps`); the editor context's `openDialog({ kind: 'host', name, data })` opens one while the writer can edit. A dialog asked for while the writer cannot edit shall not be kept, and a dialog open when they no longer can shall close for good, so neither opens once they can edit again. `EditorModal`, the editor's own dialog, is exported for them: it stays open until closed and hands focus back to the document. A press outside it closes it only until the writer changes one of its fields (any input or change inside it); from then on only Cancel, Escape or its close button close it, so a stray click does not throw away what was typed. The editor's own dialogs (link, math, figure, figure size, linked code, script, abbreviation, references) are `EditorModal`s.
 
-Implementation: `src/components/document-editor/object-dialogs.tsx`, `src/components/document-editor/dialog-parts.tsx`, `labs/src/host-dialogs.tsx`
+Changing the session's document store or the comments document id shall close an open object dialog or host drawing, cancelling its outstanding requests.
+
+Implementation: `src/components/document-editor/object-dialogs.tsx`, `src/components/document-editor/dialog-parts.tsx`, `src/components/document-editor/document-editor.tsx`, `labs/src/host-dialogs.tsx`
 Verification: `src/components/document-editor/object-dialogs.test.tsx`, `src/components/document-editor/document-context-menu.test.tsx`, `e2e/full-editor.spec.ts`, `e2e/objects.spec.ts`
 
 ### DOCE-EDITOR-4.17 - Updates from the Tools menu
@@ -485,8 +487,10 @@ The editor shall tell its host when the shown selection moves (`onSelectionChang
 
 Losing focus cancels a pending focus notification, even when the document takes focus again before it would run. A notification calls the callback the host supplies when it runs.
 
-Implementation: `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-comments/comment-controls.ts`, `labs/src/host-panel.tsx`
-Verification: `e2e/document-editor.spec.ts`, `e2e/full-editor.spec.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/use-host-events.test.ts`
+Content and review notifications describe the transaction that changes the committed document. A transaction the host drops or a plugin filters does not produce a content or review notification. The engine's `onTransaction` sees the original transaction before the dispatch body. When the host's dispatch body calls `commit.applyDefault()` without an override, it commits the transaction it received, including a rewritten suggestion or a refusal notice. An explicit override replaces that transaction and supplies the notification if it changes the committed document. Each dispatch body can commit once.
+
+Implementation: `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/components/document-editor/committed-changes.ts`, `src/components/document-editor/use-paged-projection.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-comments/comment-controls.ts`, `labs/src/host-panel.tsx`
+Verification: `e2e/document-editor.spec.ts`, `e2e/full-editor.spec.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/edit-locked-banner.test.tsx`, `src/components/document-editor/use-host-events.test.ts`
 
 ### DOCE-EDITOR-6.2 - The host's keys
 
@@ -815,6 +819,8 @@ Verification: `src/components/document-editor/banners.test.tsx`, `e2e/document-e
 
 While the writer can edit and the editor's `session` names a newer saved revision of the document's template (`document`, its `pin` and `templateUpdate`, DOCE-SESSION-1.5), the editor shall show an `info` banner (`template-update`, `templateUpdated`) whose action (`updateTemplate`) moves the document to that revision (`setTemplate`) and, once the editor is shown the new template, brings the sections the writer cannot edit in line with it (`syncTemplateSections`) and renders its internal references again as the new revision formats them (`refreshReferences`), in one step for the reader. In a shared room these changes reach the other writers as the mover's edits, once. When the move fails for any reason but a newer change of template (`setTemplate` resolving an error other than `conflict`), the banner stays, its description saying so (`templateUpdateFailed`), so the writer may try again. A session without them offers nothing.
 
+The editor shall synchronize sections and references only once the move succeeds and its session shows the requested pin and template. A failed or superseded move shall leave the document content as it was. A pending move belongs to the session that started it.
+
 Implementation: `src/components/document-editor/template-update-banner.tsx`, `src/components/document-editor/banners.tsx`, `src/components/document-editor/save-status-item.tsx`
 Verification: `src/components/document-editor/banners.test.tsx`, `e2e/session.spec.ts`
 
@@ -829,7 +835,9 @@ Verification: `src/components/document-editor/script-entries.test.tsx`
 
 While suggesting, when the writer makes a change a suggestion cannot record, which is not made (DOCE-SUGGESTIONS-1.5), the editor shall show a `warning` banner first among its own (`suggestion-refused`, `suggestionRefused`) saying why (`suggestionRefusedDetail(reason)`): a change of structure around blocks, such as a list, a split of a list item or of a block laid out across pages, a join of blocks a suggestion cannot join, a block that cannot be suggested, formatting a suggestion cannot record, an object whose deletion nothing in it names as the writer's, a split of a block suggested for deletion or by another writer, paragraphs pasted over another writer's suggestion (DOCE-SUGGESTIONS-1.12), or text typed in a block suggested for deletion, formatting a suggestion cannot record over the other writers' suggestions there (DOCE-SUGGESTIONS-4.6), typing or deleting inside an equation's source or a variable (the reason `unmarked`), or another change, and that the writer may stop suggesting to make it directly. Without suggesting, the same banner says why an edit inside a block suggested for deletion was not made (the reason `struck`, DOCE-SUGGESTIONS-1.8): accepting the suggestion would remove it, so the writer edits the blocks suggested in its place or decides the suggestion first. A writer who may edit but not decide is told the same way why an edit of another writer's pending suggestion was not made (the reason `othersSuggestion`, DOCE-SUGGESTIONS-1.15): only someone who may accept and reject suggestions may change it, so the writer edits beside it or asks for it to be decided. In a shared room, the same banner says that a local change made while another writer's change waited no longer fitted after it and was not made (the reason `merge`, DOCE-COLLAB-4.13), so the writer checks the text and makes it again. A change the edit lock refuses (the reason `locked`, DOCE-EDITING-4.1), suggested or not, is told by the same banner under its own title (`editLocked`, "Part of the selection is locked, so nothing changed"), saying that locked content cannot be changed and to select only what is not locked. The banner goes at the writer's next change of the document, and dismissed it stays hidden until the next refusal. A host reads the same reason from the state (`getSuggestionRefusal`).
 
-Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/engine/writer-change.ts`
+Dismissal belongs to a single refusal. If the host replaces the document with a fresh editor state, its first refusal shall still be shown.
+
+Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/components/document-editor/state-banners.ts`, `src/engine/suggestion-refusal.ts`, `src/engine/writer-change.ts`
 Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx`, `src/components/document-editor/edit-locked-banner.test.tsx`, `src/collab/rebase.test.ts`, `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITOR-7.9 - A page header or footer cut off

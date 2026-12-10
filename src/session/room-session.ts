@@ -9,7 +9,6 @@ import type { HostResult, SavedState } from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
-import { isFunction } from '../utils/value-guards.js';
 import type {
   DocumentSession,
   DocumentSessionOptions,
@@ -34,10 +33,10 @@ import {
   roomFailure,
   whenKept,
 } from './room-open.js';
-import { CONNECTING, createRoomPause } from './room-pause.js';
+import { CONNECTING, createRoomPause, trackRoomOpening } from './room-pause.js';
 import { reloadRoom } from './room-reload.js';
-import { keepRoomSelection } from './room-selection.js';
 import { roomRefusal } from './room-status.js';
+import { roomUpdate } from './room-update.js';
 import { followSession, withCapabilities } from './session-follow.js';
 import { createSessionStores, defaultState, type SessionStores } from './store-session.js';
 import { changeTemplate, type TemplateCommit } from './template-change.js';
@@ -96,7 +95,12 @@ export interface RoomRun {
     binding: RoomBinding,
     commit?: TemplateCommit,
   ) => Promise<HostResult<null>>;
-  current: { room: OpenedRoom | null; stops: (() => void)[]; stopPin: () => void };
+  current: {
+    room: OpenedRoom | null;
+    opening: Promise<boolean> | null;
+    stops: (() => void)[];
+    stopPin: () => void;
+  };
 }
 
 // How the session opens its room: first on the reader's draft, if any; again without it, merging
@@ -160,17 +164,19 @@ async function loadRoom(run: RoomRun, how: RoomOpening): Promise<boolean> {
 
 // Opens the room again; false when it could not, which fails the session unless it closed and
 // leaves the room.
-async function joinAgain(run: RoomRun, how: RoomOpening): Promise<boolean> {
-  const previous = run.stores.document.get();
-  try {
-    return await loadRoom(run, how);
-  } catch (error) {
-    if (!run.signal.aborted) {
-      leaveRoom(run);
-      failRoomOpen(run, previous, roomFailure(error));
+function joinAgain(run: RoomRun, how: RoomOpening): Promise<boolean> {
+  return trackRoomOpening(run, async () => {
+    const previous = run.stores.document.get();
+    try {
+      return await loadRoom(run, how);
+    } catch (error) {
+      if (!run.signal.aborted) {
+        leaveRoom(run);
+        failRoomOpen(run, previous, roomFailure(error));
+      }
+      return false;
     }
-    return false;
-  }
+  });
 }
 
 // After the room cut the reader off for a change outside their rights, which closes the connection,
@@ -189,25 +195,6 @@ function rejoinRefusedRoom(run: RoomRun): Promise<boolean> | null {
     if (joined && previous && !signal.aborted) stores.lastReload.set({ reason, previous });
     return joined;
   });
-}
-
-// With no editor bound nothing keeps the state and the room the same: the change is made on what
-// the room holds by then and written there, or the editor that binds next would take the room's
-// content over it. A whole state was made from what the session showed, so it is written only
-// while the room still holds that, never over what the others changed since.
-function roomUpdate(run: RoomRun): DocumentSession['update'] {
-  const { document } = run.stores;
-  return (update) => {
-    const shown = document.get();
-    if (!shown) return;
-    const binding = run.current.room?.binding;
-    const held = binding?.held(shown.state) ?? shown.state;
-    const whole = !isFunction(update);
-    const state = whole ? update : update(held);
-    if (state === shown.state) return;
-    if (state.doc !== held.doc && (!whole || held === shown.state)) binding?.write(state);
-    document.set({ ...shown, state });
-  };
 }
 
 function roomSetTemplate(run: RoomRun): DocumentSession['setTemplate'] {
@@ -229,9 +216,7 @@ function roomSetTemplate(run: RoomRun): DocumentSession['setTemplate'] {
         stores.withTemplate(template, () => {
           binding.setPin(pin, (held) => movedDocument(held, template));
           const shown = stores.document.get();
-          if (!shown) return undefined;
-          const held = binding.held(shown.state);
-          return held === shown.state ? held : keepRoomSelection(held, shown.state.selection);
+          return shown ? binding.held(shown.state) : undefined;
         }),
     });
   };
@@ -296,10 +281,15 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     options: { ...options, schema },
     signal,
     stores,
-    drafts: createRoomDrafts({ host, documentId, schema, stores, labels: options.labels }),
+    drafts: createRoomDrafts({
+      ...options,
+      schema,
+      stores,
+      isCurrent: (room) => run.current.room === room && !signal.aborted,
+    }),
     follow,
     showPin,
-    current: { room: null, stops: [], stopPin: () => undefined },
+    current: { room: null, opening: null, stops: [], stopPin: () => undefined },
   };
   const room = () => run.current.room;
   const pause = createRoomPause(run, flush, {

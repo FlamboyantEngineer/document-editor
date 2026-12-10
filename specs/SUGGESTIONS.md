@@ -273,9 +273,11 @@ Verification: `src/engine/block-type.test.ts`
 
 ### DOCE-SUGGESTIONS-3.9 - Composing over a selection while suggesting
 
-While suggesting, text an input method composes over a selection, as Japanese, Chinese or Korean input, a dead key's accent or a phone keyboard's word does, shall end as typing the same text over the same selection does: the selection suggested deleted and the committed text one suggested insertion after it, with no step of the composition left beside it; a cancelled composition leaves the selection suggested deleted, as Delete does. The key an input method sends before it composes (`Process`, key code 229, or `Dead`) first suggests deleting the selection (`deleteBeforeComposing`), so the composition starts at a caret: the browser takes the text it replaces when the composition starts, and the suggestion's redrawing of that text, kept and struck, would otherwise leave the browser composing inside it. Composing at a caret, inside or beside another writer's suggestion, and in a shared room ends as typing does as before.
+While suggesting, text an input method composes over a selection, as Japanese, Chinese or Korean input, a dead key's accent or a phone keyboard's word does, shall end as typing the same text over the same selection does: the selection suggested deleted and the committed text one suggested insertion after it, with no step of the composition left beside it; a cancelled composition leaves the selection suggested deleted, as Delete does. The key an input method sends before it composes (`Process`, key code 229, or `Dead`), or `compositionstart` when it sends no key, first suggests deleting the selection (`deleteBeforeComposing`), so the composition starts at a caret. The browser takes the text it replaces when the composition starts, and the suggestion's redrawing of that text, kept and struck, would otherwise leave the browser composing inside it. Composing at a caret, inside or beside another writer's suggestion, and in a shared room ends as typing does as before.
 
-Implementation: `src/engine/composition-start.ts`, `src/components/document-editor/editor-body.tsx`
+When a keyless composition first reports a caret in the struck text, the view uses the browser's input target to keep the composition on the new text. In the editing history, deleting the selection and composing its replacement are one undo step that restores the original selection.
+
+Implementation: `src/engine/composition-start.ts`, `src/engine/suggestions.ts`, `src/components/document-editor/editor-body.tsx`
 Verification: `src/engine/composition-start.test.ts`, `e2e/composition.spec.ts`
 
 ## DOCE-SUGGESTIONS-4 - Tracked formatting

@@ -4,6 +4,7 @@ import type { DocumentDraft, DraftsAdapter } from '../host/session-adapters.js';
 
 // The same adapter may keep a closing session's draft while a new session is opening.
 const pendingWrites = new WeakMap<DraftsAdapter, Map<string, Promise<void>>>();
+const doNothing = (): void => undefined;
 
 /**
  * Reads a document's drafts after pending writes and keeps its puts and clears in order. Every
@@ -18,11 +19,16 @@ export function accessDrafts(adapter: DraftsAdapter, documentId: string) {
   const pending = found;
   const write = (operation: HostCall<null>): Promise<HostResult<null>> => {
     const previous = pending.get(documentId);
-    const result = previous ? previous.then(() => hostResult(operation)) : hostResult(operation);
-    const done = result.then(() => undefined);
+    let finish = doNothing;
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    // An adapter may synchronously cause another draft write through a session listener.
     pending.set(documentId, done);
-    void done.then(() => {
+    const result = previous ? previous.then(() => hostResult(operation)) : hostResult(operation);
+    void result.then(() => {
       if (pending.get(documentId) === done) pending.delete(documentId);
+      finish();
     });
     return result;
   };

@@ -2,30 +2,23 @@
 // the body. A region repeats on every page beside the body, so the blocks that only mean something
 // in the body's flow are not for it: a manual page break (the region does not break pages), a list
 // of contents, figures or tables (the whole list on every page) and a footnote marker (its note is
-// the body's). Content read for a region, such as its HTML source, leaves them out and names them;
-// a stored template that holds one has a problem. In the body, a page break stands in no table cell
-// or list item, and a footnote, a script or a template block never in its own kind.
+// the body's). Content read for a region, such as its HTML source, leaves those nodes out and names
+// them. A list token stays as authored. In the body, a page break stands in no table cell or list
+// item, and a footnote, a script or a template block never in its own kind.
 
-import { isFields, isString } from '../../utils/value-guards.js';
-import type { StoredContent, StoredNode } from './document-format.js';
+import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
+import { storedListToken } from '../templates/template-content.js';
+import { STORED_NODE_TYPES, type StoredContent, type StoredNode } from './document-format.js';
+import { writeStoredContent } from './document-format-write.js';
+import { BODY_ONLY_NAMES, type BodyOnlyKind } from './region-body-only.js';
 
-/** A kind of body-only content a page header or footer leaves out. */
-export type BodyOnlyKind = 'pageBreak' | 'contents' | 'figures' | 'tables' | 'footnote';
-
-/** Region content without its body-only parts, and the kinds left out, in the order first met. */
+/** Kept region content, the node kinds left out and the list tokens still in the source. */
 interface RegionContent {
   readonly content: StoredContent;
   readonly leftOut: readonly BodyOnlyKind[];
+  readonly listTokens: readonly string[];
 }
-
-/** How each body-only kind is named in a template problem. */
-export const BODY_ONLY_NAMES: Readonly<Record<BodyOnlyKind, string>> = {
-  pageBreak: 'a page break',
-  contents: 'a list of contents',
-  figures: 'a list of figures',
-  tables: 'a list of tables',
-  footnote: 'a footnote marker',
-};
 
 // The body-only kind of a list of contents, by its stored `kind`.
 const LIST_KINDS = new Map<string, BodyOnlyKind>([
@@ -34,29 +27,33 @@ const LIST_KINDS = new Map<string, BodyOnlyKind>([
   ['tables', 'tables'],
 ]);
 
-/** A stored node's type and attributes, as read before the rest of it is checked. */
-type TypedNode = Pick<StoredNode, 'type'> & { readonly attrs?: unknown };
-
 /** The body-only kind a stored node is, or null when a page header or footer can hold it. */
-function bodyOnlyKind(node: TypedNode): BodyOnlyKind | null {
-  if (node.type === 'pageBreak') return 'pageBreak';
-  if (node.type === 'footnote') return 'footnote';
-  if (node.type !== 'contents') return null;
-  const kind = isFields(node.attrs) ? node.attrs.kind : undefined;
-  return (isString(kind) ? LIST_KINDS.get(kind) : undefined) ?? 'contents';
+function bodyOnlyKind(type: string, kind: string | undefined): BodyOnlyKind | null {
+  if (type === 'pageBreak') return 'pageBreak';
+  if (type === 'footnote') return 'footnote';
+  if (type !== 'contents') return null;
+  return (kind ? LIST_KINDS.get(kind) : undefined) ?? 'contents';
 }
 
-/** Where the first body-only node of region content is, as `[0].content[2]`, and its kind. */
-export function firstBodyOnly(
+function* regionNodes(
   content: readonly StoredNode[],
   path = '',
-): { path: string; kind: BodyOnlyKind } | null {
+): Generator<{ node: StoredNode; path: string }> {
   for (const [index, node] of content.entries()) {
     const at = `${path}[${String(index)}]`;
-    const kind = bodyOnlyKind(node);
-    if (kind) return { path: at, kind };
-    const inner = node.content ? firstBodyOnly(node.content, `${at}.content`) : null;
-    if (inner) return inner;
+    yield { node, path: at };
+    if (node.content) yield* regionNodes(node.content, `${at}.content`);
+  }
+}
+
+/** The path and name of the first body-only node or list token in the region. */
+export function firstBodyOnly(content: StoredContent): { path: string; name: string } | null {
+  for (const { node, path } of regionNodes(content)) {
+    const storedKind: unknown = node.attrs?.kind;
+    const kind = bodyOnlyKind(node.type, isString(storedKind) ? storedKind : undefined);
+    if (kind) return { path, name: BODY_ONLY_NAMES[kind] };
+    const token = storedListToken(node);
+    if (token) return { path, name: `the list token {{${token}}}` };
   }
   return null;
 }
@@ -87,19 +84,50 @@ export function misplacedBodyOnly(type: string, within: readonly string[]): stri
     : null;
 }
 
-function keptOf(content: readonly StoredNode[], leftOut: Set<BodyOnlyKind>): StoredNode[] {
-  const kept: StoredNode[] = [];
-  for (const node of content) {
-    const kind = bodyOnlyKind(node);
-    if (kind) leftOut.add(kind);
-    else kept.push(node.content ? { ...node, content: keptOf(node.content, leftOut) } : node);
+function withKeptChildren(node: ProseMirrorNode, inner: Fragment): ProseMirrorNode | null {
+  if (inner === node.content) return node;
+  if (node.type.validContent(inner)) return node.copy(inner);
+  // An emptied quote or cell should still have a paragraph a writer can type into. The schema's
+  // default block may be a widget.
+  const paragraph = node.type.schema.nodes.paragraph;
+  if (!inner.childCount && paragraph) {
+    const empty = Fragment.from(paragraph.create());
+    if (node.type.validContent(empty)) return node.copy(empty);
   }
-  return kept;
+  return node.type.createAndFill(node.attrs, inner, node.marks);
+}
+
+function keptOf(content: Fragment, leftOut?: Set<BodyOnlyKind>): Fragment {
+  const kept: ProseMirrorNode[] = [];
+  content.forEach((node) => {
+    const type = STORED_NODE_TYPES[node.type.name]?.type ?? node.type.name;
+    const tocType: unknown = node.attrs.tocType;
+    const kind = bodyOnlyKind(type, isString(tocType) ? tocType : undefined);
+    if (kind) {
+      leftOut?.add(kind);
+      return;
+    }
+    const inner = node.childCount ? keptOf(node.content, leftOut) : node.content;
+    const next = withKeptChildren(node, inner);
+    if (next) kept.push(next);
+  });
+  return kept.length === content.childCount &&
+    kept.every((node, index) => node === content.child(index))
+    ? content
+    : Fragment.from(kept);
 }
 
 /** Region content without the body-only nodes, at any depth, and the kinds it left out. */
-export function regionContentOf(content: StoredContent): RegionContent {
+export function regionContentOf(content: Fragment): RegionContent {
   const leftOut = new Set<BodyOnlyKind>();
-  const kept = keptOf(content, leftOut);
-  return { content: kept, leftOut: [...leftOut] };
+  const stored = writeStoredContent(keptOf(content, leftOut));
+  const listTokens = new Set<string>();
+  for (const { node } of regionNodes(stored)) {
+    const token = storedListToken(node);
+    if (token) listTokens.add(token);
+  }
+  return { content: stored, leftOut: [...leftOut], listTokens: [...listTokens] };
 }
+
+/** The blocks a page region can show, with body-only blocks and markers left out. */
+export const regionBlocksOf = (content: Fragment): Fragment => keptOf(content);

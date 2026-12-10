@@ -38,8 +38,7 @@ export function readPageEnds(page: Page): Promise<PageEndMismatch[]> {
     pages.forEach((sheet, index) => {
       const content = sheet.querySelector<HTMLElement>(':scope > .pm-page-content');
       if (!content) return;
-      const scale =
-        content.offsetWidth > 0 ? content.getBoundingClientRect().width / content.offsetWidth : 1;
+      const scale = content.currentCSSZoom;
       const box = sheet.getBoundingClientRect();
       const style = getComputedStyle(sheet);
       const top = box.top + Number.parseFloat(style.paddingTop) * scale;

@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import {
   type CommentStoreAdapter,
   type CommentThread,
@@ -128,6 +129,38 @@ describe('useCommentThreads', () => {
     },
   );
 
+  it.each(['success', 'failure'])(
+    'DOCE-COMMENTS-2.15 keeps a replaced store’s reply %s out of the current store',
+    async (outcome) => {
+      const { store, identity } = host();
+      const replacement = host([thread('t1', 'Current store')]).store;
+      const reply = deferred<HostResult<CommentThread>>();
+      const slow: CommentStoreAdapter = { ...store, reply: () => reply.promise };
+      const { result, rerender } = renderHook((adapter) => useThreads(adapter, identity), {
+        initialProps: slow,
+      });
+      await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
+      let posted: Promise<CommentThread | null> = Promise.resolve(null);
+      act(() => {
+        posted = result.current.reply('t1', 'Old store');
+      });
+      rerender(replacement);
+      await waitFor(() =>
+        expect(result.current.threads.get('t1')?.entries[0]?.text).toBe('Current store'),
+      );
+      await act(async () => {
+        reply.resolve(
+          outcome === 'success'
+            ? { ok: true, value: thread('t1', 'Old store') }
+            : { ok: false, error: { kind: 'unavailable' } },
+        );
+        await posted;
+      });
+      expect(result.current.threads.get('t1')?.entries[0]?.text).toBe('Current store');
+      expect(result.current.activity.size).toBe(0);
+    },
+  );
+
   it('DOCE-COMMENTS-2.16 keeps a thread the reader started after a listing was asked for', async () => {
     const { store, identity } = host([]);
     const listing = deferred<HostResult<CommentThread[]>>();
@@ -244,6 +277,39 @@ describe('useCommentThreads', () => {
     expect(result.current.activity.get('t1')).toEqual([
       expect.objectContaining({ kind: 'pending' }),
       expect.objectContaining({ kind: 'typing', person: 'grace' }),
+    ]);
+  });
+
+  it('DOCE-COMMENTS-2.17 waits for a new report when returning to a previous comment store', async () => {
+    const { store, identity } = host();
+    const reports: (typeof tell)[] = [];
+    const original: CommentStoreAdapter = {
+      ...store,
+      subscribeActivity: (_documentId, onActivity) => {
+        reports.push(onActivity);
+        return () => undefined;
+      },
+    };
+    const replacement = host().store;
+    const { result, rerender } = renderHook((adapter) => useThreads(adapter, identity), {
+      initialProps: original,
+    });
+    await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
+    const detached = expectPresent(reports[0]);
+    act(() => detached([{ threadId: 't1', person: 'grace', kind: 'typing' }]));
+    expect(result.current.activity.get('t1')).toEqual([
+      expect.objectContaining({ kind: 'typing', person: 'grace' }),
+    ]);
+    rerender(replacement);
+    expect(result.current.activity.size).toBe(0);
+    rerender(original);
+    expect(result.current.activity.size).toBe(0);
+    act(() => detached([{ threadId: 't1', person: 'grace', kind: 'typing' }]));
+    expect(result.current.activity.size).toBe(0);
+    const active = expectPresent(reports.at(-1));
+    act(() => active([{ threadId: 't1', person: 'ada', kind: 'typing' }]));
+    expect(result.current.activity.get('t1')).toEqual([
+      expect.objectContaining({ kind: 'typing', person: 'ada' }),
     ]);
   });
 

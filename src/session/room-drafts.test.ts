@@ -218,35 +218,53 @@ describe('room-mode drafts in a session', () => {
     expect(draft.ok && draft.value?.mode === 'room' && draft.value.unconfirmed).toBeTruthy();
   });
 
-  it('DOCE-SESSION-6.10 restores a deleted offline block in place alongside later edits', async () => {
-    const room = roomsFor(file('Hello', 'World'));
-    const host = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
-    await editOffline(room, host);
-    await room.startOver([
-      {
-        id: 'doc',
-        content: {
-          formatVersion: 1,
-          sections: [{ content: [paragraph('a0000002', 'World')] }],
+  it.each(['local', 'remote'] as const)(
+    'DOCE-SESSION-6.10 restores a deleted offline block in place alongside later %s edits',
+    async (writer) => {
+      const room = roomsFor(file('Hello', 'World'));
+      const host = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
+      await editOffline(room, host);
+      await room.startOver([
+        {
+          id: 'doc',
+          content: {
+            formatVersion: 1,
+            sections: [{ content: [paragraph('a0000002', 'World')] }],
+          },
         },
-      },
-    ]);
-    const again = openAs(host, 'ada');
-    await again.ready;
-    await vi.waitFor(() =>
-      expect(again.conflicts.get()).toMatchObject([{ id: 'a0000001', theirs: null }]),
-    );
-    const view = mount(again);
-    follow(again, view);
-    typeFirst(view, 'Later ');
-    expect(textOf(shown(again).state)).toBe('Later World');
-    await again.resolveConflict('a0000001', 'mine');
-    expect(textOf(shown(again).state)).toBe('Offline Hello|Later World');
-    expect(again.conflicts.get()).toEqual([]);
-    const grace = openAs(createMemoryHost({ person: { id: 'grace', name: 'Grace' } }), 'grace');
-    await grace.ready;
-    await vi.waitFor(() => expect(textOf(shown(grace).state)).toBe('Offline Hello|Later World'));
-  });
+      ]);
+      const again = openAs(host, 'ada');
+      await again.ready;
+      await vi.waitFor(() =>
+        expect(again.conflicts.get()).toMatchObject([{ id: 'a0000001', theirs: null }]),
+      );
+      const grace = openAs(createMemoryHost({ person: { id: 'grace', name: 'Grace' } }), 'grace');
+      expect(await grace.ready).toBe(true);
+      if (writer === 'local') {
+        const view = mount(again);
+        follow(again, view);
+        typeFirst(view, 'Later ');
+        expect(textOf(shown(again).state)).toBe('Later World');
+      } else {
+        const shared = room.providerOf('ada')?.doc;
+        if (!shared) throw new Error('Missing room.');
+        const received = new Promise<void>((resolve) => {
+          shared.once('update', () => resolve());
+        });
+        const peer = mount(grace);
+        follow(grace, peer);
+        typeFirst(peer, 'Later ');
+        await received;
+        expect(textOf(shown(again).state)).toBe('World');
+      }
+      await again.resolveConflict('a0000001', 'mine');
+      expect(textOf(shown(again).state)).toBe('Offline Hello|Later World');
+      expect(again.conflicts.get()).toEqual([]);
+      const reader = openAs(createMemoryHost({ person: { id: 'lin', name: 'Lin' } }), 'lin');
+      expect(await reader.ready).toBe(true);
+      expect(textOf(shown(reader).state)).toBe('Offline Hello|Later World');
+    },
+  );
 
   it('DOCE-SESSION-6.10 leaves a block both changed for the reader to settle', async () => {
     const room = roomsFor(file('Hello', 'World'));

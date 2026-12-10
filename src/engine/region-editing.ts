@@ -3,17 +3,18 @@
 // its section, and the host hears the region's new content to write into its template. Until the
 // template it gives back holds that content, the edit stands over the template's.
 
-import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
+import { regionBlocksOf } from '../model/format/region-content.js';
 import { resolveSectionRegion } from '../model/format/template-format-resolve.js';
 import {
   listDocumentRegions,
-  readTemplateContent,
   type RegionKind,
   type StoredContent,
   type TemplateFile,
   writeStoredContent,
 } from '../model/index.js';
+import { readTemplateRegionBlocks } from '../model/templates/template-content.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import { changedRanges } from '../utils/changed-ranges.js';
 import { documentSectionsKey } from './document-sections.js';
@@ -92,7 +93,7 @@ function editedRegions(tr: Transaction): Map<string, Fragment> {
   for (const { from, to } of changedRanges([tr])) {
     for (const region of regions) {
       const inside = from > region.pos && to < region.pos + region.node.nodeSize;
-      if (inside) edited.set(region.key, region.node.content);
+      if (inside) edited.set(region.key, regionBlocksOf(region.node.content));
     }
   }
   return edited;
@@ -110,7 +111,7 @@ function templateContent(template: TemplateFile, key: string, doc: ProseMirrorNo
   const [name, region] = regionOfKey(key);
   const section = findTemplateSection(template, name || null);
   const stored = resolveSectionRegion(template, section, region)?.content ?? [];
-  return Fragment.from(readTemplateContent(stored, doc.type.schema));
+  return regionBlocksOf(readTemplateRegionBlocks(stored, doc.type.schema));
 }
 
 /** What region editing needs: whether it is on, the template, and who hears each edit. */

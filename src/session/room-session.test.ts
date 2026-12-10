@@ -1,7 +1,7 @@
 import { getEventListeners } from 'node:events';
 import { Type } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
-import { type EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
@@ -12,6 +12,7 @@ import { roomSynced } from '../../test/room-synced.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
 import { diffNodes } from '../collab/diff.js';
+import { sendRoomDocument } from '../collab/offline.js';
 import { createRoomScope } from '../collab/room-scope.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { listPeers } from '../engine/presence.js';
@@ -463,10 +464,39 @@ describe('createDocumentSession in room mode', () => {
     const stale = shown(ada).state;
     ada.update(stale.apply(stale.tr.insertText('Oh, ', 1)));
     expect(ada.hasUnsavedChanges()).toBe(false);
+    expect(textOf(shown(ada).state)).toBe('Hello!');
     ada.update((state) => state.apply(state.tr.insertText('Well, ', 1)));
     expect(textOf(shown(ada).state)).toBe('Well, Hello!');
     await vi.waitFor(() => expect(textOf(graceView.state)).toBe('Well, Hello!'));
   });
+
+  it.each(['during update', 'during send'] as const)(
+    'DOCE-SESSION-3.2 keeps a same-room peer edit received %s without a bound editor',
+    async (arrival) => {
+      const room = roomsFor();
+      const session = openAs('ada');
+      expect(await session.ready).toBe(true);
+      const shared = room.providerOf('ada')?.doc;
+      if (!shared) throw new Error('The room is not connected.');
+      const appendPeerText = () => {
+        const doc = readContent(documentSchema, shared.get('content'));
+        if (!doc) throw new Error('The room has no content.');
+        const from = EditorState.create({ doc });
+        const end = positionOf(doc, 'Hello') + 'Hello'.length;
+        sendRoomDocument(shared, { from, to: from.apply(from.tr.insertText(' peer', end)) });
+      };
+      if (arrival === 'during send') shared.once('update', appendPeerText);
+      session.update((state) => {
+        if (arrival === 'during update') appendPeerText();
+        const start = positionOf(state.doc, 'Hello');
+        return state.apply(state.tr.insertText('Local ', start));
+      });
+      expect(textOf(shown(session).state)).toBe('Local Hello peer');
+      expect(readContent(documentSchema, shared.get('content'))?.textContent).toBe(
+        'Local Hello peer',
+      );
+    },
+  );
 
   it('DOCE-COLLAB-6.3 undoes only the reader’s own change in a room', async () => {
     roomsFor();
@@ -1061,6 +1091,31 @@ describe('createDocumentSession in room mode', () => {
     expect(session.connection.get()?.phase).toBe('connecting');
     expect(await session.resume()).toBe(true);
     expect(room.providers).toHaveLength(3);
+  });
+
+  it('DOCE-SESSION-3.10 stays out of the room when suspended during the initial open', async () => {
+    const room = roomsFor();
+    const adapter = room.adapter('ada');
+    const held = deferred<void>();
+    const connect = adapter.connect.bind(adapter);
+    vi.spyOn(adapter, 'connect').mockImplementationOnce(async (...args) => {
+      await held.promise;
+      return connect(...args);
+    });
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    const leaving = session.suspend();
+    held.resolve();
+    expect(await session.ready).toBe(true);
+    await leaving;
+    expect(room.providerOf('ada')?.getState().status).toBe('disconnected');
+    expect(session.connection.get()?.phase).toBe('connecting');
+    expect(await session.resume()).toBe(true);
+    expect(room.providers).toHaveLength(2);
   });
 
   it('DOCE-SESSION-3.10 DOCE-VERSIONS-5.1 leaves the room while a version shows and joins it again on return', async () => {

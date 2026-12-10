@@ -31,6 +31,7 @@ export function projectionPagesLayout(session: Session): PagesLayout | null {
     ? state === 'settled' && !options.fontsPending()
     : layoutSettled(state, options.element);
   return pagesLayout(projection, {
+    template: options.textLayout?.template(),
     footnoteNumbering,
     settled: settled && !provisionalMath,
     markup: options.textLayout?.markup?.() ?? 'all',

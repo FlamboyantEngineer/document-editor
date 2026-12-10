@@ -12,7 +12,7 @@ import { createDocumentSchema } from '../schema/document-schema.js';
 import { BASE_TEMPLATE } from '../templates/base-template.js';
 import { templateScopeStyles } from '../templates/template-properties.js';
 import { resolveFootnoteSettings } from '../templates/template-scopes.js';
-import type { DocumentFile, StoredNode, StoredSection } from './document-format.js';
+import type { DocumentFile, StoredNode } from './document-format.js';
 import { readDocumentFile } from './document-format-convert.js';
 import { writeBlocks } from './docx/blocks.js';
 import { createBookmarks } from './docx/bookmarks.js';
@@ -134,6 +134,11 @@ function writeSections(file: DocumentFile, template: TemplateFile, options: Docx
   const suggestions = options.suggestions ?? 'accepted';
   const numbering = createWordNumbering();
   const content = file.sections.flatMap((section) => section.content);
+  const scopedSections = file.sections.map((section) => ({
+    section,
+    scope: resolveSectionScope(template, section),
+  }));
+  const regionContent = scopedSections.flatMap(({ scope }) => [...scope.header, ...scope.footer]);
   const contents = wordContents(file, template, options);
   const listed = Object.values(contents?.catalog ?? {}).flatMap((entries) =>
     entries.flatMap((entry) => (entry.target ? [entry.target] : [])),
@@ -150,7 +155,7 @@ function writeSections(file: DocumentFile, template: TemplateFile, options: Docx
     media: [],
     footnoteMedia: [],
     comments: createWordComments(content, { ...options.comments, suggestions }),
-    bookmarks: createBookmarks(content, listed, suggestions),
+    bookmarks: createBookmarks([...content, ...regionContent], listed, suggestions),
     contents,
     structural: true,
     pageRegion: false,
@@ -160,8 +165,7 @@ function writeSections(file: DocumentFile, template: TemplateFile, options: Docx
   // The text after each footnote's number in its note, its section's.
   const suffixes: string[] = [];
   let counting: Counting | null = null;
-  const sections = file.sections.map((section: StoredSection): WrittenSection => {
-    const scope = resolveSectionScope(template, section);
+  const sections = scopedSections.map(({ section, scope }): WrittenSection => {
     counting = startSectionCounting(
       counting,
       { template, section: scope.templateSection },

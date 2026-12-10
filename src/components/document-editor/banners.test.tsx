@@ -17,9 +17,10 @@ import {
 } from '../../model/index.js';
 import { FONT_TIMEOUT } from '../../pagination/index.js';
 import type { SessionStatus } from '../../session/status.js';
+import { createValueStore } from '../../session/value-store.js';
 import { type DocumentBanner, EDITOR_BANNERS, useReportedFonts } from './banners.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
-import type { EditorSession } from './save-status-item.js';
+import type { EditorSession, EditorSessionDocument } from './save-status-item.js';
 
 const paragraph = (value: string): StoredNode => ({
   type: 'paragraph',
@@ -51,6 +52,7 @@ function Harness({
   banners,
   editable,
   panels,
+  session,
   suggesting,
   template = TEMPLATE,
 }: {
@@ -59,6 +61,7 @@ function Harness({
   banners?: readonly DocumentBanner[];
   editable?: boolean;
   panels?: DocumentEditorProps['panels'];
+  session?: EditorSession;
   suggesting?: boolean;
 }) {
   const [state, setState] = useState(() => stateWith(cover));
@@ -72,6 +75,7 @@ function Harness({
       isSuggesting={suggesting}
       banners={banners}
       panels={panels}
+      session={session}
       aria-label="Report"
     />
   );
@@ -324,12 +328,18 @@ describe('DocumentBanners', () => {
         ).doc,
         plugins: createDocumentEditing(documentSchema),
       });
-    const setTemplate = vi.fn(() => Promise.resolve({ ok: true as const, value: null }));
-    const document = { pin: { id: 'article' }, templateUpdate: { revision: 'r2', sequence: 2 } };
+    const document = createValueStore<EditorSessionDocument>({
+      pin: { id: 'article' },
+      templateUpdate: { revision: 'r2', sequence: 2 },
+    });
+    const setTemplate = vi.fn<NonNullable<EditorSession['setTemplate']>>((pin) => {
+      document.set({ pin, templateUpdate: null });
+      return Promise.resolve({ ok: true, value: null });
+    });
     const session: EditorSession = {
       status: { get: () => status, subscribe: () => () => undefined },
       save: () => Promise.resolve(true),
-      document: { get: () => document, subscribe: () => () => undefined },
+      document,
       setTemplate,
     };
     function Moving({ template }: { template: TemplateFile }) {
@@ -414,6 +424,32 @@ describe('DocumentBanners', () => {
     expect(
       within(region).queryByText('The newer version could not be loaded. Try again.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-7.6 leaves content alone when a different template appears during a failed move', async () => {
+    const user = userEvent.setup();
+    const moved = deferred<HostResult<null>>();
+    const document = { pin: { id: 'article' }, templateUpdate: { revision: 'r2', sequence: 2 } };
+    const session: EditorSession = {
+      status: {
+        get: () => ({ load: 'ready', save: 'idle', error: null, dirty: false, draft: null }),
+        subscribe: () => () => undefined,
+      },
+      save: () => Promise.resolve(true),
+      document: { get: () => document, subscribe: () => () => undefined },
+      setTemplate: () => moved.promise,
+    };
+    const other: TemplateFile = {
+      ...TEMPLATE,
+      sections: [{ name: 'cover', editable: false, content: [paragraph('Unrelated cover')] }],
+    };
+    const { rerender } = render(<Harness session={session} />);
+    await user.click(await screen.findByRole('button', { name: 'Use the newer version' }));
+    rerender(<Harness session={session} template={other} />);
+    await act(async () => moved.resolve({ ok: false, error: { kind: 'conflict' } }));
+    const body = screen.getByRole('textbox', { name: 'Report' });
+    expect(within(body).getByText('Cover text')).toBeInTheDocument();
+    expect(within(body).queryByText('Unrelated cover')).not.toBeInTheDocument();
   });
 
   it('DOCE-PAGINATION-5.6 waits the host timeout for the template fonts, five seconds by default', async () => {

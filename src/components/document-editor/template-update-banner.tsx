@@ -5,8 +5,9 @@
 
 import { Button } from '@flamboyantengineer/ui-components/button';
 import type { EditorView } from 'prosemirror-view';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { moveToTemplate } from '../../engine/template-move.js';
+import { hostResult } from '../../host/host-result.js';
 import type { TemplateFile } from '../../model/index.js';
 import type { DocumentBanner } from './banners.js';
 import { runCommand } from './command-entries.js';
@@ -26,60 +27,89 @@ interface TemplateUpdateOptions {
   readonly labels: DocumentEditorLabels;
 }
 
-// Once the document has moved, the template it is shown with next is the new one: its sections
-// are brought in line with it then, and its references formatted by it.
-function useSyncOnNextTemplate(view: EditorView | null, template: TemplateFile) {
-  const pending = useRef<TemplateFile | null>(null);
+interface TemplateMove {
+  readonly id: string;
+  readonly revision: string;
+  readonly before: TemplateFile;
+  readonly source: { readonly store: NonNullable<EditorSession['document']> };
+  readonly status: 'moving' | 'moved' | 'failed' | 'superseded';
+}
+
+// Synchronize once the session has both accepted the move and shown that revision.
+function useSyncMovedTemplate(
+  move: TemplateMove | null,
+  pin: EditorSessionDocument['pin'] | undefined,
+  { view, template, editable }: TemplateUpdateOptions,
+) {
+  const applied = useRef<TemplateMove | null>(null);
   useEffect(() => {
-    const before = pending.current;
-    if (!view || !before || before === template) return;
-    pending.current = null;
+    if (!move || move.status !== 'moved' || applied.current === move) return;
+    if (pin?.id !== move.id || pin.revision !== move.revision || template === move.before) return;
+    if (!editable || !view || view.isDestroyed || !view.editable) return;
+    applied.current = move;
     runCommand(view, moveToTemplate(template));
-  }, [view, template]);
-  return (current: TemplateFile) => {
-    pending.current = current;
+  }, [move, pin, view, template, editable]);
+}
+
+function useTemplateMove(store: NonNullable<EditorSession['document']>) {
+  const source = useMemo(() => ({ store }), [store]);
+  const attached = useRef<typeof source | null>(null);
+  const [move, setMove] = useState<TemplateMove | null>(null);
+  useLayoutEffect(() => {
+    attached.current = source;
+    return () => {
+      attached.current = null;
+    };
+  }, [source]);
+  const request = (
+    target: Pick<TemplateMove, 'id' | 'revision' | 'before'>,
+    setTemplate: NonNullable<EditorSession['setTemplate']>,
+  ) => {
+    if (attached.current !== source || (move?.source === source && move.status === 'moving'))
+      return;
+    const started: TemplateMove = { ...target, source, status: 'moving' };
+    setMove(started);
+    const { id, revision } = target;
+    void hostResult(() => setTemplate({ id, revision })).then((result) => {
+      const status = result.ok
+        ? 'moved'
+        : result.error.kind === 'conflict'
+          ? 'superseded'
+          : 'failed';
+      setMove((current) => (current === started ? { ...started, status } : current));
+    });
   };
+  return { move: move?.source === source ? move : null, request };
 }
 
 /**
  * The banner offering a newer revision of the document's template, while the reader can edit and
  * the session names one (`templateUpdate`); null otherwise.
  */
-export function useTemplateUpdateBanner({
-  session,
-  view,
-  template,
-  editable,
-  labels,
-}: TemplateUpdateOptions): DocumentBanner | null {
+export function useTemplateUpdateBanner(options: TemplateUpdateOptions): DocumentBanner | null {
+  const { session, view, template, editable, labels } = options;
   const store = session?.document ?? NO_DOCUMENT;
   const document = useSyncExternalStore(store.subscribe, store.get, store.get);
-  const [moving, setMoving] = useState(false);
-  // The revision a move to failed, which the banner then says until the reader tries again.
-  const [failed, setFailed] = useState<string | null>(null);
-  const syncNext = useSyncOnNextTemplate(view, template);
-  const update = document?.templateUpdate;
-  const pin = document?.pin;
+  const { move, request } = useTemplateMove(store);
+  const { templateUpdate: update, pin } = document ?? {};
+  useSyncMovedTemplate(move, pin, options);
   const setTemplate = session?.setTemplate;
   if (!editable || !update || !pin || !setTemplate) return null;
-  const move = () => {
-    setMoving(true);
-    setFailed(null);
-    syncNext(template);
-    const { revision } = update;
-    void setTemplate({ id: pin.id, revision }).then((moved) => {
-      setMoving(false);
-      // A move another change replaced is no failure of this one.
-      if (!moved.ok && moved.error.kind !== 'conflict') setFailed(revision);
-    });
-  };
+  const failed =
+    move?.status === 'failed' && move.id === pin.id && move.revision === update.revision;
   return {
     id: 'template-update',
     tone: 'info',
     title: labels.templateUpdated,
-    description: failed === update.revision ? labels.templateUpdateFailed : undefined,
+    description: failed ? labels.templateUpdateFailed : undefined,
     actions: (
-      <Button size="sm" isDisabled={!view || moving} onPress={move}>
+      <Button
+        size="sm"
+        isDisabled={!view || move?.status === 'moving'}
+        onPress={() =>
+          request({ id: pin.id, revision: update.revision, before: template }, setTemplate)
+        }
+      >
         {labels.updateTemplate}
       </Button>
     ),

@@ -1,15 +1,17 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection } from 'prosemirror-state';
+import { type Command, EditorState, Plugin, TextSelection } from 'prosemirror-state';
 import { createRef, type Ref, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { expectPresent } from '../../../test/narrowing.js';
 import { createDocumentKeys } from '../../engine/document-editing.js';
-import { createDocumentEditing, getSuggestionRefusal } from '../../engine/index.js';
+import { createDocumentEditing, getSuggestionRefusal, markRemote } from '../../engine/index.js';
 import { BASE_TEMPLATE, readDocumentFile } from '../../model/index.js';
-import { DocumentEditor } from './document-editor.js';
+import { isFunction } from '../../utils/value-guards.js';
+import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 
 // The edit lock's refusal told to the writer (DOCE-EDITING-4.1, DOCE-EDITOR-7.8): a change that
@@ -29,7 +31,7 @@ function isLockedBlock(doc: ProseMirrorNode, pos: number): boolean {
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
-const initial = () =>
+const initial = (locked: string, filter?: Plugin) =>
   EditorState.create({
     doc: readDocumentFile(
       {
@@ -37,27 +39,43 @@ const initial = () =>
         sections: [
           {
             name: null,
-            content: [paragraph('Open text'), paragraph('Locked text'), paragraph('More text')],
+            content: [paragraph('Open text'), paragraph(locked), paragraph('More text')],
           },
         ],
       },
       documentSchema,
     ).doc,
-    plugins: createDocumentEditing(documentSchema, { isLocked: isLockedBlock }),
+    plugins: [
+      ...createDocumentEditing(documentSchema, { isLocked: isLockedBlock }),
+      ...(filter ? [filter] : []),
+    ],
   });
 
 function Harness({
   handle,
   suggesting,
+  editor,
+  locked = 'Locked text',
+  filter,
 }: {
   handle: Ref<DocumentEditorHandle>;
   suggesting: boolean;
+  editor: Pick<DocumentEditorProps, 'events' | 'onContentChange'>;
+  locked?: string;
+  filter?: Plugin | undefined;
 }) {
-  const [state, setState] = useState(initial);
+  const [shown, setShown] = useState(() => ({ locked, state: initial(locked, filter) }));
+  if (shown.locked !== locked) setShown({ locked, state: initial(locked, filter) });
   return (
     <DocumentEditor
-      state={state}
-      onStateChange={setState}
+      {...editor}
+      state={shown.state}
+      onStateChange={(next) =>
+        setShown((current) => ({
+          locked,
+          state: isFunction(next) ? next(current.state) : next,
+        }))
+      }
       template={BASE_TEMPLATE}
       layout="web"
       isSuggesting={suggesting}
@@ -124,9 +142,13 @@ const ACTIONS: readonly (readonly [string, Command])[] = [
 
 installEditorDom();
 
-async function mounted(suggesting: boolean) {
+async function mounted(
+  suggesting: boolean,
+  editor: Pick<DocumentEditorProps, 'events' | 'onContentChange'> = {},
+  filter?: Plugin,
+) {
   const handle = createRef<DocumentEditorHandle>();
-  render(<Harness handle={handle} suggesting={suggesting} />);
+  render(<Harness handle={handle} suggesting={suggesting} editor={editor} filter={filter} />);
   await act(() => handle.current?.whenSettled());
   return expectPresent(handle.current);
 }
@@ -135,6 +157,110 @@ const documentText = (handle: DocumentEditorHandle) =>
   expectPresent(handle.view()).state.doc.textContent;
 
 describe("the edit lock's refusal", () => {
+  it('DOCE-EDITOR-6.1 tells the host only of the content the editor commits', async () => {
+    const changes: string[] = [];
+    const handle = await mounted(true, {
+      onContentChange: (tr) => changes.push(tr.doc.textContent),
+    });
+    act(() => {
+      handle.run(selectAcross);
+      handle.run(typeX);
+    });
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(changes).toEqual([]);
+    act(() => {
+      handle.run(caretIn('Open'));
+      handle.run(typeX);
+    });
+    expect(changes).toEqual([documentText(handle)]);
+  });
+
+  it('DOCE-EDITOR-6.1 reports a dropped edit only to the engine’s transaction listener', async () => {
+    const changes: string[] = [];
+    const attempts: string[] = [];
+    const handle = await mounted(false, {
+      onContentChange: (tr) => changes.push(tr.doc.textContent),
+      events: {
+        onTransaction(tr) {
+          if (tr.docChanged) attempts.push(tr.doc.textContent);
+        },
+        dispatchTransaction(tr, _view, commit) {
+          if (!tr.docChanged) commit.applyDefault();
+        },
+      },
+    });
+    const before = documentText(handle);
+    act(() => {
+      handle.run(caretIn('Open'));
+      handle.run(typeX);
+    });
+    expect(attempts).toEqual(['Opxen textLocked textMore text']);
+    expect(changes).toEqual([]);
+    expect(documentText(handle)).toBe(before);
+  });
+
+  it('DOCE-EDITOR-6.1 reports an explicit host override once when its state commits', async () => {
+    const changes: { text: string; remote: boolean }[] = [];
+    const handle = await mounted(false, {
+      onContentChange: (tr, cause) =>
+        changes.push({ text: tr.doc.textContent, remote: cause.remote }),
+      events: {
+        dispatchTransaction(tr, view, commit) {
+          if (!tr.docChanged) {
+            commit.applyDefault();
+            return;
+          }
+          const override = markRemote(view.state.tr.insertText('y'));
+          commit.applyDefault(override);
+          commit.applyDefault(override);
+        },
+      },
+    });
+    act(() => {
+      handle.run(caretIn('Open'));
+      handle.run(typeX);
+    });
+    expect(documentText(handle)).toBe('Opyen textLocked textMore text');
+    expect(changes).toEqual([{ text: documentText(handle), remote: true }]);
+  });
+
+  it('DOCE-EDITOR-6.1 skips a change a plugin filters', async () => {
+    const changes: string[] = [];
+    const filter = new Plugin({ filterTransaction: (tr) => !tr.doc.textContent.startsWith('Opx') });
+    const handle = await mounted(
+      false,
+      { onContentChange: (tr) => changes.push(tr.doc.textContent) },
+      filter,
+    );
+    const before = documentText(handle);
+    act(() => {
+      handle.run(caretIn('Open'));
+      handle.run(typeX);
+    });
+    expect(documentText(handle)).toBe(before);
+    expect(changes).toEqual([]);
+  });
+
+  it('DOCE-EDITING-4.1 DOCE-SUGGESTIONS-1.1 keeps the edit lock and suggestions when the host applies its default commit', async () => {
+    const handle = await mounted(true, {
+      events: {
+        dispatchTransaction(_tr, _view, commit) {
+          commit.applyDefault();
+        },
+      },
+    });
+    act(() => {
+      handle.run(selectAcross);
+      handle.run(typeX);
+    });
+    expect(getSuggestionRefusal(expectPresent(handle.view()).state)?.reason).toBe('locked');
+    act(() => {
+      handle.run(caretIn('Open'));
+      handle.run(typeX);
+    });
+    expect(screen.getByRole('insertion')).toHaveTextContent('x');
+  });
+
   for (const suggesting of [false, true]) {
     for (const [name, action] of ACTIONS) {
       it(`DOCE-EDITING-4.1 DOCE-EDITOR-7.8 says ${name} over a selection that reaches a locked block changed nothing${suggesting ? ', suggesting' : ''}`, async () => {
@@ -186,5 +312,25 @@ describe("the edit lock's refusal", () => {
       handle.run(typeX);
     });
     expect(await screen.findAllByText(NOTICE)).toHaveLength(1);
+  });
+
+  it('DOCE-EDITOR-7.8 shows the first refusal after the host replaces the document', async () => {
+    const user = userEvent.setup();
+    const handle = createRef<DocumentEditorHandle>();
+    const { rerender } = render(<Harness handle={handle} suggesting={false} editor={{}} />);
+    await act(() => handle.current?.whenSettled());
+    const typeAcrossLock = () =>
+      act(() => {
+        expectPresent(handle.current).run(selectAcross);
+        expectPresent(handle.current).run(typeX);
+      });
+    typeAcrossLock();
+    const region = await screen.findByRole('region', { name: 'Document notices' });
+    await user.click(within(region).getByRole('button', { name: /dismiss|close/i }));
+    await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+    rerender(<Harness handle={handle} suggesting={false} editor={{}} locked="Locked again" />);
+    expect(screen.getByText('Locked again')).toBeInTheDocument();
+    typeAcrossLock();
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
   });
 });

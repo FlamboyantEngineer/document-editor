@@ -32,6 +32,7 @@ import {
   type TemplateSection,
 } from '../model/index.js';
 import type { DomAttributes } from '../model/schema/dom-attributes.js';
+import { sectionRegionOverrides } from '../model/templates/section-region-overrides.js';
 import { createViewOnlyWidget } from '../utils/view-only-decorations.js';
 import { citedEntries } from './footnote-model.js';
 import { editsRegions, getRegionEdits } from './region-editing.js';
@@ -65,14 +66,14 @@ function sectionAttrs(template: TemplateFile, section: TemplateSection): DomAttr
 }
 
 function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
-  const known = new Map<string, Record<string, string>>();
+  const known = new WeakMap<TemplateSection, DomAttributes>();
   const decorations: Decoration[] = [];
   for (const each of listDocumentSections(doc)) {
     const { node, pos, name } = each;
-    const section = findTemplateSection(template, name);
-    if (!name || !section) continue;
-    const attrs = known.get(name) ?? sectionAttrs(template, section);
-    known.set(name, attrs);
+    const section = sectionRegionOverrides(template, node) ?? findTemplateSection(template, name);
+    if (!section) continue;
+    const attrs = known.get(section) ?? sectionAttrs(template, section);
+    known.set(section, attrs);
     decorations.push(Decoration.node(pos, pos + node.nodeSize, attrs));
     const placeholder = placeholderOf(each, section);
     if (placeholder) decorations.push(placeholder);

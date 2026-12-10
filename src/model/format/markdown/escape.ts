@@ -32,12 +32,12 @@ export const escapeLineStart = (line: string): string =>
 export const escapeHeadingEnd = (value: string): string =>
   value.replace(/(^|\s)(#+)(\s*)$/, String.raw`$1\$2$3`);
 
-// The longest run of backticks in a value.
-function longestBackticks(value: string): number {
+// The longest run of a fence character in a value.
+function longestRun(value: string, character: string): number {
   let longest = 0;
   let run = 0;
   for (let index = 0; index < value.length; index += 1) {
-    run = value[index] === '`' ? run + 1 : 0;
+    run = value[index] === character ? run + 1 : 0;
     longest = Math.max(longest, run);
   }
   return longest;
@@ -45,17 +45,19 @@ function longestBackticks(value: string): number {
 
 /** Code as an inline code span: fenced by one backtick more than its longest run. */
 export function codeSpan(value: string): string {
-  const fence = '`'.repeat(longestBackticks(value) + 1);
+  const fence = '`'.repeat(longestRun(value, '`') + 1);
   // A space keeps a backtick at an edge from joining the fence; Markdown strips one on each side.
   const spaced = value.startsWith(' ') && value.endsWith(' ') && /[^ ]/.test(value);
   const pad = /^`|`$/.test(value) || spaced ? ' ' : '';
   return `${fence}${pad}${value}${pad}${fence}`;
 }
 
-/** A fenced code block: its fence one backtick longer than any run in the code, three at least. */
+/** A fenced code block: its fence longer than any run in the code, and tildes for a language with backticks. */
 export function codeFence(code: string, language: string): string {
-  const fence = '`'.repeat(Math.max(3, longestBackticks(code) + 1));
-  return `${fence}${language}\n${code}\n${fence}`;
+  const character = language.includes('`') ? '~' : '`';
+  const fence = character.repeat(Math.max(3, longestRun(code, character) + 1));
+  const separator = language.startsWith(character) ? ' ' : '';
+  return `${fence}${separator}${language}\n${code}\n${fence}`;
 }
 
 /**

@@ -284,8 +284,6 @@ div.de-host-view {
 /*
  * Page regions and blocks in the editor's pages; the scope adds no specificity, and keeps these rules off other paged views.
  */
-:where(.de-document-editor) .pm-page-header:empty,
-:where(.de-document-editor) .pm-page-footer:empty,
 :where(.de-document-editor) .pm-page-footnotes:empty {
   display: none;
 }
@@ -295,8 +293,8 @@ div.de-host-view {
   display: flow-root;
 }
 
-/* A region keeps the template's height at least, so the pages' text starts at the same place,
-   and never shrinks below its content in the page's column. Its content takes at most a third of
+/* A header or footer keeps its configured height and gap even when empty, and
+   grows to fit its content in the page's column. Its content takes at most a third of
    the height between the page's margins, as the engine lays it out, and what is beyond that is
    cut off (DOCE-PAGINATION-11.10); the template's own height, when more, still holds. */
 :where(.de-document-editor) .pm-page-header {
@@ -708,6 +706,12 @@ div.de-host-view {
 :where(.de-document-editor) .de-forced-lines__part-end::after {
   content: '';
   margin-inline-end: -100000px;
+}
+
+/* Let the trailing break share the terminal atom's line, even when the atom overflows.
+   Keep ProseMirror's separator in the DOM without a box that makes the break wrap. */
+:where(.de-document-editor) .de-forced-lines[data-lines] img.ProseMirror-separator {
+  display: contents !important;
 }
 
 :where(.de-document-editor) .de-forced-lines__start {

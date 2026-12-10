@@ -185,6 +185,38 @@ describe('writing then reading Markdown', () => {
     expect(written(content)).toContain('[^1]: First line\\\n    **Second line**');
   });
 
+  it('DOCE-FORMAT-4.4 keeps terminal and standalone line breaks in paragraphs and notes', () => {
+    const lineBreak = { type: 'lineBreak' };
+    const content = [
+      paragraph(text('Ends with breaks'), lineBreak, lineBreak),
+      {
+        type: 'blockquote',
+        content: [paragraph(lineBreak)],
+      },
+      paragraph(
+        text('Two notes'),
+        { type: 'footnote', content: [text('Ends with a break'), lineBreak] },
+        text(' and '),
+        { type: 'footnote', content: [lineBreak] },
+      ),
+    ];
+    expect(readBack(content)).toEqual(content);
+  });
+
+  it('DOCE-IMPORT-4.3 keeps a caption with a line break and formatted text attached to its code', () => {
+    const code: StoredNode = {
+      type: 'codeBlock',
+      content: [
+        {
+          type: 'caption',
+          content: [text('First', 'bold'), { type: 'lineBreak' }, text('Second')],
+        },
+        text('source'),
+      ],
+    };
+    expect(readBack([code])).toEqual([code]);
+  });
+
   it('DOCE-FORMAT-4.2 preserves formatting across text split by a comment anchor', () => {
     const anchor = { type: 'comment', attrs: { thread: 'thread-01' } };
     const content = [
@@ -250,5 +282,72 @@ describe('writing then reading Markdown', () => {
     expect(readBack([paragraph(math('a$b'))])).toEqual([paragraph(math(String.raw`a\$b`))]);
     const escaped = [paragraph(text('x '), math(String.raw`\$5 + y`), text(' z'))];
     expect(readBack(escaped)).toEqual(escaped);
+  });
+
+  it('DOCE-FORMAT-4.4 keeps inline math followed immediately by text starting with a digit', () => {
+    const content = [paragraph(text('Term '), math('x^2'), text('2 days later'))];
+    expect(readBack(content)).toEqual(content);
+    expect(written(content)).toBe('Term $x^2$&#50; days later\n');
+  });
+
+  it.each([' x ', '\tx', 'x\\', ' '])(
+    'DOCE-FORMAT-4.4 keeps inline math source %j both alone and beside prose',
+    (source) => {
+      const content = [
+        paragraph(math(source)),
+        paragraph(text('Before '), math(source), text(' after')),
+      ];
+      expect(readBack(content)).toEqual(content);
+      expect(written(content)).toContain('<span data-inline-type="latex" data-inline-content=');
+    },
+  );
+
+  it('DOCE-FORMAT-4.4 keeps dollar delimiters for math ending with an escaped backslash', () => {
+    const content = [paragraph(math(String.raw`x\\`))];
+    expect(written(content)).toBe('$x\\\\$\n');
+    expect(readBack(content)).toEqual(content);
+  });
+
+  it('DOCE-FORMAT-4.4 keeps exact inline math source in a table inside a quote', () => {
+    const source = ' 😀 &amp; &#124; <x> "y" \'z\' |β|\t\r\n' + 'x\\';
+    const content: StoredNode[] = [
+      {
+        type: 'blockquote',
+        content: [
+          {
+            type: 'table',
+            content: [
+              { type: 'caption' },
+              {
+                type: 'tableRow',
+                content: [{ type: 'tableHeader', content: [paragraph(text('Formula'))] }],
+              },
+              {
+                type: 'tableRow',
+                content: [{ type: 'tableCell', content: [paragraph(math(source))] }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    expect(readBack(content)).toEqual(content);
+    const html = written(content);
+    expect(html).toContain('&#124;β&#124;');
+    expect(html).not.toContain('<x>');
+  });
+
+  it.each([
+    ['tool`dialect', '~~~~~~tool`dialect'],
+    ['~tool`dialect', '~~~~~~ ~tool`dialect'],
+  ])('DOCE-FORMAT-4.4 fences code in the %s language with tildes', (language, opening) => {
+    const source = 'One\n~~~~~\nTwo\n```\nThree';
+    const code: StoredNode = {
+      type: 'codeBlock',
+      attrs: { language },
+      content: [text(source)],
+    };
+    expect(readBack([code])).toEqual([code]);
+    expect(written([code])).toBe(`${opening}\n${source}\n~~~~~~\n`);
   });
 });

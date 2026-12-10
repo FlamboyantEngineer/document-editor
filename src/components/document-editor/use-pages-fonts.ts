@@ -85,6 +85,15 @@ function sameFamilies(a: readonly string[], b: readonly string[]): boolean {
   return first.size === second.size && [...first].every((family) => second.has(family));
 }
 
+// Font readiness follows the requested family set. Other template edits can use the same fonts.
+function useRequestedFamilies(template: TemplateFile): readonly string[] {
+  const requested = useMemo(() => listTemplateFontFamilies(template), [template]);
+  const [kept, keep] = useState(requested);
+  if (kept === requested || sameFamilies(kept, requested)) return kept;
+  keep(requested);
+  return requested;
+}
+
 // Loads the served fonts for an adapter. A first load whose request failed or timed out is made
 // again a second later, then twice as long after each next failure, at most a minute, with the
 // web layout shown meanwhile (DOCE-PAGINATION-12.5); faces a family asked for again brings in are
@@ -171,19 +180,19 @@ function drawnTemplate(template: TemplateFile, drawn: Drawn) {
 // The proposed fallback is drawn while the request is pending. Only the current template's
 // completed requests can make its missing families available to the banner.
 function useSettledTemplateFonts(
-  template: TemplateFile,
+  families: readonly string[],
   served: ServedFonts | null,
   setDrawn: Dispatch<SetStateAction<Drawn>>,
 ): boolean {
   const [settledFor, setSettledFor] = useState<{
-    template: TemplateFile;
+    families: readonly string[];
     fonts: ServedFonts;
   } | null>(null);
   useEffect(() => {
     if (!served) return undefined;
     let active = true;
-    void served.add(listTemplateFontFamilies(template)).then((added) => {
-      if (active) setSettledFor({ template, fonts: served });
+    void served.add(families).then((added) => {
+      if (active) setSettledFor({ families, fonts: served });
       // A previous template can still bring in generic mappings the current one uses.
       if (added) {
         const drawing = served.drawing();
@@ -193,8 +202,8 @@ function useSettledTemplateFonts(
     return () => {
       active = false;
     };
-  }, [served, template, setDrawn]);
-  return settledFor?.template === template && settledFor.fonts === served;
+  }, [served, families, setDrawn]);
+  return settledFor?.families === families && settledFor.fonts === served;
 }
 
 // The pages' text layout state, and the template in the families the host serves.
@@ -217,17 +226,16 @@ function usePagesFonts(
   const [drawn, setDrawn] = useState(NONE);
   const loading = useRef<Loading | null>(null);
   const fontLoad = useRef<ReturnType<typeof keepLoading> | null>(null);
-  const latestTemplate = useRef(props.template);
+  const families = useRequestedFamilies(props.template);
+  const latestFamilies = useRef(families);
   useLayoutEffect(() => {
-    latestTemplate.current = props.template;
-  }, [props.template]);
+    latestFamilies.current = families;
+  }, [families]);
   const { fonts } = props;
   useEffect(() => {
     const doc = measureIn.current?.ownerDocument;
     if (!asked || !doc) return undefined;
-    const families = () => [
-      ...new Set([...listTemplateFontFamilies(latestTemplate.current), ...PAGE_GENERICS]),
-    ];
+    const families = () => [...new Set([...latestFamilies.current, ...PAGE_GENERICS])];
     let latest: Loading | null = null;
     const load = keepLoading(fonts, families, {
       doc,
@@ -255,9 +263,9 @@ function usePagesFonts(
   }, [asked, fonts, measureIn, loadFonts]);
   useEffect(() => {
     void fontLoad.current?.templateChanged();
-  }, [props.template]);
+  }, [families]);
   useEffect(() => drawn.drawing?.adopt(), [drawn]);
-  const settled = useSettledTemplateFonts(props.template, drawn.fonts, setDrawn);
+  const settled = useSettledTemplateFonts(families, drawn.fonts, setDrawn);
   const isPending = asked && !reason && !settled;
   const shown = asked ? reason : null;
   const shownTemplate = useMemo(

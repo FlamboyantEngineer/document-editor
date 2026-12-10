@@ -69,12 +69,24 @@ describe('page regions', () => {
     ]);
   });
 
-  it('DOCE-PAGINATION-10.6 draws no empty region', () => {
-    const { layout } = standInBlockLayout({ template });
-    expect(layout.layoutRegion(node('page_header', null), place)).toMatchObject({
-      height: 0,
-      gap: 0,
+  it('DOCE-PAGINATION-10.6 keeps the configured height and gap of an empty header or footer', () => {
+    const empty = { ok: true, children: [] };
+    const { layout } = standInBlockLayout({
+      template: { ...template, sections: [{ name: 'main', header: { inherit: true } }] },
     });
+    const head = node('page_header', null);
+    expect(layout.layoutRegion(head, { ...place, scope: 'main' })).toEqual({
+      ...empty,
+      height: 60,
+      gap: 12,
+    });
+    expect(layout.layoutRegion(node('page_footer', null), place)).toEqual({
+      ...empty,
+      height: 0,
+      gap: 9,
+    });
+    const defaults = standInBlockLayout({ template: BASE_TEMPLATE }).layout;
+    expect(defaults.layoutRegion(head, place)).toEqual({ ...empty, height: 0, gap: 0 });
     expect(layout.layoutRegion(node('page_footnotes', null), place)).toMatchObject({ height: 0 });
     expect(layout.layoutRegion(node('paragraph', null), place)).toMatchObject({ ok: false });
   });

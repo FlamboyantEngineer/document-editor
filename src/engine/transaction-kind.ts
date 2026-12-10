@@ -10,6 +10,7 @@ import { isHistoryTransaction } from 'prosemirror-history';
 import type { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
 import { Transaction } from 'prosemirror-state';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
+import { isNumber } from '../utils/value-guards.js';
 
 /** Marks a change that came from elsewhere, such as a collaborator's; out of the history. */
 const REMOTE_META = 'remote';
@@ -22,6 +23,13 @@ const SYSTEM_META = 'system-change';
 
 /** The room's undo manager is replaying a writer's change, including its section structure. */
 export const ROOM_HISTORY_META = 'room-history';
+
+/** Keeps the input time and composition id that the undo history uses to group edits. */
+export function keepInputTiming(tr: Transaction, input: Transaction): Transaction {
+  const composition: unknown = input.getMeta('composition');
+  if (isNumber(composition)) tr.setMeta('composition', composition);
+  return tr.setTime(input.time);
+}
 
 const isText = (fragment: Fragment) => {
   let text = true;

@@ -13,7 +13,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { deleteBeforeComposing } from '../../engine/composition-start.js';
+import { deleteBeforeComposing, startsComposing } from '../../engine/composition-start.js';
 import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import { inlineCompletion } from '../../engine/inline-completion.js';
 import { takeKey } from '../../engine/taken-keys.js';
@@ -41,11 +41,11 @@ import { useOpeningChanges } from './opening-changes.js';
 import { PagesView, useContentAttributes } from './pages-view.js';
 import { plainPaste, plainPasteCancels } from './plain-paste.js';
 import { debugParts } from './root-data.js';
-import { suggestionAuthor } from './suggestion-policy.js';
 import { TableHandles } from './table-handles.js';
 import { type MenuKeys, menuTakesKey } from './trigger-menu.js';
 import { withTypedText } from './typed-text.js';
 import {
+  READ_COMPOSITION_SELECTION_FIRST,
   READ_SELECTION_FIRST,
   SelectionFirst,
   useDispatchBody,
@@ -149,9 +149,8 @@ function useBodyViewProps({
     // The read-only document takes focus as the reader selects in it when they may comment, so
     // the comment key reaches it.
     if (commentsOnly) attributes.tabindex = '0';
-    const selecting = host.focus
-      ? { ...READ_SELECTION_FIRST, focus: host.focus }
-      : READ_SELECTION_FIRST;
+    const selecting =
+      isEditable && isSuggesting ? READ_COMPOSITION_SELECTION_FIRST : READ_SELECTION_FIRST;
     return {
       ...figures,
       // An unformatted paste the writer asked for skips the pasted images (DOCE-EDITING-5.6).
@@ -163,12 +162,12 @@ function useBodyViewProps({
       attributes,
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         plain.keydown(view, event);
-        // While suggesting, an input method composes at a caret (DOCE-SUGGESTIONS-3.9).
-        if (isSuggesting) deleteBeforeComposing(view, event);
         // An Escape the menu, the host or an inline completion takes is not left for the chrome
         // (`takeKey`); the completion's own plugin dismisses it.
         if (menuTakesKey(menuKeys, event)) return takeKey(event);
         if (host.handleKeyDown?.(view, event)) return takeKey(event);
+        // While suggesting, an input method composes at a caret (DOCE-SUGGESTIONS-3.9).
+        if (isSuggesting && startsComposing(event)) deleteBeforeComposing(view);
         if (event.key === 'Escape' && inlineCompletion(view.state)) takeKey(event);
         if (refuseInFootnote(view, event, { labels, feedback })) return true;
         const table = getShortcuts(view.state);
@@ -192,6 +191,7 @@ function useBodyViewProps({
       // A click or key right after focus is kept, on the pages as in the web layout (DOCE-PAGINATION-7.22).
       handleDOMEvents: keepInputAfterFocus({
         ...selecting,
+        ...(host.focus && { focus: host.focus }),
         ...plainPasteCancels(plain, host.blur),
       }),
     };
@@ -232,8 +232,7 @@ function useEngineProps(
     viewProps: ReturnType<typeof useBodyViewProps>;
   },
 ) {
-  const { isEditable = true, isSuggesting = false } = props;
-  const dispatchBody = useDispatchBody(props, isEditable && isSuggesting, suggestionAuthor(props));
+  const dispatchBody = useDispatchBody(props, engine.applyChange);
   const projection = paged?.projection ?? null;
   const events = useProjectionEvents(projection, engine.events);
   const shownProps = useMemo(
@@ -249,7 +248,7 @@ function useEngineProps(
     dispatchTransaction,
     state: props.state,
     drawn: paged ? null : props.state,
-    onStateChange: paged ? keepProjection : props.onStateChange,
+    onStateChange: paged ? keepProjection : engine.sendState,
     props: shownProps,
     // The engine takes the decorations apart from the other view props.
     decorations: viewProps.decorations,

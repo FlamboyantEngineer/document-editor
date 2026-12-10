@@ -106,7 +106,7 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
         workspace={workspace}
         labels={labels}
         fields={props.saveAsFields}
-        isDisabled={!open?.saved || viewing}
+        isDisabled={!open?.saved || viewing || !props.canSave}
       />
       <Button
         size="sm"

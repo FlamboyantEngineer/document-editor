@@ -5,12 +5,13 @@
 import type { EditorState } from 'prosemirror-state';
 import { type FootnoteArea, footnoteAreaOf } from './footnote-area.js';
 import { regionVariableTexts } from './forced-regions.js';
+import type { LayoutScope } from './layout-scope.js';
 import { pageVariablesKey } from './page-variables.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /** Where a section's regions are laid out: by the layout engine, in a scope. */
 interface RegionAt {
-  readonly scope: string | null;
+  readonly scope: LayoutScope;
   readonly engine: PagesTextEngine;
 }
 
@@ -51,8 +52,8 @@ const fixed = (height: number, clipped = false): RegionRoomOf => ({
   clipped: () => clipped,
 });
 
-// The room a page header or footer takes, with its margins, on each page; an empty one takes none,
-// and one taller than a third of the page's text height that third, the rest cut off.
+// The room a page header or footer takes, with its gap to the content, on each page, including
+// the configured room when it is empty.
 // The layout engine gives it as it lays the region out (`measureRegion`), with the texts its
 // template variables show (`createPageVariables`) and the page's own number and count where it
 // shows them; one it cannot lay out takes none. Nothing drawn is read.
@@ -67,7 +68,7 @@ function regionRoom(state: EditorState, pos: number | null, at: RegionAt): Regio
   let clipped = first.clipped === true;
   const roomOf = (room: typeof first) => {
     clipped ||= room.clipped === true;
-    return room.height > 0 ? room.height + room.gap : 0;
+    return room.height + room.gap;
   };
   if (!reads.current && !reads.total) return fixed(roomOf(first), clipped);
   // Each number and count the region shows is laid out once for every pass of the layout over it.

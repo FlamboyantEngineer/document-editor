@@ -38,3 +38,13 @@ export function rebaseSend(next: Node, steps: readonly Step[] | undefined, waiti
     waiting: { ...waiting, tr: between(next, to), lost: waiting.lost || !rebased || rebased.lost },
   };
 }
+
+/** Moves an unbound session's change past content received while its updater ran. */
+export function rebaseUnboundSend(base: Node, next: Node, shared: Node): Node {
+  if (base.eq(shared)) return next;
+  return rebaseSend(next, undefined, {
+    tr: between(base, shared),
+    origins: [],
+    kind: 'remote',
+  }).to;
+}
