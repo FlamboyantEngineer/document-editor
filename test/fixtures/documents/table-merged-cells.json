@@ -69,6 +69,7 @@
                   "type": "tableHeader",
                   "attrs": {
                     "colspan": 2,
+                    "colwidth": [120, 140],
                     "align": "center",
                     "id": "d3aee98b"
                   },
@@ -170,6 +171,7 @@
                 {
                   "type": "tableCell",
                   "attrs": {
+                    "colwidth": [120],
                     "align": "right",
                     "color": "#1f2937",
                     "id": "6a63a0c6"
@@ -192,6 +194,7 @@
                 {
                   "type": "tableCell",
                   "attrs": {
+                    "colwidth": [140],
                     "align": "right",
                     "background": "#fef3c7",
                     "id": "68639da0"
@@ -223,6 +226,7 @@
                   "type": "tableCell",
                   "attrs": {
                     "colspan": 3,
+                    "colwidth": [0, 120, 140],
                     "background": "#e0f2fe",
                     "id": "7565f0ae"
                   },
@@ -273,6 +277,7 @@
                   "type": "tableCell",
                   "attrs": {
                     "rowspan": 2,
+                    "colwidth": [120],
                     "verticalAlign": "bottom",
                     "id": "7a65f88d"
                   },
@@ -294,6 +299,7 @@
                 {
                   "type": "tableCell",
                   "attrs": {
+                    "colwidth": [140],
                     "id": "7865f567"
                   },
                   "content": [
@@ -342,6 +348,7 @@
                 {
                   "type": "tableCell",
                   "attrs": {
+                    "colwidth": [140],
                     "id": "7d683bdd"
                   },
                   "content": [
