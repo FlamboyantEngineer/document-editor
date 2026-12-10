@@ -270,7 +270,7 @@ Verification: `src/components/document-editor/mode-controls.test.tsx`, `e2e/full
 
 ### DOCE-EDITOR-4.13 - The layout menu
 
-While the schema has layout sections, the toolbar's `layout` menu, and Format's submenu of it, shall offer the column presets (`DOCUMENT_LAYOUT_PRESETS`), the preset of the layout section holding the selection selected, setting it there or inserting a section of it outside one (`setLayoutPreset`), then adding a section below (`insertLayoutSectionBelow`), moving it up or down (`moveLayoutSection`) and removing it (`removeLayoutSection`), each disabled while it cannot run (DOCE-LAYOUT).
+While the schema has layout sections, the toolbar's `layout` menu, and Format's submenu of it, shall offer the column presets (`DOCUMENT_LAYOUT_PRESETS`), the preset of the layout section holding the selection selected, setting it there or inserting a section of it outside one (`setLayoutPreset`), then adding a section below (`insertLayoutSectionBelow`), moving it up or down (`moveLayoutSection`) and removing it (`removeLayoutSection`), each disabled while it cannot run (DOCE-LAYOUT). While the writer suggests, moving a section and a preset of fewer columns than the section holds shall be disabled too, saying why (`reasonSuggesting`): a suggestion records the block moved, or the columns taken into a section below, as text deleted in one place and inserted in another, which accepting would not make the blocks the command makes, leaving an empty block or column behind (DOCE-SUGGESTIONS-1.5).
 
 Implementation: `src/components/document-editor/layout-items.ts`
 Verification: `src/components/document-editor/layout-items.test.ts`, `e2e/full-editor.spec.ts`
