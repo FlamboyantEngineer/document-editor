@@ -5,7 +5,13 @@
 
 import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import type { Node } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import {
+  type Command,
+  EditorState,
+  type Plugin,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { encodeRoomDocument } from '../src/collab/convert.js';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
@@ -14,7 +20,9 @@ import { replayChange } from '../src/collab/replay.js';
 import { createRoomChangeGuard, openGuardWith } from '../src/collab/room-change-guard.js';
 import { createRoomSync } from '../src/collab/sync.js';
 import { createRoomUndo } from '../src/collab/undo.js';
+import { layoutOwnPlugins } from '../src/components/document-editor/layout-own-plugins.js';
 import { keysOf } from '../src/components/keys-of.js';
+import { documentSectionsKey } from '../src/engine/document-sections.js';
 import { withElementIds } from '../src/engine/element-ids.js';
 import {
   createDocumentEditing,
@@ -22,10 +30,16 @@ import {
   redoCommand,
   undoCommand,
 } from '../src/engine/index.js';
+import { createReferences } from '../src/engine/references.js';
 import { getSuggestionRefusal } from '../src/engine/suggestion-refusal.js';
 import { isRemoteTransaction } from '../src/engine/transaction-kind.js';
 import { writerChange } from '../src/engine/writer-change.js';
-import { type DocumentFile, readDocumentFile, type StoredNode } from '../src/model/index.js';
+import {
+  type DocumentFile,
+  readDocumentFile,
+  type StoredNode,
+  type TemplateFile,
+} from '../src/model/index.js';
 import { headlessView } from './collab-fixtures.js';
 import { documentSchema } from './document-markup.js';
 import { expectPresent } from './narrowing.js';
@@ -39,6 +53,38 @@ export interface WriterRights extends GuardPermissions {
 export interface GuardedRoomOptions {
   /** Checks every change with a reference guard too, which reads the whole document. */
   readonly reference?: boolean;
+  /**
+   * The document's resolved template. Given, each writer's editor is built as the document editor
+   * builds it: the editing under the template, the layout's own plugins for that writer
+   * (`layoutOwnPlugins`, suggesting as the writer does) and the references' upkeep a host installs
+   * (`createReferences`), and each editor sends its mount step (the sections meta) first.
+   */
+  readonly template?: TemplateFile;
+  /**
+   * Whether `guardedWritersOn` seeds the room with the template's page headers and footers, as a
+   * room server does (`pageTemplate`); true by default when a template is given.
+   */
+  readonly seedRegions?: boolean;
+}
+
+// The plugins a writer's editor adds to the engine's own under the template, as the editor does,
+// and the references' upkeep, as a host adds it: following the writer's changes while they edit
+// directly.
+function editorPlugins(template: TemplateFile, rights: WriterRights): Plugin[] {
+  // A writer who may only comment reads the document, as a host shows it to them.
+  const isEditable = rights.edit || rights.suggest;
+  const source = {
+    template,
+    compare: null,
+    isEditable,
+    isSuggesting: rights.suggesting,
+    shared: true,
+  };
+  const direct = rights.edit && rights.suggesting !== true;
+  return [
+    ...layoutOwnPlugins({ current: source }),
+    createReferences({ template: () => template, enabled: () => direct }),
+  ];
 }
 
 /** One writer's editor in the room. */
@@ -173,7 +219,13 @@ function guardedRelay(
   };
 }
 
-function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
+function writerOf(
+  start: Node,
+  doc: Doc,
+  name: string,
+  rights: WriterRights,
+  template?: TemplateFile,
+) {
   const scheduled: (() => void)[] = [];
   let state = EditorState.create({
     doc: start,
@@ -182,6 +234,7 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
         author: () => name,
         history: false,
         isRemote: isRemoteTransaction,
+        template: template ? () => template : undefined,
       }),
       createRoomSync({
         doc,
@@ -189,6 +242,7 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
         schedule: (run) => scheduled.push(run),
       }),
       createRoomUndo({ captureTimeout: 0 }),
+      ...(template ? editorPlugins(template, rights) : []),
     ],
   });
   // Plugin views that paint, such as code highlighting, read the view's document.
@@ -311,6 +365,7 @@ export function guardedWritersOn<Name extends string>(
     encodeRoomDocument(file, {
       schema: documentSchema,
       newId: () => (next += 1).toString(16).padStart(8, 'e'),
+      pageTemplate: options.seedRegions === false ? undefined : options.template,
     }),
   );
   return writersIn(seed, rights, options);
@@ -325,8 +380,12 @@ function writersIn<Name extends string>(
   const relay = guardedRelay(seed, rights, options.reference ?? false);
   const names = keysOf(rights);
   const made = names.map((name, index) =>
-    writerOf(start, relay.join(name, index + 1), name, rights[name]),
+    writerOf(start, relay.join(name, index + 1), name, rights[name], options.template),
   );
+  // Each editor's mount step, as the editor sends it once its layout is up.
+  if (options.template)
+    for (const { writer } of made)
+      writer.raw(writer.state.tr.setMeta(documentSectionsKey, true).setMeta('addToHistory', false));
   const sync = () => {
     for (let pass = 0; pass < 3; pass += 1) {
       for (const each of made) each.flush();

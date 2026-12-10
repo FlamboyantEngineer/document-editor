@@ -6,7 +6,13 @@
 import { join } from 'node:path';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { Node } from 'prosemirror-model';
-import { AllSelection, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
+import {
+  AllSelection,
+  EditorState,
+  NodeSelection,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { contextGroups } from '../src/components/document-editor/context-entries.js';
 import { resolveContextTarget } from '../src/components/document-editor/context-target.js';
@@ -21,8 +27,9 @@ import {
 } from '../src/components/document-editor/toolbar-items.js';
 import { keysOf } from '../src/components/keys-of.js';
 import { createDocumentKeys } from '../src/engine/index.js';
+import { decideSuggestions, listSuggestions } from '../src/engine/suggestion-decisions.js';
 import { createMemoryHost } from '../src/host/index.js';
-import type { DocumentFile, StoredNode } from '../src/model/index.js';
+import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
 import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
 import { headlessView } from './collab-fixtures.js';
 import { documentSchema } from './document-markup.js';
@@ -57,6 +64,11 @@ export interface SweepRow {
   readonly cutOff: boolean;
   /** Whether the room, or another writer, ended up with another document than the writer's. */
   readonly diverged: boolean;
+  /**
+   * Suggesting, whether rejecting the suggestions the action made left the document's text other
+   * than before: part of it was made directly.
+   */
+  readonly direct?: boolean | undefined;
 }
 
 /** A kind of place in a document: the caret in, a range of or all of a kind of block, or a node. */
@@ -201,17 +213,21 @@ const contextOf = (view: EditorView, suggesting: boolean, openDialog: () => void
     openDialog,
   });
 
-/** How a sweep runs: whether the writer suggests and decides, and whether keys are run too. */
+/**
+ * How a sweep runs: whether the writer suggests and decides, whether keys are run too, and the
+ * template the editors run under, if any.
+ */
 interface SweepMode {
   readonly suggesting: boolean;
   readonly decides: boolean;
   readonly withKeys: boolean;
+  readonly template?: TemplateFile | undefined;
 }
 
 /** Every action the writer is offered where their selection is. */
-function actionsAt(
+export function actionsAt(
   writer: GuardedWriter,
-  { suggesting, decides, withKeys }: SweepMode,
+  { suggesting, decides, withKeys, template }: SweepMode,
   openDialog: () => void,
 ) {
   const view = viewOf(writer);
@@ -223,7 +239,7 @@ function actionsAt(
     openFind: openDialog,
     openReplace: openDialog,
     zoom: null,
-    template: BASE_TEMPLATE,
+    template: template ?? BASE_TEMPLATE,
     glossary: host.glossary,
     variables: VARIABLES,
     scriptRunner: host.scripts,
@@ -275,19 +291,34 @@ const settled = () =>
  * Runs every action the writer `rights` give is offered, at every kind of place of `file`, in a
  * guarded room beside another writer, each once from the same document, and says what it did;
  * without `keys`, the editing keys and what the writer types, pastes and drags are left out, and
- * with `places` `suggestions`, it runs only at other writers' pending suggestions.
+ * with `places` `suggestions`, it runs only at other writers' pending suggestions. With a
+ * `template`, the writers' editors are built as the document editor builds them under it
+ * (`GuardedRoomOptions`), in a room seeded with its page headers and footers.
  */
 export async function sweepActions(
   file: DocumentFile,
   rights: WriterRights,
-  { keys = true, places = 'all' }: { keys?: boolean; places?: SweptPlaces } = {},
+  {
+    keys = true,
+    places = 'all',
+    template,
+  }: { keys?: boolean; places?: SweptPlaces; template?: TemplateFile } = {},
 ): Promise<SweepRow[]> {
-  const mode = { suggesting: rights.suggesting ?? false, decides: rights.decide, withKeys: keys };
+  const mode = {
+    suggesting: rights.suggesting ?? false,
+    decides: rights.decide,
+    withKeys: keys,
+    template,
+  };
   // Whether the last run left the room holding another document than the writer's.
   let diverged = false;
   const make = () => {
     diverged = false;
-    const made = guardedWritersOn(file, { writer: rights, other: OTHER });
+    const made = guardedWritersOn(
+      file,
+      { writer: rights, other: OTHER },
+      template ? { template } : {},
+    );
     made.sync();
     return made;
   };
@@ -337,6 +368,7 @@ export async function sweepActions(
         refusal: writer.refusal(),
         cutOff,
         diverged: !(room.room()?.eq(after) ?? false) || !room.writers.other.state.doc.eq(after),
+        direct: mode.suggesting && !cutOff && !after.eq(before) && madeDirectly(before, after),
       });
       diverged = rows.at(-1)?.diverged ?? false;
       if (!after.eq(before) && !cutOff) {
@@ -348,9 +380,31 @@ export async function sweepActions(
   return rows;
 }
 
-/** The runs in which the room cut the writer off, or holds another document than theirs. */
+// The text of a document's blocks that hold any, its blocks and inline objects told apart.
+const textOf = (doc: Node) =>
+  doc.textBetween(0, doc.content.size, '|', '?').split('|').filter(Boolean).join('|');
+
+// Whether rejecting the suggestions a change made, those that `after` holds and `before` does not,
+// leaves another text than `before`'s: the change made part of itself directly while suggesting.
+// A block the rejection empties, as a suggested footnote's entry, which the editor's upkeep then
+// removes, counts as none; a decision on a suggestion is not a suggestion.
+function madeDirectly(before: Node, after: Node): boolean {
+  const old = new Set(listSuggestions(before).map((each) => each.id));
+  const now = new Set(listSuggestions(after).map((each) => each.id));
+  // A decision, accepting, rejecting or withdrawing a suggestion, is made directly.
+  if ([...old].some((id) => !now.has(id))) return false;
+  const ids = new Set([...now].filter((id) => !old.has(id)));
+  const tr = EditorState.create({ doc: after }).tr;
+  decideSuggestions(tr, 'reject', { ids });
+  return textOf(tr.doc) !== textOf(before);
+}
+
+/**
+ * The runs in which the room cut the writer off, or holds another document than theirs, or, while
+ * suggesting, part of the change was made directly.
+ */
 export const cutOffRuns = (rows: readonly SweepRow[]) =>
-  rows.filter((row) => row.cutOff || row.diverged);
+  rows.filter((row) => row.cutOff || row.diverged || row.direct);
 
 // Actions that act outside the document, and so may leave it and the selection as they are: a
 // copy to the clipboard, bringing abbreviations up to date with a glossary that has no news,
