@@ -8,11 +8,11 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step } from 'prosemirror-transform';
 import type { ResolvedFootnoteSettings } from '../model/index.js';
-import { sectionScope } from '../model/pagination/document-pages.js';
 import { type ChangedRange, changedRanges, isTextStep } from '../utils/changed-ranges.js';
 import { isMissing } from '../utils/value-guards.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { type InsertedTexts, insertedTexts } from './inserted-texts.js';
+import { layoutScope } from './layout-scope.js';
 import { frameIn } from './layout-triggers.js';
 import type { ProjectionMap } from './projection-map.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -82,19 +82,19 @@ interface Typed extends TypedPages {
 }
 
 // The top-level block of a section's page content that holds a position: its node, its index among
-// the section's blocks, its section's among the document's, and the section's scope.
+// the section's blocks, and its section and that section's index in the document.
 function contentBlockAt(doc: ProseMirrorNode, pos: number) {
   const $pos = doc.resolve(Math.min(pos, doc.content.size));
   for (let depth = $pos.depth; depth > 1; depth -= 1) {
     if ($pos.node(depth).type.name !== 'page_content') continue;
     const index = $pos.index(depth);
     const node = $pos.node(depth).maybeChild(index);
-    const scope = sectionScope($pos.node(1));
+    const holder = $pos.node(1);
     let section = 0;
     for (let child = 0; child < $pos.index(0); child += 1) {
       if (doc.child(child).type.name === 'page_section') section += 1;
     }
-    return node ? { node, index, section, scope } : null;
+    return node ? { node, index, section, holder } : null;
   }
   return null;
 }
@@ -113,7 +113,8 @@ function heightMoved(
   const found = at === null ? null : contentBlockAt(source.doc, at);
   const before = found ? laid[found.section]?.[found.index] : undefined;
   if (!found || before === undefined) return true;
-  const now = engine.measureBlock(found.node, found.scope, inserted()).height;
+  const scope = layoutScope(engine.template, found.holder);
+  const now = engine.measureBlock(found.node, scope, inserted()).height;
   return Math.abs(now - before) > MOVED;
 }
 

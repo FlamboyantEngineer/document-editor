@@ -65,6 +65,25 @@ export async function loadInherited(
   return resolveTemplateFileAsync(parent, { loadTemplate: load, baseTemplateId: BASE_TEMPLATE_ID });
 }
 
+/** Checks the submitted settings even when a host's layout omitted the Properties pane. */
+export async function validateWrite(
+  draft: TemplateFile,
+  options: {
+    store: TemplateStoreAdapter;
+    inherited: TemplateFile | null | undefined;
+    referenceTypes: readonly { type: string }[] | undefined;
+  },
+): Promise<void> {
+  const { validateTemplateFile } = await import('../../model/format/template-format-validate.js');
+  const { inherited, store, referenceTypes } = options;
+  const parent = inherited === undefined ? await loadInherited(store, draft) : inherited;
+  const [error] = validateTemplateFile(draft, {
+    parent,
+    referenceTypes: referenceTypes?.map(({ type }) => type),
+  });
+  if (error) throw new Error(error);
+}
+
 /**
  * The templates a template may inherit from, by id: every other stored template, one that inherits
  * from it marked as a cycle.

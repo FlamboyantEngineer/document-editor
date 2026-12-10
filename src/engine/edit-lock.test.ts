@@ -166,6 +166,24 @@ describe('edit lock', () => {
     expect(textOf(retyped)).toBe(textOf(state));
   });
 
+  it('DOCE-EDITING-4.1 refuses retyping a container whose opening position is locked', () => {
+    const doc = stateOf([listOf('Open', 'Also open')]).doc;
+    const { ordered_list: numbered } = documentSchema.nodes;
+    const state = EditorState.create({
+      doc,
+      plugins: [
+        createEditLock({
+          isLocked(node, pos) {
+            const at = node.resolve(pos);
+            return at.parent.type.name === 'bullet_list' && at.parentOffset === 0;
+          },
+        }),
+      ],
+    });
+    const list = doc.resolve(positionOf(state, 'Open')).before(-2);
+    expect(state.apply(state.tr.setNodeMarkup(list, numbered)).doc).toBe(doc);
+  });
+
   it('DOCE-EDITING-4.1 lets the ids a writer’s insertion needs through, on content it locks', () => {
     const doc = withElementIds(stateOf().doc);
     const plugins = [createEditLock({ isLocked: lockedBlock }), createElementIds()];

@@ -18,6 +18,7 @@ import {
   regionMaxHeight,
   templateScopeStyles,
 } from '../../model/templates/template-properties.js';
+import { TEMPLATE_PARAGRAPH_SIZE } from '../../model/templates/template-property-values.js';
 import {
   resolveFootnoteSettings,
   resolveRegionHeight,
@@ -89,7 +90,9 @@ interface RegionMetrics {
   readonly gap: number;
 }
 
-const DEFAULT_FONT_SIZE = 12;
+/** Page-region geometry that a stored section can override independently of its text styles. */
+export type PageRegionMetrics = Pick<BlockMetrics, 'header' | 'footer' | 'pageBody'>;
+
 const DEFAULT_FOOTNOTE_SIZE = 10;
 const DEFAULT_LIST_INDENT = '24pt';
 const DEFAULT_CELL_PADDING = '4px';
@@ -97,7 +100,7 @@ const DEFAULT_BORDER = '1px';
 
 // A template length in CSS pixels, in a form the stylesheet is given (`resolveLength`), `em` at
 // `em`, the font size of the element the stylesheet sets it on; the fallback for any other form.
-function pixels<L>(length: L, fallback = '0px', em = DEFAULT_FONT_SIZE): number {
+function pixels<L>(length: L, fallback = '0px', em = TEMPLATE_PARAGRAPH_SIZE): number {
   return resolveLength(length, em) ?? resolveLength(fallback, em) ?? 0;
 }
 
@@ -127,12 +130,11 @@ function objectNumbers(
   };
 }
 
-// The numbers of a page's header, footer and footnote area, the area's lengths in em at its text
-// size, as the stylesheet sets them on the area.
-function regionNumbers(template: TemplateFile, section: TemplateSection | null, em: number) {
-  const footnotes = resolveFootnoteSettings(template, section);
-  const size = resolveSize(footnotes.text.size, em) ?? DEFAULT_FOOTNOTE_SIZE;
-  const inArea = (length: string) => pixels(length, '0px', size);
+/** The header and footer rooms and the page height their minimums leave for body figures. */
+export function pageRegionMetrics(
+  template: TemplateFile,
+  section: TemplateSection | null,
+): PageRegionMetrics {
   const { height, margins } = getTemplatePageMetrics(template, section);
   const maxHeight = regionMaxHeight(height - margins.top - margins.bottom);
   const region = (name: 'header' | 'footer'): RegionMetrics => ({
@@ -147,11 +149,18 @@ function regionNumbers(template: TemplateFile, section: TemplateSection | null, 
     header,
     footer,
     pageBody: height ? height - margins.top - margins.bottom - regions : Infinity,
-    footnotes: {
-      separator: footnotes.separator.enabled ? inArea(footnotes.separator.thickness) : 0,
-      spacing: inArea(footnotes.spacingToContent),
-      entrySpacing: inArea(footnotes.entrySpacing),
-    },
+  };
+}
+
+// The numbers of a page's footnote area, its lengths in em at its text size.
+function footnoteNumbers(template: TemplateFile, section: TemplateSection | null, em: number) {
+  const footnotes = resolveFootnoteSettings(template, section);
+  const size = resolveSize(footnotes.text.size, em) ?? DEFAULT_FOOTNOTE_SIZE;
+  const inArea = (length: string) => pixels(length, '0px', size);
+  return {
+    separator: footnotes.separator.enabled ? inArea(footnotes.separator.thickness) : 0,
+    spacing: inArea(footnotes.spacingToContent),
+    entrySpacing: inArea(footnotes.entrySpacing),
   };
 }
 
@@ -163,7 +172,8 @@ export function blockMetrics(template: TemplateFile, scope: string | null = null
   const section = findTemplateSection(template, scope);
   const styles = templateScopeStyles(template, section);
   // The page content's font size, which the paragraph's sets, as the stylesheet's em is: unsnapped.
-  const em = resolveSize(styles.paragraph?.size, DEFAULT_FONT_SIZE) ?? DEFAULT_FONT_SIZE;
+  const em =
+    resolveSize(styles.paragraph?.size, TEMPLATE_PARAGRAPH_SIZE) ?? TEMPLATE_PARAGRAPH_SIZE;
   const numbers = templateBlockNumbers(styles);
   const sheet = (name: keyof BlockNumbers) => blockPixels(numbers[name], em);
   return {
@@ -185,7 +195,8 @@ export function blockMetrics(template: TemplateFile, scope: string | null = null
       after: sheet('ruleSpacing'),
     },
     ...objectNumbers(styles, { sheet, em }),
-    ...regionNumbers(template, section, em),
+    ...pageRegionMetrics(template, section),
+    footnotes: footnoteNumbers(template, section, em),
     contents: (kind) => resolveContentsList(styles.contents, kind),
   };
 }

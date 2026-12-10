@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { SuggestionRefusal } from '../../engine/suggestion-refusal.js';
 import {
   listTemplateSectionDrift,
   type SectionDrift,
@@ -239,6 +240,7 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
   const { view, template, editable, labels, missingFonts } = props;
   const drift = useTemplateDrift(template, editable);
   const shown = useEditorPart(selectStateBanners, sameStateBanners) ?? NO_STATE_BANNERS;
+  const [dismissedRefusal, setDismissedRefusal] = useState<SuggestionRefusal | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const dismiss = (key: string) => () => setDismissed((current) => new Set([...current, key]));
   const driftKey = `template-drift:${JSON.stringify(drift)}`;
@@ -246,7 +248,11 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
   const update = useTemplateUpdateBanner(props);
   const own: DocumentBanner[] = [
     ...unavailableBanner(props.pagesUnavailable, labels),
-    ...refusalBanner(shown.refusal, { labels, dismissed, dismiss }),
+    ...refusalBanner(shown.refusal, {
+      labels,
+      dismissed: dismissedRefusal,
+      dismiss: setDismissedRefusal,
+    }),
     ...scriptBanners(shown.scripts, { labels, dismissed, dismiss }),
     ...(update ? [update] : []),
   ];

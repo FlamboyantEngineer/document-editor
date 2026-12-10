@@ -66,20 +66,16 @@ describe('composing over a selection', () => {
 
   it('DOCE-SUGGESTIONS-3.9 suggests deleting the selection first, leaving the caret after it', () => {
     const view = suggestingView(3);
-    deleteBeforeComposing(view, key({ key: 'Process' }));
+    deleteBeforeComposing(view);
     expect(read(view)).toBe('One [-two]');
     expect(view.state.selection.empty).toBe(true);
     expect(view.state.selection.from).toBe(view.state.doc.resolve(view.state.selection.from).end());
     view.destroy();
   });
 
-  it('DOCE-SUGGESTIONS-3.9 leaves other keys and a caret alone', () => {
-    const typed = suggestingView(3);
-    deleteBeforeComposing(typed, key({ key: 'x' }));
-    expect(read(typed)).toBe('One two');
-    typed.destroy();
+  it('DOCE-SUGGESTIONS-3.9 leaves a caret alone', () => {
     const caret = suggestingView(0);
-    deleteBeforeComposing(caret, key({ key: 'Process' }));
+    deleteBeforeComposing(caret);
     expect(read(caret)).toBe('One two');
     caret.destroy();
   });

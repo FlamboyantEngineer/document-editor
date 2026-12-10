@@ -8,12 +8,13 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { getDocumentDirection, type TextDirection } from '../model/index.js';
-import { documentPages } from '../model/pagination/document-pages.js';
+import { documentPages, type PagedSection } from '../model/pagination/document-pages.js';
 import { continuingParts, type ForcedBlock, forcedBlocksOf, NOT_LAID } from './forced-blocks.js';
 import { forcedLinesKey, type ForcedLinesState, isDrawn } from './forced-lines.js';
 import { type Builder, containerSet } from './forced-sets.js';
 import { type InsertedTexts, NO_INSERTED } from './inserted-texts.js';
 import { getPageMetrics } from './layout-marks.js';
+import { type LayoutScope, layoutScope } from './layout-scope.js';
 import { makeSet, pagesSet } from './page-sets.js';
 import { pageVariablesKey, shownVariableText } from './page-variables.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -51,7 +52,7 @@ export function regionVariableTexts(
 /** Where a page's header or footer is, and the variable values the view draws in it. */
 interface RegionPlace {
   readonly pos: number;
-  readonly scope: string | null;
+  readonly scope: LayoutScope;
   readonly shown: DecorationSet | undefined;
 }
 
@@ -105,13 +106,15 @@ export function pagesForcedBlocks(
   const continuing = continuingParts(state.doc);
   const drawing = { headings, paragraphs, inserted, labelOf, continuing };
   const shown = pageVariablesKey.getState(state);
-  return documentPages(state.doc).map(({ node, pos: pagePos, section: { scope } }) => {
+  return documentPages(state.doc).map(({ node, pos: pagePos, section }) => {
+    const { scope } = section;
+    const regionScope = layoutScope(engine.template, section.node);
     const blocks: PageBlock[] = [];
     node.forEach((child, offset) => {
       const pos = pagePos + 1 + offset;
       const region = FORCED_REGIONS.get(child.type.name);
       if (region) {
-        for (const block of regionBlocksOf(engine, child, { pos, scope, shown }))
+        for (const block of regionBlocksOf(engine, child, { pos, scope: regionScope, shown }))
           blocks.push({ block, region });
       }
       if (child.type.name !== 'page_content') return;
@@ -133,14 +136,19 @@ interface RegionsAt {
 function pageSet(
   builder: Builder,
   page: ProseMirrorNode,
-  at: RegionsAt & { pos: number; scope: string | null },
+  at: RegionsAt & { pos: number; section: PagedSection },
 ) {
   const children: (number | DecorationSet)[] = [];
-  const scope = at.scope;
+  const { scope } = at.section;
+  const regionScope = layoutScope(builder.engine.template, at.section.node);
   page.forEach((region, offset) => {
     if (!FORCED_REGIONS.has(region.type.name) || !region.childCount) return;
     const pos = at.pos + 1 + offset;
-    const lines = regionLinesOf(builder.engine, region, { pos, scope, shown: at.shown });
+    const lines = regionLinesOf(builder.engine, region, {
+      pos,
+      scope: regionScope,
+      shown: at.shown,
+    });
     const { set } = containerSet(builder, region, { lines, scope });
     if (set !== DecorationSet.empty) children.push(offset, offset + region.nodeSize, set);
   });
@@ -151,7 +159,7 @@ function pageSet(
 const documentSet = (builder: Builder, doc: ProseMirrorNode, at: RegionsAt) =>
   pagesSet(doc, ({ node, pos, index, section }) =>
     isDrawn(at.forced, index)
-      ? pageSet(builder, node, { ...at, scope: section.scope, pos })
+      ? pageSet(builder, node, { ...at, section, pos })
       : DecorationSet.empty,
   );
 

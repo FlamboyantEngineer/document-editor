@@ -88,6 +88,27 @@ describe('page regions', () => {
     ).toBe(0);
   });
 
+  it('DOCE-TEMPLATES-6.1 DOCE-TEMPLATES-8.1 shows a list token as authored and omits body-only nodes', () => {
+    const filled = setPageRegions(new Transform(document()), {
+      ...template,
+      header: {
+        content: [
+          { type: 'blockquote', content: [paragraph(text('{{list_of_figures}}'))] },
+          { type: 'contents', attrs: { kind: 'figures' } },
+          { type: 'pageBreak' },
+          paragraph(text('Heading'), { type: 'footnote', attrs: { id: 'n1' } }),
+        ],
+      },
+      sections: [],
+    }).doc;
+    const header = regionOf(filled, 0, 0);
+    expect(header.childCount).toBe(2);
+    expect(textIn(filled, 0, 0)).toBe('{{list_of_figures}}Heading');
+    expect(header.child(0).firstChild?.firstChild?.type.name).toBe('text');
+    expect(header.child(1).childCount).toBe(1);
+    expect(header.child(1).firstChild?.text).toBe('Heading');
+  });
+
   it("DOCE-TEMPLATES-6.2 shows a document section's own header and footer over its template's", () => {
     const doc = readDocumentFile(
       {

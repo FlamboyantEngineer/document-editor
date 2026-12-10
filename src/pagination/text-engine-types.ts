@@ -23,6 +23,7 @@ import type {
 import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import type { LayoutInputs } from './layout-inputs.js';
+import type { LayoutScope } from './layout-scope.js';
 
 /**
  * A width source: what Pretext measures through, and the font's bounding box that struts read
@@ -150,7 +151,7 @@ export interface TextEngineStats {
 
 /** A page header's, footer's or footnote area's height, its gap to the content and its children. */
 export interface RegionRoom {
-  /** Its height; 0 for an empty region, which the page does not draw. */
+  /** Its height, including the configured minimum for an empty header or footer. */
   readonly height: number;
   /** The space between it and the page's content. */
   readonly gap: number;
@@ -167,8 +168,8 @@ export interface PagesTextEngine {
   fonts(): FontFiles | null;
   /** The language the engine was made to lay the pages out in (DOCE-PAGINATION-9.7). */
   readonly language: string;
-  /** The layout inputs the engine records (DOCE-PAGINATION-13.12). */
-  inputs(): LayoutInputs;
+  /** The layout inputs, using current template metadata if the page settings still match. */
+  inputs(latestTemplate?: TemplateFile): LayoutInputs;
   /** Counts the measured document's numbers, with the template's footnote numbering when omitted. */
   number(doc: ProseMirrorNode, footnoteNumbering?: ResolvedFootnoteSettings['numbering']): void;
   /** A document's numbered headings and paragraphs, such as the pages'. */
@@ -192,7 +193,7 @@ export interface PagesTextEngine {
    * A top-level block of a section's page content, laid out with the words inserted in its text
    * blocks; one it cannot lay out takes no room, counted in its stats.
    */
-  measureBlock(node: ProseMirrorNode, scope: string | null, inserted?: InsertedTexts): LayoutBlock;
+  measureBlock(node: ProseMirrorNode, scope: LayoutScope, inserted?: InsertedTexts): LayoutBlock;
   /**
    * The top-level blocks of a section's page content, each as `measureBlock` gives it, kept by the
    * content's node while nothing they were laid out with outside their nodes changed
@@ -200,7 +201,7 @@ export interface PagesTextEngine {
    */
   measureContent(
     content: ProseMirrorNode,
-    scope: string | null,
+    scope: LayoutScope,
     inserted?: InsertedTexts,
   ): readonly LayoutBlock[];
   /**
@@ -209,7 +210,7 @@ export interface PagesTextEngine {
    */
   measureRegion(
     node: ProseMirrorNode,
-    scope: string | null,
+    scope: LayoutScope,
     variables?: ReadonlyMap<string, string>,
   ): RegionRoom | null;
   /**
@@ -223,7 +224,7 @@ export interface PagesTextEngine {
    */
   regionLines(
     node: ProseMirrorNode,
-    scope: string | null,
+    scope: LayoutScope,
     variables?: ReadonlyMap<string, string>,
   ): ReadonlyMap<ProseMirrorNode, DrawnLines>;
   /** The lines of a top-level paragraph or heading on a page; null when the engine cannot. */
@@ -246,7 +247,7 @@ export interface PagesTextEngine {
    */
   objectBoxes(
     block: ProseMirrorNode,
-    scope: string | null,
+    scope: LayoutScope,
     inserted?: InsertedTexts,
   ): ReadonlyMap<ProseMirrorNode, ObjectBox>;
   /**

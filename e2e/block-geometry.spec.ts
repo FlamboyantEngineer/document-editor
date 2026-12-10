@@ -5,6 +5,7 @@ import {
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
+import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
 import { type GeometryMismatch, readBlockGeometry } from './block-geometry.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
@@ -113,6 +114,43 @@ const ZOOM_DOCUMENTS: readonly RegressionDocumentName[] = [
 ];
 const ZOOMS = [50, 67, 75, 90, 110, 125, 150, 200] as const;
 
+const paragraph = (text: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text }],
+});
+
+const fractionalPage: TemplateFile = {
+  formatVersion: 1,
+  id: 'fractional-page',
+  page: { size: 'A5', margins: { left: '18mm', right: '19mm' } },
+  styles: {
+    paragraph: { size: '16px', lineHeight: 1.5 },
+    table: { border: { width: '2px' }, cellPadding: '4px' },
+  },
+};
+
+const tallTable: StoredNode = {
+  type: 'table',
+  content: [
+    { type: 'caption', content: [{ type: 'text', text: 'Tall row' }] },
+    {
+      type: 'tableRow',
+      content: [
+        {
+          type: 'tableCell',
+          attrs: { rowHeight: 3200 },
+          content: [paragraph('In the table')],
+        },
+      ],
+    },
+  ],
+};
+
+const fractionalPageFile: DocumentFile = {
+  formatVersion: 1,
+  sections: [{ content: [paragraph('Before'), tallTable, paragraph('After')] }],
+};
+
 const kindOf = (found: GeometryMismatch) =>
   found.kind === 'overflow' ? 'page overflow' : `${found.block.split(' ')[0] ?? ''} ${found.kind}`;
 
@@ -133,6 +171,23 @@ test.describe('DOCE-LABS-8.10 planned block geometry is the drawn one', () => {
         expect(gone, 'known differences that no longer happen: remove them').toEqual([]);
       });
     }
+  }
+
+  for (const zoom of [50, 100, 200]) {
+    test(`DOCE-LABS-8.10 measures a tall table and normal text on a fractional page at ${String(zoom)}%`, async ({
+      page,
+    }) => {
+      await open(page, 'minimal-paragraph', zoom);
+      await page.evaluate(([file, template]) => window.regressionLab.load(file, template), [
+        fractionalPageFile,
+        fractionalPage,
+      ] as const);
+      const content = page.locator('.pm-page-content');
+      await expect(content.locator('> p[data-debug-height]')).toHaveCount(2);
+      await expect(content.locator('> [data-debug-type="table_figure"]')).toHaveCount(1);
+      await page.evaluate(() => window.stressLab.whenSettled());
+      expect(await readBlockGeometry(page)).toEqual([]);
+    });
   }
 
   // Lines are drawn in whole device pixels, so a zoom draws them otherwise than at 100 percent;
@@ -202,5 +257,36 @@ test.describe('DOCE-LABS-8.10 planned block geometry is the drawn one', () => {
     expect(kinds).toContain('paragraph height');
     expect(kinds).toContain('heading gap');
     expect(kinds).toContain('page overflow');
+  });
+
+  test('DOCE-LABS-8.10 image failures in geometry checks exclude editor separators', async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <style>
+        p, figure { height: 30px; margin: 0; }
+      </style>
+      <div class="de-document-editor__content">
+        <div class="pm-page" data-debug-used="90" data-debug-free="250">
+          <div class="pm-page-content">
+            <p data-debug-type="paragraph" data-debug-height="20" data-debug-top="0">
+              A trailing atom <img class="ProseMirror-separator" alt="">
+            </p>
+            <figure data-debug-type="figure" data-debug-height="20" data-debug-top="30">
+              <img src="data:image/png;base64,Y3V0" alt="Broken image">
+            </figure>
+            <figure data-debug-type="figure" data-debug-height="20" data-debug-top="60">
+              <img alt="Image without a source">
+            </figure>
+          </div>
+        </div>
+      </div>
+    `);
+    const heights = (await readBlockGeometry(page)).filter(({ kind }) => kind === 'height');
+    expect(heights).toMatchObject([
+      { block: 'paragraph 1#0', brokenImage: false },
+      { block: 'figure 1#0', brokenImage: true },
+      { block: 'figure 2#0', brokenImage: true },
+    ]);
   });
 });

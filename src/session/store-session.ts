@@ -310,10 +310,11 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
       if (!allowed())
         return { ok: false, error: failure('denied', 'The reader may not change the template.') };
       const pin = requestedPin ? { ...requestedPin } : null;
-      const changed = await changeTemplate({ host, signal, commit: { allowed } }, stores, pin);
+      const commit = { allowed, changed: saving?.changed };
+      const changed = await changeTemplate({ host, signal, commit }, stores, pin);
       if (!changed.ok) return changed;
-      follow.followTemplate(pin, changed.value.saved);
-      saving?.changed();
+      if (samePin(document.get()?.pin ?? null, pin))
+        follow.followTemplate(pin, changed.value.saved);
       return { ok: true, value: null };
     },
     ...drafts.members,

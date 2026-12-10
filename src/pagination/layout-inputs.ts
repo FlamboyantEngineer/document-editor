@@ -5,6 +5,7 @@ import type { FontFaceFile, FontFiles } from '../host/font-adapters.js';
 import {
   getDocumentLanguage,
   LAYOUT_RULES,
+  type LayoutRule,
   type LayoutRules,
   type ResolvedFootnoteSettings,
   type TemplateFile,
@@ -13,7 +14,9 @@ import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import { familyKey, fontFaceKey, uniqueFontFaces } from '../utils/font-keys.js';
 import { segmentationFingerprint } from '../utils/segmentation.js';
 import { fnv, stableKey } from '../utils/stable-key.js';
+import { isNumber } from '../utils/value-guards.js';
 import { portableTemplateOf } from './served-template.js';
+import { pageTemplateKey } from './template-layout-key.js';
 import type { TextEngineOptions } from './text-engine-types.js';
 
 /** The release of the Pretext fork the engine breaks lines with; a test checks it is installed. */
@@ -63,14 +66,12 @@ export interface LayoutInputs {
 
 // The version of the library's own layout in the key's prefix: moved by hand whenever the same
 // inputs lay a document out on other pages, or the key is made otherwise.
-const LAYOUT_KEY_VERSION = 26;
+const LAYOUT_KEY_VERSION = 27;
 
 // FNV-1a, 32 bits, as eight hex digits.
 const hashText = (text: string, seed?: number) => fnv(text, seed).toString(16).padStart(8, '0');
 
-// A template is hashed once for as long as it is kept, however many layouts read it. Its portable
-// form is hashed, unlike the engine holder's `templateKey`, which keeps an engine only for an equal
-// template, font names and all, and so compares the whole text, not a hash.
+// A template is hashed once for as long as it is kept, however many layouts read it.
 const templateHashes = new WeakMap<TemplateFile, string>();
 
 function templateHash(template: TemplateFile): string {
@@ -85,17 +86,24 @@ function templateHash(template: TemplateFile): string {
 // What a host's rules lay blocks out by, the same on every machine running the same host code: the
 // types they size with their sizeKeys (a function's identity differs by runtime), and the types
 // kept with a heading, ending a page or split by a rule of the host's.
+function sizedRevision(rule: LayoutRule) {
+  const { size, sizeKey } = rule;
+  if (!size) return null;
+  if (isNumber(sizeKey)) return ['number', Object.is(sizeKey, -0) ? '-0' : String(sizeKey)];
+  if (sizeKey === undefined) return [];
+  return ['string', sizeKey];
+}
+
 function rulesKey(rules: LayoutRules | undefined): string {
   const keys = Object.entries(rules ?? {}).flatMap(([type, rule]) => {
-    const parts = [
-      rule.size ? `size=${String(rule.sizeKey ?? '')}` : '',
-      rule.keepsWithHeading ? 'keepsWithHeading' : '',
-      rule.endsPage ? 'endsPage' : '',
-      rule.split ? 'split' : '',
-    ].filter(Boolean);
-    return parts.length ? [`${type}:${parts.join(',')}`] : [];
+    const sized = sizedRevision(rule);
+    const kept = Boolean(rule.keepsWithHeading);
+    const ends = Boolean(rule.endsPage);
+    const splits = Boolean(rule.split);
+    return sized || kept || ends || splits ? [[type, sized, kept, ends, splits] as const] : [];
   });
-  return keys.length ? hashText(keys.sort().join('\n')) : '';
+  keys.sort(([one], [other]) => (one < other ? -1 : 1));
+  return keys.length ? hashText(JSON.stringify(keys)) : '';
 }
 
 const namesKey = (names: Iterable<string>) => [...new Set(names)].sort().join(',');
@@ -106,7 +114,10 @@ function fontsKey(faces: readonly FontFaceFile[]): string {
   const families = new Map<string, string[]>();
   for (const face of uniqueFontFaces(faces, fontFaceKey)) {
     const family = familyKey(face.family);
-    families.set(family, [...(families.get(family) ?? []), fontFaceKey(face)]);
+    const key = fontFaceKey(face);
+    const keys = families.get(family);
+    if (keys) keys.push(key);
+    else families.set(family, [key]);
   }
   const fallback = faces[0] ? familyKey(faces[0].family) : '';
   const sorted = [...families].sort(([a], [b]) => (a < b ? -1 : 1));
@@ -147,10 +158,7 @@ export function layoutInputs(input: {
 
 /** The one key of a layout's inputs: equal for equal inputs, in any runtime; 64 bits of hash. */
 export function layoutInputsKey(inputs: LayoutInputs): string {
-  const text = Object.entries(inputs)
-    .sort(([one], [other]) => (one < other ? -1 : one > other ? 1 : 0))
-    .map(([name, value]) => `${name}=${value}`)
-    .join('\n');
+  const text = stableKey(inputs);
   return `${String(LAYOUT_KEY_VERSION)}-${hashText(text)}${hashText(text, 0x05_0c_5d_1f)}`;
 }
 
@@ -167,10 +175,11 @@ export function engineSources(options: TextEngineOptions) {
     template,
     fonts,
     language,
-    inputs: () =>
+    inputs: (latestTemplate = template) =>
       layoutInputs({
         fonts: fonts(),
-        template,
+        template:
+          pageTemplateKey(latestTemplate) === pageTemplateKey(template) ? latestTemplate : template,
         language,
         markup: options.markup?.() ?? 'all',
         codeLineNumbers: options.codeLineNumbers ?? false,

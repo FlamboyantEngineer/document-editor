@@ -32,8 +32,7 @@ export function readRegionGeometry(page: Page): Promise<RegionMismatch[]> {
     pages.forEach((sheet, index) => {
       const content = sheet.querySelector<HTMLElement>(':scope > .pm-page-content');
       if (!content || sheet.dataset.debugFootnotes === undefined) return;
-      const scale =
-        content.offsetWidth > 0 ? content.getBoundingClientRect().width / content.offsetWidth : 1;
+      const scale = content.currentCSSZoom;
       // A region's box and the margin that parts it from the content, in CSS pixels.
       const drawnRoom = (selector: string, side: 'marginBottom' | 'marginTop') => {
         const region = sheet.querySelector<HTMLElement>(`:scope > ${selector}`);

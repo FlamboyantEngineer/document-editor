@@ -33,6 +33,7 @@ export interface WorkspaceCore {
   ) => void;
   beginNavigation: () => AbortSignal;
   relist: () => void;
+  checkDraft: (draft: TemplateFile) => Promise<void>;
   onTemplateIdChange?: ((templateId: string | null) => void) | undefined;
   onRevisionChange?: ((revision: string | null) => void) | undefined;
 }
@@ -110,6 +111,7 @@ async function create(core: WorkspaceCore, draft: TemplateFile, { copy }: { copy
   const isCurrent = () => !navigation?.aborted && sameTemplate();
   const before = core.opened.current()?.draft;
   try {
+    await core.checkDraft(draft);
     const state = await valueOf(() => core.store.create(draft));
     if (copy) {
       core.relist();
@@ -132,10 +134,10 @@ async function create(core: WorkspaceCore, draft: TemplateFile, { copy }: { copy
 // Saves a draft on a base revision; a conflict leaves it for the reader to reload or keep.
 async function saveOn(core: WorkspaceCore, draft: TemplateFile, baseRevision: string) {
   const isCurrent = core.opened.tag();
-  const before = core.opened.current()?.draft;
   try {
+    await core.checkDraft(draft);
     const state = await valueOf(() => core.store.save(draft.id, { template: draft, baseRevision }));
-    settle(core, { state, stored: draft, before }, isCurrent);
+    settle(core, { state, stored: draft, before: draft }, isCurrent);
   } catch (error) {
     if (isCurrent() && isFailure(error, 'conflict')) core.setConflict(true);
     else if (isCurrent()) report(core, error);
@@ -231,12 +233,11 @@ export function workspaceRequests(core: WorkspaceCore) {
     reload: () => core.request(opened.current()?.draft.id ?? null, { store }),
     /** Saves the draft over the template as stored now. */
     overwrite: async () => {
-      const id = opened.current()?.draft.id;
-      if (id === undefined) return;
-      const isCurrent = opened.tag();
-      const latest = await reported(core, () => store.load(id));
       const draft = opened.current()?.draft;
-      if (isCurrent() && draft) await saveOn(core, draft, latest.revision);
+      if (!draft) return;
+      const isCurrent = opened.tag();
+      const latest = await reported(core, () => store.load(draft.id));
+      if (isCurrent()) await saveOn(core, draft, latest.revision);
     },
   };
 }

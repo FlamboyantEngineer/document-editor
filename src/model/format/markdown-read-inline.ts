@@ -95,6 +95,7 @@ function noteContent(id: number, context: InlineContext): StoredNode[] {
   const parts = tokens.flatMap((token) => {
     context.warnings.at(token.map?.[0]);
     if (token.type === 'inline') return [readInline(token.children ?? [], inner)];
+    if (isStandaloneBreak(token)) return [[{ type: 'lineBreak' }]];
     if (token.type === 'fence' || token.type === 'code_block' || token.type === 'math_block')
       return [[textNode(token.content.trim(), [])]];
     return [];
@@ -110,6 +111,10 @@ export function tokenMeta(token: Token): Fields {
   const meta: unknown = token.meta;
   return isFields(meta) ? meta : {};
 }
+
+/** A lone break is a block token in CommonMark, but still belongs to the inline content. */
+export const isStandaloneBreak = (token: Token): boolean =>
+  token.type === 'html_block' && /^<br\s*\/?>$/i.test(token.content.trim());
 
 function footnoteOf(token: Token, marks: readonly StoredMark[], context: InlineContext) {
   const { id, label } = tokenMeta(token);

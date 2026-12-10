@@ -3,6 +3,7 @@ import { addColumnAfter } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { readHtmlBlocks } from '../model/format/html.js';
 import {
   readDocumentFile,
   setPageRegions,
@@ -75,6 +76,39 @@ describe('editing regions in place', () => {
     template = { ...template, header: { content: text('Old and new') } };
     view.dispatch(view.state.tr.setMeta(documentSectionsKey, true));
     expect(getRegionEdits(view.state).has(regionKey(null, 'header'))).toBe(false);
+    view.destroy();
+  });
+
+  it('DOCE-SECTIONS-5.1 DOCE-FORMAT-2.4 keeps only region content from an in-place insertion', () => {
+    const template: TemplateFile = {
+      formatVersion: 1,
+      id: 't',
+      header: { content: text('Original') },
+    };
+    const changes: RegionChange[] = [];
+    const state = EditorState.create({
+      doc: twoPages(),
+      plugins: [
+        createRegionEditing({
+          enabled: () => true,
+          template: () => template,
+          onChange: (change) => changes.push(change),
+        }),
+      ],
+    });
+    const view = new EditorView(document.createElement('div'), {
+      state: state.apply(setPageRegions(state.tr, template, { editable: true })),
+    });
+    const content = readHtmlBlocks(
+      '<p>Inserted</p><hr data-page-break="manual">',
+      documentSchema,
+      document,
+    );
+    view.dispatch(view.state.tr.insert(3, content));
+    expect(changes.at(-1)?.content).toEqual([...text('Inserted'), ...text('Original')]);
+    const section = view.state.doc.firstChild;
+    expect(section?.child(0).firstChild?.textContent).toBe('InsertedOriginal');
+    expect(section?.child(1).firstChild?.textContent).toBe('InsertedOriginal');
     view.destroy();
   });
 

@@ -2,9 +2,6 @@
 // page of its snapshot as print lays it out, and the PDF print makes of the snapshot.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { printSnapshot } from '../src/document/index.js';
 
@@ -144,10 +141,9 @@ function missingWords(page: readonly string[], sheet: string): string[] {
 // The PostScript names of the fonts a PDF embeds, without their subset tags, by poppler's
 // `pdffonts`, which the CI runner installs with `pdftotext`.
 export function pdfFontNames(pdf: Buffer): string[] {
-  const dir = mkdtempSync(join(tmpdir(), 'print-fidelity-'));
-  const file = join(dir, 'print.pdf');
-  writeFileSync(file, pdf);
-  const listed = execFileSync('pdffonts', [file], { encoding: 'utf8' }).split('\n').slice(2);
+  const listed = execFileSync('pdffonts', ['-'], { input: pdf, encoding: 'utf8' })
+    .split('\n')
+    .slice(2);
   const names = listed.flatMap((row) => row.split(/\s+/u)[0] ?? []).filter(Boolean);
   return [...new Set(names.map((name) => name.replace(/^[A-Z]{6}\+/u, '')))].sort();
 }
@@ -158,15 +154,18 @@ export function pdfPageTexts(
   pages: number,
   order: 'reading' | 'layout' | 'stream' = 'reading',
 ): string[] {
-  const dir = mkdtempSync(join(tmpdir(), 'print-fidelity-'));
-  const file = join(dir, 'print.pdf');
-  writeFileSync(file, pdf);
-  return Array.from({ length: pages }, (_, index) => {
-    const page = String(index + 1);
-    const mode = order === 'reading' ? [] : [order === 'layout' ? '-layout' : '-raw'];
-    execFileSync('pdftotext', [...mode, '-f', page, '-l', page, file, join(dir, `${page}.txt`)]);
-    return readFileSync(join(dir, `${page}.txt`), 'utf8');
+  const mode = order === 'reading' ? [] : [order === 'layout' ? '-layout' : '-raw'];
+  const text = execFileSync('pdftotext', [...mode, '-', '-'], {
+    input: pdf,
+    encoding: 'utf8',
+    maxBuffer: Infinity,
+    stdio: ['pipe', 'pipe', 'pipe'],
   });
+  // Poppler ends every page with a form feed, including an empty page.
+  const sheets = text.split('\f');
+  if (sheets.pop() !== '' || sheets.length !== pages)
+    throw new Error(`Expected ${String(pages)} PDF pages, extracted ${String(sheets.length)}.`);
+  return sheets.map((sheet) => `${sheet}\f`);
 }
 
 // The text a page shows, in document order: each text node's text that is not clipped away by an

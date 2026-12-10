@@ -214,6 +214,39 @@ describe('TemplateWorkspace requests', () => {
   );
 
   it(
+    'DOCE-TEMPLATE-EDITOR-3.1 DOCE-TEMPLATE-EDITOR-3.2 reloads inherited values with the same parent id',
+    async () => {
+      const user = userEvent.setup();
+      const parent: TemplateFile = { ...MEMO, header: { height: '60px' } };
+      const child: TemplateFile = { ...REPORT, parent: parent.id };
+      const store = storeOf(parent, child);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId={child.id}
+          defaultPanelExpanded
+          host={{ templates: store }}
+          renderPreview={({ template }) => <div>Inherited height {template.header?.height}</div>}
+        />,
+      );
+      expect(await screen.findByText('Inherited height 60px', {}, LOADED)).toBeInTheDocument();
+      await store.save(parent.id, {
+        template: { ...parent, header: { height: '90px' } },
+        baseRevision: 'rev-1',
+      });
+      await store.save(child.id, {
+        template: { ...child, name: 'Their report' },
+        baseRevision: 'rev-1',
+      });
+      await rename(user, 'My report');
+      await user.click(saveButton());
+      await user.click(await screen.findByRole('button', { name: 'Reload' }, LOADED));
+      expect(await screen.findByText('Inherited height 90px', {}, LOADED)).toBeInTheDocument();
+      expect(await nameField()).toHaveValue('Their report');
+    },
+    SLOW,
+  );
+
+  it(
     'DOCE-TEMPLATE-EDITOR-3.3 says an id is taken only while the id field holds it',
     async () => {
       const user = userEvent.setup();

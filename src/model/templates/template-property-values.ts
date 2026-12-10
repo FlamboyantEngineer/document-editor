@@ -19,6 +19,9 @@ import {
  */
 export const TEMPLATE_ROOT_SIZE = 16;
 
+/** The size a relative paragraph size resolves against, in CSS pixels. */
+export const TEMPLATE_PARAGRAPH_SIZE = 12;
+
 // A `rem` length in pixels at the template's root size; any other length as written.
 function rootResolved(value: string): string {
   const match = /^(\d+(?:\.\d+)?)rem$/.exec(value);

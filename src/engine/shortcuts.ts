@@ -152,12 +152,16 @@ export function createShortcuts(
     key: shortcutsKey,
     state: { init: () => table, apply: (_tr, value) => value },
     props: {
-      handleKeyDown: (view, event) =>
-        !typesAltGraph(event) &&
-        bound.some(
-          ({ keys, command }) =>
-            pressesKey(event, keys) && command(view.state, view.dispatch, view),
-        ),
+      handleKeyDown(view, event) {
+        const held = modifiersOf(event);
+        return (
+          !typesAltGraph(event, held) &&
+          bound.some(
+            ({ keys, command }) =>
+              pressesKey(event, keys, held) && command(view.state, view.dispatch, view),
+          )
+        );
+      },
     },
   });
 }
@@ -217,8 +221,7 @@ function modifiersOf(event: KeyboardEvent): typeof NO_MODIFIERS {
 // never a shortcut. Browsers flag AltGr as a modifier of its own, and Windows also reports it, as
 // it treats a held Ctrl+Alt, as Ctrl and Alt with the character in `key`. A held Cmd is never
 // AltGr, so the Mac's Cmd+Option keys stay shortcuts in every browser.
-function typesAltGraph(event: KeyboardEvent): boolean {
-  const held = modifiersOf(event);
+function typesAltGraph(event: KeyboardEvent, held: typeof NO_MODIFIERS): boolean {
   if (held.meta) return false;
   if (held.altGraph) return true;
   if (!held.ctrl || !held.alt || Array.from(event.key).length !== 1) return false;
@@ -261,8 +264,7 @@ const PLAIN_CHARACTER = /^[a-z0-9]$/i;
 // or by its physical key where a modifier or the layout made that character another one than a
 // plain letter or digit (Shift on a digit, a held Alt on a Mac, a Cyrillic layout); a plain letter
 // always names itself, so Ctrl+Y on a German layout, where Y sits on the Z key, is never Ctrl+Z.
-function pressesKey(event: KeyboardEvent, keys: KeyOf): boolean {
-  const held = modifiersOf(event);
+function pressesKey(event: KeyboardEvent, keys: KeyOf, held: typeof NO_MODIFIERS): boolean {
   if (keys.ctrl === 'either' ? !(held.ctrl || held.meta) : held.ctrl !== keys.ctrl) return false;
   if (keys.meta !== 'either' && held.meta !== keys.meta) return false;
   if (held.alt !== keys.alt || held.shift !== keys.shift) return false;
@@ -271,11 +273,12 @@ function pressesKey(event: KeyboardEvent, keys: KeyOf): boolean {
   return !PLAIN_CHARACTER.test(pressed) && keys.code !== null && event.code === keys.code;
 }
 
-// Whether a key event presses a key name, Mod as Ctrl or Cmd.
-const matchesKey = (event: KeyboardEvent, name: string) =>
-  !typesAltGraph(event) && pressesKey(event, keyOf(name, 'either'));
-
 /** Whether a key event presses one of an action's keys. */
 export function isShortcutPress(table: ShortcutTable, id: ShortcutId, event: KeyboardEvent) {
-  return table[id].some((name) => matchesKey(event, name));
+  if (!table[id].length) return false;
+  const held = modifiersOf(event);
+  return (
+    !typesAltGraph(event, held) &&
+    table[id].some((name) => pressesKey(event, keyOf(name, 'either'), held))
+  );
 }

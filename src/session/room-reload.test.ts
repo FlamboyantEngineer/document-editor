@@ -507,6 +507,53 @@ describe('a room that refuses a change for its merge', () => {
     }
   });
 
+  it('DOCE-SESSION-3.11 keeps the replacement when an unbound write triggers a synchronous reload', async () => {
+    rooms = createSessionRooms({ documents: [{ id: 'doc', content: content('Intro') }] });
+    const { adapter, reload } = replaceable(rooms);
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    const provider = rooms.providerOf('ada');
+    if (!provider) throw new Error('The room did not open.');
+    const shared = new Doc();
+    applyUpdate(shared, encodeRoomDocument(content('Replacement'), { schema: documentSchema }));
+    provider.doc.once('update', () => reload(shared));
+    try {
+      session.update((state) =>
+        state.apply(state.tr.insertText('Refused ', positionOf(state.doc, 'Intro'))),
+      );
+      expect(session.lastReload.get()?.reason).toBe('conflict');
+      expect(textOf(stateOf(session))).toBe('Replacement');
+    } finally {
+      session.close();
+      shared.destroy();
+    }
+  });
+
+  it('DOCE-SESSION-3.11 ignores a state from the old binding after reloading the same shared document', async () => {
+    rooms = createSessionRooms({ documents: [{ id: 'doc', content: content('Intro') }] });
+    const { adapter, reload } = replaceable(rooms);
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    const shared = rooms.providerOf('ada')?.doc;
+    if (!shared) throw new Error('The room did not open.');
+    const old = stateOf(session);
+    reload(shared);
+    expect(session.lastReload.get()?.reason).toBe('conflict');
+    session.update(old.apply(old.tr.insertText('Late ', positionOf(old.doc, 'Intro'))));
+    expect(textOf(stateOf(session))).toBe('Intro');
+    expect(readContent(documentSchema, createRoomScope(shared).content)?.textContent).toBe('Intro');
+  });
+
   it.each(['failed', 'pending'] as const)(
     'DOCE-SESSION-3.11 retries a replacement room after a peer repins it with its first load %s',
     async (prior) => {

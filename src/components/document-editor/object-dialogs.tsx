@@ -18,12 +18,14 @@ import {
   type HostDialogProps,
   titleOf,
 } from './dialog-parts.js';
+import type { DocumentEditorProps } from './document-editor.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { DialogLoadFailed, lazyDialog } from './lazy-dialog.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
 import { LinkDialog } from './link-dialog.js';
 import { MathDialog } from './math-dialog.js';
+import type { EditorSession } from './save-status-item.js';
 import { SymbolDialog } from './symbol-dialog.js';
 import { DEFAULT_SYMBOLS } from './symbols.js';
 
@@ -79,15 +81,33 @@ const LinkedCodeDialog = /* @__PURE__ */ lazyDialog(
 /**
  * The dialog the editor shows, and the ways to open and close it. The dialogs change the document,
  * so they belong to a writer who can edit: a dialog asked for while they cannot is not kept, and
- * one open when they no longer can is closed for good, or it would open later, over whatever the
- * writer is doing by then.
+ * one open when they no longer can, or when the host switches documents, is closed for good.
  */
-export function useObjectDialog(editable: boolean) {
-  const [dialog, setDialog] = useState<ObjectDialog | null>(null);
-  if (!editable && dialog) setDialog(null);
-  const open: (dialog: ObjectDialog) => void = editable ? setDialog : ignore;
-  const close = useCallback(() => setDialog(null), []);
-  return { dialog: editable ? dialog : null, open, close };
+export function useObjectDialog({
+  isEditable = true,
+  session,
+  comments,
+}: Pick<DocumentEditorProps, 'isEditable' | 'session' | 'comments'>) {
+  const document = session?.document;
+  const documentId = comments?.documentId;
+  const [opened, setOpened] = useState<{
+    dialog: ObjectDialog;
+    document: EditorSession['document'];
+    documentId: string | undefined;
+  } | null>(null);
+  const current =
+    isEditable && opened && opened.document === document && opened.documentId === documentId;
+  if (opened && !current) setOpened(null);
+  const show = useCallback(
+    (dialog: ObjectDialog) => setOpened({ dialog, document, documentId }),
+    [document, documentId],
+  );
+  const close = useCallback(() => setOpened(null), []);
+  return {
+    dialog: current ? opened.dialog : null,
+    open: isEditable ? show : ignore,
+    close,
+  };
 }
 
 function captionTextOf(state: EditorState): string {

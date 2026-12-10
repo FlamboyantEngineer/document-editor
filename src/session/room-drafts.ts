@@ -29,6 +29,7 @@ interface RoomDraftsContext {
   schema: Schema;
   stores: SessionStores;
   labels?: Partial<SessionLabels> | undefined;
+  isCurrent: (room: OpenedRoom) => boolean;
 }
 
 // What keeps the draft of the current connection: `keeper` once the offline module has loaded.
@@ -113,10 +114,37 @@ function settleDraftConflict(
     : content;
 }
 
+function currentDocument(context: RoomDraftsContext, room: OpenedRoom) {
+  const shown = context.stores.document.get();
+  const { binding } = room;
+  if (!shown || !context.isCurrent(room) || !binding.owns(shown.state)) return null;
+  const held = binding.held(shown.state);
+  if (held === shown.state) return shown;
+  return { ...shown, state: held };
+}
+
+// A bound editor sends the settlement as usual. An unbound state sends it before publication,
+// so a provider's synchronous reload takes precedence over that state.
+function showDraftState(
+  { stores: { document }, isCurrent }: RoomDraftsContext,
+  room: OpenedRoom,
+  { state, send }: { state: EditorState; send: SendRoomDocument },
+) {
+  const shown = document.get();
+  const { binding } = room;
+  const currentBinding = () => isCurrent(room) && room.binding === binding;
+  if (!shown || !currentBinding() || !binding.owns(state)) return false;
+  send(room.connection.doc, { from: shown.state, to: state });
+  const current = document.get();
+  if (!currentBinding()) return false;
+  if (current?.state === shown.state) document.set({ ...current, state: binding.held(state) });
+  return currentBinding();
+}
+
 /** A room session's drafts, for one room connection after another. */
 export function createRoomDrafts(context: RoomDraftsContext) {
   const { schema, stores } = context;
-  const { document, conflicts } = stores;
+  const { conflicts } = stores;
   let placements: DocumentFile | null = null;
   const keeping: Keeping = {
     stop: () => undefined,
@@ -126,15 +154,6 @@ export function createRoomDrafts(context: RoomDraftsContext) {
   };
   const keep = (room: OpenedRoom) => keepDraft(context, keeping, room);
 
-  // Shows a state the session changed and sends its document to the room, so the change reaches
-  // every writer and the editor's binding keeps it.
-  const show = (room: OpenedRoom, state: EditorState, send: SendRoomDocument) => {
-    const shown = document.get();
-    if (!shown) return;
-    send(room.connection.doc, { from: shown.state, to: state });
-    document.set({ ...shown, state });
-  };
-
   return {
     /**
      * Starts on a connected room: merges `merged`, a draft of an older generation, into the room's
@@ -143,8 +162,8 @@ export function createRoomDrafts(context: RoomDraftsContext) {
     start: async (room: OpenedRoom, merged: RoomDraft | null) => {
       if (merged) {
         const { mergeRoomDraft, sendRoomDocument } = await loadOffline();
-        const shown = document.get();
-        if (!shown || keeping.closed) return;
+        const shown = currentDocument(context, room);
+        if (!shown) return;
         placements = null;
         const merge = mergeRoomDraft(shown.state, merged, {
           schema,
@@ -152,7 +171,10 @@ export function createRoomDrafts(context: RoomDraftsContext) {
             placements = content;
           },
         });
-        if (merge.transaction) show(room, shown.state.apply(merge.transaction), sendRoomDocument);
+        if (merge.transaction) {
+          const state = shown.state.apply(merge.transaction);
+          if (!showDraftState(context, room, { state, send: sendRoomDocument })) return;
+        }
         conflicts.set(merge.leftovers);
       }
       await keep(room);
@@ -178,20 +200,20 @@ export function createRoomDrafts(context: RoomDraftsContext) {
     },
     /** Settles a leftover: the reader's version, the room's, or both; then keeps the draft. */
     resolve: async (room: OpenedRoom | null, id: string, choice: MergeChoice) => {
+      if (!room) return;
+      const { sendRoomDocument } = await loadOffline();
       const leftover = conflicts.get().find((each) => each.id === id);
-      const shown = document.get();
-      if (!leftover || !shown || !room) return;
+      const shown = currentDocument(context, room);
+      if (!leftover || !shown) return;
       const content = writeDocumentFile(shown.state.doc, { template: shown.pin });
       const resolved = settleDraftConflict(content, leftover, { choice, placements });
       if (resolved === content) return;
       const read = readStored(resolved, schema);
       if (!read.ok) return;
-      const { sendRoomDocument } = await loadOffline();
-      if (document.get() !== shown || keeping.closed) return;
       const change = replaceDocumentContent(shown.state, read.value.doc);
       const { state, transactions } = shown.state.applyTransaction(change);
       if (change.docChanged && !transactions.length) return;
-      show(room, state, sendRoomDocument);
+      if (!showDraftState(context, room, { state, send: sendRoomDocument })) return;
       conflicts.set(conflicts.get().filter((each) => each !== leftover));
       if (!conflicts.get().length) placements = null;
       void keep(room);

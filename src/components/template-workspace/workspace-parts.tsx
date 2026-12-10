@@ -70,6 +70,7 @@ export function WorkspaceMessages({
               <Button
                 size="sm"
                 variant="ghost"
+                isDisabled={isInvalid || !!viewing}
                 onPress={() => void workspace.overwrite().catch(() => undefined)}
               >
                 {labels.overwrite}

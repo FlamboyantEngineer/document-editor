@@ -152,6 +152,21 @@ function missingFrom(pdf: Buffer, pages: readonly (readonly string[])[], streamO
 }
 
 test.describe('print on the layout engine lines', () => {
+  test('DOCE-PAGINATION-13.4 extracts an empty PDF sheet and checks the total sheet count', async ({
+    page,
+  }) => {
+    await page.setContent(
+      '<style>section + section { break-before: page; }</style>' +
+        '<section>First</section><section style="height: 1px"></section>' +
+        '<section>Last</section><section style="height: 1px"></section>',
+    );
+    const pdf = await page.pdf();
+    expect(pdfPageTexts(pdf, 4).map((sheet) => sheet.trim())).toEqual(['First', '', 'Last', '']);
+    expect(() => pdfPageTexts(pdf, 3)).toThrow('Expected 3 PDF pages, extracted 4.');
+    expect(() => pdfPageTexts(pdf, 5)).toThrow('Expected 5 PDF pages, extracted 4.');
+    expect(() => pdfPageTexts(Buffer.from('invalid PDF'), 1)).toThrow('Command failed: pdftotext');
+  });
+
   for (const name of NAMES) {
     test(`DOCE-PAGINATION-13.5 DOCE-PAGINATION-13.8 prints the snapshot of ${name} on the computed lines in the served faces`, async ({
       page,

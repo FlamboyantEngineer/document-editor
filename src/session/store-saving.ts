@@ -318,6 +318,6 @@ export function commitState(
   if (!shown) return;
   const state = isFunction(update) ? update(shown.state) : update;
   if (state === shown.state) return;
-  document.set({ ...shown, state });
-  if (!sameStoredContent(shown.state.doc, state.doc)) saving?.changed();
+  const changed = !sameStoredContent(shown.state.doc, state.doc);
+  document.set({ ...shown, state }, changed ? saving?.changed : undefined);
 }

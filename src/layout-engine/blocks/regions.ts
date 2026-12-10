@@ -37,7 +37,6 @@ export function layHeaderOrFooter(
   region: ProseMirrorNode,
   lay: Lay,
 ): RegionGeometry {
-  if (!region.childCount) return EMPTY;
   const stacked = stackedRegion(region, lay);
   if (isGeometry(stacked)) return stacked;
   const { children, span } = stackBoxes(stacked.blocks);

@@ -11,6 +11,7 @@ import type {
   TextSettings,
 } from '../model/format/template-format.js';
 import { resolveFontStack } from '../model/templates/template-css-values.js';
+import { TEMPLATE_PARAGRAPH_SIZE } from '../model/templates/template-property-values.js';
 import { resolveFootnoteSettings } from '../model/templates/template-scopes.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
@@ -67,7 +68,6 @@ type Defaults = Pick<TextSettings, 'lineHeight' | 'size'> & {
 };
 
 /** The size relative lengths resolve against when the paragraph style sets none. */
-const DEFAULT_PARAGRAPH_SIZE = 12;
 /** Chromium's ratio for `font-size: smaller`, which subscript and superscript use. */
 const SMALLER_RATIO = 1.2;
 const HEADING_SIZES = ['2em', '1.5em', '1.25em', '1.1em', '1em', '0.9em'];
@@ -165,7 +165,7 @@ function paragraphTypography(
   const text = custom
     ? over(paragraph, { ...custom, weight: custom.weight ?? 400, italic: custom.italic ?? false })
     : paragraph;
-  const base = custom?.size ? context.paragraph.size : DEFAULT_PARAGRAPH_SIZE;
+  const base = custom?.size ? context.paragraph.size : TEMPLATE_PARAGRAPH_SIZE;
   return blockOf(text, { lineHeight: 1.5, weight: 400, base }, context);
 }
 
@@ -173,11 +173,11 @@ function paragraphTypography(
 function scopeFonts(styles: TemplateStyles, fontStacks: FontStacks | undefined): ScopeFonts {
   const root: FontStyle = {
     family: 'serif',
-    size: DEFAULT_PARAGRAPH_SIZE,
+    size: TEMPLATE_PARAGRAPH_SIZE,
     weight: 400,
     italic: false,
   };
-  const paragraph = fontOf(styles.paragraph, root, { fontStacks, base: DEFAULT_PARAGRAPH_SIZE });
+  const paragraph = fontOf(styles.paragraph, root, { fontStacks, base: TEMPLATE_PARAGRAPH_SIZE });
   const codeSize = (around: number) => {
     const size = resolveSize(styles.codeBlock?.size, around);
     return size === null ? null : snap(size);

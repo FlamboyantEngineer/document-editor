@@ -26,6 +26,7 @@ import {
   getDocumentDirection,
   type ResolvedFootnoteSettings,
   resolveFootnoteSettings,
+  type TemplateFile,
 } from '../model/index.js';
 import { formatParagraphNumberingIndent } from '../model/numbering/paragraph-numbering.js';
 import { documentPages } from '../model/pagination/document-pages.js';
@@ -43,6 +44,8 @@ import type { PagesTextEngine } from './text-engine-types.js';
 
 /** What the pages were laid out with, beside their state. */
 interface PagesLayoutOptions {
+  /** The current template, whose metadata can change without a new page layout. */
+  readonly template?: TemplateFile | undefined;
   /** How the pages number their footnotes. */
   readonly footnoteNumbering?: ResolvedFootnoteSettings['numbering'] | undefined;
   /** Whether the pages are settled, with no font loading; the layout is provisional if not. */
@@ -227,7 +230,7 @@ export function pagesLayout(
   if (!engine) return null;
   const templateNumbering = resolveFootnoteSettings(engine.template).numbering;
   const footnoteNumbering = options.footnoteNumbering ?? templateNumbering;
-  const inputs = engine.inputs();
+  const inputs = engine.inputs(options.template);
   const numbering = engine.numbering(state.doc);
   const paragraphNumbers = drawnParagraphNumbers(numbering.paragraphs);
   const blocks = forcedBlocks(state, engine);

@@ -2,7 +2,7 @@
 // changes the store refused, replies still being written for the reader, such as an assistant's,
 // and other people writing in it. The cards show them as the thread's activity rows.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { hostResult } from '../../host/host-result.js';
 import type {
   CommentActivity,
@@ -47,6 +47,7 @@ const noActivity = (): Rows => new Map();
 // How many changes have been tracked, which keys each change's row apart from every other.
 let tracked = 0;
 const NO_TYPING: readonly CommentActivity[] = [];
+const noTyping = () => NO_TYPING;
 
 function withRow(
   rows: Rows,
@@ -96,19 +97,17 @@ function joinRows(...all: Rows[]): Rows {
 
 // Who else is writing in which thread, as a store that tells of it says.
 function useTyping(store: CommentStoreAdapter, documentId: string): Rows {
-  // What the store last told, and for which document, so another document starts with none.
-  const [told, setTold] = useState<{
-    store: CommentStoreAdapter;
-    documentId: string;
-    activity: readonly CommentActivity[];
-  } | null>(null);
-  useEffect(
-    () =>
-      store.subscribeActivity?.(documentId, (activity) => setTold({ store, documentId, activity })),
-    [store, documentId],
-  );
-  const activity =
-    told?.store === store && told.documentId === documentId ? told.activity : NO_TYPING;
+  const [activity, update] = useCommentDocumentState(documentId, noTyping, store);
+  useEffect(() => {
+    let watching = true;
+    const stop = store.subscribeActivity?.(documentId, (activity) => {
+      if (watching) update(() => activity);
+    });
+    return () => {
+      watching = false;
+      stop?.();
+    };
+  }, [store, documentId, update]);
   return useMemo(() => {
     const rows = new Map<string, ThreadActivity[]>();
     for (const { threadId, person } of activity) {
@@ -132,7 +131,7 @@ export function useThreadActivity(
     failed: string;
   },
 ) {
-  const [local, setLocal] = useCommentDocumentState(documentId, noActivity);
+  const [local, setLocal] = useCommentDocumentState(documentId, noActivity, store);
   const typing = useTyping(store, documentId);
   const track = useCallback(
     async <T>(threadId: string, change: TrackedChange, made: Promise<T>): Promise<T> => {

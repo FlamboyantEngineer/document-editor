@@ -190,19 +190,21 @@ Verification: `src/model/templates/template-compose.test.ts`
 
 Link and footnote definitions shall be visible throughout the document, including those inside quotes and list items. The first definition of each kind and label shall win. A quote or list item emptied by the reader shall contain an empty paragraph, and a list item that starts with anything other than a paragraph, such as a nested list, a quote, a heading, code, display math, a table or a figure, shall start with an empty paragraph, as the editor holds such an item, so that every document the reader gives reads with `readDocumentFile` with no problem. A short table body row shall be filled with empty cells using the header width and column alignment.
 
-Implementation: `src/model/format/markdown-read.ts`, `src/model/format/markdown-read-blocks.ts`, `src/model/format/markdown-read-inline.ts`, `src/model/format/markdown-read-math.ts`, `src/model/format/markdown-read-variables.ts`
-Verification: `src/model/format/markdown-read.test.ts`
+The writer's inline math span (DOCE-FORMAT-4.4) shall read as inline math, decoding its source character references once. The reader shall still report other spans as unknown HTML.
+
+Implementation: `src/model/format/markdown-read.ts`, `src/model/format/markdown-read-blocks.ts`, `src/model/format/markdown-read-inline.ts`, `src/model/format/markdown-read-math.ts`, `src/model/format/markdown-read-variables.ts`, `src/model/format/markdown/math-html.ts`
+Verification: `src/model/format/markdown-read.test.ts`, `src/model/format/markdown-round-trip.test.ts`
 
 ### DOCE-IMPORT-4.2 - Markdown left out
 
-An HTML block and an HTML tag the reader does not read shall be left out, the tag keeping its text, each with a `content-left-out` warning naming it. Warnings shall follow their source order across blocks and inline tags (DOCE-IMPORT-1.3). A cited footnote definition shall report each source warning once at its position, however many references cite the definition. Unused footnote definitions shall add no warnings.
+An HTML block shall be left out with a `content-left-out` warning, except a standalone `<br>`, which shall read as a paragraph with a line break, or as a line break inside a footnote. An HTML tag the reader does not read shall be left out, keeping its text, with a `content-left-out` warning naming it. Warnings shall follow their source order across blocks and inline tags (DOCE-IMPORT-1.3). A cited footnote definition shall report each source warning once at its position, however many references cite the definition. Unused footnote definitions shall add no warnings.
 
 Implementation: `src/model/format/markdown-read.ts`, `src/model/format/markdown-read-inline.ts`, `src/model/format/markdown-read-blocks.ts`, `src/model/format/markdown-read-depth.ts`, `src/model/format/markdown-read-warnings.ts`
-Verification: `src/model/format/markdown-read.test.ts`
+Verification: `src/model/format/markdown-read.test.ts`, `src/model/format/markdown-round-trip.test.ts`
 
 ### DOCE-IMPORT-4.3 - Reading back the writer
 
-A paragraph whose text is all in italics, after a figure or a captionless code block or before a table as the writer places a caption, shall be that object's caption, its italics taken off and its other formats and footnotes kept. Markdown that `writeMarkdown` (DOCE-FORMAT-4.1) wrote for a document of the regression set shall read into a document that `readDocumentFile` reads and that `writeMarkdown` writes as the same Markdown, apart from spaces at line ends, except where the writer itself drops content, which shall then write the same Markdown a second time.
+A paragraph whose text is all in italics, after a figure or a captionless code block or before a table as the writer places a caption, shall be that object's caption, its italics taken off and its other formats, footnotes and line breaks kept. Markdown that `writeMarkdown` (DOCE-FORMAT-4.1) wrote for a document of the regression set shall read into a document that `readDocumentFile` reads and that `writeMarkdown` writes as the same Markdown, apart from spaces at line ends, except where the writer itself drops content, which shall then write the same Markdown a second time.
 
 Implementation: `src/model/format/markdown-read.ts`, `src/model/format/markdown-read-captions.ts`
 Verification: `src/model/format/markdown-read.test.ts`, `src/model/format/markdown-round-trip.test.ts`

@@ -26,7 +26,7 @@ import { applyJoin, type JoinPlan, planJoin } from './suggested-joins.js';
 import { cannotSuggestDeleting, inUnmarkedText, wholeBlocks } from './suggested-objects.js';
 import { isBlocksPaste, suggestPaste } from './suggested-paste.js';
 import { replacesWholeBlocks, suggestWholeBlocks } from './suggested-replacement.js';
-import { isSystemChange } from './transaction-kind.js';
+import { isSystemChange, keepInputTiming } from './transaction-kind.js';
 
 /** Marks a transaction a suggestion built or decided, which suggest mode leaves as it is. */
 export const suggestionsKey = new PluginKey('suggestions');
@@ -115,11 +115,13 @@ export function suggestDeletion(
   }
   // A marker of the writer's own footnote whose entry holds others' text stays, as a suggested
   // deletion: taking it back would delete that text with the entry (DOCE-SUGGESTIONS-1.3).
-  const own = runs.filter(
-    (run) => isOwnInsertedText(run.marks, author) && !marksOthersNote(tr.doc, { ...run, author }),
+  const own = new Set(
+    runs.filter(
+      (run) => isOwnInsertedText(run.marks, author) && !marksOthersNote(tr.doc, { ...run, author }),
+    ),
   );
   for (const run of runs) {
-    if (own.includes(run) || suggestionOf(run.marks, deletion)) continue;
+    if (own.has(run) || suggestionOf(run.marks, deletion)) continue;
     addMarkInOrder(tr, run, markOf(suggesting, deletion, group));
   }
   const removals = [
@@ -367,7 +369,7 @@ export function suggestTransaction(
     return tr;
   // Undo and redo replay changes that were already suggestions, so they stay as they are.
   if (isHistoryTransaction(tr)) return tr;
-  const out = state.tr.setMeta(suggestionsKey, 'suggest');
+  const out = keepInputTiming(state.tr.setMeta(suggestionsKey, 'suggest'), tr);
   const caret = rewriteSteps({ tr: out, insertion, deletion, author, newId }, tr, state.selection);
   if (caret === null) return null;
   if (caret !== undefined) {

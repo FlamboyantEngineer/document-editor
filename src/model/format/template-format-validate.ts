@@ -10,7 +10,7 @@ import { isStoredContent } from './document-file-shape.js';
 import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES, type StoredNode } from './document-format.js';
 import { readDocumentFile, readStoredContent } from './document-format-convert.js';
 import { isStoredFile, type StoredFile } from './format-upgrade.js';
-import { BODY_ONLY_NAMES, firstBodyOnly } from './region-content.js';
+import { firstBodyOnly } from './region-content.js';
 import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from './template-format.js';
 import { pageRoomErrors } from './template-format-room.js';
 import { type SettingShape, TEMPLATE_SHAPE } from './template-format-shape.js';
@@ -40,15 +40,16 @@ export interface TemplateValidationOptions {
   /** The schema a template's content is read with; without one, content is not checked. */
   schema?: Schema | undefined;
   /**
-   * The template it inherits, resolved, whose page and regions it takes where it sets none; without
-   * one, the base template's.
+   * The resolved template it inherits, whose page and regions it takes where it sets none. Defaults
+   * to the base template. Use null for a root with no inheritance.
    */
-  parent?: TemplateFile | undefined;
+  parent?: TemplateFile | null | undefined;
 }
 
 interface Walk {
   path: string;
   errors: string[];
+  contentErrors: string[];
   schema: Schema | undefined;
 }
 
@@ -101,8 +102,9 @@ function checkContent<V>(value: V, walk: Walk, region = false): void {
   // Body-only content, at any depth, needs no schema to be found (DOCE-FORMAT-2.4).
   const bodyOnly = region ? firstBodyOnly(value) : null;
   if (bodyOnly) {
-    const name = BODY_ONLY_NAMES[bodyOnly.kind];
-    walk.errors.push(`${path}: ${bodyOnly.path}: a page header or footer does not allow ${name}`);
+    walk.contentErrors.push(
+      `${path}: ${bodyOnly.path}: a page header or footer does not allow ${bodyOnly.name}`,
+    );
   }
   if (!walk.schema) return;
   try {
@@ -111,10 +113,10 @@ function checkContent<V>(value: V, walk: Walk, region = false): void {
       walk.schema,
     );
     const unheld = region && !bodyOnly ? unheldByRegion(value, walk.schema) : null;
-    if (unheld) walk.errors.push(`${path}: ${unheld}`);
+    if (unheld) walk.contentErrors.push(`${path}: ${unheld}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'is not valid content';
-    walk.errors.push(`${path}: ${message.replace(/^sections\[0\]\.content/, '')}`);
+    walk.contentErrors.push(`${path}: ${message.replace(/^sections\[0\]\.content/, '')}`);
   }
 }
 
@@ -245,12 +247,13 @@ export function validateTemplateFile(
   if (template.formatVersion !== TEMPLATE_FORMAT_VERSION) {
     return [`template.formatVersion must be ${String(TEMPLATE_FORMAT_VERSION)}`];
   }
-  const walk: Walk = { path: 'template', errors: [], schema: options.schema };
+  const walk: Walk = { path: 'template', errors: [], contentErrors: [], schema: options.schema };
   const { formatVersion: _version, ...settings } = template;
   checkValue(TEMPLATE_SHAPE, settings, walk);
   return [
     ...identityErrors(template),
     ...walk.errors,
+    ...walk.contentErrors,
     ...referenceErrors(template, options.referenceTypes),
     ...customStyleErrors(template.styles, 'template'),
     // Images and the room a page leaves are looked for only in settings of the right shape, which

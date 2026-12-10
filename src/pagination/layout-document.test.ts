@@ -15,6 +15,7 @@ import {
   resolveTemplateFile,
   setPageRegions,
   type StoredNode,
+  type StoredSection,
   type TemplateFile,
 } from '../model/index.js';
 import {
@@ -51,10 +52,17 @@ function layOut(
   template: TemplateFile,
   paragraphs: number,
   pageHeight: number,
-  more: Partial<DocumentLayoutOptions> & { regionRoom?: RegionRoomBy } = {},
+  more: Partial<DocumentLayoutOptions> & {
+    regionRoom?: RegionRoomBy;
+    storedSection?: Pick<StoredSection, 'name' | 'header' | 'footer'>;
+  } = {},
 ): PageMetric[] {
+  const { regionRoom, storedSection, ...options } = more;
   const content = Array.from({ length: paragraphs }, (_, index) => line(text(`Line ${index}`)));
-  const { doc } = readDocumentFile({ formatVersion: 1, sections: [{ content }] }, documentSchema);
+  const { doc } = readDocumentFile(
+    { formatVersion: 1, sections: [{ ...storedSection, content }] },
+    documentSchema,
+  );
   const state = EditorState.create({
     doc: setPageRegions(new Transform(doc), template).doc,
     plugins: [createPageVariables()],
@@ -62,7 +70,6 @@ function layOut(
   const real = createPagesTextEngine({
     template,
   });
-  const { regionRoom, ...options } = more;
   const engine: PagesTextEngine = regionRoom
     ? { ...real, measureRegion: (node, scope, texts) => regionRoom(texts) }
     : real;
@@ -153,6 +160,42 @@ const roomOfRegions: RegionRoomBy = (texts) => {
 };
 
 describe('headers and footers showing page numbers', () => {
+  it('DOCE-PAGINATION-11.10 breaks the body around empty headers and a gap-only footer', () => {
+    const unconfigured = templateWith({});
+    const template: TemplateFile = {
+      ...unconfigured,
+      header: { content: [], height: '10px', spacingToContent: '5px' },
+      footer: { content: [], spacingToContent: '10px' },
+    };
+    expect(layOut(unconfigured, 3, 71)).toHaveLength(1);
+    const pages = layOut(template, 3, 71);
+    expect(pages).toHaveLength(2);
+    expect(pages.map(({ header, footer, available }) => [header, footer, available])).toEqual([
+      [15, 10, 46],
+      [15, 10, 46],
+    ]);
+  });
+
+  it('DOCE-PAGINATION-11.10 uses stored section geometry over configured template rooms', () => {
+    const template: TemplateFile = {
+      ...templateWith({}),
+      header: { content: [], height: '10px', spacingToContent: '5px' },
+      sections: [{ name: 'main', footer: { height: '4px', spacingToContent: '6px' } }],
+    };
+    const pages = layOut(template, 3, 71, {
+      storedSection: {
+        name: 'main',
+        header: { height: '0px', spacingToContent: '0px' },
+        footer: { height: '0px', spacingToContent: '0px', inherit: true },
+      },
+    });
+    expect(pages).toHaveLength(2);
+    expect(pages.map(({ header, footer, available }) => [header, footer, available])).toEqual([
+      [0, 10, 61],
+      [0, 10, 61],
+    ]);
+  });
+
   beforeEach(() => {
     installFakeCanvas();
     // The test DOM lays nothing out: every region the view draws has some height.

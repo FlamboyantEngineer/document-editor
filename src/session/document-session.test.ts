@@ -431,6 +431,36 @@ describe('store-mode saving', () => {
     }
   });
 
+  it.each(['body', 'template'] as const)(
+    'DOCE-SESSION-2.2 saves a %s change from its document notification',
+    async (change) => {
+      const pin = { id: 'letter' };
+      const host = createMemoryHost({
+        documents: [{ id: 'doc', content: DOCUMENT }],
+        templates: [{ formatVersion: 1, id: pin.id }],
+      });
+      const session = open(host, 60_000);
+      expect(await session.ready).toBe(true);
+      const saved = deferred<boolean>();
+      const stop = session.document.subscribe(() => {
+        stop();
+        void session.save().then(saved.resolve);
+      });
+      try {
+        if (change === 'body') typeText(session, 'New ');
+        else expect((await session.setTemplate(pin)).ok).toBe(true);
+        expect(await saved.promise).toBe(true);
+        const loaded = await host.documents.load('doc');
+        expect(loaded.ok).toBe(true);
+        if (change === 'body') expect(JSON.stringify(loaded)).toContain('HNew ello');
+        else expect(loaded).toMatchObject({ value: { content: { template: pin } } });
+      } finally {
+        stop();
+        session.close();
+      }
+    },
+  );
+
   it('DOCE-SESSION-2.6 commits what the editor holds back before it saves, until released', async () => {
     const host = hostWith();
     const session = open(host);

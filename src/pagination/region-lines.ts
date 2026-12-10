@@ -9,6 +9,7 @@ import type {
   EntryLayout,
   RegionGeometry,
 } from '../layout-engine/blocks/types.js';
+import { blockPlace, type LayoutScope, layoutScopeKey } from './layout-scope.js';
 import { footnoteNumbersKey } from './nested-lines.js';
 import type { LineRecording } from './numbered-text.js';
 import type { DrawnLines, RegionRoom } from './text-engine-types.js';
@@ -122,13 +123,13 @@ export function createRegionLines(source: RegionSource) {
   return {
     lay(
       node: ProseMirrorNode,
-      scope: string | null,
+      scope: LayoutScope,
       variables?: ReadonlyMap<string, string>,
     ): LaidRegion {
       const markup = source.markupKey?.(node) ?? '';
       const numbers = footnoteNumbersKey(node, source.footnoteOf);
       const variablesKey = variables ? undefined : source.variablesKey;
-      const placeKey = `${scope ?? ''}|${variables ? JSON.stringify([...variables]) : '-'}`;
+      const placeKey = `${layoutScopeKey(scope)}|${variables ? JSON.stringify([...variables]) : '-'}`;
       const key = `${placeKey}|${variablesKey?.(node) ?? ''}|${numbers}|${markup}${contentsKey(node)}`;
       const regions = kept.get(node) ?? new Map<string, LaidRegion>();
       const found = regions.get(key);
@@ -137,8 +138,7 @@ export function createRegionLines(source: RegionSource) {
         regions.set(key, found);
         return found;
       }
-      const width = source.widthOf(scope);
-      const place = variables ? { width, scope, variables } : { width, scope };
+      const place = { ...blockPlace(scope, source.widthOf), variables };
       const entry = entries.layout(placeKey, variablesKey);
       const before = source.provisional();
       const { laid: result, lines } = source.recording.record(() =>

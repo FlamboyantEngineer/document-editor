@@ -2,7 +2,7 @@
 // box the browser drew them on, page by page. The reader knows nothing of how lines are forced: it
 // takes a block's own text, leaves out what the writer cannot edit (atoms and widgets drawn beside
 // the text) but for the box an inline atom takes on its line, and starts a line where a character or
-// an atom goes back before the end of the box drawn before it and down, or lies wholly below the line.
+// an atom goes back before the box drawn before it and down, or lies wholly below the line.
 
 import type { Page } from '@playwright/test';
 
@@ -80,6 +80,7 @@ export function readDrawnLines(
     ([asked, pagesSelector]) => {
       const pages = [...document.querySelectorAll(pagesSelector)];
       const range = document.createRange();
+      const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
       // Not editable but read as text: a footnote marker's number and a variable's value.
       const ATOM_TEXT =
         '.ProseMirror-widget, .footnote-reference, [data-footnote-reference], [data-template-variable]';
@@ -87,12 +88,11 @@ export function readDrawnLines(
       // caption line and a footnote entry's number.
       const BESIDE_ATOMS =
         '.ProseMirror-widget, .de-code-gutter, .doc-linked-code-caption-line, .pm-footnote-entry-number';
-      // Where a node is drawn: a character of a text node, or a hard break, whose box an empty line
-      // between two breaks has though it holds no character.
-      const boxOf = (node: Node, index: number) => {
+      // A grapheme's box, or a hard break's, which an empty line has though it holds no text.
+      const boxOf = (node: Node, index: number, length: number) => {
         if (node.nodeType === Node.TEXT_NODE) {
           range.setStart(node, index);
-          range.setEnd(node, index + 1);
+          range.setEnd(node, index + length);
         } else range.selectNode(node);
         return [...range.getClientRects()].find((each) => each.height > 0);
       };
@@ -131,20 +131,29 @@ export function readDrawnLines(
         // The line being read, from its highest top to its lowest bottom, and the box drawn last.
         let row: { top: number; bottom: number } | null = null;
         let last: DOMRect | null = null;
-        // A character, or a hard break, starts the next line where it goes back before the end of
-        // the box drawn last and down, or lies wholly below the line, as the next line's first does; a
+        type BoxKind = 'text' | 'atom' | 'break';
+        let lastKind: BoxKind = 'text';
+        // A grapheme, or a hard break, starts the next line where it goes back before the box
+        // drawn last and down, or lies wholly below the line, as the next line's first does; a
         // superscript followed by text or a subscript stays on its line whatever their heights, as
         // the guard reads rows (DOCE-PAGINATION-11.4). A hard break wholly below the line starts
         // the next, wherever it is drawn along it: after words the block does not hold, as a
         // caption's label in parts. One drawn nowhere, such as a collapsed space, stays on the
         // line it follows.
-        const place = (rect: DOMRect | undefined, isBreak = false) => {
+        const place = (rect: DOMRect | undefined, kind: BoxKind = 'text') => {
           if (!rect) return;
           if (row && last) {
-            const back = startOf(rect) < endOf(last) - 1.5 && rect.top > row.top + 2;
+            const shift = startOf(rect) - startOf(last);
+            const sameStart = Math.abs(shift) <= 0.5 && last.width > 1.5 && rect.top > last.top + 2;
+            // A wide atom can stand alone, with the next line indented into its width.
+            const belowAtom =
+              lastKind === 'atom' && shift < last.width - 1.5 && rect.top > last.top + 2;
+            const back = (shift < -1.5 || sameStart || belowAtom) && rect.top > row.top + 2;
             const below =
               rect.top >= row.bottom - 0.5 &&
-              (isBreak || startOf(rect) <= endOf(last) + 0.5 || rect.top >= row.bottom + 2);
+              (kind === 'break' ||
+                startOf(rect) <= endOf(last) + 0.5 ||
+                rect.top >= row.bottom + 2);
             if (back || below) {
               lines.push(line);
               line = '';
@@ -155,6 +164,7 @@ export function readDrawnLines(
             ? { top: Math.min(row.top, rect.top), bottom: Math.max(row.bottom, rect.bottom) }
             : { top: rect.top, bottom: rect.bottom };
           last = rect;
+          lastKind = kind;
         };
         // Text the writer cannot edit is drawn beside the block's own: an atom's node view, a widget
         // inside the block. A block that is locked as a whole, such as a template's, is still read.
@@ -206,18 +216,21 @@ export function readDrawnLines(
         );
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           if (node instanceof Element && node.nodeName !== 'BR') {
-            place([...node.getClientRects()].find((each) => each.height > 0));
+            place(
+              [...node.getClientRects()].find((each) => each.height > 0),
+              'atom',
+            );
             continue;
           }
           if (!ownText(node)) continue;
           if (node.nodeName === 'BR') {
-            place(boxOf(node, 0), true);
+            place(boxOf(node, 0, 0), 'break');
             continue;
           }
           const text = node.nodeValue ?? '';
-          for (let index = 0; index < text.length; index += 1) {
-            place(boxOf(node, index));
-            line += text[index] === ' ' ? ' ' : text[index];
+          for (const { index, segment } of graphemes.segment(text)) {
+            place(boxOf(node, index, segment.length));
+            line += segment.replaceAll('\u00a0', ' ');
           }
         }
         lines.push(line);

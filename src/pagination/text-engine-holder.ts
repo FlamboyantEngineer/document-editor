@@ -1,6 +1,6 @@
 // Holds a projection's text layout engine: the engine module loads on first use, so an editor in the
-// web layout never loads it, and the engine is made again for each template the pages are laid out with, when code's line
-// numbers are turned on or off, and when the language the document is laid out in changes. It
+// web layout never loads it, and the engine is made again when the template's settings reach the
+// pages, when code's line numbers change, or when the language the document is laid out in changes. It
 // measures with the fonts the host serves (DOCE-HOST-1.14.1), and asks for a family a new
 // template names.
 
@@ -15,9 +15,9 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
-import { stableKey } from '../utils/stable-key.js';
 import { listTemplateFontFamilies } from './fonts.js';
 import type { PagesFonts, ServedFonts } from './served-fonts.js';
+import { pageTemplateKey } from './template-layout-key.js';
 import type { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
@@ -153,10 +153,10 @@ function makingNow(setting: TextLayoutSetting): Making {
   };
 }
 
-// Whether an engine made for one setting serves another: an equal template, as a host that
-// builds its template on each render hands over, keeps it.
+// Changing a template's metadata leaves the engine and all its measurements ready to reuse.
 const sameMaking = (made: Making, now: Making) =>
-  sameTemplate(made.template, now.template) &&
+  (made.template === now.template ||
+    pageTemplateKey(made.template) === pageTemplateKey(now.template)) &&
   made.codeLineNumbers === now.codeLineNumbers &&
   made.language === now.language &&
   made.hostViews.length === now.hostViews.length &&
@@ -191,24 +191,6 @@ function numberedLike(engine: PagesTextEngine, counted: Counted) {
     count(doc, footnoteNumbering);
   };
 }
-
-// Each template's content as text, read once for as long as it is kept: a template is never
-// changed in place.
-const templateKeys = new WeakMap<TemplateFile, string>();
-
-function templateKey(template: TemplateFile): string {
-  let key = templateKeys.get(template);
-  if (key === undefined) {
-    key = stableKey(template);
-    templateKeys.set(template, key);
-  }
-  return key;
-}
-
-// Whether a template is the engine's own or an equal copy, as a host that builds its template on
-// each render hands over; either keeps the engine and every block it laid out.
-const sameTemplate = (made: TemplateFile, template: TemplateFile) =>
-  made === template || templateKey(made) === templateKey(template);
 
 /**
  * Loads and holds a text layout engine; `changed` is told when served faces arrive, which makes the

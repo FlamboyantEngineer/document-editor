@@ -95,18 +95,20 @@ async function selectFrom(page: Page, text: string, length: number) {
 
 interface Composition {
   /** The key the input method sends before it composes. */
-  readonly key?: 'Process' | 'Dead';
+  readonly key?: 'Process' | 'Dead' | null;
   readonly steps: readonly string[];
   /** The committed text, or null for a cancelled composition. */
   readonly commit: string | null;
 }
 
 async function compose(cdp: CDPSession, { key = 'Process', steps, commit }: Composition) {
-  await cdp.send('Input.dispatchKeyEvent', {
-    type: 'rawKeyDown',
-    key,
-    windowsVirtualKeyCode: key === 'Dead' ? 222 : 229,
-  });
+  if (key) {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown',
+      key,
+      windowsVirtualKeyCode: key === 'Dead' ? 222 : 229,
+    });
+  }
   for (const text of steps) {
     await cdp.send('Input.imeSetComposition', {
       text,
@@ -164,6 +166,11 @@ test.describe('composition while suggesting', () => {
   const cases: readonly (readonly [string, () => Composition, (page: Page) => Promise<void>])[] = [
     ['a word, three steps', () => JAPANESE, (page) => selectFrom(page, SENTENCE, 5)],
     [
+      'a word without a preliminary key',
+      () => ({ ...JAPANESE, key: null }),
+      (page) => selectFrom(page, SENTENCE, 5),
+    ],
+    [
       'a word, Latin then kana',
       () => ({ steps: ['k', 'か', 'かん'], commit: '漢' }),
       (page) => selectFrom(page, SENTENCE, 5),
@@ -171,6 +178,11 @@ test.describe('composition while suggesting', () => {
     [
       'a word, cancelled',
       () => ({ steps: ['に', 'にほ'], commit: null }),
+      (page) => selectFrom(page, SENTENCE, 5),
+    ],
+    [
+      'a word without a preliminary key, cancelled',
+      () => ({ key: null, steps: ['に', 'にほ'], commit: null }),
       (page) => selectFrom(page, SENTENCE, 5),
     ],
     [
@@ -219,6 +231,25 @@ test.describe('composition while suggesting', () => {
       if (commit) expect(composed).toContain(commit);
     });
   }
+
+  test('DOCE-SUGGESTIONS-3.9 one undo restores the selection replaced by composition', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('suggestions');
+    await selectFrom(page, SENTENCE, 5);
+    const before = await readSuggested(page);
+    const cdp = await page.context().newCDPSession(page);
+    await compose(cdp, JAPANESE);
+    await cdp.detach();
+    const composed = await readSettled(page);
+    expect(composed).toContain('日本');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => readSuggested(page)).toBe(before);
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe(SENTENCE);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect.poll(() => readSuggested(page)).toBe(composed);
+  });
 
   test('DOCE-SUGGESTIONS-3.9 DOCE-COLLAB-4.16 ends composing over a selection in a room as typing there does, for both writers', async ({
     lab,

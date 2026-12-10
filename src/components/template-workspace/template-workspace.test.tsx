@@ -83,12 +83,12 @@ describe('TemplateWorkspace', () => {
           defaultTemplateId="report"
           defaultPanelExpanded
           host={{ templates: store }}
+          renderPreview={() => null}
         />,
       );
       await rename(user, 'Annual report');
       const save = saveButton();
-      // The label lasts two seconds. Observe the button before pressing it so the preview's
-      // render can take as long as it needs without hiding the result from this assertion.
+      // The label lasts two seconds. Start observing it before pressing the button.
       const saveAndSee = (name: string | RegExp) =>
         Promise.all([
           waitFor(() => expect(save).toHaveAccessibleName(name), { ...LOADED, container: save }),

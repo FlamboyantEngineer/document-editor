@@ -210,10 +210,16 @@ const ROW_SLACK = 1.5;
 const ROW_DROP = 2;
 const ROW_TOUCH = 0.5;
 
+const isLowerAtSameStart = (last: DOMRect | null, rect: DOMRect, shift: number) =>
+  last !== null &&
+  Math.abs(shift) <= ROW_TOUCH &&
+  last.width > ROW_SLACK &&
+  rect.top > last.top + ROW_DROP;
+
 // The rows an element's content is drawn on, read from its boxes in content order: a row starts
 // where a box goes back towards the line's start edge and down, or lies wholly below the row, as
-// the next line's first box does. A superscript followed by a subscript, or an inline atom taller
-// than its text, stays on its row whatever their heights.
+// the next line's first box does. After a short row, the next can descend at the same start edge.
+// A superscript followed by a subscript, or an inline atom taller than its text, stays on its row.
 function drawnLineCount(element: Element): number {
   const view = element.ownerDocument.defaultView;
   const rtl = view?.getComputedStyle(element).direction === 'rtl';
@@ -225,8 +231,10 @@ function drawnLineCount(element: Element): number {
   let last: DOMRect | null = null;
   for (const rect of contentBoxes(element)) {
     if (rect.height === 0) continue;
+    const shift = last ? startOf(rect) - startOf(last) : 0;
     const back =
-      last !== null && startOf(rect) < startOf(last) - ROW_SLACK && rect.top > row.top + ROW_DROP;
+      (shift < -ROW_SLACK || isLowerAtSameStart(last, rect, shift)) &&
+      rect.top > row.top + ROW_DROP;
     // Wholly below the row: the next line, unless it starts further on than the box before it
     // ends and touches the row, as a subscript after a superscript can.
     const below =

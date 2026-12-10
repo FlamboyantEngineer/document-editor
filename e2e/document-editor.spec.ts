@@ -114,7 +114,7 @@ const containment = (one: Locator) =>
   });
 
 test.describe('document editor lab', () => {
-  test('DOCE-EDITING-4.1 DOCE-EDITOR-7.8 says a change over a locked paragraph changed nothing', async ({
+  test('DOCE-EDITING-4.1 DOCE-EDITOR-6.1 DOCE-EDITOR-7.8 says a change over a locked paragraph changed nothing', async ({
     lab,
     page,
   }) => {
@@ -136,6 +136,7 @@ test.describe('document editor lab', () => {
     await page.keyboard.press('ControlOrMeta+b');
     await expect(notice).toHaveCount(1);
     expect(await content(page).textContent()).toBe(before);
+    await expect(page.getByRole('status', { name: 'Host report' })).toContainText('0 changes');
   });
 
   test('DOCE-EDITING-5.5 DOCE-OBJECTS-1.12 pastes images at web addresses sized, in an editor without image storage and beside math copied as an image', async ({

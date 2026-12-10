@@ -135,6 +135,22 @@ describe('reading Markdown', () => {
     ]);
   });
 
+  it('DOCE-IMPORT-4.1 DOCE-IMPORT-4.2 recognizes the math span and still reports other spans', () => {
+    const { file, warnings } = readMarkdown(
+      '<span data-inline-type="latex" data-inline-content=" &#38;amp; "> &#38;amp; </span> ' +
+        '<span data-inline-type="other">plain</span>',
+    );
+    expect(file.sections[0]?.content).toEqual([
+      {
+        type: 'paragraph',
+        content: [{ type: 'math', attrs: { source: ' &amp; ' } }, text(' plain')],
+      },
+    ]);
+    expect(warnings).toEqual([
+      { code: 'content-left-out', count: 2, detail: '<span>', group: 'not-imported' },
+    ]);
+  });
+
   it('DOCE-IMPORT-4.1 reads nested lists, start numbers and items of several paragraphs', () => {
     const [bullets, numbers] = blocksOf(
       ['- One', '  - Inner', '- Two', '', '  More', '', '3. Third', '4. Fourth'].join('\n'),

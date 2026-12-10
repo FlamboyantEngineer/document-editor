@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { findNode, parseMarkup } from '../../test/document-markup.js';
+import { node as pageNode } from '../../test/pages-fixtures.js';
 import { rectList } from '../../test/rect-lists.js';
 import {
   LAYOUT_RULES,
@@ -15,6 +16,7 @@ import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { requireDefined } from '../utils/value-guards.js';
 import { footnoteAreaOf, measureFootnoteArea } from './footnote-area.js';
+import { layoutScope } from './layout-scope.js';
 import type { ServedFonts } from './served-fonts.js';
 import { aliasTemplateFonts } from './served-template.js';
 import { createPagesTextEngine } from './text-engine.js';
@@ -39,6 +41,35 @@ interface CurrentRules {
 }
 
 describe('createPagesTextEngine', () => {
+  it('DOCE-PAGINATION-10.4 DOCE-PAGINATION-11.10 sizes the same figure and empty header under changed section overrides', () => {
+    const template: TemplateFile = {
+      ...BASE_TEMPLATE,
+      header: { height: '20px' },
+      sections: [{ name: 'main' }],
+    };
+    const scopeWith = (height: string) =>
+      layoutScope(
+        template,
+        pageNode('page_section', { sectionName: 'main', pageHeader: { height } }),
+      );
+    const first = scopeWith('10px');
+    const changed = scopeWith('40px');
+    const header = pageNode('page_header', null);
+    const figure = pageNode('figure', { width: 200, height: 2000, captionEnabled: false }, [
+      pageNode('figure_caption', null),
+    ]);
+    const content = pageNode('page_content', null, [figure]);
+    const engine = createPagesTextEngine({ template });
+    const before = requireDefined(engine.measureContent(content, first)[0], 'first figure');
+    const after = requireDefined(engine.measureContent(content, changed)[0], 'updated figure');
+    expect(before.height - after.height).toBe(30);
+    expect(engine.objectBoxes(figure, changed).get(figure)).toMatchObject({ height: after.height });
+    expect(engine.measureRegion(header, first)?.height).toBe(10);
+    expect(engine.measureRegion(header, changed)?.height).toBe(40);
+    expect(engine.measureRegion(header, first)?.height).toBe(10);
+    engine.destroy();
+  });
+
   it('DOCE-PAGINATION-11.1 DOCE-PAGINATION-5.3 lays a paragraph out once, and keeps it while its node does', () => {
     const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
     const node = paragraph(WORDS);
@@ -604,6 +635,35 @@ describe('holdTextEngine', () => {
     expect(drawn?.inputs()).not.toEqual(first?.inputs());
     views.push('blockquote');
     expect(holder.engine()).toBe(drawn);
+    holder.destroy();
+  });
+
+  it('DOCE-EDITOR-1.3 keeps measured blocks when the template identity or host metadata changes', async () => {
+    let template: TemplateFile = {
+      ...BASE_TEMPLATE,
+      sections: [{ name: 'main', extensions: { host: { data: 'original' } } }],
+    };
+    const holder = holdTextEngine({
+      setting: { template: () => template, fonts: Promise.resolve(served()) },
+      changed: () => undefined,
+    });
+    await holder.loaded;
+    const node = paragraph(WORDS);
+    const engine = requireDefined(holder.engine(), 'text engine');
+    const before = engine.measureBlock(node, 'main');
+    const version = holder.version();
+    template = {
+      ...template,
+      id: 'new-id',
+      name: 'New name',
+      parent: 'new-parent',
+      extensions: { host: { folder: 'Archive' } },
+      sections: [{ name: 'main', extensions: { host: { data: 'updated' } } }],
+    };
+    const after = requireDefined(holder.engine(), 'text engine');
+    expect(holder.version()).toBe(version);
+    expect(after.measureBlock(node, 'main')).toBe(before);
+    expect(after.stats().laid).toBe(1);
     holder.destroy();
   });
 

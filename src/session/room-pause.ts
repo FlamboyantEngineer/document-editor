@@ -8,6 +8,23 @@ export const CONNECTING: SessionConnection = {
   gate: { editable: false, locked: false },
 };
 
+const doNothing = (): void => undefined;
+
+/** Publishes the opening before its adapter can synchronously call a session listener. */
+export function trackRoomOpening(run: RoomRun, open: () => Promise<boolean>): Promise<boolean> {
+  const { current } = run;
+  let resolve: (result: Promise<boolean>) => void = doNothing;
+  const promise = new Promise<boolean>((complete) => {
+    resolve = complete;
+  });
+  const opening = promise.finally(() => {
+    if (current.opening === opening) current.opening = null;
+  });
+  current.opening = opening;
+  resolve(open());
+  return opening;
+}
+
 // Joins the room again: false when joining failed, which leaves the room and says why.
 async function rejoin(
   run: RoomRun,
@@ -37,7 +54,9 @@ export function createRoomPause(
   let joining: Promise<boolean> | null = null;
   let leaving: Promise<void> = Promise.resolve();
   const suspend = async (asked: number) => {
-    if (joining) await joining;
+    while (run.current.opening && asked === request && !signal.aborted) {
+      await run.current.opening;
+    }
     if (asked !== request || signal.aborted) return;
     const kept = await flush();
     if (asked !== request || signal.aborted) return;
@@ -62,8 +81,9 @@ export function createRoomPause(
       suspended = false;
       ++request;
       if (joining) return joining;
-      if (run.current.room) return Promise.resolve(true);
-      joining = rejoin(run, { join, leave })
+      const { opening, room } = run.current;
+      if (!opening && room) return Promise.resolve(true);
+      joining = (opening ?? rejoin(run, { join, leave }))
         .then((ready) => {
           if (!ready) suspended = true;
           return ready;

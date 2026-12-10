@@ -270,6 +270,25 @@ describe('stored template format', () => {
     ]);
   });
 
+  it('DOCE-FORMAT-2.4 reports stored list tokens and oversized regions together', () => {
+    const list = { type: 'paragraph', content: [{ type: 'text', text: '{{ list_of_tables }}' }] };
+    const template: TemplateFile = {
+      formatVersion: 1,
+      id: 'lists',
+      header: { content: [{ type: 'blockquote', content: [list] }], height: '300mm' },
+      footer: { content: [list] },
+      sections: [{ name: 'scope', content: [list] }],
+    };
+    const expected = [
+      'template.header.content: [0].content[0]: a page header or footer does not allow the list token {{list_of_tables}}',
+      'template.footer.content: [0]: a page header or footer does not allow the list token {{list_of_tables}}',
+      'template.header.height takes more than a third of the page between its margins',
+    ];
+    expect(validateTemplateFile(template)).toEqual(expected);
+    expect(validateTemplateFile(template, { schema: documentSchema })).toEqual(expected);
+    expect(template.footer?.content).toEqual([list]);
+  });
+
   it('DOCE-FORMAT-2.4 reports a header or footer that takes more than a third of the page between its margins', () => {
     const tall = { content: [{ type: 'paragraph' }], height: '160mm' };
     const past = 'takes more than a third of the page between its margins';
@@ -330,6 +349,64 @@ describe('stored template format', () => {
     expect(
       validateTemplateFile({ formatVersion: 1, id: 'child', header: tall, footer: tall }),
     ).toEqual([`template.header.height ${past}`, `template.footer.height ${past}`]);
+    expect(
+      validateTemplateFile(
+        { formatVersion: 1, id: 'root', header: tall, footer: tall },
+        { parent: null },
+      ),
+    ).toEqual([]);
+  });
+
+  it('DOCE-FORMAT-2.4 accepts an exact third of the page in absolute units', () => {
+    const parent: TemplateFile = {
+      formatVersion: 1,
+      id: 'parent',
+      page: { size: 'A6', margins: { top: '14mm', bottom: '14mm' } },
+      footer: { height: '35mm' },
+    };
+    const template: TemplateFile = {
+      formatVersion: 1,
+      id: 'child',
+      parent: 'parent',
+      header: { height: '40mm' },
+      footer: { spacingToContent: '0.5cm' },
+    };
+    expect(validateTemplateFile(template, { parent })).toEqual([]);
+    expect(
+      validateTemplateFile({ ...template, footer: { spacingToContent: '0.500001cm' } }, { parent }),
+    ).toEqual([
+      'template.footer.spacingToContent with the space above it takes more than a third of the page between its margins',
+    ]);
+  });
+
+  it('DOCE-FORMAT-2.4 checks the content and the inherited geometry of a section independently', () => {
+    const parent: TemplateFile = {
+      formatVersion: 1,
+      id: 'parent',
+      header: {
+        height: '55mm',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Parent header' }] }],
+      },
+    };
+    const template: TemplateFile = {
+      formatVersion: 1,
+      id: 'child',
+      parent: parent.id,
+      page: { size: 'A4' },
+      sections: [
+        {
+          name: 'smaller',
+          page: { size: 'A6' },
+          header: { inherit: true, height: '3mm' },
+          content: [{ type: 'image', attrs: {} }],
+        },
+        { name: 'unchanged' },
+      ],
+    };
+    expect(validateTemplateFile(template, { parent })).toEqual([
+      'template.sections[0].content[0]: a template image must name its asset (assetId)',
+      'template.sections[0].header.height takes more than a third of the page between its margins',
+    ]);
   });
 
   it('DOCE-FORMAT-2.4 reports pages whose margins, header and footer leave no three lines for text', () => {
@@ -361,6 +438,22 @@ describe('stored template format', () => {
       }),
     ).toEqual([`template.page.margins ${across}`]);
   });
+
+  it('DOCE-FORMAT-2.5 resolves a paragraph’s em and percentage sizes using the layout default', () => {
+    for (const size of ['0.1em', '10%']) {
+      const template = { ...TEMPLATE, styles: { paragraph: { size } } };
+      expect(validateTemplateFile(template)).toEqual([
+        'template.styles.paragraph.size is too small to read: a font size must be at least 1pt',
+      ]);
+      expect(
+        Number.parseFloat(getTemplateProperties(template)['--doc-paragraph-font-size'] ?? ''),
+      ).toBeCloseTo(1.2);
+    }
+    expect(
+      validateTemplateFile({ ...TEMPLATE, styles: { paragraph: { size: '0.1rem' } } }),
+    ).toEqual([]);
+  });
+
   it('DOCE-FORMAT-2.5 bounds text sizes, line heights and lengths by the room for text', () => {
     const errors = validateTemplateFile({
       ...TEMPLATE,

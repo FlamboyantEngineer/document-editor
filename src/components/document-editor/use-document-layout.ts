@@ -36,6 +36,7 @@ import type {
   PageDebugParts,
 } from '../../pagination/index.js';
 import { pageDebugKey } from '../../pagination/page-debug.js';
+import { pageTemplateKey } from '../../pagination/template-layout-key.js';
 import type { DocumentEditorDebug } from './document-editor.js';
 import { type EditorContentsOptions, lackedPlugins } from './editor-contents.js';
 import type { DocumentMarkup } from './editor-context.js';
@@ -95,13 +96,6 @@ const repeatHeaderKey = (template: TemplateFile) =>
   [template, ...(template.sections ?? [])]
     .map((scope) => String(scope.styles?.table?.repeatHeader ?? ''))
     .join(' ');
-
-// A template's settings that reach the pages, as text: all but its identity, the template it
-// inherits (the template is resolved) and the host's own settings, which the editor never draws.
-// A new name or folder is the same pages, so it restyles and lays out nothing (DOCE-EDITOR-1.3).
-const OFF_THE_PAGE = new Set(['id', 'name', 'parent', 'extensions']);
-const pageReachKey = (template: TemplateFile) =>
-  JSON.stringify(Object.entries(template).filter(([key]) => !OFF_THE_PAGE.has(key)));
 
 /** What the layout hook reads. */
 export interface DocumentLayoutOptions {
@@ -295,7 +289,7 @@ export function useDocumentLayout(
 
   useLayoutPlugins(options, ownPlugins);
 
-  const reach = useMemo(() => pageReachKey(template), [template]);
+  const reach = pageTemplateKey(template);
   useEffect(() => {
     latest.current.onStateChange(restyleSections(latest.current.template));
     refresh.current?.();
