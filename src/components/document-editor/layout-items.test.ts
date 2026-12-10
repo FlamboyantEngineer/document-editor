@@ -15,9 +15,10 @@ function contextFor(html: string) {
   const state = EditorState.create({ doc, selection: Selection.atStart(doc) });
   view = new EditorView(document.createElement('div'), { state });
   const current = view;
-  return () =>
+  return (isSuggesting = false) =>
     createEditorContext(current, current.state, {
       isEditable: true,
+      isSuggesting,
       labels: DEFAULT_EDITOR_LABELS,
     });
 }
@@ -41,6 +42,25 @@ describe('the layout menu', () => {
     // Removing the only block leaves an empty one-column section in its place.
     entry(layoutEntries(context()), 'layout-section-remove').onAction?.();
     expect(view?.state.doc.firstChild?.attrs.preset).toBe('single');
+  });
+
+  it('DOCE-EDITOR-4.13 holds back moving a section and taking columns away while suggesting', () => {
+    const context = contextFor('<p></p>');
+    entry(layoutEntries(context()), 'layout-halves').onAction?.();
+    entry(layoutEntries(context()), 'layout-section-below').onAction?.();
+    const suggesting = layoutEntries(context(true));
+    for (const id of ['layout-single', 'layout-section-up']) {
+      expect(entry(suggesting, id), id).toMatchObject({
+        isDisabled: true,
+        description: DEFAULT_EDITOR_LABELS.reasonSuggesting,
+      });
+    }
+    for (const id of ['layout-halves', 'layout-thirds', 'layout-section-below']) {
+      expect(entry(suggesting, id).isDisabled, id).toBe(false);
+    }
+    // Not suggesting, the same entries run.
+    expect(entry(layoutEntries(context()), 'layout-section-up').isDisabled).toBe(false);
+    expect(entry(layoutEntries(context()), 'layout-single').isDisabled).toBe(false);
   });
 
   it('DOCE-EDITOR-4.13 shows the menu while the schema has layout sections', () => {

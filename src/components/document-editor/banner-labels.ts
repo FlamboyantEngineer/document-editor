@@ -1,6 +1,6 @@
-// The text of the editor's own banners: a change suggest mode could not record, the document out of
-// step with its template, a page header or footer cut off, the fonts that did not load, and pages
-// that cannot be laid out.
+// The text of the editor's own banners: a change suggest mode could not record, references an update
+// left as they read, the document out of step with its template, a page header or footer cut off,
+// the fonts that did not load, and pages that cannot be laid out.
 
 import type { SuggestionRefusalReason } from '../../engine/suggestion-refusal.js';
 import type { SectionDrift } from '../../engine/template-sync.js';
@@ -16,6 +16,11 @@ export interface BannerLabels {
   readonly editLocked: string;
   /** Why the change could not be suggested, and what the writer can do. */
   readonly suggestionRefusedDetail: (reason: SuggestionRefusalReason) => string;
+  /**
+   * How many references Update references left as they read, because a pending suggestion holds
+   * their text (DOCE-REFERENCES-1.3).
+   */
+  readonly referencesLeft: (count: number) => string;
   readonly templateDrift: string;
   /**
    * What drifted, from the sections that did; `nameOf` gives a section's name as the template shows
@@ -107,6 +112,10 @@ export const DEFAULT_BANNER_LABELS: BannerLabels = {
     NOT_SUGGESTING.has(reason)
       ? REFUSALS[reason]
       : `${REFUSALS[reason]} Stop suggesting to make it directly, if you may edit.`,
+  referencesLeft: (count) =>
+    count === 1
+      ? 'One reference holds a pending suggestion, so it was left as it reads. Update references again once the suggestion is decided.'
+      : `${count} references hold pending suggestions, so they were left as they read. Update references again once the suggestions are decided.`,
   templateDrift: 'This document is out of step with its template',
   templateDriftDetail: (drift, nameOf) =>
     `Sections: ${list.format(drift.map((each) => `${nameOf(each.name)} (${DRIFT_KINDS[each.kind]})`))}.`,

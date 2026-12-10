@@ -32,6 +32,8 @@ import {
   listReferenceTargets,
   removeReference,
 } from './references.js';
+import { decideSuggestions } from './suggestion-decisions.js';
+import { suggestTransaction } from './suggestions.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const heading = (id: string, value: string): StoredNode => ({
@@ -78,6 +80,39 @@ const referenceTexts = (state: EditorState) =>
   });
 
 describe('references', () => {
+  it('DOCE-REFERENCES-1.3 follows a suggested change of a target only once it is accepted', () => {
+    let state = stateOf(heading('h0000001', 'Scope'), paragraph('See .'));
+    const [scope] = listReferenceTargets(state.doc, TEMPLATE);
+    if (!scope) throw new Error('The document has a heading');
+    state = run(
+      at(state, '.'),
+      insertReference({ kind: 'internal', target: scope, text: 'section 1. Scope' }),
+    );
+    const typed = at(state, 'cope');
+    const suggested = suggestTransaction(typed.tr.insertText('S'), typed, { author: 'ada' });
+    if (!suggested) throw new Error('Typing is suggested');
+    state = typed.applyTransaction(suggested).state;
+    expect(referenceTexts(state)).toEqual([{ text: 'section 1. Scope', broken: false }]);
+    const accept = state.tr;
+    expect(decideSuggestions(accept, 'accept')).not.toBeNull();
+    state = state.applyTransaction(accept).state;
+    expect(referenceTexts(state)).toEqual([{ text: 'section 1. SScope', broken: false }]);
+  });
+
+  it('DOCE-REFERENCES-1.3 follows no change while its host says the writer does not edit directly', () => {
+    let state = stateOf(heading('h0000001', 'Scope'), paragraph('See section 9. Old.'));
+    const reference = documentSchema.marks.reference;
+    if (!reference) throw new Error('The schema has references');
+    const from = at(state, 'section').selection.from;
+    const mark = reference.create({ refType: 'internal-heading', targetId: 'h0000001' });
+    state = EditorState.create({
+      doc: state.tr.addMark(from, from + 'section 9. Old'.length, mark).doc,
+      plugins: [createReferences({ template: () => TEMPLATE, enabled: () => false })],
+    });
+    state = state.apply(at(state, 'cope').tr.insertText('S'));
+    expect(referenceTexts(state)).toEqual([{ text: 'section 9. Old', broken: false }]);
+  });
+
   it('DOCE-REFERENCES-1.1 lists the targets with their numbers and labels', () => {
     const state = stateOf(heading('h0000001', 'Scope'), heading('h0000002', 'Power'));
     expect(

@@ -5,13 +5,7 @@
 // selection, and followed to its target.
 
 import type { Attrs, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
-import {
-  type Command,
-  type EditorState,
-  Plugin,
-  PluginKey,
-  type Transaction,
-} from 'prosemirror-state';
+import { type Command, EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { internalTargetId, type ReferenceAt, referencesIn } from '../model/citation-identifiers.js';
 import type { ReferenceBaseline, TemplateFile } from '../model/index.js';
@@ -28,6 +22,8 @@ import {
 import { renderCitations, renderPastedCitations, rewriteReference } from './reference-text.js';
 import { isReferenceChange } from './reference-updates.js';
 import { revealElement } from './reveal.js';
+import { decideSuggestions } from './suggestion-decisions.js';
+import { suggestionsKey } from './suggestions.js';
 import { isRemoteTransaction } from './transaction-kind.js';
 
 export type { ReferenceAt } from '../model/citation-identifiers.js';
@@ -160,7 +156,7 @@ export const removeReference: Command = (state, dispatch) => {
   return true;
 };
 
-const referencesKey = new PluginKey('references');
+const referencesKey = new PluginKey<ReferencesLeft | null>('references');
 
 /** Whether a transaction updates the internal references' text, rather than the writer's. */
 const isReferenceUpdate = (tr: Transaction): boolean => tr.getMeta(referencesKey) === true;
@@ -175,18 +171,35 @@ function currentMark(reference: ReferenceAt, target: ReferenceTarget | undefined
   return reference.mark.type.create({ ...attrs, broken: !target, referenceBaseline });
 }
 
-// Whether part of a reference's text is a pending suggested insertion or deletion, which rewriting
-// it would change: it is brought up to date once that is decided (DOCE-SUGGESTIONS-1.19).
-function holdsSuggestedText(doc: ProseMirrorNode, { from, to }: { from: number; to: number }) {
+// A document as it reads with every pending suggestion rejected: what a reference cites until a
+// writer who may decide decides them, so no suggestion changes a reference (DOCE-REFERENCES-1.3).
+function asRejected(doc: ProseMirrorNode): ProseMirrorNode {
+  const tr = EditorState.create({ doc }).tr;
+  return decideSuggestions(tr, 'reject') ? tr.doc : doc;
+}
+
+// Whether a reference's text carries a pending suggestion, which rewriting it would change: an
+// insertion, deletion or format change over part of it, or a split of its paragraph, either side of
+// which holds its block's mark. It is left as it reads and brought up to date once the suggestion is
+// decided (DOCE-SUGGESTIONS-1.19, DOCE-REFERENCES-1.3).
+function holdsSuggestion(doc: ProseMirrorNode, { from, to }: { from: number; to: number }) {
+  const $from = doc.resolve(from);
+  const after = $from.depth > 0 ? doc.resolve($from.after()).nodeAfter : null;
+  if (from === $from.start() && suggestedApart($from.parent)) return true;
+  if (to === $from.end() && after && suggestedApart(after)) return true;
   let held = false;
   doc.nodesBetween(from, to, (node) => {
-    held ||= node.marks.some(
-      (mark) => mark.type.name === 'insertion' || mark.type.name === 'deletion',
-    );
+    held ||= node.marks.some((mark) => SUGGESTION_MARKS.has(mark.type.name));
     return !held;
   });
   return held;
 }
+
+// Whether a block is a pending split or insertion: rejecting it joins it to the block before.
+const suggestedApart = (block: ProseMirrorNode): boolean =>
+  Boolean(block.attrs.suggestionBreak ?? block.attrs.suggestionSplitKind);
+
+const SUGGESTION_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion', 'format_change']);
 
 /**
  * Brings each internal reference in body text up to date in a transaction: its text as its target
@@ -206,13 +219,20 @@ export function updateReferences(
       internalTargetId(each.mark) &&
       isReferencePlace(tr.doc.resolve(each.from)) &&
       !isScriptOutputAt(tr.doc, each.from) &&
-      !holdsSuggestedText(tr.doc, each),
+      !holdsSuggestion(tr.doc, each),
   );
   if (references.length === 0) return false;
-  const targets = new Map(listReferenceTargets(tr.doc, template).map((each) => [each.id, each]));
+  const targetsIn = (doc: ProseMirrorNode) =>
+    new Map(listReferenceTargets(doc, template).map((each) => [each.id, each]));
+  const now = targetsIn(tr.doc);
+  const rejected = asRejected(tr.doc);
+  const targets = rejected === tr.doc ? now : targetsIn(rejected);
   let changed = false;
   for (const reference of references.reverse()) {
-    const target = targets.get(internalTargetId(reference.mark) ?? '');
+    const id = internalTargetId(reference.mark) ?? '';
+    const target = targets.get(id);
+    // A target only a pending suggestion holds is cited as it reads until that is decided.
+    if (!target && now.has(id)) continue;
     const current = tr.doc.textBetween(reference.from, reference.to);
     const text = target ? formatInternalReference(target, template) : current;
     const mark = currentMark(reference, target);
@@ -225,23 +245,52 @@ export function updateReferences(
   return changed;
 }
 
+// The references a change may bring up to date: not where none may go, nor in a script's output.
+const updatable = (doc: ProseMirrorNode) =>
+  listReferences(doc).filter(
+    (each) => isReferencePlace(doc.resolve(each.from)) && !isScriptOutputAt(doc, each.from),
+  );
+
 /**
  * Renders every reference again as the template formats it now, out of the undo history, such as
  * after the template changed: an internal one from its target, a citation of another document from
- * what it recorded when cited. False when none changed.
+ * what it recorded when cited. One whose text holds a pending suggestion is left as it reads, and
+ * the change records how many were (`getReferencesLeft`). False when none changed and none was
+ * left.
  */
 export function refreshReferences(template: TemplateFile): Command {
   return (state, dispatch) => {
     const tr = state.tr;
     const internal = updateReferences(tr, template);
-    const references = listReferences(tr.doc).filter(
-      (each) => isReferencePlace(tr.doc.resolve(each.from)) && !isScriptOutputAt(tr.doc, each.from),
-    );
-    if (!renderCitations(tr, { template, references }) && !internal) return false;
+    const all = updatable(tr.doc);
+    const references = all.filter((each) => !holdsSuggestion(tr.doc, each));
+    const left = all.length - references.length;
+    if (!renderCitations(tr, { template, references }) && !internal && !left) return false;
+    if (left) tr.setMeta(leftKey, { count: left } satisfies ReferencesLeft);
     dispatch?.(tr.setMeta(referencesKey, true).setMeta('addToHistory', false));
     return true;
   };
 }
+
+/** How many references the last update left as they read, until the document changes. */
+export interface ReferencesLeft {
+  readonly count: number;
+}
+
+const leftKey = new PluginKey<ReferencesLeft | null>('references-left');
+
+const isReferencesLeft = (value: unknown): value is ReferencesLeft =>
+  typeof value === 'object' &&
+  value !== null &&
+  'count' in value &&
+  typeof value.count === 'number';
+
+/**
+ * How many references Tools > Update references left as they read because their text holds a
+ * pending suggestion (DOCE-REFERENCES-1.3), or null once the document changed since.
+ */
+export const getReferencesLeft = (state: EditorState): ReferencesLeft | null =>
+  referencesKey.getState(state) ?? null;
 
 /** How the references plugin reads the template. */
 export interface ReferencesOptions {
@@ -255,11 +304,17 @@ export interface ReferencesOptions {
   readonly isRemote?: ((tr: Transaction) => boolean) | undefined;
   /** Told of the targets whose references a change marked broken, so the host can tell the writer. */
   readonly onBroken?: ((targetIds: readonly string[]) => void) | undefined;
+  /**
+   * Whether the references follow the writer's changes; always by default. A host passes whether
+   * its writer edits directly: a writer who may only suggest may not rewrite a reference, nor bring
+   * one that went out of date elsewhere up to date (DOCE-COLLAB-7.2).
+   */
+  readonly enabled?: (() => boolean) | undefined;
 }
 
 /**
  * Keeps internal references up to date after each local change that may change one
- * (`isReferenceChange`), out of the undo history, and follows one to its target on a click in a
+ * (`isReferenceChange`), out of the undo history, while `enabled`, and follows one to its target on a click in a
  * read document, or a Ctrl or Cmd click in an edited one.
  */
 export function createReferences({
@@ -267,11 +322,25 @@ export function createReferences({
   reveal = (view, id) => revealElement(view, id),
   isRemote = isRemoteTransaction,
   onBroken,
+  enabled = () => true,
 }: ReferencesOptions): Plugin {
-  return new Plugin({
+  return new Plugin<ReferencesLeft | null>({
     key: referencesKey,
+    state: {
+      init: () => null,
+      apply(tr, current) {
+        const left: unknown = tr.getMeta(leftKey);
+        if (isReferencesLeft(left)) return left;
+        return tr.docChanged ? null : current;
+      },
+    },
     appendTransaction(transactions, before, after) {
-      const local = transactions.filter((tr) => !isRemote(tr) && !isReferenceUpdate(tr));
+      if (!enabled()) return null;
+      // A suggestion changes no reference: its writer may not, and the references follow once a
+      // writer who may decide decides it, reading their targets as they are with it rejected.
+      const local = transactions.filter(
+        (tr) => !isRemote(tr) && !isReferenceUpdate(tr) && tr.getMeta(suggestionsKey) !== 'suggest',
+      );
       if (!local.some(isReferenceChange)) return null;
       const tr = after.tr;
       const moved = repairMovedReferences(tr, { before, transactions: local });

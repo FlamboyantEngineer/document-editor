@@ -49,8 +49,8 @@
                     "align": "sample-textAlign",
                     "verticalAlign": "sample-verticalAlign",
                     "rowHeight": 48,
-                    "color": "sample-textColor",
-                    "background": "sample-backgroundColor",
+                    "color": "#336699",
+                    "background": "#ffeecc",
                     "id": "tableHeader-3",
                     "author": "author-1",
                     "aiSession": "session-1"
@@ -98,8 +98,8 @@
                     "align": "sample-textAlign",
                     "verticalAlign": "sample-verticalAlign",
                     "rowHeight": 48,
-                    "color": "sample-textColor",
-                    "background": "sample-backgroundColor",
+                    "color": "#336699",
+                    "background": "#ffeecc",
                     "id": "tableCell-5",
                     "author": "author-1",
                     "aiSession": "session-1"

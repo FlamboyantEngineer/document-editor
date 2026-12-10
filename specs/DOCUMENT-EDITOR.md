@@ -270,7 +270,7 @@ Verification: `src/components/document-editor/mode-controls.test.tsx`, `e2e/full
 
 ### DOCE-EDITOR-4.13 - The layout menu
 
-While the schema has layout sections, the toolbar's `layout` menu, and Format's submenu of it, shall offer the column presets (`DOCUMENT_LAYOUT_PRESETS`), the preset of the layout section holding the selection selected, setting it there or inserting a section of it outside one (`setLayoutPreset`), then adding a section below (`insertLayoutSectionBelow`), moving it up or down (`moveLayoutSection`) and removing it (`removeLayoutSection`), each disabled while it cannot run (DOCE-LAYOUT).
+While the schema has layout sections, the toolbar's `layout` menu, and Format's submenu of it, shall offer the column presets (`DOCUMENT_LAYOUT_PRESETS`), the preset of the layout section holding the selection selected, setting it there or inserting a section of it outside one (`setLayoutPreset`), then adding a section below (`insertLayoutSectionBelow`), moving it up or down (`moveLayoutSection`) and removing it (`removeLayoutSection`), each disabled while it cannot run (DOCE-LAYOUT). While the writer suggests, moving a section and a preset of fewer columns than the section holds shall be disabled too, saying why (`reasonSuggesting`): a suggestion records the block moved, or the columns taken into a section below, as text deleted in one place and inserted in another, which accepting would not make the blocks the command makes, leaving an empty block or column behind (DOCE-SUGGESTIONS-1.5).
 
 Implementation: `src/components/document-editor/layout-items.ts`
 Verification: `src/components/document-editor/layout-items.test.ts`, `e2e/full-editor.spec.ts`
@@ -300,10 +300,10 @@ Verification: `src/components/document-editor/object-dialogs.test.tsx`, `src/com
 
 ### DOCE-EDITOR-4.17 - Updates from the Tools menu
 
-The Tools menu shall offer updating every reference, rendering the internal ones again as the template formats them (`refreshReferences`) and asking the host for every citation again (`refreshReferenceStatus`); with the host's `glossary`, updating every abbreviation from its entries now (`refreshAbbreviations`), which changes nothing when the glossary fails or once the document is gone or read; storing every variable's text again from the host's `variables` and today's date (`updateVariables`, `refreshDocumentValues`, DOCE-PAGINATION-8.8), which changes nothing when they are up to date; and, with the host's `scripts`, running every script. Each is disabled while the document is read, saying why, and updating every reference and storing every variable's text, which change the document in place, and running scripts, whose output no suggestion tracks, also while changes are suggested (DOCE-SUGGESTIONS-3.7).
+The Tools menu shall offer updating every reference, rendering the internal ones again as the template formats them (`refreshReferences`) and asking the host for every citation again (`refreshReferenceStatus`); with the host's `glossary`, updating every abbreviation from its entries now (`refreshAbbreviations`), which changes nothing when the glossary fails or once the document is gone or read; storing every variable's text again from the host's `variables` and today's date (`updateVariables`, `refreshDocumentValues`, DOCE-PAGINATION-8.8), which changes nothing when they are up to date; and, with the host's `scripts`, running every script. Each is disabled while the document is read, saying why, and updating every reference and storing every variable's text, which change the document in place, and running scripts, whose output no suggestion tracks, also while changes are suggested (DOCE-SUGGESTIONS-3.7). When updating every reference left some as they read because a pending suggestion holds their text (DOCE-REFERENCES-1.8), the editor shall say how many in a banner (`references-left`, `referencesLeft(count)`) that asks to update them again once the suggestion is decided, until the writer's next change of the document or until dismissed.
 
-Implementation: `src/components/document-editor/tools-entries.ts`
-Verification: `src/components/document-editor/tools-entries.test.ts`, `src/collab/reference-changes-room.test.ts`
+Implementation: `src/components/document-editor/tools-entries.ts`, `src/components/document-editor/state-banners.ts`
+Verification: `src/components/document-editor/tools-entries.test.ts`, `src/collab/reference-changes-room.test.ts`, `src/collab/editor-upkeep-room.test.ts`
 
 ### DOCE-EDITOR-4.18 - Lead and placeholder
 

@@ -8,12 +8,12 @@ A document is a run of sections (`page_section`). A section may name one of its 
 
 `createDocumentSections({ template })` shall give a plugin that sets, on each section naming a template section, that scope's template properties (the `--doc-*` values of DOCE-TEMPLATES-5) as its `style`, `data-numbering="restart"` where the section restarts numbering (DOCE-TEMPLATES-2.2), and `contenteditable="false"` where the template section is not editable. A section naming no template section, or one the template lacks, shall take the document's values. The editor shall set the values again when the template changes; the plugin's key stays internal (DOCE-ENTRY-3.3).
 
-Implementation: `src/engine/document-sections.ts`
-Verification: `src/engine/document-sections.test.ts`
+Implementation: `src/engine/document-sections.ts`, `src/components/document-editor/layout-own-plugins.ts`
+Verification: `src/engine/document-sections.test.ts`, `src/collab/editor-upkeep-room.test.ts`, `src/collab/action-sweep-upkeep.test.ts`
 
 ### DOCE-SECTIONS-1.2 - Section headers and footers
 
-After a change, the plugin shall set each page's header and footer to its section's template regions (`setPageRegions`), outside the history, and leave a document whose regions already match unchanged.
+After a change, the plugin shall set each page's header and footer to its section's template regions (`setPageRegions`), outside the history, and leave a document whose regions already match unchanged. It does so while `enabled` says yes, always by default; in a room (a `session` with a connection), the editor passes whether its writer edits directly, so the editor of a writer who may only comment or suggest there sets no region (DOCE-COLLAB-6.2) and, through that writer's own changes, keeps every page header and footer as it was, in the same step of the history: a block format over everything leaves them as the room holds them (DOCE-COLLAB-7.2).
 
 Implementation: `src/engine/document-sections.ts`
 Verification: `src/engine/document-sections.test.ts`

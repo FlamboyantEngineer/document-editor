@@ -34,6 +34,20 @@ const figure = (attrs: Fields): StoredNode => ({
 // A name, the stored attribute, a stored node holding a value of it, and values out of range.
 type Case = [string, string, (value: JsonValue) => StoredNode, JsonValue[]];
 
+// What a cell's colour may not be: style text beyond a colour, another resource, a function of
+// anything but numbers (the colours of R12-FMT-1).
+const NOT_COLOURS: JsonValue[] = [
+  'red;background:url(//example.test/x)',
+  'url(//example.test/x)',
+  'red;position:fixed;inset:0;background:url(//example.test/x)',
+  'red !important;} body{display:none',
+  'expression(alert(1))',
+  'red/**/;/**/background-image:url(//example.test/x)',
+  String.raw`red\3b background:url(//example.test/x)`,
+  'image-set(url(//example.test/x) 1x)',
+  'var(--x, url(//example.test/x))',
+];
+
 const CASES: Case[] = [
   [
     'heading level',
@@ -88,6 +102,8 @@ const CASES: Case[] = [
     [0, -3, 0.5, 1e9, '120'],
   ],
   ['row height', 'rowHeight', (rowHeight) => table({ rowHeight }), [0, 0.5, 1e9, '48', -48]],
+  ['cell text colour', 'color', (color) => table({ color }), NOT_COLOURS],
+  ['cell background', 'background', (background) => table({ background }), NOT_COLOURS],
   ['figure width', 'width', (width) => figure({ width }), [0.5, 1e9, 1e308]],
   ['caption flag', 'captionEnabled', (captionEnabled) => figure({ captionEnabled }), ['yes', 1]],
 ];
@@ -129,7 +145,8 @@ describe('stored attribute values (DOCE-FORMAT-1.8)', () => {
         content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [text('C')] }] }],
       },
       { type: 'linkedCode', attrs: { url: 'https://example.com', startLine: 120 } },
-      table({ rowHeight: 48.5 }),
+      table({ rowHeight: 48.5, color: '#333', background: 'rgb(238 238 238 / 50%)' }),
+      table({ color: 'teal', background: 'hsl(120, 50%, 40%)' }),
       figure({ width: 1200.5, captionEnabled: false }),
     ]);
     const { doc, problems } = readDocumentFile(file, documentSchema);

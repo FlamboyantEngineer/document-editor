@@ -149,6 +149,8 @@ export interface DocumentLayoutOptions {
   /** Whether the writer edits, and edits directly rather than suggesting. */
   readonly isEditable?: boolean | undefined;
   readonly isSuggesting?: boolean | undefined;
+  /** Whether the document is shared in a room, whose guard holds the writer to their rights. */
+  readonly shared?: boolean | undefined;
 }
 
 /** An older version to show a document's changes from, as change bars or marked in place. */
