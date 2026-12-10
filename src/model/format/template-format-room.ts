@@ -11,14 +11,19 @@ import { isFields } from '../../utils/value-guards.js';
 import { BASE_TEMPLATE } from '../templates/base-template.js';
 import { lengthToCssPx, PAGE_SIZE_DIMENSIONS } from '../templates/template-css-values.js';
 import { regionMaxHeight } from '../templates/template-properties.js';
-import type { PageSettings, TemplateFile, TemplateSection } from './template-format.js';
+import { TEMPLATE_PARAGRAPH_SIZE } from '../templates/template-property-values.js';
+import type {
+  PageSettings,
+  RegionSettings,
+  TemplateFile,
+  TemplateSection,
+} from './template-format.js';
 import {
   type BoundProblem,
   LEAST_TEXT_SIZE,
   leastTextWidth,
   pixelsOf,
   readableLineHeight,
-  ROOT_TEXT_SIZE,
   textBoundProblems,
   type TextRoom,
 } from './template-format-bounds.js';
@@ -69,8 +74,8 @@ function scopeOf(template: TemplateFile, section: TemplateSection | null) {
   const styles = mergeTemplateSettings(template.styles ?? {}, section?.styles);
   const paragraph = styles.paragraph ?? {};
   // A size too small to read, reported as such, measures nothing.
-  const size = pixelsOf(paragraph.size, ROOT_TEXT_SIZE) ?? ROOT_TEXT_SIZE;
-  const text = size < LEAST_TEXT_SIZE ? ROOT_TEXT_SIZE : size;
+  const size = pixelsOf(paragraph.size, TEMPLATE_PARAGRAPH_SIZE) ?? TEMPLATE_PARAGRAPH_SIZE;
+  const text = size < LEAST_TEXT_SIZE ? TEMPLATE_PARAGRAPH_SIZE : size;
   const room: TextRoom = {
     height: page.height === null ? null : page.height - regions,
     width: page.width,
@@ -93,10 +98,12 @@ const REGION_SPACES = { header: 'the space below it', footer: 'the space above i
 // at the setting that passes it: the height, or the space to the content after it.
 function regionProblems({ header, footer, most }: ReturnType<typeof scopeOf>['regions']) {
   const basis = JSON.stringify(Math.round(most * 100) / 100);
+  // Converting the page, margins and region lengths independently can round an exact fit up.
+  const limit = most + most * Number.EPSILON * 4;
   return (['header', 'footer'] as const).flatMap((name): BoundProblem[] => {
     const { height, spacing } = name === 'header' ? header : footer;
-    if (height + spacing <= most) return [];
-    if (height > most) {
+    if (height + spacing <= limit) return [];
+    if (height > limit) {
       const message = 'takes more than a third of the page between its margins';
       return [{ path: `${name}.height`, message, basis }];
     }
@@ -136,14 +143,52 @@ function scopeProblems(template: TemplateFile, section: TemplateSection | null):
 }
 const keyOf = ({ path, message, basis }: BoundProblem) => `${path} ${message} ${basis}`;
 
+// Inheriting lengths must not copy the content of the regions or sections.
+function regionDimensions(region: RegionSettings | null | undefined): RegionSettings | null {
+  if (!region) return null;
+  const { height, spacingToContent, inherit } = region;
+  return { height, spacingToContent, inherit };
+}
+
+type ScopeSettings = Pick<TemplateFile, 'page' | 'styles' | 'footnotes' | 'header' | 'footer'>;
+
+function scopeSettings({ page, styles, footnotes, header, footer }: ScopeSettings): ScopeSettings {
+  return {
+    page,
+    styles,
+    footnotes,
+    header: regionDimensions(header),
+    footer: regionDimensions(footer),
+  };
+}
+
+function templateRoomSettings(template: TemplateFile): TemplateFile {
+  const { formatVersion, id, parent, sections } = template;
+  return {
+    formatVersion,
+    id,
+    parent,
+    ...scopeSettings(template),
+    sections: sections?.map((section) =>
+      isFields(section) ? { name: section.name, ...scopeSettings(section) } : section,
+    ),
+  };
+}
+
 /**
  * The template's scopes whose pages leave no room for text between their margins, header and
  * footer, and the text settings that break their bounds in that room, each by its setting's place.
  * A section whose pages and setting break a bound as the template's own do is not reported again. The template is
  * read over `parent`, the template it inherits, resolved; without one, over the base template.
  */
-export function pageRoomErrors(template: TemplateFile, parent?: TemplateFile): string[] {
-  const resolved = mergeTemplateFiles(parent ?? BASE_TEMPLATE, template);
+export function pageRoomErrors(
+  template: TemplateFile,
+  parent: TemplateFile | null = BASE_TEMPLATE,
+): string[] {
+  const resolved = mergeTemplateFiles(
+    parent && templateRoomSettings(parent),
+    templateRoomSettings(template),
+  );
   const own = scopeProblems(resolved, null);
   const reported = new Set(own.map(keyOf));
   // A section that is not one is the section checks' to report.

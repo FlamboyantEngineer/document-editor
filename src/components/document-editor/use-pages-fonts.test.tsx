@@ -204,6 +204,20 @@ describe('useShownFonts', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it('DOCE-EDITOR-1.3 keeps settled fonts when the template is renamed', async () => {
+    const served = servedFonts(['Lab Serif', 'Lab Display']);
+    const add = vi.spyOn(served, 'add');
+    load.mockResolvedValueOnce(served);
+    const { result, rerender } = renderFonts();
+    await flush();
+    expect(result.current.text.isPending).toBe(false);
+    expect(add).toHaveBeenCalledTimes(1);
+    rerender({ ...template, name: 'New name', extensions: { host: { folder: 'Archive' } } });
+    expect(result.current.props.template.name).toBe('New name');
+    expect(result.current.text.isPending).toBe(false);
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
   it('DOCE-PAGINATION-12.5 releases faces returned after the editor goes', async () => {
     const pending = deferred<PagesFonts>();
     const served = servedFonts(['Lab Serif']);

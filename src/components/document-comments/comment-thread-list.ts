@@ -2,7 +2,7 @@
 // changes: a listing that was asked for before one of them keeps the thread as that change left it,
 // and a listing that fails keeps the threads already shown.
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { hostResult } from '../../host/host-result.js';
 import type { CommentStoreAdapter, CommentThread } from '../../host/index.js';
 import { useCommentDocumentState } from './use-comment-document-state.js';
@@ -85,8 +85,16 @@ export function useThreadList(
   { documentId, failed }: { documentId: string; failed: string },
 ): ThreadList {
   const [list, update] = useCommentDocumentState(documentId, emptyList);
-  const writes = useMemo(() => trackWrites(documentId), [documentId]);
+  const writes = useMemo(() => ({ store, ...trackWrites(documentId) }), [store, documentId]);
+  const active = useRef<typeof writes | null>(null);
+  useLayoutEffect(() => {
+    active.current = writes;
+    return () => {
+      active.current = null;
+    };
+  }, [writes]);
   useEffect(() => {
+    const { store } = writes;
     let watching = true;
     const controller = new AbortController();
     const since = writes.count();
@@ -121,11 +129,11 @@ export function useThreadList(
       controller.abort();
       stop?.();
     };
-  }, [store, writes, failed, update]);
+  }, [writes, failed, update]);
   const settle = useCallback(
     (threadId: string, thread: CommentThread | null | undefined) => {
       writes.open.delete(threadId);
-      if (thread === undefined) return;
+      if (active.current !== writes || thread === undefined) return;
       update((current) => {
         const next = new Map(current.threads);
         const shown = thread && shownThread(thread);

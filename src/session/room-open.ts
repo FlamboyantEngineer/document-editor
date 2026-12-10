@@ -128,16 +128,22 @@ export async function openRoom(
     const error = draft ? null : await firstSync(connection, signal, ABORTED);
     if (error) return { ok: false, error };
     const unreadable = createValueStore<HostError | null>(null);
-    const rebind = (doc: Doc) =>
-      bindRoom(doc, {
+    let latest: RoomBinding | null = null;
+    const rebind = (doc: Doc) => {
+      const binding = bindRoom(doc, {
         schema,
         fieldKey,
         isRemoteOrigin: (origin) => connection.isRemoteOrigin(origin),
-        mayEdit: () => mayEdit(doc),
+        mayEdit: () => latest === binding && mayEdit(doc),
         awareness: connection.awareness,
         presence: { ...reader, user: presenceUser(host), lifecycle: host.lifecycle },
-        onUnreadable: (error) => unreadable.set(roomFailure(error)),
+        onUnreadable: (error) => {
+          if (latest === binding) unreadable.set(roomFailure(error));
+        },
       });
+      latest = binding;
+      return binding;
+    };
     const binding = rebind(connection.doc);
     bound = true;
     return {

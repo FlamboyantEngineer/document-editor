@@ -15,6 +15,7 @@ import {
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { stringOrNull } from './attr-values.js';
+import { keepInputTiming } from './transaction-kind.js';
 
 // Nodes that only wrap blocks, which a home's running text passes through.
 const WRAPPERS: ReadonlySet<string> = new Set([
@@ -143,7 +144,7 @@ function inPlace(
  */
 export function suggestedInPlace(tr: Transaction, state: EditorState): Transaction {
   const again = agains.get(tr);
-  return again ? again(state.tr) : tr;
+  return again ? keepInputTiming(again(state.tr), tr) : tr;
 }
 
 // The selection's range when it is text whose ends stand in different homes, or null.

@@ -62,7 +62,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: >-
           npx playwright test e2e/inline-geometry.spec.ts --project=chromium --no-deps
-          --grep "grows lines that mix fonts"
+          --grep 'DOCE-PAGINATION-9\.3 DOCE-PAGINATION-9\.5'
 
   report:
     # One open issue holds the failures: a new one is opened only when none is open.

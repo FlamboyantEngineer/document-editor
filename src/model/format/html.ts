@@ -9,8 +9,9 @@ import {
   type Node as ProseMirrorNode,
   type Schema,
 } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import type { StoredContent } from './document-format.js';
-import { readStoredContent } from './document-format-convert.js';
+import { readStoredParts } from './document-format-convert.js';
 import { writeStoredContent } from './document-format-write.js';
 
 /** The markup a document's content writes, as HTML text. */
@@ -38,17 +39,47 @@ export function readHtml(html: string, schema: Schema, owner: Document): ProseMi
   return DOMParser.fromSchema(schema).parse(body);
 }
 
-/**
- * Stored content read from HTML, such as a template region's or section's content a host keeps as
- * markup: its blocks as the schema reads them, inline text in paragraphs, word processor markup
- * cleaned. Variables stay live, and `{{key}}` tokens stay text for `readTemplateContent` to read.
- */
-export function readHtmlContent(html: string, schema: Schema, owner: Document): StoredContent {
+function readHtmlFootnotes(
+  body: HTMLElement,
+  parser: DOMParser,
+  schema: Schema,
+): ProseMirrorNode[] {
+  const type = schema.nodes.page_footnotes;
+  if (!type) return [];
+  const entries: ProseMirrorNode[] = [];
+  const areas = body.querySelectorAll(
+    ':scope > div.pm-page-footnotes[data-pm-page-footnotes="true"]',
+  );
+  for (const area of areas) {
+    parser.parse(area, { topNode: type.create() }).forEach((entry) => {
+      if (isString(entry.attrs.footnoteId) && entry.attrs.footnoteId) entries.push(entry);
+    });
+    area.remove();
+  }
+  return entries;
+}
+
+function readHtmlParts(html: string, schema: Schema, owner: Document) {
   const body = inertBody(isWordHtml(html) ? cleanWordHtml(html, owner) : html, owner);
-  // Blocks are read into a region of a page, which holds any block a document's body holds.
   const container = (schema.nodes.page_content ?? schema.topNodeType).create();
-  const content = DOMParser.fromSchema(schema).parse(body, { topNode: container });
-  return writeStoredContent(content.content);
+  const parser = DOMParser.fromSchema(schema);
+  const footnotes = readHtmlFootnotes(body, parser, schema);
+  const blocks = parser.parse(body, { topNode: container }).content;
+  return { blocks, footnotes };
+}
+
+/**
+ * Blocks read from HTML, inline text in paragraphs and word processor markup cleaned. Variables
+ * stay live, and `{{key}}` tokens stay text.
+ */
+export function readHtmlBlocks(html: string, schema: Schema, owner: Document): Fragment {
+  return readHtmlParts(html, schema, owner).blocks;
+}
+
+/** Stored content read from HTML blocks, such as the markup a host keeps for a template section. */
+export function readHtmlContent(html: string, schema: Schema, owner: Document): StoredContent {
+  const { blocks, footnotes } = readHtmlParts(html, schema, owner);
+  return writeStoredContent(blocks, footnotes);
 }
 
 /**
@@ -58,16 +89,35 @@ export function readHtmlContent(html: string, schema: Schema, owner: Document): 
 export function writeHtmlContent(content: StoredContent, schema: Schema, owner: Document): string {
   const inert = owner.implementation.createHTMLDocument('');
   const container = inert.createElement('div');
-  const nodes = readStoredContent(content, schema);
-  container.append(
-    DOMSerializer.fromSchema(schema).serializeFragment(Fragment.from(nodes), { document: inert }),
-  );
+  const { blocks, footnotes } = readStoredParts(content, schema);
+  const serializer = DOMSerializer.fromSchema(schema);
+  const options = { document: inert };
+  container.append(serializer.serializeFragment(Fragment.from(blocks), options));
+  const area = schema.nodes.page_footnotes;
+  if (area && footnotes.length)
+    container.append(serializer.serializeNode(area.create(null, footnotes), options));
   return container.innerHTML;
 }
 
 /** Whether HTML comes from a word processor that writes its own Office markup. */
 export function isWordHtml(html: string): boolean {
-  return /urn:schemas-microsoft-com:office|class="?Mso|mso-[a-z-]+\s*:/i.test(html);
+  if (!/mso|urn:schemas-microsoft-com:office:/i.test(html)) return false;
+  const tags = /<!--[\s\S]*?-->|<[a-z][\w:-]*(?=[\s/>])(?:[^<>'"]|"[^"]*"|'[^']*')*>/gi;
+  const attributes = /([^\s=<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/g;
+  for (const [tag] of html.matchAll(tags)) {
+    if (tag.startsWith('<!--')) continue;
+    for (const [, name, quoted, single, bare] of tag.matchAll(attributes)) {
+      if (isWordAttribute(name ?? '', quoted ?? single ?? bare ?? '')) return true;
+    }
+  }
+  return false;
+}
+
+function isWordAttribute(name: string, value: string): boolean {
+  const attribute = name.toLowerCase();
+  if (attribute === 'class') return /(?:^|\s)mso\S*/i.test(value);
+  if (attribute === 'style') return /(?:^|;)\s*mso-[a-z-]+\s*:/i.test(value);
+  return /^xmlns(?::[\w-]+)?$/.test(attribute) && /^urn:schemas-microsoft-com:office:/i.test(value);
 }
 
 /** The list a Word paragraph is an item of: the list and its instance, its level and its kind. */

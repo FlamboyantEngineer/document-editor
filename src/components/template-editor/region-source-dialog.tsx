@@ -6,13 +6,10 @@ import { Banner } from '@flamboyantengineer/ui-components/banner';
 import { CodeEditor } from '@flamboyantengineer/ui-components/code-editor';
 import { Dialog } from '@flamboyantengineer/ui-components/dialog';
 import { useMemo, useState } from 'react';
-import { type BodyOnlyKind, regionContentOf } from '../../model/format/region-content.js';
-import {
-  createDocumentSchema,
-  readHtmlContent,
-  type StoredContent,
-  writeHtmlContent,
-} from '../../model/index.js';
+import { readHtmlBlocks } from '../../model/format/html.js';
+import type { BodyOnlyKind } from '../../model/format/region-body-only.js';
+import { regionContentOf } from '../../model/format/region-content.js';
+import { createDocumentSchema, type StoredContent, writeHtmlContent } from '../../model/index.js';
 
 /** What the dialog shows and where its content goes. */
 interface RegionSourceDialogProps {
@@ -21,6 +18,8 @@ interface RegionSourceDialogProps {
   applyLabel: string;
   /** Says what applying leaves out, by the kinds of body-only content the markup holds. */
   leftOutLabel: (kinds: readonly BodyOnlyKind[]) => string;
+  /** Names the list tokens that must be corrected in the source. */
+  listTokensLabel: (tokens: readonly string[]) => string;
   content: StoredContent;
   /** The document the button is in, whose implementation parses the markup inertly. */
   owner: Document;
@@ -34,6 +33,7 @@ export function RegionSourceDialog({
   fieldLabel,
   applyLabel,
   leftOutLabel,
+  listTokensLabel,
   content,
   owner,
   onApply,
@@ -42,7 +42,7 @@ export function RegionSourceDialog({
   const [schema] = useState(createDocumentSchema);
   const [html, setHtml] = useState(() => writeHtmlContent(content, schema, owner));
   const read = useMemo(
-    () => regionContentOf(readHtmlContent(html, schema, owner)),
+    () => regionContentOf(readHtmlBlocks(html, schema, owner)),
     [html, schema, owner],
   );
   return (
@@ -63,6 +63,9 @@ export function RegionSourceDialog({
     >
       {read.leftOut.length > 0 ? (
         <Banner tone="warning" description={leftOutLabel(read.leftOut)} />
+      ) : null}
+      {read.listTokens.length > 0 ? (
+        <Banner tone="warning" description={listTokensLabel(read.listTokens)} />
       ) : null}
       <CodeEditor
         label={fieldLabel}

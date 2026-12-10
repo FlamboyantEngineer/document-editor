@@ -87,7 +87,7 @@ export function SaveAsDialog({
         size="sm"
         primaryAction={{
           label: labels.save,
-          isDisabled: !id || !name,
+          isDisabled: isDisabled || !id || !name,
           onPress: (close) =>
             run(async () => {
               await workspace.saveAs({ ...extra, id, name });

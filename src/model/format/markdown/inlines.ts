@@ -9,6 +9,7 @@ import { type StoredMark, storedMathSource, type StoredNode } from '../document-
 import { isLeftOut, writtenFormats } from '../left-out.js';
 import { getAssetAddress } from '../writer-values.js';
 import { codeSpan, escapeText, linkAddress, linkTitle, mathText } from './escape.js';
+import { needsMathHtml, writeMathHtml } from './math-html.js';
 import { text, type Writing } from './writing.js';
 
 const MARKS = new Map<string, readonly [string, string]>([
@@ -22,6 +23,7 @@ const MARKS = new Map<string, readonly [string, string]>([
 const HTML_EMPHASIS = new Map<string, readonly [string, string]>([
   ['bold', ['<strong>', '</strong>']],
   ['italic', ['<em>', '</em>']],
+  ['strike', ['<s>', '</s>']],
 ]);
 
 // The formats a suggested format change changes.
@@ -82,6 +84,7 @@ export function imageOf(node: StoredNode, writing: Writing): string {
 // back as text.
 function mathOf(node: StoredNode, writing: Writing): string {
   const source = storedMathSource(node);
+  if (needsMathHtml(source)) return writeMathHtml(source);
   return source ? `$${inCell(mathText(source), writing)}$` : '';
 }
 
@@ -140,10 +143,17 @@ function inlineOf(node: StoredNode, writing: Writing): string {
 const hasEmphasis = (node: StoredNode) =>
   node.type === 'text' && node.marks?.some((mark) => HTML_EMPHASIS.has(mark.type));
 
-const OPEN_BEFORE_PUNCTUATION = /^\*+(?!\*)[\p{P}\p{S}]/u;
-const CLOSE_AFTER_PUNCTUATION = /(?:\\\*|(?!\*)[\p{P}\p{S}])\*+$/u;
+const OPEN_BEFORE_PUNCTUATION = /^(?:\*+(?!\*)|~~(?!~))[\p{P}\p{S}]/u;
+const CLOSE_AFTER_PUNCTUATION = /(?:\\\*|(?!\*)[\p{P}\p{S}])\*+$|(?:\\~|(?!~)[\p{P}\p{S}])~~$/u;
 const STARTS_WITH_WORD = /^[\p{L}\p{M}\p{N}]/u;
 const ENDS_WITH_WORD = /[\p{L}\p{M}\p{N}]$/u;
+const touchesDelimiter = (before: string, after: string) =>
+  (before.endsWith('*') && after.startsWith('*')) ||
+  (before.endsWith('~~') && after.startsWith('~~'));
+
+// Pandoc-style math cannot close immediately before a literal digit in the source.
+const textAfterMath = (math: string, after: string) =>
+  math.endsWith('$') ? after.replace(/^\d/, (digit) => `&#${String(digit.charCodeAt(0))};`) : after;
 
 interface InlineParts {
   readonly parts: string[];
@@ -158,9 +168,9 @@ function appendInline(node: StoredNode, writing: Writing, out: InlineParts): voi
     const before = parts.at(-1) ?? '';
     const previousEmphasis = hasEmphasis(previous);
     const emphasis = hasEmphasis(node);
-    // Touching asterisks may parse as one delimiter. A delimiter between a word outside and
+    // Touching delimiters may parse as one delimiter. A delimiter between a word outside and
     // punctuation inside also cannot open or close on that side.
-    const touches = previousEmphasis && emphasis && before.endsWith('*') && source.startsWith('*');
+    const touches = previousEmphasis && emphasis && touchesDelimiter(before, source);
     if (
       touches ||
       (previousEmphasis && STARTS_WITH_WORD.test(source) && CLOSE_AFTER_PUNCTUATION.test(before))
@@ -173,6 +183,7 @@ function appendInline(node: StoredNode, writing: Writing, out: InlineParts): voi
     ) {
       source = markedText(node, writing, true);
     }
+    if (previous.type === 'math') source = textAfterMath(before, source);
   }
   parts.push(source);
   out.previous = node;
@@ -186,6 +197,9 @@ export function inlines(content: readonly StoredNode[] | undefined, writing: Wri
   const out: InlineParts = { parts: [] };
   for (const node of joinText(visible)) appendInline(node, writing, out);
   const { parts } = out;
+  // A hard break at the end of a paragraph or note would read as a literal backslash.
+  const last = parts.findLastIndex((part) => part.trim() !== '');
+  if (parts[last] === '\\\n') parts[last] = '<br>';
   return parts
     .map((part, index) =>
       part.endsWith('!') && parts[index + 1]?.startsWith('[')
@@ -208,5 +222,5 @@ const italicized = (content: readonly StoredNode[]): StoredNode[] =>
  */
 export function captionLine(node: StoredNode, writing: Writing): string {
   const content = storedCaptionOf(node)?.content ?? [];
-  return inlines(italicized(content), writing).trim();
+  return inlines(italicized(content), { ...writing, inHeading: true }).trim();
 }

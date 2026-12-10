@@ -13,6 +13,7 @@ const templateAsks = new WeakMap<SessionStores, number>();
 export interface TemplateCommit {
   allowed(): boolean;
   apply?(template: TemplateFile): EditorState | undefined;
+  changed?: (() => void) | undefined;
 }
 
 /** A template change shown: the document as it now is, and the template's saved state. */
@@ -70,6 +71,6 @@ export async function changeTemplate(
     pin,
     templateUpdate: null,
   };
-  document.set(changed);
+  document.set(changed, commit?.changed);
   return { ok: true, value: { doc: changed.state.doc, saved: loaded.value.saved } };
 }

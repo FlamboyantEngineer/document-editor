@@ -1,12 +1,14 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   REGRESSION_DOCUMENT_NAMES,
   type RegressionDocumentName,
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
+import { printSnapshot } from '../src/document/index.js';
 import type { DocumentFile, TemplateFile } from '../src/model/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
+import { pdfPageTexts } from './print-fidelity.js';
 import { readRegionGeometry, type RegionMismatch } from './region-geometry.js';
 
 // Planned region rooms are the drawn ones (specs/LABS.md DOCE-LABS-8.13): for every document of the
@@ -52,7 +54,10 @@ const KNOWN_AT_ZOOM: Readonly<Partial<Record<RegressionDocumentName, Known>>> = 
 async function open(page: Page, name: RegressionDocumentName, zoom: number) {
   await page.goto(`regression.html?document=${name}&debug&zoom=${String(zoom)}`);
   await waitForLab(page);
-  // Every page on forced lines, not only those near the screen (DOCE-PAGINATION-11.6).
+  // The check reads rendered geometry on every sheet, so Chromium must lay out offscreen sheets.
+  await page.addStyleTag({
+    content: '.lab-document-editor .pm-page { content-visibility: visible !important; }',
+  });
   await page.evaluate(async () => {
     window.regressionLab.drawAllLines(true);
     await new Promise((resolve) => {
@@ -80,6 +85,96 @@ function expectAllHappen(known: Known, places: ReadonlySet<string>) {
 // the plan and on the page, and not the document header's 8pt.
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
+function emptyRegionsOf(sheets: Locator) {
+  return sheets.evaluateAll((pages) =>
+    pages.map((sheet) => {
+      const header = sheet.querySelector('.pm-page-header');
+      const footer = sheet.querySelector('.pm-page-footer');
+      if (!header || !footer) throw new Error('The sheet does not have both regions.');
+      return [
+        header.textContent,
+        footer.textContent,
+        header.getBoundingClientRect().height,
+        footer.getBoundingClientRect().height,
+        Number.parseFloat(getComputedStyle(header).marginBottom),
+        Number.parseFloat(getComputedStyle(footer).marginTop),
+      ];
+    }),
+  );
+}
+
+test('DOCE-PAGINATION-11.10 keeps configured empty region space in the editor, viewer and PDF', async ({
+  page,
+  context,
+}) => {
+  await open(page, 'minimal-paragraph', 100);
+  const template: TemplateFile = {
+    formatVersion: 1,
+    id: 'empty-regions',
+    page: { size: 'A6', margins: { top: '220px', bottom: '220px' } },
+    header: { content: [], height: '22px', spacingToContent: '8px' },
+    footer: { content: [], spacingToContent: '15px' },
+    sections: [
+      { name: 'main', header: { inherit: true } },
+      {
+        name: 'plain',
+        header: { height: '0px', spacingToContent: '0px' },
+        footer: { spacingToContent: '0px' },
+      },
+    ],
+  };
+  const body = ['First', 'Second', 'Third', 'Fourth'].map(paragraph);
+  const file: DocumentFile = {
+    formatVersion: 1,
+    sections: [
+      { name: 'main', content: body },
+      {
+        name: 'main',
+        header: { height: '0px', spacingToContent: '0px' },
+        footer: { spacingToContent: '3px' },
+        content: [paragraph('Override')],
+      },
+      { name: 'plain', content: [paragraph('Last')] },
+    ],
+  };
+  await page.evaluate(([doc, settings]) => window.regressionLab.load(doc, settings), [
+    file,
+    template,
+  ] as const);
+  const editor = page.locator('.lab-document-editor');
+  await expect(editor).toHaveAttribute('data-layout-state', 'settled');
+  const editorPages = editor.locator('.pm-page');
+  await expect(editorPages).toHaveCount(4);
+  expect(await readRegionGeometry(page)).toEqual([]);
+  const configured = ['', '', 22, 0, 8, 15];
+  const rooms = [configured, configured, ['', '', 0, 0, 0, 3], ['', '', 0, 0, 0, 0]];
+  expect(await emptyRegionsOf(editorPages)).toEqual(rooms);
+  await page.evaluate(() => window.regressionLab.showViewer());
+  const viewerPages = page.locator('.de-document-viewer .pm-page[data-drawn="true"]');
+  await expect(viewerPages).toHaveCount(4);
+  expect(await emptyRegionsOf(viewerPages)).toEqual(rooms);
+
+  const stylesheet = new URL('build/reference.css', page.url()).href;
+  const html = await page.evaluate(
+    async (href) => [
+      await window.regressionLab.snapshot({ stylesheets: [href] }),
+      window.regressionLab.layoutPrint({ stylesheets: [href] }) ?? '',
+    ],
+    stylesheet,
+  );
+  for (const printedHtml of html) {
+    const printed = await context.newPage();
+    const result = await printSnapshot(printed, printedHtml);
+    if (!result.ok) throw new Error(`Printing failed: ${result.error.kind}`);
+    expect(
+      pdfPageTexts(Buffer.from(result.value.pdf), 4).map((text) => text.trim().split(/\s+/u)),
+    ).toEqual([['First', 'Second', 'Third'], ['Fourth'], ['Override'], ['Last']]);
+    await printed.emulateMedia({ media: 'print' });
+    expect(await emptyRegionsOf(printed.locator('.pm-page'))).toEqual(rooms);
+    await printed.close();
+  }
+});
+
 test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
   for (const name of NAMES) {
     test(`DOCE-LABS-8.13 ${name}`, async ({ page }, testInfo) => {
@@ -93,6 +188,7 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
   for (const name of ZOOMED) {
     test(`DOCE-LABS-8.13 ${name} at every zoom`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+      test.setTimeout(120_000);
       const known = { ...KNOWN[name], ...KNOWN_AT_ZOOM[name] };
       const places = new Set<string>();
       for (const zoom of ZOOMS) {

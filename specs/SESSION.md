@@ -78,7 +78,9 @@ A save refused as `unavailable`, or rejected, shall be tried again by itself, th
 
 A save requested by a status listener during another save shall wait for that save to finish, then use the revision and content current when its turn comes.
 
-Implementation: `src/session/store-saving.ts`, `src/session/save-retry.ts`, `src/session/store-refresh.ts`
+A save requested by a document listener when a local body or pin change is published shall include that change.
+
+Implementation: `src/session/store-saving.ts`, `src/session/save-retry.ts`, `src/session/store-refresh.ts`, `src/session/store-session.ts`, `src/session/value-store.ts`
 Verification: `src/session/document-session.test.ts`, `src/session/rejecting-host.test.ts`, `src/session/save-retry.test.ts`, `e2e/session.spec.ts`
 
 ### DOCE-SESSION-2.3 - Automatic saves
@@ -124,7 +126,11 @@ A room-mode session shall connect the document's room through the host's `collab
 
 If editor state preparation or room listener setup fails, the session shall release its listeners and close the connection. The initial `document` store shall be empty, and `ready` shall resolve false with the cause reported as `unavailable`.
 
-Implementation: `src/session/room-session.ts`, `src/session/room-open.ts`, `src/session/room-binding.ts`, `src/session/store-session.ts`
+When an unbound editor supplies a whole state after the room's content has advanced, the session shall show the current room content and keep the selection with its surviving text where possible.
+
+If another edit reaches the same room while an unbound update is being made, the session shall rebase the local change over it. The shown state shall also include edits the provider receives while sending the local change.
+
+Implementation: `src/session/room-session.ts`, `src/session/room-open.ts`, `src/session/room-binding.ts`, `src/session/room-update.ts`, `src/session/store-session.ts`, `src/collab/sync-send-rebase.ts`
 Verification: `src/session/room-session.test.ts`, `src/session/room-reload.test.ts`
 
 ### DOCE-SESSION-3.3 - The room's status
@@ -186,7 +192,7 @@ Verification: `src/session/room-session.test.ts`
 
 `suspend()` shall keep what the session has unsaved, as `flush` does, and then, in room mode, leave the shared room: the connection closes, so the binding stops, the reader's presence leaves the others' views and no pending write is left there; the document stays as it was and the connection store reads `connecting` with nothing editable. `resume()` shall, after a `suspend`, reload the document from its shared room and join it again, as opening does, and resolve false when that fails; a `resume` while the changes are still being kept keeps the room joined. In store mode `suspend` keeps what is unsaved and `resume` does nothing. A historical view uses them (DOCE-VERSIONS-5.1). Concurrent resumes shall share the outcome of the pending rejoin. A rejoin or reopen that fails shall leave the document in view locked, taking neither edits nor comments, through subsequent capability notifications until a rejoin succeeds. A failed rejoin may be retried. Suspending during a rejoin shall leave the room once that rejoin settles.
 
-If the room cannot confirm pending edits, suspension shall reject and retain the current connection and edits. After the room reconnects and confirms them, the reader can enter history again.
+Suspending during the initial opening shall also leave the room once opening settles. If the room cannot confirm pending edits, suspension shall reject and retain the current connection and edits. After the room reconnects and confirms them, the reader can enter history again.
 
 Implementation: `src/session/room-session.ts`, `src/session/store-session.ts`, `src/session/document-session.ts`, `src/session/room-pause.ts`, `src/session/room-follow.ts`
 Verification: `src/session/room-session.test.ts`
@@ -201,7 +207,9 @@ A partial text selection between two section bodies shall keep its mapped endpoi
 
 Replay of refused typing shall use the latest host grant and the room connection's gate after the replacement template loads. The temporary lock used during loading shall preserve eligible typing for replay. A second refusal reported synchronously during the replay write shall not repeat those insertions or runs.
 
-Implementation: `src/session/room-session.ts`, `src/session/room-reload.ts`, `src/session/room-refused-typing.ts`, `src/collab/refused-content.ts`, `src/session/room-selection.ts`, `src/session/room-text-map.ts`, `src/session/room-open.ts`, `src/components/document-editor/save-status-item.tsx`
+An unbound write whose provider immediately reports a reload shall leave the replacement state in view. Later updates carrying the old binding shall be ignored, even if the provider kept the same shared document.
+
+Implementation: `src/session/room-session.ts`, `src/session/room-reload.ts`, `src/session/room-refused-typing.ts`, `src/collab/refused-content.ts`, `src/session/room-selection.ts`, `src/session/room-text-map.ts`, `src/session/room-open.ts`, `src/session/room-update.ts`, `src/components/document-editor/save-status-item.tsx`
 Verification: `src/session/room-reload.test.ts`, `src/session/room-refused-typing.test.ts`, `src/session/room-selection.test.ts`, `src/session/room-text-map.test.ts`, `src/components/document-editor/save-status-item.test.tsx`, `e2e/session-room.spec.ts`
 
 ### DOCE-SESSION-3.12 - Rejoining after a refusal for the reader's rights
@@ -260,7 +268,7 @@ Verification: `src/session/document-session.test.ts`, `e2e/session.spec.ts`
 
 ### DOCE-SESSION-6.1 - Keeping store-mode drafts
 
-In store mode, while the document has unsaved changes, the session shall keep its content in the stored format, with its template pin and the revision it was edited from, through the host's `drafts` adapter once changes pause for `draftDelay` milliseconds (300 by default), so a reload or a crash does not lose it. A change to the template pin alone also schedules a draft. Once a save leaves nothing unsaved, the session shall remove the draft. The session shall apply puts and clears in the order they were requested for a document and read after any outstanding writes from a previous session.
+In store mode, while the document has unsaved changes, the session shall keep its content in the stored format, with its template pin and the revision it was edited from, through the host's `drafts` adapter once changes pause for `draftDelay` milliseconds (300 by default), so a reload or a crash does not lose it. A change to the template pin alone also schedules a draft. Once a save leaves nothing unsaved, the session shall remove the draft. The session shall apply puts and clears in the order they were requested for a document, including a request made from within an adapter callback, and read after any outstanding writes from a previous session.
 
 Implementation: `src/session/drafts.ts`, `src/session/draft-access.ts`, `src/session/store-session.ts`, `src/utils/trailing-timer.ts`
 Verification: `src/session/drafts.test.ts`, `src/utils/trailing-timer.test.ts`, `e2e/session.spec.ts`
@@ -288,7 +296,7 @@ Verification: `src/session/drafts.test.ts`
 
 ### DOCE-SESSION-6.5 - Discarding a draft
 
-`discardDraft()` shall end the offer and remove the draft, keeping the stored content.
+`discardDraft()` shall end the offer and remove the draft, keeping the stored content. If the reader has made unsaved changes while the offer was open, the session shall schedule a draft of those changes.
 
 Implementation: `src/session/store-session.ts`, `src/session/drafts.ts`
 Verification: `src/session/drafts.test.ts`, `e2e/offline.spec.ts`
@@ -325,7 +333,7 @@ Verification: `src/collab/offline.test.ts`
 
 A room-mode session shall open on the room's draft when the host keeps one, so the reader edits with no connection, and send the draft's unconfirmed changes once it connects. While connected, it shall keep the room's draft (DOCE-SESSION-6.7) and stop keeping it when closed, after committing held edits and keeping the draft still waiting then. When the room refuses the draft for belonging to an older generation, the session shall take the draft of the document as it is by then, with what the reader changed since it opened, keep it, open the room again without it and merge that draft into the new generation's document (DOCE-SESSION-6.9), sending the merge to the room, through the editor when one is bound; its leftovers are the session's `conflicts`, and the draft stays kept until they are settled. When the room cannot be opened again, the status shall be `failed` with the error and the draft stay kept. `resolveConflict` settles a leftover in the room's document: `mine` puts the draft's version in its place, `theirs` keeps the room's, and `both` keeps the room's with the draft's after it under new ids. The offline module, and with it the realtime library, loads only when the session needs it (DOCE-SESSION-3.1). A host transferring a refused draft to storage shall leave the generation merge with its own readable snapshot.
 
-If the new room generation deleted an edited block, choosing the draft's version shall restore the block in its merged position and preserve edits made to other blocks since recovery began.
+If the new room generation deleted an edited block, choosing the draft's version shall restore the block in its merged position. Settling a conflict shall preserve later room edits to other blocks, including edits received while no editor is bound.
 
 Implementation: `src/session/room-drafts.ts`, `src/session/room-session.ts`, `src/session/room-open.ts`
 Verification: `src/session/room-drafts.test.ts`, `e2e/offline.spec.ts`

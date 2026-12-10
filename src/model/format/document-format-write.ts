@@ -143,8 +143,17 @@ function writeElement(node: ProseMirrorNode, context: WriteContext): StoredNode 
     return stored;
   }
   if (name === 'footnote_reference') {
-    const entry = context.footnotes.get(String(node.attrs.footnoteId));
-    if (entry?.childCount) stored.content = writeChildren(entry, context);
+    const id = String(node.attrs.footnoteId);
+    const entry = context.footnotes.get(id);
+    if (entry?.childCount) {
+      // An entry parsed from markup can cite itself through another entry.
+      context.footnotes.delete(id);
+      try {
+        stored.content = writeChildren(entry, context);
+      } finally {
+        context.footnotes.set(id, entry);
+      }
+    }
     return stored;
   }
   if (name === 'template_variable' || node.isLeaf) return stored;

@@ -41,6 +41,7 @@ const views = (hostViews: string[]) => layoutInputs({ ...base, hostViews }).host
 
 // Another rule that splits nothing, by another function.
 const neverSplit = () => null;
+const sized = () => ({ height: 20 });
 
 const rules = (rule: LayoutRule) => layoutInputs({ ...base, rules: { note: rule } }).rules;
 
@@ -56,7 +57,13 @@ describe('layout inputs', () => {
       fonts: { faces: [face([1, 2, 3])], generics: { serif: 'Lab Serif' } },
     };
     expect(layoutInputsKey(layoutInputs(again))).toBe(layoutInputsKey(layoutInputs(base)));
-    expect(layoutInputsKey(layoutInputs(base))).toMatch(/^26-[0-9a-f]{16}$/);
+    expect(layoutInputsKey(layoutInputs(base))).toMatch(/^28-[0-9a-f]{16}$/);
+  });
+
+  it('DOCE-PAGINATION-13.12 distinguishes input values containing key delimiters', () => {
+    const one = layoutInputs({ ...base, language: 'en\nmarkup=b', markup: 'c' });
+    const other = layoutInputs({ ...base, language: 'en', markup: 'b\nmarkup=c' });
+    expect(layoutInputsKey(one)).not.toBe(layoutInputsKey(other));
   });
 
   it('DOCE-PAGINATION-13.12 ignores object key order throughout the resolved template', () => {
@@ -198,6 +205,21 @@ describe('layout inputs', () => {
     expect(layoutInputs(sizing(1)).rules).toBe(layoutInputs(sizing(1)).rules);
     expect(layoutInputs(sizing(1)).rules).not.toBe(layoutInputs(sizing(2)).rules);
     expect(layoutInputs({ ...base, rules: { heading: {} } }).rules).toBe('');
+  });
+
+  it('DOCE-PAGINATION-13.12 distinguishes typed rule revisions from pagination flags', () => {
+    const size = sized;
+    const keys = [
+      { size, sizeKey: 'rev,split' },
+      { size, sizeKey: 'rev', split: neverSplit },
+      { size, sizeKey: '1' },
+      { size, sizeKey: 1 },
+      { size, sizeKey: '' },
+      { size },
+      { size, sizeKey: -0 },
+      { size, sizeKey: 0 },
+    ].map(rules);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('DOCE-PAGINATION-13.12 records changes to page rules and host node view types', () => {

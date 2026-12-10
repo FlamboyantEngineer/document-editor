@@ -9,7 +9,7 @@ import type { Token } from 'markdown-it';
 import { joinText } from '../../import/stored-inline.js';
 import type { StoredNode } from './document-format.js';
 import { withObjects } from './markdown-read-captions.js';
-import { type InlineContext, readInline } from './markdown-read-inline.js';
+import { type InlineContext, isStandaloneBreak, readInline } from './markdown-read-inline.js';
 
 function withContent(type: string, content: StoredNode[], attrs?: StoredNode['attrs']): StoredNode {
   const node: StoredNode = { type };
@@ -127,6 +127,7 @@ function leafOf(token: Token, context: InlineContext): StoredNode[] {
     case 'hr':
       return [{ type: 'rule' }];
     case 'html_block':
+      if (isStandaloneBreak(token)) return [withContent('paragraph', [{ type: 'lineBreak' }])];
       context.warnings.add('content-left-out', 'HTML block');
       return [];
     default:

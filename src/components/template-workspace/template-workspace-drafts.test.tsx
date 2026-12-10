@@ -3,7 +3,14 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { openSections } from '../../../test/property-sections.js';
-import { LOADED, nameField, saveButton, SLOW, storeOf } from '../../../test/template-workspace.js';
+import {
+  LOADED,
+  nameField,
+  rename,
+  saveButton,
+  SLOW,
+  storeOf,
+} from '../../../test/template-workspace.js';
 import { TemplateWorkspace, type TemplateWorkspaceParts } from './template-workspace.js';
 
 installEditorDom();
@@ -187,6 +194,99 @@ describe('TemplateWorkspace drafts', () => {
           'template.styles.paragraph.lineHeight must be from 0.5 to 5 times the font size',
         ),
       ).toBeInTheDocument();
+    },
+    SLOW,
+  );
+
+  it(
+    'DOCE-TEMPLATE-EDITOR-3.19 holds Save As and Keep my changes while a header takes too much room',
+    async () => {
+      const user = userEvent.setup();
+      const template = { formatVersion: 1, id: 'report', name: 'Report' } as const;
+      const store = storeOf(template);
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          defaultPanelExpanded
+          host={{ templates: store }}
+          renderPreview={() => null}
+        />,
+      );
+      await nameField();
+      await store.save('report', {
+        template: { ...template, name: 'Theirs' },
+        baseRevision: 'rev-1',
+      });
+      await rename(user, 'Mine');
+      await user.click(saveButton());
+      const keep = await screen.findByRole('button', { name: 'Keep my changes' }, LOADED);
+      await openSections(user, 'Header & footer');
+      const height = screen.getByRole('textbox', { name: 'Header height' });
+      await user.type(height, '99999{Enter}');
+      expect(height).toHaveAttribute('aria-invalid', 'true');
+      const saveAs = screen.getByRole('button', { name: /^Save as/i });
+      expect(saveAs).toBeDisabled();
+      expect(keep).toBeDisabled();
+      await expect(store.list()).resolves.toMatchObject({
+        value: [{ id: 'report', revision: 'rev-2' }],
+      });
+      await user.clear(height);
+      await user.type(height, '40{Enter}');
+      expect(saveAs).toBeEnabled();
+      await user.click(keep);
+      await waitFor(
+        () =>
+          expect(store.load('report')).resolves.toMatchObject({
+            value: { revision: 'rev-3', template: { name: 'Mine', header: { height: '40px' } } },
+          }),
+        LOADED,
+      );
+    },
+    SLOW,
+  );
+
+  it(
+    'DOCE-TEMPLATE-EDITOR-3.19 refuses an invalid preview change when the host omits the properties',
+    async () => {
+      const user = userEvent.setup();
+      const store = storeOf({ formatVersion: 1, id: 'report', name: 'Report' });
+      render(
+        <TemplateWorkspace
+          defaultTemplateId="report"
+          host={{ templates: store }}
+          renderLayout={({ toolbar, messages, preview }) => (
+            <>
+              {toolbar}
+              {messages}
+              {preview}
+            </>
+          )}
+          renderPreview={({ onRegionChange }) => (
+            <button
+              type="button"
+              onClick={() =>
+                onRegionChange?.({
+                  region: 'header',
+                  section: null,
+                  content: [{ type: 'pageBreak' }],
+                })
+              }
+            >
+              Insert page break in header
+            </button>
+          )}
+        />,
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Insert page break in header' }, LOADED),
+      );
+      await user.click(saveButton());
+      expect(
+        (await screen.findAllByText(/template\.header\.content.*a page break/, {}, LOADED)).length,
+      ).toBeGreaterThan(0);
+      await expect(store.load('report')).resolves.toMatchObject({
+        value: { revision: 'rev-1' },
+      });
     },
     SLOW,
   );

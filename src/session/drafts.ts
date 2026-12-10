@@ -275,8 +275,9 @@ export function createSessionDrafts(context: SessionDraftsContext) {
   ];
   const end = (discard: boolean) => {
     offered = null;
-    offer.set(null);
     kept.release(discard);
+    kept.changed(unsaved());
+    offer.set(null);
   };
 
   const restore = async () => {

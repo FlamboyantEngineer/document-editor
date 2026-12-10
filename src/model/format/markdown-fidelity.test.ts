@@ -48,6 +48,13 @@ describe('writeMarkdown fidelity', () => {
     ['italic punctuation after a word', [text('a'), text('—', 'italic')]],
     ['italic punctuation before a word', [text('—', 'italic'), text('b')]],
     ['an escaped asterisk before a word', [text('*', 'bold'), text('b')]],
+    ['struck punctuation inside a word', [text('a'), text('!', 'strike'), text('b')]],
+    ['bold strikethrough inside a word', [text('a'), text('old', 'bold', 'strike'), text('b')]],
+    [
+      'touching strike and bold strike runs',
+      [text('Old', 'strike'), text('older', 'bold', 'strike')],
+    ],
+    ['emphasized inline code within a word', [text('a'), text('x', 'italic', 'code'), text('b')]],
     [
       'four touching runs',
       [

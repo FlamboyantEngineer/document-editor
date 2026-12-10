@@ -19,6 +19,7 @@ import {
   cssLineHeight,
   cssSize,
   cssWeight,
+  TEMPLATE_PARAGRAPH_SIZE,
   TEXT_ALIGNMENTS,
 } from './template-property-values.js';
 import type { ResolvedContentsList } from './template-settings.js';
@@ -44,9 +45,6 @@ const TEXT_STYLES = [
   ['codeBlock', 'code'],
 ] as const;
 
-/** The size a relative paragraph size resolves against, as the text layout engine resolves it. */
-const DEFAULT_PARAGRAPH_SIZE = 12;
-
 /**
  * The paragraph's size in pixels: a relative size against the default paragraph size, once. The
  * page content takes this size, so every other style's relative size resolves against it.
@@ -56,7 +54,7 @@ function paragraphSize(size: string | number | null | undefined): string | null 
   // A `rem` size is already in pixels.
   const match = length ? /^(\d+(?:\.\d+)?)(em|%)$/.exec(length) : null;
   if (!match) return length;
-  const amount = Number(match[1]) * DEFAULT_PARAGRAPH_SIZE;
+  const amount = Number(match[1]) * TEMPLATE_PARAGRAPH_SIZE;
   return `${String(match[2] === '%' ? amount / 100 : amount)}px`;
 }
 

@@ -157,6 +157,33 @@ describe('store-mode drafts', () => {
     session.close();
   });
 
+  it('DOCE-SESSION-6.1 DOCE-SESSION-6.5 backs up current edits after discarding an older offer', async () => {
+    vi.useFakeTimers();
+    const host = hostWith();
+    await host.drafts?.put('doc', {
+      mode: 'store',
+      baseRevision: 'rev-1',
+      savedAt: '2026-01-01',
+      content: documentSaying('Earlier draft'),
+    });
+    const session = open(host);
+    try {
+      expect(await session.ready).toBe(true);
+      typeText(session, 'current ');
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await keptDraft(host)).toMatchObject({ content: documentSaying('Earlier draft') });
+
+      session.discardDraft();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(session.draft.get()).toBeNull();
+      const draft = await keptDraft(host);
+      expect(draft).toMatchObject({ mode: 'store', baseRevision: 'rev-1' });
+      expect(JSON.stringify(draft)).toContain('Hcurrent ello');
+    } finally {
+      session.close();
+    }
+  });
+
   it.each(['saved', 'local', 'local and saved'] as const)(
     'DOCE-SESSION-6.4 protects a %s edit made while the draft template loads',
     async (change) => {
@@ -298,6 +325,36 @@ describe('store-mode drafts', () => {
     expect(await reopened.restoreDraft()).toBe(true);
     expect(text(reopened)).toBe('HSecond First ello');
     reopened.close();
+  });
+
+  it('DOCE-SESSION-6.1 orders a lifecycle backup requested inside an earlier draft write', async () => {
+    vi.useFakeTimers();
+    const host = hostWith();
+    const adapter = host.drafts;
+    if (!adapter) throw new Error('The host has no drafts.');
+    const session = open(host);
+    expect(await session.ready).toBe(true);
+    const slow = deferred<void>();
+    const put = adapter.put.bind(adapter);
+    const writes = vi.spyOn(adapter, 'put').mockImplementationOnce(async (...args) => {
+      typeText(session, 'Latest ');
+      host.memory.failNext('documents.save', { kind: 'denied' });
+      host.memory.emitLifecycle('hidden');
+      await slow.promise;
+      return put(...args);
+    });
+    try {
+      typeText(session, 'First ');
+      await vi.advanceTimersByTimeAsync(100);
+      expect(writes).toHaveBeenCalledTimes(1);
+      slow.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(writes).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(await keptDraft(host))).toContain('HLatest First ello');
+    } finally {
+      slow.resolve();
+      session.close();
+    }
   });
 
   it('DOCE-SESSION-6.1 clears a pending draft after the document is saved', async () => {

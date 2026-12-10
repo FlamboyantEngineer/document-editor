@@ -72,10 +72,7 @@ export interface SuggestionRefusal {
 }
 
 // The last refusal, while the document has not changed since, and how many there were.
-interface RefusalState {
-  readonly reason: SuggestionRefusalReason | null;
-  readonly count: number;
-}
+type RefusalState = SuggestionRefusal | { readonly reason: null; readonly count: number };
 
 const refusalKey = new PluginKey<RefusalState>('suggestion-refusal');
 
@@ -230,7 +227,7 @@ export function suggestionRefusalReason(
 /** The change suggest mode refused last, or null once the writer has changed the document since. */
 export function getSuggestionRefusal(state: EditorState): SuggestionRefusal | null {
   const kept = refusalKey.getState(state);
-  return kept?.reason ? { reason: kept.reason, count: kept.count } : null;
+  return kept?.reason ? kept : null;
 }
 
 /**

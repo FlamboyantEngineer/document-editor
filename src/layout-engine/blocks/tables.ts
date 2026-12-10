@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
 import type { BlockMeasurement, LayoutBlock } from '../../model/index.js';
+import { floorUnit } from '../layout-units.js';
 import type { TextAlign } from '../typography.js';
 import { type BlockContext, isLaid, type Laid, laid, layChildren, notLaid } from './context.js';
 import { stackContainer } from './stack.js';
@@ -21,6 +22,7 @@ interface PlacedCell {
 interface CellBox {
   readonly padding: number;
   readonly borders: TableBorders;
+  readonly verticalEdge: number;
 }
 
 // The alignment a cell gives its paragraphs and headings in place of their own: the one "Align
@@ -41,7 +43,7 @@ function cellHeight(
   const at = { width: inner, parent: 'cell', cellAlign: cellAlign(cell) } as const;
   const children = layChildren(context, cell, at);
   if (isLaid(children)) return children;
-  const edge = box.padding + box.borders.horizontal / 2;
+  const edge = box.verticalEdge;
   const stacked = stackContainer(children.blocks, {
     marginTop: 0,
     marginBottom: 0,
@@ -115,7 +117,11 @@ function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
   const map = TableMap.get(table);
   const borders = tableBorders(table, metrics.table.border);
   const inRegion = place.region === 'header' || place.region === 'footer';
-  const box = { padding: inRegion ? 0 : metrics.table.cellPadding, borders };
+  const padding = inRegion ? 0 : metrics.table.cellPadding;
+  const halfBorder = borders.horizontal / 2;
+  // Each edge is a separate CSS padding value. Chromium truncates the combined edge,
+  // and each outer half, to the canonical layout unit before stacking the rows.
+  const box = { padding, borders, verticalEdge: floorUnit(padding + halfBorder) };
   const columns = tableColumns(table, { available: place.width, borders, count: map.width });
   const cells: PlacedCell[] = [];
   for (const item of gridCells(table, map)) {
@@ -133,7 +139,7 @@ function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
     kind: 'table',
     columns: columns.widths,
     rows: heights,
-    edge: box.padding + borders.horizontal / 2,
+    edge: box.verticalEdge,
     room: place.width,
   });
   let top = 0;
@@ -144,7 +150,7 @@ function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
   });
   const block: LayoutBlock = {
     node: table,
-    height: top + borders.horizontal,
+    height: top + 2 * floorUnit(halfBorder),
     marginTop: 0,
     marginBottom: 0,
     measurement: { kind: 'container', children: rows },

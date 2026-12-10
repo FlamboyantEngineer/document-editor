@@ -33,7 +33,8 @@ import {
   standalonePage,
 } from './print-content.js';
 import { withEdges } from './print-edges.js';
-import { nodeTree, printElement, type PrintTree } from './print-tree.js';
+import { printSectionProperties } from './print-section-properties.js';
+import { isPrintElement, nodeTree, printElement, type PrintTree } from './print-tree.js';
 
 /** What a static render holds beside the document. */
 export interface PrintPageOptions extends PrintLinkOptions {
@@ -92,7 +93,13 @@ export function renderPrintPage(
   const trees: PrintTree[] = [];
   const values = storedValues(doc);
   const drawing = withEdges(doc, {
-    draw: drawNode,
+    draw(node, drawn) {
+      const own = drawNode(node, drawn);
+      const [element] = own;
+      if (node.type.name === 'page_section' && element && isPrintElement(element))
+        printSectionProperties(element, node, template);
+      return own;
+    },
     content(node: ProseMirrorNode) {
       if (node.type.name !== 'template_variable') return null;
       const key = String(node.attrs.variableKey ?? '');

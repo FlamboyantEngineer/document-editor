@@ -13,7 +13,6 @@ import {
   resolveFootnoteSettings,
   type SectionPages,
 } from '../model/index.js';
-import { sectionScope } from '../model/pagination/document-pages.js';
 import { isFunction } from '../utils/value-guards.js';
 import { hasBodyPageVariable } from './body-variables.js';
 import { type FootnoteArea, measureFootnoteArea } from './footnote-area.js';
@@ -24,6 +23,7 @@ import {
   type SectionLayout,
 } from './incremental-layout.js';
 import { insertedTexts } from './inserted-texts.js';
+import { layoutScope } from './layout-scope.js';
 import { type PageMetric, pageMetric } from './page-metric.js';
 import {
   footnoteArea,
@@ -223,7 +223,7 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
     const { section, content, footnotes } = place;
     const height = options.pageHeight;
     const pageHeight = isFunction(height) ? height(section, index) : height;
-    const scope = sectionScope(section);
+    const scope = layoutScope(engine.template, section);
     const at = { scope, engine };
     const regions = sectionRegions(state, at, place);
     const before = laidSoFar();

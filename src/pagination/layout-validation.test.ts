@@ -261,4 +261,12 @@ describe('findWrappedLines', () => {
     boxes.push(new DOMRect(350.9, 357.7, 80, 15));
     expect(findWrappedLines(root)).toEqual([{ elementId: 'marks', computed: 1, drawn: 2 }]);
   });
+
+  it('DOCE-PAGINATION-11.4 counts a short code row before a row that starts at the same edge', () => {
+    const boxes = [new DOMRect(0, 0, 9.6, 18), new DOMRect(0, 16.8, 76.8, 18)];
+    Object.assign(Range.prototype, { getClientRects: () => boxes });
+    const root = document.createElement('div');
+    root.append(forced('code-rows', 1));
+    expect(findWrappedLines(root)).toEqual([{ elementId: 'code-rows', computed: 1, drawn: 2 }]);
+  });
 });

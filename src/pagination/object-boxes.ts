@@ -10,6 +10,7 @@ import { findRegionAt } from '../model/schema/document-structure.js';
 import { sectionContentWidth } from './content-width.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { insertedTexts } from './inserted-texts.js';
+import { layoutScope } from './layout-scope.js';
 
 /**
  * The box the engine laid out the figure or table at a position of the pages in; null when the
@@ -25,7 +26,8 @@ export function objectBoxAt(state: EditorState, pos: number): ObjectBox | null {
   const block = $inside.node(region.depth + 1);
   // With the words the pages laid the block out with, so its kept layout is read.
   const inserted = insertedTexts(state, [forcedLinesKey], engine.hiddenSuggestion());
-  return engine.objectBoxes(block, sectionScope(region.section.node), inserted).get(node) ?? null;
+  const scope = layoutScope(engine.template, region.section.node);
+  return engine.objectBoxes(block, scope, inserted).get(node) ?? null;
 }
 
 /**

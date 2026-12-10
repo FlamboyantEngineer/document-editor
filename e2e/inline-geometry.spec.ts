@@ -962,4 +962,127 @@ test.describe('inline geometry on the engine’s lines', () => {
     expect(await page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
     expect(await offPlan(page)).toEqual([]);
   });
+
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`DOCE-PAGINATION-11.2 keeps a terminal inline atom and its caret on one continued list line in ${direction}`, async ({
+      page,
+    }) => {
+      await page.goto('regression.html?document=minimal-paragraph&debug');
+      await waitForLab(page);
+      const file: DocumentFile = {
+        formatVersion: 1,
+        direction,
+        sections: [
+          {
+            content: [
+              {
+                type: 'orderedList',
+                content: [
+                  {
+                    type: 'listItem',
+                    content: [
+                      {
+                        type: 'paragraph',
+                        attrs: { id: '06b0c511' },
+                        content: [
+                          words('One two three four five '.repeat(36).trimEnd()),
+                          { type: 'lineBreak' },
+                          {
+                            type: 'abbreviation',
+                            attrs: {
+                              entry: 'abbr-01',
+                              abbreviation: 'AWS',
+                              expansion: 'Automatic greenhouse weather station',
+                              display: 'full',
+                            },
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      const template: TemplateFile = {
+        formatVersion: 1,
+        id: 'terminal-inline-atom',
+        page: {
+          size: 'A6',
+          margins: { left: '65pt', right: '65pt', top: '55pt', bottom: '55pt' },
+        },
+      };
+      const part = 'li > p[data-id="06b0c511"][data-split-part-index="1"].de-forced-lines';
+      await page.evaluate(([stored, own]) => window.regressionLab.load(stored, own), [
+        file,
+        template,
+      ] as const);
+      await drawLoaded(page, part);
+
+      const fragment = page.locator(part);
+      await expect(fragment).toHaveAttribute('dir', direction);
+      const atom = fragment.locator('[data-abbreviation-ref]');
+      await atom.scrollIntoViewIfNeeded();
+      const geometry = await fragment.evaluate((block) => {
+        const width = block.getBoundingClientRect().width;
+        const atomBox = block.querySelector('[data-abbreviation-ref]')?.getBoundingClientRect();
+        const trailingBreak = block
+          .querySelector('br.ProseMirror-trailingBreak')
+          ?.getBoundingClientRect();
+        if (!atomBox || !trailingBreak) return null;
+        return {
+          width,
+          atomWidth: atomBox.width,
+          trailing: block.getAttribute('dir') === 'rtl' ? atomBox.left : atomBox.right,
+          atomTop: atomBox.top,
+          atomBottom: atomBox.bottom,
+          breakX: trailingBreak.x,
+          breakY: trailingBreak.y,
+        };
+      });
+      if (!geometry) throw new Error('The continued paragraph has no terminal atom or break.');
+      expect(geometry.atomWidth).toBeGreaterThan(geometry.width);
+      expect(geometry.breakX).toBeCloseTo(geometry.trailing, 1);
+      expect(geometry.breakY).toBeCloseTo(geometry.atomTop, 1);
+
+      const end = await page.evaluate(() => window.regressionLab.textRanges().at(-1)?.[1]);
+      if (end === undefined) throw new Error('The paragraph has no joined range.');
+      await page.mouse.click(
+        geometry.trailing + (direction === 'rtl' ? -1 : 1),
+        (geometry.atomTop + geometry.atomBottom) / 2,
+      );
+      await expect
+        .poll(() => page.evaluate(() => window.regressionLab.selected()))
+        .toEqual([end, end]);
+      const isCaretAfter = () =>
+        fragment.evaluate((block) => {
+          const atom = block.querySelector('[data-abbreviation-ref]');
+          const { focusNode, focusOffset, isCollapsed } = window.getSelection() ?? {};
+          return (
+            atom !== null &&
+            focusNode === block &&
+            isCollapsed &&
+            Array.from(block.childNodes).indexOf(atom) < (focusOffset ?? 0)
+          );
+        });
+      await expect.poll(isCaretAfter).toBe(true);
+      await page.keyboard.press(direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
+      await expect
+        .poll(() => page.evaluate(() => window.regressionLab.selected()))
+        .toEqual([end - 1, end]);
+      await page.keyboard.press(direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+      await expect.poll(isCaretAfter).toBe(true);
+      await page.keyboard.insertText(' checked');
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const list = window.regressionLab.stored()?.sections[0]?.content[0];
+            return list?.content?.[0]?.content?.[0]?.content?.at(-1)?.text;
+          }),
+        )
+        .toBe(' checked');
+    });
+  }
 });

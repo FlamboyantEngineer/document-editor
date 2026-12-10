@@ -354,7 +354,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const reach = { root, refs, progress, transactions: engine.transactions, drawn: template };
   const { find, scope, exports } = useHostReach(authored, view, reach);
   const templateStyle = useMemo(() => getTemplateProperties(template), [template]);
-  const { dialog, open: openDialog, close: closeDialog } = useObjectDialog(isEditable);
+  const { dialog, open: openDialog, close: closeDialog } = useObjectDialog(props);
   const context = useShownContext(props, { view, labels, openDialog });
   const pages = usePagesStore(progress.paged);
   const { toolbarMenus, keyDialog } = useKeyDialog(openDialog);

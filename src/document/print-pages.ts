@@ -16,8 +16,6 @@ import {
   createDocumentSchema,
   findTemplateSection,
   getTemplatePageMetrics,
-  getTemplateProperties,
-  hasNumberingRestart,
   joinDocumentPages,
   type TemplateFile,
 } from '../model/index.js';
@@ -47,6 +45,7 @@ import {
 import { contentsHooks } from './print-contents.js';
 import { withEdges } from './print-edges.js';
 import { linesContent, shownTrees, valueBreaks, valueTrees } from './print-lines.js';
+import { printSectionProperties } from './print-section-properties.js';
 import {
   isPrintElement,
   type NodeDrawing,
@@ -62,16 +61,6 @@ interface PagesDrawing {
   readonly template: TemplateFile;
   /** How a node draws besides its schema's rendering, such as a signature from its vector. */
   readonly draw: NodeDrawing['draw'];
-}
-
-// A section's hooks from its template section, as the sections plugin draws them on the pages.
-function sectionHooks(element: PrintElement, node: ProseMirrorNode, template: TemplateFile) {
-  const name = stringOrNull(node.attrs.sectionName);
-  const section = name ? findTemplateSection(template, name) : null;
-  if (!section) return;
-  const properties = Object.entries(getTemplateProperties(template, { section }));
-  element.attrs.set('style', properties.map(([key, value]) => `${key}: ${value}`).join('; '));
-  if (hasNumberingRestart(section)) element.attrs.set('data-numbering', 'restart');
 }
 
 // A forced block's hooks: how many lines it is drawn on, its direction, and a numbered heading's
@@ -171,7 +160,7 @@ function layoutDrawing(
       const element = own.find(isPrintElement);
       if (!element) return own;
       const name = node.type.name;
-      if (name === 'page_section') sectionHooks(element, node, options.template);
+      if (name === 'page_section') printSectionProperties(element, node, options.template);
       setHooks(element, styled.get(pos)?.attrs ?? {});
       const block = blocks.get(pos);
       if (block) forcedHooks(element, block);

@@ -87,9 +87,9 @@ function takeNotes(tokens: readonly Token[]) {
 /**
  * Markdown as a stored document of one section (DOCE-IMPORT-4.1), with the warnings for what it
  * left out. Front matter is left out; so are HTML blocks and HTML tags other than the ones for
- * underline, superscript, subscript, strikethrough, emphasis, strong, code and line breaks. An
- * image takes its natural size from its bytes or `options.imageSize` (in whole pixels, at least
- * one), or is left out.
+ * underline, superscript, subscript, strikethrough, emphasis, strong, code, line breaks and the
+ * writer's inline math span. An image takes its natural size from its bytes or
+ * `options.imageSize` (in whole pixels, at least one), or is left out.
  */
 export function readMarkdown(markdown: string, options: MarkdownReadOptions = {}): MarkdownRead {
   const warnings: ImportWarnings = createImportWarnings();

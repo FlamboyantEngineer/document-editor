@@ -3,7 +3,7 @@ import type { RegressionProbe } from '../labs/src/regression/regression-probe.js
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
 import { keysOf } from '../src/components/keys-of.js';
 import { readBlockGeometry } from './block-geometry.js';
-import { mismatchedLines, readDrawnPages } from './drawn-lines.js';
+import { mismatchedLines, readDrawnLines, readDrawnPages } from './drawn-lines.js';
 import { expect, test, waitForLab } from './fixtures.js';
 import { readPageEnds } from './page-ends.js';
 import {
@@ -154,6 +154,53 @@ test.describe('DOCE-LABS-8.14 random documents are drawn as planned', () => {
     );
   });
 
+  test('DOCE-LABS-8.1 DOCE-LABS-8.14 reads emoji clusters on the same drawn line as raised text', async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <div class="de-document-editor__content">
+        <div class="pm-page">
+          <p data-id="82b10004" style="font: 20px/28px Arial"><sup style="position:relative;top:-8px;vertical-align:baseline">x</sup> 😀 👨‍👩‍👧‍👦</p>
+        </div>
+      </div>
+    `);
+    expect(await readDrawnLines(page, [{ page: 0, elementId: '82b10004', part: 0 }])).toEqual([
+      ['x 😀 👨‍👩‍👧‍👦'],
+    ]);
+  });
+
+  test('DOCE-LABS-8.1 DOCE-LABS-8.14 reads tightly spaced rows that start at the same edge', async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <style>.line-end::after { content: '\\A'; white-space: pre; }</style>
+      <div class="de-document-editor__content">
+        <div class="pm-page">
+          <p data-id="82b10004" style="font: 20px/18px monospace"><span class="line-end">?</span>query=1</p>
+        </div>
+      </div>
+    `);
+    expect(await readDrawnLines(page, [{ page: 0, elementId: '82b10004', part: 0 }])).toEqual([
+      ['?', 'query=1'],
+    ]);
+  });
+
+  test('DOCE-LABS-8.1 DOCE-LABS-8.14 counts a line holding a wide atom before indented text', async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <style>.line-end::after { content: '\\A'; white-space: pre; }</style>
+      <div class="de-document-editor__content">
+        <div class="pm-page">
+          <p data-id="82b10004" style="font: 20px/18px monospace">Before<span class="line-end"></span><span contenteditable="false">Wide mention</span><span class="line-end"></span><span style="margin-inline-start: 2ch">After</span></p>
+        </div>
+      </div>
+    `);
+    expect(await readDrawnLines(page, [{ page: 0, elementId: '82b10004', part: 0 }])).toEqual([
+      ['Before', '', 'After'],
+    ]);
+  });
+
   test('DOCE-LABS-8.14 a page drawn taller or wider than planned fails the check', async ({
     page,
   }) => {
@@ -166,6 +213,7 @@ test.describe('DOCE-LABS-8.14 random documents are drawn as planned', () => {
     });
     const found = await differences(page);
     expect(found.lines.length, 'lines drawn otherwise').toBeGreaterThan(0);
+    expect(found.wrapped.length, 'lines wrapped by the browser').toBeGreaterThan(0);
     expect(found.geometry.length, 'blocks drawn otherwise').toBeGreaterThan(0);
     expect(found.regions, 'headers drawn otherwise').toContainEqual(
       expect.objectContaining({ region: 'header' }),

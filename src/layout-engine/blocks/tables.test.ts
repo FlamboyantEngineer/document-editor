@@ -123,6 +123,24 @@ describe('table rows', () => {
     expect(block).toMatchObject({ height: 20 + 107, marginTop: 0, marginBottom: 8 });
   });
 
+  it('DOCE-PAGINATION-10.5 DOCE-PAGINATION-10.10 quantizes each vertical table padding edge', () => {
+    const { layout: fractional } = standInBlockLayout({
+      template: {
+        ...BASE_TEMPLATE,
+        styles: { table: { border: { width: '0.6pt' }, cellPadding: '3.3pt' } },
+      },
+    });
+    const inner = table(null, row(cell(10)), row(cell(10, { rowHeight: 45 })));
+    const block = blockOf(fractional.layoutBlock(figure(inner, 10), place));
+    // A combined 4.8px cell edge takes 4.796875px and a 0.4px outer edge takes 0.390625px
+    // at the layout scale of 1. Neither the 18px text line nor the 20px caption is rounded.
+    expect(rowsOf(block)).toEqual([
+      [0, 27.59375],
+      [27.59375, 82.1875],
+    ]);
+    expect(block.height).toBe(102.96875);
+  });
+
   it('DOCE-PAGINATION-10.5 measures a large table in one walk of its grid', () => {
     const wide = row(...Array.from({ length: 16 }, () => cell(1)));
     const inner = table({ captionEnabled: false }, ...Array.from({ length: 32 }, () => wide));

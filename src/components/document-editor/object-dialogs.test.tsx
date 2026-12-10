@@ -1,17 +1,21 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { EditorState } from 'prosemirror-state';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../../test/deferred.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { expectInstance } from '../../../test/narrowing.js';
 import { createDocumentEditing } from '../../engine/index.js';
+import type { DiagramAdapter } from '../../host/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
+import { createValueStore } from '../../session/value-store.js';
 import { EditorModal, type HostDialogProps } from './dialog-parts.js';
-import { DocumentEditor } from './document-editor.js';
+import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { useDocumentEditor } from './editor-store.js';
+import type { EditorSession } from './save-status-item.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
 
@@ -59,16 +63,23 @@ function OpenDetails() {
       <button type="button" onClick={() => editor?.openDialog({ kind: 'link' })}>
         Open link
       </button>
+      <button type="button" onClick={() => editor?.openDialog({ kind: 'diagram' })}>
+        Draw diagram
+      </button>
     </>
   );
 }
 
 function Harness({
   editable,
+  host,
   labels,
+  session,
 }: {
   editable: boolean;
+  host?: DocumentEditorProps['host'];
   labels?: Partial<DocumentEditorLabels>;
+  session?: EditorSession;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -79,7 +90,9 @@ function Harness({
       layout="web"
       isEditable={editable}
       dialogs={DIALOGS}
+      host={host}
       labels={labels}
+      session={session}
       aria-label="Report"
     >
       <OpenDetails />
@@ -92,6 +105,12 @@ installEditorDom();
 const math = () => screen.queryByRole('dialog', { name: 'Display math' });
 
 const details = () => screen.queryByRole('dialog', { name: 'Details' });
+
+const session = (): EditorSession => ({
+  document: createValueStore({ pin: null, templateUpdate: null }),
+  status: createValueStore({ load: 'ready', save: 'idle', error: null, dirty: false, draft: null }),
+  save: () => Promise.resolve(true),
+});
 
 describe('the dialog the editor shows', () => {
   it('DOCE-EDITOR-4.16 opens a dialog of the host while the writer can edit', async () => {
@@ -119,6 +138,26 @@ describe('the dialog the editor shows', () => {
     expect(details()).not.toBeInTheDocument();
     rerender(<Harness editable />);
     expect(details()).not.toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-4.16 cancels a pending drawing when the host opens another session', async () => {
+    const user = userEvent.setup();
+    const drawn = deferred<Awaited<ReturnType<DiagramAdapter['edit']>>>();
+    const edit = vi.fn<DiagramAdapter['edit']>(() => drawn.promise);
+    const host = { diagrams: { edit } };
+    const first = session();
+    const { rerender } = render(<Harness editable host={host} session={first} />);
+    await user.click(screen.getByRole('button', { name: 'Draw diagram' }));
+    await waitFor(() => expect(edit).toHaveBeenCalled());
+    const signal = edit.mock.calls[0]?.[1]?.signal;
+    rerender(<Harness editable host={host} session={{ ...first }} />);
+    expect(signal?.aborted).toBe(false);
+    rerender(<Harness editable host={host} session={session()} />);
+    await act(async () =>
+      drawn.resolve({ ok: true, value: { assetId: 'drawing', width: 100, height: 100 } }),
+    );
+    expect(screen.queryByRole('figure')).not.toBeInTheDocument();
+    expect(signal?.aborted).toBe(true);
   });
 
   it('DOCE-EDITOR-4.16 closes on a press outside until a field is edited, then only on Escape', async () => {

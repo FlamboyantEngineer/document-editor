@@ -65,10 +65,14 @@ export function createBlockLayout(options: BlockLayoutOptions): BlockLayout {
     return metrics;
   };
 
+  const blockMetricsOf = (place: BlockPlace) => {
+    const metrics = metricsOf(place.scope ?? null);
+    return place.regionMetrics ? { ...metrics, ...place.regionMetrics } : metrics;
+  };
   const contextOf = (place: BlockPlace, parent: BlockParent): BlockContext => ({
     options,
     place,
-    metrics: metricsOf(place.scope ?? null),
+    metrics: blockMetricsOf(place),
     parent,
     child: (child, at) => {
       const cell = 'cellAlign' in at ? { cellAlign: at.cellAlign } : {};

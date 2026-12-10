@@ -6,6 +6,10 @@
 
 import { type Fields, isFields, isNumber, isString } from '../../utils/value-guards.js';
 import { lengthToCssPx } from '../templates/template-css-values.js';
+import {
+  TEMPLATE_PARAGRAPH_SIZE,
+  TEMPLATE_ROOT_SIZE,
+} from '../templates/template-property-values.js';
 import { type SettingShape, TEMPLATE_FIELDS } from './template-format-shape.js';
 
 /** The room a scope's pages leave for text, in pixels; null across or down for a size unknown. */
@@ -25,9 +29,6 @@ export interface BoundProblem {
   /** What it was found from, so a section that takes the same need not report it again. */
   readonly basis: string;
 }
-
-/** The size `rem` lengths and a paragraph's relative size are read of, as the stylesheet does. */
-export const ROOT_TEXT_SIZE = 16;
 
 // The least width of text across, in characters of the paragraph size, each half its size.
 const LEAST_CHARACTERS = 10;
@@ -62,7 +63,7 @@ export function pixelsOf<V>(value: V, around: number): number | null {
   if (!match) return null;
   const number = Number(match[1]);
   if (match[2] === '%') return (around * number) / 100;
-  return number * (match[2] === 'rem' ? ROOT_TEXT_SIZE : around);
+  return number * (match[2] === 'rem' ? TEMPLATE_ROOT_SIZE : around);
 }
 
 interface Leaf {
@@ -113,7 +114,7 @@ export const readableLineHeight = <V>(value: V): number =>
 
 // The bound a font size breaks, of the scope's paragraph size; a paragraph's own of the root's.
 function sizeProblem(leaf: Leaf, room: TextRoom): string | null {
-  const around = leaf.path === 'styles.paragraph.size' ? ROOT_TEXT_SIZE : room.text;
+  const around = leaf.path === 'styles.paragraph.size' ? TEMPLATE_PARAGRAPH_SIZE : room.text;
   const size = pixelsOf(leaf.value, around);
   if (size === null) return null;
   if (size < LEAST_TEXT_SIZE) return 'is too small to read: a font size must be at least 1pt';

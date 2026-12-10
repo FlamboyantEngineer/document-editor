@@ -68,8 +68,7 @@ function restoreRefused({ run, room, binding }: ReloadingRoom, state: EditorStat
   if (next === state) return state;
   // A provider can report a second refusal while the write is still notifying listeners.
   for (const id of added) restored.add(id);
-  binding.write(next);
-  return next;
+  return binding.write(next, state);
 }
 
 function showReload(

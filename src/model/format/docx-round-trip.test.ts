@@ -284,4 +284,41 @@ describe('round trips of individual blocks', () => {
       { type: 'link', attrs: { href: `#${String(target)}` } },
     ]);
   });
+
+  it('DOCE-FORMAT-5.10 keeps internal links from section and template page regions', async () => {
+    const linked: StoredNode = {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'Jump', marks: [{ type: 'link', attrs: { href: '#0000000a' } }] },
+      ],
+    };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          header: { content: [linked] },
+          content: [
+            {
+              type: 'heading',
+              attrs: { level: 1, id: '0000000a' },
+              content: [{ type: 'text', text: 'Target' }],
+            },
+          ],
+        },
+      ],
+    };
+    const template: TemplateFile = {
+      formatVersion: 1,
+      id: 'page-region-links',
+      footer: { content: [{ type: 'blockquote', content: [linked] }] },
+    };
+    const read = await readDocx(writeDocx(file, { template }));
+    if (!read.ok) throw new Error(read.error.message);
+    const [section] = read.value.file.sections;
+    const target = section?.content[0]?.attrs?.id;
+    expect(target).toEqual(expect.any(String));
+    const mark = { type: 'link', attrs: { href: `#${String(target)}` } };
+    expect(section?.header?.content?.[0]?.content?.[0]?.marks).toEqual([mark]);
+    expect(section?.footer?.content?.[0]?.content?.[0]?.content?.[0]?.marks).toEqual([mark]);
+  });
 });

@@ -1,6 +1,7 @@
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { deferred } from '../../../test/deferred.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { LOADED, nameField, rename, SLOW, storeOf } from '../../../test/template-workspace.js';
 import type { TemplateFile } from '../../model/index.js';
@@ -49,10 +50,10 @@ describe('Template workspace source changes', () => {
   it('DOCE-TEMPLATE-EDITOR-3.9 finishes creating a template without changing the route after unmount', async () => {
     const store = storeOf();
     const create = store.create.bind(store);
-    let release: (() => void) | undefined;
+    const requested = deferred<() => void>();
     store.create = (draft) =>
       new Promise((resolve) => {
-        release = () => resolve(create(draft));
+        requested.resolve(() => resolve(create(draft)));
       });
     const changes: (string | null)[] = [];
     const { result, unmount } = renderHook(() =>
@@ -68,8 +69,9 @@ describe('Template workspace source changes', () => {
       result.current.change(report);
     });
     const saving = result.current.save();
+    const release = await requested.promise;
     unmount();
-    release?.();
+    release();
     await saving;
     await expect(store.load('report')).resolves.toMatchObject({ value: { template: report } });
     expect(changes).toEqual([null]);

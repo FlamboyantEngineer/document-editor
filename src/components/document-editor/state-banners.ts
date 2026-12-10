@@ -35,17 +35,24 @@ export function scriptBanners(
 // changes the document or dismisses it.
 export function refusalBanner(
   refusal: SuggestionRefusal | null,
-  { labels, dismissed, dismiss }: BannerDismissal & { labels: DocumentEditorLabels },
+  {
+    labels,
+    dismissed,
+    dismiss,
+  }: {
+    labels: DocumentEditorLabels;
+    dismissed: SuggestionRefusal | null;
+    dismiss: (refusal: SuggestionRefusal) => void;
+  },
 ): DocumentBanner[] {
-  const key = `suggestion-refused:${String(refusal?.count)}`;
-  if (!refusal || dismissed.has(key)) return [];
+  if (!refusal || refusal === dismissed) return [];
   return [
     {
       id: 'suggestion-refused',
       tone: 'warning',
       title: refusal.reason === 'locked' ? labels.editLocked : labels.suggestionRefused,
       description: labels.suggestionRefusedDetail(refusal.reason),
-      onClose: dismiss(key),
+      onClose: () => dismiss(refusal),
     },
   ];
 }
@@ -67,8 +74,7 @@ export function selectStateBanners({ state }: EditorContext) {
 type StateBanners = ReturnType<typeof selectStateBanners>;
 
 export const sameStateBanners = (a: StateBanners, b: StateBanners) =>
-  a.refusal?.reason === b.refusal?.reason &&
-  a.refusal?.count === b.refusal?.count &&
+  a.refusal === b.refusal &&
   a.scripts.running === b.scripts.running &&
   a.scripts.failed.first === b.scripts.failed.first &&
   a.scripts.failed.count === b.scripts.failed.count &&

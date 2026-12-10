@@ -97,6 +97,19 @@ describe('renderPrintPage', () => {
     expect(view.match(/data-edge="end"/gu)).toHaveLength(1);
   });
 
+  it('DOCE-EDITOR-6.27 DOCE-TEMPLATES-6.2 draws stored section region geometry in the unpaged print', () => {
+    const section = {
+      content: [{ type: 'paragraph', content: [text('Body')] }],
+      header: { content: [], height: '0px', spacingToContent: '18px' },
+    };
+    const template = { ...BASE_TEMPLATE, header: { height: '20px', spacingToContent: '5px' } };
+    const view = renderPrintPage({ ...FILE, sections: [section] }, template);
+    expect(view).toMatch(
+      /<div class="pm-section"[^>]*style="[^"]*--doc-page-header-content-gap: 18px; --doc-page-header-height: 0px/u,
+    );
+    expect(view).toMatch(/<div class="pm-page-header"[^>]*><\/div>/u);
+  });
+
   it('DOCE-EDITOR-6.27 uses the document direction before the template direction on the standalone page', () => {
     const rtl = { ...BASE_TEMPLATE, direction: 'rtl' as const };
     expect(renderPrintPage(FILE, rtl)).toMatch(/<html\b[^>]*\bdir="rtl"/);

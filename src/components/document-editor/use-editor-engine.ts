@@ -6,26 +6,32 @@ import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/ric
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getProofingUpdate, getReviewChange, type ReviewChange } from '../../engine/index.js';
+import { compositionStartEvents } from '../../engine/composition-start.js';
+import { getProofingUpdate, getReviewChange } from '../../engine/index.js';
 import { writerChange } from '../../engine/writer-change.js';
-import type { EditorCapabilities } from '../../host/capabilities.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
-import {
-  type DocumentEditorNotifications,
-  getContentChangeCause,
-  isContentChange,
-} from './use-host-events.js';
+import { createCommittedChanges } from './committed-changes.js';
+import type { DocumentEditorProps } from './document-editor.js';
+import { suggestionAuthor } from './suggestion-policy.js';
+import { getContentChangeCause, isContentChange } from './use-host-events.js';
 
 /** What the plumbing reads of the editor's props. */
-interface EnginePlumbingProps {
-  onStateChange: (update: (state: EditorState) => EditorState) => void;
-  events?: Omit<RichTextEngineEvents, 'props'> | undefined;
-  onContentChange?: DocumentEditorNotifications['onContentChange'];
-  onReviewChange?: ((change: ReviewChange, tr: Transaction) => void) | undefined;
-  capabilities?: EditorCapabilities | undefined;
-}
+type EnginePlumbingProps = Pick<
+  DocumentEditorProps,
+  | 'onStateChange'
+  | 'events'
+  | 'onContentChange'
+  | 'onReviewChange'
+  | 'capabilities'
+  | 'isEditable'
+  | 'isSuggesting'
+  | 'author'
+  | 'host'
+>;
 
 type DispatchBody = NonNullable<RichTextEngineEvents['dispatchTransaction']>;
+
+const applyDirect = (_tr: Transaction, commit: () => void) => commit();
 
 // The dispatch body. A transaction that only brings proofing results commits on the latest state,
 // which the view may not show yet. Each local change is made as `writerChange` makes it, as a
@@ -34,10 +40,11 @@ type DispatchBody = NonNullable<RichTextEngineEvents['dispatchTransaction']>;
 // and decide (DOCE-SUGGESTIONS-1.15).
 export function useDispatchBody(
   props: EnginePlumbingProps,
-  suggesting: boolean,
-  author: string | null,
+  applyChange: ReturnType<typeof createCommittedChanges>['apply'],
 ): DispatchBody {
-  const { events, onStateChange, capabilities } = props;
+  const { events, onStateChange, capabilities, isEditable = true, isSuggesting = false } = props;
+  const suggesting = isEditable && isSuggesting;
+  const author = suggestionAuthor(props);
   const body = events?.dispatchTransaction;
   const decides = (capabilities?.edit ?? true) && (capabilities?.decide ?? true);
   return useMemo(
@@ -48,11 +55,29 @@ export function useDispatchBody(
         return;
       }
       const made = writerChange(tr, view.state, { suggesting, author, decides });
-      if (body) body(made, view, commit);
-      else if (made === tr) commit.applyDefault();
-      else commit.applyDefault(made);
+      if (!body) {
+        applyChange(made, () => commit.applyDefault(made));
+        return;
+      }
+      // The host's default commit applies the change it was given. The engine's own default
+      // would commit the original transaction, bypassing a suggestion or a refusal.
+      let committed = false;
+      const commitOnce = (accepted: Transaction, apply: () => void) => {
+        if (committed) return;
+        committed = true;
+        applyChange(accepted, apply);
+      };
+      body(made, view, {
+        applyDefault(accepted = made) {
+          if (accepted.before.eq(view.state.doc))
+            commitOnce(accepted, () => commit.applyDefault(accepted));
+        },
+        applyState(next) {
+          commitOnce(made, () => commit.applyState(next));
+        },
+      });
     },
-    [suggesting, author, body, onStateChange, decides],
+    [suggesting, author, body, onStateChange, decides, applyChange],
   );
 }
 
@@ -65,6 +90,15 @@ function readSelectionFirst(view: EditorView): boolean {
 export const READ_SELECTION_FIRST = {
   keydown: readSelectionFirst,
   beforeinput: readSelectionFirst,
+};
+
+export const READ_COMPOSITION_SELECTION_FIRST = {
+  ...READ_SELECTION_FIRST,
+  ...compositionStartEvents,
+  beforeinput(view: EditorView, event: InputEvent) {
+    readSelectionFirst(view);
+    return compositionStartEvents.beforeinput(view, event);
+  },
 };
 
 type EngineEvents = NonNullable<EnginePlumbingProps['events']>;
@@ -102,7 +136,10 @@ function createTransactionFeed() {
 // its transactions.
 
 /** The host's notifications of changes, as the engine's view calls them. */
-type ChangeNotifications = Pick<EnginePlumbingProps, 'onContentChange' | 'onReviewChange'>;
+type ChangeNotifications = Pick<
+  DocumentEditorProps,
+  'onContentChange' | 'onReviewChange' | 'onStateChange' | 'state'
+>;
 
 export function useEngineView(
   events: EnginePlumbingProps['events'],
@@ -114,21 +151,30 @@ export function useEngineView(
   // The host's latest events, behind handlers that keep their identity: a new events object on
   // each of the host's renders would otherwise give the view new props, which redraws its
   // selection over a caret the browser has placed and not reported yet.
-  const { onContentChange, onReviewChange } = notifications;
-  const latest = useRef({ events, onContentChange, onReviewChange, tap });
+  const { onContentChange, onReviewChange, onStateChange, state } = notifications;
+  const latest = useRef({ events, tap });
   useEffect(() => {
-    latest.current = { events, onContentChange, onReviewChange, tap };
-  }, [events, onContentChange, onReviewChange, tap]);
+    latest.current = { events, tap };
+  }, [events, tap]);
+  const [commits] = useState(createCommittedChanges);
+  useLayoutEffect(() => {
+    commits.publish(state, (tr) => {
+      if (onContentChange && isContentChange(tr)) onContentChange(tr, getContentChangeCause(tr));
+      const change = onReviewChange && getReviewChange(tr);
+      if (change) onReviewChange(change, tr);
+    });
+  }, [commits, state, onContentChange, onReviewChange]);
+  const reportsChanges = Boolean(onContentChange || onReviewChange);
+  const sendState = useMemo<DocumentEditorProps['onStateChange']>(
+    () => (reportsChanges ? (update) => onStateChange(commits.track(update)) : onStateChange),
+    [commits, onStateChange, reportsChanges],
+  );
   const withView = useMemo<EngineViewEvents>(
     () => ({
       onTransaction: (tr, current) => {
         latest.current.events?.onTransaction?.(tr, current);
         latest.current.tap?.(tr);
         publish(tr);
-        const { onContentChange: notify, onReviewChange: review } = latest.current;
-        if (notify && isContentChange(tr)) notify(tr, getContentChangeCause(tr));
-        const change = review && getReviewChange(tr);
-        if (change) review(change, tr);
       },
       onSelectionChange: (selection, current) =>
         latest.current.events?.onSelectionChange?.(selection, current),
@@ -145,7 +191,14 @@ export function useEngineView(
     }),
     [publish],
   );
-  return { view, events: withView, transactions: feed };
+  return {
+    view,
+    events: withView,
+    transactions: feed,
+    applyChange: reportsChanges ? commits.apply : applyDirect,
+    trackCommit: reportsChanges ? commits.track : undefined,
+    sendState,
+  };
 }
 
 /**
