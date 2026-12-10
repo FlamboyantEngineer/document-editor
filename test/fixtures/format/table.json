@@ -45,7 +45,7 @@
                   "attrs": {
                     "colspan": 3,
                     "rowspan": 3,
-                    "colwidth": [120],
+                    "colwidth": [120, 120, 120],
                     "align": "sample-textAlign",
                     "verticalAlign": "sample-verticalAlign",
                     "rowHeight": 48,
@@ -94,7 +94,7 @@
                   "attrs": {
                     "colspan": 3,
                     "rowspan": 3,
-                    "colwidth": [120],
+                    "colwidth": [120, 120, 120],
                     "align": "sample-textAlign",
                     "verticalAlign": "sample-verticalAlign",
                     "rowHeight": 48,

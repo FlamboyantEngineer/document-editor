@@ -76,7 +76,7 @@ describe('withElementIds', () => {
 
   it.each(cases)(
     'DOCE-EDITING-1.1 opens $name as an editor does after the ids change',
-    ({ name, doc }) => {
+    ({ doc }) => {
       const before = EditorState.create({ doc, plugins: plugins() });
       const tr = before.tr;
       assignElementIds(tr, { newId: counter().newId });
@@ -85,10 +85,9 @@ describe('withElementIds', () => {
         doc: withElementIds(doc, { newId: counter().newId }),
         plugins: plugins(),
       });
-      // The ids' steps touch every table, naming its columns (DOCE-TABLES-1.8), and the table
-      // editing fixes a table's column widths when they disagree, as the merged cells' do; a
-      // document that opens with its ids has its tables fixed on their first edit.
-      expect(opened.doc.eq(stepped.doc)).toBe(!name.startsWith('table-merged-cells'));
+      // The ids' steps touch every table, naming its columns (DOCE-TABLES-1.8); the table editing
+      // has no column widths to fix, as the reader settles them (DOCE-FORMAT-1.10).
+      expect(opened.doc.eq(stepped.doc)).toBe(true);
     },
   );
 });
