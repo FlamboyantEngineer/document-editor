@@ -57,6 +57,20 @@ A stored document shall keep, beside its sections, the language its text is laid
 Implementation: `src/model/document-values.ts`, `src/model/schema/core-nodes.ts`, `src/model/format/document-format-convert.ts`, `src/model/format/document-format-write.ts`
 Verification: `src/model/format/document-format.test.ts`, `src/model/document-values.test.ts`
 
+### DOCE-FORMAT-1.8 - Attribute values
+
+`readDocumentFile` shall check every stored attribute it reads against one table of value rules (`stored-attr-rules.ts`) beside the kind its type takes (DOCE-FORMAT-1.4), as it checks a cell's span: a heading's level and a list of contents' depth shall be a whole number from 1 to 6, a paragraph's level one from 1 to the deepest (6), a numbered list's start one from 0 to 999,999, a linked code block's first line one from 1 to 999,999, a figure's or an image's width and height a number of pixels from 1 to 100,000, a table row's height null or a number of pixels from 1 to 10,000, a caption, title or numbering setting `true` or `false`, and an element's id, writer, session and thread, a style, a language, a preset, a person and a variable's key text of at most 256 characters (null where it may be unset). A value outside its rule shall be a problem like a value of the wrong kind: under the default policy `readDocumentFile` throws a `DocumentFormatError` naming it, and under a lenient one the attribute takes its default, or a node that requires it is left out, and the problem is listed, so a stored value out of range is never kept and written back.
+
+Implementation: `src/model/format/stored-attr-rules.ts`, `src/model/format/document-format-nodes.ts`
+Verification: `src/model/format/stored-attr-rules.test.ts`, `src/model/format/stored-format-golden.test.ts`
+
+### DOCE-FORMAT-1.9 - Body-only content
+
+The kinds of content that only mean something in a section's own flow (`region-content.ts`, the one list a page header or footer also leaves out, DOCE-FORMAT-2.4) shall stand only where they work: a page break never in a table cell, a table header or a list item, where it breaks no page; and a footnote marker, a script block or a template block never inside one of its own kind, at any depth, as a footnote in a footnote's text has no number and no entry. A page break in a quote or a column, and a list of contents, figures or tables in any container, stay valid, as pagination lays them out there. A stored document holding one elsewhere shall not be read under the default policy: `readDocumentFile` throws a `DocumentFormatError` naming it, as `a page break cannot stand in table_cell`; under either lenient policy the node is left out, with its content, and listed with `kept: false`, so the rest of its container is read. The editor's commands never make them, and a paste leaves out the page breaks it would put in a cell or a list item, whether the target is one or the pasted content holds one (`dropHeldPageBreaks`); a file from an import or another writer of the format may hold them.
+
+Implementation: `src/model/format/region-content.ts`, `src/model/format/document-format-nodes.ts`, `src/model/format/document-format-read-context.ts`, `src/engine/page-break-paste.ts`, `src/engine/clipboard.ts`
+Verification: `src/model/format/body-only-content.test.ts`, `src/engine/page-break-paste.test.ts`
+
 ## DOCE-FORMAT-2 - Templates
 
 ### DOCE-FORMAT-2.1 - Stored template

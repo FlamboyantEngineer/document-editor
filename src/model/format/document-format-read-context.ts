@@ -26,6 +26,8 @@ export const isDocumentFormatError = (error: unknown): error is DocumentFormatEr
 export interface Located {
   path: string;
   context: ReadContext;
+  /** The schema types of the nodes holding the read, outermost first; none in a section's flow. */
+  within?: readonly string[] | undefined;
 }
 
 /** What a read carries: the schema, the policy and the problems and footnotes found so far. */

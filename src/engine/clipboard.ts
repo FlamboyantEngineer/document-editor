@@ -27,6 +27,7 @@ import {
 import { copiedText, parsePastedText } from './clipboard-text.js';
 import { unwrapPastedEmbeds } from './embeds.js';
 import { flattenFootnotePaste } from './footnote-paste.js';
+import { dropHeldPageBreaks } from './page-break-paste.js';
 import { repairPastedReferences } from './reference-places.js';
 
 /**
@@ -40,6 +41,7 @@ export type PasteFilter = (slice: Slice, state: EditorState) => Slice;
 // of part of an embed comes in as its content (DOCE-EMBEDS-2.2).
 const libraryFilters: readonly PasteFilter[] = [
   flattenFootnotePaste,
+  dropHeldPageBreaks,
   repairPastedReferences,
   (slice) => unwrapPastedEmbeds(slice),
 ];
