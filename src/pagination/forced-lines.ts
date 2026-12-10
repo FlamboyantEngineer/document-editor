@@ -112,7 +112,8 @@ function contentSet(
     if (!first || !table) return;
     const dir = builder.direction;
     const { prefix, prefixed, owner } = first;
-    const attrs = blockAttrs(table, { prefix, prefixed, dir });
+    const ownLines = !owner && child.type.spec.code !== true;
+    const attrs = blockAttrs(table, { prefix, prefixed, dir, ownLines });
     locals.push(Decoration.node(offset, end, attrs, { forcedLines: table }));
     // Linked code's view draws its code on the lines it is handed.
     if (owner) return;

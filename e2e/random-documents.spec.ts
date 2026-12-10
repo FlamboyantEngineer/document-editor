@@ -323,4 +323,19 @@ test.describe('DOCE-LABS-8.14 random documents are drawn as planned', () => {
       expect.objectContaining({ kind: 'past' }),
     );
   });
+
+  test('DOCE-LABS-8.14 DOCE-PAGINATION-10.10 lines drawn taller than planned fail the check, though their block keeps its height', async ({
+    page,
+  }) => {
+    await open(page, randomDocument(1, 'text', 'base'), 110);
+    expect(await differences(page)).toEqual(NONE);
+    await page.addStyleTag({ content: '.pm-page-content > p { line-height: 3 !important; }' });
+    const found = await differences(page);
+    expect(found.geometry, 'blocks drawn at their planned height').not.toContainEqual(
+      expect.objectContaining({ kind: 'height' }),
+    );
+    expect(found.geometry, 'lines drawn taller').toContainEqual(
+      expect.objectContaining({ kind: 'lines' }),
+    );
+  });
 });

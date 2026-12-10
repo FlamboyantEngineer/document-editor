@@ -14,6 +14,7 @@ import {
   labelParts,
   type LineMark,
   lineMarks,
+  linesHeight,
 } from '../layout-engine/line-marks.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import type { TextDirection } from '../model/index.js';
@@ -223,7 +224,17 @@ export function blockAttrs(
     prefix,
     prefixed = Boolean(prefix),
     dir,
-  }: { prefix?: string | undefined; prefixed?: boolean; dir: string },
+    ownLines = true,
+  }: {
+    prefix?: string | undefined;
+    prefixed?: boolean;
+    dir: string;
+    /**
+     * Whether the element's content is its lines alone, as a paragraph's: a code block's view draws
+     * a gutter beside them and linked code its caption, so neither is sized by them.
+     */
+    ownLines?: boolean;
+  },
 ): DecorationAttrs {
   const attrs: DecorationAttrs = {
     class: 'de-forced-lines',
@@ -233,7 +244,10 @@ export function blockAttrs(
   if (prefix) attrs['data-number'] = prefix;
   // An empty block draws its line's indent as its own, where the caret is drawn.
   const indent = prefixed ? firstLineIndent(table) : emptyLineIndent(table);
-  if (indent) attrs.style = indent;
+  // The lines' planned height, which the block is drawn at at every zoom (DOCE-PAGINATION-10.10).
+  const height = ownLines ? linesHeight(table) : null;
+  const style = [indent, height].filter(Boolean).join('; ');
+  if (style) attrs.style = style;
   return attrs;
 }
 
@@ -280,7 +294,8 @@ export function containerSet(
       const prefixed = isCaption(child);
       // The lines go with the block's element too, for a node view that draws beside them, such
       // as a code block's gutter of line numbers.
-      const attrs = blockAttrs(table, { prefixed, dir });
+      const ownLines = !child.isLeaf && child.type.spec.code !== true;
+      const attrs = blockAttrs(table, { prefixed, dir, ownLines });
       locals.push(Decoration.node(offset, end, attrs, { forcedLines: table }));
       // An atom, such as linked code, draws its lines in its own view.
       if (child.isLeaf) return;
