@@ -130,6 +130,8 @@ export function readDrawnLines(
         const endOf = (rect: DOMRect) => (rtl ? -rect.left : rect.right);
         // The line being read, from its highest top to its lowest bottom, and the box drawn last.
         let row: { top: number; bottom: number } | null = null;
+        // The first line's row, once read.
+        const firstRows: { top: number; bottom: number }[] = [];
         let last: DOMRect | null = null;
         type BoxKind = 'text' | 'atom' | 'break';
         let lastKind: BoxKind = 'text';
@@ -160,13 +162,19 @@ export function readDrawnLines(
             // A wide atom can stand alone, with the next line indented into its width.
             const belowAtom =
               lastKind === 'atom' && shift < last.width - 1.5 && rect.top > last.top + 2;
-            const back = (shift < -1.5 || sameStart || belowAtom) && rect.top > row.top + 2;
+            // Two boxes on one row never overlap along it: one drawn lower that starts before the
+            // box before it ends is the next line's, as a short line aligned to the end whose one
+            // glyph lies under the last glyph of the line before it.
+            const inside = startOf(rect) < endOf(last) - 1.5 && rect.top > last.top + 2;
+            const back =
+              (shift < -1.5 || sameStart || belowAtom || inside) && rect.top > row.top + 2;
             const below =
               rect.top >= row.bottom - 0.5 &&
               (kind === 'break' ||
                 startOf(rect) <= endOf(last) + 0.5 ||
                 rect.top >= row.bottom + 2);
             if (back || below) {
+              if (!lines.length) firstRows.push(row);
               lines.push(line);
               line = '';
               row = null;
@@ -259,7 +267,31 @@ export function readDrawnLines(
             line += segment.replaceAll('\u00a0', ' ');
           }
         }
+        if (!lines.length && row) firstRows.push(row);
         lines.push(line);
+        const [firstRow] = firstRows;
+        // What the block generates before its content, such as a heading's number, is drawn but
+        // not read: where the content's first row lies a row below the block's first line, that
+        // line holds the generated content alone, an empty line of the block's own text. A line's
+        // boxes start less than three quarters of a line below its top, a lowered subscript too.
+        const before = getComputedStyle(block, '::before');
+        const generated =
+          !['none', 'normal', ''].includes(before.content) && before.display.startsWith('inline');
+        if (firstRow && generated) {
+          const style = getComputedStyle(block);
+          // The styles' lengths are the block's own, drawn scaled by the page's zoom.
+          const box = block.getBoundingClientRect();
+          const scale =
+            block instanceof HTMLElement && block.offsetHeight > 0
+              ? box.height / block.offsetHeight
+              : 1;
+          const edge =
+            Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.paddingTop);
+          const lineHeight = style.lineHeight.endsWith('px')
+            ? Number.parseFloat(style.lineHeight)
+            : Number.parseFloat(style.fontSize) * 1.2;
+          if (firstRow.top - box.top - edge * scale > lineHeight * 0.75 * scale) lines.unshift('');
+        }
         return lines;
       });
     },

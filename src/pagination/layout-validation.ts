@@ -195,9 +195,8 @@ function movedIn(element: Element | null, rtl: boolean): number {
 
 // The boxes an element's content is drawn in: its text's, each hard break's, so a line that holds
 // only a break counts, and each inline atom's own box, as an atom such as typeset math draws parts
-// of itself above and below its line; none of what is drawn beside the lines. A box without width
-// that ends a line drawn moved in, such as its hard break, is not moved with it: it is read where
-// that line is drawn.
+// of itself above and below its line; none of what is drawn beside the lines. The hard break that
+// ends a line drawn moved in is not moved with it: it is read where that line is drawn.
 function contentBoxes(element: Element, rtl: boolean): Box[] {
   const boxes: Box[] = [];
   const range = element.ownerDocument.createRange();
@@ -211,7 +210,10 @@ function contentBoxes(element: Element, rtl: boolean): Box[] {
       } else if (isElement(child)) {
         const atom = isHTMLElement(child) && child.contentEditable === 'false';
         if (atom && besideLines(child)) continue;
-        if (atom || child.tagName === 'BR') boxes.push(...boxesOf(child, moved, rtl));
+        // An atom's box without width, such as the empty widget that ends a line after an inline
+        // node, draws nothing on a row; a hard break's always counts.
+        if (atom) boxes.push(...[...child.getClientRects()].filter((box) => box.width > 0));
+        else if (child.tagName === 'BR') boxes.push(...breakBoxes(child, moved, rtl));
         else visit(child);
       }
     }
@@ -220,16 +222,18 @@ function contentBoxes(element: Element, rtl: boolean): Box[] {
   return boxes;
 }
 
-// An atom's or a hard break's boxes, those without width moved by `moved` unless they are moved
-// themselves.
-function boxesOf(element: Element, moved: number, rtl: boolean): Box[] {
+// A hard break's boxes, moved by `moved` unless the break is moved itself.
+function breakBoxes(element: Element, moved: number, rtl: boolean): Box[] {
   const rects = [...element.getClientRects()];
   if (moved === 0 || movedIn(element, rtl) !== 0) return rects;
-  return rects.map((rect) => {
-    if (rect.width > 0) return rect;
-    const { top, bottom, width, height } = rect;
-    return { left: rect.left + moved, right: rect.right + moved, top, bottom, width, height };
-  });
+  return rects.map(({ left, right, top, bottom, width, height }) => ({
+    left: left + moved,
+    right: right + moved,
+    top,
+    bottom,
+    width,
+    height,
+  }));
 }
 
 // How far a box starts back and drops before the reader takes it for a new row, and how far two
@@ -237,42 +241,62 @@ function boxesOf(element: Element, moved: number, rtl: boolean): Box[] {
 const ROW_SLACK = 1.5;
 const ROW_DROP = 2;
 const ROW_TOUCH = 0.5;
+// How far below a block's top, in lines, its content's first row starts when what the block
+// generates before it fills its first line, and the line height `normal` stands for, in ems.
+const LEAD_DROP = 0.75;
+const NORMAL_LINE_HEIGHT = 1.2;
 
-// A box without width is an empty line's line feed or break, drawn where its line starts: what
-// drops below it at that edge is on the next row, though rows overlap where the line height is
-// below the font's box, as code's is.
-const isLowerAtSameStart = (last: Box | null, rect: Box, shift: number) =>
-  last !== null &&
-  Math.abs(shift) <= ROW_TOUCH &&
-  (last.width > ROW_SLACK || last.width === 0) &&
-  rect.top > last.top + ROW_DROP;
+interface Row {
+  readonly top: number;
+  readonly bottom: number;
+}
 
-// The rows an element's content is drawn on, read from its boxes in content order: a row starts
-// where a box goes back towards the line's start edge and down, or lies wholly below the row, as
-// the next line's first box does. After a short row, the next can descend at the same start edge.
+// A box's start and end along the line, the start edge first.
+interface LineEdges {
+  readonly startOf: (rect: Box) => number;
+  readonly endOf: (rect: Box) => number;
+}
+
+// Whether a box starts the next row after `last`, drawn on `row`: it goes back towards the line's
+// start edge and down, or drops at the same start edge after a box wider than the slack or
+// without width (an empty line's line feed or break, as rows overlap where the line height is
+// below the font's box, as code's is), or
+// drops and starts before `last` ends, as two boxes on one row never overlap along it (a short
+// line aligned to the end whose one glyph lies under the last glyph of the line before it, when
+// the glyphs are taller than the lines); or it lies wholly below the row, unless it starts further
+// on than `last` ends and touches the row, as a subscript after a superscript can.
+function startsRow(rect: Box, { last, row }: { last: Box; row: Row }, edges: LineEdges) {
+  const { startOf, endOf } = edges;
+  const shift = startOf(rect) - startOf(last);
+  const drops = rect.top > last.top + ROW_DROP;
+  const sameStart =
+    Math.abs(shift) <= ROW_TOUCH && (last.width > ROW_SLACK || last.width === 0) && drops;
+  const inside = startOf(rect) < endOf(last) - ROW_SLACK && drops;
+  const back = (shift < -ROW_SLACK || sameStart || inside) && rect.top > row.top + ROW_DROP;
+  const below =
+    rect.top >= row.bottom - ROW_TOUCH &&
+    (startOf(rect) <= endOf(last) + ROW_TOUCH || rect.top >= row.bottom + ROW_DROP);
+  return back || below;
+}
+
+// The rows an element's content is drawn on, read from its boxes in content order (`startsRow`).
 // A superscript followed by a subscript, or an inline atom taller than its text, stays on its row.
+// What the block generates before its content alone on its first line makes a row too.
 function drawnLineCount(element: Element): number {
   const view = element.ownerDocument.defaultView;
   const rtl = view?.getComputedStyle(element).direction === 'rtl';
-  // A box's start and end along the line, the start edge first.
-  const startOf = (rect: Box) => (rtl ? -rect.right : rect.left);
-  const endOf = (rect: Box) => (rtl ? -rect.left : rect.right);
+  const edges: LineEdges = {
+    startOf: (rect) => (rtl ? -rect.right : rect.left),
+    endOf: (rect) => (rtl ? -rect.left : rect.right),
+  };
   let rows = 0;
-  let row = { top: 0, bottom: 0 };
+  let row: Row = { top: 0, bottom: 0 };
+  let firstRow: Row | null = null;
   let last: Box | null = null;
   for (const rect of contentBoxes(element, rtl)) {
     if (rect.height === 0) continue;
-    const shift = last ? startOf(rect) - startOf(last) : 0;
-    const back =
-      (shift < -ROW_SLACK || isLowerAtSameStart(last, rect, shift)) &&
-      rect.top > row.top + ROW_DROP;
-    // Wholly below the row: the next line, unless it starts further on than the box before it
-    // ends and touches the row, as a subscript after a superscript can.
-    const below =
-      last !== null &&
-      rect.top >= row.bottom - ROW_TOUCH &&
-      (startOf(rect) <= endOf(last) + ROW_TOUCH || rect.top >= row.bottom + ROW_DROP);
-    if (last === null || back || below) {
+    if (last === null || startsRow(rect, { last, row }, edges)) {
+      if (rows === 1) firstRow = row;
       rows += 1;
       row = { top: rect.top, bottom: rect.bottom };
     } else {
@@ -280,7 +304,30 @@ function drawnLineCount(element: Element): number {
     }
     last = rect;
   }
-  return Math.max(1, rows);
+  if (rows === 1) firstRow = row;
+  return Math.max(1, rows) + (firstRow && leadsAlone(element, firstRow) ? 1 : 0);
+}
+
+// Whether what a block generates before its content, such as a heading's number, which no box of
+// its content holds, stands alone on the block's first line: the content's first row starts more
+// than three quarters of a line below the block's top, where no line's own boxes start, a lowered
+// subscript's either.
+function leadsAlone(element: Element, firstRow: Row): boolean {
+  const view = element.ownerDocument.defaultView;
+  const before = view?.getComputedStyle(element, '::before');
+  if (!view || !before || ['none', 'normal', ''].includes(before.content)) return false;
+  if (!before.display.startsWith('inline')) return false;
+  const style = view.getComputedStyle(element);
+  // The styles' lengths are the block's own, drawn scaled by the page's zoom.
+  const box = element.getBoundingClientRect();
+  const scale =
+    isHTMLElement(element) && element.offsetHeight > 0 ? box.height / element.offsetHeight : 1;
+  const top = box.top + (px(style.borderTopWidth) + px(style.paddingTop)) * scale;
+  // A line's height, or the browser's usual one for its font where it is `normal`.
+  const lineHeight = style.lineHeight.endsWith('px')
+    ? px(style.lineHeight)
+    : px(style.fontSize) * NORMAL_LINE_HEIGHT;
+  return firstRow.top - top > lineHeight * LEAD_DROP * scale;
 }
 
 /**
