@@ -14,6 +14,14 @@ import {
 } from './room-change-footnotes.js';
 import { alignsAsText, inJoinOrder, isSameElement, unpaired } from './room-change-joins.js';
 import {
+  type ContentChange,
+  type ContentInspection,
+  costOfReading,
+  COSTS,
+  createTally,
+  type Tally,
+} from './room-change-tally.js';
+import {
   type Alignment,
   alignUnits,
   commonEnds,
@@ -22,21 +30,6 @@ import {
   unitsOf,
 } from './room-change-units.js';
 import { authorOf, deletionWriters, suggestionAuthor } from './room-change-writers.js';
-
-/** A permission a change of a room may need. */
-type RoomChangePermission = 'edit' | 'suggest' | 'decide' | 'comment';
-
-/**
- * What a change of the content did, before knowing its writer: the permissions it needs from
- * anyone, the writers of the suggestions it adds, which only they may add (`suggest`, `edit` for
- * anyone else), and the writers of the suggestions it withdraws, which they withdraw with `suggest`
- * and anyone else rejects with `decide`.
- */
-export interface ContentChange {
-  readonly needs: ReadonlySet<RoomChangePermission>;
-  readonly proposed: ReadonlySet<string | null>;
-  readonly withdrawn: ReadonlySet<string | null>;
-}
 
 const COMMENT_MARKS: ReadonlySet<string> = new Set(['comment_highlight']);
 const SUGGESTION_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion', 'format_change']);
@@ -49,52 +42,6 @@ const SUGGESTION_ATTRS: ReadonlySet<string> = new Set([
   'suggestionFormat',
   'suggestionBreak',
 ]);
-
-interface ContentInspection {
-  marks?: (before: readonly Mark[], after: readonly Mark[]) => void;
-  nodes?: (before: Node, after: Node) => void;
-  inserted?: (node: Node) => void;
-}
-
-interface Writers {
-  readonly before: ReadonlyMap<string, string | null>;
-  readonly after: ReadonlyMap<string, string | null>;
-}
-
-const NO_FOOTNOTES: FootnoteSuggestions = { come: new Map(), gone: new Map() };
-
-// What a change records as it is read. `writers` names the writer of each suggested deletion by its
-// id, from its marks, for a block deleted whole that holds none of its own: a suggestion that goes
-// by the marks before the change, one that comes by the marks after it, so a change cannot claim
-// another writer's suggestion by adding marks with its id.
-function createTally(
-  inspection: ContentInspection = {},
-  footnotes?: FootnoteSuggestions,
-  writers: Writers = { before: new Map(), after: new Map() },
-) {
-  const needs = new Set<RoomChangePermission>();
-  const proposed = new Set<string | null>();
-  const withdrawn = new Set<string | null>();
-  return {
-    inspectMarks: inspection.marks ?? (() => undefined),
-    inspectNode: inspection.nodes ?? (() => undefined),
-    inspectInserted: inspection.inserted ?? (() => undefined),
-    footnotes: footnotes ?? NO_FOOTNOTES,
-    writers,
-    need(permission: RoomChangePermission | null) {
-      if (permission) needs.add(permission);
-    },
-    proposed(author: string | null) {
-      proposed.add(author);
-    },
-    withdrawn(author: string | null) {
-      withdrawn.add(author);
-    },
-    result: (): ContentChange => ({ needs, proposed, withdrawn }),
-  };
-}
-
-type Tally = ReturnType<typeof createTally>;
 
 // A formatting mark, which a format change records (`UNTRACKED_MARKS` are not).
 const isFormatting = (mark: Mark) => !UNTRACKED_MARKS.has(mark.type.name);
@@ -218,24 +165,6 @@ function comeAuthor(unit: Unit, footnotes: FootnoteSuggestions): string | null |
   return authorOf(unit.node.attrs);
 }
 
-// What a unit needs as an alignment reads it, to cost it; the writer is not known yet.
-function costOfReading(read: (tally: Tally) => void, footnotes: FootnoteSuggestions): number {
-  const tally = createTally({}, footnotes);
-  read(tally);
-  const { needs, proposed, withdrawn } = tally.result();
-  if (needs.has('edit')) return COSTS.edit;
-  if (needs.has('decide')) return COSTS.decide;
-  // Of two readings that suggest alike, the one that keeps each writer's text theirs: a unit read
-  // as kept under another writer's insertion than the one it had costs a little more.
-  const writers = new Set([...proposed, ...withdrawn]).size;
-  if (needs.has('suggest') || writers > 0) return COSTS.suggest + Math.max(0, writers - 1);
-  return needs.has('comment') ? COSTS.comment : 0;
-}
-
-// An alignment costs most for an edit, and a decision more than a suggestion, so units are read
-// the way that needs the least: a suggestion copied into the halves of a suggested split reads as
-// kept, not as deleted text accepted and suggested again.
-const COSTS = { comment: 1, suggest: 100, decide: 150, edit: 10_000 } as const;
 const unitCosts = (footnotes: FootnoteSuggestions): UnitCosts => ({
   gone: (unit) => costOfReading((tally) => readGone(tally, unit), footnotes),
   come: (unit) => (comeAuthor(unit, footnotes) === undefined ? COSTS.edit : COSTS.suggest),
@@ -304,14 +233,44 @@ const units = (nodes: readonly Node[]) =>
 
 // A run of text blocks, read as one text when it is short enough to align: whether it was. Suggested
 // objects, lists and quotes among the blocks that go, as a join across them suggests deleting
-// (DOCE-SUGGESTIONS-1.14), go on their own, and the text blocks around them align as one text.
-function readTextRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): boolean {
+// (DOCE-SUGGESTIONS-1.14), go on their own, and the text blocks around them align as one text, as
+// do suggested objects among the blocks that come, as a table pasted between the halves of a
+// suggested split (DOCE-SUGGESTIONS-1.12).
+function readRunAsText(tally: Tally, gone: readonly Node[], come: readonly Node[]): boolean {
   const others = gone.filter((node) => !alignsAsText(node));
-  if (!come.every(alignsAsText) || !others.every(isSuggestedBlock)) return false;
+  const objects = come.filter((node) => !alignsAsText(node));
+  if (!others.every(isSuggestedBlock) || !objects.every((node) => isComingBlock(tally, node)))
+    return false;
   if (!readAligned(tally, units(gone), units(come))) return false;
   for (const node of others) readGoneBlock(tally, node);
+  for (const node of objects) readInserted(tally, node);
   return true;
 }
+
+// A run read as one text (`readRunAsText`): whether it was. With objects among the blocks that
+// come, only where that needs less than reading the run as replaced, as a whole suggested figure
+// inserted beside text reads.
+function readTextRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): boolean {
+  if (come.some((node) => !alignsAsText(node))) {
+    const asText = costOfReading((each) => {
+      if (!readRunAsText(each, gone, come)) each.need('edit');
+    }, tally.footnotes);
+    const replaced = costOfReading((each) => readReplaced(each, gone, come), tally.footnotes);
+    if (asText >= replaced) return false;
+  }
+  return readRunAsText(tally, gone, come);
+}
+
+// A run replaced: what goes, then what comes.
+function readReplaced(tally: Tally, gone: readonly Node[], come: readonly Node[]): void {
+  for (const node of gone) readGoneBlock(tally, node);
+  for (const node of come) readInserted(tally, node);
+}
+
+// A block that comes whole as a suggestion, as the paragraph typed over everything does
+// (DOCE-SUGGESTIONS-1.11).
+const isComingBlock = (tally: Tally, node: Node): boolean =>
+  comeAuthor({ text: null, node, isBlock: true, marks: node.marks }, tally.footnotes) !== undefined;
 
 // A run of changed children between two that stay: pairs by place when it holds as many children
 // of the same types, as one text when it is all text blocks, and is replaced otherwise. A run of
@@ -319,14 +278,60 @@ function readTextRun(tally: Tally, gone: readonly Node[], come: readonly Node[])
 // element id among retyped headings, is read in the stretches between those.
 function readRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): void {
   const paired = gone.length === come.length;
-  if (paired && gone.every((node, index) => node.type === come[index]?.type))
-    gone.forEach((node, index) => readNode(tally, node, requireDefined(come[index], 'come')));
+  if (paired && gone.every((node, index) => pairsInPlace(node, come[index])))
+    gone.forEach((node, index) => readInPlace(tally, node, requireDefined(come[index], 'come')));
   else if (paired && gone.some((node, index) => node.eq(requireDefined(come[index], 'come'))))
     readAroundKept(tally, gone, come);
-  else if (!readTextRun(tally, gone, come)) {
-    for (const node of gone) readGoneBlock(tally, node);
-    for (const node of come) readInserted(tally, node);
+  else if (!readBesideInserted(tally, gone, come) && !readTextRun(tally, gone, come))
+    readReplaced(tally, gone, come);
+}
+
+// A run that keeps its children in their places beside suggested blocks inserted before or after
+// them, as typing over everything inserts its paragraph before the tables it suggests deleting
+// (DOCE-SUGGESTIONS-1.12): whether it was one.
+function readBesideInserted(tally: Tally, gone: readonly Node[], come: readonly Node[]): boolean {
+  const extra = come.length - gone.length;
+  if (extra <= 0) return false;
+  const coming = (nodes: readonly Node[]) => nodes.every((node) => isComingBlock(tally, node));
+  const pairs = (kept: readonly Node[]) =>
+    gone.every((node, index) => pairsInPlace(node, kept[index]));
+  for (const [inserted, kept] of [
+    [come.slice(0, extra), come.slice(extra)],
+    [come.slice(-extra), come.slice(0, -extra)],
+  ] as const) {
+    if (!coming(inserted) || !pairs(kept)) continue;
+    for (const node of inserted) readInserted(tally, node);
+    gone.forEach((node, index) => readInPlace(tally, node, requireDefined(kept[index], 'kept')));
+    return true;
   }
+  return false;
+}
+
+// Whether two children in one place read as one: of one type, or text blocks whose text aligns, as
+// a heading Clear formatting makes a paragraph again beside a table it formats.
+const pairsInPlace = (a: Node, b: Node | undefined): boolean =>
+  b !== undefined &&
+  (a.type === b.type || (alignsAsText(a) && alignsAsText(b)) || isRetypedCell(a, b));
+
+// Two table cells of which one became a header cell or back, as toggling a header row makes them:
+// a direct edit of the cell, its content read as kept.
+const isRetypedCell = (a: Node, b: Node): boolean =>
+  isCell(a) && isCell(b) && a.type.spec.content === b.type.spec.content;
+const isCell = (node: Node): boolean => {
+  const role: unknown = node.type.spec.tableRole;
+  return role === 'cell' || role === 'header_cell';
+};
+
+// Two children in one place: as one node of one type, a retyped cell, or as one text.
+function readInPlace(tally: Tally, a: Node, b: Node): void {
+  if (a.type === b.type) return readNode(tally, a, b);
+  if (isRetypedCell(a, b)) {
+    tally.need('edit');
+    return readChildren(tally, a.children, b.children);
+  }
+  if (readTextRun(tally, [a], [b])) return;
+  readGoneBlock(tally, a);
+  readInserted(tally, b);
 }
 
 // A run of as many children before and after, read in the stretches between the children it

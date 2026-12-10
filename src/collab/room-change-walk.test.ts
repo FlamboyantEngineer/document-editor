@@ -16,7 +16,8 @@ import {
 import { suggestTransaction } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
-import { type ContentChange, readContentChange } from './room-change-walk.js';
+import type { ContentChange } from './room-change-tally.js';
+import { readContentChange } from './room-change-walk.js';
 
 const file = (...texts: string[]): DocumentFile => ({
   formatVersion: 1,
