@@ -158,6 +158,12 @@ export function readDrawnLines(
               lines.push(line);
               line = '';
               row = null;
+            } else if (kind === 'break') {
+              // A hard break that ends the line it is on draws nothing there, and is not moved
+              // with a line drawn moved in by its indent: what follows is read against the box
+              // drawn before it.
+              row = { top: Math.min(row.top, rect.top), bottom: Math.max(row.bottom, rect.bottom) };
+              return;
             }
           }
           row = row

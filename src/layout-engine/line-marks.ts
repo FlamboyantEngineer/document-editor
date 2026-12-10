@@ -6,8 +6,9 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../utils/count-prefix.js';
 import type { Writable } from '../utils/writable.js';
-import { clusterEnd, clusterStart } from './graphemes.js';
+import { clusterStart } from './graphemes.js';
 import { atomAt, endsInCodeSpace, positionText } from './inline-content.js';
+import { indentOf, insertedStart, px, startMark } from './line-starts.js';
 import type { LineTable, TextLine, ValueWordAt } from './line-table.js';
 import { shownLine, shownRanges, shownText } from './line-visibility.js';
 import type { ReservedBox } from './reserved-boxes.js';
@@ -44,8 +45,6 @@ export interface JustifiedLines extends LineTable {
   readonly justify: boolean;
 }
 
-const px = (value: number) => `${value.toFixed(3)}px`;
-
 // A space or a tab, which hangs at a wrapped line's end.
 const HANGING = /^[ \t]$/;
 
@@ -69,22 +68,11 @@ function endsAtAtom(node: ProseMirrorNode, line: TextLine): boolean {
   return atom !== null && atom.to === end;
 }
 
-// Where a line's first grapheme cluster ends, or the inline node it starts with.
-function firstCharacterEnd(node: ProseMirrorNode, line: TextLine): number {
-  const at = clusterEnd(node, line.from, line.to);
-  return Math.min(line.to, atomAt(node, at - 1)?.to ?? at);
-}
-
 // The characters Chromium stretches by `word-spacing`: spaces and no-break spaces, not tabs.
 const spacesIn = (text: string) => (text.trimEnd().match(/[ \u00a0]/gu) ?? []).length;
 
 // A soft hyphen, which the browser draws as a hyphen only at a break it chose itself.
 const SOFT_HYPHEN = '\u00ad';
-
-// How far a line starts in from where the block's box draws its text: the content edge, past a
-// code block's gutter.
-const indentOf = (table: LineTable, line: TextLine) =>
-  line.left - table.overhead / 2 - (table.inset ?? 0);
 
 /** How a block's lines are drawn besides their table. */
 interface LineMarksOptions {
@@ -93,39 +81,6 @@ interface LineMarksOptions {
    * its first line's indent is then the block's (`firstLineIndent`), before that content.
    */
   readonly prefixed?: boolean | undefined;
-}
-
-// The break before a line that starts among inserted text, drawn between the inserted elements
-// with the line's indent after it (`de-forced-lines__break`); after a hard break or at the block's
-// start, only the indent (`de-forced-lines__indent`).
-function insertedStart(
-  table: JustifiedLines,
-  { line, wraps, prefixed }: { line: TextLine; wraps: boolean; prefixed: boolean },
-): LineMark | null {
-  const indent = indentOf(table, line);
-  const style = indent > 0.001 && !prefixed ? `--de-line-indent: ${px(indent)}` : undefined;
-  if (!wraps && !style) return null;
-  const at = { from: line.from, to: line.from, side: line.side, split: line.wordOffset };
-  return { ...at, class: wraps ? 'de-forced-lines__break' : 'de-forced-lines__indent', style };
-}
-
-// The mark that starts a line at its indent: on its first character, or, for an empty line after
-// a hard break, an empty element before the position, as among inserted words
-// (`de-forced-lines__indent`), so the caret is drawn where the text will start.
-function startMark(node: ProseMirrorNode, table: JustifiedLines, line: TextLine): LineMark | null {
-  if (line.to <= line.from) {
-    if (line.from === 0) return null;
-    return insertedStart(table, { line: { ...line, side: -1 }, wraps: false, prefixed: false });
-  }
-  const indent = indentOf(table, line);
-  if (indent <= 0.001) return null;
-  const style = `--de-line-indent: ${px(indent)}`;
-  return {
-    from: line.from,
-    to: firstCharacterEnd(node, line),
-    class: 'de-forced-lines__start',
-    style,
-  };
 }
 
 // Whether the line after a line starts among inserted words or inside one, so the line before
@@ -237,7 +192,8 @@ function marksOfLine(
   const line = shownLine(hidden, laid);
   // A line that starts inside an inserted word starts in no content of its own.
   const among = line.side !== undefined || line.inWord;
-  const start = prefixed || among ? null : startMark(node, table, line);
+  const text = shownText(node, hidden, line);
+  const start = prefixed || among ? null : startMark(node, table, { line, text });
   const marks: LineMark[] = start ? [start] : [];
   if (line.end !== 'wrap') return marks;
   // A line inside a value draws only its value's words, which it stretches.
@@ -245,7 +201,6 @@ function marksOfLine(
     marks.push(...justifiedMarks(node, table, { line, text: '', values }));
     return marks;
   }
-  const text = shownText(node, hidden, line);
   marks.push(...justifiedMarks(node, table, { line, text, values }));
   // A line that ends at a line feed, as a code block's lines do, is broken there by the browser.
   // A line followed by one that starts inside an inserted word ends inside that word's widget,

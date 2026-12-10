@@ -381,6 +381,7 @@ function layOut(
     firstStart: starts.firstStart,
     restStart: starts.restStart,
     block: holder ?? given,
+    font,
     ...label,
   });
   const laid = withLabelBoxes(

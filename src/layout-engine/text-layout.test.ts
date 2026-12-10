@@ -446,6 +446,15 @@ describe('createTextLayout', () => {
     expect(fitted.lines[0]).toMatchObject({ width: 100, height: 48 });
   });
 
+  it("DOCE-PAGINATION-9.4 counts a tab's stops in the block's font, as Chromium does in smaller text", () => {
+    // The 12px paragraph's space is 3px, so its stops are 24px apart; a subscript's 10px space is
+    // 2.5px. `a` in subscript is 5px: its tab ends at the paragraph's stop, 24px, then `b`.
+    const sub = documentSchema.marks.subscript;
+    if (!sub) throw new Error('schema has no subscript');
+    const node = paragraph(documentSchema.text('a\tb', [sub.create()]));
+    expect(table(node, 400).lines[0]?.width).toBe(29);
+  });
+
   it('DOCE-PAGINATION-9.5 lays a text atom out with its white space collapsed and a space at either end kept', () => {
     // `x a b y` is 33px: white space inside collapses to one space, as `white-space: nowrap`
     // draws it, a tab and a line feed too.
