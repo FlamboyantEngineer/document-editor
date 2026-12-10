@@ -442,6 +442,13 @@ The guard shall judge a change on its content with each restore the change, or a
 Implementation: `src/collab/guard-restores.ts`, `src/collab/guard-snapshots.ts`
 Verification: `src/collab/stale-restores-room.test.ts`
 
+### DOCE-COLLAB-7.9 - Every action of a writer who may only suggest
+
+Every action a writer who may only suggest is offered, each toolbar item, menubar entry, context menu entry and editing key at every kind of place of the regression documents, shall be admitted by the guard as the writer's suggestion or refused by their editor with its reason (DOCE-SUGGESTIONS-1.5), never sent and cut off, and the room and every other writer shall hold what the writer holds after it (`test/command-sweep.ts`, one room for every place until an action leaves it changed). So the guard reads a block suggested whole beside text suggested in the same thread as two suggestions with their own ids (DOCE-SUGGESTIONS-2.1); a layout section moved while suggesting is a suggested copy whose columns and blocks take new ids, not the moved one's; equation and variable text, which takes no marks, in an inserted suggested block is part of that insertion, as display math inserted or converted from inline math is; and a run of blocks changed in place beside one changed with no id, as formatting cleared over a document whose table holds no id, is read around the unchanged one.
+
+Implementation: `src/engine/suggestion-decisions.ts`, `src/engine/suggested-blocks.ts`, `src/collab/room-change-walk.ts`
+Verification: `src/collab/suggested-actions-room.test.ts`, `src/collab/action-sweep-tables.test.ts`, `src/collab/action-sweep-references.test.ts`, `src/collab/action-sweep-objects.test.ts`
+
 ## Hooks
 
 | Hook                                    | Kind      | Values                                                                           | Description                                                                                                     |

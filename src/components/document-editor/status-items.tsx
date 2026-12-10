@@ -29,11 +29,11 @@ import {
 import { getPageMap } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { sameFields } from '../../utils/same-fields.js';
+import { runCommand } from './command-entries.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { DocumentEditorStoreContext, useEditorPart } from './editor-store.js';
 import { PageJump } from './status-controls.js';
-import { runCommand } from './table-actions.js';
 import { usePagesInView } from './visible-elements.js';
 
 const hooks = createHooks('document-editor', ['proofing-status', 'proofing-language']);

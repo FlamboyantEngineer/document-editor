@@ -6,7 +6,7 @@
 
 import { AbbreviationGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
-import { type EditorState, TextSelection } from 'prosemirror-state';
+import { type Command, type EditorState, TextSelection } from 'prosemirror-state';
 import { findTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import type { EditAddress } from '../../engine/automation-address.js';
@@ -22,8 +22,10 @@ import {
   type SuggestionPolicy,
 } from '../../engine/index.js';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
+import { makesSuggestion } from '../../engine/writer-change.js';
 import type { LinkAdapter, ScriptRunnerAdapter } from '../../host/index.js';
 import { clipboardEntries } from './clipboard-entries.js';
+import { commandEntry, heldWhileSuggesting } from './command-entries.js';
 import type { ContextTarget } from './context-target.js';
 import { contentLinkAddress } from './copy-link.js';
 import type { ObjectDialog, ReferenceKind } from './editor-context.js';
@@ -34,12 +36,7 @@ import { linkReadingEntries } from './link-entries.js';
 import { mathCopyEntries } from './math-copy-entries.js';
 import { proofingEntries } from './proofing-entries.js';
 import { scriptEntries } from './script-entries.js';
-import {
-  commandEntry,
-  objectEntries,
-  paragraphEntries,
-  tableCellEntries,
-} from './table-actions.js';
+import { objectEntries, paragraphEntries, tableCellEntries } from './table-actions.js';
 
 /** What the context menu may offer. */
 export interface ContextEntriesOptions {
@@ -210,9 +207,28 @@ export const CONTEXT_MENU_GROUPS = [
 
 /**
  * The editor's own groups for the view's selection, empty ones included; at a locked position
- * nothing that would change the document is offered.
+ * nothing that would change the document is offered, and while the writer suggests nothing suggest
+ * mode would refuse there (DOCE-SUGGESTIONS-1.18).
  */
 export function contextGroups(
+  view: EditorView,
+  target: ContextTarget,
+  given: ContextEntriesOptions,
+): ContextMenuGroup[] {
+  const groups = offeredGroups(view, target, given);
+  if (!given.isSuggesting || !given.isEditable || target.locked) return groups;
+  // While suggesting, an entry whose change suggest mode would refuse is not offered.
+  const { me, canDecide } = given.suggestionPolicy;
+  const makes = (command: Command) =>
+    makesSuggestion(command, view.state, { author: me, decides: canDecide });
+  return groups.map((group) => ({
+    ...group,
+    entries: heldWhileSuggesting(group.entries, makes, given.labels.reasonSuggesting),
+  }));
+}
+
+// The editor's own groups, each entry enabled where its command applies.
+function offeredGroups(
   view: EditorView,
   target: ContextTarget,
   given: ContextEntriesOptions,

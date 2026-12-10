@@ -35,6 +35,7 @@ import type { BrowserLayoutReason, PageRegionName } from '../../pagination/index
 import { createHooks } from '../../utils/hooks.js';
 import type { Writable } from '../../utils/writable.js';
 import { useFocusAfterDismiss } from './banner-focus.js';
+import { runCommand } from './command-entries.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { DocumentEditorStoreContext, useEditorPart } from './editor-store.js';
@@ -46,7 +47,6 @@ import {
   scriptBanners,
   selectStateBanners,
 } from './state-banners.js';
-import { runCommand } from './table-actions.js';
 import { useTemplateUpdateBanner } from './template-update-banner.js';
 
 /** A banner the host shows above the document. */

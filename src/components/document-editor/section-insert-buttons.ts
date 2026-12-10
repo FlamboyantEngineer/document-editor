@@ -9,7 +9,7 @@ import {
 } from '../../engine/section-insertion.js';
 import type { TemplateFile } from '../../model/index.js';
 import { createViewOnlyWidget } from '../../utils/view-only-decorations.js';
-import { runCommand } from './table-actions.js';
+import { runCommand } from './command-entries.js';
 
 /** The hook class of a button that adds a template section; `data-section-name` names it. */
 const SECTION_INSERT_CLASS = 'de-section-insert';

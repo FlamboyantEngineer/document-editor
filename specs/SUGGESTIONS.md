@@ -125,6 +125,13 @@ Removing a reference while suggesting (`removeReference`, DOCE-REFERENCES-1.4) s
 Implementation: `src/engine/suggested-references.ts`, `src/engine/suggested-formatting.ts`, `src/engine/suggestions.ts`
 Verification: `src/collab/reference-changes-room.test.ts`
 
+### DOCE-SUGGESTIONS-1.18 - Actions offered while suggesting
+
+While the writer suggests, the editor shall not offer an action whose change suggest mode refuses (DOCE-SUGGESTIONS-1.5) wherever it is offered, but show it disabled with the reason `reasonSuggesting` (DOCE-EDITOR-4.14). A toolbar item whose change no suggestion records says so with `suggestable: false`, which the toolbar, the menubar's entries of it and the overflow read: the page break, the lists of contents, the variables, the bulleted and numbered lists and the checklist. A context menu entry is judged where the writer is by a dry run of its command (`makesSuggestion`): the change the command would make, made as the writer's editor makes it while suggesting (`writerChange`), and the entry is disabled where that is refused or leaves the document as it is, as adding table rows, a code block's language, a table's or a code block's caption shown or hidden, or deleting an equation block; a submenu all of whose entries are disabled is disabled too. A text style of Format applies only where it changes a block (DOCE-EDITOR-4.10). So every action an editor who suggests is offered changes the document, its selection or opens a dialog at one place at least, each run in a guarded room at every kind of place of the regression documents (`test/command-sweep.ts`), except those acting outside the document: a copy, a refresh of abbreviations with nothing new and going to a place the headless editor cannot scroll to.
+
+Implementation: `src/engine/writer-change.ts`, `src/engine/suggestion-refusal.ts`, `src/engine/suggested-objects.ts`, `src/components/document-editor/toolbar-items.ts`, `src/components/document-editor/command-entries.ts`, `src/components/document-editor/context-entries.ts`
+Verification: `src/collab/action-sweep-tables.test.ts`, `src/collab/action-sweep-references.test.ts`, `src/collab/action-sweep-objects.test.ts`, `src/collab/suggested-actions-room.test.ts`, `src/components/document-editor/toolbar-items.test.ts`
+
 ## DOCE-SUGGESTIONS-2 - Deciding suggestions
 
 ### DOCE-SUGGESTIONS-2.1 - One suggestion
@@ -132,14 +139,14 @@ Verification: `src/collab/reference-changes-room.test.ts`
 `listSuggestions(doc)` shall give each suggestion in reading order with its id, writer, comment thread, range, inserted and deleted text, a line break between the text of different blocks. No two suggestions shall share an id: a block suggested whole and text suggested in its thread without an id of its own are one suggestion, under the thread's id. It shall read a document once and give the same frozen list for it again, since the margin, the panel and the editor ask for it many times on each change. `acceptSuggestion(id)` shall keep what the suggestion inserts and remove what it deletes; `rejectSuggestion(id)` the reverse. Other suggestions shall stay.
 
 Implementation: `src/engine/suggestion-decisions.ts`
-Verification: `src/engine/suggestions.test.ts`
+Verification: `src/engine/suggestions.test.ts`, `src/collab/suggested-actions-room.test.ts`
 
 ### DOCE-SUGGESTIONS-2.2 - Every suggestion
 
 `acceptAllSuggestions` and `rejectAllSuggestions` shall decide every suggestion, blocks included: accepting removes blocks suggested for deletion and keeps inserted ones, rejecting removes inserted blocks and keeps the others. `decideSuggestions(tr, decision, { ids })` shall do the same on a transaction. A suggested split or join is decided by its break (DOCE-SUGGESTIONS-1.4, DOCE-SUGGESTIONS-1.9): accepting a split, or rejecting a join, clears the record, the blocks staying as they are, so the element it split keeps its element id in the first block and the second is the new element, as after a split made directly (DOCE-EDITING-2.3); rejecting a split, or accepting a join, joins the block into the one before it, which keeps its element id, writer, type and the host's identity attributes (DOCE-SCHEMA-2.3), so what refers to the element by id still finds it. Every joining decision is made last, from the document's end, after the text it decides is gone. A block with no text block before it in its parent, as the first of a list item, keeps its place and loses its record only.
 
 Implementation: `src/engine/suggestion-decisions.ts`, `src/engine/suggested-split.ts`
-Verification: `src/engine/suggestions.test.ts`, `src/collab/suggested-actions-room.test.ts`
+Verification: `src/engine/suggestions.test.ts`
 
 ### DOCE-SUGGESTIONS-2.3 - Stored suggestions
 

@@ -1,0 +1,392 @@
+// Every action a writer is offered, run at every kind of place of a stored document by a writer in
+// a guarded room: each toolbar item, menubar entry, context menu entry and editing key the editor
+// enables there, with what it did to the document and to the room (DOCE-COLLAB-7.13,
+// DOCE-SUGGESTIONS-1.5). One room serves every place until an action leaves it changed.
+
+import { join } from 'node:path';
+import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
+import type { Node } from 'prosemirror-model';
+import { AllSelection, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import { contextGroups } from '../src/components/document-editor/context-entries.js';
+import { resolveContextTarget } from '../src/components/document-editor/context-target.js';
+import { createEditorContext } from '../src/components/document-editor/editor-context.js';
+import { DEFAULT_EDITOR_LABELS } from '../src/components/document-editor/editor-labels.js';
+import { createMenubarMenus } from '../src/components/document-editor/menubar-menus.js';
+import { builtInToolbarGroups } from '../src/components/document-editor/toolbar-groups.js';
+import {
+  ALL_OPTIONAL,
+  isItemEnabled,
+  type ToolbarGroup,
+} from '../src/components/document-editor/toolbar-items.js';
+import { keysOf } from '../src/components/keys-of.js';
+import { createDocumentKeys } from '../src/engine/index.js';
+import { createMemoryHost } from '../src/host/index.js';
+import type { DocumentFile } from '../src/model/index.js';
+import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
+import { headlessView } from './collab-fixtures.js';
+import { documentSchema } from './document-markup.js';
+import { type GuardedWriter, guardedWritersOn, type WriterRights } from './guarded-writers.js';
+import { readDocumentFixture } from './stored-file-fixtures.js';
+
+/** Where an action is offered. */
+export type ActionSource = 'toolbar' | 'menubar' | 'context' | 'key';
+
+/** An action a writer is offered at a place, by where it is offered and its path of ids. */
+interface SweepAction {
+  readonly source: ActionSource;
+  readonly id: string;
+  run(): void;
+}
+
+/** What an action did, run once at one place. */
+export interface SweepRow {
+  readonly place: string;
+  readonly source: ActionSource;
+  readonly id: string;
+  /** Whether the writer's document changed. */
+  readonly changed: boolean;
+  /** Whether it opened one of the editor's dialogs or its find bar. */
+  readonly dialog: boolean;
+  /** Whether it moved the writer's selection, as going to a footnote does. */
+  readonly moved: boolean;
+  /** Why the editor refused it, if it did. */
+  readonly refusal: string | null;
+  /** Whether the room cut the writer off. */
+  readonly cutOff: boolean;
+  /** Whether the room, or another writer, ended up with another document than the writer's. */
+  readonly diverged: boolean;
+}
+
+/** A kind of place in a document: the caret in, a range of or all of a kind of block, or a node. */
+interface Place {
+  readonly name: string;
+  select(writer: GuardedWriter): void;
+}
+
+const selectWith = (writer: GuardedWriter, make: (doc: Node) => Transaction['selection']) =>
+  writer.raw(writer.state.tr.setSelection(make(writer.state.doc)));
+
+// A node's path of types from the section's content, as `table_figure>table>table_row`.
+function pathOf(doc: Node, pos: number, node: Node): string {
+  const $pos = doc.resolve(pos);
+  const types = Array.from({ length: $pos.depth }, (_, depth) => $pos.node(depth + 1).type.name);
+  return [...types, node.type.name].join('>').replace('page_section>page>page_content>', '');
+}
+
+// The places of a text block: the caret in it, a few letters, and all of its text.
+function textPlaces(path: string, pos: number, node: Node): [string, Place['select']][] {
+  const size = node.content.size;
+  if (size <= 3) return [[`caret in empty ${path}`, (writer) => writer.select(pos + 1)]];
+  return [
+    [`caret in ${path}`, (writer) => writer.select(pos + 2)],
+    [`range in ${path}`, (writer) => writer.select(pos + 1, pos + 1 + Math.min(4, size))],
+    [`whole ${path}`, (writer) => writer.select(pos + 1, pos + 1 + size)],
+  ];
+}
+
+/** One place of each kind a document has, and the whole document. */
+export function placesOf(doc: Node): Place[] {
+  const places = new Map<string, Place['select']>();
+  const add = (name: string, select: Place['select']) => {
+    if (!places.has(name)) places.set(name, select);
+  };
+  doc.descendants((node, pos) => {
+    const path = pathOf(doc, pos, node);
+    if (node.isTextblock)
+      for (const [name, select] of textPlaces(path, pos, node)) add(name, select);
+    else if (node.isAtom && !node.isText)
+      add(`node ${path}`, (writer) =>
+        selectWith(writer, (current) => NodeSelection.create(current, pos)),
+      );
+    if (node.isText)
+      for (const mark of node.marks)
+        add(`caret in mark ${mark.type.name}`, (writer) => writer.select(pos + 1));
+    return true;
+  });
+  const first = doc.child(0).nodeSize;
+  if (doc.childCount > 2)
+    add('range over blocks', (writer) =>
+      selectWith(writer, (current) =>
+        TextSelection.between(current.resolve(1), current.resolve(first + 2)),
+      ),
+    );
+  add('everything', (writer) => selectWith(writer, (current) => new AllSelection(current)));
+  return [...places].map(([name, select]) => ({ name, select }));
+}
+
+// Each enabled entry of a menu, by its path of ids, submenus' entries included.
+function menuActions(source: ActionSource, entries: readonly MenuEntry[], trail: string) {
+  const actions: SweepAction[] = [];
+  for (const entry of entries) {
+    if (entry.type === 'separator') continue;
+    if (entry.type === 'section') {
+      actions.push(...menuActions(source, entry.items, trail));
+      continue;
+    }
+    if (entry.isDisabled) continue;
+    const id = `${trail}${String(entry.id)}`;
+    if (entry.items) actions.push(...menuActions(source, entry.items, `${id} > `));
+    const { onAction } = entry;
+    if (onAction) actions.push({ source, id, run: () => onAction() });
+  }
+  return actions;
+}
+
+// The writer's editor as the menus and toolbar run their commands on it.
+const viewOf = (writer: GuardedWriter): EditorView =>
+  headlessView({
+    dom: writer.view().dom,
+    get state() {
+      return writer.state;
+    },
+    dispatch: (tr: Transaction) => writer.dispatch(tr),
+    editable: true,
+    isDestroyed: false,
+    focus: () => undefined,
+    nodeDOM: () => null,
+  });
+
+const host = createMemoryHost({ scripts: () => [] });
+const VARIABLES = { value: () => 'A title', catalog: () => [] };
+const groupsOf = (): ToolbarGroup[] =>
+  builtInToolbarGroups(documentSchema, DEFAULT_EDITOR_LABELS, {
+    templateStyle: {},
+    optional: ALL_OPTIONAL,
+    features: {
+      linkedCode: true,
+      symbols: [],
+      glossary: true,
+      template: BASE_TEMPLATE,
+      references: true,
+      scripts: true,
+      diagrams: true,
+      variables: VARIABLES,
+    },
+  });
+
+function toolbarActions(groups: readonly ToolbarGroup[], context: ReturnType<typeof contextOf>) {
+  const actions: SweepAction[] = [];
+  for (const group of groups)
+    for (const item of group.items) {
+      if (item.kind === 'custom' || (item.isVisible && !item.isVisible(context))) continue;
+      if (!isItemEnabled(item, context)) continue;
+      const id = `${group.id} > ${item.id}`;
+      if (item.kind === 'button')
+        actions.push({ source: 'toolbar', id, run: () => item.run(context) });
+      else actions.push(...menuActions('toolbar', item.entries(context), `${id} > `));
+    }
+  return actions;
+}
+
+const contextOf = (view: EditorView, suggesting: boolean, openDialog: () => void) =>
+  createEditorContext(view, view.state, {
+    isEditable: true,
+    isSuggesting: suggesting,
+    labels: DEFAULT_EDITOR_LABELS,
+    openDialog,
+  });
+
+/** How a sweep runs: whether the writer suggests and decides, and whether keys are run too. */
+interface SweepMode {
+  readonly suggesting: boolean;
+  readonly decides: boolean;
+  readonly withKeys: boolean;
+}
+
+/** Every action the writer is offered where their selection is. */
+function actionsAt(
+  writer: GuardedWriter,
+  { suggesting, decides, withKeys }: SweepMode,
+  openDialog: () => void,
+) {
+  const view = viewOf(writer);
+  const context = contextOf(view, suggesting, openDialog);
+  const groups = groupsOf();
+  const menus = createMenubarMenus(context, {
+    view,
+    groups,
+    openFind: openDialog,
+    openReplace: openDialog,
+    zoom: null,
+    template: BASE_TEMPLATE,
+    glossary: host.glossary,
+    variables: VARIABLES,
+    scriptRunner: host.scripts,
+  });
+  const target = resolveContextTarget(view.state, view.state.selection.head, true);
+  const groupsAtCaret = contextGroups(view, target, {
+    labels: DEFAULT_EDITOR_LABELS,
+    isEditable: true,
+    isSuggesting: suggesting,
+    suggestionPolicy: { me: 'writer', canDecide: decides, canWithdraw: true },
+    startComment: null,
+    glossary: true,
+    scriptRunner: host.scripts,
+    linkedCode: true,
+    openDialog,
+  });
+  const keys = keysOf(createDocumentKeys(documentSchema)).map((name): SweepAction => ({
+    source: 'key',
+    id: name,
+    run: () => writer.key(name),
+  }));
+  const toolbar = toolbarActions(groups, context);
+  // A menubar entry of a toolbar item runs the item as the toolbar does: it is run there.
+  const items = new Set(groups.flatMap((group) => group.items.map((item) => item.id)));
+  const menubar = menus
+    .flatMap((menu) => menuActions('menubar', menu.entries(context), `${menu.id} > `))
+    .filter((action) => !items.has(action.id.split(' > ').at(-1) ?? ''));
+  return [
+    ...toolbar,
+    ...menubar,
+    ...groupsAtCaret.flatMap((group) => menuActions('context', group.entries, `${group.id} > `)),
+    ...(withKeys ? keys : []),
+  ];
+}
+
+const OTHER: WriterRights = { edit: true, suggest: true, comment: true, decide: true };
+const settled = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+/**
+ * Runs every action the writer `rights` give is offered, at every kind of place of `file`, in a
+ * guarded room beside another writer, each once from the same document, and says what it did;
+ * without `keys`, the editing keys are left out.
+ */
+export async function sweepActions(
+  file: DocumentFile,
+  rights: WriterRights,
+  { keys = true }: { keys?: boolean } = {},
+): Promise<SweepRow[]> {
+  const mode = { suggesting: rights.suggesting ?? false, decides: rights.decide, withKeys: keys };
+  const make = () => {
+    const made = guardedWritersOn(file, { writer: rights, other: OTHER });
+    made.sync();
+    return made;
+  };
+  let room = make();
+  const start = room.writers.writer.state.doc;
+  const rows: SweepRow[] = [];
+  // Whether the action being run opened a dialog.
+  const opened = { dialog: false };
+  const openDialog = () => {
+    opened.dialog = true;
+  };
+  const fresh = () => room.writers.writer.state.doc.eq(start) && room.refused.length === 0;
+  for (const place of placesOf(start)) {
+    if (!fresh()) room = make();
+    place.select(room.writers.writer);
+    const offered = actionsAt(room.writers.writer, mode, openDialog);
+    let actions = offered;
+    let builtFor = room;
+    for (const [index, { source, id }] of offered.entries()) {
+      if (!fresh()) room = make();
+      const writer = room.writers.writer;
+      place.select(writer);
+      // In a room made again, the same action as offered there.
+      if (builtFor !== room) {
+        actions = actionsAt(writer, mode, openDialog);
+        builtFor = room;
+      }
+      const nth = offered.slice(0, index).filter((each) => each.id === id).length;
+      const action = actions.filter((each) => each.id === id)[nth];
+      if (!action) continue;
+      const before = writer.state.doc;
+      const selection = writer.state.selection;
+      opened.dialog = false;
+      action.run();
+      await settled();
+      room.sync();
+      const after = writer.state.doc;
+      const cutOff = room.refused.length > 0;
+      rows.push({
+        place: place.name,
+        source,
+        id,
+        changed: !after.eq(before),
+        dialog: opened.dialog,
+        moved: !writer.state.selection.eq(selection),
+        refusal: writer.refusal(),
+        cutOff,
+        diverged: !(room.room()?.eq(after) ?? false) || !room.writers.other.state.doc.eq(after),
+      });
+      if (!after.eq(before) && !cutOff) {
+        writer.undo();
+        room.sync();
+      }
+    }
+  }
+  return rows;
+}
+
+/** The runs in which the room cut the writer off, or holds another document than theirs. */
+export const cutOffRuns = (rows: readonly SweepRow[]) =>
+  rows.filter((row) => row.cutOff || row.diverged);
+
+// Actions that act outside the document, and so may leave it and the selection as they are: a
+// copy to the clipboard, bringing abbreviations up to date with a glossary that has no news,
+// taking the focus to a caption the caret is in, and scrolling to a reference's target or to the
+// next issue of a proofreader, which this one lacks.
+const OUTSIDE_THE_DOCUMENT = new Set([
+  'copy-equation-latex',
+  'edit-caption',
+  'update-abbreviations',
+  'go-to-target',
+  'next-issue',
+]);
+
+/**
+ * The actions offered at some place that changed nothing at any: neither the document, nor the
+ * selection, nor a dialog opened, beside those acting outside the document.
+ */
+export function idleActions(rows: readonly SweepRow[]): string[] {
+  const acting = new Set<string>();
+  const offered = new Set<string>();
+  for (const row of rows) {
+    const key = `${row.source}: ${row.id}`;
+    offered.add(key);
+    if (row.changed || row.dialog || row.moved) acting.add(key);
+  }
+  return [...offered].filter(
+    (key) => !acting.has(key) && !OUTSIDE_THE_DOCUMENT.has(key.split(' > ').at(-1) ?? ''),
+  );
+}
+
+/** A writer who may only suggest. */
+export const SUGGEST_ONLY: WriterRights = {
+  edit: false,
+  suggest: true,
+  comment: true,
+  decide: false,
+  suggesting: true,
+};
+
+/** A writer who may edit and decide, suggesting. */
+export const EDITOR_SUGGESTING: WriterRights = { ...OTHER, suggesting: true };
+
+/**
+ * The regression documents the sweeps run on, in groups of about the same run time: one of each
+ * kind of content, and the long mixed one left out, whose places the others have.
+ */
+export const SWEPT_DOCUMENTS = {
+  tables: ['table-rich-cells', 'footnotes-in-structures'],
+  references: ['nested-lists', 'cross-references', 'columns', 'scripts'],
+  objects: [
+    'figures',
+    'people-and-abbreviations',
+    'code-blocks',
+    'math',
+    'contents-lists',
+    'template-blocks-and-variables',
+    'comments-and-suggestions',
+  ],
+} as const;
+
+const documents = join(import.meta.dirname, 'fixtures/documents');
+
+/** A regression document by its name. */
+export const sweptDocument = (name: string): DocumentFile =>
+  readDocumentFixture(join(documents, `${name}.json`));

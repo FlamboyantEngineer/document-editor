@@ -9,9 +9,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { moveToTemplate } from '../../engine/template-move.js';
 import type { TemplateFile } from '../../model/index.js';
 import type { DocumentBanner } from './banners.js';
+import { runCommand } from './command-entries.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { EditorSession, EditorSessionDocument } from './save-status-item.js';
-import { runCommand } from './table-actions.js';
 
 const NO_DOCUMENT = {
   subscribe: () => () => undefined,

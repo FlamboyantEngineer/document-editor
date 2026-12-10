@@ -43,26 +43,8 @@ import {
   toggleHeaderLines,
   withTableLine,
 } from '../../engine/index.js';
+import { commandEntry } from './command-entries.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-
-/** Runs a command on the view's latest state, then returns focus to the document. */
-export function runCommand(view: EditorView, command: Command): void {
-  command(view.state, view.dispatch, view);
-  view.focus();
-}
-
-/** A menu item that runs `command`, disabled while it would not apply. */
-export function commandEntry(
-  view: EditorView,
-  entry: Omit<MenuItemEntry, 'onAction' | 'isDisabled'>,
-  command: Command,
-): MenuItemEntry {
-  return {
-    ...entry,
-    isDisabled: !command(view.state, undefined, view),
-    onAction: () => runCommand(view, command),
-  };
-}
 
 const separator = (id: string): MenuEntry => ({ type: 'separator', id });
 

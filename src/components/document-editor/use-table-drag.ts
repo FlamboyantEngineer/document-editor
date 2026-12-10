@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { moveTableLine, type TableAxis, type TableLine } from '../../engine/index.js';
 import { takeKey } from '../../engine/taken-keys.js';
-import { runCommand } from './table-actions.js';
+import { runCommand } from './command-entries.js';
 import { gapAt, gapTarget, type TableGeometry } from './table-geometry.js';
 import type { TableTarget } from './use-table-target.js';
 

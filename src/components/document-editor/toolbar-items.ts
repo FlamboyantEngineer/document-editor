@@ -18,6 +18,12 @@ interface ToolbarItemBase {
   readonly group?: string | undefined;
   /** Whether the item shows; defaults to always. */
   readonly isVisible?: ((context: EditorContext) => boolean) | undefined;
+  /**
+   * False for an item whose change no suggestion records, as a page break or a list of contents:
+   * disabled, with the reason, while the writer suggests, as a suggestion would refuse it
+   * (DOCE-SUGGESTIONS-1.5). Defaults to true.
+   */
+  readonly suggestable?: boolean | undefined;
 }
 
 /** A button that runs an action, drawn as its icon when it has one and its label otherwise. */
@@ -137,9 +143,17 @@ export interface DocumentToolbarOptions {
   readonly overflow?: ToolbarOverflow | undefined;
 }
 
-/** Whether an item can be used, by its `isEnabled` or, by default, while the writer can edit. */
+// Whether an item is held back while the writer suggests, as no suggestion records its change.
+const heldWhileSuggesting = (item: ToolbarItemBase, context: EditorContext) =>
+  context.isSuggesting && item.suggestable === false;
+
+/**
+ * Whether an item can be used, by its `isEnabled` or, by default, while the writer can edit; never
+ * while the writer suggests for an item no suggestion records (`suggestable`).
+ */
 export const isItemEnabled = (item: ToolbarButtonItem | ToolbarMenuItem, context: EditorContext) =>
-  item.isEnabled ? item.isEnabled(context) : context.isEditable && !context.locked;
+  !heldWhileSuggesting(item, context) &&
+  (item.isEnabled ? item.isEnabled(context) : context.isEditable && !context.locked);
 
 /** Whether an item can be used and, while it cannot, why. */
 export interface ItemAvailability {
@@ -153,6 +167,9 @@ export function itemAvailability(
   context: EditorContext,
 ): ItemAvailability {
   if (isItemEnabled(item, context)) return { enabled: true, reason: undefined };
+  const editable = context.isEditable && !context.locked;
+  if (editable && heldWhileSuggesting(item, context))
+    return { enabled: false, reason: context.labels.reasonSuggesting };
   const reason = item.disabledReason
     ? item.disabledReason(context)
     : (unavailableReason(context) ??

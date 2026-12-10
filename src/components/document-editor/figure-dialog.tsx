@@ -25,6 +25,7 @@ import { captionTextOf } from '../../model/schema/caption-content.js';
 import type { ImageSize } from '../../model/schema/image-size.js';
 import { type Fields, isNumber, isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
+import { runCommand } from './command-entries.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import {
@@ -44,7 +45,6 @@ import {
   useFigureUpload,
 } from './figure-sources.js';
 import { addressImageSize } from './natural-size.js';
-import { runCommand } from './table-actions.js';
 
 type FigureType = 'image' | 'diagram';
 
