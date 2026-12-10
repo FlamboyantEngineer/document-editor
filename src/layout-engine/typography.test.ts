@@ -111,6 +111,19 @@ describe('typography', () => {
     expect(margins('6pt', '0.5em')).toMatchObject({ marginTop: 8, marginBottom: 6 });
   });
 
+  it('DOCE-PAGINATION-9.2 DOCE-PAGINATION-9.5 keeps the size CSS draws at beside the one it measures at', () => {
+    // 8pt is 10.667px: measured at 682.67/64 px to the unit, 683/64, and drawn at 10.667px, whose
+    // `em` margins Chromium truncates (10.65625) and whose struts it reads at 10.66px.
+    const eightPoint = blockTypography(first('<p>a</p>', 'paragraph'), {
+      template: { ...BASE_TEMPLATE, styles: { paragraph: { size: '8pt', spaceBefore: '1em' } } },
+    });
+    expect(eightPoint).toMatchObject({ font: { size: 10.671875, cssSize: 32 / 3 } });
+    expect(eightPoint.marginTop).toBe(10.65625);
+    // A size of whole layout units keeps no other.
+    expect(at('12px', 1.5)).toBe(18);
+    expect(margins('1em', '1em').font).not.toHaveProperty('cssSize');
+  });
+
   it('DOCE-PAGINATION-9.2 resolves a relative paragraph size once, against the default size', () => {
     const at = (size: string) =>
       blockTypography(first('<p>a</p>', 'paragraph'), {

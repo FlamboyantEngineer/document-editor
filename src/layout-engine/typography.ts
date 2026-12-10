@@ -18,6 +18,7 @@ import type { FontStacks } from '../model/templates/template-text-properties.js'
 import { isBoolean, isNumber } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { blockMetrics } from './blocks/metrics.js';
+import { cssSizeOf, fontSizes, smallerFont } from './font-sizes.js';
 import { floorUnit, snap } from './layout-units.js';
 import { scopeStyles } from './scope-styles.js';
 import { resolveLength, resolveSize } from './template-lengths.js';
@@ -25,7 +26,13 @@ import { resolveLength, resolveSize } from './template-lengths.js';
 /** A font as the engine measures it, sizes in CSS pixels. */
 export interface FontStyle {
   readonly family: string;
+  /** The size text is measured at: the one CSS draws it at, to the layout unit. */
   readonly size: number;
+  /**
+   * The size CSS draws the text at, where it is not a whole number of layout units: the font's
+   * ascent and descent are read at it (DOCE-PAGINATION-9.5).
+   */
+  readonly cssSize?: number | undefined;
   readonly weight: number;
   readonly italic: boolean;
 }
@@ -68,8 +75,6 @@ type Defaults = Pick<TextSettings, 'lineHeight' | 'size'> & {
 };
 
 /** The size relative lengths resolve against when the paragraph style sets none. */
-/** Chromium's ratio for `font-size: smaller`, which subscript and superscript use. */
-const SMALLER_RATIO = 1.2;
 const HEADING_SIZES = ['2em', '1.5em', '1.25em', '1.1em', '1em', '0.9em'];
 const ALIGNMENTS: readonly TextAlign[] = ['left', 'center', 'right', 'justify'];
 
@@ -92,7 +97,7 @@ function fontOf(
 ): FontStyle {
   return {
     family: resolveFontStack(text?.font, '', fontStacks) || fallback.family,
-    size: snap(resolveSize(text?.size, base) ?? fallback.size),
+    ...fontSizes(resolveSize(text?.size, base) ?? cssSizeOf(fallback)),
     weight: isNumber(text?.weight) ? text.weight : fallback.weight,
     italic: isBoolean(text?.italic) ? text.italic : fallback.italic,
   };
@@ -130,10 +135,11 @@ function blockOf(
   defaults: Defaults,
   context: ScopeFonts,
 ): BlockTypography {
-  const base = defaults.base ?? context.paragraph.size;
+  const paragraphSize = cssSizeOf(context.paragraph);
+  const base = defaults.base ?? paragraphSize;
   const fallback: FontStyle = {
     ...context.paragraph,
-    size: resolveSize(defaults.size, context.paragraph.size) ?? context.paragraph.size,
+    cssSize: resolveSize(defaults.size, paragraphSize) ?? paragraphSize,
     weight: defaults.weight,
     italic: defaults.italic ?? false,
   };
@@ -141,11 +147,12 @@ function blockOf(
   const lineHeight = text?.lineHeight ?? defaults.lineHeight ?? 1;
   return {
     font,
+    // Chromium multiplies a line height by the size to the layout unit, unlike an `em` length.
     leading: floorUnit(font.size * lineHeight),
     lineHeight,
     align: alignOf(text, 'left'),
-    marginTop: spacing(text, 'spaceBefore', font.size),
-    marginBottom: spacing(text, 'spaceAfter', font.size),
+    marginTop: spacing(text, 'spaceBefore', cssSizeOf(font)),
+    marginBottom: spacing(text, 'spaceAfter', cssSizeOf(font)),
     padding: 0,
     indentation: context.indentation,
     codeFamily: context.codeFamily,
@@ -165,7 +172,7 @@ function paragraphTypography(
   const text = custom
     ? over(paragraph, { ...custom, weight: custom.weight ?? 400, italic: custom.italic ?? false })
     : paragraph;
-  const base = custom?.size ? context.paragraph.size : TEMPLATE_PARAGRAPH_SIZE;
+  const base = custom?.size ? cssSizeOf(context.paragraph) : TEMPLATE_PARAGRAPH_SIZE;
   return blockOf(text, { lineHeight: 1.5, weight: 400, base }, context);
 }
 
@@ -329,13 +336,8 @@ export function captionLabelFont(
   const kind = CAPTION_KINDS.get(node.type.name);
   if (!kind) return null;
   const styles = scopeStyles(template, scope);
-  const base = scopeFonts(styles, fontStacks).paragraph.size;
+  const base = cssSizeOf(scopeFonts(styles, fontStacks).paragraph);
   return fontOf(fontOnly(styles[kind]?.caption?.label), text.font, { fontStacks, base });
-}
-
-/** A font at `font-size: smaller`, as subscript, superscript and a footnote marker's `sup` take. */
-export function smallerFont(font: FontStyle): FontStyle {
-  return { ...font, size: snap(font.size / SMALLER_RATIO) };
 }
 
 /**

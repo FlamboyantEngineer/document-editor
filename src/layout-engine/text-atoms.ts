@@ -6,7 +6,8 @@ import type { RichInlineItem } from '@chenglou/pretext/rich-inline';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { abbreviationDisplayText } from '../model/glossary.js';
 import { getMentionPresentation } from '../model/schema/inline-atom-nodes.js';
-import { type BlockTypography, fontString, markedFont, smallerFont } from './typography.js';
+import { smallerFont } from './font-sizes.js';
+import { type BlockTypography, fontString, markedFont } from './typography.js';
 
 /** The inline atoms the engine lays out as their text, unless a host draws them itself. */
 export const TEXT_ATOMS: ReadonlySet<string> = new Set([

@@ -13,6 +13,7 @@ import {
   contentsTextTypography,
   contentsTypography,
 } from './contents-typography.js';
+import { cssSizeOf } from './font-sizes.js';
 import { ceilUnit } from './layout-units.js';
 import type { LineTable } from './line-table.js';
 import type { LineCache } from './lines.js';
@@ -85,7 +86,7 @@ export function createContentsLayout({
   const engineOf = (style: BlockTypography) => ({
     cache,
     typography: style,
-    strut: strutOf(fontString(style.font), style.font.size, style.leading),
+    strut: strutOf(fontString(style.font), cssSizeOf(style.font), style.leading),
     measure: textWidth,
   });
   return {

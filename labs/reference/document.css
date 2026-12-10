@@ -982,6 +982,15 @@ div.de-host-view {
   display: none;
 }
 
+/* So does the empty paragraph a layout section's split leaves in a column with nothing on that
+   side: the column takes only its padding (DOCE-PAGINATION-4.7). */
+:where(.de-document-editor)
+  .pm-page-content
+  .doc-layout-column
+  > p[data-continuation-placeholder]:only-child {
+  display: none;
+}
+
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) table {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
 }
