@@ -7,10 +7,16 @@ import {
   sweepActions,
   SWEPT_DOCUMENTS,
   sweptDocument,
+  writersAtSuggestions,
 } from '../../test/command-sweep.js';
+import { installEditorDom } from '../../test/editor-dom.js';
+import { withPendingSuggestions } from '../../test/sweep-inputs.js';
 
-// Every toolbar item, menu entry, context entry and key at every kind of place of the documents,
-// run by a writer behind the room guard (test/command-sweep.ts).
+// Every toolbar item, menu entry, context entry and key, and what a writer types, pastes and drags,
+// at every kind of place of the documents, run by a writer behind the room guard; and the same at
+// the places of another writer's pending suggestions, by each kind of writer (test/command-sweep.ts).
+
+installEditorDom();
 
 describe('actions offered in the objects documents', () => {
   it.each(SWEPT_DOCUMENTS.objects)(
@@ -31,5 +37,18 @@ describe('actions offered in the objects documents', () => {
       expect(idleActions(runs)).toEqual([]);
     },
     120_000,
+  );
+
+  it.each(SWEPT_DOCUMENTS.objects)(
+    'DOCE-COLLAB-7.10 admits or refuses every action of two kinds of writer at another writer’s pending suggestions in %s, never cuts them off',
+    async (name) => {
+      const file = withPendingSuggestions(sweptDocument(name));
+      for (const [writer, rights] of writersAtSuggestions(name)) {
+        const runs = await sweepActions(file, rights, { places: 'suggestions' });
+        expect(runs.length, writer).toBeGreaterThan(0);
+        expect(cutOffRuns(runs), writer).toEqual([]);
+      }
+    },
+    600_000,
   );
 });
