@@ -20,7 +20,7 @@ import { pageTemplateKey } from './template-layout-key.js';
 import type { TextEngineOptions } from './text-engine-types.js';
 
 /** The release of the Pretext fork the engine breaks lines with; a test checks it is installed. */
-export const PRETEXT_RELEASE = '1.0.0-fe.11';
+export const PRETEXT_RELEASE = '1.0.0-fe.12';
 
 /** The release of harfbuzzjs whose glue the measurer shapes through; a test checks it too. */
 export const HARFBUZZJS_RELEASE = '1.6.4';
