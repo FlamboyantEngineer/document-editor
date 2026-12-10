@@ -110,9 +110,21 @@ function rankMarkers(tr: Transaction, scanned: Scan, context: FootnoteReconcileC
       continue;
     }
     const body = entry?.node.content ?? context.bodies.get(marker.id) ?? Fragment.empty;
-    ranked.missing.push({ id, area: footnoteAreaAt(tr.doc, marker.pos), body });
+    const copied = entry && id === marker.id ? body : asSuggestedCopy(body, marker.node);
+    ranked.missing.push({ id, area: footnoteAreaAt(tr.doc, marker.pos), body: copied });
   }
   return { ...ranked, stranded: strandedEntries(scanned, ranked.ranks, context.before) };
+}
+
+// The text of a footnote copied with a marker that is a suggested insertion, as a paste while
+// suggesting copies it: part of the same suggestion, so rejecting it takes the text away with the
+// marker (DOCE-FOOTNOTES-1.3).
+function asSuggestedCopy(body: Fragment, marker: ProseMirrorNode): Fragment {
+  const insertion = marker.marks.find((mark) => mark.type.name === 'insertion');
+  if (!insertion) return body;
+  const marked: ProseMirrorNode[] = [];
+  body.forEach((node) => marked.push(node.mark(insertion.addToSet(node.marks))));
+  return Fragment.fromArray(marked);
 }
 
 // The entries with text that had no marker before the changes either, as an entry whose marker
