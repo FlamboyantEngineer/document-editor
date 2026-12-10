@@ -219,6 +219,34 @@ describe('findWrappedLines', () => {
     expect(findWrappedLines(root)).toEqual([]);
   });
 
+  it('DOCE-PAGINATION-11.4 reads the hard break ending a line drawn moved in by its indent on that line', () => {
+    // A right-aligned line holding a tab is drawn moved in by 60 pixels, raised text on it; its
+    // break is not moved, so it is drawn 60 pixels before the line's end, where the line would be.
+    const boxes = new Map([
+      ['tab\tbed ', new DOMRect(60, 0, 40, 16)],
+      ['raised', new DOMRect(100, -4, 40, 12)],
+      ['after', new DOMRect(0, 20, 50, 16)],
+    ]);
+    Object.assign(Range.prototype, {
+      getClientRects(this: Range) {
+        return [boxes.get(this.startContainer.textContent ?? '') ?? new DOMRect(0, 0, 0, 0)];
+      },
+    });
+    const block = forced('moved', 2);
+    const shifted = document.createElement('span');
+    shifted.className = 'de-forced-lines__shifted';
+    shifted.style.setProperty('--de-line-indent', '60px');
+    const sup = document.createElement('sup');
+    sup.textContent = 'raised';
+    shifted.append('tab\tbed ', sup);
+    const end = lineBreak(0);
+    end.getClientRects = () => rectList(new DOMRect(80, 0, 0, 16));
+    block.replaceChildren(shifted, end, 'after');
+    const root = document.createElement('div');
+    root.append(block);
+    expect(findWrappedLines(root)).toEqual([]);
+  });
+
   it('DOCE-PAGINATION-11.4 counts a superscript followed by a subscript on one row, at a line start too', () => {
     // `x` with a superscript then a subscript that barely overlap, starting a line, then the text
     // after them, then the next line.

@@ -133,6 +133,8 @@ export function readDrawnLines(
         let last: DOMRect | null = null;
         type BoxKind = 'text' | 'atom' | 'break';
         let lastKind: BoxKind = 'text';
+        // How far the box drawn last was moved in with a line holding a tab (de-forced-lines__shifted).
+        let lastMoved = 0;
         // A grapheme, or a hard break, starts the next line where it goes back before the box
         // drawn last and down, or lies wholly below the line, as the next line's first does; a
         // superscript followed by text or a subscript stays on its line whatever their heights, as
@@ -140,8 +142,12 @@ export function readDrawnLines(
         // the next, wherever it is drawn along it: after words the block does not hold, as a
         // caption's label in parts. One drawn nowhere, such as a collapsed space, stays on the
         // line it follows.
-        const place = (rect: DOMRect | undefined, kind: BoxKind = 'text') => {
-          if (!rect) return;
+        const place = (drawn: DOMRect | undefined, kind: BoxKind = 'text', moved = 0) => {
+          if (!drawn) return;
+          // A hard break is not moved with the line it ends (de-forced-lines__shifted): it is
+          // read where that line is drawn.
+          const by = kind === 'break' && moved === 0 ? (rtl ? -lastMoved : lastMoved) : 0;
+          const rect = by ? new DOMRect(drawn.x + by, drawn.y, drawn.width, drawn.height) : drawn;
           if (row && last) {
             const shift = startOf(rect) - startOf(last);
             // An empty line's break is drawn without width where the next line starts: what follows
@@ -177,6 +183,7 @@ export function readDrawnLines(
             : { top: rect.top, bottom: rect.bottom };
           last = rect;
           lastKind = kind;
+          lastMoved = moved;
         };
         // Text the writer cannot edit is drawn beside the block's own: an atom's node view, a widget
         // inside the block. A block that is locked as a whole, such as a template's, is still read.
@@ -240,9 +247,15 @@ export function readDrawnLines(
             continue;
           }
           const text = node.nodeValue ?? '';
+          const shifted = node.parentElement?.closest('.de-forced-lines__shifted');
+          const moved =
+            shifted instanceof HTMLElement
+              ? Number.parseFloat(shifted.style.getPropertyValue('--de-line-indent')) || 0
+              : 0;
           for (const { index, segment } of graphemes.segment(text)) {
             // A line feed in preformatted text, such as code's, ends its line as a hard break does.
-            place(boxOf(node, index, segment.length), segment === '\n' ? 'break' : 'text');
+            const kind = segment === '\n' ? 'break' : 'text';
+            place(boxOf(node, index, segment.length), kind, moved);
             line += segment.replaceAll('\u00a0', ' ');
           }
         }

@@ -181,27 +181,55 @@ const besideLines = (element: HTMLElement) =>
     'inline',
   );
 
+// A drawn box's edges, in pixels.
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom' | 'width' | 'height'>;
+
+// How far a line holding a tab is drawn moved in (`de-forced-lines__shifted`, DOCE-PAGINATION-11.2)
+// at an element, towards the line's end edge, as a distance along the page from left to right.
+function movedIn(element: Element | null, rtl: boolean): number {
+  const shifted = element?.closest('.de-forced-lines__shifted');
+  if (!isHTMLElement(shifted)) return 0;
+  const by = Number.parseFloat(shifted.style.getPropertyValue('--de-line-indent')) || 0;
+  return rtl ? -by : by;
+}
+
 // The boxes an element's content is drawn in: its text's, each hard break's, so a line that holds
 // only a break counts, and each inline atom's own box, as an atom such as typeset math draws parts
-// of itself above and below its line; none of what is drawn beside the lines.
-function contentBoxes(element: Element): DOMRect[] {
-  const boxes: DOMRect[] = [];
+// of itself above and below its line; none of what is drawn beside the lines. A box without width
+// that ends a line drawn moved in, such as its hard break, is not moved with it: it is read where
+// that line is drawn.
+function contentBoxes(element: Element, rtl: boolean): Box[] {
+  const boxes: Box[] = [];
   const range = element.ownerDocument.createRange();
+  let moved = 0;
   const visit = (node: Node) => {
     for (const child of node.childNodes) {
       if (child.nodeType === 3) {
         range.selectNodeContents(child);
         boxes.push(...range.getClientRects());
+        moved = movedIn(child.parentElement, rtl);
       } else if (isElement(child)) {
         const atom = isHTMLElement(child) && child.contentEditable === 'false';
         if (atom && besideLines(child)) continue;
-        if (atom || child.tagName === 'BR') boxes.push(...child.getClientRects());
+        if (atom || child.tagName === 'BR') boxes.push(...boxesOf(child, moved, rtl));
         else visit(child);
       }
     }
   };
   visit(element);
   return boxes;
+}
+
+// An atom's or a hard break's boxes, those without width moved by `moved` unless they are moved
+// themselves.
+function boxesOf(element: Element, moved: number, rtl: boolean): Box[] {
+  const rects = [...element.getClientRects()];
+  if (moved === 0 || movedIn(element, rtl) !== 0) return rects;
+  return rects.map((rect) => {
+    if (rect.width > 0) return rect;
+    const { top, bottom, width, height } = rect;
+    return { left: rect.left + moved, right: rect.right + moved, top, bottom, width, height };
+  });
 }
 
 // How far a box starts back and drops before the reader takes it for a new row, and how far two
@@ -213,7 +241,7 @@ const ROW_TOUCH = 0.5;
 // A box without width is an empty line's line feed or break, drawn where its line starts: what
 // drops below it at that edge is on the next row, though rows overlap where the line height is
 // below the font's box, as code's is.
-const isLowerAtSameStart = (last: DOMRect | null, rect: DOMRect, shift: number) =>
+const isLowerAtSameStart = (last: Box | null, rect: Box, shift: number) =>
   last !== null &&
   Math.abs(shift) <= ROW_TOUCH &&
   (last.width > ROW_SLACK || last.width === 0) &&
@@ -227,12 +255,12 @@ function drawnLineCount(element: Element): number {
   const view = element.ownerDocument.defaultView;
   const rtl = view?.getComputedStyle(element).direction === 'rtl';
   // A box's start and end along the line, the start edge first.
-  const startOf = (rect: DOMRect) => (rtl ? -rect.right : rect.left);
-  const endOf = (rect: DOMRect) => (rtl ? -rect.left : rect.right);
+  const startOf = (rect: Box) => (rtl ? -rect.right : rect.left);
+  const endOf = (rect: Box) => (rtl ? -rect.left : rect.right);
   let rows = 0;
   let row = { top: 0, bottom: 0 };
-  let last: DOMRect | null = null;
-  for (const rect of contentBoxes(element)) {
+  let last: Box | null = null;
+  for (const rect of contentBoxes(element, rtl)) {
     if (rect.height === 0) continue;
     const shift = last ? startOf(rect) - startOf(last) : 0;
     const back =
