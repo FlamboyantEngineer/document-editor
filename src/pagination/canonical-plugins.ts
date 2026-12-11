@@ -4,8 +4,14 @@
 // and DOM events run on it, with positions mapped, before the projection's own handling. A press
 // stays the projection's: it places the caret on the pages, or starts a cell drag across them.
 
-import type { Schema, Slice } from 'prosemirror-model';
-import { type EditorState, Plugin, type PluginView, type Transaction } from 'prosemirror-state';
+import type { Node as ProseMirrorNode, Schema, Slice } from 'prosemirror-model';
+import {
+  type EditorState,
+  Plugin,
+  type PluginView,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
 import { tableEditingKey } from 'prosemirror-tables';
 import type { DOMEventMap, EditorProps, EditorView } from 'prosemirror-view';
 import type { FragmentRules } from '../model/index.js';
@@ -141,8 +147,8 @@ function pluginViews(view: EditorView, source: CanonicalPluginsSource): PluginVi
 // Text typed on the pages, offered to the canonical plugins, as input rules read it. It arrives as
 // the view reads the browser's change, with the selection: reading the browser again there would
 // show the pages without the text, and draw it back after (DOCE-PAGINATION-7.19). Text no plugin
-// takes, typed while the canonical state holds marks for the next text, such as bold turned on at
-// the caret or a shortcut's closed mark, is typed with those marks.
+// takes is typed on the canonical state when the pages cannot type it as the canonical state would
+// (`typedOnCanonical`).
 function textInput(source: CanonicalPluginsSource): NonNullable<Props['handleTextInput']> {
   return (view, ...[from, to, text]) =>
     offered(view, source, {
@@ -156,28 +162,47 @@ function textInput(source: CanonicalPluginsSource): NonNullable<Props['handleTex
         const typed = () => source.canonical().tr.insertText(text, start, end);
         return plugin.props.handleTextInput?.call(plugin, canonical, start, end, text, typed);
       },
-    }) || typedWithStoredMarks(source, [from, to], text);
+    }) || typedOnCanonical(source, { pages: view.state.doc, from, to }, text);
 }
 
-// Types text no plugin took with the marks the canonical state holds for it; false when it holds
-// none, so the pages type it as usual.
-function typedWithStoredMarks(
+// Whether a range of the pages runs from one textblock into another, as a selection from a
+// paragraph into a list does. Where one of those blocks is split across pages, the pages hold its
+// parts as blocks of their own, and replacing the range there would join the wrong ones.
+function joinsBlocks(doc: ProseMirrorNode, from: number, to: number): boolean {
+  if (from === to) return false;
+  const $from = doc.resolve(from);
+  return !$from.sameParent(doc.resolve(to));
+}
+
+// Types text no plugin took on the canonical state, where every block stands whole: over a range
+// that joins blocks (DOCE-EDITING-2.16), or with the marks the canonical state holds for the next
+// text, such as bold turned on at the caret or a shortcut's closed mark. False otherwise, so the
+// pages type it as usual.
+function typedOnCanonical(
   source: CanonicalPluginsSource,
-  [from, to]: readonly [number, number],
+  {
+    pages,
+    from,
+    to,
+  }: { readonly pages: ProseMirrorNode; readonly from: number; readonly to: number },
   text: string,
 ): boolean {
-  const held = source.canonical().storedMarks;
-  if (!held) return false;
+  const joins = joinsBlocks(pages, from, to);
+  if (!joins && !source.canonical().storedMarks) return false;
   source.prepare({ fromDom: false });
   const state = source.canonical();
   const map = source.map();
   const start = map.toCanonical(from, -1);
   const end = map.toCanonical(to, 1);
-  if (!state.storedMarks || start === null || end === null) return false;
+  if ((!joins && !state.storedMarks) || start === null || end === null) return false;
   // The browser may hand back text already there with the new text, such as a space at the end of
   // a line: that keeps its own marks, and only what is new takes the held ones.
-  const kept = sharedStart(state.doc.textBetween(start, end), text);
-  const tr = state.tr.insertText(text.slice(kept), start + kept, end);
+  const kept = joins ? 0 : sharedStart(state.doc.textBetween(start, end), text);
+  // Text over selected cells replaces the selection, written once in its first cell.
+  const tr =
+    state.selection instanceof TextSelection
+      ? state.tr.insertText(text.slice(kept), start + kept, end)
+      : state.tr.insertText(text);
   source.dispatch(tr.scrollIntoView());
   return true;
 }
