@@ -13,7 +13,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { deleteBeforeComposing, startsComposing } from '../../engine/composition-start.js';
+import { deleteOnComposingKey } from '../../engine/composition-start.js';
 import { getShortcuts, isShortcutPress } from '../../engine/index.js';
 import { inlineCompletion } from '../../engine/inline-completion.js';
 import { takeKey } from '../../engine/taken-keys.js';
@@ -45,9 +45,8 @@ import { TableHandles } from './table-handles.js';
 import { type MenuKeys, menuTakesKey } from './trigger-menu.js';
 import { withTypedText } from './typed-text.js';
 import {
-  READ_COMPOSITION_SELECTION_FIRST,
-  READ_SELECTION_FIRST,
   SelectionFirst,
+  selectionFirstEvents,
   useDispatchBody,
   type useEngineView,
 } from './use-editor-engine.js';
@@ -149,8 +148,7 @@ function useBodyViewProps({
     // The read-only document takes focus as the reader selects in it when they may comment, so
     // the comment key reaches it.
     if (commentsOnly) attributes.tabindex = '0';
-    const selecting =
-      isEditable && isSuggesting ? READ_COMPOSITION_SELECTION_FIRST : READ_SELECTION_FIRST;
+    const selecting = selectionFirstEvents(isEditable, isSuggesting);
     return {
       ...figures,
       // An unformatted paste the writer asked for skips the pasted images (DOCE-EDITING-5.6).
@@ -166,8 +164,9 @@ function useBodyViewProps({
         // (`takeKey`); the completion's own plugin dismisses it.
         if (menuTakesKey(menuKeys, event)) return takeKey(event);
         if (host.handleKeyDown?.(view, event)) return takeKey(event);
-        // While suggesting, an input method composes at a caret (DOCE-SUGGESTIONS-3.9).
-        if (isSuggesting && startsComposing(event)) deleteBeforeComposing(view);
+        // An input method composes at a caret, while suggesting (DOCE-SUGGESTIONS-3.9) and over a
+        // selection of text (DOCE-EDITING-2.16).
+        deleteOnComposingKey(view, event, isSuggesting ? 'any' : 'not-cells');
         if (event.key === 'Escape' && inlineCompletion(view.state)) takeKey(event);
         if (refuseInFootnote(view, event, { labels, feedback })) return true;
         const table = getShortcuts(view.state);

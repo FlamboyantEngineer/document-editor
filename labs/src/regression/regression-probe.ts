@@ -101,10 +101,21 @@ export interface RegressionProbe {
    * in order; continuation placeholders left out.
    */
   textRanges(): [number, number][];
+  /** Each text block as `textRanges` places it, with its text and the kinds of node it stands in. */
+  textBlocks(): TextBlockRead[];
   /** Selects, focused, between two positions of the document with its pages joined whole. */
   selectJoined(from: number, to: number): void;
   /** Makes a change as another writer would: outside the writer's undo history. */
   remote(change: RemoteChange): void;
+}
+
+/** A text block of the document with its pages joined whole. */
+export interface TextBlockRead {
+  readonly from: number;
+  readonly to: number;
+  /** The node types from the block's page content down to it, as `table_figure>table_caption`. */
+  readonly kind: string;
+  readonly text: string;
 }
 
 /** A change another writer makes, at positions of the document with its pages joined whole. */
@@ -255,6 +266,23 @@ function caretAtFragment(view: EditorView, type: string, edge: FragmentEdge): Fr
   return { elementId: isString(id) ? id : '', joined };
 }
 
+// The nodes that hold the pages' regions, which a block's kind leaves out.
+const PAGE_STRUCTURE = new Set(['page_section', 'page', 'page_content']);
+
+// Each text block of a document, placeholders left out, with the kinds of node it stands in below
+// its page's content.
+function textBlocks(doc: ProseMirrorNode): TextBlockRead[] {
+  return textRanges(doc).map(([from, to]) => {
+    const $from = doc.resolve(from);
+    const kinds: string[] = [];
+    for (let depth = 1; depth <= $from.depth; depth += 1) {
+      const name = $from.node(depth).type.name;
+      if (!PAGE_STRUCTURE.has(name)) kinds.push(name);
+    }
+    return { from, to, kind: kinds.join('>'), text: $from.parent.textContent };
+  });
+}
+
 // Each text block's content range in a document, placeholders left out.
 function textRanges(doc: ProseMirrorNode): [number, number][] {
   const ranges: [number, number][] = [];
@@ -330,6 +358,10 @@ export function useRegressionProbe(
       textRanges: () => {
         const view = handle.current?.view();
         return view ? textRanges(view.state.doc) : [];
+      },
+      textBlocks: () => {
+        const view = handle.current?.view();
+        return view ? textBlocks(view.state.doc) : [];
       },
       selectJoined: (from, to) => {
         const view = handle.current?.view();
