@@ -644,6 +644,13 @@ A footnote entry that no marker cites (DOCE-FOOTNOTES-1.9) shall not be drawn on
 Implementation: `src/pagination/projection-map.ts`, `src/model/pagination/page-projection.ts`
 Verification: `src/pagination/projection-stranded.test.ts`
 
+### DOCE-PAGINATION-7.30 - An edit the canonical state refuses
+
+An edit the browser made on the pages, such as a composition over a selection across pages, that the canonical state refuses whole, as the edit lock refuses one over locked content (DOCE-EDITING-4), shall leave the pages the editor showed before it: the pages laid out from the canonical document, with their map, drawn again over the browser's change, whatever the browser did to the page elements, and never the browser's change mirrored back onto the pages it left, which can hold the whole document on one page. The edit counts as refused (`stats().refused`), and the refusal's notice shows as for any refused edit.
+
+Implementation: `src/pagination/projection-session.ts`
+Verification: `src/pagination/refused-edit.test.ts`, `e2e/composition-between-blocks.spec.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers
