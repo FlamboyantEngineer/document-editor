@@ -4,7 +4,15 @@
 // text: its next step starts a composition of its own beside the first, whose text stays. So the
 // key an input method sends before it composes, or compositionstart when the key is omitted,
 // first suggests deleting the selection, as Delete does, and the composition starts at a caret.
+// Outside suggesting, a selection of text is deleted first the same way (DOCE-EDITING-2.16): the
+// browser's own deletion of one that runs from one block into another would join blocks the pages
+// draw as parts of others, or redraw a block the composition stands in, so composed text would
+// differ from typed text; and a selection within one block on the canonical state may run between
+// blocks on the pages, as from a table's header row into its copy on the next page. Selected cells
+// are left to the browser.
 
+import type { Selection } from 'prosemirror-state';
+import { CellSelection } from 'prosemirror-tables';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { readDomSelection } from '../utils/dom-selection.js';
 import { isFields, isNumber, isString } from '../utils/value-guards.js';
@@ -26,6 +34,14 @@ export function startsComposing(event: Pick<KeyboardEvent, 'key' | 'keyCode'>): 
   return event.key === 'Process' || event.key === 'Dead' || event.keyCode === INPUT_METHOD_KEY_CODE;
 }
 
+/** Which selections are deleted before an input method composes: any, or all but selected cells. */
+export type ComposesAtCaret = 'any' | 'not-cells';
+
+/** Whether a selection is one an input method composes over only once it is deleted. */
+function deletedBeforeComposing(selection: Selection, scope: ComposesAtCaret): boolean {
+  return !selection.empty && (scope === 'any' || !(selection instanceof CellSelection));
+}
+
 /**
  * Deletes the selection through the view's dispatch before an input method composes over it.
  * The view dispatches a suggested deletion, with a caret for the composition.
@@ -42,6 +58,19 @@ export function deleteBeforeComposing(view: EditorView): void {
   };
   if (deleteAcrossHomes(view.state, dispatch)) return;
   dispatch(view.state.tr.deleteSelection().scrollIntoView());
+}
+
+/**
+ * Deletes the selection before an input method composes over it, on the key it sends first, where
+ * `scope` names the selection.
+ */
+export function deleteOnComposingKey(
+  view: EditorView,
+  event: Pick<KeyboardEvent, 'key' | 'keyCode'>,
+  scope: ComposesAtCaret,
+): void {
+  if (startsComposing(event) && deletedBeforeComposing(view.state.selection, scope))
+    deleteBeforeComposing(view);
 }
 
 // The text the browser inserted at its stated target, once its input has changed the DOM.
@@ -86,24 +115,29 @@ function watchCompositionInput(view: EditorView, range: StaticRange): void {
   owner.defaultView?.setTimeout(() => owner.removeEventListener('input', read, true), 0);
 }
 
-/** Handles input methods that send `compositionstart` without a key first. */
-export const compositionStartEvents = {
-  compositionstart(view, event) {
-    if (!view.editable || event.target !== view.dom || view.composing) return false;
-    readDomSelection(view);
-    if (view.state.selection.empty) return false;
-    deleteBeforeComposing(view);
-    if (view.state.selection.empty) firstInput.add(view.dom);
-    return false;
-  },
-  beforeinput(view, event) {
-    if (event.inputType !== 'insertCompositionText' || !firstInput.delete(view.dom)) return false;
-    const [range] = event.getTargetRanges?.() ?? [];
-    if (range) watchCompositionInput(view, range);
-    return false;
-  },
-  compositionend(view) {
-    firstInput.delete(view.dom);
-    return false;
-  },
-} satisfies NonNullable<EditorProps['handleDOMEvents']>;
+/**
+ * Handles input methods that send `compositionstart` without a key first: deletes the selections
+ * `scope` names before the composition starts.
+ */
+export function compositionStartEvents(scope: ComposesAtCaret) {
+  return {
+    compositionstart(view, event) {
+      if (!view.editable || event.target !== view.dom || view.composing) return false;
+      readDomSelection(view);
+      if (!deletedBeforeComposing(view.state.selection, scope)) return false;
+      deleteBeforeComposing(view);
+      if (view.state.selection.empty) firstInput.add(view.dom);
+      return false;
+    },
+    beforeinput(view, event) {
+      if (event.inputType !== 'insertCompositionText' || !firstInput.delete(view.dom)) return false;
+      const [range] = event.getTargetRanges?.() ?? [];
+      if (range) watchCompositionInput(view, range);
+      return false;
+    },
+    compositionend(view) {
+      firstInput.delete(view.dom);
+      return false;
+    },
+  } satisfies NonNullable<EditorProps['handleDOMEvents']>;
+}

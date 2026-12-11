@@ -5,6 +5,7 @@
 // keeps the browser's own input. The web layout inserts typed text the same way, so it asks to show
 // the caret as every other edit does (DOCE-EDITING-2.12).
 
+import { TextSelection } from 'prosemirror-state';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { readDomSelection } from '../../utils/dom-selection.js';
 import { isElement, nodeOf } from '../../utils/is-element.js';
@@ -37,9 +38,14 @@ export function insertTypedText(view: EditorView, event: InputEvent): boolean {
   if (ownControlOf(event.target, view.dom)) return false;
   // A click's caret the browser has not reported yet is where the text goes.
   readDomSelection(view);
-  const { from, to } = view.state.selection;
+  const { selection } = view.state;
+  const { from, to } = selection;
   event.preventDefault();
-  const insert = () => view.state.tr.insertText(text, from, to);
+  // Text over selected cells replaces the selection, written once in its first cell.
+  const insert = () =>
+    selection instanceof TextSelection
+      ? view.state.tr.insertText(text, from, to)
+      : view.state.tr.insertText(text);
   const handled = view.someProp('handleTextInput', (handle) =>
     handle(view, from, to, text, insert),
   );

@@ -84,3 +84,10 @@ function mirrorSteps(target: MirrorTarget, change: CanonicalChange): MirroredCha
   }
   return { tr: ptr, map };
 }
+
+/** The steps of transactions applied one after another, from the document the first starts from. */
+export function chainSteps(from: ProseMirrorNode, transactions: readonly Transaction[]): Transform {
+  const all = new Transform(from);
+  for (const each of transactions) for (const step of each.steps) all.step(step);
+  return all;
+}

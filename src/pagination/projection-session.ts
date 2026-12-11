@@ -6,7 +6,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
-import { Transform } from 'prosemirror-transform';
+import type { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import type { FragmentRules, ResolvedFootnoteSettings } from '../model/index.js';
 import { readDomSelection } from '../utils/dom-selection.js';
@@ -28,7 +28,7 @@ import {
 } from './projection-input.js';
 import { applyProjectionLayout } from './projection-layout.js';
 import { createProjectionMap, type ProjectionMap } from './projection-map.js';
-import { mirrorChange } from './projection-mirror.js';
+import { chainSteps, mirrorChange } from './projection-mirror.js';
 import { readyEngine } from './ready-engine.js';
 import {
   canonicalSelection,
@@ -95,13 +95,6 @@ export function send(session: Session, tr: Transaction): readonly Transaction[] 
   if (!taken) return applied.transactions;
   session.canonical = taken.state;
   return taken.transactions;
-}
-
-// The steps of transactions applied one after another, from the document the first starts from.
-function chain(from: ProseMirrorNode, transactions: readonly Transaction[]): Transform {
-  const all = new Transform(from);
-  for (const each of transactions) for (const step of each.steps) all.step(step);
-  return all;
 }
 
 // The projection's new state, told to whatever renders it.
@@ -347,7 +340,7 @@ export function prepare(session: Session, { fromDom = true } = {}): void {
 /** Takes a transaction of the canonical state as it stands, and shows it on the pages at once. */
 export function dispatchCanonical(session: Session, tr: Transaction): void {
   const made = send(session, tr);
-  showCanonical(session, chain(tr.before, made), shownBy(made));
+  showCanonical(session, chainSteps(tr.before, made), shownBy(made));
 }
 
 /** Runs a command on the canonical state, with the projection's selection mirrored there first. */
@@ -374,6 +367,8 @@ function routeInput(session: Session, tr: Transaction): void {
   const { rules } = session;
   const routed = routeDomChange(tr, session);
   if (!routed) return refuse(session);
+  // The pages laid out from the canonical document, kept to draw again if it refuses the edit.
+  const laidOut = { projection: session.projection, map: session.map, shown: session.shown };
   const { doc } = routed.projection;
   session.map = routed.atBreak ? createProjectionMap(doc, rules) : routed.map.on(doc);
   // The pages now show the routed document, which the canonical state takes next.
@@ -382,13 +377,18 @@ function routeInput(session: Session, tr: Transaction): void {
   // a layout, on each typed key. The caret is brought into view on the next frame (`reveal`).
   copyMeta(tr, routed.projection);
   take(session, routed.projection);
+  const canonical = session.canonical.doc;
   const made = send(session, routed.canonical);
+  // A change the canonical state refused whole, as the edit lock refuses one, leaves the pages as
+  // they were laid out, not as the browser's change left them (DOCE-PAGINATION-7.30).
+  if (routed.canonical.docChanged && session.canonical.doc === canonical)
+    return refuse(Object.assign(session, laidOut));
   showPages(session, session.shown);
   const how = shownBy([tr, ...made]);
   // What the canonical plugins appended, or a change they refused, is mirrored after the edit.
   if (session.canonical.doc !== session.shown) {
     const appended = made[0] === routed.canonical ? made.slice(1) : null;
-    return showCanonical(session, appended && chain(session.shown, appended), how);
+    return showCanonical(session, appended && chainSteps(session.shown, appended), how);
   }
   afterChange(session, how.now, routed.projection);
 }

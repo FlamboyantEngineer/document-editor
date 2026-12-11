@@ -6,7 +6,7 @@ import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/ric
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { compositionStartEvents } from '../../engine/composition-start.js';
+import { type ComposesAtCaret, compositionStartEvents } from '../../engine/composition-start.js';
 import { getProofingUpdate, getReviewChange } from '../../engine/index.js';
 import { writerChange } from '../../engine/writer-change.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
@@ -87,19 +87,38 @@ function readSelectionFirst(view: EditorView): boolean {
   return false;
 }
 
-export const READ_SELECTION_FIRST = {
+const READ_SELECTION_FIRST = {
   keydown: readSelectionFirst,
   beforeinput: readSelectionFirst,
 };
 
-export const READ_COMPOSITION_SELECTION_FIRST = {
-  ...READ_SELECTION_FIRST,
-  ...compositionStartEvents,
-  beforeinput(view: EditorView, event: InputEvent) {
-    readSelectionFirst(view);
-    return compositionStartEvents.beforeinput(view, event);
-  },
-};
+/**
+ * The selection read first, and the selections `scope` names deleted before an input method
+ * composes over them (`compositionStartEvents`).
+ */
+function readCompositionSelectionFirst(scope: ComposesAtCaret) {
+  const composing = compositionStartEvents(scope);
+  return {
+    ...READ_SELECTION_FIRST,
+    ...composing,
+    beforeinput(view: EditorView, event: InputEvent) {
+      readSelectionFirst(view);
+      return composing.beforeinput(view, event);
+    },
+  };
+}
+
+const READ_COMPOSITION_SELECTION_FIRST = readCompositionSelectionFirst('any');
+const READ_TEXT_COMPOSITION_SELECTION_FIRST = readCompositionSelectionFirst('not-cells');
+
+/**
+ * The events that read the selection first, and delete a selection an input method composes over:
+ * while suggesting any (DOCE-SUGGESTIONS-3.9), else any but selected cells (DOCE-EDITING-2.16).
+ */
+export function selectionFirstEvents(editable: boolean, suggesting: boolean) {
+  if (!editable) return READ_SELECTION_FIRST;
+  return suggesting ? READ_COMPOSITION_SELECTION_FIRST : READ_TEXT_COMPOSITION_SELECTION_FIRST;
+}
 
 type EngineEvents = NonNullable<EnginePlumbingProps['events']>;
 

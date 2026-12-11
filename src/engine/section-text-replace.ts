@@ -2,11 +2,18 @@
 // list items, table cells, marks and pasted blocks with a body as its root, so no step can join
 // two sections. Only the local steps are moved back into the actual transaction.
 import { Fragment, type Node, type Slice } from 'prosemirror-model';
-import { EditorState, Selection, type SelectionRange, type Transaction } from 'prosemirror-state';
+import {
+  EditorState,
+  Selection,
+  type SelectionRange,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
 import { StepMap, Transform } from 'prosemirror-transform';
 import { findRegionAt, getRegionKind } from '../model/index.js';
 import { finishBodyReplacement } from './body-atom-caret.js';
 import { recordBodyReplacement, replaceBodyRange } from './body-replacement.js';
+import { captionHolderAt } from './caption-holder-range.js';
 
 function applyLocal(tr: Transaction, local: Transform, offset: number) {
   const map = StepMap.offset(offset);
@@ -65,10 +72,18 @@ export function replaceSectionText(
     if (range) clearRegion(tr, range);
   }
   const at = start.pos + 1;
-  const from = first.$from.pos - at;
+  // A caption the selection starts in goes whole with its object (DOCE-EDITING-2.10), and what
+  // replaces the selection goes in a paragraph where they stood.
+  const holder = captionHolderAt(first.$from);
+  const from = (holder ? holder.from : first.$from.pos) - at;
   const prefix = eraseEdge(start.node, from, start.node.content.size);
+  const placed = holder && slice.size > 0;
+  // A body left empty holds a paragraph already.
+  if (placed && from > 0) prefix.insert(from, tr.doc.type.schema.node('paragraph'));
   applyLocal(tr, prefix, at);
-  const caret = Selection.near(prefix.doc.resolve(prefix.mapping.map(from, -1)), -1);
+  const caret = placed
+    ? TextSelection.create(prefix.doc, from + 1)
+    : Selection.near(prefix.doc.resolve(prefix.mapping.map(from, -1)), -1);
   const paste = EditorState.create({ doc: prefix.doc, selection: caret }).tr;
   if (slice.size) paste.replaceSelection(slice);
   applyLocal(tr, paste, at);
