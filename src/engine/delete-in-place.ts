@@ -15,6 +15,7 @@ import {
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { stringOrNull } from './attr-values.js';
+import { captionHolderAt } from './caption-holder-range.js';
 import { keepInputTiming } from './transaction-kind.js';
 
 // Nodes that only wrap blocks, which a home's running text passes through.
@@ -87,6 +88,14 @@ const entryOf = (node: Node): string | null =>
 const fallsAway = (parent: Node, index: number): boolean =>
   holdsText(parent) && parent.canReplace(index, index + 1);
 
+// A range widened over the captioned object it covers whole from inside its caption, which stands
+// before it: the caption goes whole with it (DOCE-EDITING-2.10). Deleting the object alone would
+// leave a holder without it, which another rule then takes whole, with the text typed into it.
+function overCaptioned(doc: Node, from: number, to: number) {
+  const start = captionHolderAt(doc.resolve(from));
+  return { from: start && start.to <= to ? start.from : from, to };
+}
+
 // Makes a deletion in place again on a fresh transaction, deleting text alone.
 type Again = (tr: Transaction) => Transaction;
 
@@ -95,11 +104,14 @@ const agains = new WeakMap<Transaction, Again>();
 
 // Deletes a range without joining across it: the selected part of each textblock, and, unless it
 // deletes `textOnly`, each block it holds whole, except a table's cells and the footnote entries
-// whose references it keeps, whose text alone goes. The caret goes where the range started.
+// whose references it keeps, whose text alone goes; and, unless it deletes `textOnly`, a captioned
+// object it covers whole from inside its caption, with the caption (`overCaptioned`). The caret goes
+// where the range started, or where such an object stood.
 function deleteInPlace(
   tr: Transaction,
-  ...[from, to, textOnly = false]: [number, number, boolean?]
+  ...[selected, textOnly = false]: [{ from: number; to: number }, boolean?]
 ) {
+  const { from, to } = textOnly ? selected : overCaptioned(tr.doc, selected.from, selected.to);
   const ranges: { from: number; to: number }[] = [];
   const cited = citedIn(tr.doc, from, to);
   tr.doc.nodesBetween(from, to, (node, ...[pos, parent, index]) => {
@@ -120,7 +132,10 @@ function deleteInPlace(
   });
   const start = tr.steps.length;
   for (const range of ranges.reverse()) tr.delete(range.from, range.to);
-  const at = tr.mapping.slice(start).map(from, -1);
+  // Past a captioned object that went whole, the caret goes to what is left of the block the range
+  // ends in, where the object stood.
+  const mapping = tr.mapping.slice(start);
+  const at = from < selected.from ? mapping.map(to, 1) : mapping.map(from, -1);
   return tr.setSelection(TextSelection.near(tr.doc.resolve(at)));
 }
 
@@ -130,8 +145,8 @@ function inPlace(
   range: { from: number; to: number },
   then: Again,
 ): Transaction {
-  const again: Again = (tr) => then(deleteInPlace(tr, range.from, range.to, true));
-  const tr = then(deleteInPlace(state.tr, range.from, range.to));
+  const again: Again = (tr) => then(deleteInPlace(tr, range, true));
+  const tr = then(deleteInPlace(state.tr, range));
   agains.set(tr, again);
   return tr;
 }
