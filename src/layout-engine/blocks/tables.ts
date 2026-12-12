@@ -7,10 +7,19 @@ import { TableMap } from 'prosemirror-tables';
 import type { BlockMeasurement, LayoutBlock } from '../../model/index.js';
 import { floorUnit } from '../layout-units.js';
 import type { TextAlign } from '../typography.js';
-import { type BlockContext, isLaid, type Laid, laid, layChildren, notLaid } from './context.js';
+import {
+  type BlockContext,
+  isLaid,
+  keptPlaceKey,
+  type Laid,
+  laid,
+  layChildren,
+  notLaid,
+} from './context.js';
 import { stackContainer } from './stack.js';
 import { type TableBorders, tableBorders, tableColumns } from './table-columns.js';
 import { continuedCaptionGrowth, layTextBlock } from './text-blocks.js';
+import type { CellGeometry } from './types.js';
 
 interface PlacedCell {
   readonly top: number;
@@ -33,12 +42,28 @@ function cellAlign(cell: ProseMirrorNode): TextAlign | undefined {
   return align === 'center' || align === 'right' || align === 'justify' ? align : undefined;
 }
 
-// A cell's content width: its columns' less its padding and the halves of its side borders.
+// A cell's height, kept by node where it holds only text (DOCE-PAGINATION-11.17).
 function cellHeight(
   context: BlockContext,
   cell: ProseMirrorNode,
+  at: { width: number; box: CellBox },
+): CellGeometry {
+  const { kept } = context.options;
+  const place = kept ? keptPlaceKey(context, at.width) : null;
+  if (!kept || place === null) return layCell(context, cell, at);
+  return kept.cell(
+    cell,
+    `${place}|${String(at.box.verticalEdge)}|${String(at.box.padding)}|${String(at.box.borders.vertical)}`,
+    () => layCell(context, cell, at),
+  );
+}
+
+// A cell's content width: its columns' less its padding and the halves of its side borders.
+function layCell(
+  context: BlockContext,
+  cell: ProseMirrorNode,
   { width, box }: { width: number; box: CellBox },
-): { height: number } | Laid {
+): CellGeometry {
   const inner = Math.max(0, width - 2 * box.padding - box.borders.vertical);
   const at = { width: inner, parent: 'cell', cellAlign: cellAlign(cell) } as const;
   const children = layChildren(context, cell, at);
@@ -111,10 +136,93 @@ function* gridCells(table: ProseMirrorNode, map: TableMap) {
   }
 }
 
+// How many cells a row holds when each spans one row and one column; null when one spans more.
+const plainWidths = new WeakMap<ProseMirrorNode, number | null>();
+
+function plainRowWidth(row: ProseMirrorNode): number | null {
+  const known = plainWidths.get(row);
+  if (known !== undefined) return known;
+  let plain = true;
+  row.forEach((cell) => {
+    plain &&= Number(cell.attrs.colspan) === 1 && Number(cell.attrs.rowspan) === 1;
+  });
+  const width = plain ? row.childCount : null;
+  plainWidths.set(row, width);
+  return width;
+}
+
+// The width of a table whose rows each hold that many cells spanning one row and one column, read
+// without its map; null for one with spans or rows of other widths, which its map places.
+function plainTableWidth(table: ProseMirrorNode): number | null {
+  let width: number | null | undefined;
+  table.forEach((row) => {
+    const own = plainRowWidth(row);
+    width = width === undefined || width === own ? own : null;
+  });
+  return width ?? null;
+}
+
+interface TableAt {
+  readonly widths: readonly number[];
+  readonly box: CellBox;
+}
+
+// The rows' heights of a table whose cells span one row and one column, each its tallest cell's,
+// each row kept by node where it holds only text (DOCE-PAGINATION-11.17): typing in one row of a
+// long table lays that row out alone.
+function plainRowHeights(
+  context: BlockContext,
+  table: ProseMirrorNode,
+  at: TableAt,
+): number[] | Laid {
+  const { kept } = context.options;
+  const place = kept ? keptPlaceKey(context, context.place.width) : null;
+  const key = `${place ?? ''}|${String(at.box.verticalEdge)}|${String(at.box.padding)}|${String(at.box.borders.vertical)}|${at.widths.join(',')}`;
+  const layRow = (row: ProseMirrorNode): CellGeometry => {
+    let height = 0;
+    for (let index = 0; index < row.childCount; index += 1) {
+      const result = cellHeight(context, row.child(index), {
+        width: at.widths[index] ?? 0,
+        box: at.box,
+      });
+      if ('ok' in result) return result;
+      height = Math.max(height, result.height);
+    }
+    return { height };
+  };
+  const heights: number[] = [];
+  for (let index = 0; index < table.childCount; index += 1) {
+    const row = table.child(index);
+    const result = kept && place !== null ? kept.row(row, key, () => layRow(row)) : layRow(row);
+    if ('ok' in result) return result;
+    heights.push(result.height);
+  }
+  return heights;
+}
+
+// The rows' heights of a table its map places: a cell spanning rows grows them.
+function gridRowHeights(
+  context: BlockContext,
+  table: ProseMirrorNode,
+  { map, columns, box }: { map: TableMap; columns: readonly number[]; box: CellBox },
+): number[] | Laid {
+  const cells: PlacedCell[] = [];
+  for (const item of gridCells(table, map)) {
+    if (!item) return notLaid(table, 'a table cell is missing from its map');
+    const { cell, rect } = item;
+    const width = columns.slice(rect.left, rect.right).reduce((sum, column) => sum + column, 0);
+    const result = cellHeight(context, cell, { width, box });
+    if ('ok' in result) return result;
+    cells.push({ top: rect.top, bottom: rect.bottom, height: result.height });
+  }
+  return rowHeights(cells, map.height);
+}
+
 /** A table's height and where each row sits, in the width its place gives it. */
 function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
   const { metrics, place } = context;
-  const map = TableMap.get(table);
+  const plain = plainTableWidth(table);
+  const map = plain === null ? TableMap.get(table) : null;
   const borders = tableBorders(table, metrics.table.border);
   const inRegion = place.region === 'header' || place.region === 'footer';
   const padding = inRegion ? 0 : metrics.table.cellPadding;
@@ -122,19 +230,12 @@ function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
   // Each edge is a separate CSS padding value. Chromium truncates the combined edge,
   // and each outer half, to the canonical layout unit before stacking the rows.
   const box = { padding, borders, verticalEdge: floorUnit(padding + halfBorder) };
-  const columns = tableColumns(table, { available: place.width, borders, count: map.width });
-  const cells: PlacedCell[] = [];
-  for (const item of gridCells(table, map)) {
-    if (!item) return notLaid(table, 'a table cell is missing from its map');
-    const { cell, rect } = item;
-    const width = columns.widths
-      .slice(rect.left, rect.right)
-      .reduce((sum, column) => sum + column, 0);
-    const result = cellHeight(context, cell, { width, box });
-    if ('ok' in result) return result;
-    cells.push({ top: rect.top, bottom: rect.bottom, height: result.height });
-  }
-  const heights = rowHeights(cells, map.height);
+  const count = map ? map.width : (plain ?? 0);
+  const columns = tableColumns(table, { available: place.width, borders, count });
+  const heights = map
+    ? gridRowHeights(context, table, { map, columns: columns.widths, box })
+    : plainRowHeights(context, table, { widths: columns.widths, box });
+  if (!Array.isArray(heights)) return heights;
   context.options.onObject?.(table, {
     kind: 'table',
     columns: columns.widths,
@@ -161,7 +262,7 @@ function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
 /** The width a table takes in its place, its outer border included. */
 function tableWidth(context: BlockContext, table: ProseMirrorNode): number {
   const borders = tableBorders(table, context.metrics.table.border);
-  const count = TableMap.get(table).width;
+  const count = plainTableWidth(table) ?? TableMap.get(table).width;
   return tableColumns(table, { available: context.place.width, borders, count }).width;
 }
 

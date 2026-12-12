@@ -7,7 +7,7 @@ import { type AtomMeasurer, createAtomCache } from '../src/layout-engine/atoms.j
 import { createBlockLayout } from '../src/layout-engine/blocks/block-layout.js';
 import { PAGE_DIGITS } from '../src/layout-engine/blocks/contents.js';
 import { blockMetrics } from '../src/layout-engine/blocks/metrics.js';
-import type { BlockTextLayout } from '../src/layout-engine/blocks/types.js';
+import type { BlockTextLayout, KeptParts } from '../src/layout-engine/blocks/types.js';
 import type { LineTable } from '../src/layout-engine/line-table.js';
 import type { MathRecorder } from '../src/layout-engine/math-atoms.js';
 import type { TemplateFile } from '../src/model/index.js';
@@ -121,6 +121,7 @@ export function standInBlockLayout({
   onMath,
   equationOf,
   text = standInTextLayout(refuse),
+  kept,
 }: {
   template?: TemplateFile;
   measure?: AtomMeasurer;
@@ -131,6 +132,8 @@ export function standInBlockLayout({
   equationOf?: (equation: ProseMirrorNode) => string | undefined;
   /** The text layout, the stand-in's by default. */
   text?: BlockTextLayout;
+  /** Where cells and items holding only text are kept (DOCE-PAGINATION-11.17); none by default. */
+  kept?: KeptParts;
 } = {}) {
   const atoms = createAtomCache({ measure });
   const layout = createBlockLayout({
@@ -144,6 +147,7 @@ export function standInBlockLayout({
     footnoteOf,
     onMath,
     equationOf,
+    kept,
   });
   return { layout, atoms };
 }

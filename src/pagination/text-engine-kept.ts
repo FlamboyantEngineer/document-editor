@@ -6,15 +6,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { createBlockLayout } from '../layout-engine/blocks/block-layout.js';
 import { noRoom } from '../layout-engine/blocks/context.js';
 import type { ObjectBox } from '../layout-engine/blocks/types.js';
-import { suggestionKey, type SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import { insertedKey } from '../layout-engine/inserted-text.js';
 import { paragraphPlacementKey } from '../layout-engine/numbers.js';
-import type {
-  createTextLayout,
-  TextBlockLayout,
-  TextBlockPlace,
-  TextLayout,
-} from '../layout-engine/text-layout.js';
+import type { createTextLayout } from '../layout-engine/text-layout.js';
 import type { LayoutBlock } from '../model/index.js';
 import type { ContentsLists } from './contents-lists.js';
 import { refusedAsDrawn, reportUnplacedWords } from './host-rules.js';
@@ -63,54 +57,6 @@ function keptUnlessProvisional<Kept>(
   if (provisional() === before) kept.set(node, laid);
   else kept.delete(node);
   return laid;
-}
-
-// What a plain text block's lines depend on beside its content, as a key: null for a block holding
-// anything but text, or laid out with a label, a footnote number, variables, an alignment or the
-// part that continues it, whose lines read more than the block.
-function twinKey(
-  node: ProseMirrorNode,
-  place: TextBlockPlace,
-  markup: (() => SuggestionMarkup) | undefined,
-): string | null {
-  const { label, footnoteNumber, variables, inRegion, align, next, number } = place;
-  const more = [label, footnoteNumber, variables, inRegion, align, next];
-  if (more.some((value) => value !== undefined)) return null;
-  let text = true;
-  node.forEach((child) => (text &&= child.isText));
-  if (!text) return null;
-  return `${String(place.width)}|${place.scope ?? ''}|${place.prefix ?? ''}|${paragraphPlacementKey(number)}|${insertedKey(place.inserted)}|${suggestionKey(node, markup)}`;
-}
-
-/** A text layout that lays out a block again only when it differs from the last, and its reset. */
-interface SharedTwins {
-  readonly text: TextLayout;
-  forget(): void;
-}
-
-/**
- * The text layout giving a plain text block the lines laid out last for an equal block in the same
- * place (DOCE-PAGINATION-11.16): the pages draw a typed paragraph from their own copy of it, and
- * measure the source's, two nodes with the same content, so a keystroke lays it out once.
- */
-export function sharingTwins(
-  text: TextLayout,
-  markup: (() => SuggestionMarkup) | undefined,
-): SharedTwins {
-  let last: { key: string; node: ProseMirrorNode; laid: TextBlockLayout } | null = null;
-  const layoutText: TextLayout['layoutText'] = (node, place) => {
-    const key = twinKey(node, place, markup);
-    if (key !== null && last?.key === key && last.node.eq(node)) return last.laid;
-    const laid = text.layoutText(node, place);
-    if (key !== null) last = { key, node, laid };
-    return laid;
-  };
-  return {
-    text: { ...text, layoutText },
-    forget() {
-      last = null;
-    },
-  };
 }
 
 /** Each text block's lines as the pages draw them, kept by node until what they depend on changes. */
@@ -165,6 +111,8 @@ interface BlockInputs extends KeptInputs {
   readonly laid: () => void;
   /** Sets the words inserted in the blocks being measured, for the text layout to read. */
   readonly withInserted: <T>(inserted: InsertedTexts, lay: () => T) => T;
+  /** Measures a block with no inserted words, keeping its parts under its key (11.17). */
+  readonly measuring: <T>(key: string, lay: () => T) => T;
 }
 
 /** A section's page content laid out, and what its blocks were laid out under. */
@@ -273,10 +221,9 @@ function measuring(inputs: BlockInputs, keptOf: () => WeakMap<ProseMirrorNode, K
         const refusal = refusedAsDrawn(node, hostViews);
         if (refusal) return refused(node, refusal);
         reportUnplacedWords(node, inserted, refuse);
+        const lay = () => geometry.layoutBlock(node, blockPlace(scope, widthOf));
         const { laid: result, boxes } = inputs.objects.boxesOf(() =>
-          inputs.withInserted(inserted, () =>
-            geometry.layoutBlock(node, blockPlace(scope, widthOf)),
-          ),
+          inputs.withInserted(inserted, () => (words ? lay() : inputs.measuring(key, lay))),
         );
         if (!result.ok) return refused(result.node, result.reason);
         inputs.laid();

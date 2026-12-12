@@ -166,6 +166,30 @@ export const BUDGETS = {
     target: '≤ 16',
     meets: atMost(16),
   },
+  latencyListMiddle34: {
+    bar: 'Keystroke latency',
+    metric: 'p95 keystroke work in the middle of one list of 1700 items, 34 pages (ms)',
+    target: '≤ 16',
+    meets: atMost(16),
+  },
+  latencyTableMiddle43: {
+    bar: 'Keystroke latency',
+    metric: 'p95 keystroke work in the middle of one table of 1100 rows, 43 pages (ms)',
+    target: '≤ 16',
+    meets: atMost(16),
+  },
+  latencyBesideTable170: {
+    bar: 'Keystroke latency',
+    metric: 'p95 keystroke work above one table of 4400 rows, 170 pages (ms)',
+    target: 'no slower than above 170 pages of paragraphs',
+    meets: recorded,
+  },
+  latency170: {
+    bar: 'Keystroke latency',
+    metric: 'p95 keystroke work above 170 pages of paragraphs (ms)',
+    target: 'recorded beside the table of 170 pages',
+    meets: recorded,
+  },
   latency300: {
     bar: 'Keystroke latency',
     metric: 'p95 keystroke work, 300 pages (ms)',
@@ -253,6 +277,10 @@ export const SIZE = {
   review300: 7,
   pages18: 8,
   shortLists100: 9,
+  longList34: 10,
+  longTable43: 11,
+  longTable170: 12,
+  pages170: 13,
 } as const;
 
 export const pages = (page: Page) => page.locator('.de-document-editor__content .pm-page');
@@ -385,6 +413,34 @@ export async function caretAtEnd(page: Page, index: number) {
   const block = blocks(page).nth(index);
   await block.scrollIntoViewIfNeeded();
   await block.click();
+  await page.keyboard.press('End');
+  await settle(page);
+}
+
+/**
+ * Puts the caret at the end of the text block on the pages that holds a text, clicked where the
+ * text starts: a locator cannot click a text inside a block of many pages, whose element is one.
+ * A drawn line's last character is an element of its own, so the text's start is looked for.
+ */
+export async function caretAtText(page: Page, text: string) {
+  const at = await page.evaluate((wanted) => {
+    const content = document.querySelector('.de-document-editor__content');
+    if (!content) return null;
+    const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const index = node.textContent?.indexOf(wanted.slice(0, 12)) ?? -1;
+      if (index < 0) continue;
+      node.parentElement?.scrollIntoView({ block: 'center' });
+      const range = document.createRange();
+      range.setStart(node, index);
+      range.setEnd(node, index + 1);
+      const box = range.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
+    return null;
+  }, text);
+  expect(at, `“${text}” drawn on the pages`).not.toBeNull();
+  await page.mouse.click(at?.x ?? 0, at?.y ?? 0);
   await page.keyboard.press('End');
   await settle(page);
 }

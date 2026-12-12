@@ -159,6 +159,60 @@ export function reviewDocument(count: number, threads: number): ReviewDocument {
   return { file: { formatVersion: 1, sections: [{ name: null, content }] }, threads: stored };
 }
 
+/** The text of the item or cell in the middle of a long list or table, where typing is timed. */
+export const LONG_BLOCK_MIDDLE = 'Middle of the long block';
+
+/** The paragraph before a long list or table, where typing beside it is timed. */
+export const LONG_BLOCK_BEFORE = 'Before the long block';
+
+const plain = (text: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text }],
+});
+
+/**
+ * One section holding one list of `count` items of one sentence each, the middle one's text
+ * `LONG_BLOCK_MIDDLE`, after a paragraph: typing in the middle of a list of many pages
+ * (DOCE-PAGINATION-11.17).
+ */
+export function longListDocument(count: number): DocumentFile {
+  const list: StoredNode = {
+    type: 'bulletList',
+    content: Array.from({ length: count }, (_, index) =>
+      item(index === Math.floor(count / 2) ? LONG_BLOCK_MIDDLE : sentence(index)),
+    ),
+  };
+  return {
+    formatVersion: 1,
+    sections: [{ name: null, content: [plain(LONG_BLOCK_BEFORE), list] }],
+  };
+}
+
+/**
+ * One section holding one table of `rows` rows of four cells, the middle row's first cell's text
+ * `LONG_BLOCK_MIDDLE`, after a paragraph: typing in the middle of, or beside, a table of many pages.
+ */
+export function longTableDocument(rows: number): DocumentFile {
+  const cell = (text: string): StoredNode => ({ type: 'tableCell', content: [plain(text)] });
+  const table: StoredNode = {
+    type: 'table',
+    content: Array.from({ length: rows }, (_, row) => ({
+      type: 'tableRow',
+      content: Array.from({ length: 4 }, (_, column) =>
+        cell(
+          row === Math.floor(rows / 2) && column === 0
+            ? LONG_BLOCK_MIDDLE
+            : `Row ${String(row)} ${WORDS[(row + column) % WORDS.length] ?? ''}`,
+        ),
+      ),
+    })),
+  };
+  return {
+    formatVersion: 1,
+    sections: [{ name: null, content: [plain(LONG_BLOCK_BEFORE), table] }],
+  };
+}
+
 /** The size of the scale lab's document beside comment threads. */
 export const REVIEW_SIZE = 7;
 
@@ -167,7 +221,7 @@ let review: ReviewDocument | null = null;
 /** 300 pages with 500 open threads, built once: the document and the threads the margin lists. */
 export const scaleReview = (): ReviewDocument => (review ??= reviewDocument(4420, 500));
 
-/** The scale lab's documents by size, the lightest first; a page holds about 15 of their blocks. */
+/** The scale lab's documents by size; a page holds about 15 of their blocks. */
 export const SCALE_DOCUMENTS = [
   { label: 'About 5 pages', build: () => singleSectionDocument(74) },
   { label: 'About 24 pages', build: () => singleSectionDocument(353) },
@@ -179,4 +233,8 @@ export const SCALE_DOCUMENTS = [
   { label: 'About 300 pages, 500 comment threads', build: () => scaleReview().file },
   { label: 'About 18 pages', build: () => singleSectionDocument(265) },
   { label: 'About 100 pages of short lists', build: () => shortListsDocument(560) },
+  { label: 'One list of 1700 items, about 34 pages', build: () => longListDocument(1700) },
+  { label: 'One table of 1100 rows, about 43 pages', build: () => longTableDocument(1100) },
+  { label: 'One table of 4400 rows, about 170 pages', build: () => longTableDocument(4400) },
+  { label: 'About 170 pages', build: () => singleSectionDocument(2550) },
 ] as const;
