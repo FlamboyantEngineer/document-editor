@@ -12,6 +12,12 @@ type Split = NonNullable<LayoutRule['split']>;
 // Built-in splitters have their own finite domains, including table row ranges, linked code
 // offsets and continuation placeholders whose node size need not decrease.
 const builtIn = new WeakSet<Split>();
+const comparable = new WeakSet<LayoutBlock>();
+
+/** A built-in tail resumes from its measured content. A host can also carry a private cursor. */
+export function isMeasuredContinuation(block: LayoutBlock): boolean {
+  return comparable.has(block);
+}
 
 export function registerBuiltIn(rules: LayoutRules): LayoutRules {
   for (const { split } of Object.values(rules)) if (split) builtIn.add(split);
@@ -41,7 +47,11 @@ export function checkedSplit(
   const split = rule?.split;
   if (!split || rule?.size) return null;
   const parts = split(block, height, context);
-  if (!parts || builtIn.has(split)) return parts;
+  if (!parts) return null;
+  if (builtIn.has(split)) {
+    for (const tail of parts.tail) comparable.add(tail);
+    return parts;
+  }
   if (!validGeometry(parts.head) || !parts.tail.every(validGeometry)) {
     throw new RangeError(`Layout rule "${name}" returned invalid fragment geometry`);
   }

@@ -1,9 +1,9 @@
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
-import { EditorState, type Plugin, TextSelection } from 'prosemirror-state';
+import { EditorState, Plugin, TextSelection } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
-import { clipboardEvent, dragEvent } from '../../test/clipboard-events.js';
+import { clipboardEvent, dataTransfer, dragEvent } from '../../test/clipboard-events.js';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { caretAt, footnoteParts, footnoteState, note } from '../../test/footnote-fixtures.js';
@@ -114,6 +114,75 @@ describe('the paste pipeline', () => {
     });
     pasteHtml(view, '<h2>One</h2><p>Two</p>');
     expect(footnoteParts(view.state)).toEqual(['marker:n1', 'entry:n1:One TwoEntry']);
+    view.destroy();
+  });
+
+  it('DOCE-FOOTNOTES-1.6 keeps text pasted across a hard break on one line in a note', () => {
+    const start = caretAt(footnoteState([paragraph(text('Body'), note('n1', 'Entry'))]), 'Entry');
+    const view = viewOf(start.doc, [createFootnotes(), createClipboard(documentSchema)], 'Entry');
+    pasteHtml(view, '<p>One<br>Two</p><p>Three</p>');
+    expect(footnoteParts(view.state)).toEqual(['marker:n1', 'entry:n1:One Two ThreeEntry']);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.1 keeps the selection when everything pasted is filtered out', () => {
+    const doc = parseMarkup('<p>Keep this</p>');
+    const view = viewOf(doc, [createClipboard(documentSchema)], 'this');
+    const from = at(doc, 'this');
+    const selection = TextSelection.create(doc, from, from + 4);
+    view.dispatch(view.state.tr.setSelection(selection));
+    pasteHtml(view, '<p><del data-id="s1" data-au="bea">gone</del></p>');
+    expect(view.state.doc.eq(doc)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.1 leaves a paste of a file alone to the handlers after the clipboard', () => {
+    const doc = parseMarkup('<p>Keep this</p>');
+    const files: string[] = [];
+    const later = new Plugin({
+      props: {
+        handlePaste: (_view, event) => {
+          files.push(...[...(event.clipboardData?.files ?? [])].map((file) => file.name));
+          return true;
+        },
+      },
+    });
+    const view = viewOf(doc, [createClipboard(documentSchema), later], 'this');
+    const image = new File(['png'], 'chart.png', { type: 'image/png' });
+    const event = clipboardEvent('paste', dataTransfer({ files: [image] }));
+    view.someProp('handlePaste', (handle) => handle(view, event, Slice.empty));
+    expect(files).toEqual(['chart.png']);
+    expect(view.state.doc.eq(doc)).toBe(true);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.3 respects formatting switched on or off at the caret before pasting', () => {
+    const doc = parseMarkup('<p>Plain <strong>Bold</strong></p>');
+    const view = viewOf(doc, [createClipboard(documentSchema)], 'Plain');
+    view.dispatch(view.state.tr.addStoredMark(documentSchema.mark('strong')));
+    pasteText(view, 'First\nSecond');
+    expect(marksAt(view.state.doc, 'First')).toEqual(['strong']);
+    expect(marksAt(view.state.doc, 'Second')).toEqual(['strong']);
+    const after = view.state.doc;
+    const inside = TextSelection.create(after, at(after, 'Bold', 1));
+    view.dispatch(view.state.tr.setSelection(inside).setStoredMarks([]));
+    pasteText(view, 'third');
+    expect(marksAt(view.state.doc, 'third')).toEqual([]);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.7 keeps a final hard break copied from inside a paragraph', () => {
+    const doc = parseMarkup('<p>One<br>Two</p>');
+    const view = viewOf(doc, [createClipboard(documentSchema)], 'One');
+    const end = at(doc, 'Two');
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, at(doc, 'One'), end)));
+    const { dom } = view.serializeForClipboard(view.state.selection.content());
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, end)));
+    pasteHtml(view, dom.innerHTML);
+    expect(view.state.doc.eq(parseMarkup('<p>One<br>One<br>Two</p>'))).toBe(true);
+    pasteHtml(view, '<p>Foreign<br></p>');
+    expect(view.state.doc.eq(parseMarkup('<p>One<br>One<br>ForeignTwo</p>'))).toBe(true);
     view.destroy();
   });
 
@@ -344,6 +413,28 @@ describe('copied text', () => {
     const state = EditorState.create({ doc, plugins });
     return state.apply(state.tr.setSelection(TextSelection.create(doc, from, to)));
   };
+
+  it('DOCE-EDITING-5.4 copies hard breaks within a paragraph and across paragraphs', () => {
+    const doc = parseMarkup('<p>One<br>Two</p><p>Three<br>Four</p>');
+    const view = viewOf(doc, [createClipboard(documentSchema)], 'One');
+    for (const [last, expected] of [
+      ['Two', 'One\nTwo'],
+      ['Four', 'One\nTwo\nThree\nFour'],
+    ] as const) {
+      const selection = TextSelection.create(doc, at(doc, 'One'), at(doc, last, last.length));
+      view.dispatch(view.state.tr.setSelection(selection));
+      expect(view.serializeForClipboard(selection.content()).text).toBe(expected);
+    }
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.4 separates words on either side of a hard break in a copied table cell', () => {
+    const doc = parseMarkup(
+      '<table><tr><td><p>One<br>Two</p></td><td><p>Three</p></td></tr></table>',
+    );
+    const selection = CellSelection.create(doc, at(doc, 'One') - 2, at(doc, 'Three') - 2);
+    expect(copiedText(EditorState.create({ doc, selection }))).toBe('One Two\tThree');
+  });
 
   it('DOCE-EDITING-5.4 carries heading and list numbers, one line for each block', () => {
     const state = select(at(doc, 'Scope'), at(doc, 'Inner', 5));

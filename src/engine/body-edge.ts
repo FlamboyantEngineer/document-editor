@@ -1,15 +1,22 @@
 // Mod-Home and Mod-End: the caret to the document's first or last text, or the selection extended
 // there, past an object that holds no caret, such as a list of contents opening the document, which
-// the browser cannot move past. The pages run them on the canonical state, which holds no page
-// chrome, so they never land in a header or footer.
+// the browser cannot move past.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, Selection, TextSelection } from 'prosemirror-state';
+import { findRegionAt } from '../model/index.js';
 
-// The first (`-1`) or last (`1`) place in a document a caret can stand, or null when it holds no text.
+// A canonical section still holds its header, notes and footer. Skip each such region as a
+// whole, even in an outer section with no body text of its own.
 function textEdge(doc: ProseMirrorNode, direction: -1 | 1): Selection | null {
-  const from = doc.resolve(direction < 0 ? 0 : doc.content.size);
-  return Selection.findFrom(from, -direction, true);
+  let from = direction < 0 ? 0 : doc.content.size;
+  for (;;) {
+    const edge = Selection.findFrom(doc.resolve(from), -direction, true);
+    if (!edge) return null;
+    const region = findRegionAt(edge.$head);
+    if (!region || region.kind === 'content') return edge;
+    from = direction < 0 ? region.pos + region.node.nodeSize : region.pos;
+  }
 }
 
 /** Puts the caret at the document's first (`-1`) or last (`1`) text, or extends the selection there. */

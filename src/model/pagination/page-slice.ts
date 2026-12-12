@@ -73,12 +73,24 @@ function numberFirstItems(
   return node.type.create({ ...node.attrs, order }, content, node.marks);
 }
 
-/** A partial copy from one section's body to another's, with the selected blocks open at both edges. */
+// A selection's slice starts at the document root. Apply the numbering before stripping
+// wrappers so the same depths work both within a section and across several.
+function numberSlice(slice: Slice, $from?: ResolvedPos): Slice {
+  const first = slice.content.firstChild;
+  if (!$from || !first || !slice.openStart) return slice;
+  const numbered = numberFirstItems(first, $from, 1);
+  return numbered === first
+    ? slice
+    : new Slice(slice.content.replaceChild(0, numbered), slice.openStart, slice.openEnd);
+}
+
+/** A selection with clipped list numbers restored and only the bodies kept across sections. */
 export function copiedSectionSlice(
-  slice: Slice,
+  selection: Slice,
   $from?: ResolvedPos,
   rules: FragmentRules = FRAGMENT_RULES,
 ): Slice {
+  const slice = numberSlice(selection, $from);
   const { content } = slice;
   if (
     content.childCount < 2 ||
@@ -94,7 +106,5 @@ export function copiedSectionSlice(
   const blocks = content.content.flatMap((node) =>
     node.type.name === SECTION ? joinFragments(contentBlocks(node.content), rules) : [node],
   );
-  const first = blocks[0];
-  if ($from && first) blocks[0] = numberFirstItems(first, $from, start + 1);
   return new Slice(Fragment.fromArray(blocks), slice.openStart - start, slice.openEnd - end);
 }

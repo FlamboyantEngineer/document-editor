@@ -119,8 +119,8 @@ function breakWidget(
 
 // What a caption draws before its content that the stylesheet would draw otherwise
 // (`shownTrees`): its label on the lines its parts start, and a later part's shown text, each a
-// widget at the content's start, the label first; and a heading's number that holds a reserved
-// cluster, drawn and not read.
+// widget at the content's start, the label first; and a heading's wrapped number or one that
+// holds a reserved cluster, drawn and not read.
 function shownWidgets(
   node: ProseMirrorNode,
   table: DrawnLines,
@@ -129,6 +129,8 @@ function shownWidgets(
   const label = labelParts(table);
   const text = table.text === undefined ? undefined : { text: table.text, marks };
   const unread = node.type.name === 'heading';
+  // Typing can change where a heading number breaks while the number itself stays the same.
+  const shownKey = unread && label ? JSON.stringify(label) : key;
   return [
     ...(label ? [shownTrees({ label, unread })] : []),
     ...(text ? [shownTrees({ text })] : []),
@@ -138,7 +140,11 @@ function shownWidgets(
       (view) =>
         printNodes(view.dom.ownerDocument, trees)[0] ??
         view.dom.ownerDocument.createElement('span'),
-      { side: index - all.length, key: `shown|${String(index)}|${key}`, ignoreSelection: true },
+      {
+        side: index - all.length,
+        key: `shown|${String(index)}|${shownKey}`,
+        ignoreSelection: true,
+      },
     ),
   );
 }

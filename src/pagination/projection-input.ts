@@ -30,6 +30,7 @@ import {
   projectionSelection,
   repeatedHeaderSelectionIn,
 } from './selection-mirror.js';
+import { wordKeys } from './word-keys.js';
 
 /** The two documents an input reads: the canonical state, the projection's state and their map. */
 interface InputSource {
@@ -348,6 +349,7 @@ export function projectionKeys(routing: KeyRouting) {
     ),
   );
   const baseKeys = keydownHandler({
+    ...wordKeys((command) => routing.run(command)),
     Enter: canonical(baseKeymap.Enter ?? keep),
     Backspace: canonical(chainCommands(baseKeymap.Backspace ?? keep, deleteCharacter(-1))),
     Delete: canonical(chainCommands(baseKeymap.Delete ?? keep, deleteCharacter(1))),

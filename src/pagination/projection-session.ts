@@ -351,12 +351,8 @@ export function dispatchCanonical(session: Session, tr: Transaction): void {
 /** Runs a command on the canonical state, with the projection's selection mirrored there first. */
 export function runCommand(session: Session, command: Command): boolean {
   prepare(session);
-  let ran = false;
-  command(session.canonical, (tr) => {
-    ran = true;
-    dispatchCanonical(session, tr);
-  });
-  return ran;
+  // A host can consume a key without editing, for example to keep Enter in a single line.
+  return command(session.canonical, (tr) => dispatchCanonical(session, tr));
 }
 
 /** A projection edit the browser made: routed to the canonical state, or refused and redrawn. */

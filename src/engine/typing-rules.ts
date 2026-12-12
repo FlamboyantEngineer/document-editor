@@ -43,6 +43,23 @@ export interface TypingRulesOptions {
 /** Where an input rule's match starts and where the caret is. */
 type RuleRange = [start: number, end: number];
 
+// The start of the input rules' bounded lookback is not always the start of a paragraph.
+function blockRule(
+  pattern: RegExp,
+  convert: (state: EditorState, match: RegExpMatchArray, ...range: RuleRange) => Transaction | null,
+) {
+  return new InputRule(
+    pattern,
+    (state, match, ...[start, end]: RuleRange) => {
+      const $start = state.doc.resolve(start);
+      if ($start.parent.type.name !== 'paragraph' || $start.parentOffset !== 0) return null;
+      if (!$start.sameParent(state.doc.resolve(end))) return null;
+      return convert(state, match, start, end);
+    },
+    { inCodeMark: false },
+  );
+}
+
 // Wraps `**text**`-style delimited text in a mark once its closing delimiter is typed.
 function markRule(pattern: RegExp, type: MarkType): InputRule {
   return new InputRule(
@@ -69,10 +86,10 @@ function markRule(pattern: RegExp, type: MarkType): InputRule {
 // Typing a third `-` (after `--` became a dash), or `___`, alone in a paragraph turns it into a
 // horizontal rule, with the caret in the paragraph after it.
 function ruleLine(type: NodeType): InputRule {
-  return new InputRule(/^(?:---|—-|___)$/, (state, _match, ...[start, end]: RuleRange) => {
+  return blockRule(/^(?:---|—-|___)$/, (state, _match, ...[start, end]: RuleRange) => {
     const $start = state.doc.resolve(start);
     const block = $start.parent;
-    if (block.type.name !== 'paragraph' || block.content.size !== end - start) return null;
+    if (block.content.size !== end - start) return null;
     const container = $start.node(-1);
     const index = $start.index(-1);
     if (!container.canReplaceWith(index, index + 1, type)) return null;
@@ -83,21 +100,14 @@ function ruleLine(type: NodeType): InputRule {
   });
 }
 
-// Typing the pattern at the start of a paragraph turns the paragraph into another text block, such
-// as a heading, keeping its text. Other text blocks keep what is typed.
-function paragraphTo(
-  pattern: RegExp,
-  type: NodeType,
-  attrs: (match: RegExpMatchArray) => Attrs | null = () => null,
-): InputRule {
-  return new InputRule(pattern, (state, match, ...[start, end]: RuleRange) => {
+function headingRule(type: NodeType): InputRule {
+  return blockRule(/^(#{1,6})\s$/, (state, match, ...[start, end]: RuleRange) => {
     const $start = state.doc.resolve(start);
-    if ($start.parent.type.name !== 'paragraph') return null;
     const index = $start.index(-1);
     if (!$start.node(-1).canReplaceWith(index, index + 1, type)) return null;
     return state.tr.delete(start, end).setBlockType(start, start, type, {
       ...pickIdentityAttrs($start.parent.type, $start.parent.attrs),
-      ...attrs(match),
+      level: match[1]?.length ?? 1,
     });
   });
 }
@@ -107,12 +117,12 @@ function paragraphTo(
 function paragraphCode(state: EditorState, start: number, end: number): Transaction | null {
   const { schema } = state;
   const $start = state.doc.resolve(start);
-  const paragraph = $start.parent;
   const holder = schema.nodes.code_figure;
   const index = $start.index(-1);
-  if (paragraph.type.name !== 'paragraph' || !holder) return null;
-  if (!$start.node(-1).canReplaceWith(index, index + 1, holder)) return null;
-  const rest = state.doc.textBetween(end, $start.end(), '\n', ' ');
+  if (!holder || !$start.node(-1).canReplaceWith(index, index + 1, holder)) return null;
+  const tail = $start.parent.content.cut(end - start);
+  if (tail.content.some((node) => !node.isText && node.type.name !== 'hard_break')) return null;
+  const rest = tail.textBetween(0, tail.size, '\n', '\n');
   const code = schema.nodes.code_block?.create(null, rest ? schema.text(rest) : null);
   const figure = code && createCodeFigure(schema, code);
   if (!figure) return null;
@@ -123,7 +133,7 @@ function paragraphCode(state: EditorState, start: number, end: number): Transact
 
 // Typing the pattern at the start of a paragraph makes it a code block.
 const paragraphToCode = (pattern: RegExp): InputRule =>
-  new InputRule(pattern, (state, _match, ...[start, end]: RuleRange) =>
+  blockRule(pattern, (state, _match, ...[start, end]: RuleRange) =>
     paragraphCode(state, start, end),
   );
 
@@ -141,6 +151,7 @@ const fenceEnter =
     const block = $from.parent;
     if (!empty || block.type.name !== 'paragraph' || block.textContent !== CODE_FENCE) return false;
     if ($from.parentOffset !== block.content.size || block.childCount !== 1) return false;
+    if (block.firstChild?.marks.some((mark) => mark.type.spec.code)) return false;
     const tr = paragraphCode(state, $from.start(), $from.pos);
     if (!tr) return false;
     dispatch?.(tr.setMeta(rules, { from: $from.pos, to: $from.pos, text: '' }).scrollIntoView());
@@ -161,9 +172,7 @@ function paragraphInto(
   type: NodeType,
   { attrs = () => null, joins = () => true }: Wrapping = {},
 ): InputRule {
-  return new InputRule(pattern, (state, match, ...[start, end]: RuleRange) => {
-    const $start = state.doc.resolve(start);
-    if ($start.parent.type.name !== 'paragraph') return null;
+  return blockRule(pattern, (state, match, ...[start, end]: RuleRange) => {
     const tr = state.tr.delete(start, end);
     const range = tr.doc.resolve(start).blockRange();
     const wrapping = range && findWrapping(range, type, attrs(match));
@@ -180,10 +189,9 @@ function paragraphInto(
 // Typing `[ ] ` or `[x] ` at the start of a paragraph makes it a checklist item, clear or ticked:
 // the list item it starts, when that is a plain item, or else a new item of a bulleted list.
 function checklistItem(bulletList: NodeType): InputRule {
-  return new InputRule(/^\s*\[([ xX])\]\s$/, (state, match, ...[start, end]: RuleRange) => {
+  return blockRule(/^\s*\[([ xX])\]\s$/, (state, match, ...[start, end]: RuleRange) => {
     const checked = match[1] !== ' ';
     const $start = state.doc.resolve(start);
-    if ($start.parent.type.name !== 'paragraph') return null;
     const item = $start.depth > 1 ? $start.node(-1) : null;
     if (item?.type.name === 'list_item' && $start.index(-1) === 0) {
       if (item.attrs.checked !== null) return null;
@@ -211,7 +219,7 @@ function blockRules(schema: Schema): InputRule[] {
   const horizontalRule = schema.nodes.horizontal_rule;
   const rules: (InputRule | false | undefined)[] = [
     horizontalRule && ruleLine(horizontalRule),
-    heading && paragraphTo(/^(#{1,6})\s$/, heading, (match) => ({ level: match[1]?.length ?? 1 })),
+    heading && headingRule(heading),
     codeBlock && paragraphToCode(/^```\s$/),
     blockquote && paragraphInto(/^\s*>\s$/, blockquote),
     bulletList && schema.nodes.list_item?.spec.attrs?.checked && checklistItem(bulletList),
@@ -329,6 +337,8 @@ export const undoTypingRule: Command = (state, dispatch) => {
     } else {
       tr.delete(last.from, last.to);
     }
+    // Inverting a whole-block replacement can map the caret into the following block.
+    tr.setSelection(TextSelection.create(tr.doc, last.from + last.text.length));
     dispatch(tr.scrollIntoView());
   }
   return true;

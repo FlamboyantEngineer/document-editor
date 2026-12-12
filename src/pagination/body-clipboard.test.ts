@@ -53,6 +53,32 @@ function nativeClipboard(view: EditorView, type: 'copy' | 'cut') {
   return data;
 }
 
+it('DOCE-PAGINATION-7.11 cuts across fragments of one paragraph without changing other text', () => {
+  installFakeCanvas();
+  const selected = 'This paragraph runs over several pages. '.repeat(50);
+  const doc = parseMarkup(section('A', `<p>Prefix <strong>${selected}</strong>Suffix</p>`));
+  const state = EditorState.create({ doc, plugins: [createClipboard(documentSchema)] });
+  const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
+  const { projection, drain } = mount({ state, textEngine: heldEngine(engine), pageHeight: 160 });
+  try {
+    const { view } = projection;
+    expect(pageCount(view.state.doc)).toBeGreaterThan(1);
+    selectBetween(view, 'This', 'Suffix');
+    const copied = nativeClipboard(view, 'cut');
+    expect(copied.get('text/plain')).toBe(selected);
+    drain();
+    const { doc: result, selection } = projection.state;
+    expect(
+      listDocumentRegions(result, new Set(['content'])).map(({ node }) => node.textContent),
+    ).toEqual(['Prefix Suffix']);
+    expect(selection.from).toBe(positionOf(result, 'Suffix'));
+    expect(selection.empty).toBe(true);
+  } finally {
+    projection.destroy();
+    engine.destroy();
+  }
+});
+
 describe('the clipboard for Select All in the document body', () => {
   it('DOCE-PAGINATION-7.11 rejoins an authored paragraph split across projected bodies before copying it', () => {
     installFakeCanvas();
@@ -170,6 +196,31 @@ function nativePaste(view: EditorView, format: 'text/html' | 'text/plain', value
   view.dom.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
 }
+
+describe('a clipboard range inside one list', () => {
+  it.each(['Web', 'Pages'])(
+    'DOCE-EDITING-5.4 copies the same ordinal to plain text and HTML from later items in %s',
+    (surface) => {
+      const doc = parseMarkup(
+        section('A', '<ol start="4"><li>Earlier</li><li>Chosen</li><li>Last</li></ol>'),
+      );
+      const state = EditorState.create({ doc, plugins: [createClipboard(documentSchema)] });
+      const pages = surface === 'Pages' ? mount({ state }) : null;
+      const view = pages?.projection.view ?? new EditorView(document.body, { state });
+      try {
+        selectBetween(view, 'Chosen', 'st');
+        const data = nativeClipboard(view, 'copy');
+        expect(data.get('text/plain')).toBe('5. Chosen\n6. La');
+        const html = document.createElement('div');
+        html.innerHTML = data.get('text/html') ?? '';
+        expect(html.querySelector('ol')?.start).toBe(5);
+      } finally {
+        if (pages) pages.projection.destroy();
+        else view.destroy();
+      }
+    },
+  );
+});
 
 describe('a clipboard range with partial list and quote edges in separate sections', () => {
   it.each([

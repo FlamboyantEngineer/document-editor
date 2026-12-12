@@ -6,6 +6,7 @@
 import type { LayoutBlock } from '../model/index.js';
 import { headingLevel } from '../model/pagination/breaks.js';
 import { type PageCursor, peekBlock } from '../model/pagination/page-cursor.js';
+import { isMeasuredContinuation } from '../model/pagination/split-progress.js';
 import { isFields, isObject } from '../utils/value-guards.js';
 
 /** A page laid out, with where it started, so a later layout can reuse it or start from it. */
@@ -170,6 +171,9 @@ function sameMeasurement<V>(a: V, b: V): boolean {
     !isFields(b)
   )
     return false;
+  // A container's continued child is the host fragment itself. Its source cursor can be
+  // private to the splitter, so equal enumerable fields do not establish the same position.
+  if (a.continued !== b.continued) return false;
   const keys = Object.keys(a);
   return (
     keys.length === Object.keys(b).length &&
@@ -184,13 +188,15 @@ function sameHead(old: readonly LayoutBlock[], next: readonly LayoutBlock[]): bo
     old.length === next.length &&
     old.every((part, index) => {
       const other = next[index];
+      if (part === other) return true;
+      if (!other || !isMeasuredContinuation(part) || !isMeasuredContinuation(other)) return false;
       return (
-        other !== undefined &&
         part.height === other.height &&
         part.marginTop === other.marginTop &&
         part.marginBottom === other.marginBottom &&
         Boolean(part.breakBefore) === Boolean(other.breakBefore) &&
         part.node.eq(other.node) &&
+        sameMeasurement(part.fittedFigures, other.fittedFigures) &&
         sameMeasurement(part.measurement, other.measurement)
       );
     })

@@ -1,4 +1,4 @@
-import type { Node } from 'prosemirror-model';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -61,7 +61,8 @@ const press = (view: EditorView, key: string) =>
 // Pastes plain text as the clipboard gives it.
 function paste(view: EditorView, text: string): boolean {
   const event = clipboardEvent('paste', dataTransfer({ data: { 'text/plain': text } }));
-  const slice = view.state.doc.slice(0, 0);
+  // The slice ProseMirror parses from one line of plain text.
+  const slice = new Slice(Fragment.from(view.state.schema.text(text)), 0, 0);
   return Boolean(view.someProp('handlePaste', (handle) => handle(view, event, slice)));
 }
 

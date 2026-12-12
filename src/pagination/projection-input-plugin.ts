@@ -31,8 +31,15 @@ export function inputPlugin(session: () => Session, source: CanonicalPluginsSour
       },
       handlePaste: (view, event, slice: Slice) =>
         pasted(view, event, slice) ||
+        slice.size === 0 ||
         runCommand(session(), (state, dispatch) => {
-          dispatch?.(state.tr.replaceSelection(slice).scrollIntoView());
+          dispatch?.(
+            state.tr
+              .replaceSelection(slice)
+              .setMeta('paste', true)
+              .setMeta('uiEvent', 'paste')
+              .scrollIntoView(),
+          );
           return true;
         }),
       handleDOMEvents: {
@@ -49,6 +56,64 @@ export function inputPlugin(session: () => Session, source: CanonicalPluginsSour
             },
           });
           return false;
+        },
+      },
+    },
+  });
+}
+
+// Some keyboards send a cancelable edit with no keydown. A native deletion at a page
+// boundary would try to join the two wrappers. Offer the same commands as a physical key
+// after the body selection, host and canonical plugins have had their own beforeinput.
+function editingKey(type: string): KeyboardEventInit | null {
+  switch (type) {
+    case 'deleteContentBackward':
+      return { key: 'Backspace' };
+    case 'deleteContentForward':
+      return { key: 'Delete' };
+    case 'insertParagraph':
+      return { key: 'Enter' };
+    case 'insertLineBreak':
+      return { key: 'Enter', shiftKey: true };
+    default:
+      return null;
+  }
+}
+
+export function inputWithoutKeyDown(): Plugin {
+  // Never replay a real key. In particular ProseMirror on iOS defers handling Enter
+  // until it sees the native change, with a timer if that change never arrives.
+  let pressed: string | null = null;
+  const release = () => {
+    pressed = null;
+    return false;
+  };
+  return new Plugin({
+    props: {
+      handleDOMEvents: {
+        keydown(_view, event) {
+          pressed = event.key;
+          return false;
+        },
+        keyup: release,
+        blur: release,
+        beforeinput(view, event) {
+          if (
+            event.defaultPrevented ||
+            !event.cancelable ||
+            !view.editable ||
+            view.composing ||
+            event.isComposing ||
+            event.target !== view.dom
+          )
+            return false;
+          const key = editingKey(event.inputType);
+          const owner = view.dom.ownerDocument.defaultView;
+          if (!key || key.key === pressed || !owner) return false;
+          const press = new owner.KeyboardEvent('keydown', key);
+          if (!view.someProp('handleKeyDown', (handle) => handle(view, press))) return false;
+          event.preventDefault();
+          return true;
         },
       },
     },
