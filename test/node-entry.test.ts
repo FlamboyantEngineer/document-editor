@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
+import lock from '../package-lock.json' with { type: 'json' };
 import {
   namesWithTwoHomes,
   packageEntries,
@@ -16,11 +17,15 @@ import {
   wholeModuleExports,
 } from '../scripts/lib/entry-names.mjs';
 
-it('DOCE-ENTRY-2.7 requires the same UI commit in the peer and development manifests', () => {
+it('DOCE-ENTRY-2.7 keeps the UI peer, development dependency and installed resolution at one commit', () => {
   const name = '@flamboyantengineer/ui-components';
   const peer = manifest.peerDependencies[name];
   expect(peer).toMatch(/^git\+https:\/\/.+#[0-9a-f]{40}$/u);
   expect(peer).toBe(manifest.devDependencies[name]);
+  expect(lock.packages[''].peerDependencies[name]).toBe(peer);
+  expect(lock.packages[''].devDependencies[name]).toBe(peer);
+  const resolved = lock.packages[`node_modules/${name}`].resolved;
+  expect(resolved.split('#')[1]).toBe(peer.split('#')[1]);
 });
 
 describe('server-safe entry points', () => {

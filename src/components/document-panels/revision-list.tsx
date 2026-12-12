@@ -152,7 +152,6 @@ export function RevisionList(props: RevisionListProps) {
         selectionBehavior="toggle"
         selectedKeys={model.selected}
         onSelectionChange={model.choose}
-        isLoadingMore={props.isLoading}
         emptyState={
           // An error says why there is nothing to list; an empty state would contradict it.
           props.error ? null : (

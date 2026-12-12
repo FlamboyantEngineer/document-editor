@@ -34,18 +34,37 @@ function allows(nodeType: NodeType, schema: Schema, names: readonly string[]): b
   return !!match?.validEnd;
 }
 
+// Whether a table's rows all hold no cell, as when writers deleted its last columns between them:
+// the schema takes such rows, but no table command or layout can, so it is as empty as a table
+// without rows.
+function isCellless(schema: Schema, type: Type): boolean {
+  if (nodeTypeOf(schema, type)?.spec.tableRole !== 'table') return false;
+  const rows = childTypes(type).filter(
+    (child) => nodeTypeOf(schema, child.type)?.spec.tableRole === 'row',
+  );
+  return rows.length > 0 && rows.every((row) => childTypes(row.type).length === 0);
+}
+
 // Whether a shared type is a container that holds nothing and may not.
 function isEmptyRefused(schema: Schema, type: Type): boolean {
   const nodeType = nodeTypeOf(schema, type);
   if (!nodeType || nodeType.isTextblock || nodeType.isLeaf || nodeType.inlineContent) return false;
   // A flow holds its blocks, and its reader settles it when it holds none.
   if (isFlowContainer(nodeType)) return false;
+  if (isCellless(schema, type)) return true;
   return childTypes(type).length === 0 && !allows(nodeType, schema, []);
 }
 
+// The type to check for emptiness when a type changed: a row's table, as a row without cells is
+// what the schema takes but its table is not.
+function checkedOf(schema: Schema, type: Type): Type {
+  if (nodeTypeOf(schema, type)?.spec.tableRole !== 'row' || !type._item) return type;
+  return parentOf(type._item) ?? type;
+}
+
 // The deletion that puts right an empty container: of the container itself, or of the nearest
-// ancestor whose parent can do without it. A table both writers emptied of rows goes with its
-// figure and caption, which cannot stand without it. A flow can do without any of its blocks.
+// ancestor whose parent can do without it. A table both writers emptied of rows, or of the cells
+// of every row, goes with its figure and caption, which cannot stand without it. A flow can do without any of its blocks.
 function deletionOf(schema: Schema, empty: Type): { parent: Type; index: number } | null {
   for (let at: Type = empty; at._item;) {
     const parent = parentOf(at._item);
@@ -95,7 +114,8 @@ export function emptyContainerDeletions({
   for (const type of transaction.changed.keys()) {
     if (!(type instanceof Type) || type._item?.deleted || !isWithin(type, root)) continue;
     changed.add(type);
-    if (isEmptyRefused(schema, type)) repair(type);
+    const checked = checkedOf(schema, type);
+    if (isEmptyRefused(schema, checked)) repair(checked);
   }
   // A container the change inserted into one it changed: Yjs lists no type made in the transaction
   // that made it among the changed. Every other child a change empties is changed itself, so a

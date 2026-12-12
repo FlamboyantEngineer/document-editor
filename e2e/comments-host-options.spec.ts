@@ -65,9 +65,9 @@ test.describe('comments lab host options', () => {
     const thread = firstThread(page);
     await options(page).getByLabel('No active card once focus leaves').check();
     await firstThread(page).getByText('Is one second measured').click();
-    await expect(thread).toHaveAttribute('data-active', 'true');
+    await expect(thread).toHaveAttribute('data-current', 'true');
     await options(page).getByLabel('Card gap').focus();
-    await expect(thread).not.toHaveAttribute('data-active');
+    await expect(thread).not.toHaveAttribute('data-current');
   });
 
   test('DOCE-COMMENTS-2.31 lets a moderator change anyone comment', async ({ lab, page }) => {

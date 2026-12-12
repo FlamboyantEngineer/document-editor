@@ -105,7 +105,7 @@
     "test:guard-budgets": "vitest run --config vitest.guard.config.ts"
   },
   "peerDependencies": {
-    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#5f8a947ad3a2151f08563957fdde0e9568de5a70",
+    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#ef9e9fc17e60dd1a8402d883fb67adebcd626d91",
     "@handlewithcare/react-prosemirror": "^3.3.0",
     "@y/y": "14.0.0-rc.23",
     "katex": "^0.19.1",
@@ -128,7 +128,7 @@
     "@cloudflare/oxlint-config": "0.2.0",
     "@eslint/js": "^10.0.1",
     "@flamboyantengineer/collaboration-tools": "git+https://github.com/FlamboyantEngineer/collaboration-tools.git#e05949cfbb14f270ff4c200de6caed0179acec66",
-    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#5f8a947ad3a2151f08563957fdde0e9568de5a70",
+    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#ef9e9fc17e60dd1a8402d883fb67adebcd626d91",
     "@fontsource/arimo": "^5.3.0",
     "@fontsource/cousine": "^5.3.0",
     "@fontsource/geist": "^5.3.0",
