@@ -34,5 +34,19 @@ export async function loadWrappedLinkedCode(page: Page): Promise<void> {
     },
     { code: CODE, language: 'typescript', startLine: 998 },
   );
+  // The lab stays marked ready from the document before: wait for the pages to show the code's
+  // lines and settle, or a quick read finds the pages of no document yet.
+  await page.waitForFunction(
+    (line) =>
+      document.querySelector('.de-document-editor')?.getAttribute('data-layout-state') ===
+        'settled' &&
+      window.regressionLab
+        .textLines()
+        .some((each) =>
+          each.blocks.some((block) => block.lines?.some(({ text }) => text.includes(line))),
+        ),
+    'const short = 1;',
+    { polling: 50 },
+  );
   await waitForLab(page);
 }
