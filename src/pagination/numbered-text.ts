@@ -49,6 +49,21 @@ export function createLineRecording() {
         ({ into, place } = outer);
       }
     },
+    /**
+     * What `lay` laid out and the lines it wrote, written into the layout recorded now too: a kept
+     * part's lines, noted again when the part is kept (DOCE-PAGINATION-11.17).
+     */
+    capture<Laid>(lay: () => Laid): RecordedLayout<Laid> {
+      const outer = into;
+      const lines: RecordedLines = new Map();
+      into = lines;
+      try {
+        return { laid: lay(), lines };
+      } finally {
+        into = outer;
+        for (const [node, drawn] of lines) outer?.set(node, drawn);
+      }
+    },
     /** Writes lines laid out before into the layout recorded now, as a kept footnote entry's. */
     note(lines: ReadonlyMap<ProseMirrorNode, DrawnLines>) {
       for (const [node, drawn] of lines) into?.set(node, drawn);

@@ -152,6 +152,7 @@ describe('a layout that throws', () => {
       widthOf: () => 100,
       footnoteOf: () => undefined,
       provisional: () => 0,
+      measuring: (_key, lay) => lay(),
     });
     const quote = documentSchema.node('blockquote', null, [
       documentSchema.node('paragraph', null, documentSchema.text('Quoted')),

@@ -23,6 +23,7 @@ export interface ScriptBlockAt {
 /** The document's script blocks with an element id, in document order. */
 export function listScriptBlocks(doc: ProseMirrorNode): ScriptBlockAt[] {
   const found: ScriptBlockAt[] = [];
+  if (!holdsType(doc, 'script_block')) return found;
   doc.descendants((node, pos) => {
     if (node.type.name !== 'script_block') return holdsType(node, 'script_block');
     const id = node.attrs.dataId as unknown;

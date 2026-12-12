@@ -8,12 +8,30 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { BlockGeometry, CellGeometry, KeptParts } from '../layout-engine/blocks/types.js';
+import type { LineRecording } from './numbered-text.js';
+import type { DrawnLines } from './text-engine-types.js';
 
 /** A part's layout and the key it was laid out at. */
 interface Kept<Laid> {
-  readonly key: string;
+  readonly within: string;
+  readonly place: string;
   readonly laid: Laid;
+  /** The lines its text blocks drew, when it was laid out for a container's drawn lines. */
+  readonly lines?: ReadonlyMap<ProseMirrorNode, DrawnLines> | undefined;
 }
+
+/** The parts kept for one use: measuring blocks, or recording a container's drawn lines. */
+interface KeptMaps {
+  cells: WeakMap<ProseMirrorNode, Kept<CellGeometry>>;
+  rows: WeakMap<ProseMirrorNode, Kept<CellGeometry>>;
+  items: WeakMap<ProseMirrorNode, Kept<BlockGeometry>>;
+}
+
+const keptMaps = (): KeptMaps => ({
+  cells: new WeakMap(),
+  rows: new WeakMap(),
+  items: new WeakMap(),
+});
 
 // Whether a node holds paragraphs of text alone, at any depth, kept by node: nodes do not change.
 // A heading is left out: its number is drawn in its text.
@@ -36,35 +54,57 @@ function holdsTextOnly(node: ProseMirrorNode): boolean {
 const isCellKept = (laid: CellGeometry) => !('ok' in laid) || laid.ok;
 const isBlockKept = (laid: BlockGeometry) => laid.ok;
 
-/** The parts kept, the block they are kept under while it is measured, and the reset. */
-export function createKeptParts() {
-  let cells = new WeakMap<ProseMirrorNode, Kept<CellGeometry>>();
-  let rows = new WeakMap<ProseMirrorNode, Kept<CellGeometry>>();
-  let items = new WeakMap<ProseMirrorNode, Kept<BlockGeometry>>();
-  // The key of the top-level block measured now; null while none is.
+/**
+ * The parts kept, the block they are kept under while it is measured, and the reset. While a
+ * container's drawn lines are recorded, its parts are kept apart, with the lines they drew, and
+ * a kept part writes its lines into the recording again.
+ */
+export function createKeptParts(recording: Pick<LineRecording, 'recording' | 'capture' | 'note'>) {
+  let measured = keptMaps();
+  let recorded = keptMaps();
+  // The key of the top-level block or container laid out now; null while none is.
   let within: string | null = null;
+  // One string for each key seen, so keys compare as the same string, not letter by letter.
+  let strings = new Map<string, string>();
+  const interned = (key: string) => {
+    const found = strings.get(key);
+    if (found !== undefined) return found;
+    if (strings.size > 1000) strings = new Map();
+    strings.set(key, key);
+    return key;
+  };
   const keeping =
-    <Laid>(kept: () => WeakMap<ProseMirrorNode, Kept<Laid>>, isKept: (laid: Laid) => boolean) =>
+    <Laid>(
+      kept: (maps: KeptMaps) => WeakMap<ProseMirrorNode, Kept<Laid>>,
+      isKept: (laid: Laid) => boolean,
+    ) =>
     (node: ProseMirrorNode, place: string, lay: () => Laid): Laid => {
       if (within === null || !holdsTextOnly(node)) return lay();
-      const key = `${within}|${place}`;
-      const found = kept().get(node);
-      if (found?.key === key) return found.laid;
-      const laid = lay();
-      if (isKept(laid)) kept().set(node, { key, laid });
+      const drawing = recording.recording() !== null;
+      const maps = kept(drawing ? recorded : measured);
+      // Compared apart, not joined, and as the one string kept for each key: a long table asks once
+      // for each row, and the block's key is long.
+      const at = interned(place);
+      const found = maps.get(node);
+      if (found?.within === within && found.place === at) {
+        if (found.lines) recording.note(found.lines);
+        return found.laid;
+      }
+      const { laid, lines } = drawing ? recording.capture(lay) : { laid: lay(), lines: undefined };
+      if (isKept(laid)) maps.set(node, { within, place: at, laid, lines });
       return laid;
     };
   const parts: KeptParts = {
-    cell: keeping(() => cells, isCellKept),
-    row: keeping(() => rows, isCellKept),
-    item: keeping(() => items, isBlockKept),
+    cell: keeping((maps) => maps.cells, isCellKept),
+    row: keeping((maps) => maps.rows, isCellKept),
+    item: keeping((maps) => maps.items, isBlockKept),
   };
   return {
     parts,
-    /** Measures a top-level block whose key is `key`, keeping the parts it holds under it. */
+    /** Lays out a top-level block or a container whose key is `key`, keeping the parts it holds under it. */
     measuring: <T>(key: string, lay: () => T): T => {
       const outer = within;
-      within = key;
+      within = interned(key);
       try {
         return lay();
       } finally {
@@ -72,9 +112,9 @@ export function createKeptParts() {
       }
     },
     forget: () => {
-      cells = new WeakMap();
-      rows = new WeakMap();
-      items = new WeakMap();
+      strings = new Map();
+      measured = keptMaps();
+      recorded = keptMaps();
     },
   };
 }

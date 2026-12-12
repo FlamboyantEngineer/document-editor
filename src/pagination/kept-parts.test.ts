@@ -11,7 +11,9 @@ import {
 import type { BlockGeometry, BlockTextLayout } from '../layout-engine/blocks/types.js';
 import { BASE_TEMPLATE, readDocumentFile, type StoredNode } from '../model/index.js';
 import { createKeptParts } from './kept-parts.js';
+import { createLineRecording } from './numbered-text.js';
 import { createPagesTextEngine } from './text-engine.js';
+import type { DrawnLines } from './text-engine-types.js';
 
 const { node, cell, row, table, paragraph, heading, item, list } = blockBuilders(documentSchema);
 const place = { width: 600 };
@@ -74,7 +76,7 @@ describe('the cells and items kept by node', () => {
   });
 
   it('DOCE-PAGINATION-11.17 lays out only the cell typed in when a long table is measured again', () => {
-    const kept = createKeptParts();
+    const kept = createKeptParts(createLineRecording());
     const counting = countingText();
     const { layout } = standInBlockLayout({ text: counting.text, kept: kept.parts });
     const before = longTable(400);
@@ -91,7 +93,7 @@ describe('the cells and items kept by node', () => {
   });
 
   it('DOCE-PAGINATION-11.17 keeps nothing under another key or outside a measured block', () => {
-    const kept = createKeptParts();
+    const kept = createKeptParts(createLineRecording());
     const counting = countingText();
     const { layout } = standInBlockLayout({ text: counting.text, kept: kept.parts });
     const inner = longTable(50);
@@ -118,7 +120,7 @@ describe('the cells and items kept by node', () => {
   });
 
   it('DOCE-PAGINATION-11.17 lays out a cell holding more than paragraphs of text each time', () => {
-    const kept = createKeptParts();
+    const kept = createKeptParts(createLineRecording());
     const counting = countingText();
     const { layout } = standInBlockLayout({ text: counting.text, kept: kept.parts });
     const titled = row(node('table_cell', null, [heading(4)]), cell(2), cell(2));
@@ -131,7 +133,7 @@ describe('the cells and items kept by node', () => {
   });
 
   it('DOCE-PAGINATION-11.17 lays out only the item typed in when a long list is measured again', () => {
-    const kept = createKeptParts();
+    const kept = createKeptParts(createLineRecording());
     const counting = countingText();
     const { layout } = standInBlockLayout({ text: counting.text, kept: kept.parts });
     const items = Array.from({ length: 500 }, (_, index) => item(paragraph(10 + (index % 40))));
@@ -146,7 +148,7 @@ describe('the cells and items kept by node', () => {
   });
 
   it('DOCE-PAGINATION-11.17 lays an item out again once it becomes the last, which drops its bottom margin', () => {
-    const kept = createKeptParts();
+    const kept = createKeptParts(createLineRecording());
     const { layout } = standInBlockLayout({ kept: kept.parts });
     // Each item ends with a quote, whose bottom margin only the last item drops.
     const before = list(...Array.from({ length: 20 }, (_, index) => nested(index)));
@@ -197,6 +199,10 @@ function textBlockEnds(doc: ProseMirrorNode): number[] {
   return ends;
 }
 
+// The lines a container's text blocks draw, each named by its text, in order.
+const drawnOf = (lines: ReadonlyMap<ProseMirrorNode, DrawnLines>) =>
+  shapeOf([...lines].map(([node, drawn]) => ({ text: node.textContent, drawn })));
+
 // The top-level blocks of the document's page content.
 function blocksOf(doc: ProseMirrorNode): ProseMirrorNode[] {
   const found: ProseMirrorNode[] = [];
@@ -236,6 +242,10 @@ describe('the pages engine with kept cells and items', () => {
       for (const block of blocksOf(state.doc)) {
         expect(shapeOf(engine.measureBlock(block, null))).toEqual(
           shapeOf(fresh.measureBlock(block, null)),
+        );
+        // The lines its text blocks draw, each named by its text, as a fresh engine records them.
+        expect(drawnOf(engine.nestedLines(block, null))).toEqual(
+          drawnOf(fresh.nestedLines(block, null)),
         );
       }
       fresh.destroy();

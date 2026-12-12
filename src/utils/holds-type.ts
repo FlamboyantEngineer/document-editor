@@ -5,20 +5,32 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 
-const holding = new WeakMap<ProseMirrorNode, Map<string, boolean>>();
+// One map for each type asked about, so a node new since the last walk costs no map of its own.
+const holding = new Map<string, WeakMap<ProseMirrorNode, boolean>>();
 
 /** Whether a node holds a node of the type named, below it at any depth. */
 export function holdsType(node: ProseMirrorNode, type: string): boolean {
+  let known = holding.get(type);
+  if (!known) {
+    known = new WeakMap();
+    holding.set(type, known);
+  }
+  return holdsIn(node, type, known);
+}
+
+function holdsIn(
+  node: ProseMirrorNode,
+  type: string,
+  known: WeakMap<ProseMirrorNode, boolean>,
+): boolean {
   if (node.isTextblock || node.isLeaf) return false;
-  let known = holding.get(node);
-  const found = known?.get(type);
+  const found = known.get(node);
   if (found !== undefined) return found;
   let holds = false;
-  node.forEach((child) => {
-    holds ||= child.type.name === type || holdsType(child, type);
-  });
-  known ??= new Map();
-  known.set(type, holds);
-  holding.set(node, known);
+  for (let index = 0; index < node.childCount && !holds; index += 1) {
+    const child = node.child(index);
+    holds = child.type.name === type || holdsIn(child, type, known);
+  }
+  known.set(node, holds);
   return holds;
 }

@@ -113,7 +113,7 @@ function engineLayouts(
   const twins = sharingTwins(laidText, options.markup);
   const { text } = twins;
   const objects = createObjectRecorder();
-  const parts = createKeptParts();
+  const parts = createKeptParts(recording);
   const geometry = createBlockLayout({
     text: numberedText(text, { numbers, inserted: words.current, recording }),
     atoms,
@@ -162,7 +162,8 @@ function readers(
   const footnoteOf = (part: ProseMirrorNode) => numbers().footnoteOf(part);
   const labelOf = (caption: ProseMirrorNode) => numbers().labelOf(caption);
   const contentsKey = (node: ProseMirrorNode) => contents.keyOf(node, numbers().doc);
-  const place = { ...inputs, geometry, labelOf, footnoteOf, contentsKey };
+  const { measuring } = layouts.parts;
+  const place = { ...inputs, geometry, labelOf, footnoteOf, contentsKey, measuring };
   const tables = keptLines(text, inputs);
   const nested = createNestedLines(place);
   const regions = createRegionLines(place);
