@@ -120,6 +120,25 @@ export function withDeletedCopies(
 
 const copyDecorationsByDoc = new WeakMap<ProseMirrorNode, DecorationSet>();
 
+// Whether a node is or holds a deleted block's copy, kept by node at every depth: a page document
+// typed in is a new node whose other pages and blocks are the nodes they were, so finding its copies
+// again reads only the path to the change, not every block of a long list or table.
+const holdingCopies = new WeakMap<ProseMirrorNode, boolean>();
+
+function holdsDeletedCopy(node: ProseMirrorNode): boolean {
+  if (node.isTextblock || node.isLeaf) return isDeletedCopy(node);
+  let holds = holdingCopies.get(node);
+  if (holds === undefined) {
+    let found = isDeletedCopy(node);
+    node.forEach((child) => {
+      found ||= holdsDeletedCopy(child);
+    });
+    holds = found;
+    holdingCopies.set(node, holds);
+  }
+  return holds;
+}
+
 /**
  * The decorations of the deleted blocks' copies a page document holds: each copy marked as a
  * deleted block, out of reach of editing (`data-diff-deleted-block`), and each text block in it
@@ -132,6 +151,7 @@ export function deletedCopyDecorations(doc: ProseMirrorNode): DecorationSet {
   const bar = (node: ProseMirrorNode, pos: number) =>
     found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-diff-change': 'deletion' }));
   doc.descendants((node, pos) => {
+    if (!holdsDeletedCopy(node)) return false;
     if (!isDeletedCopy(node)) return !node.isTextblock;
     // A block held with its caption, such as code, has one bar beside the caption and the block.
     const held = node.type.spec.unstored === true;

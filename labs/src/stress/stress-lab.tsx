@@ -3,6 +3,7 @@
 // and completed inline, and the time its pages took to settle, first and after the latest edit. A
 // size picker builds a larger document.
 
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState, type Plugin, type Transaction } from 'prosemirror-state';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -194,6 +195,21 @@ const HOST_PROPS = HOST_CHROME ? { menubar: true, find: 'bar' as const, panels: 
 const milliseconds = (value: number | null) =>
   value === null ? '…' : `${String(Math.round(value))} ms`;
 
+// The text blocks a node holds, kept by node: a keystroke makes new nodes only along its path, so
+// counting again reads that path, not every row of a long table the timings measure.
+const counted = new WeakMap<ProseMirrorNode, number>();
+
+function textblocksIn(node: ProseMirrorNode): number {
+  const known = counted.get(node);
+  if (known !== undefined) return known;
+  let count = 0;
+  node.forEach((child) => {
+    count += child.isTextblock ? 1 : textblocksIn(child);
+  });
+  counted.set(node, count);
+  return count;
+}
+
 function StressLab({
   build,
   sizes,
@@ -225,14 +241,7 @@ function StressLab({
     () => (review?.comments ? { documentId: 'scale', presentation: 'cards' as const } : undefined),
     [review],
   );
-  const blocks = useMemo(() => {
-    let count = 0;
-    state.doc.descendants((node) => {
-      if (node.isTextblock) count += 1;
-      return !node.isTextblock;
-    });
-    return count;
-  }, [state.doc]);
+  const blocks = useMemo(() => textblocksIn(state.doc), [state.doc]);
   const pick = (value: number) => {
     setSize(value);
     layoutTimes.restart();

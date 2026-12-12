@@ -141,7 +141,36 @@ describe('table rows', () => {
     expect(block.height).toBe(102.96875);
   });
 
-  it('DOCE-PAGINATION-10.5 measures a large table in one walk of its grid', () => {
+  it('DOCE-PAGINATION-10.5 measures a large table with a spanning cell in one walk of its grid', () => {
+    const wide = row(...Array.from({ length: 16 }, () => cell(1)));
+    const spanning = row(...Array.from({ length: 14 }, () => cell(1)), cell(1, { colspan: 2 }));
+    const rows = [...Array.from({ length: 31 }, () => wide), spanning];
+    const inner = table({ captionEnabled: false }, ...rows);
+    const grid = TableMap.get(inner);
+    const slots = grid.map;
+    let reads = 0;
+    const counted: number[] = [];
+    for (const [index, slot] of slots.entries()) {
+      Object.defineProperty(counted, index, {
+        enumerable: true,
+        get: () => {
+          reads += 1;
+          return slot;
+        },
+      });
+    }
+    grid.map = counted;
+    try {
+      const block = blockOf(layout.layoutBlock(figure(inner), place));
+      expect(rowsOf(block)).toHaveLength(32);
+      expect(block.height).toBe(32 * 35 + 1);
+      expect(reads).toBe(slots.length);
+    } finally {
+      grid.map = slots;
+    }
+  });
+
+  it('DOCE-PAGINATION-11.17 measures a table of single cells row by row, without its grid', () => {
     const wide = row(...Array.from({ length: 16 }, () => cell(1)));
     const inner = table({ captionEnabled: false }, ...Array.from({ length: 32 }, () => wide));
     const grid = TableMap.get(inner);
@@ -162,7 +191,7 @@ describe('table rows', () => {
       const block = blockOf(layout.layoutBlock(figure(inner), place));
       expect(rowsOf(block)).toHaveLength(32);
       expect(block.height).toBe(32 * 35 + 1);
-      expect(reads).toBe(slots.length);
+      expect(reads).toBe(0);
     } finally {
       grid.map = slots;
     }

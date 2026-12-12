@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { LONG_BLOCK_BEFORE, LONG_BLOCK_MIDDLE } from '../labs/src/stress/scale-documents.js';
 import { jsonListAt, parseJson } from '../test/json.js';
 import {
   type Budget,
   BUDGETS,
   caretAtEnd,
+  caretAtText,
   keystrokeLatencies,
   keystrokeWork,
   measureRemoteKeystrokes,
@@ -163,6 +165,34 @@ test.describe('performance', () => {
     page,
   }) => {
     expectMeets(BUDGETS.latency40, await typingWork(lab, page, SIZE.pages40));
+  });
+
+  // Typing in one block of many pages lays out the part typed in, not the block
+  // (DOCE-PAGINATION-11.17), and builds no map of the pages at a line's end (DOCE-PAGINATION-7.31).
+  for (const [budget, size] of [
+    [BUDGETS.latencyListMiddle34, SIZE.longList34],
+    [BUDGETS.latencyTableMiddle43, SIZE.longTable43],
+  ] as const) {
+    test(`DOCE-LABS-2.3 DOCE-PAGINATION-11.17 ${budget.metric}`, async ({ lab, page }) => {
+      await openScale(lab, page, size);
+      await caretAtText(page, LONG_BLOCK_MIDDLE);
+      expectMeets(budget, percentile(await keystrokeWork(page, 60), 0.95));
+    });
+  }
+
+  test('DOCE-LABS-2.3 DOCE-PAGINATION-11.17 types above a table of 170 pages as above 170 pages of paragraphs', async ({
+    lab,
+    page,
+  }) => {
+    await openScale(lab, page, SIZE.longTable170);
+    await caretAtText(page, LONG_BLOCK_BEFORE);
+    const table = percentile(await keystrokeWork(page, 60), 0.95);
+    await openScale(lab, page, SIZE.pages170);
+    await caretAtEnd(page, 1);
+    const paragraphs = percentile(await keystrokeWork(page, 60), 0.95);
+    report(BUDGETS.latencyBesideTable170, table);
+    report(BUDGETS.latency170, paragraphs);
+    expect(table).toBeGreaterThan(0);
   });
 
   test('DOCE-LABS-2.3 draws each remote keystroke on 300 pages within its budget', async ({

@@ -24,6 +24,8 @@ interface NestedSource {
   readonly variablesKey?: ((node: ProseMirrorNode) => string) | undefined;
   /** How many provisional atoms the engine has sized. */
   readonly provisional: () => number;
+  /** Lays out a container under its key, keeping the parts it holds (DOCE-PAGINATION-11.17). */
+  readonly measuring: <T>(key: string, lay: () => T) => T;
 }
 
 /**
@@ -79,11 +81,11 @@ export function createNestedLines(source: NestedSource) {
       const found = kept.get(container);
       if (found?.key === key) return found.lines;
       const before = source.provisional();
+      const lay = () =>
+        source.geometry.layoutBlock(container, { width: source.widthOf(scope), scope });
+      // With no inserted words, the rows, cells and items not typed in draw the lines they drew.
       const { laid, lines: recorded } = source.recording.record(
-        () =>
-          source.words.with(inserted, () =>
-            source.geometry.layoutBlock(container, { width: source.widthOf(scope), scope }),
-          ),
+        () => source.words.with(inserted, () => (insertedKey ? lay() : source.measuring(key, lay))),
         { labelOf, next },
       );
       const lines: ReadonlyMap<ProseMirrorNode, DrawnLines> = laid.ok ? recorded : new Map();

@@ -18,7 +18,9 @@ export function hiddenSuggestion(markup: SuggestionMarkup): string | null {
 export const isHidden = (node: ProseMirrorNode, hidden: string | null | undefined) =>
   Boolean(hidden) && node.marks.some((mark) => mark.type.name === hidden);
 
-// Whether a block holds a suggested insertion or deletion, kept by node.
+// Whether a block holds a suggested insertion or deletion, kept by node at every depth: a block
+// typed in is a new node whose other children are the nodes they were, so asking again reads only
+// the path to the change.
 const holding = new WeakMap<ProseMirrorNode, boolean>();
 const SUGGESTIONS: ReadonlySet<string> = new Set(['insertion', 'deletion']);
 
@@ -26,9 +28,10 @@ function holdsSuggestion(node: ProseMirrorNode): boolean {
   let holds = holding.get(node);
   if (holds === undefined) {
     let found = false;
-    node.descendants((child) => {
-      found ||= child.marks.some((mark) => SUGGESTIONS.has(mark.type.name));
-      return !found;
+    node.forEach((child) => {
+      found ||=
+        child.marks.some((mark) => SUGGESTIONS.has(mark.type.name)) ||
+        (!child.isLeaf && holdsSuggestion(child));
     });
     holds = found;
     holding.set(node, holds);

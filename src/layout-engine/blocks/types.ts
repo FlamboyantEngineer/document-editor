@@ -180,6 +180,8 @@ export interface BlockLayoutOptions {
    * either.
    */
   readonly onRefused?: ((node: ProseMirrorNode, reason: string) => void) | undefined;
+  /** Where the cells and items that hold only text are kept; laid out each time without it. */
+  readonly kept?: KeptParts | undefined;
 }
 
 /**
@@ -206,6 +208,23 @@ export type ObjectBox =
       /** The content width of the place the table is in. */
       readonly room: number;
     };
+
+/** A table cell's height, or why it cannot be laid out. */
+export type CellGeometry = { readonly height: number } | BlockGeometry;
+
+/**
+ * Keeps the layouts of the table cells and list items that hold only text, by node, while the
+ * engine lays out the block holding them under the same key (DOCE-PAGINATION-11.17): typing in one
+ * cell of a long table lays that cell out, and takes every other cell's height as it was.
+ */
+export interface KeptParts {
+  /** A cell's height laid out at `key`, by `lay` unless it is kept. */
+  readonly cell: (cell: ProseMirrorNode, key: string, lay: () => CellGeometry) => CellGeometry;
+  /** A row's height, its tallest cell's, laid out at `key`, by `lay` unless it is kept. */
+  readonly row: (row: ProseMirrorNode, key: string, lay: () => CellGeometry) => CellGeometry;
+  /** A list item laid out at `key`, by `lay` unless it is kept. */
+  readonly item: (item: ProseMirrorNode, key: string, lay: () => BlockGeometry) => BlockGeometry;
+}
 
 /** Block geometry. */
 export interface BlockLayout {

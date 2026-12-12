@@ -7,7 +7,7 @@
 
 import { baseKeymap, chainCommands } from 'prosemirror-commands';
 import { keydownHandler } from 'prosemirror-keymap';
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
@@ -65,15 +65,36 @@ export function deleteCharacter(direction: -1 | 1): Command {
 }
 
 // Whether a position is at the start or end of a split block's part, where both sides of a page
-// break are one canonical position. Two edits there, one on each side of the break, leave their
-// order to the edges of the extended map's ranges, which do not keep it.
+// break are one canonical position, or in a table's header row, which a continued part repeats.
+// Two edits there, one on each side of the break or one in each copy, leave their order to the
+// edges of the extended map's ranges, which do not keep it. A text block's edge inside a part, away
+// from the part's own edges, is one place on the pages: typing at the end of a line in a long list
+// or table builds no map again (DOCE-PAGINATION-7.31).
 function atBreak(doc: ProseMirrorNode, pos: number): boolean {
   if (pos < 0 || pos > doc.content.size) return false;
   const $pos = doc.resolve(pos);
   if (!$pos.parent.isTextblock) return false;
-  if ($pos.parentOffset !== 0 && $pos.parentOffset !== $pos.parent.content.size) return false;
+  let atStart = $pos.parentOffset === 0;
+  let atEnd = $pos.parentOffset === $pos.parent.content.size;
+  if (!atStart && !atEnd) return false;
+  if (inHeaderRow($pos)) return true;
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
     if (isNumber($pos.node(depth).attrs.splitPartIndex)) return true;
+    const index = $pos.index(depth - 1);
+    atStart &&= index === 0;
+    atEnd &&= index === $pos.node(depth - 1).childCount - 1;
+    if (!atStart && !atEnd) return false;
+  }
+  return false;
+}
+
+// Whether a position is in one of a split table part's header rows, which every part repeats.
+function inHeaderRow($pos: ResolvedPos): boolean {
+  for (let depth = $pos.depth - 1; depth > 0; depth -= 1) {
+    const table = $pos.node(depth);
+    const headers: unknown = table.attrs.projectedHeaderRows;
+    if (!isNumber(table.attrs.splitPartIndex) || !isNumber(headers)) continue;
+    if ($pos.index(depth) < headers) return true;
   }
   return false;
 }
