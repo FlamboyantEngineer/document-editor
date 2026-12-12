@@ -25,6 +25,7 @@ import {
   snap,
 } from './replay-steps.js';
 import { isFlowContainer } from './room-layout.js';
+import type { RoomReadingChange } from './room-reading.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
 
@@ -45,6 +46,10 @@ interface Place {
   readonly wide?: boolean | undefined;
   /** Where a reader that replays every change of the room keeps its flows' placements. */
   readonly placements?: FlowPlacements | undefined;
+  /** Whether the replay is on the room's stored order, which the moves are not laid over. */
+  readonly storedOrder?: boolean | undefined;
+  /** What the change did to the room's visible reading, where the room holds moves. */
+  readonly reading?: RoomReadingChange | null | undefined;
 }
 
 // Replaces a range with content: exactly, for a strict replay, or fitted to the schema.
@@ -282,21 +287,39 @@ export function rereadTables(
   }
 }
 
+// Whether the replaying shows the same reading the change starts from: the same shape, which a
+// reading that missed a change of the room, or holds one the room does not, would not have.
+const isShownAs = (shown: Node, reading: Node) =>
+  shown.content.size === reading.content.size &&
+  shown.childCount === reading.childCount &&
+  shown.children.every((child, i) => child.nodeSize === reading.child(i).nodeSize);
+
+// In a room that holds moves, the change is replayed as what it did to the visible reading: the
+// change between the kept readings before and after it, which share every node it left alone, or
+// else the difference between what is shown and the room read afresh (DOCE-COLLAB-4.9).
+function replayVisible(place: Place, shared: Type, change: AnyDelta): boolean {
+  const moves = [...change.attrs].some((op) => placementKey(op.key));
+  const { reading } = place;
+  if (!reading && !moves && !planOf(shared)) return false;
+  if (moves) movedContent.add(place.tr);
+  const visible = reading && isShownAs(place.tr.doc, reading.before);
+  if (visible) {
+    replayChange(
+      { ...place, shared: undefined, reading: undefined },
+      diffNodes(reading.before, reading.after),
+    );
+    return true;
+  }
+  const read = readContent(place.schema, shared);
+  if (!read) return false;
+  replayChange({ ...place, shared: undefined, reading: undefined }, diffNodes(place.tr.doc, read));
+  return true;
+}
+
 /** Replays a deep change of the shared document on `tr`, on the node at `at` (-1: the document). */
 export function replayChange(place: Place, change: AnyDelta): void {
-  if (
-    place.at < 0 &&
-    place.shared &&
-    (planOf(place.shared) || [...change.attrs].some((op) => placementKey(op.key)))
-  ) {
-    if ([...change.attrs].some((op) => placementKey(op.key))) movedContent.add(place.tr);
-    const visible = readContent(place.schema, place.shared);
-    if (visible) {
-      const logical = diffNodes(place.tr.doc, visible);
-      replayChange({ ...place, shared: undefined }, logical);
-      return;
-    }
-  }
+  const { shared } = place;
+  if (place.at < 0 && shared && !place.storedOrder && replayVisible(place, shared, change)) return;
   const held = place.at < 0 ? null : nodeAt(place);
   if (held?.type.spec.tableRole === 'table' && place.shared) {
     replayTableOf(place, place.shared, change);

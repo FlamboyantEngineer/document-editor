@@ -7,19 +7,15 @@ import { validId } from '../engine/element-id-counts.js';
 import { repairedLayout } from '../engine/layout-overflow.js';
 import { reorderTable } from '../engine/table-line-moves.js';
 import { type DocumentSection, listDocumentSections } from '../model/index.js';
+import {
+  type ElementAt,
+  findElement,
+  identity,
+  keepElementIndexesAround,
+} from './element-index.js';
 import type { PlacementEntry, RoomPlacement } from './placement-plan.js';
 
-interface At {
-  readonly node: Node;
-  readonly pos: number;
-}
-
-/** A stable stored element, or the entry belonging to a footnote. */
-export function identity(node: Node) {
-  if (node.type.name === 'footnote_entry' && node.attrs.footnoteId)
-    return 'note:' + String(node.attrs.footnoteId);
-  return validId(node);
-}
+type At = ElementAt;
 
 /** Positions keyed by unambiguous element IDs. */
 export function elementPositions(doc: Node): Map<string, At> {
@@ -52,7 +48,10 @@ function orderRows(tr: Transform, { node, pos }: At, ids: string[]): boolean {
   );
   const table = reorderTable(node, 'row', placed);
   if (TableMap.get(table).problems?.length) return false;
+  const before = tr.doc;
   tr.replaceWith(pos, pos + node.nodeSize, table);
+  // The table holds the same ids as before, so the nodes around it keep their indexes.
+  keepElementIndexesAround(before, tr.doc, pos);
   return true;
 }
 
@@ -133,15 +132,16 @@ function fitColumns(tr: Transform, { node, pos }: At, preset: string) {
   return true;
 }
 
+// Each move finds its targets in the reading the moves before it left, by the index of each node
+// (`findElement`), not by a walk of the whole reading.
 function apply(tr: Transform, move: RoomPlacement): boolean {
-  const elements = elementPositions(tr.doc);
-  const found = elements.get(move.id);
+  const found = findElement(tr.doc, move.id);
   if (!found) return false;
   switch (move.kind) {
     case 'rows':
       return orderRows(tr, found, move.order);
     case 'swap':
-      return swap(tr, found, elements.get(move.other));
+      return swap(tr, found, findElement(tr.doc, move.other));
     case 'fit':
       return fitColumns(tr, found, String(found.node.attrs.preset));
     case 'columns':

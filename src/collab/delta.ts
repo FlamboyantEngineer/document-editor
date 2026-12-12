@@ -177,14 +177,19 @@ const flowWriter: FlowWriter = {
   attrs: storedAttrs,
 };
 
+/** The attributes a room stores for a node held whole: its stored attributes and its header flag. */
+export function blockAttrs(node: Node): Format {
+  const own = storedAttrs(node) ?? {};
+  return isHeaderCell(node.type) ? { ...own, [HEADER_KEY]: true } : own;
+}
+
 // A node as a delta, with the wrappers a flow holds it in as its `#in` attribute: a flow container
 // holds its blocks as one flow, any other node its children one by one.
 function blockDelta(node: Node, wrappers: readonly Wrapper[]): AnyDelta {
   const builder = createDelta(roomNameOf(node.type));
-  const own = storedAttrs(node);
-  const attrs = isHeaderCell(node.type) ? { ...own, [HEADER_KEY]: true } : own;
+  const attrs = blockAttrs(node);
   if (wrappers.length > 0) builder.setAttrs({ ...attrs, [IN_KEY]: wrappers });
-  else if (attrs) builder.setAttrs(attrs);
+  else if (Object.keys(attrs).length > 0) builder.setAttrs(attrs);
   if (isFlowContainer(node.type))
     appendFlow(builder, node.content, { writer: flowWriter, wrappers: [] });
   else appendContent(builder, node.content);
@@ -225,7 +230,7 @@ export function contentToDelta(content: Fragment): AnyDelta {
 }
 
 /** The attributes a delta sets. */
-export function deltaAttrs(value: AnyDelta): Format {
+function deltaAttrs(value: AnyDelta): Format {
   const attrs: Format = {};
   for (const op of value.attrs) {
     if ($setAttrOp.check(op)) attrs[op.key] = op.value;

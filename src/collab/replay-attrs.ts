@@ -12,7 +12,7 @@ import { replayKey } from './replay-steps.js';
 import { HEADER_KEY, readRoomType, roomNameOf } from './room-layout.js';
 
 /** Where attributes are replayed: the transform, and the node at `at` (-1 for the document). */
-export interface AttrsPlace {
+interface AttrsPlace {
   readonly tr: Transform;
   readonly schema: Schema;
   readonly at: number;
