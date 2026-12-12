@@ -31,6 +31,30 @@ const slash = { char: '/' };
 const at = { char: '@', allowSpaces: true };
 
 describe('findTriggerAt', () => {
+  it('DOCE-EDITING-9.1 accepts 40 characters after prose and stops at a second trigger', () => {
+    const name = 'a'.repeat(40);
+    expect(findTriggerAt(caretAtEnd(stateWith(paragraph(`Ask @${name}`))), at)?.query).toBe(name);
+    expect(findTriggerAt(caretAtEnd(stateWith(paragraph(`@${name}@`))), at)).toBeNull();
+    expect(findTriggerAt(caretAtEnd(stateWith(paragraph('Ask @Ada '))), at)?.query).toBe('Ada ');
+  });
+
+  it('DOCE-EDITING-9.1 leaves inline code and queries interrupted by a line break alone', () => {
+    const inline: StoredNode = {
+      type: 'paragraph',
+      content: [{ type: 'text', marks: [{ type: 'code' }], text: '/head' }],
+    };
+    const broken: StoredNode = {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: '@Ada' },
+        { type: 'lineBreak' },
+        { type: 'text', text: 'Love' },
+      ],
+    };
+    expect(findTriggerAt(caretAtEnd(stateWith(inline)), slash)).toBeNull();
+    expect(findTriggerAt(caretAtEnd(stateWith(broken)), at)).toBeNull();
+  });
+
   it('DOCE-EDITING-9.1 reads a trigger at the start of a block or after a space, with its query', () => {
     const start = caretAtEnd(stateWith(paragraph('/head')));
     expect(findTriggerAt(start, slash)).toMatchObject({ char: '/', query: 'head' });
@@ -76,6 +100,13 @@ describe('findTriggerAt', () => {
 });
 
 describe('replaceTrigger', () => {
+  it('DOCE-EDITING-9.1 ignores a stale query after the document gets shorter', () => {
+    const original = caretAtEnd(stateWith(paragraph('Select a command /heading')));
+    const match = findTriggerAt(original, slash);
+    if (!match) throw new Error('no match');
+    expect(replaceTrigger(match)(stateWith(paragraph('')))).toBe(false);
+  });
+
   it('DOCE-EDITING-9.1 takes the trigger text out, or puts a node in its place', () => {
     let state = caretAtEnd(stateWith(paragraph('Hi /head')));
     const match = findTriggerAt(state, slash);

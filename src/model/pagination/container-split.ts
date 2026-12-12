@@ -120,15 +120,17 @@ function splitThroughChild(request: SplitRequest, index: number, splitChild: Chi
   const layout: ContinuedChild | undefined = layouts[index];
   if (!child || !layout || request.fitting - layout.top <= 0) return null;
   const childBlock = childToSplit(child, layout);
+  const overhead = containerOverhead(measurement);
   const context = {
     ...request.context,
-    remainingHeight: request.context.remainingHeight - Math.max(0, layout.top),
+    pageHeight: request.context.pageHeight - overhead,
+    remainingHeight: request.context.remainingHeight - overhead - Math.max(0, layout.top),
   };
   const available = request.fitting - layout.top;
   const parts = splitChild(childBlock, available, context);
   if (!parts) {
     if (index || context.remainingHeight < context.pageHeight) return null;
-    if (childBlock.height + containerOverhead(measurement) <= context.pageHeight) return null;
+    if (childBlock.height <= context.pageHeight) return null;
     return firstAlone(request, childBlock, available);
   }
   const tailLayouts = stack(parts.tail, context);
@@ -161,7 +163,9 @@ function firstAlone(request: SplitRequest, first: LayoutBlock, room: number): Ch
   const fitted = fit?.(first, room) ?? first;
   const smaller = fitted.height < first.height;
   if (!smaller && request.block.node.childCount === 1) return null;
-  const result = cutBefore(request.block, 1);
+  // A marker immediately after this child ends its page even when the child overflows it.
+  const marker = request.block.node.maybeChild(1)?.type.name === 'page_break';
+  const result = cutBefore(request.block, marker ? 2 : 1);
   if (!result) return null;
   if (smaller) {
     result.head[0] = fitted.node;

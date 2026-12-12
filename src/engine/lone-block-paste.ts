@@ -7,18 +7,32 @@ import { Fragment, type Node as ProseMirrorNode, type NodeType, Slice } from 'pr
 import type { EditorState } from 'prosemirror-state';
 import { isCaptionNode } from '../model/schema/caption-content.js';
 
-// The inline nodes of a fragment, in runs, one for each text block, with the marks and nodes the
-// block type takes.
-function inlineRuns(fragment: Fragment, block: NodeType): ProseMirrorNode[][] {
+type OmitInline = (node: ProseMirrorNode) => boolean;
+
+// Captions and footnote entries both take one run. Preserve the inline formatting and
+// replace authored line breaks with spaces so words on separate lines stay separate.
+function inlineRuns(fragment: Fragment, block: NodeType, omit?: OmitInline): ProseMirrorNode[][] {
   const runs: ProseMirrorNode[][] = [[]];
   fragment.forEach((node) => {
-    if (node.isInline) {
-      if (!block.contentMatch.matchType(node.type)) return;
-      runs.at(-1)?.push(node.mark(node.marks.filter((mark) => block.allowsMarkType(mark.type))));
-    } else if (node.isTextblock) runs.push(inlineRuns(node.content, block).flat(), []);
-    else runs.push(...inlineRuns(node.content, block), []);
+    if (!node.isInline) {
+      runs.push(...inlineRuns(node.content, block, omit), []);
+      return;
+    }
+    if (omit?.(node) || !block.contentMatch.matchType(node.type)) return;
+    const marks = block.allowedMarks(node.marks);
+    const inline =
+      node.type.name === 'hard_break' ? block.schema.text(' ', marks) : node.mark(marks);
+    runs.at(-1)?.push(inline);
   });
   return runs.filter((run) => run.length > 0);
+}
+
+/** Fit inline content into one open text block without inheriting marks at the caret. */
+export function singleLinePaste(slice: Slice, block: NodeType, omit?: OmitInline): Slice {
+  const space = block.schema.text(' ');
+  const runs = inlineRuns(slice.content, block, omit);
+  const text = runs.flatMap((run, index) => (index > 0 ? [space, ...run] : run));
+  return new Slice(Fragment.from(block.create(null, text)), 1, 1);
 }
 
 // The blocks that only hold text blocks and one another, as lists and quotes: pasted into a
@@ -32,15 +46,18 @@ const FLOW_TYPES: ReadonlySet<string> = new Set([
 
 // Whether a slice's content holds blocks, all of them text blocks or blocks holding only those.
 function isTextFlow(content: Fragment): boolean {
-  let blocks = false;
+  let needsFlattening = false;
   let flow = true;
   content.descendants((node) => {
-    if (!node.isBlock) return false;
-    blocks = true;
+    if (!node.isBlock) {
+      needsFlattening ||= node.type.name === 'hard_break';
+      return false;
+    }
+    needsFlattening = true;
     flow &&= node.isTextblock || FLOW_TYPES.has(node.type.name);
     return flow && !node.isTextblock;
   });
-  return blocks && flow;
+  return needsFlattening && flow;
 }
 
 /**
@@ -49,13 +66,6 @@ function isTextFlow(content: Fragment): boolean {
  */
 export function flattenLoneBlockPaste(slice: Slice, state: EditorState): Slice {
   const { $from } = state.selection;
-  if (!isCaptionNode($from.parent)) return slice;
-  if (slice.content.firstChild?.isInline && slice.content.childCount === 1) return slice;
-  if (!isTextFlow(slice.content)) return slice;
-  const space = state.schema.text(' ');
-  const block = $from.parent.type;
-  const runs = inlineRuns(slice.content, block);
-  const text = runs.flatMap((run, index) => (index > 0 ? [space, ...run] : run));
-  // Open on both sides, as text copied from inside a block is, so it joins the block's text.
-  return new Slice(Fragment.from(block.create(null, text)), 1, 1);
+  if (!isCaptionNode($from.parent) || !isTextFlow(slice.content)) return slice;
+  return singleLinePaste(slice, $from.parent.type);
 }

@@ -239,6 +239,32 @@ test.describe('split paragraphs', () => {
     expectSplitsFill(after);
   });
 
+  for (const key of ['Backspace', 'Delete']) {
+    test(`DOCE-PAGINATION-7.21 deletes one word across a page break with the word modifier and ${key}`, async ({
+      page,
+    }) => {
+      await openDocument(page, 'oversized-blocks');
+      const [head, tail] = (await pagesOf(page)).flatMap((each) => each.parts);
+      if (!head || !tail || head.id !== tail.id) throw new Error('Expected a split paragraph');
+      const whole = await textOf(page, head.id);
+      const edge = head.text.length;
+      const backward = key === 'Backspace';
+      const caret = backward ? { ...tail, offset: 0 } : { ...head, offset: edge };
+      const word = backward ? /[a-z]+ +$/i.exec(head.text) : /^[a-z]+/i.exec(tail.text);
+      if (!word) throw new Error('Expected a word at the page break');
+      await selectText(page, caret, caret);
+      await page.keyboard.press(`${process.platform === 'darwin' ? 'Alt' : 'Control'}+${key}`);
+      await settle(page);
+      const start = backward ? edge - word[0].length : edge;
+      expect(await textOf(page, head.id)).toBe(
+        whole.slice(0, start) + whole.slice(start + word[0].length),
+      );
+      await page.keyboard.press('ControlOrMeta+z');
+      await settle(page);
+      expect(await textOf(page, head.id)).toBe(whole);
+    });
+  }
+
   test('DOCE-LABS-4.2 DOCE-EDITING-2.4 types over a selection that runs across a page break', async ({
     page,
   }) => {

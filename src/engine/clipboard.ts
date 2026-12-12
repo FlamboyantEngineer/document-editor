@@ -109,6 +109,8 @@ export function createClipboard(
           return false;
         },
       },
+      // An empty replacement would erase the selection even when every pasted node was left out.
+      handlePaste: (_view, _event, slice) => slice.size === 0,
       clipboardParser: clipboardParser(schema),
       clipboardSerializer: clipboardSerializer(schema),
       transformPastedHTML: (html, view) =>

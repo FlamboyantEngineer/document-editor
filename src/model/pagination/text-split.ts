@@ -12,7 +12,7 @@ import {
   type MeasuredLines,
   MINIMUM_SPLIT_LINES,
   planLineSplit,
-  snapSplitHeight,
+  splitHeight,
 } from './text-line-split.js';
 
 export { MINIMUM_SPLIT_LINES } from './text-line-split.js';
@@ -132,12 +132,12 @@ function planWordSplit(input: TextSplitInput): TextSplitPlan | null {
   const next = words[chosen + 1]?.index;
   if (chosen < 0 || next === undefined) return null;
   const overhead = Math.max(0, input.height - at(words.length - 1).height);
-  const headHeight = snapSplitHeight(at(chosen).height + overhead);
+  const headHeight = splitHeight(at(chosen).height + overhead);
   return {
     end: next,
     next,
     headHeight,
-    tailHeight: snapSplitHeight(input.height - headHeight),
+    tailHeight: splitHeight(input.height - headHeight),
   };
 }
 

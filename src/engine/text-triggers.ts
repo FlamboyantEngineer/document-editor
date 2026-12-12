@@ -23,15 +23,9 @@ export interface TriggerMatch {
 // The longest query a trigger reads; past it, the writer is typing text, not a query.
 const MAX_QUERY = 40;
 
-const escaped = (char: string) => char.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-
-// The pattern a trigger's text matches at the end of the text before the caret.
-function patternOf({ char, allowSpaces = false }: TextTrigger): RegExp {
-  const c = escaped(char);
-  const word = `[^\\s${c}]`;
-  const query = allowSpaces ? `(?:${word}+ ?)*` : `${word}*`;
-  return new RegExp(`(?:^|\\s)(${c}(${query}))$`, 'u');
-}
+// A trailing space can begin the next name. Inline objects and breaks stop a query.
+const validQuery = (text: string, allowSpaces = false) =>
+  allowSpaces ? /^(?:[^\s\uFFFC]+(?: [^\s\uFFFC]+)* ?)?$/u.test(text) : !/[\s\uFFFC]/u.test(text);
 
 /**
  * The trigger typed before the caret, while the selection is a caret in a text block that is not
@@ -44,19 +38,24 @@ export function findTriggerAt(state: EditorState, trigger: TextTrigger): Trigger
   const { $from } = selection;
   const parent: ProseMirrorNode = $from.parent;
   if (!parent.inlineContent || parent.type.spec.code) return null;
-  const before = parent.textBetween(0, $from.parentOffset, undefined, '\uFFFC');
-  // The trigger, a query at its longest and the space before them.
-  const start = Math.max(0, before.length - (MAX_QUERY + 2));
-  const found = patternOf(trigger).exec(before.slice(start));
-  const [, text = '', query = ''] = found ?? [];
-  // A match at the cut's start, not after a space, starts inside a word.
-  if (!found || query.length > MAX_QUERY || (start > 0 && found.index === 0)) return null;
-  return { char: trigger.char, from: $from.pos - text.length, to: $from.pos, query };
+  const { char, allowSpaces } = trigger;
+  // Include the space before a maximum-length query even in a long paragraph.
+  const start = Math.max(0, $from.parentOffset - MAX_QUERY - char.length - 1);
+  const before = parent.textBetween(start, $from.parentOffset, undefined, '\uFFFC');
+  const at = before.lastIndexOf(char);
+  if (!char || at < 0 || (at === 0 ? start > 0 : !/\s/u.test(before.charAt(at - 1)))) return null;
+  const query = before.slice(at + char.length);
+  if (query.length > MAX_QUERY || !validQuery(query, allowSpaces)) return null;
+  const from = $from.pos - query.length - char.length;
+  const code = state.schema.marks.code;
+  if (code && state.doc.rangeHasMark(from, $from.pos, code)) return null;
+  return { char, from, to: $from.pos, query };
 }
 
 /** Takes a trigger's text out of the document, and puts a node in its place when given one. */
 export function replaceTrigger(match: TriggerMatch, node?: ProseMirrorNode): Command {
   return (state, dispatch) => {
+    if (match.from < 0 || match.to > state.doc.content.size) return false;
     if (state.doc.textBetween(match.from, match.to) !== `${match.char}${match.query}`) return false;
     if (dispatch) {
       const tr = node

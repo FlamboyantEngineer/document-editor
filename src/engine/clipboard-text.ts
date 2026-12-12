@@ -3,7 +3,7 @@
 // rows of a list of contents with their leaders collapsed to a tab. Each block is one line, and
 // pasted text reads each line as a block, so an empty line stays an empty paragraph.
 
-import { Fragment, type ResolvedPos, Slice } from 'prosemirror-model';
+import { Fragment, type Node as ProseMirrorNode, type ResolvedPos, Slice } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { CellSelection, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
@@ -11,10 +11,14 @@ import { catalogDocument, findRegionAt, getRegionKind, type TemplateFile } from 
 import { isBoolean } from '../utils/value-guards.js';
 import { isReviewMark } from './clipboard-copies.js';
 import { contentsRowsAt } from './contents.js';
+import { typingMarks } from './typing-marks.js';
 
 const headingKinds = { headings: { nodes: ['heading'] } };
 
 const bullet = '•';
+
+const copiedLeaf = (node: ProseMirrorNode) =>
+  node.type.name === 'hard_break' ? '\n' : (node.type.spec.leafText?.(node) ?? '');
 
 // A list of contents' rows as text: a tab and the page stand for the leader and the page number.
 function contentsText(state: EditorState, pos: number): string[] {
@@ -71,7 +75,7 @@ export function copiedText(state: EditorState, options: CopiedTextOptions = {}):
   const { $from, $to, ranges: selected } = state.selection;
   // Text copied from within one block, such as a word, is only that text.
   if (selected.length === 1 && $from.sameParent($to) && $from.parent.isTextblock) {
-    return $from.parent.textBetween($from.parentOffset, $to.parentOffset, '');
+    return $from.parent.textBetween($from.parentOffset, $to.parentOffset, '', copiedLeaf);
   }
   const headings = headingNumbers(state, options.template);
   const ranges = [...selected].sort((one, other) => one.$from.pos - other.$from.pos);
@@ -97,7 +101,7 @@ function cellsText(selection: CellSelection): string {
       // The rectangle takes merged cells whole, so each starts inside it.
       const first = place.top === row && place.left === column;
       const cell = table.nodeAt(offset);
-      const text = first && cell ? cell.textBetween(0, cell.content.size, ' ') : '';
+      const text = first && cell ? cell.textBetween(0, cell.content.size, ' ', copiedLeaf) : '';
       cells.push(text.replaceAll(/[\t\n]/g, ' '));
     }
     lines.push(cells.join('\t'));
@@ -127,7 +131,7 @@ function copiedLines(
     if (!node.isTextblock) return true;
     const start = Math.max(from, pos + 1) - pos - 1;
     const end = Math.min(to, pos + node.nodeSize - 1) - pos - 1;
-    const text = node.textBetween(start, end, '');
+    const text = node.textBetween(start, end, '', copiedLeaf);
     const number = headings.get(pos);
     const prefix =
       start > 0 ? '' : `${listMarker(state.doc.resolve(pos))}${number ? `${number} ` : ''}`;
@@ -165,9 +169,12 @@ export function pasteUnformattedText(view: EditorView, text: string): void {
  */
 export function parsePastedText(text: string, $context: ResolvedPos, view: EditorView): Slice {
   const { schema } = $context.doc.type;
+  // A drop can land away from the caret where the writer toggled formatting.
+  const { selection, storedMarks } = view.state;
+  const held = selection.empty && selection.$from.pos === $context.pos ? storedMarks : null;
   const marks = unformattedPastes.delete(view.dom)
     ? []
-    : $context.marks().filter((mark) => !isReviewMark(mark));
+    : (held ?? typingMarks($context) ?? $context.marks()).filter((mark) => !isReviewMark(mark));
   const paragraph = schema.nodes.paragraph;
   if (!paragraph) return new Slice(Fragment.from(schema.text(text, marks)), 0, 0);
   const blocks = text

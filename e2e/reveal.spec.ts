@@ -303,6 +303,59 @@ const offsets = (page: Page) =>
   }));
 
 test.describe('paging keys', () => {
+  test('DOCE-EDITING-2.13 types at both body edges in a document with headers, footers and notes', async ({
+    page,
+  }) => {
+    await page.goto('regression.html?document=regions-and-footnotes&layout=page');
+    await waitForLab(page);
+    const bodies = content(page).locator('.pm-page-content');
+    await bodies.first().locator('p').first().click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type('Final');
+    await expect(bodies.last()).toHaveText(/Final$/);
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.type('First');
+    await expect(bodies.first()).toHaveText(/^First/);
+  });
+
+  for (const [documentName, type] of [
+    ['oversized-blocks', 'paragraph'],
+    ['code-blocks', 'code_block'],
+  ] as const) {
+    test(`DOCE-PAGINATION-7.11 shows the caret one character past a page break in a ${type}`, async ({
+      page,
+    }) => {
+      await page.goto(`regression.html?document=${documentName}&layout=page`);
+      await waitForLab(page);
+      const edge = await page.evaluate(
+        (kind) => window.regressionLab.caretAtFragment(kind, 'head-end'),
+        type,
+      );
+      if (!edge) throw new Error('No split block');
+      await page.keyboard.press('ArrowRight');
+      const next = edge.joined + 1;
+      await expect
+        .poll(() => page.evaluate(() => window.regressionLab.selected()))
+        .toEqual([next, next]);
+      await expect.poll(() => headShown(page)).toBe(true);
+      if (type === 'code_block') {
+        // At the start of a continuation, the newline just crossed is absent from both
+        // page fragments. Typing must leave that newline in the whole code block.
+        const read = () =>
+          page.evaluate(
+            (pos) => window.regressionLab.textBlocks().find((b) => b.from <= pos && pos <= b.to),
+            next,
+          );
+        const before = await read();
+        if (!before) throw new Error('No code at the caret');
+        const at = next - before.from;
+        expect(before.text[at - 1]).toBe('\n');
+        await page.keyboard.type('X');
+        expect((await read())?.text).toBe(before.text.slice(0, at) + 'X' + before.text.slice(at));
+      }
+    });
+  }
+
   test('DOCE-EDITING-2.13 pages the caret down and up by the view, never sideways or the window', async ({
     lab,
     page,

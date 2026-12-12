@@ -371,7 +371,7 @@ function layOut(
   });
   if (!runs.ok) return runs;
   const boxes = leadReserved(place, { marker, font, reserve: options.reserve });
-  const label = labelInput(place, { marker, boxes, lead: starts.lead });
+  const label = labelInput(place, { marker, lead: starts.lead });
   const table = layoutLines(cache, {
     runs: runs.runs,
     width: lineWidth,

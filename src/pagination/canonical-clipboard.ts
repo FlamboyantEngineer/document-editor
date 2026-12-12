@@ -11,14 +11,14 @@ import {
   type ParseOptions,
   type ResolvedPos,
   type Schema,
-  type Slice,
+  Slice,
 } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import type { EditorProps, EditorView } from 'prosemirror-view';
+import { parsePastedText } from '../engine/clipboard-text.js';
 import { joinSliceContent } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
-import { requireDefined } from '../utils/value-guards.js';
 import { type CanonicalPluginsSource, canonicalViewOf } from './canonical-plugins.js';
 import { canonicalSelection } from './selection-mirror.js';
 
@@ -48,17 +48,17 @@ function parsedText(
   source: CanonicalPluginsSource,
   view: EditorView,
   { text, $context, plain }: PastedText,
-): Slice | null {
+): Slice {
   const canonical = source.canonical();
   const at = source.map().toCanonical($context.pos);
-  if (at === null) return null;
+  if (at === null) return Slice.empty;
   const $at = canonical.doc.resolve(at);
   const canonicalView = canonicalViewOf(view, source);
   for (const plugin of canonical.plugins) {
     const slice = plugin.props.clipboardTextParser?.call(plugin, text, $at, plain, canonicalView);
     if (slice) return slice;
   }
-  return null;
+  return parsePastedText(text, $at, canonicalView);
 }
 
 // What the pages copy: the content of the canonical selection theirs stands for. A slice that is
@@ -151,9 +151,6 @@ type ClipboardProps = Pick<
 
 /** The canonical plugins' clipboard props, for a projection plugin. */
 export function canonicalClipboard(source: CanonicalPluginsSource, schema: Schema): ClipboardProps {
-  // With no canonical parse, the view's own parse of the text stands, as ProseMirror's does.
-  const parse = (view: EditorView, pasted: PastedText) =>
-    requireDefined(parsedText(source, view, pasted), 'parsedText(source, view, pasted)');
   return {
     clipboardParser: canonicalParser(schema, source),
     clipboardSerializer: canonicalSerializer(schema, source),
@@ -184,6 +181,6 @@ export function canonicalClipboard(source: CanonicalPluginsSource, schema: Schem
           plugin.props.transformPasted?.call(plugin, value, canonical, plain) ?? value,
       }),
     clipboardTextParser: (...[text, $context, plain, view]) =>
-      parse(view, { text, $context, plain }),
+      parsedText(source, view, { text, $context, plain }),
   };
 }
