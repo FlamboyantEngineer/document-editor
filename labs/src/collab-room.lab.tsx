@@ -190,7 +190,7 @@ export interface CollabRoomProbe {
   /** The authoritative room snapshot and what a new reader opens on. */
   serverDocument(): Promise<DocumentFile | null>;
   lateDocument(): Promise<DocumentFile | null>;
-  /** Move the first row of the first table, or of the `nth`, to the end. */
+  /** Move the first row of the first table, or of the `nth`, to the end, leaving the focus where it is. */
   moveRow(name: string, nth?: number): boolean;
   /** Starts a document section at the writer's `nth` body textblock. */
   startSection(name: string, nth: number): boolean;
@@ -286,7 +286,11 @@ const probe: CollabRoomProbe = {
       return tables.length <= nth && node.type.name !== 'table';
     });
     const table = tables[nth] ?? -1;
-    return handle?.run(moveTableLine({ table, axis: 'row', index: 0 }, 2)) ?? false;
+    // Through the view, which keeps the focus where it is, as another writer's move arrives.
+    const view = handle?.view();
+    return view
+      ? moveTableLine({ table, axis: 'row', index: 0 }, 2)(view.state, view.dispatch)
+      : false;
   },
   startSection: (name, nth) => {
     const handle = HANDLES.get(name)?.current;
