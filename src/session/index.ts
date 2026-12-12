@@ -1,5 +1,5 @@
-// The document session: opening a document by id in room or store mode, keeping its changes and
-// reporting its status, with no framework.
+// Store sessions and the contracts both kinds of session share. The room factory and its React
+// hook are exported separately from the /room entry (DOCE-SESSION-3.1).
 
 export type {
   DocumentSession,

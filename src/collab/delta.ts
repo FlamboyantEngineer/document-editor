@@ -21,6 +21,8 @@ import { asColumns, COLUMNS_ATTR, orderedColumns } from '../model/table-columns.
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { appendFlow, type FlowWriter, markerOf, readFlow, unitAt } from './flow.js';
+import { planOf } from './placement-plan.js';
+import { project } from './placement-read.js';
 import {
   HEADER_KEY,
   IN_KEY,
@@ -371,6 +373,13 @@ export function writeContent(type: Type, node: Node): void {
 
 /** The document a shared type holds, built by `schema`; `null` while it is empty. */
 export function readContent(schema: Schema, type: Type): Node | null {
+  const raw = readPhysical(schema, type);
+  const plan = planOf(type);
+  return raw && plan ? project(raw, plan).doc : raw;
+}
+
+/** The room before structural moves, in the order of the underlying shared types. */
+export function readPhysical(schema: Schema, type: Type): Node | null {
   if (type.length === 0) return null;
   const value: AnyDelta = type.toDelta({ deep: true });
   const top = schema.topNodeType;

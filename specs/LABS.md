@@ -575,8 +575,10 @@ Verification: `e2e/editing-layout.spec.ts`
 
 The shared room lab (DOCE-COLLAB-6.4) shall hold DOCE-LABS-9.1 for two writers editing one document through the room server, each at their own width and zoom, on its short and its long document. Each step is a single-writer step made by one of the writers, another writer's change typed in the other writer's editor, or a step of the room's: a writer going offline and coming back to merge what each changed meanwhile, both writers typing at once, or a service writing the room (`updateRoomDocument`, DOCE-COLLAB-6.5). After each step, once both writers online hold the same stored document, their pages' layouts shall be the same, and each writer's pages shall equal a fresh layout of the document they hold, opened in a third editor, with their own drawn lines equal to their computed ones. The lab shall lay its writers' pages out with the engine, and its probe shall give a writer's stored document, pages' layout, computed lines and text block ranges, select in a writer's document, draw every page on the engine's lines, wait for every editor to settle, write the room as a service, and open a stored document in the third editor.
 
-Implementation: `labs/src/collab-room.lab.tsx`
-Verification: `e2e/editing-layout-room.spec.ts`
+The guarded `document=placement` seed shall check two writers on the same revision. With both disconnected, Ada moves the first row to the end and Grace inserts `NEW ` before `one`. The test shall deliver each writer's changes first in separate runs, waiting for the room to accept that one change before reconnecting the second writer. It shall check the expected document including ids, text, the bold mark and the comment anchor against both writers, the room and a new reader. Ada's Undo shall restore row order and keep Grace's words. The same fresh-layout checks apply after merging and after Undo. A failure shall name the seed, edits and delivery order.
+
+Implementation: `labs/src/collab-room.lab.tsx`, `labs/src/room-placement.ts`, `labs/src/room-guard.ts`
+Verification: `e2e/editing-layout-room.spec.ts`, `src/collab/placement.test.ts`
 
 ## DOCE-LABS-10 - Browser tests in CI
 

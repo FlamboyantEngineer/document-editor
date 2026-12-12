@@ -11,6 +11,7 @@ import {
 } from '@flamboyantengineer/collaboration-tools/server';
 import { useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
+import { useRoomSession } from '../../src/components/document-session/room/index.js';
 import {
   DocumentEditor,
   DocumentSessionBoundary,
@@ -252,7 +253,7 @@ function RoomControls({ session }: { session: DocumentSession }) {
 }
 
 function RoomLab() {
-  const session = useDocumentSession({ host: ROOM_HOST, documentId: DOCUMENT_ID, mode: 'room' });
+  const session = useRoomSession({ host: ROOM_HOST, documentId: DOCUMENT_ID });
   if (!session) return null;
   return (
     <section aria-label="Room mode">

@@ -38,7 +38,57 @@ const withRegions = (content: StoredNode[]): DocumentFile => ({
   sections: [{ content: [], header: { content }, footer: { content, height: '12pt' } }],
 });
 
+const variable = (key: string) => ({ type: 'variable', attrs: { key } });
+
+const review = (source: DocumentFile, headings?: string[]) =>
+  getAuthoredContent(source, { version: 2, headings }).content;
+
 describe('getAuthoredContent', () => {
+  it('DOCE-FORMAT-9.12 versions comparisons of referenced values within each reviewed span', () => {
+    const file = fileOf(
+      heading('a0000001', 1, 'Terms'),
+      paragraph('a0000002', [
+        text('Pay '),
+        variable('amount'),
+        variable('amount'),
+        variable('page.current'),
+      ]),
+      heading('a0000003', 1, 'Order'),
+      { type: 'templateBlock', attrs: { source: '<p>{{name}}</p>' } },
+    );
+    const original = { ...file, values: { amount: '$100', name: 'Ann' } };
+    const changed = { ...file, values: { amount: '$900', name: 'Ann' } };
+    expect(getAuthoredContent(original)).toEqual(getAuthoredContent(changed, { version: 1 }));
+    expect(review(original)).not.toBe(review(changed));
+    expect(review(original, ['a0000001'])).not.toBe(review(changed, ['a0000001']));
+    expect(review(original, ['a0000003'])).toBe(review(changed, ['a0000003']));
+    expect(review(original, ['a0000003'])).toContain('"name":"Ann"');
+    expect(review(original)).toContain('"version":2');
+    expect(review(original)).toBe(
+      review({ ...file, values: { ...original.values, unused: 'X', 'page.current': '2' } }),
+    );
+    expect(review(file)).not.toBe(review({ ...file, values: { amount: '' } }));
+    expect(review(withRegions([paragraph('a0000004', [variable('name')])]))).toContain(
+      '"name":null',
+    );
+  });
+
+  it('DOCE-FORMAT-9.12 excludes omitted output and respects explicit template keys in version 2', () => {
+    const file = fileOf(
+      {
+        type: 'script',
+        attrs: { source: 'signatures()' },
+        content: [paragraph('a0000001', [variable('signer')])],
+      },
+      { type: 'templateBlock', attrs: { keys: 'client, page.total', source: '<p>{{other}}</p>' } },
+    );
+    const values = { signer: 'Ann', client: 'Example', other: 'Outside', 'page.total': '4' };
+    const options = { version: 2, leaveOutput: () => true } as const;
+    expect(getAuthoredContent({ ...file, values }, options).content).toContain(
+      '"values":{"client":"Example"}',
+    );
+  });
+
   it('DOCE-FORMAT-9.12 is the same when only discussion and authorship change', () => {
     expect('document' in globalThis).toBe(false);
     const plain = fileOf(paragraph('a0000001', [text('A commented phrase.')]));

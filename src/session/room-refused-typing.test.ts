@@ -18,8 +18,9 @@ import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
-import { createDocumentSession, type DocumentSession } from './document-session.js';
+import type { DocumentSession } from './document-session.js';
 import { withRefusedTyping } from './room-refused-typing.js';
+import { createRoomSession } from './room-session.js';
 
 const TEXT = 'The system shall report each fault within one second.';
 
@@ -68,10 +69,9 @@ function guardedRoom() {
 function openAs(person: string) {
   const capabilities = person === 'grace' ? { ...FULL_CAPABILITIES, edit: false } : undefined;
   const host = createMemoryHost({ person: { id: person, name: person }, capabilities });
-  const session = createDocumentSession({
+  const session = createRoomSession({
     host: { ...host, collaboration: rooms?.adapter(person) },
     documentId: 'doc',
-    mode: 'room',
   });
   sessions.push(session);
   return session;

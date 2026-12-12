@@ -40,6 +40,15 @@ function grownBy(part: LayoutBlock, growth: number): LayoutBlock {
   return { ...part, height, measurement: { ...measured, ...overhead, continuedCaption: 0 } };
 }
 
+// A later part split again repeats the text its own empty caption shows.
+export function repeatCaption(caption: ProseMirrorNode, visible = true) {
+  const shown: unknown = caption.attrs.continuedText;
+  const text = isString(shown) ? shown : caption.textContent;
+  const repeated = caption.type.create({ continuedText: visible ? text : null });
+  if (visible) repeats.set(repeated, caption);
+  return repeated;
+}
+
 /** A holder split as its object splits, the holder measured by its object. */
 export function splitHeldWith(splitObject: Split): Split {
   return (block, fitting, context) => {
@@ -53,11 +62,7 @@ export function splitHeldWith(splitObject: Split): Split {
       const splitPartIndex: unknown = part.attrs.splitPartIndex;
       return node.type.create({ ...node.attrs, splitPartIndex }, [line, part]);
     };
-    // A later part split again repeats the text its own empty caption shows.
-    const shown: unknown = caption.attrs.continuedText;
-    const text = isString(shown) ? shown : caption.textContent;
-    const repeated = caption.type.create({ continuedText: text });
-    repeats.set(repeated, caption);
+    const repeated = repeatCaption(caption);
     const growth = continuedCaptionOf(block.measurement);
     return {
       head: { ...split.head, node: holder(split.head.node, caption) },

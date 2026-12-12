@@ -5,7 +5,7 @@
 // superscript and subscript, are written as HTML. A host may add a title and front matter before
 // the text, and its comment threads and a list of the suggestions after it.
 
-import type { DocumentFile } from './document-format.js';
+import type { DocumentFile, StoredNode } from './document-format.js';
 import type { SuggestionsMode } from './left-out.js';
 import { type CitedAbbreviation, citedAbbreviations } from './markdown/abbreviations.js';
 import {
@@ -25,6 +25,8 @@ export type { FrontMatterValue } from './markdown/front-matter.js';
 
 /** How `writeMarkdown` writes a document. */
 export interface MarkdownOptions {
+  /** Resolve variables from stored text after the host's resolver, or keep tokens by default. */
+  readonly variableMode?: 'tokens' | 'resolved' | undefined;
   /** Whether the suggestions are written as if accepted (the default) or rejected. */
   readonly suggestions?: SuggestionsMode | undefined;
   /** The values of the document's variables and the addresses of its assets. */
@@ -41,17 +43,22 @@ export interface MarkdownOptions {
   readonly person?: PersonName | undefined;
 }
 
-/** A stored document as Markdown, its footnotes defined at the end. */
-export function writeMarkdown(file: DocumentFile, options: MarkdownOptions = {}): string {
-  const content = file.sections.flatMap((section) => section.content);
+function writingFor(content: StoredNode[], file: DocumentFile, options: MarkdownOptions): Writing {
   const suggestionsMode = options.suggestions ?? 'accepted';
   let abbreviations: readonly CitedAbbreviation[] | undefined;
-  const writing: Writing = {
+  return {
     suggestions: suggestionsMode,
     values: options.values ?? {},
+    storedValues: options.variableMode === 'resolved' ? (file.values ?? {}) : undefined,
     footnotes: [],
     abbreviations: () => (abbreviations ??= citedAbbreviations(content, suggestionsMode)),
   };
+}
+
+/** A stored document as Markdown, its footnotes defined at the end. */
+export function writeMarkdown(file: DocumentFile, options: MarkdownOptions = {}): string {
+  const content = file.sections.flatMap((section) => section.content);
+  const writing = writingFor(content, file, options);
   const frontMatter = options.frontMatter ? frontMatterOf(options.frontMatter) : null;
   const title = options.title?.trim()
     ? `# ${escapeHeadingEnd(escapeText(options.title.trim()))}`

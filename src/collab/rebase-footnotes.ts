@@ -54,7 +54,7 @@ function textFix(entry: { node: Node; pos: number }, want: Fragment): ReplaceSte
  * The steps that give each entry an entry-writing step kept, made on `prior` and now applied to make
  * `doc`, back the text it held in `prior`, last entry first.
  */
-export function entryFixes(prior: Node, doc: Node, step: ReplaceStep): ReplaceStep[] {
+function entryFixes(prior: Node, doc: Node, step: ReplaceStep): ReplaceStep[] {
   const area = areaOf(prior, step);
   if (!area) return [];
   const held = new Map<string, Fragment>();
@@ -185,4 +185,15 @@ export function entriesDeletedAgain(
     return node.type.name !== ENTRY;
   });
   return again;
+}
+
+// After a step that wrote footnote entries again, made as recorded, the steps that gave each entry
+// back the text it held, then the entries the shared steps added or deleted as they left them.
+export function textBack(
+  tr: Transform,
+  at: { prior: Node; origin: Node; step: Step | null },
+): Step[] {
+  if (!writesEntries(at.step)) return [];
+  const fixes = entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
+  return [...fixes, ...entriesAsShared(tr, { prior: at.prior, origin: at.origin, step: at.step })];
 }

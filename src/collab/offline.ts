@@ -17,15 +17,18 @@ import type {
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
+import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import { accessDrafts } from '../session/draft-access.js';
 import { type MergeConflict, mergeDocuments } from '../session/merge.js';
 import { resolveMergeConflict } from '../session/merge-conflicts.js';
+import { samePin } from '../session/open-document.js';
 import { createTrailingTimer } from '../utils/trailing-timer.js';
 import { isString } from '../utils/value-guards.js';
 import { readRoomDocument, type RoomReadOptions } from './convert.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { applyDocumentChange } from './flow-settle.js';
+import { resolveRoomScope } from './room-scope.js';
 import { getRoomSync } from './sync.js';
 import { tablesOf } from './table-diff.js';
 
@@ -69,7 +72,10 @@ export function restoreRoomDraft(doc: Doc, draft: RoomDraft, origin?: RoomOrigin
 /** What keeps a room document's drafts. */
 export interface RoomDraftsOptions {
   documentId: string;
-  drafts: DraftsAdapter;
+  /** With no adapter, keeps only the confirmed baseline in memory for reconnect. */
+  drafts?: DraftsAdapter | undefined;
+  /** Current unresolved changes, kept atomically with the room state. */
+  choices?: () => Pick<RoomDraft, 'conflicts' | 'placements'>;
   connection: RoomConnection<Doc>;
   /** Keeps the draft at once when the page is hidden or left. */
   lifecycle?: LifecycleAdapter | undefined;
@@ -105,15 +111,19 @@ export function captureRoomDraft(
   const { doc } = connection;
   const state = encodeStateAsUpdate(doc);
   const unconfirmed = connection.getUnconfirmedUpdates().map((update) => new Uint8Array(update));
-  const settled = unconfirmed.length === 0 && !connection.getState().hasUnconfirmedChanges;
-  return {
+  const status = connection.getState();
+  const settled = unconfirmed.length === 0 && !status.hasUnconfirmedChanges;
+  const draft: RoomDraft = {
     mode: 'room',
+    version: 2,
     generation: readRoomGeneration(doc),
     state,
     unconfirmed,
     confirmed: settled ? state : confirmed && new Uint8Array(confirmed),
     savedAt: now().toISOString(),
   };
+  if (status.access !== 'pending') draft.access = status.access;
+  return draft;
 }
 
 /**
@@ -124,7 +134,10 @@ export function captureRoomDraft(
  */
 export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
   const { documentId, drafts, connection } = options;
-  const access = accessDrafts(drafts, documentId);
+  const storage = drafts && accessDrafts(drafts, documentId);
+  let access = options.restored?.access;
+  const role = connection.getState().access;
+  if (role !== 'pending') access = role;
   const { doc } = connection;
   const now = options.now ?? (() => new Date());
   const delay = options.delay ?? DEFAULT_DELAY;
@@ -134,23 +147,26 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
   let unconfirmedBefore = connection.getState().hasUnconfirmedChanges;
   let connectedBefore = connection.getState().status === 'connected';
   let stopped = false;
+  let failed = false;
 
   const capture = (): RoomDraft => {
     const draft = captureRoomDraft(connection, { confirmed, now });
     // Keep the last acknowledged bytes even if the host transfers the returned snapshot.
     if (draft.confirmed === draft.state) confirmed = draft.state.slice();
-    return draft;
+    if (access) draft.access = access;
+    return options.choices ? { ...draft, ...structuredClone(options.choices()) } : draft;
   };
   const keep = () => {
     timer.cancel();
-    if (stopped) return Promise.resolve();
-    return access.put(capture()).then((result) => {
+    if (stopped || !storage) return Promise.resolve();
+    return storage.put(capture()).then((result) => {
+      failed = !result.ok;
       options.onKept?.(result);
     });
   };
   const timer = createTrailingTimer(delay, () => void keep());
   const schedule = () => {
-    if (!stopped) timer.schedule();
+    if (!stopped && storage) timer.schedule();
   };
 
   const onUpdate = () => schedule();
@@ -158,6 +174,10 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
   // What the document holds already, such as changes made before keeping started.
   schedule();
   const stopState = connection.subscribe((state) => {
+    if (state.access !== 'pending' && access !== state.access) {
+      access = state.access;
+      schedule();
+    }
     // The room confirmed every local change: the next draft kept takes that state as its base.
     if (unconfirmedBefore && !state.hasUnconfirmedChanges) schedule();
     // The connection is lost with every change confirmed: what the document holds now is the
@@ -179,7 +199,7 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
     flush: keep,
     stop: () => {
       // A draft still waiting to be kept holds changes no draft has, and nothing keeps it later.
-      if (timer.isPending()) void keep();
+      if (failed || timer.isPending()) void keep();
       stopped = true;
       timer.cancel();
       doc.off('update', onUpdate);
@@ -191,6 +211,8 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
 
 /** What a room draft's merge into a new generation's document gives. */
 export interface RoomDraftMerge {
+  /** Change to the new generation's pin. Null chooses the base, omission leaves the pin alone. */
+  pin?: TemplatePin | null;
   /** The change that takes the draft's offline edits into the document, or null for none. */
   transaction: Transaction | null;
   /**
@@ -198,6 +220,43 @@ export interface RoomDraftMerge {
    * The document keeps the new generation's version; `mine` is the draft's, to report.
    */
   leftovers: readonly MergeConflict[];
+}
+
+type DraftReading = { content: DocumentFile; pin: TemplatePin | null | undefined };
+
+function mergePin(
+  base: DraftReading | null,
+  mine: DraftReading,
+  theirs: TemplatePin | null,
+): Pick<RoomDraftMerge, 'pin' | 'leftovers'> {
+  const pin = mine.pin;
+  if (
+    pin === undefined ||
+    samePin(pin, theirs) ||
+    (base?.pin !== undefined && samePin(pin, base.pin))
+  )
+    return { leftovers: [] };
+  if (base?.pin !== undefined && samePin(base.pin, theirs)) return { pin, leftovers: [] };
+  const template = { mine: pin, theirs };
+  return { leftovers: [{ id: 'room:template', mine: null, theirs: null, template }] };
+}
+
+// A fixed section is supplied by its template. Merging independently generated covers
+// as reader edits would combine both sets of blocks in a single positional section.
+function editableChanges(draft: DraftReading, base: DocumentFile, source?: TemplateFile) {
+  const mine = draft.content;
+  if (!source || source.id !== draft.pin?.id) return mine;
+  const fixed = new Set(
+    source.sections
+      ?.filter((each) => each.required && each.editable === false)
+      .map((each) => each.name),
+  );
+  if (!fixed.size) return mine;
+  const sections = mine.sections.flatMap((section) => {
+    if (!section.name || !fixed.has(section.name)) return [section];
+    return base.sections.filter((each) => each.name === section.name);
+  });
+  return { ...mine, sections };
 }
 
 const EMPTY_DOCUMENT: DocumentFile = { formatVersion: 1, sections: [] };
@@ -213,6 +272,10 @@ export function mergeRoomDraft(
   state: EditorState,
   draft: RoomDraft,
   options: RoomReadOptions & {
+    /** The new generation's template. By default the bound room supplies it. */
+    pin?: TemplatePin | null;
+    /** The local template, to exclude its fixed sections while a competing pin is pending. */
+    draftTemplate?: TemplateFile | undefined;
     /** Retains the merged locations of edited blocks the new generation deleted, for settlement. */
     onDeletedPlacements?: (content: DocumentFile) => void;
   },
@@ -224,8 +287,16 @@ export function mergeRoomDraft(
   const base = draft.confirmed
     ? readDraftContent({ ...draft, state: draft.confirmed, unconfirmed: [] }, options)
     : null;
-  const theirs = writeDocumentFile(state.doc, { fragmentRules: options.fragmentRules });
-  const merge = mergeDocuments({ base: base ?? EMPTY_DOCUMENT, mine, theirs });
+  const template = options.pin === undefined ? boundPin(state) : options.pin;
+  const pin = mergePin(base, mine, template);
+  const theirs = writeDocumentFile(state.doc, { template, fragmentRules: options.fragmentRules });
+  const original = base?.content ?? EMPTY_DOCUMENT;
+  const source = pin.leftovers.length ? options.draftTemplate : undefined;
+  const merge = mergeDocuments({
+    base: original,
+    mine: editableChanges(mine, original, source),
+    theirs,
+  });
   const content = merge.conflicts.reduce(
     (merged, conflict) =>
       resolveMergeConflict(merged, conflict, { choice: 'theirs', newId: createElementId }),
@@ -235,7 +306,11 @@ export function mergeRoomDraft(
   const transaction = replaceDocumentContent(state, read.doc);
   if (options.onDeletedPlacements && merge.conflicts.some((each) => each.theirs === null))
     options.onDeletedPlacements(merge.content);
-  return { transaction: transaction.docChanged ? transaction : null, leftovers: merge.conflicts };
+  return {
+    ...pin,
+    transaction: transaction.docChanged ? transaction : null,
+    leftovers: [...merge.conflicts, ...pin.leftovers],
+  };
 }
 
 /**
@@ -249,10 +324,17 @@ export function sendRoomDocument(doc: Doc, { from, to }: { from: EditorState; to
   const held = readContent(to.schema, type);
   const base = held && !held.eq(from.doc) ? held : from.doc;
   if (base.eq(to.doc)) return;
-  const change = diffNodes(base, to.doc, { tables: tablesOf(type) });
+  const change = diffNodes(base, to.doc, { tables: tablesOf(type), shared: type });
   doc.transact(() => {
     applyDocumentChange(type, to.schema, change);
   });
+}
+
+function boundPin(state: EditorState) {
+  const sync = getRoomSync(state);
+  return sync
+    ? (readRoomDocument(sync.doc, { schema: state.schema, scope: sync.scope })?.template ?? null)
+    : null;
 }
 
 // Reads the draft from a temporary room, releasing its updates even if decoding fails.
@@ -260,7 +342,11 @@ function readDraftContent(draft: RoomDraft, options: RoomReadOptions) {
   const doc = new Doc();
   try {
     if (!restoreRoomDraft(doc, draft)) throw new Error('The cached room draft is incomplete.');
-    return readRoomDocument(doc, options);
+    const content = readRoomDocument(doc, options);
+    if (!content) return null;
+    const raw: unknown = resolveRoomScope(doc, options.scope).meta.getAttr('template');
+    const pin = raw === null ? null : (content.template ?? undefined);
+    return { content, pin };
   } finally {
     doc.destroy();
   }

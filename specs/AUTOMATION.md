@@ -43,12 +43,14 @@ Verification: `src/engine/automation.test.ts`, `e2e/automation.spec.ts`
 
 A `comment` edit shall anchor a new thread to a range of an element's text, or to several ranges (`at` as a list) in one element or more, which may overlap other threads, as one thread with one mark per range (`anchorCommentRanges`), refused whole when a range does not resolve, and hand the thread back, with its id, the quoted text (the ranges' texts joined by spaces), the comment and the actor, for the host to store.
 
-Implementation: `src/engine/automation.ts`, `src/engine/comments.ts`
-Verification: `src/engine/automation.test.ts`
+Validate every new thread against the final planned document after all edits and suggestion rewriting. Losing an entire new anchor refuses the batch as `invalid`, with the index of the comment edit. Overlapping ranges are allowed when their threads remain anchored. The pure `applyEdits` result is a plan. Hosts shall persist its threads only after a matching commit. The engine helper `dispatchEdits(view, plan, onCommit)` and the handle method `applyEdits(edits, options, onCommit)` report `pending` for an unconfirmed dispatch and `refused` for a known refusal. The callback is invoked once on commit, after checking the live anchors.
+
+Implementation: `src/engine/automation.ts`, `src/engine/comments.ts`, `src/engine/automation-anchors.ts`, `src/engine/automation-dispatch.ts`, `src/engine/dispatch-receipt.ts`, `src/components/document-editor/editor-handle.ts`
+Verification: `src/engine/automation.test.ts`, `src/engine/selection-actions.test.ts`
 
 ### DOCE-AUTOMATION-1.7 - Locked positions
 
-An edit at a locked position shall be refused as `locked`, whichever mode it is made in, as the edit lock would refuse its changes (`touchesLock`, DOCE-EDITING-4.1), so a change to a block holding a locked block is refused, an insertion beside a locked block that the lock lets through is not, and a batch the caller is told applied is never dropped once dispatched; as shall one that changes content the host owns (`isHostContentAt`, DOCE-EMBEDS-2.1): text, blocks or attributes inside an embed or a script block's output, and an embed's own attributes. A comment on that text, and inserting beside, replacing or deleting the whole block, are not refused.
+An edit at a locked position shall be refused as `locked`, whichever mode it is made in, as the edit lock would refuse its changes (`touchesLock`, DOCE-EDITING-4.1), so a change to a block holding a locked block is refused, an insertion beside a locked block that the lock lets through is not, and only a confirmed commit is reported as applied; as shall one that changes content the host owns (`isHostContentAt`, DOCE-EMBEDS-2.1): text, blocks or attributes inside an embed or a script block's output, and an embed's own attributes. A comment on that text, and inserting beside, replacing or deleting the whole block, are not refused.
 
 Implementation: `src/engine/automation.ts`, `src/engine/edit-lock.ts`
 Verification: `src/engine/automation.test.ts`
@@ -186,14 +188,18 @@ Verification: `src/engine/selection-actions.test.ts`
 
 ### DOCE-AUTOMATION-5.2 - The provider's answer, as the agent's
 
-`runSelectionAction(view, adapter, { action, instruction, mode, signal, newId })` shall ask the provider for the action on the selected passages and dispatch its answer as one batch (DOCE-AUTOMATION-1) by its agent, with the session that answered: each replacement as the agent's suggestion, or written directly with `mode: 'direct'`, and each comment as a thread, which the result gives for the host to store. The handle's `runSelectionAction(adapter, options)` runs it on the editor's view.
+`runSelectionAction(view, adapter, { action, instruction, mode, signal, newId })` shall ask the provider for the action on the selected passages and dispatch its answer as one batch (DOCE-AUTOMATION-1) by its agent, with the session that answered: each replacement as the agent's suggestion, or written directly with `mode: 'direct'`, and each comment as a thread, which the result gives for the host to store. The handle’s `runSelectionAction(options)` runs it on the editor’s view with the configured adapter.
 
-Implementation: `src/engine/selection-actions.ts`, `src/components/document-editor/editor-handle.ts`
-Verification: `src/engine/selection-actions.test.ts`, `e2e/automation.spec.ts`
+Only a committed answer returns threads. A queued dispatch returns `{ ok: false, error: { kind: "pending" } }` until the view or controlled editor installs its state. The optional `onCommit({ threads })` callback runs once on success, including a later commit of a queued transaction. The editor consumes the receipt before the callback runs so a synchronous follow-up edit or selection change cannot repeat it. A dropped dispatch has no callback. A provider returning no edits succeeds immediately with an empty list.
+
+Implementation: `src/engine/selection-actions.ts`, `src/components/document-editor/editor-handle.ts`, `src/engine/automation-dispatch.ts`, `src/engine/dispatch-receipt.ts`
+Verification: `src/engine/selection-actions.test.ts`, `src/components/document-editor/document-editor.test.tsx`, `e2e/automation.spec.ts`
 
 ### DOCE-AUTOMATION-5.3 - Answers that do not go in
 
 An action shall resolve `{ ok: true, value: { threads } }`, or write nothing and say why (`{ ok: false, error: { kind } }`, the provider's or the batch's own error as `cause`) when nothing is selected (`empty`), the provider fails (`host`), the signal aborts or the editor is gone before the answer (`aborted`), a change lies outside the passages it was asked about (`outside`, `createSelectionActionEdits`), or the batch is refused (`refused`): each replacement and comment expects the text its passage held when the provider was asked, so text the writer changed meanwhile is never written over (`stale`). A rejected provider request returns an unavailable host result. An already cancelled request or a destroyed view sends no selected text to the provider.
+
+An affected block must still be the same immutable revision requested by the action. Any edit to that block, even one that leaves identical text at an offset or targets a zero-width insertion, invalidates the answer as `stale`. An unrelated block may change. A known dispatch refusal returns no threads. An unconfirmed dispatch reports `pending` as in DOCE-AUTOMATION-5.2.
 
 Implementation: `src/engine/selection-actions.ts`
 Verification: `src/engine/selection-actions.test.ts`

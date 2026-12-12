@@ -2,6 +2,7 @@
 // shared rooms for room mode, and the page's lifecycle.
 
 import type { DocumentFile } from '../model/format/document-format.js';
+import type { MergeConflict } from '../session/merge.js';
 import type { HostCallOptions, HostResult } from './adapters.js';
 
 /**
@@ -19,6 +20,13 @@ export type DocumentDraft =
     }
   | {
       mode: 'room';
+      /** Unversioned drafts predate saved access and pending choices. */
+      version?: 2;
+      /** The last access granted by the room, carried across offline visits. */
+      access?: 'read-only' | 'read-write';
+      /** Unsettled choices and the locations of edited blocks removed from the room. */
+      conflicts?: readonly MergeConflict[];
+      placements?: DocumentFile | null;
       /** The room generation the state belongs to, or null when the room named none. */
       generation: string | null;
       /** The shared document's state, encoded as one update. */

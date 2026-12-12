@@ -22,6 +22,9 @@ import {
 import { WRAPPING_LAYOUT_PRESET } from '../model/layout/layout-sections.js';
 import { LAYOUT_SECTION_NODE } from '../model/schema/block-layout-nodes.js';
 import { findDocumentLayoutPreset } from '../model/schema/layout-presets.js';
+import { validId } from './element-id-counts.js';
+import { overflowSections } from './layout-overflow.js';
+import { notePlacement } from './placement.js';
 
 /** A layout section and its position. */
 export interface LayoutSectionAt {
@@ -51,9 +54,6 @@ export function getActiveLayoutPreset(state: EditorState): string | null {
 
 const isEmptyParagraph = (node: ProseMirrorNode) =>
   node.type.name === 'paragraph' && node.content.size === 0;
-
-const isEmptyColumn = (column: ProseMirrorNode) =>
-  column.childCount === 1 && isEmptyParagraph(column.child(0));
 
 function emptyColumns(schema: Schema, count: number): ProseMirrorNode[] {
   const { layout_column: column, paragraph } = schema.nodes;
@@ -109,14 +109,9 @@ function changePreset(state: EditorState, at: LayoutSectionAt, preset: string) {
   }
   const starts: number[] = [];
   node.forEach((_column, offset) => starts.push(pos + 1 + offset));
-  const surplus = node.children.slice(target).filter((column) => !isEmptyColumn(column));
-  const groups: ProseMirrorNode[][] = [];
-  for (let first = 0; first < surplus.length; first += target) {
-    groups.push(surplus.slice(first, first + target));
-  }
   tr.delete(starts[target] ?? end, end);
   const below = tr.mapping.map(pos + node.nodeSize);
-  const sections = groups.flatMap((group) => sectionOf(state.schema, preset, group) ?? []);
+  const sections = overflowSections(node, preset, target);
   tr.insert(below, sections);
   followMovedColumn(tr, state, { node, starts, sections, below });
   return tr;
@@ -163,7 +158,11 @@ export function setLayoutPreset(preset: string): Command {
     if (!findDocumentLayoutPreset(preset)) return false;
     const at = findLayoutSection(state);
     if (!at) return insertSection(state, preset, dispatch);
-    if (dispatch) dispatch(changePreset(state, at, preset).scrollIntoView());
+    if (dispatch) {
+      const tr = changePreset(state, at, preset);
+      notePlacement(tr, at.node, (id) => ({ kind: 'columns', id, preset }));
+      dispatch(tr.scrollIntoView());
+    }
     return true;
   };
 }
@@ -204,6 +203,8 @@ export function moveLayoutSection(direction: -1 | 1): Command {
     const tr = state.tr.delete(siblingPos, siblingPos + sibling.nodeSize);
     const sectionPos = tr.mapping.map(at.pos);
     tr.insert(direction < 0 ? sectionPos + at.node.nodeSize : sectionPos, sibling);
+    const other = validId(sibling);
+    if (other) notePlacement(tr, at.node, (id) => ({ kind: 'swap', id, other }));
     dispatch(tr.scrollIntoView());
     return true;
   };

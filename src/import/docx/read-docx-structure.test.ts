@@ -6,7 +6,8 @@ import {
   run,
   style,
 } from '../../../test/fixtures/docx/build-docx-fixture.js';
-import type { StoredNode } from '../../model/format/document-format.js';
+import type { DocumentFile, StoredNode } from '../../model/format/document-format.js';
+import { writeDocx } from '../../model/format/docx.js';
 import { storedBodyOf, storedCaptionText } from '../../model/schema/caption-content.js';
 import { type DocxRead, type DocxReadOptions, readDocx } from './read-docx.js';
 
@@ -87,7 +88,12 @@ const body = (heading: string) => [
   paragraph(run('Annex B Extra'), style('Heading1')),
 ];
 
-const styledHeading = (text: string, id = 'Heading1') => paragraph(run(text), style(id));
+const variable = (key: string) => ({ type: 'variable', attrs: { key } });
+
+const personField = (text: string) =>
+  '<w:sdt><w:sdtPr><w:tag w:val="variable:person"/></w:sdtPr><w:sdtContent>' +
+  run(text) +
+  '</w:sdtContent></w:sdt>';
 
 describe('reading the structure of word processing documents', () => {
   it('DOCE-IMPORT-2.2 DOCE-IMPORT-2.4 honors disabled page breaks and table headers', async () => {
@@ -278,18 +284,96 @@ describe('reading the structure of word processing documents', () => {
     expect(codes(result)).toContain('not-imported field-as-text 1');
   });
 
-  it('DOCE-IMPORT-2.12 takes typed numbers off headings, across runs, keeping meaningful numbers', async () => {
-    const result = await read([
-      paragraph(`${run('1.', '<w:b/>')}${run('2.3 ')}${run('Split', '<w:i/>')}`, style('Heading2')),
-      heading('A.1 Appendix part'),
-      heading('IV. Roman'),
-      heading('B) Lettered'),
-      heading('7\tTabbed'),
-      heading('3D models'),
-      heading('2024 Results'),
-      heading('F-16 Upgrades'),
-      paragraph(run('1 Not a heading')),
+  it('DOCE-IMPORT-2.12 keeps names and decimal headings by default and during detection', async () => {
+    const titles = ['A. Smith', '3.5 mm connector', '0.5 percent growth'];
+    const source = titles.map((value) => heading(value));
+    const result = await read(source);
+    expect(blocks(result).map(textOf)).toEqual(titles);
+    expect(result.value.removedHeadingNumbers).toBeUndefined();
+    const checked = await read(source, { headingNumbers: 'detect' });
+    expect(blocks(checked).map(textOf)).toEqual(titles);
+  });
+
+  it.each([
+    { mode: 'detect', titles: ['1. First', '2. Second'] },
+    { mode: 'preserve', titles: ['A. Smith', '3.5 mm connector', '0.5 percent growth'] },
+  ] as const)(
+    'DOCE-IMPORT-2.12 keeps natively numbered headings on a Word round trip in $mode mode',
+    async ({ mode, titles }) => {
+      const file: DocumentFile = {
+        formatVersion: 1,
+        sections: [
+          {
+            content: titles.map((text) => ({
+              type: 'heading',
+              attrs: { level: 1 },
+              content: [{ type: 'text', text }],
+            })),
+          },
+        ],
+      };
+      const imported = await readDocx(writeDocx(file), { headingNumbers: mode });
+      if (!imported.ok) throw new Error(imported.error.message);
+      expect(blocks(imported).map(textOf)).toEqual(titles);
+      expect(imported.value.removedHeadingNumbers).toBeUndefined();
+    },
+  );
+
+  it.each(['legacy', 'detect'] as const)(
+    'DOCE-IMPORT-2.12 groups skipped levels in source and warning order with %s',
+    async (headingNumbers) => {
+      const result = await read(
+        [heading('1 Scope'), heading('1.1 Details', 'Heading8'), heading('2 End')],
+        { headingNumbers },
+      );
+      expect(blocks(result).map(textOf)).toEqual(['Scope', 'Details', 'End']);
+      expect(result.value.removedHeadingNumbers?.map(({ prefix }) => prefix)).toEqual([
+        '1 ',
+        '1.1 ',
+        '2 ',
+      ]);
+      expect(result.value.warnings.map(({ code, count }) => [code, count])).toEqual([
+        ['heading-level-clamped', 1],
+        ['heading-number-removed', 3],
+      ]);
+    },
+  );
+
+  it('DOCE-IMPORT-2.12 trims corroborated sequences in detect mode and reports the exact changes', async () => {
+    const result = await read(
+      [heading('1. Intro'), heading('1.1 Start', 'Heading2'), heading('2. End')],
+      { headingNumbers: 'detect' },
+    );
+    expect(blocks(result).map(textOf)).toEqual(['Intro', 'Start', 'End']);
+    expect(result.value.removedHeadingNumbers).toEqual([
+      { section: 0, block: 0, heading: '1. Intro', prefix: '1. ' },
+      { section: 0, block: 1, heading: '1.1 Start', prefix: '1.1 ' },
+      { section: 0, block: 2, heading: '2. End', prefix: '2. ' },
     ]);
+    const interrupted = await read([heading('1. Intro'), heading('3. End')], {
+      headingNumbers: 'detect',
+    });
+    expect(blocks(interrupted).map(textOf)).toEqual(['1. Intro', '3. End']);
+  });
+
+  it('DOCE-IMPORT-2.12 takes typed numbers off headings across runs under the legacy policy', async () => {
+    const result = await read(
+      [
+        paragraph(
+          `${run('1.', '<w:b/>')}${run('2.3 ')}${run('Split', '<w:i/>')}`,
+          style('Heading2'),
+        ),
+        heading('A.1 Appendix part'),
+        heading('IV. Roman'),
+        heading('B) Lettered'),
+        heading('7\tTabbed'),
+        heading('3D models'),
+        heading('2024 Results'),
+        heading('F-16 Upgrades'),
+        paragraph(run('1 Not a heading')),
+      ],
+      { headingNumbers: 'legacy' },
+    );
     expect(blocks(result).map((node) => node.content)).toEqual([
       [{ type: 'text', text: 'Split', marks: [{ type: 'italic' }] }],
       [{ type: 'text', text: 'Appendix part' }],
@@ -305,24 +389,72 @@ describe('reading the structure of word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.12 takes off bare numbers before a space only where the headings count up from 1', async () => {
-    const counted = await read([
-      styledHeading('1 Scope'),
-      styledHeading('1.1 Details', 'Heading2'),
-      styledHeading('2 Conclusion'),
-    ]);
+    const options = { headingNumbers: 'legacy' } as const;
+    const counted = await read(
+      [heading('1 Scope'), heading('1.1 Details', 'Heading2'), heading('2 Conclusion')],
+      options,
+    );
     expect(blocks(counted).map(textOf)).toEqual(['Scope', 'Details', 'Conclusion']);
-    const continued = await read([
-      styledHeading('1 Scope'),
-      styledHeading('1.1 Details', 'Heading2'),
-    ]);
+    const continued = await read([heading('1 Scope'), heading('1.1 Details', 'Heading2')], options);
     expect(blocks(continued).map(textOf)).toEqual(['Scope', 'Details']);
-    const alone = await read([styledHeading('1 Scope'), styledHeading('Details', 'Heading2')]);
+    const alone = await read([heading('1 Scope'), heading('Details', 'Heading2')], options);
     expect(blocks(alone).map(textOf)).toEqual(['1 Scope', 'Details']);
-    const fleet = await read([
-      styledHeading('100 Hour Inspection'),
-      styledHeading('747 Fleet Data'),
-    ]);
+    const fleet = await read([heading('100 Hour Inspection'), heading('747 Fleet Data')], options);
     expect(blocks(fleet).map(textOf)).toEqual(['100 Hour Inspection', '747 Fleet Data']);
+  });
+
+  it('DOCE-IMPORT-2.2 preserves fixed variable results and distinguishes empty, missing and page values', async () => {
+    const file: DocumentFile = {
+      formatVersion: 1,
+      values: { person: 'Ann', empty: '' },
+      sections: [
+        {
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                variable('person'),
+                variable('person'),
+                variable('empty'),
+                variable('missing'),
+                variable('page.current'),
+                variable('page.total'),
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const bytes = writeDocx(file);
+    const imported = await readDocx(bytes);
+    if (!imported.ok) throw new Error(imported.error.message);
+    expect(imported.value.file.values).toEqual({ person: 'Ann', empty: '' });
+    expect(imported.value.valueConflicts).toBeUndefined();
+    const discarded = await readDocx(bytes, { cachedValues: 'discard' });
+    if (!discarded.ok) throw new Error(discarded.error.message);
+    expect(discarded.value.file.values).toBeUndefined();
+    expect(blocks(discarded)).toEqual(blocks(imported));
+    const missing = await read([
+      paragraph('<w:sdt><w:sdtPr><w:tag w:val="variable:missing"/></w:sdtPr></w:sdt>'),
+    ]);
+    expect(missing.value.file.values).toBeUndefined();
+  });
+
+  it('DOCE-IMPORT-2.2 reports ambiguous cached values without choosing one for the host', async () => {
+    const result = await read(
+      [paragraph(personField('Ann') + personField('Bob') + personField('Bob'))],
+      {
+        cachedValues: 'preserve',
+      },
+    );
+    expect(result.value.file.values).toBeUndefined();
+    expect(result.value.valueConflicts).toEqual({ person: ['Ann', 'Bob'] });
+    expect(result.value.warnings).toContainEqual({
+      code: 'variable-value-conflict',
+      detail: 'person',
+      group: 'not-imported',
+      count: 1,
+    });
   });
 
   it('DOCE-IMPORT-2.2 reads headings deeper than six levels at the sixth, and titles only in the body', async () => {

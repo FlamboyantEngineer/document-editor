@@ -10,6 +10,8 @@ A paginated, template-driven document editor for React, built on [`@flamboyanten
 
 The library is in early `0.x` development and has no release yet.
 
+Upgrading an existing integration? Read the [migration guide](docs/MIGRATION.md) for the coordinated room rollout, session API changes, layout requirements and file conversion defaults.
+
 ## Start here
 
 The smallest working editor: an in-memory store with one empty document, a session that loads it and saves after each pause, and the editor showing it. A real host passes its own adapters in place of `createMemoryHost` ([specs/HOST-ADAPTERS.md](specs/HOST-ADAPTERS.md)).
@@ -77,6 +79,7 @@ The other props, from side panels (`panels`) to the zoom, each name a spec in th
 | `@flamboyantengineer/document-editor/host`     | Host adapter contracts, capabilities and an in-memory host.                                 |
 | `@flamboyantengineer/document-editor/model`    | The document schema and stored-markup helpers, safe to import on a server.                  |
 | `@flamboyantengineer/document-editor/document` | Operations on whole documents that need no editor view, safe on a server.                   |
+| `@flamboyantengineer/document-editor/room`     | Shared document sessions and their React hook. Requires `@y/y` and `lib0`.                  |
 | `@flamboyantengineer/document-editor/collab`   | The shared-room binding and the conversion a room server runs, safe on a server.            |
 | `@flamboyantengineer/document-editor/import`   | Documents of other formats read into stored documents, and content composed into templates. |
 
@@ -84,9 +87,31 @@ The other props, from side panels (`panels`) to the zoom, each name a spec in th
 
 The package is ESM only. A CommonJS server on Node 22 can `require()` the server entries; with TypeScript it compiles them under `module: node20` (TypeScript 5.9 or later), since `module: node16` refuses to `require` an ES module. Such a server loads its own CommonJS copy of ProseMirror beside the library's ES module one, so it hands the library stored documents, not ProseMirror objects: every server job has a stored-file function in `./document` (FORMAT.md §9).
 
+### Choosing a session
+
+Store-only hosts keep `createDocumentSession({ host, documentId, mode: 'store' })` or `useDocumentSession` at the package root. They can omit both room peers.
+
+For a shared room, install `@y/y@14.0.0-rc.23` and `lib0@1.0.0-rc.22` and supply `host.collaboration`. Replace `createDocumentSession({ host, documentId, mode: 'room' })` with `createRoomSession({ host, documentId })` from `@flamboyantengineer/document-editor/room`. That entry also exports `useRoomSession` for React and `RoomSessionOptions` for typed hosts. Pass `fieldKey` and `presence` there. Keep `autosaveDelay` on store sessions.
+
+A host that previously passed a union of modes can choose the factory explicitly. This example requires the room peers because it supports both modes.
+
+```ts
+import { createDocumentSession, type SessionMode } from '@flamboyantengineer/document-editor';
+import type { EditorHost } from '@flamboyantengineer/document-editor/host';
+import { createRoomSession } from '@flamboyantengineer/document-editor/room';
+
+function open(host: EditorHost, documentId: string, mode: SessionMode) {
+  return mode === 'room'
+    ? createRoomSession({ host, documentId })
+    : createDocumentSession({ host, documentId, mode });
+}
+```
+
+In React, mount separate store and room components so each calls one hook unconditionally. Both work with `DocumentSessionBoundary`. Applications can defer loading the room component until needed. The room entry loads its binding before it asks the host for a connection.
+
 ## Tested set
 
-The library has no release yet, so a host installs it, the base component library and the collaboration tools from Git, by commit. `npm run check:consumer` packs the built package and installs it into an empty consumer beside the packages below with strict peers and no overrides of the packages it ships with or shares, then installs again with `npm ci`. Its one override (`toolingOverrides` in `scripts/tested-set.json`) holds `vite-plus`, which the base component library names only as an optional tooling peer, at 1.9.0: 1.10.0 requires `oxlint` 1.97.0, while the pinned base library's optional peer is 1.96.0. The check imports the packed client and server entries and requires one copy each of React, ProseMirror, Yjs, `lib0` and the base component library. CI runs it on every pull request.
+The library has no release yet, so a host installs it, the base component library and the collaboration tools from Git, by commit. `npm run check:consumer` packs the built package and installs it into an empty consumer beside the packages below with strict peers and no overrides of the packages it ships with or shares, then installs again with `npm ci`. Its one override (`toolingOverrides` in `scripts/tested-set.json`) holds `vite-plus`, which the base component library names only as an optional tooling peer, at 1.9.0: 1.10.0 requires `oxlint` 1.97.0, while the pinned base library's optional peer is 1.96.0. The check first installs a store-only consumer without the two room peers or the collaboration tools. Both consumers include KaTeX to exercise the editor's dynamic imports. They resolve the TypeScript declarations, run a session in Node and bundle it with Webpack and esbuild. The full check imports the packed client and server entries and requires one copy each of React, ProseMirror, Yjs, `lib0` and the base component library. CI runs it on every pull request.
 
 | Package                                   | Tested                              |
 | ----------------------------------------- | ----------------------------------- |

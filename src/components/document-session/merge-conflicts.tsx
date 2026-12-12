@@ -5,6 +5,7 @@
 import { Banner } from '@flamboyantengineer/ui-components/banner';
 import { Button, ButtonGroup } from '@flamboyantengineer/ui-components/button';
 import { createInlineWordDiff, InlineTextDiff } from '@flamboyantengineer/ui-components/text-diff';
+import type { TemplatePin } from '../../model/format/template-format.js';
 import type { DocumentSession } from '../../session/document-session.js';
 import type { MergeConflict } from '../../session/merge.js';
 import { canKeepBoth } from '../../session/merge-conflicts.js';
@@ -20,6 +21,8 @@ export interface MergeConflictsLabels {
   readonly changed: string;
   /** A block one side deleted and the other changed. */
   readonly deleted: string;
+  readonly template: string;
+  readonly baseTemplate: string;
   readonly keepMine: string;
   readonly keepTheirs: string;
   readonly keepBoth: string;
@@ -29,6 +32,8 @@ const DEFAULT_LABELS: MergeConflictsLabels = {
   region: 'Changes saved by another writer',
   changed: 'Another writer changed this block too',
   deleted: 'One of you deleted this block while the other changed it',
+  template: 'You chose different templates',
+  baseTemplate: 'Base template',
   keepMine: 'Keep mine',
   keepTheirs: 'Keep theirs',
   keepBoth: 'Keep both',
@@ -60,6 +65,27 @@ function Conflict({
 }) {
   const settle = (choice: 'mine' | 'theirs' | 'both') =>
     void session.resolveConflict(conflict.id, choice);
+  if (conflict.template) {
+    const name = (pin: TemplatePin | null) =>
+      pin ? [pin.id, pin.revision].filter(Boolean).join(' · ') : labels.baseTemplate;
+    return (
+      <Banner
+        {...hooks.slot('conflict', { kind: 'template' })}
+        tone="warning"
+        title={labels.template}
+        actions={
+          <ButtonGroup aria-label={labels.template}>
+            <Button onPress={() => settle('mine')}>
+              {labels.keepMine} ({name(conflict.template.mine)})
+            </Button>
+            <Button onPress={() => settle('theirs')}>
+              {labels.keepTheirs} ({name(conflict.template.theirs)})
+            </Button>
+          </ButtonGroup>
+        }
+      />
+    );
+  }
   const deleted = !conflict.mine || !conflict.theirs;
   const title = deleted ? labels.deleted : labels.changed;
   return (

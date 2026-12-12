@@ -4,43 +4,38 @@
 
 import type { Doc } from '@y/y';
 import type { Schema } from 'prosemirror-model';
-import { movedDocument } from '../engine/template-move.js';
-import type { HostResult, SavedState } from '../host/adapters.js';
+import type { EditorState } from 'prosemirror-state';
+import type { AwarenessPresenceOptions } from '../collab/awareness.js';
 import { hostResult } from '../host/host-result.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
-import type {
-  DocumentSession,
-  DocumentSessionOptions,
-  SessionDocument,
-} from './document-session.js';
+import type { DocumentSession, SessionOptions } from './document-session.js';
 import type { DraftOffer } from './drafts.js';
-import { failure, loadPinnedTemplate, samePin } from './open-document.js';
+import { samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
 import { createRoomDrafts } from './room-drafts.js';
-import {
-  failRoomOpen,
-  followRoom,
-  leaveRoom,
-  mayRepairRoom,
-  readConnection,
-} from './room-follow.js';
-import {
-  type OpenedRoom,
-  openRoom,
-  roomContent,
-  type RoomDraft,
-  roomFailure,
-  whenKept,
-} from './room-open.js';
+import { failRoomOpen, followRoom, leaveRoom, mayRepairRoom, mayWriteRoom } from './room-follow.js';
+import { type OpenedRoom, openRoom, type RoomDraft, roomFailure, whenKept } from './room-open.js';
 import { CONNECTING, createRoomPause, trackRoomOpening } from './room-pause.js';
+import { readOpening, refusedDraft } from './room-read.js';
 import { reloadRoom } from './room-reload.js';
 import { roomRefusal } from './room-status.js';
+import { roomSetTemplate } from './room-template.js';
 import { roomUpdate } from './room-update.js';
-import { followSession, withCapabilities } from './session-follow.js';
-import { createSessionStores, defaultState, type SessionStores } from './store-session.js';
-import { changeTemplate, type TemplateCommit } from './template-change.js';
+import { followSession } from './session-follow.js';
+import { createSessionStores, type SessionStores } from './store-session.js';
 import { createValueStore } from './value-store.js';
+
+/** Options for opening a shared room. */
+export interface RoomSessionOptions extends SessionOptions {
+  /** Independent field within the shared room. */
+  fieldKey?: string | undefined;
+  /**
+   * How the room's presence tells the reader's own input (`isReader`), and whether their caret is
+   * shared from the start (`placed`); room mode only (DOCE-SESSION-3.9).
+   */
+  presence?: Pick<AwarenessPresenceOptions, 'isReader' | 'placed'> | undefined;
+}
 
 // Room mode opens on its draft by itself, so it offers none to restore.
 const NO_DRAFT_OFFER: Pick<DocumentSession, 'draft' | 'restoreDraft' | 'discardDraft'> = {
@@ -49,53 +44,18 @@ const NO_DRAFT_OFFER: Pick<DocumentSession, 'draft' | 'restoreDraft' | 'discardD
   discardDraft: () => undefined,
 };
 
-// The document the room holds, read for the editor with the room's plugins.
-async function readRoom(
-  room: OpenedRoom,
-  options: DocumentSessionOptions & { schema: Schema; stores: SessionStores; signal: AbortSignal },
-): Promise<HostResult<{ document: SessionDocument; saved: SavedState | null }>> {
-  const { connection, capabilities } = room;
-  const shared = connection.doc;
-  if (room.binding.shared !== shared) room.binding = room.rebind(shared);
-  const { binding } = room;
-  const pin = binding.pin();
-  const template = await hostResult(() => loadPinnedTemplate(options.host, pin, options.signal));
-  if (!options.signal.aborted && (shared !== connection.doc || !samePin(pin, binding.pin()))) {
-    return readRoom(room, options);
-  }
-  if (!template.ok) return template;
-  const content = roomContent(binding);
-  if (!content.ok) return content;
-  const doc = content.value ?? options.schema.topNodeType.createAndFill();
-  if (!doc) throw new Error('The schema cannot make an empty document.');
-  const create = options.createState ?? defaultState(options.schema);
-  const state = options.stores.withTemplate(template.value.template, () =>
-    create(doc, { ...options.stores.context, room: { plugins: binding.plugins } }),
-  );
-  const shown = { state, template: template.value.template, pin, templateUpdate: null };
-  const cached = room.draft !== null;
-  const { gate } = readConnection(connection.getState(), { cached, hasSynced: !cached });
-  const document: SessionDocument = withCapabilities(
-    { ...shown, capabilities, editingMode: 'read' },
-    capabilities,
-    gate,
-  );
-  return { ok: true, value: { document, saved: template.value.saved } };
-}
-
 // What a room session runs on: its stores, its drafts and the room it is connected to now.
 export interface RoomRun {
-  options: DocumentSessionOptions & { schema: Schema };
+  options: RoomSessionOptions & { schema: Schema };
   signal: AbortSignal;
   stores: SessionStores;
   drafts: ReturnType<typeof createRoomDrafts>;
   follow: ReturnType<typeof followSession>;
-  showPin: (
-    pin: TemplatePin | null,
-    binding: RoomBinding,
-    commit?: TemplateCommit,
-  ) => Promise<HostResult<null>>;
+  followPin: (binding: RoomBinding, pin: TemplatePin | null) => void;
   current: {
+    takePin?: ((state: EditorState) => void) | undefined;
+    recovery: RoomDraft | null;
+    replaceOpening?: ((next: Promise<boolean>) => void) | undefined;
     room: OpenedRoom | null;
     opening: Promise<boolean> | null;
     stops: (() => void)[];
@@ -128,36 +88,45 @@ async function loadRoom(run: RoomRun, how: RoomOpening): Promise<boolean> {
     fieldKey,
     reader,
     mayEdit: (doc: Doc) => mayRepairRoom(run, doc),
+    canWrite: (doc: Doc) => mayWriteRoom(run, doc),
   };
   const opened = await hostResult(() => openRoom(host, connecting, syncing));
-  const opening = { ...options, stores, signal };
-  const read = opened.ok
-    ? await hostResult(async () => {
-        const room = opened.value;
-        let latest = await readRoom(room, opening);
-        // The connection can replace its document again before the completed read is published.
-        while (!signal.aborted && room.binding.shared !== room.connection.doc)
-          latest = await readRoom(room, opening);
-        return latest;
-      })
-    : opened;
-  if (signal.aborted || !opened.ok || !read.ok) {
-    if (opened.ok) opened.value.connection.destroy();
-    if (!read.ok) failRoomOpen(run, stores.document.get(), read.error);
+  if (!opened.ok) {
+    failRoomOpen(run, stores.document.get(), opened.error);
     return false;
   }
   const room = opened.value;
+  const read = await readOpening(room, run, merged);
+  // A cached template may be unavailable precisely because its generation was replaced.
+  // Check again after the lookup, even if it failed, before treating that error as terminal.
+  const refused = refusedDraft(room);
+  if (!signal.aborted && refused) {
+    current.recovery = refused;
+    room.connection.destroy();
+    return joinAgain(run, { merged: refused, skipDraft: true });
+  }
+  if (signal.aborted || !read.ok) {
+    room.connection.destroy();
+    if (!read.ok) failRoomOpen(run, stores.document.get(), read.error);
+    return false;
+  }
+  const choices = read.value.choices;
+  if (choices.conflicts.length) room.pausing.set(true);
   followRoom(run, room, {
     shown: read.value.document,
     reload: (reload) => reloadRoom(run, room, reload),
-    reopen: (draft) => void joinAgain(run, { merged: draft, skipDraft: true }),
+    reopen: (draft) => {
+      current.recovery = draft;
+      void joinAgain(run, { merged: draft, skipDraft: true });
+    },
   });
   if (signal.aborted || current.room !== room) return false;
   run.follow.followTemplate(read.value.document.pin, read.value.saved);
-  const pin = room.binding.pin();
-  if (!samePin(pin, read.value.document.pin)) await run.showPin(pin, room.binding);
-  await run.drafts.start(room, merged);
+  run.followPin(room.binding, room.binding.pin());
+  await run.drafts.start(room, choices);
   if (signal.aborted || current.room !== room) return false;
+  current.recovery = null;
+  if (choices.conflicts.length) room.pausing.set(false);
   status.set({ ...status.get(), load: 'ready' });
   return true;
 }
@@ -197,33 +166,21 @@ function rejoinRefusedRoom(run: RoomRun): Promise<boolean> | null {
   });
 }
 
-function roomSetTemplate(run: RoomRun): DocumentSession['setTemplate'] {
-  const { stores } = run;
-  const allowed = () => stores.document.get()?.editingMode === 'edit';
-  return (requestedPin) => {
-    const binding = run.current.room?.binding;
-    if (!binding || !allowed()) {
-      const error = binding
-        ? failure('denied', 'The reader may not change the template.')
-        : failure('unavailable', 'The room is not open.');
-      return Promise.resolve({ ok: false, error });
-    }
-    // The pin and the content moved to the template reach the room in one change.
-    const pin = requestedPin ? { ...requestedPin } : null;
-    return run.showPin(pin, binding, {
-      allowed,
-      apply: (template) =>
-        stores.withTemplate(template, () => {
-          binding.setPin(pin, (held) => movedDocument(held, template));
-          const shown = stores.document.get();
-          return shown ? binding.held(shown.state) : undefined;
-        }),
-    });
-  };
+// Save is also Retry in the editor's status bar.
+function retryRoom(run: RoomRun): Promise<boolean> | null {
+  const { current, signal } = run;
+  if (signal.aborted) return Promise.resolve(false);
+  if (current.opening) return current.opening;
+  if (current.recovery) return joinAgain(run, { merged: current.recovery, skipDraft: true });
+  if (!current.room && run.stores.status.get().load === 'failed')
+    return joinAgain(run, FIRST_OPENING);
+  if (current.room?.retryTemplate) return current.room.retryTemplate();
+  if (current.room?.draftError.get()) return run.drafts.retry(current.room);
+  return rejoinRefusedRoom(run);
 }
 
 // Keep the active binding's edits before disconnecting, even when close is called from a listener.
-function roomClosing(run: RoomRun, controller: AbortController, commit: () => void) {
+function roomClosing(run: RoomRun, controller: AbortController, commit: () => boolean) {
   let closing = false;
   return () => {
     if (closing) return;
@@ -240,7 +197,7 @@ function roomClosing(run: RoomRun, controller: AbortController, commit: () => vo
 }
 
 /** Opens a document in its shared room (DOCE-SESSION-3.2 to 3.6). */
-export function createRoomSession(options: DocumentSessionOptions): DocumentSession {
+export function createRoomSession(options: RoomSessionOptions): DocumentSession {
   const { host, documentId } = options;
   const schema = options.schema ?? createDocumentSchema();
   const controller = new AbortController();
@@ -249,14 +206,17 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
   stores.connection.set(CONNECTING);
   const { status, document } = stores;
   const commit = () => {
-    const shown = document.get();
-    if (shown) run.current.room?.binding.flush(shown.state);
     stores.pending.commit();
+    const shown = document.get();
+    return !!shown && run.current.room?.binding.commit(shown.state) === true;
   };
-  const flush = () => {
-    commit();
+  const flush = (pause = false) => {
+    const sent = commit();
     const opened = run.current.room;
-    return opened ? whenKept(opened.connection) : Promise.resolve(true);
+    if (pause) opened?.pausing.set(true);
+    if (!sent || !opened || opened.unreadable.get() || opened.draftError.get())
+      return Promise.resolve(false);
+    return whenKept(opened.connection);
   };
   const follow = followSession({
     host,
@@ -265,18 +225,6 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     onLeave: () => void flush(),
     gate: () => stores.connection.get()?.gate ?? null,
   });
-  const showPin = async (
-    pin: TemplatePin | null,
-    binding: RoomBinding,
-    commit?: TemplateCommit,
-  ) => {
-    const isCurrent = () => run.current.room?.binding === binding;
-    const changed = await changeTemplate({ host, signal, isCurrent, commit }, stores, pin);
-    if (!changed.ok) return changed;
-    if (isCurrent() && samePin(document.get()?.pin ?? null, pin))
-      follow.followTemplate(pin, changed.value.saved);
-    return { ok: true as const, value: null };
-  };
   const run: RoomRun = {
     options: { ...options, schema },
     signal,
@@ -286,12 +234,16 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
       schema,
       stores,
       isCurrent: (room) => run.current.room === room && !signal.aborted,
+      setTemplate: (pin) => roomSetTemplate(run, true)(pin),
     }),
     follow,
-    showPin,
-    current: { room: null, opening: null, stops: [], stopPin: () => undefined },
+    followPin: (binding, pin) => {
+      const room = run.current.room;
+      if (room?.binding === binding && !samePin(document.get()?.pin ?? null, pin))
+        reloadRoom(run, room);
+    },
+    current: { recovery: null, room: null, opening: null, stops: [], stopPin: () => undefined },
   };
-  const room = () => run.current.room;
   const pause = createRoomPause(run, flush, {
     join: () => joinAgain(run, FIRST_OPENING),
     leave: leaveRoom,
@@ -312,13 +264,18 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     update: roomUpdate(run),
     setTemplate: roomSetTemplate(run),
     // After a refusal for the reader's rights, saving is the reader asking to open the room again.
-    save: () => rejoinRefusedRoom(run) ?? flush(),
+    save: () => retryRoom(run) ?? flush(),
     flush,
     ...pause,
-    hasUnsavedChanges: () => room()?.connection.getState().hasUnconfirmedChanges ?? false,
+    hasUnsavedChanges: () =>
+      Boolean(
+        run.current.recovery ||
+        run.current.room?.connection.getState().hasUnconfirmedChanges ||
+        run.current.room?.draftError.get(),
+      ),
     holdPendingEdits: stores.pending.hold,
     ...NO_DRAFT_OFFER,
-    resolveConflict: (id, choice) => run.drafts.resolve(room(), id, choice),
+    resolveConflict: (id, choice) => run.drafts.resolve(run.current.room, id, choice),
     close: roomClosing(run, controller, commit),
   };
 }

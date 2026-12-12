@@ -2,12 +2,21 @@
 // a unit of the shared text falls in a node, a format change as mark steps, and the content an
 // insertion brings.
 
-import { create as createDelta, type InsertOp, type TextOp } from 'lib0/delta';
+import { Type } from '@y/y';
+import {
+  $retainOp,
+  clone as cloneDelta,
+  create as createDelta,
+  type DeltaAny,
+  type DeltaBuilderAny,
+  type InsertOp,
+  type TextOp,
+} from 'lib0/delta';
 import type { Fragment, Mark, MarkType, Node, Schema } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
-import { type Fields, isFields } from '../utils/value-guards.js';
-import { deltaToFragment } from './delta.js';
+import { type Fields, isFields, requireDefined } from '../utils/value-guards.js';
+import { type AnyDelta, contentToDelta, deltaToFragment } from './delta.js';
 
 // Where a unit of the shared text falls in a node's inline content, which counts an inline node as
 // one unit whatever it holds.
@@ -115,4 +124,38 @@ export function replayKey<V>(
   if (value !== undefined && !held.some(([key]) => key === name.key))
     entries.push([name.key, value]);
   tr.setDocAttribute(name.attr, entries.length > 0 ? Object.fromEntries(entries) : null);
+}
+
+// The shared type of a container's child at `index`, when the container's own is known.
+export function sharedChild(shared: Type | undefined, index: number): Type | undefined {
+  const child: unknown = shared?.get(index);
+  return child instanceof Type ? child : undefined;
+}
+
+// The inline content a change gives a node. Yjs reports a format change on an inline embed, such
+// as a footnote marker's suggestion mark, to the other peers as a deletion of the embed or without
+// the format, though it holds the change; so where the shared type is known, its content is read.
+export function changedInline(
+  place: { schema: Schema; shared?: Type | undefined },
+  node: Node,
+  change: AnyDelta,
+): Fragment {
+  if (place.shared) {
+    return deltaToFragment(place.schema, place.shared.toDelta({ deep: true }));
+  }
+  const next = cloneDelta(contentToDelta(node.content)) as DeltaBuilderAny;
+  next.apply(change, { final: true });
+  return deltaToFragment(place.schema, next.done());
+}
+
+type ChildOp = DeltaAny['children']['start'];
+
+// The ops of a change of a container's children, as runs of changed children between retains.
+export function changeRuns(change: AnyDelta) {
+  const runs: { retain: number; ops: NonNullable<ChildOp>[] }[] = [{ retain: 0, ops: [] }];
+  for (let op = change.children.start; op !== null; op = op.next) {
+    if ($retainOp.check(op)) runs.push({ retain: op.retain, ops: [] });
+    else requireDefined(runs.at(-1), 'runs.at(-1)').ops.push(op);
+  }
+  return runs;
 }

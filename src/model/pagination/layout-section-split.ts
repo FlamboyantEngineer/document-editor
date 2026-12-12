@@ -4,9 +4,16 @@
 // measures where each column's blocks sit; this module only decides, so it reads no DOM.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { manualBreak } from './breaks.js';
 import { type ChildLayout, containerOverhead, splitContainer } from './container-split.js';
 import { continuationPlaceholder, isContinuationPlaceholder } from './fragments.js';
-import type { BlockMeasurement, LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
+import type {
+  BlockMeasurement,
+  FittedFigure,
+  LayoutBlock,
+  SplitBlock,
+  SplitContext,
+} from './page-layout.js';
 import { splitPartOf } from './split-part.js';
 
 // One side of a split column: its blocks, and where they sit.
@@ -14,6 +21,7 @@ interface ColumnPart {
   readonly content: readonly ProseMirrorNode[];
   readonly height: number;
   readonly measurement: BlockMeasurement | undefined;
+  readonly fittedFigures?: readonly FittedFigure[] | undefined;
 }
 
 interface ColumnSplit {
@@ -38,7 +46,12 @@ function whole(column: ProseMirrorNode, layout: ChildLayout): ColumnPart {
 }
 
 function part(block: LayoutBlock): ColumnPart {
-  return { content: block.node.children, height: block.height, measurement: block.measurement };
+  return {
+    content: block.node.children,
+    height: block.height,
+    measurement: block.measurement,
+    fittedFigures: block.fittedFigures,
+  };
 }
 
 // A column split at the height the section has: whole on the first page when it fits, through its
@@ -50,12 +63,13 @@ function splitColumn(
 ): ColumnSplit {
   const height = columnHeight(layout);
   const fitting = room - layout.top;
-  if (height <= fitting) return { column, head: whole(column, layout), tail: null };
+  if (height <= fitting && manualBreak(column) !== 'inside')
+    return { column, head: whole(column, layout), tail: null };
   const block = { node: column, height, marginTop: 0, marginBottom: 0 };
   const parts = splitContainer({ ...block, measurement: layout.measurement }, fitting, context);
   const [tail] = parts?.tail ?? [];
-  if (!parts || !tail) return { column, head: null, tail: whole(column, layout) };
-  return { column, head: part(parts.head), tail: part(tail) };
+  if (!parts) return { column, head: null, tail: whole(column, layout) };
+  return { column, head: part(parts.head), tail: tail ? part(tail) : null };
 }
 
 // Whether one side of a split column holds a block of its own, beyond a split's empty paragraph.
@@ -91,10 +105,12 @@ function sectionPart(block: LayoutBlock, splits: readonly ColumnSplit[], side: S
     };
     return { top: 0, bottom: height, measurement };
   });
+  const figures = splits.flatMap((split) => split[side]?.fittedFigures ?? []);
   const content = splits.map((split) => columnNode(split.column, split[side]?.content));
   const index = (splitPartOf(node) ?? 0) + (side === 'tail' ? 1 : 0);
   return {
     ...block,
+    fittedFigures: figures.length ? figures : undefined,
     node: node.type.create({ ...node.attrs, splitPartIndex: index }, content, node.marks),
     height: Math.max(1, Math.max(0, ...layouts.map((layout) => layout.bottom)) + overhead),
     measurement: { kind: 'container', children: layouts, overhead },
@@ -116,14 +132,23 @@ export function splitLayoutSection(
   const columns = node.children;
   if (!columns.length || measurement.children.length !== columns.length) return null;
   const room = fitting - containerOverhead(measurement);
+  const overhead = containerOverhead(measurement);
+  const inside = {
+    ...context,
+    remainingHeight: context.remainingHeight - overhead,
+    pageHeight: context.pageHeight - overhead,
+  };
   const splits = columns.map((column, index) => {
     const layout = measurement.children[index] ?? { top: 0, bottom: 0 };
-    return splitColumn({ column, layout }, room, context);
+    return splitColumn({ column, layout }, room, inside);
   });
   // A side holding only the empty paragraphs of an earlier split places nothing: splitting it off
   // would leave the same section for the next page, page after page.
   if (!splits.some((split) => holdsBlock(split.head))) return null;
-  if (!splits.some((split) => holdsBlock(split.tail))) return null;
+  if (!splits.some((split) => holdsBlock(split.tail))) {
+    const head = sectionPart(block, splits, 'head');
+    return head.height < block.height ? { head: { ...head, node }, tail: [] } : null;
+  }
   const tail = sectionPart(block, splits, 'tail');
   return {
     head: sectionPart(block, splits, 'head'),

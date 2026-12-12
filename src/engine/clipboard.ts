@@ -6,13 +6,7 @@
 // footnote entry or the places a reference may go, for pastes and drops alike.
 
 import type { Node as ProseMirrorNode, Schema, Slice } from 'prosemirror-model';
-import {
-  AllSelection,
-  type EditorState,
-  Plugin,
-  PluginKey,
-  TextSelection,
-} from 'prosemirror-state';
+import { AllSelection, type EditorState, Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { cleanWordHtml, isWordHtml, type TemplateFile } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
@@ -25,10 +19,12 @@ import {
   ownSliceDepths,
 } from './clipboard-fit.js';
 import { copiedText, parsePastedText } from './clipboard-text.js';
+import { selectedReading } from './editor-reading.js';
 import { unwrapPastedEmbeds } from './embeds.js';
 import { flattenFootnotePaste } from './footnote-paste.js';
 import { flattenLoneBlockPaste } from './lone-block-paste.js';
 import { dropHeldPageBreaks } from './page-break-paste.js';
+import { pasteBookmarks, pasteKey } from './paste-bookmarks.js';
 import { repairPastedReferences } from './reference-places.js';
 
 /**
@@ -100,7 +96,8 @@ export function createClipboard(
   // The comment threads whose anchors this editor copied, cut or dragged out.
   const copiedThreads = new Set<string>();
   return new Plugin({
-    key: new PluginKey('clipboard'),
+    key: pasteKey,
+    state: pasteBookmarks,
     props: {
       handleDOMEvents: {
         drop: (_view, event) => {
@@ -121,12 +118,16 @@ export function createClipboard(
       clipboardTextParser: (...[text, $context, , view]) => parsePastedText(text, $context, view),
       transformCopied: (slice, view) => {
         const { selection } = view.state;
-        // A dragged node has no selection-relative list number.
-        const from =
-          slice.content.firstChild?.type.name === 'page_section' && slice.eq(selection.content())
-            ? selection.$from
-            : undefined;
-        const copied = copiedSectionSlice(slice, from);
+        const reading = selectedReading(view.state);
+        // The paged view may already have joined the section fragments. A dragged node
+        // outside the selection keeps its own slice.
+        const selected =
+          slice.eq(selection.content()) ||
+          (reading !== view.state &&
+            slice.eq(copiedSectionSlice(selection.content(), selection.$from)));
+        const copied = selected
+          ? copiedSectionSlice(reading.selection.content(), reading.selection.$from)
+          : copiedSectionSlice(slice);
         copied.content.descendants((node) => {
           const kept = keptStoredText(node);
           if (kept !== null) copiedKept.add(kept);
@@ -134,10 +135,13 @@ export function createClipboard(
         for (const thread of commentThreadsIn(copied.content)) copiedThreads.add(thread);
         return copied;
       },
-      clipboardTextSerializer: (slice, view) =>
-        slice.eq(copiedSectionSlice(view.state.selection.content(), view.state.selection.$from))
-          ? copiedText(view.state, { template })
-          : '',
+      clipboardTextSerializer: (slice, view) => {
+        const reading = selectedReading(view.state);
+        const { selection } = reading;
+        return slice.eq(copiedSectionSlice(selection.content(), selection.$from))
+          ? copiedText(reading, { template })
+          : '';
+      },
       transformPasted: (slice, view) => {
         const dropped = drop;
         drop = null;

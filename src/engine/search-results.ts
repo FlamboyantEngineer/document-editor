@@ -1,13 +1,15 @@
 // A search's matches as a results list shows them: each in the text of its block, under the
 // heading it is under, and whether the writer may replace it.
 
-import type { EditorState } from 'prosemirror-state';
+import { EditorState } from 'prosemirror-state';
 import { storedValues } from '../model/document-values.js';
 import type { DocumentValues, TemplateFile } from '../model/index.js';
 import { isHostContentAt } from './host-content.js';
 import { listOutline } from './outline.js';
 import { type SearchScope, searchState } from './search.js';
+import { searchReading } from './search-reading.js';
 import {
+  isMatchReplaceable,
   readReplaceableInBlock,
   searchedText,
   type SearchMatch,
@@ -58,17 +60,23 @@ export function listSearchResults(
 ): SearchResult[] {
   const search = searchState(state, scope);
   if (!search || search.matches.length === 0) return [];
-  const values = storedValues(state.doc);
-  const headings = listOutline(state, template);
+  const { doc, mapping } = searchReading(state.doc, search);
+  const reading = doc === state.doc ? state : EditorState.create({ doc });
+  const values = storedValues(doc);
+  const headings = listOutline(reading, template);
   let next = 0;
   let heading: string | null = null;
   let block: ReturnType<typeof resultBlock> | undefined;
-  return search.matches.map((match, index) => {
+  return search.matches.map((stored, index) => {
+    const match =
+      reading === state
+        ? stored
+        : { from: mapping.map(stored.from), to: mapping.map(stored.to, -1) };
     for (let at = headings[next]; at && at.pos <= match.from; at = headings[next]) {
       heading = [at.number, at.text].filter(Boolean).join(' ');
       next += 1;
     }
-    if (!block || match.to > block.limit) block = resultBlock(state, match.from, values);
+    if (!block || match.to > block.limit) block = resultBlock(reading, match.from, values);
     const offsets = block.toDisplay(match.from, match.to);
     return {
       index,
@@ -76,7 +84,7 @@ export function listSearchResults(
       start: offsets?.from ?? 0,
       end: offsets?.to ?? 0,
       heading,
-      replaceable: block.replaceable(match),
+      replaceable: reading === state ? block.replaceable(match) : isMatchReplaceable(state, stored),
     };
   });
 }

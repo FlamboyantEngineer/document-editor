@@ -69,7 +69,9 @@ const farCardsOnTheirPages = (page: Page) =>
       const sheet = pages[index];
       const mark = sheet?.querySelector('mark[data-comment-id]');
       const id = mark?.getAttribute('data-comment-id');
-      const card = id ? document.getElementById(`de-comment-card-comment:${id}`) : null;
+      const card = id
+        ? document.querySelector(`.de-document-comments__card[data-thread-id="${CSS.escape(id)}"]`)
+        : null;
       if (!sheet || !card) continue;
       const box = sheet.getBoundingClientRect();
       // The margin's entry, which the layer places; the card inside moves only sideways.

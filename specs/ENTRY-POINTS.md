@@ -1,6 +1,6 @@
 # Entry Points
 
-The package has one entry for the browser editor, three entries a server imports (the document model, the operations on whole documents, and the host contracts) and the shared-room entry, whose conversion a room server runs. The server entries read no DOM when they load, so a service reads, checks and changes the documents the editor makes without a browser.
+The browser editor, room sessions, model, document operations, host contracts, format readers and server-safe room operations have separate entries. The server entries read no DOM when they load, so a service reads, checks and changes the documents the editor makes without a browser.
 
 ## DOCE-ENTRY-1 - Server entries
 
@@ -57,7 +57,7 @@ Verification: `test/bundle-budgets.test.ts`
 
 ### DOCE-ENTRY-2.2 - Surfaces loaded on first use
 
-The editor shall load the surfaces few sessions open the first time one opens, not with the entry: the figure, reference, abbreviation, script and linked code dialogs, with the asset picker and file upload only the figure dialog uses, the image asset button's picker (DOCE-TEMPLATE-EDITOR-3.17), the symbol picker's character grid, the field that edits an equation's source in place (DOCE-OBJECTS-1.8) with the code editor it is built on, which the editable editor also loads once it shows and the browser is idle, and keeps, KaTeX and the shared-room code. Nothing shows while a surface loads, and it takes focus as it would have had it been loaded. `npm run check:bundle-size` fails an editor consumer whose initial code holds any of them.
+The editor shall load the surfaces few sessions open the first time one opens, not with the entry: the figure, reference, abbreviation, script and linked code dialogs, with the asset picker and file upload only the figure dialog uses, the image asset button's picker (DOCE-TEMPLATE-EDITOR-3.17), the symbol picker's character grid, the field that edits an equation's source in place (DOCE-OBJECTS-1.8) with the code editor it is built on, which the editable editor also loads once it shows and the browser is idle, and keeps, and KaTeX. Shared-room sessions load through a separate entry (DOCE-ENTRY-2.7). Nothing shows while a surface loads, and it takes focus as it would have had it been loaded. `npm run check:bundle-size` fails an editor consumer whose initial code holds any of them.
 
 Implementation: `src/components/document-editor/object-dialogs.tsx`, `src/components/document-editor/object-editors.tsx`, `src/components/document-editor/math-field-loader.tsx`, `src/components/document-editor/symbol-button.tsx`, `src/components/document-editor/template-image-button.tsx`, `scripts/check-bundle-size.mjs`
 Verification: `test/bundle-budgets.test.ts`, `src/components/document-editor/object-dialogs.test.tsx`, `src/components/document-editor/object-editors.test.tsx`, `src/components/document-editor/object-editors-warm.test.tsx`
@@ -94,16 +94,18 @@ Verification: `test/bundle-budgets.test.ts`
 
 The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the packed package. The manifest shall require the base component library at the same exact Git commit used in development. `npm run check:consumer` shall install the packed editor with strict peers and load the client entry against that commit and import each public JavaScript subpath from the installed tarball.
 
-Implementation: `src/index.ts`, `package.json`, `scripts/check-consumer.mjs`
-Verification: `test/node-entry.test.ts`
+A store-only consumer shall resolve the root declarations and run a session in Node without either optional room peer. The shared session factories belong to `./room` (DOCE-SESSION-3.1). The packed consumer check shall resolve the declarations and bundle both installations with Webpack and esbuild, including dynamically imported modules.
+
+Implementation: `src/index.ts`, `package.json`, `scripts/check-consumer.mjs`, `src/components/document-session/room/index.ts`, `scripts/lib/session-consumers.mjs`
+Verification: `test/node-entry.test.ts`, `src/session/store-bundle.test.ts`
 
 ## DOCE-ENTRY-3 - One home per name
 
 ### DOCE-ENTRY-3.1 - No name in two entries
 
-Each exported name, value or type, shall have one home: the entry it belongs to. `.` is the browser editor: the components, the editing runtime, the pages and the session. `./model` holds the document model and the stored format, `./host` the host contracts, `./document` the operations on whole documents, `./import` the readers of other formats and composing into templates, and `./collab` the shared room. No entry re-exports another's names, so `.` exports none of `./model`, `./host`, `./document`, `./import` or `./collab`, and a host imports each name from its home. `npm run check:entries` shall read every name of every entry from its source and fail when a name is exported by more than one; `npm run check` runs it.
+Each exported name, value or type, shall have one home: the entry it belongs to. `.` is the browser editor: the components, the editing runtime, the pages and the store session. `./model` holds the document model and the stored format, `./host` the host contracts, `./document` the operations on whole documents, `./import` the readers of other formats and composing into templates, `./collab` the server-safe shared room operations and `./room` the shared session. No entry re-exports another's names, so `.` exports none of `./model`, `./host`, `./document`, `./import`, `./collab` or `./room`, and a host imports each name from its home. `npm run check:entries` shall read every name of every entry from its source and fail when a name is exported by more than one; `npm run check` runs it.
 
-Implementation: `src/index.ts`, `src/engine/index.ts`, `src/session/index.ts`, `src/model/index.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`, `scripts/check.mjs`
+Implementation: `src/index.ts`, `src/engine/index.ts`, `src/session/index.ts`, `src/model/index.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`, `scripts/check.mjs`, `src/components/document-session/room/index.ts`
 Verification: `test/node-entry.test.ts`
 
 ### DOCE-ENTRY-3.2 - Public names are named in a spec

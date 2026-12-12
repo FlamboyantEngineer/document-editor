@@ -33,7 +33,43 @@ const linked = (href: string, title?: string): StoredNode => ({
   marks: [{ type: 'link', attrs: title ? { href, title } : { href } }],
 });
 
+const field = (key: string) => ({ type: 'variable', attrs: { key } });
+
 describe('writeMarkdown fidelity', () => {
+  it('DOCE-FORMAT-4.5 DOCE-FORMAT-5.3 resolves cached variables only on request, after the host', () => {
+    const file = {
+      formatVersion: 1 as const,
+      sections: [
+        {
+          content: [
+            paragraph(
+              text('Name: '),
+              field('person'),
+              text(' '),
+              field('status'),
+              text(' '),
+              field('page.total'),
+            ),
+          ],
+        },
+      ],
+      values: { person: 'Ann *Lee*', 'page.total': '3' },
+    };
+    expect(writeMarkdown(file)).toBe('Name: {{person}} {{status}} {{page.total}}\n');
+    expect(writeMarkdown(file, { variableMode: 'tokens' })).toBe(writeMarkdown(file));
+    expect(writeMarkdown(file, { variableMode: 'resolved' })).toBe(
+      'Name: Ann \\*Lee\\* {{status}} {{page.total}}\n',
+    );
+    const values = { variable: (key: string) => (key === 'person' ? 'Ada' : null) };
+    expect(writeMarkdown(file, { variableMode: 'resolved', values })).toBe(
+      'Name: Ada {{status}} {{page.total}}\n',
+    );
+    const multiline = { ...file, values: { person: 'Ann\r\n# Heading | <tag>' } };
+    expect(writeMarkdown(multiline, { variableMode: 'resolved' })).toBe(
+      'Name: Ann<br># Heading \\| \\<tag\\> {{status}} {{page.total}}\n',
+    );
+  });
+
   it.each([
     [
       'opposite formats',

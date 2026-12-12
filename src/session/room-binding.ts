@@ -1,10 +1,11 @@
 // What a room-mode session reads and writes in its room's shared document: the content the editor
-// binds to and the template pin in the `meta` type (docs/collaboration.md). The only session module
-// that loads the realtime library, so the session loads it on demand (DOCE-SESSION-3.1).
+// binds to and the template pin in the `meta` type (docs/collaboration.md). The room entry loads the binding
+// and its realtime peers before opening any connections (DOCE-SESSION-3.1).
 
 import { Doc, type Transaction, type Type, type YEvent } from '@y/y';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
-import type { EditorState, Plugin } from 'prosemirror-state';
+import { type EditorState, Plugin } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import {
   type AwarenessPresenceOptions,
   createAwarenessPresence,
@@ -20,7 +21,8 @@ import { rebaseUnboundSend } from '../collab/sync-send-rebase.js';
 import { tablesOf } from '../collab/table-diff.js';
 import { createRoomUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
-import { markRemote } from '../engine/transaction-kind.js';
+import { replaceDocumentContent } from '../engine/replace-document-content.js';
+import { isLocalEdit, markRemote } from '../engine/transaction-kind.js';
 import type { RoomConnection, RoomOrigin, RoomReload } from '../host/session-adapters.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { isFields, isFunction, isNumber, isString } from '../utils/value-guards.js';
@@ -32,6 +34,7 @@ const TEMPLATE_ATTR = 'template';
 export interface RoomBinding {
   /** The shared document this binding's plugins read and write. */
   readonly shared: Doc;
+  readonly bound: boolean;
   /** Whether the state runs this binding's sync plugin. */
   owns(state: EditorState): boolean;
   /** The document the room holds, or null while it holds none; throws on one it cannot read. */
@@ -55,7 +58,9 @@ export interface RoomBinding {
    * same: the state itself when an editor is bound or it holds that content already.
    */
   held(state: EditorState): EditorState;
-  /** Sends edits already committed in the matching editor state before leaving or waiting for a save. */
+  /** Commits a controlled state the bound editor may not have rendered yet. */
+  commit(state: EditorState): boolean;
+  /** Applies queued changes from the shared document. */
   flush(state: EditorState): void;
   /**
    * Writes the state as a local change, rebased from `base` when given, and takes edits received
@@ -123,6 +128,8 @@ interface RoomBindingOptions {
   isRemoteOrigin: (origin: RoomOrigin) => boolean;
   /** Whether the reader may change the content directly, so their editor repairs others' changes. */
   mayEdit?: (() => boolean) | undefined;
+  canWrite: () => boolean;
+  active: () => boolean;
   /** The room's awareness, a `@y/protocols` awareness, when the connection has one. */
   awareness: SharedConnection['awareness'];
   /** The reader as the others see them, and the page's lifecycle (DOCE-SESSION-3.9). */
@@ -144,9 +151,61 @@ function withContent(state: EditorState, content: ProseMirrorNode): EditorState 
   return state.apply(markRemote(tr).setMeta('addToHistory', false));
 }
 
+function guardedSync({ doc, scope }: { doc: Doc; scope: RoomScope }, options: RoomBindingOptions) {
+  const { isRemoteOrigin, mayEdit } = options;
+  // Once the editor stopped on content the schema cannot read, the session neither reads the
+  // room's content nor writes over it.
+  let unreadable = false;
+  const onUnreadable = <E>(error: E) => {
+    unreadable = true;
+    options.onUnreadable(error);
+  };
+  const plugin = createRoomSync({
+    doc,
+    scope,
+    isRemoteOrigin,
+    onUnreadable,
+    mayEdit,
+    // A remote pin can replace this binding before its scheduled body replay.
+    schedule: (replay) =>
+      queueMicrotask(() => {
+        if (options.active()) replay();
+      }),
+  });
+  // A view may still dispatch in the same turn in which its session becomes read-only.
+  let mounted: EditorView | null = null;
+  const gate = new Plugin({
+    view: (view) => {
+      mounted ??= view;
+      return {
+        destroy: () => {
+          if (mounted === view) mounted = null;
+        },
+      };
+    },
+    filterTransaction: (tr) => !isLocalEdit(tr) || options.canWrite(),
+  });
+  const sync = getRoomSync({ plugins: [plugin] });
+  // A controlled editor may render after the session has committed a state. Ask the
+  // canonical view to send that state now, before closing or retiring a draft choice.
+  const commit = (state: EditorState) => {
+    if (unreadable || !state.plugins.includes(plugin)) return false;
+    if (!sync?.bound) return true;
+    const view = mounted;
+    if (!view) return false;
+    if (!view.state.doc.eq(state.doc)) {
+      view.dispatch(replaceDocumentContent(view.state, state.doc));
+      if (!view.state.doc.eq(state.doc)) return false;
+    }
+    sync.flush();
+    return !unreadable;
+  };
+  return { plugin, gate, sync, commit, unreadable: () => unreadable };
+}
+
 /** Binds a session to a room's shared document, a Y.Doc of `@y/y`. */
 export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
-  const { schema, isRemoteOrigin, mayEdit } = options;
+  const { schema } = options;
   const scope = resolveRoomScope(doc, options.scope ?? createRoomScope(doc, options.fieldKey));
   const { meta } = scope;
   const origin = { session: 'template' };
@@ -155,23 +214,15 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
     applyDocumentChange(
       scope.content,
       schema,
-      diffNodes(before, after, { tables: tablesOf(scope.content) }),
+      diffNodes(before, after, { tables: tablesOf(scope.content), shared: scope.content }),
     );
   const pinHeld = () => readPin(meta);
-  // Once the editor stopped on content the schema cannot read, the session neither reads the
-  // room's content nor writes over it.
-  let unreadable = false;
-  const onUnreadable = <E>(error: E) => {
-    unreadable = true;
-    options.onUnreadable(error);
-  };
-  const plugin = createRoomSync({ doc, scope, isRemoteOrigin, onUnreadable, mayEdit });
-  const sync = getRoomSync({ plugins: [plugin] });
+  const { plugin, gate, sync, commit, unreadable } = guardedSync({ doc, scope }, options);
   const owns = (state: EditorState) => state.plugins.includes(plugin);
   // An unbound state's room content: null for an empty room, undefined when the session cannot
   // read or write on the state's behalf.
   const heldFor = (state: EditorState) => {
-    if (!owns(state) || sync?.bound || unreadable) return undefined;
+    if (!owns(state) || sync?.bound || unreadable()) return undefined;
     try {
       return content();
     } catch {
@@ -185,10 +236,14 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
   };
   return {
     shared: doc,
+    get bound() {
+      return sync?.bound ?? false;
+    },
     owns,
     content,
+    commit,
     flush: (state) => {
-      if (!unreadable && owns(state)) sync?.flush();
+      if (!unreadable() && owns(state)) sync?.flush();
     },
     held: heldState,
     write: (state, base) => {
@@ -209,12 +264,13 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
         ...options,
         presence: { ...options.presence, field: scope.presence || undefined },
       }),
+      gate,
       plugin,
-      createRoomUndo(),
+      createRoomUndo({ canWrite: options.canWrite }),
     ],
     pin: pinHeld,
     setPin: (pin, move) => {
-      const held = move && !unreadable ? content() : null;
+      const held = move && !unreadable() ? content() : null;
       const moved = held && move ? move(held) : null;
       doc.transact(() => {
         meta.setAttr(TEMPLATE_ATTR, pin ? { ...pin } : null);

@@ -47,11 +47,13 @@ interface TableBlock {
 const CELL_SEPARATOR = ' | ';
 
 /** A whole table's text from its blocks: a line per row, its cells separated, its caption first. */
-export function tableText(blocks: readonly TableBlock[]): string {
+function tableText(blocks: readonly TableBlock[]): string {
   const lines = new Map<number | null, string[]>();
   for (const { text, table } of blocks) {
     const row = table?.row ?? null;
-    lines.set(row, [...(lines.get(row) ?? []), text]);
+    const cells = lines.get(row);
+    if (cells) cells.push(text);
+    else lines.set(row, [text]);
   }
   return [...lines.values()]
     .flatMap((cells) => {
@@ -61,19 +63,22 @@ export function tableText(blocks: readonly TableBlock[]): string {
     .join('\n');
 }
 
-// The ids of the tables of `blocks` that `other` holds no table of, nor any block of.
-function onlyIn(blocks: readonly TableBlock[], other: readonly TableBlock[]): Set<string> {
+// The texts of the tables of `blocks` that `other` holds no table of, nor any block of.
+function onlyIn(blocks: readonly TableBlock[], other: readonly TableBlock[]): Map<string, string> {
   const otherTables = new Set(other.map((block) => block.table?.id));
   const otherKeys = new Set(other.map((block) => block.key));
-  const whole = new Set<string>();
+  const whole = new Map<string, TableBlock[]>();
   const broken = new Set<string>();
-  for (const { key, table } of blocks) {
+  for (const block of blocks) {
+    const { key, table } = block;
     if (!table || otherTables.has(table.id)) continue;
     if (otherKeys.has(key)) broken.add(table.id);
-    else whole.add(table.id);
+    const group = whole.get(table.id);
+    if (group) group.push(block);
+    else whole.set(table.id, [block]);
   }
   for (const id of broken) whole.delete(id);
-  return whole;
+  return new Map(Array.from(whole, ([id, group]) => [id, tableText(group)]));
 }
 
 /** The tables only the newer version holds whole, and those only the older one held whole. */

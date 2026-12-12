@@ -767,6 +767,9 @@ test.describe('DOCE-LABS-8.7 review and editing on a stress document', () => {
 // This changes the line fingerprints of caption-numbering and long-mixed, with the same heights.
 // A page break ending a page leaves the block before it the last, with no margin between them
 // (DOCE-PAGINATION-2.2): long-mixed's planned heights moved, its lines did not.
+// A manual break that ends a page now stands right at the bottom of the block before it, its
+// zero-height marker 8 px higher (DOCE-PAGINATION-2.2): long-mixed's planned heights moved, its
+// lines did not.
 const PINNED: Readonly<
   Partial<Record<RegressionDocumentName, { readonly lines: string; readonly heights: string }>>
 > = {
@@ -777,7 +780,7 @@ const PINNED: Readonly<
   // the engine's height, no longer rounded up to the browser's layout unit (DOCE-PAGINATION-10.10),
   // so the pages with footnotes have 0.005 px more room.
   // Code continuation offsets include the newline the page split dropped (DOCE-PAGINATION-11.3).
-  'long-mixed': { lines: '61318d81fa2ed4fc', heights: '2def69398f5115c1' },
+  'long-mixed': { lines: '61318d81fa2ed4fc', heights: 'e57464014e08e3c0' },
   'oversized-blocks': { lines: '50c6db2fb84ad93e', heights: 'f3be75ce06ce1c8d' },
   'roman-numbering-stress': { lines: '94afcf7cec6e0914', heights: 'd40800e840119375' },
 };

@@ -20,9 +20,11 @@ import {
   applyEdits,
   type AutomationEdit,
   type AutomationError,
+  type AutomationResult,
   type CreatedThread,
 } from './automation.js';
-import { type EditAddress, textOf } from './automation-address.js';
+import { type EditAddress, textOf, wholeElement } from './automation-address.js';
+import { dispatchEdits } from './automation-dispatch.js';
 
 /**
  * The passages a selection covers: the selected part of each text block with an element id, in
@@ -55,6 +57,7 @@ export function listSelectionPassages(state: EditorState): SelectionPassage[] {
 
 /** Why an action wrote nothing. */
 export type SelectionActionError =
+  | { readonly kind: 'pending' }
   | { readonly kind: 'empty' }
   | { readonly kind: 'aborted' }
   | { readonly kind: 'host'; readonly cause: HostError }
@@ -113,6 +116,18 @@ export function createSelectionActionEdits(
   });
 }
 
+function stalePassage(before: EditorState, now: EditorState, edits: readonly AutomationEdit[]) {
+  if (before.doc === now.doc) return -1;
+  const checked = new Set<string>();
+  return edits.findIndex((edit) => {
+    if (!('at' in edit) || !isOneAddress(edit.at)) return false;
+    const { elementId } = edit.at;
+    if (checked.has(elementId)) return false;
+    checked.add(elementId);
+    return wholeElement(before.doc, elementId)?.node !== wholeElement(now.doc, elementId)?.node;
+  });
+}
+
 /** How an action is asked for. */
 export interface SelectionActionOptions {
   /** The host's name for the action, such as `shorten` or `review`. */
@@ -121,6 +136,8 @@ export interface SelectionActionOptions {
   /** `suggest`, the default, records the replacements as the agent's suggestions. */
   readonly mode?: 'direct' | 'suggest' | undefined;
   readonly signal?: AbortSignal | undefined;
+  /** Called once on commit, also when a queued dispatch initially returns pending. */
+  readonly onCommit?: ((value: { readonly threads: readonly CreatedThread[] }) => void) | undefined;
   /** Makes fresh ids for comment threads and suggestions; random by default. */
   readonly newId?: (() => string) | undefined;
 }
@@ -139,7 +156,8 @@ export async function runSelectionAction(
 ): Promise<SelectionActionResult> {
   const { action, instruction, signal } = options;
   if (signal?.aborted || view.isDestroyed) return { ok: false, error: { kind: 'aborted' } };
-  const passages = listSelectionPassages(view.state);
+  const requested = view.state;
+  const passages = listSelectionPassages(requested);
   if (passages.length === 0) return { ok: false, error: { kind: 'empty' } };
   const answered = await hostResult(() =>
     adapter.run({ action, instruction, passages }, { signal }),
@@ -149,6 +167,21 @@ export async function runSelectionAction(
   const edits = createSelectionActionEdits(passages, answered.value);
   if (!Array.isArray(edits)) return { ok: false, error: { kind: 'outside', index: edits.outside } };
   if (edits.length === 0) return { ok: true, value: { threads: [] } };
+  // Offsets alone cannot identify a repeated word or an insertion point. A different
+  // revision of any affected block invalidates the entire reply, even if its words recur.
+  const stale = stalePassage(requested, view.state, edits);
+  if (stale >= 0)
+    return {
+      ok: false,
+      error: {
+        kind: 'refused',
+        cause: {
+          kind: 'stale',
+          index: stale,
+          message: 'The selected passage changed',
+        },
+      },
+    };
   const actor: Actor = { id: adapter.agent, kind: 'agent', session: answered.value.session };
   const applying = { actor, mode: options.mode ?? 'suggest' };
   const result = applyEdits(
@@ -156,7 +189,20 @@ export async function runSelectionAction(
     edits,
     options.newId ? { ...applying, newId: options.newId } : applying,
   );
+  return commitAnswer(view, result, options);
+}
+
+function commitAnswer(
+  view: EditorView,
+  result: AutomationResult,
+  options: SelectionActionOptions,
+): SelectionActionResult {
   if (!result.ok) return { ok: false, error: { kind: 'refused', cause: result.error } };
-  view.dispatch(result.value.tr);
-  return { ok: true, value: { threads: result.value.threads } };
+  const dispatched = dispatchEdits(view, result, ({ threads }) => {
+    if (!options.signal?.aborted) options.onCommit?.({ threads });
+  });
+  if (dispatched.ok) return { ok: true, value: { threads: result.value.threads } };
+  if (dispatched.error.kind === 'pending') return { ok: false, error: { kind: 'pending' } };
+  const cause: AutomationError = { kind: 'invalid', index: 0, message: dispatched.error.message };
+  return { ok: false, error: { kind: 'refused', cause } };
 }

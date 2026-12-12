@@ -30,7 +30,6 @@ import {
   samePin,
 } from './open-document.js';
 import { createPendingEdits } from './pending-edits.js';
-import { storePause } from './room-pause.js';
 import { followSession, withCapabilities } from './session-follow.js';
 import type { SessionStatus } from './status.js';
 import { createStoreRefresh } from './store-refresh.js';
@@ -79,7 +78,7 @@ function readOpened(
 
 /** The stores a session keeps, and what its editor state reads from them. */
 export function createSessionStores(
-  options: DocumentSessionOptions,
+  options: Pick<DocumentSessionOptions, 'host'>,
   load: SessionStatus['load'] = 'loading',
 ) {
   const status = createValueStore<SessionStatus>({
@@ -320,7 +319,8 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
     ...drafts.members,
     save: () => saving?.save() ?? Promise.resolve(true),
     flush: () => saving?.flush() ?? Promise.resolve(true),
-    ...storePause(() => session, controller.signal),
+    suspend: () => session.flush().then(() => undefined),
+    resume: () => Promise.resolve(!controller.signal.aborted),
     resolveConflict: (id, choice) => Promise.resolve(refresh.resolve(id, choice)),
     hasUnsavedChanges: () => saving?.hasUnsavedChanges() ?? false,
     holdPendingEdits: stores.pending.hold,

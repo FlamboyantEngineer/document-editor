@@ -201,7 +201,9 @@ Verification: `src/pagination/text-across-blocks.test.ts`, `src/engine/delete-in
 
 `createDocumentEditingExtension(options)` shall contribute the history (priority 100), the edit lock when given the template or a lock (470, DOCE-EDITING-4.2), the element ids (480), footnotes (490, DOCE-FOOTNOTES-1.3), the footnote numbers its view draws (491, DOCE-FOOTNOTES-2.2), the comment being started (495, DOCE-COMMENTS-1.6), typeset math (500, DOCE-OBJECTS-1.7), code line numbers and signatures (505, DOCE-OBJECTS-3), the clipboard (510, DOCE-EDITING-5.1), deleting across homes in place (511, DOCE-EDITING-2.10), script blocks (512, DOCE-OBJECTS-4.3), embeds (513, DOCE-EMBEDS-2.1), custom styles when given the template (515, DOCE-TEMPLATES-7.1), numbered paragraphs when given the template (516, DOCE-NUMBERING-6.1), the typing shortcuts unless `typingRules` is false (835, DOCE-EDITING-6), typed variable tokens (840, DOCE-TEMPLATES-8.3), keeping tables within the page when given the template (845, DOCE-TABLES-3.7), leaving a table or code block that ends the body (849, DOCE-EDITING-2.15), table editing (850), the gap cursor (860), the paging keys (880, DOCE-EDITING-2.13) and the keymaps (900) to a kit, leaving the history out with `history: false` for an editor that keeps its own, such as a collaborative one. `createDocumentEditing(schema, options)` gives the same plugins, in the same order, without a kit.
 
-Implementation: `src/engine/document-editing.ts`, `src/engine/tables.ts`, `src/engine/variable-tokens.ts`, `src/engine/typing-rules.ts`
+The editing extension installs the dispatch receipt plugin after the comment anchors so standalone views can acknowledge queued selection actions when they update.
+
+Implementation: `src/engine/document-editing.ts`, `src/engine/tables.ts`, `src/engine/variable-tokens.ts`, `src/engine/typing-rules.ts`, `src/engine/dispatch-receipt.ts`
 Verification: `src/engine/document-editing.test.ts`
 
 ### DOCE-EDITING-3.2 - Transaction kinds
@@ -286,8 +288,10 @@ A partial text selection with both ends in different section bodies copies their
 
 Select All in the body of a sectioned document (DOCE-EDITING-2.6) shall copy each section’s body blocks in order. Rich text keeps lists, marks and inline objects. Both formats omit the intervening page headers, footnote entries and footers. Cut writes the same clipboard content and clears the selected bodies while preserving the sections and their headers and footers.
 
-Implementation: `src/engine/clipboard-text.ts`, `src/engine/contents.ts`, `src/engine/body-selection.ts`, `src/model/pagination/page-slice.ts`, `src/pagination/canonical-clipboard.ts`
-Verification: `src/engine/clipboard.test.ts`, `src/pagination/body-clipboard.test.ts`, `e2e/table-selection.spec.ts`
+Both plain text and HTML copy the selected reading (DOCE-EDITOR-6.5). Final and Simple resolve changes as accepted, Original resolves them as rejected, and All markup preserves the stored revisions in the copied slice. Map the selection endpoints into that reading before taking either format, including an endpoint within a suggested word. The document and its pending suggestions remain unchanged by copying. Cutting and pasting surviving anchors still follow DOCE-COMMENTS-2.45.
+
+Implementation: `src/engine/clipboard-text.ts`, `src/engine/contents.ts`, `src/engine/body-selection.ts`, `src/model/pagination/page-slice.ts`, `src/pagination/canonical-clipboard.ts`, `src/engine/clipboard.ts`, `src/engine/editor-reading.ts`, `src/engine/suggestion-reading.ts`
+Verification: `src/engine/clipboard.test.ts`, `src/pagination/body-clipboard.test.ts`, `e2e/table-selection.spec.ts`, `src/engine/editor-reading.test.ts`
 
 ### DOCE-EDITING-5.5 - Images in pasted content
 
@@ -358,6 +362,8 @@ Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
 
 A web address typed (`http://`, `https://` or `www.`, at the start of a block or after a space or an opening bracket or quote) and followed by a space shall become a link to itself (`www.` addresses to `https://`), without the punctuation that ends a sentence after it or a closing bracket it does not open, and Backspace right after takes it back as any shortcut (DOCE-EDITING-6.4); one the writer ends with Enter becomes a link too, which undo takes back with the new block. Text that is not a whole address (a web one names a host with a dot) and code stay as typed. A web, mail or telephone address pasted over selected text in one block, as the clipboard's whole text, shall link that text instead of replacing it. This is the `links` group of the typing shortcuts (`address-links.ts`).
 
+While link recognition is enabled, typing shortcuts shall preserve literal punctuation in a web address, including repeated dashes and paired underscores. Space and Enter exclude unmatched closing parentheses, square brackets and braces, retaining balanced pairs in the destination. Ordinary prose shortcuts remain available outside the address.
+
 Implementation: `src/engine/address-links.ts`, `src/engine/typing-rules.ts`
 Verification: `src/engine/address-links.test.ts`, `e2e/links.spec.ts`
 
@@ -410,14 +416,18 @@ Verification: `src/engine/text-triggers.test.ts`
 
 `countDocument(doc)` shall count the words and the characters of a document's body and footnotes, leaving out page headers and footers, an inline object counting one character; each block is counted once for as long as it is unchanged.
 
-Implementation: `src/engine/writing-helpers.ts`
+The limit, status bar, selection and model shall count words by the same rule (DOCE-LAYOUT-3.1). A hard break or inline object separates adjacent words and costs one character. The limit shall count `one`, a hard break and `two` as two words and seven characters.
+
+Implementation: `src/engine/writing-helpers.ts`, `src/model/document-words.ts`, `src/engine/document-statistics.ts`
 Verification: `src/engine/writing-helpers.test.ts`
 
 ### DOCE-EDITING-10.2 - A content limit
 
 `limit` (`createContentLimit`) shall refuse a local change that increases a configured count past its limit. The word count is checked even when the edit leaves the text the same length or shortens it. Changes from elsewhere are accepted. `getContentLimit(state)` gives the configured limits.
 
-Implementation: `src/engine/writing-helpers.ts`, `src/engine/document-editing.ts`
+A local edit that reduces an already excessive count shall remain possible if it respects the other limit. Pasting a third word after a hard break between two words shall fail under a two-word limit.
+
+Implementation: `src/engine/writing-helpers.ts`, `src/engine/document-editing.ts`, `src/model/document-words.ts`
 Verification: `src/engine/writing-helpers.test.ts`
 
 ### DOCE-EDITING-10.3 - A trailing paragraph

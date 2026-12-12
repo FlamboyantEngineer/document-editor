@@ -1,5 +1,5 @@
 import type { DocumentSession, SessionConnection } from './document-session.js';
-import { roomFailure } from './room-open.js';
+import { type OpenedRoom, roomFailure } from './room-open.js';
 import type { RoomRun } from './room-session.js';
 
 // Where a room session's connection is before it connects.
@@ -13,15 +13,21 @@ const doNothing = (): void => undefined;
 /** Publishes the opening before its adapter can synchronously call a session listener. */
 export function trackRoomOpening(run: RoomRun, open: () => Promise<boolean>): Promise<boolean> {
   const { current } = run;
-  let resolve: (result: Promise<boolean>) => void = doNothing;
+  let resolve: (result: Promise<boolean> | boolean) => void = doNothing;
   const promise = new Promise<boolean>((complete) => {
     resolve = complete;
   });
   const opening = promise.finally(() => {
-    if (current.opening === opening) current.opening = null;
+    if (current.opening === opening) {
+      current.opening = null;
+      current.replaceOpening = undefined;
+    }
   });
+  // Forward all earlier waiters immediately, even if a superseded draft write is still slow.
+  current.replaceOpening?.(opening);
   current.opening = opening;
-  resolve(open());
+  current.replaceOpening = resolve;
+  void open().then(resolve, () => resolve(false));
   return opening;
 }
 
@@ -42,13 +48,24 @@ async function rejoin(
   }
 }
 
+function leaveForHistory(run: RoomRun, room: OpenedRoom, leave: (run: RoomRun) => void) {
+  const allowed = room.access !== 'read-only' && room.connection.getState().refusal === null;
+  leave(run);
+  run.stores.connection.set(CONNECTING);
+  // History uses the underlying edit grant for Restore. The live editor remains read-only
+  // until a new connection grants editing and restoreVersion checks it again.
+  const shown = run.stores.document.get();
+  if (shown && allowed && run.follow.granted(room.capabilities).edit)
+    run.stores.document.set({ ...shown, capabilities: { ...shown.capabilities, edit: true } });
+}
+
 // Leaving the room while a historical version shows, and joining it again after (DOCE-SESSION-3.10).
 export function createRoomPause(
   run: RoomRun,
-  flush: () => Promise<boolean>,
+  flush: (pause: boolean) => Promise<boolean>,
   { join, leave }: { join: (run: RoomRun) => Promise<boolean>; leave: (run: RoomRun) => void },
 ): Pick<DocumentSession, 'suspend' | 'resume'> {
-  const { signal, stores } = run;
+  const { signal } = run;
   let suspended = false;
   let request = 0;
   let joining: Promise<boolean> | null = null;
@@ -58,14 +75,20 @@ export function createRoomPause(
       await run.current.opening;
     }
     if (asked !== request || signal.aborted) return;
-    const kept = await flush();
+    const room = run.current.room;
+    const kept = await flush(true);
     if (asked !== request || signal.aborted) return;
-    if (!kept) {
+    if (
+      !kept ||
+      !room ||
+      room !== run.current.room ||
+      room.connection.getState().hasUnconfirmedChanges
+    ) {
       suspended = false;
+      room?.pausing.set(false);
       throw new Error('The room could not keep pending changes.');
     }
-    leave(run);
-    stores.connection.set(CONNECTING);
+    leaveForHistory(run, room, leave);
   };
   return {
     suspend: () => {
@@ -80,6 +103,7 @@ export function createRoomPause(
       if (!suspended) return joining ?? Promise.resolve(true);
       suspended = false;
       ++request;
+      run.current.room?.pausing.set(false);
       if (joining) return joining;
       const { opening, room } = run.current;
       if (!opening && room) return Promise.resolve(true);
@@ -95,16 +119,3 @@ export function createRoomPause(
     },
   };
 }
-
-// A stored document has no live connection to leave: stepping away keeps what is unsaved
-// (DOCE-SESSION-3.10).
-export const storePause = (
-  session: () => DocumentSession,
-  signal: AbortSignal,
-): Pick<DocumentSession, 'suspend' | 'resume'> => ({
-  suspend: () =>
-    session()
-      .flush()
-      .then(() => undefined),
-  resume: () => Promise.resolve(!signal.aborted),
-});

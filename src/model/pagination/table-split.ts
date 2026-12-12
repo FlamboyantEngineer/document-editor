@@ -1,174 +1,176 @@
-// Splits a table between its body rows. The editor measures where each row sits; the second part
-// repeats the leading header rows when the template asks for it. A table with its caption splits
-// with it: each part holds the caption, which a later part repeats as its text alone.
+// Splits a table only between closed groups of rows. Continuations share the source, row offsets
+// and span boundaries. A callback can still read the entire continuation through node/measurement,
+// but the built-in page loop needs only its height and row range until it places a visible slice.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { isNumber } from '../../utils/value-guards.js';
 import { firstRowColumnWidths } from '../schema/object-layout.js';
-import type { ChildLayout, ContainerMeasurement } from './container-split.js';
-import { continuedCaptionOf, splitHeldWith } from './held-split.js';
+import type { ContainerMeasurement } from './container-split.js';
+import { continuedCaptionOf, repeatCaption } from './held-split.js';
 import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
 import { leadingHeaderRows, projectedHeaderRows } from './table-headers.js';
 
-function shift(layouts: readonly ChildLayout[], by: number): ChildLayout[] {
-  return layouts.map((layout) => ({ ...layout, top: layout.top - by, bottom: layout.bottom - by }));
-}
+// The original table is immutable. A new row or cell produces a new table and fresh boundaries.
+const boundaries = new WeakMap<ProseMirrorNode, readonly boolean[]>();
 
-// The last body row whose bottom fits with the table's height beyond its rows; -1 for none.
-function lastFittingRow(
-  layouts: readonly ChildLayout[],
-  headerCount: number,
-  room: number,
-): number {
-  let last = -1;
-  for (let index = headerCount; index < layouts.length; index += 1) {
-    if ((layouts[index]?.bottom ?? Number.POSITIVE_INFINITY) > room) break;
-    last = index;
-  }
-  return last;
-}
-
-// For each row, whether no cell spans past it: a table splits only after such a row.
-function closedRows(rows: readonly ProseMirrorNode[]): boolean[] {
+function closedRows(table: ProseMirrorNode) {
+  const known = boundaries.get(table);
+  if (known) return known;
   let open = -1;
-  return rows.map((row, index) => {
+  const closed = table.children.map((row, index) => {
     row.forEach((cell) => {
-      const span = cell.attrs.rowspan as unknown;
-      const rowspan = isNumber(span) && span > 1 ? span : 1;
-      open = Math.max(open, index + rowspan - 1);
+      const span: unknown = cell.attrs.rowspan;
+      open = Math.max(open, index + (isNumber(span) && span > 1 ? span : 1) - 1);
     });
     return open <= index;
   });
+  boundaries.set(table, closed);
+  return closed;
 }
 
-// The last body row that fits and no cell spans past; -1 for none. On a page with nothing else on
-// it, where no body row fits, the first that no cell spans past: the rows to it are taller than a
-// page, so they overflow it alone and the rest go on to the next.
-function lastSplitRow(closed: readonly boolean[], layouts: readonly ChildLayout[], fit: Fit) {
-  let last = lastFittingRow(layouts, fit.headerCount, fit.room);
-  while (last >= fit.headerCount && !closed[last]) last -= 1;
-  if (last >= fit.headerCount || !fit.emptyPage) return last;
-  const first = closed.findIndex((ends, index) => index >= fit.headerCount && ends);
-  return first < 0 ? -1 : first;
+interface TableRange {
+  readonly source: LayoutBlock;
+  readonly table: ProseMirrorNode;
+  readonly caption: ProseMirrorNode | null;
+  readonly measured: ContainerMeasurement;
+  /** First body row of this part, in the original table. */
+  readonly start: number;
+  /** Number of leading header rows in this part, whether copied or original. */
+  readonly headers: number;
+  readonly part: number;
+  /** Amount subtracted from the original row offsets below the headers. */
+  readonly shift: number;
+  readonly overhead: number;
+  readonly continued: boolean;
 }
 
-// Whether a split is asked on a page that holds nothing yet.
-const onEmptyPage = (context: SplitContext | undefined) =>
-  context !== undefined && context.remainingHeight >= context.pageHeight;
+const ranges = new WeakMap<LayoutBlock, TableRange>();
 
-function nextBodyRow(layouts: readonly ChildLayout[], last: number, headerCount: number) {
-  return last < headerCount ? undefined : layouts[last + 1];
+/** The original block, for type checks that need no copy of every remaining row. */
+export function tableSource(block: LayoutBlock) {
+  return block.breakBefore ? (ranges.get(block)?.source ?? block) : block;
 }
 
-interface Fit {
-  readonly headerCount: number;
-  readonly room: number;
-  readonly emptyPage: boolean;
+function rangeOf(source: LayoutBlock, held: boolean): TableRange | null {
+  const known = ranges.get(source);
+  if (known) return known;
+  const { node, measurement } = source;
+  const table = held ? node.lastChild : node;
+  if (!table || (held && node.childCount !== 2) || measurement?.kind !== 'container') return null;
+  if (table.childCount !== measurement.children.length) return null;
+  const headers =
+    projectedHeaderRows(table) ?? measurement.tableHeaderRows ?? leadingHeaderRows(table);
+  return {
+    source,
+    table,
+    caption: held ? node.firstChild : null,
+    measured: measurement,
+    headers,
+    start: headers,
+    part: splitPartOf(table) ?? 0,
+    shift: 0,
+    overhead: Math.max(0, source.height - (measurement.children.at(-1)?.bottom ?? 0)),
+    continued: false,
+  };
 }
 
-// The header rows a part opens with: as its split recorded them, else as measured or counted.
-const headerCountOf = (table: ProseMirrorNode, measurement: ContainerMeasurement) =>
-  projectedHeaderRows(table) ?? measurement.tableHeaderRows ?? leadingHeaderRows(table);
+// A group too tall even on an empty page goes there alone. A header spanning into the body is
+// never repeated, since that would put two cells in the same slot of a continuation.
+function endOf(range: TableRange, fitting: number, empty: boolean) {
+  const { table, measured, start, shift, overhead } = range;
+  const closed = closedRows(table);
+  const limit = fitting - overhead + shift;
+  let end = start;
+  for (let i = start; i < table.childCount; i += 1) {
+    const bottom = measured.children[i]?.bottom ?? Number.POSITIVE_INFINITY;
+    if (bottom > limit && (!empty || end > start)) break;
+    if (closed[i]) end = i + 1;
+  }
+  return end;
+}
 
-/**
- * A table split after its last body row that fits and no cell spans past, the second part
- * repeating the header rows when `repeatHeader` is set; on an empty page where none fits, after the
- * first such row, which overflows it; null when no such body row fits on a page holding other
- * blocks, or the table has one body row.
- */
-export function splitTableWith(repeatHeader: boolean) {
+function continuation(range: TableRange, start: number, repeat: boolean): TableRange {
+  const { table, measured, caption } = range;
+  const headers = repeat && closedRows(table)[range.headers - 1] ? range.headers : 0;
+  const headerSpan = measured.children[headers - 1]?.bottom ?? 0;
+  const shift = (measured.children[start]?.top ?? 0) - headerSpan;
+  // Only the first continuation changes the caption height. A later caption has the same suffix.
+  const growth = headers ? continuedCaptionOf(measured) : -(measured.caption ?? 0);
+  const overhead = range.overhead + (caption && !range.continued ? growth : 0);
+  return { ...range, headers, shift, overhead, start, part: range.part + 1, continued: true };
+}
+
+function drawNode(range: TableRange, end: number) {
+  const { table, start, headers, part, caption, source, continued } = range;
+  const rows = table.children;
+  const content = [...rows.slice(0, headers), ...rows.slice(start, end)];
+  const node = table.type.create(
+    {
+      ...table.attrs,
+      splitPartIndex: part,
+      projectedColumnWidths: part ? firstRowColumnWidths(table).map((width) => width || 0) : null,
+      projectedHeaderRows: continued ? headers : projectedHeaderRows(table),
+    },
+    content,
+    table.marks,
+  );
+  if (!caption) return node;
+  const holder = source.node;
+  const line = continued ? repeatCaption(caption, headers > 0) : caption;
+  return holder.type.create({ ...holder.attrs, splitPartIndex: part }, [line, node], holder.marks);
+}
+
+function drawRows(range: TableRange, end: number): ContainerMeasurement {
+  const { measured, start, headers, shift } = range;
+  const rows = measured.children;
+  if (!range.continued) return { ...measured, children: rows.slice(0, end) };
+  const children = rows.slice(0, headers);
+  for (let i = start; i < end; i += 1) {
+    const row = rows[i];
+    if (row) children.push({ ...row, top: row.top - shift, bottom: row.bottom - shift });
+  }
+  return { kind: 'container', children, tableHeaderRows: headers };
+}
+
+function fragment(range: TableRange, end: number, pending: boolean): LayoutBlock {
+  const { source, measured, shift, overhead } = range;
+  const height = Math.max(0, overhead + (measured.children[end - 1]?.bottom ?? 0) - shift);
+  const before = range.continued ? { breakBefore: true } : {};
+  let node: ProseMirrorNode | undefined;
+  let measurement: ContainerMeasurement | undefined;
+  const block: LayoutBlock = {
+    ...source,
+    ...before,
+    get node() {
+      return (node ??= drawNode(range, end));
+    },
+    height,
+    get measurement() {
+      return (measurement ??= drawRows(range, end));
+    },
+  };
+  if (pending) ranges.set(block, range);
+  return block;
+}
+
+function tableSplit(repeat: boolean, held: boolean) {
   return (block: LayoutBlock, fitting: number, context?: SplitContext): SplitBlock | null => {
-    const { node, measurement } = block;
-    const rows = node.children;
-    if (measurement?.kind !== 'container') return null;
-    const layouts = measurement.children;
-    const projected = projectedHeaderRows(node);
-    const headerCount = headerCountOf(node, measurement);
-    if (layouts.length !== rows.length || rows.length - headerCount <= 1) return null;
-    const span = layouts.at(-1)?.bottom ?? 0;
-    const overhead = Math.max(0, block.height - span);
-    const closed = closedRows(rows);
-    const last = lastSplitRow(closed, layouts, {
-      headerCount,
-      room: fitting - overhead,
-      emptyPage: onEmptyPage(context),
-    });
-    const next = nextBodyRow(layouts, last, headerCount);
-    if (!next) return null;
-    // The repeat must be a complete grid of its own. A header cell continuing into the body
-    // would occupy a column in the continuation's first body row that another cell already uses.
-    const repeatedHeaderCount = repeatHeader && closed[headerCount - 1] ? headerCount : 0;
-    const header = rows.slice(0, repeatedHeaderCount);
-    const headerLayouts = layouts.slice(0, repeatedHeaderCount);
-    const headerSpan = headerLayouts.at(-1)?.bottom ?? 0;
-    const part = splitPartOf(node) ?? 0;
-    const widths = firstRowColumnWidths(node).map((width) => width || 0);
-    const create = (index: number, count: number | null, content: ProseMirrorNode[]) =>
-      node.type.create(
-        {
-          ...node.attrs,
-          splitPartIndex: index,
-          projectedColumnWidths: index > 0 ? widths : null,
-          projectedHeaderRows: count,
-        },
-        content,
-        node.marks,
-      );
+    const range = rangeOf(block, held);
+    if (!range || range.table.childCount - range.start <= 1) return null;
+    const empty = context !== undefined && context.remainingHeight >= context.pageHeight;
+    const end = endOf(range, fitting, empty);
+    if (end === range.start || end === range.table.childCount) return null;
+    const next = continuation(range, end, repeat);
     return {
-      head: {
-        ...block,
-        node: create(part, projected, rows.slice(0, last + 1)),
-        height: overhead + (layouts[last]?.bottom ?? 0),
-        measurement: { ...measurement, children: layouts.slice(0, last + 1) },
-      },
-      tail: [
-        {
-          ...block,
-          node: create(part + 1, repeatedHeaderCount, [...header, ...rows.slice(last + 1)]),
-          height: overhead + headerSpan + span - next.top,
-          breakBefore: true,
-          measurement: {
-            kind: 'container',
-            children: [...headerLayouts, ...shift(layouts.slice(last + 1), next.top - headerSpan)],
-            tableHeaderRows: repeatedHeaderCount,
-          },
-        },
-      ],
+      head: fragment(range, end, false),
+      tail: [fragment(next, range.table.childCount, true)],
     };
   };
 }
 
-function hideUnrepeatedCaption(part: LayoutBlock, height: number): LayoutBlock {
-  const { node, measurement } = part;
-  if (measurement?.kind !== 'container' || measurement.tableHeaderRows !== 0) return part;
-  const caption = node.firstChild;
-  const table = node.lastChild;
-  if (!caption || !table) return part;
-  const hidden = caption.type.create({ ...caption.attrs, continuedText: null });
-  return {
-    ...part,
-    node: node.type.create(node.attrs, [hidden, table], node.marks),
-    height: Math.max(0, part.height - height),
-  };
-}
+/** Split a table between closed body rows, optionally repeating the leading header rows. */
+export const splitTableWith = (repeatHeader: boolean) => tableSplit(repeatHeader, false);
 
-/**
- * A table with its caption split as its table splits (`splitTableWith`), the node holding them
- * measured by its table's rows (`splitHeldWith`); a later part without repeated headers has no
- * continued caption or caption height.
- */
-export const splitTableFigureWith = (repeatHeader: boolean) => {
-  const split = splitHeldWith(splitTableWith(repeatHeader));
-  return (block: LayoutBlock, fitting: number, context?: SplitContext): SplitBlock | null => {
-    const result = split(block, fitting, context);
-    if (!result) return null;
-    const measured = block.measurement;
-    // The caption a later part shows, with the continued suffix.
-    const caption =
-      measured?.kind === 'container'
-        ? Math.max(0, (measured.caption ?? 0) + continuedCaptionOf(measured))
-        : 0;
-    return { ...result, tail: result.tail.map((part) => hideUnrepeatedCaption(part, caption)) };
-  };
-};
+/** Split a table with its caption, repeated only where the header rows repeat. */
+export const splitTableFigureWith = (repeatHeader: boolean) => tableSplit(repeatHeader, true);

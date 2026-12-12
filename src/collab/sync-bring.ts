@@ -4,13 +4,14 @@
 
 import { UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
-import type { EditorState, Transaction } from 'prosemirror-state';
+import { type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { markChangeNotMerged } from '../engine/suggestion-refusal.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import type { RoomOrigin } from '../host/session-adapters.js';
 import { transactionMeta } from '../utils/transaction-meta.js';
+import { declinedMoves, followMove, movedContent } from './placement-positions.js';
 import { freshRepeatedIds, rebasedPart, rebaseSteps } from './rebase.js';
 import type { BindingSource, RoomSyncChangeKind } from './sync-binding.js';
 
@@ -75,6 +76,8 @@ function bring(
   const shared = waiting.tr.steps;
   if (state.doc === binding.confirmed) {
     for (const step of shared) tr.step(step);
+    if (state.selection instanceof TextSelection && movedContent.has(waiting.tr))
+      followMove(tr, state.selection);
     if (waiting.kind === 'undo') freshRepeatedIds(tr, state.doc);
     return { tr, local: false, rebased: tr.steps.slice(shared.length), lost: false };
   }
@@ -165,7 +168,7 @@ export function bringWaiting(
   const before =
     state.doc === confirmed ? 0 : (stepsSince(source, state, confirmed)?.length ?? null);
   markChange(tr, brought, source);
-  if (lost || brought.lost) markChangeNotMerged(tr);
+  if (lost || brought.lost || declinedMoves.has(brought.tr)) markChangeNotMerged(tr);
   dispatch(tr);
   const appended =
     before === null

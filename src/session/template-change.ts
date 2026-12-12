@@ -10,7 +10,7 @@ const NOT_LOADED = failure('unavailable', 'The document is not loaded.');
 const templateAsks = new WeakMap<SessionStores, number>();
 
 /** The permission check and optional synchronous write before publishing a loaded template. */
-export interface TemplateCommit {
+interface TemplateCommit {
   allowed(): boolean;
   apply?(template: TemplateFile): EditorState | undefined;
   changed?: (() => void) | undefined;

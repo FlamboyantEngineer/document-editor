@@ -35,6 +35,7 @@ import { createCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft } from './comment-draft.js';
 import { createCustomStyles } from './custom-styles.js';
 import { createDeleteInPlace, deleteAcrossHomes } from './delete-in-place.js';
+import { createDispatchReceipts } from './dispatch-receipt.js';
 import { combineLocks, createEditLock, type EditLockOptions } from './edit-lock.js';
 import {
   changeParagraphLevel,
@@ -284,6 +285,7 @@ export function createDocumentEditingExtension<C = unknown>(
       { name: 'body-selection', priority: 494, build: () => [bodySelectionView()] },
       { name: 'comment-draft', priority: 495, build: () => [createCommentDraft()] },
       { name: 'comment-anchors', priority: 496, build: () => [createCommentAnchors()] },
+      { name: 'dispatch-receipts', priority: 497, build: () => [createDispatchReceipts()] },
       ...SUGGESTION_PLUGINS,
       keptTyping({ author, isRemote }),
       ...objectPlugins(options),

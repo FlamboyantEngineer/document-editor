@@ -58,9 +58,8 @@ function continuesWithParts(
   rules: FragmentRules,
   parts?: ReturnType<typeof partsOfJoin>,
 ): boolean {
-  if (previous.type !== next.type) return false;
   const rule = ruleFor(rules, next.type.name);
-  if (!rule) return false;
+  if (!rule || previous.type !== next.type) return false;
   if (rule.continues) return isFragment(next, rules) && rule.continues(previous, next);
   if (!parts?.has(next) && !isFragment(previous, rules) && !isFragment(next, rules)) return false;
   return matchFragmentParts({ previous, next }, parts);
@@ -386,6 +385,7 @@ export const FRAGMENT_RULES: FragmentRules = Object.freeze({
   code_figure: { whole: PART, join: joinCodeFigures },
   blockquote: { whole: PART, join: joinContainers },
   script_block: { whole: PART, join: joinContainers },
+  dynamic_template: { whole: PART, join: joinContainers },
   embed: { whole: PART, join: joinContainers },
   layout_section: { whole: PART, join: joinLayoutSections },
   bullet_list: { whole: PART, join: joinContainers },

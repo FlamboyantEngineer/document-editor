@@ -14,7 +14,6 @@ import {
   type StoredSection,
 } from '../../model/format/document-format.js';
 import type { TemplateFile } from '../../model/format/template-format.js';
-import { isString } from '../../utils/value-guards.js';
 import { type ImportError, importError, isImportError } from '../import-error.js';
 import {
   createImportWarnings,
@@ -22,7 +21,7 @@ import {
   type ImportWarnings,
 } from '../import-warnings.js';
 import { fitStoredSection } from '../stored-schema-fit.js';
-import { childElement, childElements, type XmlElement } from '../xml-read.js';
+import { childElements, type XmlElement } from '../xml-read.js';
 import { readZip } from '../zip-read.js';
 import { splitAppendix } from './docx-appendix.js';
 import { type BlockReading, readBlockElements, readBlocks } from './docx-blocks.js';
@@ -35,7 +34,11 @@ import {
   refuseNonStandardPart,
 } from './docx-checks.js';
 import { type DocxComments, readComments } from './docx-comments.js';
-import { stripHeadingNumbers } from './docx-heading-numbers.js';
+import {
+  type HeadingNumbers,
+  type RemovedHeadingNumber,
+  stripHeadingNumbers,
+} from './docx-heading-numbers.js';
 import { readInlineContent } from './docx-inline.js';
 import { notesById, withoutReferenceRuns } from './docx-notes.js';
 import { readNumbering } from './docx-numbering.js';
@@ -47,11 +50,22 @@ import {
   relationshipKind,
 } from './docx-package.js';
 import { type DocxCounts, fitPictures, readSummary, resolveBookmarks } from './docx-resolve.js';
-import { type ImportedPage, readSectionPage, sectionRegionIds } from './docx-sections.js';
+import {
+  bodySections,
+  type ImportedPage,
+  readSectionPage,
+  sectionNames,
+  sectionRegionIds,
+} from './docx-sections.js';
 import { readStyles } from './docx-styles.js';
+import { applyValues, type CachedValues } from './docx-values.js';
 
 /** How `readDocx` reads a document. */
 export interface DocxReadOptions {
+  /** Preserve typed prefixes by default, detect corroborated sequences or use the old heuristic. */
+  readonly headingNumbers?: 'preserve' | 'detect' | 'legacy' | undefined;
+  /** Preserve cached fixed variable text by default, or discard it to require a refresh. */
+  readonly cachedValues?: 'preserve' | 'discard' | undefined;
   /** The template the document will use: custom styles it lacks are left out with a warning. */
   readonly template?: Pick<TemplateFile, 'styles'> | undefined;
   /** The `src` an embedded image is given, such as a host's upload placeholder; a `data:` URL by default. */
@@ -82,9 +96,12 @@ export interface DocxReadOptions {
   readonly appendixSection?: string | undefined;
 }
 
-/** A document read, or why it could not be. */
 /** A Word document read as a stored document, with what it brought besides. */
 export interface DocxImport {
+  /** Original text and removed prefix by zero-based source section and block, before appendix splitting. */
+  readonly removedHeadingNumbers?: readonly RemovedHeadingNumber[] | undefined;
+  /** Distinct results by unresolved variable key, in first-seen order. */
+  readonly valueConflicts?: Readonly<Record<string, readonly string[]>> | undefined;
   readonly file: DocumentFile;
   readonly warnings: ImportWarning[];
   /** The comment threads the document's comment marks name. */
@@ -113,6 +130,8 @@ interface Parts {
 }
 
 interface Shared {
+  readonly headingNumbers: HeadingNumbers;
+  readonly cachedValues: CachedValues | null;
   readonly parts: Parts;
   readonly warnings: ImportWarnings;
   readonly styles: ReturnType<typeof readStyles>;
@@ -130,6 +149,9 @@ interface Shared {
 
 function readingFor(part: DocxPart, shared: Shared): BlockReading {
   return {
+    numberedHeadings:
+      shared.headingNumbers.policy === 'detect' ? shared.headingNumbers.native : null,
+    cachedValues: shared.cachedValues,
     part,
     styles: shared.styles,
     numbering: shared.numbering,
@@ -185,37 +207,6 @@ async function openParts(
   return { package: pkg, main, body, related };
 }
 
-// The template section names the writer lists in the settings part, in section order.
-function sectionNames(settings: DocxPart | null): string[] {
-  const variable = childElements(childElement(settings?.root, 'w:docVars'), 'w:docVar').find(
-    (element) => element.attrs['w:name'] === 'sections',
-  );
-  try {
-    const names: unknown = JSON.parse(variable?.attrs['w:val'] ?? '[]');
-    return Array.isArray(names) ? names.map((name) => (isString(name) ? name : '')) : [];
-  } catch {
-    return [];
-  }
-}
-
-// The body's block elements split at each section's end, with the properties that end it.
-function bodySections(body: XmlElement): { elements: XmlElement[]; sectPr: XmlElement | null }[] {
-  const sections: { elements: XmlElement[]; sectPr: XmlElement | null }[] = [];
-  let elements: XmlElement[] = [];
-  for (const element of childElements(body)) {
-    if (element.name === 'w:sectPr') continue;
-    elements.push(element);
-    const sectPr =
-      element.name === 'w:p' ? childElement(childElement(element, 'w:pPr'), 'w:sectPr') : null;
-    if (sectPr) {
-      sections.push({ elements, sectPr });
-      elements = [];
-    }
-  }
-  sections.push({ elements, sectPr: childElement(body, 'w:sectPr') });
-  return sections;
-}
-
 async function regionContent(id: string | null, shared: Shared): Promise<StoredNode[] | null> {
   const relationship = id ? shared.parts.main.relationships.get(id) : undefined;
   const part = relationship ? await shared.parts.package.part(relationship.target) : null;
@@ -243,7 +234,14 @@ async function readSections(
     if (name) settings.name = name;
     if (header) settings.header = { content: header };
     if (footer) settings.footer = { content: footer };
-    const content = stripHeadingNumbers(readBlockElements(elements, reading), shared.warnings);
+    const content = stripHeadingNumbers(
+      readBlockElements(elements, reading),
+      shared.headingNumbers,
+      {
+        warnings: shared.warnings,
+        section: index,
+      },
+    );
     sections.push({ ...settings, content });
     const page = readSectionPage(sectPr);
     if (page) shared.warnings.add('section-layout-skipped');
@@ -280,6 +278,12 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
   const limits = { ...DEFAULT_DOCX_LIMITS, ...options.limits };
   const commentsRoot = await root('comments');
   const shared: Shared = {
+    headingNumbers: {
+      policy: options.headingNumbers ?? 'preserve',
+      native: new Set(),
+      removed: [],
+    },
+    cachedValues: options.cachedValues === 'discard' ? null : new Map(),
     parts,
     warnings,
     styles: readStyles(await root('styles')),
@@ -317,11 +321,15 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
     formatVersion: DOCUMENT_FORMAT_VERSION,
     sections: sections.map((section) => fitStoredSection(section, warnings)),
   };
+  const values = applyValues(file, shared.cachedValues, warnings);
+  const removedHeadingNumbers = shared.headingNumbers.removed;
   refuseLargeOutput(file, limits);
   return {
     ok: true,
     value: {
       file,
+      ...values,
+      removedHeadingNumbers: removedHeadingNumbers.length ? removedHeadingNumbers : undefined,
       warnings: warnings.list(),
       comments: shared.comments.threads(file),
       images: parts.package.images,

@@ -16,7 +16,7 @@ import {
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { ReactionBar } from '@flamboyantengineer/ui-components/reaction-bar';
 import { UserIdentity } from '@flamboyantengineer/ui-components/user-identity';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import type { CommentEntry, CommentThread as StoredThread } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { activityRows } from './comment-activity-rows.js';
@@ -97,9 +97,7 @@ export interface CardContext {
 }
 
 /** The element id of a comment where the cards show. */
-function entryElementId(context: CardContext, entryId: string): string {
-  return `de-comment-${context.scope}-${entryId}`;
-}
+const entryElementId = (cardId: string, entryId: string) => `${cardId}-${entryId}`;
 
 /**
  * The composer of a thread's next comment, its draft kept in the provider's storage under the
@@ -230,10 +228,12 @@ function mentionCardOf(context: CardContext): CommentTextProps['renderCard'] {
  * A thread's comments, as the thread's own children, so it finds the one it points at by its id.
  */
 export function renderEntries({
+  cardId,
   thread,
   context,
   onRemove,
 }: {
+  cardId: string;
   thread: StoredThread;
   context: CardContext;
   onRemove?: (() => Promise<void>) | undefined;
@@ -245,7 +245,7 @@ export function renderEntries({
     entry.status ? null : (
       <CommentThreadReply
         key={entry.id}
-        id={entryElementId(context, entry.id)}
+        id={entryElementId(cardId, entry.id)}
         // A comment an assistant wrote names it, for the host to mark it so.
         data-agent={entry.agent}
         author={people.get(entry.author) ?? { name: context.labels.someone }}
@@ -328,6 +328,7 @@ export function ThreadCard({
   onResolve: (resolved: boolean) => Promise<void>;
   onRemove: () => Promise<void>;
 }) {
+  const cardId = useId();
   const { comments } = context;
   const may = resolveThreadPermissions(thread, context);
   const opened = context.opened?.threadId === thread.id ? context.opened : null;
@@ -348,7 +349,7 @@ export function ThreadCard({
       firstInMenu
       mentions={context.mentions}
       quote={thread.quote}
-      highlightedId={opened?.entryId ? entryElementId(context, opened.entryId) : undefined}
+      highlightedId={opened?.entryId ? entryElementId(cardId, opened.entryId) : undefined}
       composer={
         may.reply ? (
           <DraftComposer
@@ -373,7 +374,7 @@ export function ThreadCard({
       isSelected={isActive}
       activity={activityRows(comments.activity.get(thread.id), context)}
     >
-      {renderEntries({ thread, context, onRemove })}
+      {renderEntries({ cardId, thread, context, onRemove })}
     </CommentThread>
   );
 }

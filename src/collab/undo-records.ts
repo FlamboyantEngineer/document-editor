@@ -6,6 +6,7 @@
 import type { Transaction, UndoManager } from '@y/y';
 import type { EditorState } from 'prosemirror-state';
 import { provideHistorySend } from './history-sends.js';
+import { placementKey, validPlacement } from './placement-plan.js';
 import type { RoomSync } from './sync.js';
 import { createStepLog, type LogLink, type StepLog } from './undo-log.js';
 
@@ -28,8 +29,8 @@ interface UndoRecord {
   readonly own: number[];
 }
 
-// Stack items past the last ones lose their steps and are reverted by their items alone, and steps
-// older than the newest ones are forgotten, so the log stays bounded.
+// A stack item without its map through peer edits cannot safely be undone. Retire the
+// expired prefix alongside its records, so a new edit cannot merge into an expired item.
 const KEPT_ITEMS = 100;
 const KEPT_STEPS = 10_000;
 
@@ -42,14 +43,41 @@ const recordOf = (item: StackItem) => records.get(item);
 function prune(log: StepLog, manager: UndoManager | null): void {
   const items = manager ? [...manager.undoStack, ...manager.redoStack] : [];
   const oldest = log.end - KEPT_STEPS;
-  let needed = log.end;
+  // A view can reach a fresh edit just before the manager attaches its record.
+  let needed = log.pending !== undefined && log.pending >= oldest ? log.pending : log.end;
+  const expired = new Set<StackItem>();
   items.forEach((item, index) => {
     const first = recordOf(item)?.own[0];
     if (first === undefined) return;
-    if (index < items.length - KEPT_ITEMS || first < oldest) records.delete(item);
+    if (index < items.length - KEPT_ITEMS || first < oldest) expired.add(item);
     else needed = Math.min(needed, first);
   });
+  if (manager) {
+    for (const stack of [manager.undoStack, manager.redoStack]) {
+      const last = stack.findLastIndex((item) => expired.has(item));
+      if (last >= 0) stack.splice(0, last + 1);
+    }
+  }
   log.forget(needed);
+}
+
+// Keep a move separate from adjacent typing. A placement-only undo can then
+// revert its metadata even after another writer edits the original text.
+function movesIn(sync: RoomSync, manager: UndoManager, sections: Set<string>) {
+  return (transaction: Transaction) => {
+    const keys = transaction.changed.get(sync.type);
+    if (transaction.changed.size !== 1 || !keys?.size) return false;
+    if (!keys.has(null)) return [...keys].every(placementKey);
+    // A named split can insert a section shell to carry different template regions.
+    // A root replacement that merely clears old placement keys is a content edit.
+    const key = [...keys].find(placementKey);
+    if (keys.size !== 2 || !key) return false;
+    const value: unknown = sync.type.getAttr(key);
+    if (value === undefined) return transaction.origin === manager && sections.has(key);
+    if (!validPlacement(key, value) || value.kind !== 'section') return false;
+    sections.add(key);
+    return true;
+  };
 }
 
 /** The records of an undo plugin whose state gives its log's link through `linkOf`. */
@@ -57,6 +85,7 @@ export function createUndoRecords(
   linkOf: (state: EditorState) => LogLink | undefined,
 ): UndoRecords {
   const log = createStepLog();
+  const sections = new Set<string>();
   let watched: UndoManager | null = null;
   const reach = (state: EditorState) => {
     const link = linkOf(state);
@@ -79,9 +108,14 @@ export function createUndoRecords(
     },
     watch({ manager, sync, state }) {
       watched = manager;
+      const placementOnly = movesIn(sync, manager, sections);
       let touched: StackItem | null = null;
       const note = ({ stackItem }: { stackItem: StackItem }) => {
         touched = stackItem;
+      };
+      const separate = (transaction: Transaction) => {
+        if (transaction.origin === sync.origin && placementOnly(transaction))
+          manager.stopCapturing();
       };
       // Runs after the manager's own handler, which captured the transaction's change.
       const capture = (transaction: Transaction) => {
@@ -90,10 +124,18 @@ export function createUndoRecords(
         if (transaction.origin !== sync.origin && transaction.origin !== manager) return;
         reach(state());
         const own = log.takeOwn();
+        if (placementOnly(transaction)) {
+          manager.stopCapturing();
+          for (const index of own) {
+            const step = log.at(index);
+            if (step) step.placement = true;
+          }
+        }
         if (item && own.length > 0) attach(item, own);
       };
       manager.on('stack-item-added', note);
       manager.on('stack-item-updated', note);
+      sync.doc.on('beforeObserverCalls', separate);
       sync.doc.on('afterTransaction', capture);
       provideHistorySend(sync.origin, (direction, send) => {
         const phase = direction === 'undo' ? 'undoing' : 'redoing';
@@ -107,6 +149,7 @@ export function createUndoRecords(
       return () => {
         manager.off('stack-item-added', note);
         manager.off('stack-item-updated', note);
+        sync.doc.off('beforeObserverCalls', separate);
         sync.doc.off('afterTransaction', capture);
       };
     },

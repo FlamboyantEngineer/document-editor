@@ -36,6 +36,7 @@ import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { sectionRegionOverrides } from '../model/templates/section-region-overrides.js';
 import { createViewOnlyWidget } from '../utils/view-only-decorations.js';
 import { citedEntries } from './footnote-model.js';
+import { notePlacement } from './placement.js';
 import { editsRegions, getRegionEdits } from './region-editing.js';
 import { startingContent } from './template-section-content.js';
 import { isInlineTextOnly, isRemoteTransaction } from './transaction-kind.js';
@@ -226,7 +227,7 @@ function contentAt(doc: ProseMirrorNode, pos: number) {
 }
 
 // The content of a whole section: its one content region.
-const contentOf = (section: DocumentSection | undefined) =>
+export const contentOf = (section: DocumentSection | undefined) =>
   section ? (listSectionRegions(section, CONTENT)[0]?.node.content ?? null) : null;
 
 // The footnote entries of a whole section, from each of its footnote areas.
@@ -248,6 +249,8 @@ export function contentStart(section: ProseMirrorNode, pos: number): number {
 
 /** What a section built in the shape of another holds. */
 interface SectionParts {
+  /** Reuse the reader's resolved page regions when projecting an existing shared section. */
+  readonly keepRegions?: boolean;
   readonly attrs: object;
   readonly content: Fragment;
   /** The footnote entries its content may cite; it keeps those it cites. None by default. */
@@ -266,6 +269,7 @@ export function sectionOf(like: ProseMirrorNode, parts: SectionParts): ProseMirr
     const kind = getRegionKind(region);
     if (kind === 'content') return region.type.create(region.attrs, content);
     if (kind === 'footnotes') return region.type.create(region.attrs, cited);
+    if (parts.keepRegions) return region;
     return region.type.createAndFill() ?? region.type.create();
   };
   const fill = (holder: ProseMirrorNode) => {
@@ -313,6 +317,7 @@ export function insertDocumentSection(template: TemplateFile, name: string | nul
       ...(after.size ? { content: after, footnotes } : startingContent(state.doc, scope)),
     });
     tr.replaceWith(pos, pos + node.nodeSize, [before, added]);
+    if (after.size) notePlacement(tr, after.firstChild, (id) => ({ kind: 'split', id, name }));
     const start = contentStart(added, pos + before.nodeSize);
     dispatch(tr.setSelection(Selection.near(tr.doc.resolve(start))).scrollIntoView());
     return true;
@@ -343,6 +348,7 @@ export function joinDocumentSectionBackward(template: TemplateFile): Command {
       footnotes: footnotesOf(previous).append(footnotesOf(at)),
     });
     tr.replaceWith(from, at.pos + at.node.nodeSize, joined);
+    notePlacement(tr, later.firstChild, (id) => ({ kind: 'join', id }));
     const caret = contentStart(joined, from) + earlier.size;
     dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(caret))).scrollIntoView());
     return true;

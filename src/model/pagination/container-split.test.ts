@@ -580,3 +580,159 @@ describe('script block and layout section splits', () => {
     expect(joinFragments(pages.flat().map((each) => each.node))[0]?.eq(section)).toBe(true);
   });
 });
+
+describe('container boundaries', () => {
+  it('DOCE-TEMPLATES-9.1 DOCE-PAGINATION-1.2 joins every template fragment into one unchanged source', () => {
+    const rendered = Array.from({ length: 80 }, (_, index) =>
+      paragraph('Item ' + String(index), { dataId: 'p' + String(index) }),
+    );
+    const source = node(
+      'dynamic_template',
+      {
+        dataId: 'template',
+        templateHtml: '<p>{{key}}</p>',
+        trackedKeys: 'key',
+      },
+      rendered,
+    );
+    const pages = layoutPages([measured(source, 1600, rows(80, 20))], { pageHeight: 720 });
+    expect(pages.map((page) => page[0]?.node.childCount)).toEqual([36, 36, 8]);
+    const fragments = pages.flat().map((block) => block.node);
+    expect(fragments.map((n) => Number(n.attrs.splitPartIndex))).toEqual([0, 1, 2]);
+    const joined = joinFragments(fragments);
+    expect(joined).toHaveLength(1);
+    expect(joined[0]?.eq(source)).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-2.4 breaks a short quote at a leading, middle or trailing marker', () => {
+    for (const index of [0, 1, 2]) {
+      const blocks = [paragraph('A'), paragraph('B')];
+      const sizes = rows(2, 10);
+      blocks.splice(index, 0, node('page_break', null));
+      sizes.splice(index, 0, { top: index * 10, bottom: index * 10 });
+      const quote = node('blockquote', { dataId: 'q' }, blocks);
+      const pages = layoutPages([measured(quote, 20, sizes), measured(paragraph('C'), 10, [])], {
+        pageHeight: 100,
+      });
+      expect(pages.map((page) => page.map((part) => part.node.textContent).join(''))).toEqual([
+        'AB'.slice(0, index),
+        'ABC'.slice(index),
+      ]);
+      expect(joinFragments(pages.flat().map((part) => part.node))[0]?.eq(quote)).toBe(true);
+    }
+  });
+
+  it('DOCE-PAGINATION-2.5 moves nested headings with their lead in quotes and columns', () => {
+    const children = [
+      paragraph('A'),
+      node('heading', { level: 1 }, [documentSchema.text('B')]),
+      node('heading', { level: 2 }, [documentSchema.text('C')]),
+      paragraph('D'),
+    ];
+    const quote = measured(node('blockquote', null, children), 80, rows(4, 20));
+    const section = measured(
+      node('layout_section', null, [column('left', children), column('right', [paragraph('E')])]),
+      90,
+      [columnLayout(4), columnLayout(1)],
+    );
+    for (const container of [quote, section]) {
+      const pages = layoutPages([container], { pageHeight: 70 });
+      expect(pages).toHaveLength(2);
+      expect(pages[1]?.[0]?.node.textContent).toBe('BCD');
+    }
+  });
+
+  it('DOCE-PAGINATION-4.4 DOCE-PAGINATION-4.7 fits an oversized first figure inside its column', () => {
+    const figure = node('figure', { dataId: 'f', width: 300, height: 1200, src: 'image.png' }, [
+      node('figure_caption', null),
+    ]);
+    const section = node('layout_section', { dataId: 's' }, [
+      column('left', [figure, paragraph('A'), paragraph('B')]),
+      column('right', [paragraph('C')]),
+    ]);
+    const sizes = [{ top: 0, bottom: 1200 }, ...rows(2, 20, 1200)];
+    const left = {
+      ...columnLayout(3),
+      bottom: 1250,
+      measurement: { ...columnLayout(3).measurement, children: sizes },
+    };
+    const pages = layoutPages([measured(section, 1250, [left, columnLayout(1)])], {
+      pageHeight: 100,
+    });
+    const first = pages[0]?.[0];
+    expect(first?.height).toBe(100);
+    expect(first?.fittedFigures).toEqual([{ id: 'f', height: 90 }]);
+    expect(first?.node.child(0).firstChild?.attrs.height).toBe(1200);
+    expect(pages[1]?.[0]?.node.textContent).toBe('AB');
+    expect(joinFragments(pages.flat().map((part) => part.node))[0]?.eq(section)).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-4.4 isolates one large unsplittable item while siblings continue', () => {
+    const quote = node('blockquote', null, [paragraph('Tall'), paragraph('Next')]);
+    const pages = layoutPages(
+      [
+        measured(quote, 220, [
+          { top: 0, bottom: 200 },
+          { top: 200, bottom: 220 },
+        ]),
+      ],
+      { pageHeight: 100 },
+    );
+    expect(pages.map((page) => page[0]?.height)).toEqual([200, 20]);
+  });
+
+  it('DOCE-PAGINATION-4.5 reads row spans once and materializes only placed rows as a table grows', () => {
+    for (const count of [1000, 2000, 4000, 8000]) {
+      let spans = 0;
+      let copies = 0;
+      const entries = rows(count, 40).map((row) => ({
+        top: row.top,
+        get bottom() {
+          copies += 1;
+          return row.bottom;
+        },
+      }));
+      const table = node(
+        'table',
+        null,
+        entries.map(() => {
+          const cell = node('table_cell', { rowspan: 1 }, [paragraph('Row')]);
+          Object.defineProperty(cell.attrs, 'rowspan', {
+            get() {
+              spans += 1;
+              return 1;
+            },
+          });
+          return node('table_row', null, [cell]);
+        }),
+      );
+      const pages = layoutPages([measured(table, count * 40, entries)], { pageHeight: 800 });
+      expect(pages).toHaveLength(count / 20);
+      expect(pages.flat().reduce((total, part) => total + part.node.childCount, 0)).toBe(count);
+      expect(spans).toBe(count);
+      expect(copies).toBeLessThan(count * 4);
+    }
+  });
+});
+
+const cursorUnits = (entry: LayoutBlock) => ('cursor' in entry ? Number(entry.cursor) : 2);
+
+it('DOCE-PAGINATION-5.11 resumes a nested custom split at the cursor of the last tail', () => {
+  const quote = node('blockquote', null, [paragraph('Repeated text')]);
+  const queue = [measured(quote, 100, rows(1, 100))];
+  const rules = {
+    ...LAYOUT_RULES,
+    paragraph: {
+      splitUnits: cursorUnits,
+      split(entry: LayoutBlock, height: number) {
+        if (cursorUnits(entry) === 1) return null;
+        const tail = { ...entry, cursor: 1, breakBefore: true };
+        return { head: { ...entry, height }, tail: [tail] };
+      },
+    },
+  };
+  // Equal-looking fragments with different source positions. Bound calls even on regression.
+  const pages = [0, 1].map((index) => layoutNextPage(queue, index, { pageHeight: 50, rules }));
+  expect(pages.map((page) => page[0]?.height)).toEqual([50, 100]);
+  expect(queue).toHaveLength(0);
+});

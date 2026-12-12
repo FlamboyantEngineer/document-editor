@@ -8,10 +8,13 @@ import { type DocumentValues, getRegionKind, type RegionKind } from '../model/in
 import { nodesInRanges } from '../utils/changed-ranges.js';
 import { isString } from '../utils/value-guards.js';
 import { isEditRangeLocked } from './edit-lock.js';
+import { selectedReading } from './editor-reading.js';
 import { holdsHostContent, isHostContentAt } from './host-content.js';
 
 /** How a query matches. */
 export interface SearchOptions {
+  /** Include every stored revision, even text the current editor hides. */
+  readonly model?: boolean | undefined;
   readonly caseSensitive?: boolean | undefined;
   /** Matches only whole words. */
   readonly wholeWord?: boolean | undefined;
@@ -21,6 +24,8 @@ export interface SearchOptions {
 export interface SearchMatch {
   readonly from: number;
   readonly to: number;
+  /** Visible runs for a match that crosses hidden content. Such matches are navigation only. */
+  readonly parts?: readonly SearchMatch[];
 }
 
 // Page headers and footers, which the template fills, and the footnote areas: the document's body
@@ -183,7 +188,7 @@ export function isMatchReplaceable(
   match: SearchMatch,
   doc = state.doc,
 ): boolean {
-  if (isEditRangeLocked(state, match, doc)) return false;
+  if (match.parts || isEditRangeLocked(state, match, doc)) return false;
   // A match sits in one text block, so its start tells whether an embed or an output holds it.
   if (isHostContentAt(doc, match.from)) return false;
   let plain = true;
@@ -207,6 +212,7 @@ export function readReplaceableInBlock(state: EditorState, block: ProseMirrorNod
   let first = block.maybeChild(index);
   let end = start + (first?.nodeSize ?? 0);
   return (match: SearchMatch): readonly Mark[] | null => {
+    if (match.parts) return null;
     const { from, to } = match;
     while (first && end <= from) {
       first = block.maybeChild(++index);
@@ -256,7 +262,8 @@ export function replaceableMatches(
  * The query a selection seeds a search with: the text it selects in one text block, inline nodes
  * read as the text they show; null for an empty selection, one across blocks or a long passage.
  */
-export function getSearchSeed(state: EditorState): string | null {
+export function getSearchSeed(editor: EditorState): string | null {
+  const state = selectedReading(editor);
   const { $from, $to, empty } = state.selection;
   if (empty || !$from.sameParent($to) || !$from.parent.isTextblock) return null;
   const values = storedValues(state.doc);

@@ -3,10 +3,18 @@
 // itself. The editor measures where each child sits; this module only decides, so it reads no DOM.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { Fields } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
+import { keepsHeading, manualBreak } from './breaks.js';
 import { continuationPlaceholder, isContinuationPlaceholder } from './fragments.js';
-import type { BlockMeasurement, LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
+import type {
+  BlockMeasurement,
+  FittedFigure,
+  LayoutBlock,
+  SplitBlock,
+  SplitContext,
+} from './page-layout.js';
 import { splitPartOf } from './split-part.js';
+import { checkedSplit } from './split-progress.js';
 import { splitParagraphWith } from './text-split.js';
 
 /** Where a child sits, measured from the top of its container fragment's first child. */
@@ -60,33 +68,47 @@ interface ChildrenSplit {
   tailLayouts: ChildLayout[];
   /** The second fragment's height. */
   tailHeight: number;
+  fittedFigures?: readonly FittedFigure[] | undefined;
 }
 
 function shift(layouts: readonly ChildLayout[], by: number): ChildLayout[] {
   return layouts.map((layout) => ({ ...layout, top: layout.top - by, bottom: layout.bottom - by }));
 }
 
-function stack(blocks: readonly LayoutBlock[]): ChildLayout[] {
+// A custom fragment may carry an explicit cursor outside its node and measurement. Keep that
+// fragment through shifts so the next nested split resumes from the cursor we validated.
+interface ContinuedChild extends ChildLayout {
+  readonly continued?: LayoutBlock;
+}
+
+function stack(blocks: readonly LayoutBlock[], context: SplitContext): ContinuedChild[] {
   let top = 0;
   return blocks.map((block) => {
     const layout = { top, bottom: top + block.height, measurement: block.measurement };
     top = layout.bottom;
-    return layout;
+    return context.rules[block.node.type.name]?.splitUnits
+      ? { ...layout, continued: block }
+      : layout;
   });
 }
-
-const defaultChildSplit: ChildSplit = (block, height, context) => {
-  const rule = Object.hasOwn(context.rules, block.node.type.name)
-    ? context.rules[block.node.type.name]
-    : undefined;
-  // A block its rule sizes is moved whole, never split (DOCE-PAGINATION-14.1).
-  return (!rule?.size && rule?.split?.(block, height, context)) || null;
-};
 
 interface SplitRequest {
   readonly block: LayoutBlock;
   readonly fitting: number;
   readonly context: SplitContext;
+}
+
+// A continuation carries the custom splitter's cursor as well as the measured size.
+function childToSplit(child: ProseMirrorNode, layout: ContinuedChild): LayoutBlock {
+  return (
+    layout.continued ?? {
+      node: child,
+      height: layout.bottom - layout.top,
+      marginTop: 0,
+      marginBottom: 0,
+      measurement: layout.measurement,
+    }
+  );
 }
 
 // Splits through the child that crosses the page's foot, keeping its first fragment on the page.
@@ -95,37 +117,89 @@ function splitThroughChild(request: SplitRequest, index: number, splitChild: Chi
   const { measurement } = request.block;
   const layouts = measurement?.kind === 'container' ? measurement.children : [];
   const child = children[index];
-  const layout = layouts[index];
+  const layout: ContinuedChild | undefined = layouts[index];
   if (!child || !layout || request.fitting - layout.top <= 0) return null;
-  const childBlock = {
-    node: child,
-    height: layout.bottom - layout.top,
-    marginTop: 0,
-    marginBottom: 0,
-    measurement: layout.measurement,
-  };
+  const childBlock = childToSplit(child, layout);
   const context = {
     ...request.context,
     remainingHeight: request.context.remainingHeight - Math.max(0, layout.top),
   };
-  const parts = splitChild(childBlock, request.fitting - layout.top, context);
-  if (!parts?.tail.length) return null;
-  const tailLayouts = stack(parts.tail);
+  const available = request.fitting - layout.top;
+  const parts = splitChild(childBlock, available, context);
+  if (!parts) {
+    if (index || context.remainingHeight < context.pageHeight) return null;
+    if (childBlock.height + containerOverhead(measurement) <= context.pageHeight) return null;
+    return firstAlone(request, childBlock, available);
+  }
+  const tailLayouts = stack(parts.tail, context);
   const tailHeight = tailLayouts.at(-1)?.bottom ?? 0;
   const headLayout = {
     top: layout.top,
     bottom: layout.top + parts.head.height,
     measurement: parts.head.measurement,
   };
+  const offset = parts.tail.length
+    ? layout.bottom - tailHeight
+    : (layouts[index + 1]?.top ?? layout.bottom);
   return {
     index,
     splitChild: child,
     head: [...children.slice(0, index), parts.head.node],
     headLayouts: [...layouts.slice(0, index), headLayout],
     tail: [...parts.tail.map((part) => part.node), ...children.slice(index + 1)],
-    tailLayouts: [...tailLayouts, ...shift(layouts.slice(index + 1), layout.bottom - tailHeight)],
-    tailHeight: request.block.height - layout.bottom + tailHeight,
+    tailLayouts: [...tailLayouts, ...shift(layouts.slice(index + 1), offset)],
+    tailHeight: request.block.height - offset,
+    fittedFigures: parts.head.fittedFigures,
   };
+}
+
+// A child that cannot split on an empty sheet gets its fit rule. Otherwise isolate just that
+// child, allowing later siblings to continue normally.
+function firstAlone(request: SplitRequest, first: LayoutBlock, room: number): ChildrenSplit | null {
+  const { node } = first;
+  const fit = request.context.rules[node.type.name]?.fit;
+  const fitted = fit?.(first, room) ?? first;
+  const smaller = fitted.height < first.height;
+  if (!smaller && request.block.node.childCount === 1) return null;
+  const result = cutBefore(request.block, 1);
+  if (!result) return null;
+  if (smaller) {
+    result.head[0] = fitted.node;
+    result.headLayouts[0] = { top: 0, bottom: fitted.height, measurement: fitted.measurement };
+    const id: unknown = node.attrs.dataId;
+    if (node.type.name === 'figure' && isString(id))
+      result.fittedFigures = [{ id, height: fitted.height }];
+  }
+  return result;
+}
+
+function cutBefore(block: LayoutBlock, index: number): ChildrenSplit | null {
+  if (block.measurement?.kind !== 'container' || !index) return null;
+  const layouts = block.measurement.children;
+  const children = block.node.children;
+  const top = layouts[index]?.top ?? block.height;
+  return {
+    index,
+    splitChild: null,
+    head: children.slice(0, index),
+    headLayouts: layouts.slice(0, index),
+    tail: children.slice(index),
+    tailLayouts: shift(layouts.slice(index), top),
+    tailHeight: block.height - top,
+  };
+}
+
+function withHeadings(request: SplitRequest, index: number) {
+  const { children } = request.block.node;
+  let start = index;
+  while (start > 0) {
+    const before = children[start - 1];
+    const after = children[start];
+    if (!before || !after || !keepsHeading(before, after, request.context.rules)) break;
+    start -= 1;
+  }
+  // A group bigger than an empty page must be allowed to break.
+  return !start && request.context.remainingHeight >= request.context.pageHeight ? index : start;
 }
 
 function splitChildren(request: SplitRequest, splitChild: ChildSplit): ChildrenSplit | null {
@@ -135,19 +209,21 @@ function splitChildren(request: SplitRequest, splitChild: ChildSplit): ChildrenS
   const layouts = block.measurement.children;
   if (layouts.length !== children.length) return null;
   const room = fitting - containerOverhead(block.measurement);
-  const index = layouts.findIndex((layout) => layout.bottom > room);
-  if (index < 0) return null;
-  const through = splitThroughChild({ ...request, fitting: room }, index, splitChild);
-  if (through || index === 0) return through;
-  return {
-    index,
-    splitChild: null,
-    head: children.slice(0, index),
-    headLayouts: layouts.slice(0, index),
-    tail: children.slice(index),
-    tailLayouts: shift(layouts.slice(index), layouts[index]?.top ?? 0),
-    tailHeight: block.height - (layouts[index]?.top ?? 0),
-  };
+  for (const [index, child] of children.entries()) {
+    const layout = layouts[index];
+    if (!layout) return null;
+    const forced = manualBreak(child);
+    if (child.type.name === 'page_break') {
+      if (index + 1 === children.length) return null;
+      return cutBefore(block, index + 1);
+    }
+    if (layout.bottom > room || forced === 'inside') {
+      const through = splitThroughChild({ ...request, fitting: room }, index, splitChild);
+      return through ?? cutBefore(block, withHeadings(request, index));
+    }
+    if (forced === 'end' && index + 1 < children.length) return cutBefore(block, index + 1);
+  }
+  return null;
 }
 
 type Attrs = Fields;
@@ -163,16 +239,20 @@ function fragments(
   const { node } = block;
   const part = splitPartOf(node) ?? 0;
   const overhead = containerOverhead(block.measurement);
-  const headHeight = (split.headLayouts.at(-1)?.bottom ?? 0) + overhead;
+  const last = split.head.at(-1)?.type.name === 'page_break' ? -2 : -1;
+  const headHeight = (split.headLayouts.at(last)?.bottom ?? 0) + overhead;
+  const fitted = split.fittedFigures ? { fittedFigures: split.fittedFigures } : {};
+  if (!split.tail.length) return { head: { ...block, ...fitted, height: headHeight }, tail: [] };
   return {
     head: {
       ...block,
+      ...fitted,
       node: node.type.create(
         { ...node.attrs, ...attrs.head, splitPartIndex: part },
         split.head,
         node.marks,
       ),
-      height: Math.max(1, headHeight),
+      height: Math.max(0, headHeight),
       measurement: { kind: 'container', children: split.headLayouts, overhead },
     },
     tail: [
@@ -201,7 +281,7 @@ export function splitContainer(
   context: SplitContext,
 ): SplitBlock | null {
   const request = { block, fitting, context };
-  const split = splitChildren(request, defaultChildSplit);
+  const split = splitChildren(request, checkedSplit);
   return split ? fragments(request, split, { head: {}, tail: {} }) : null;
 }
 
@@ -212,7 +292,7 @@ const splitParagraphInItem = splitParagraphWith(3);
 const splitItemChild: ChildSplit = (block, height, context) =>
   block.node.type.name === 'paragraph'
     ? splitParagraphInItem(block, height)
-    : defaultChildSplit(block, height, context);
+    : checkedSplit(block, height, context);
 
 /** Splits a measured list item between or through its children. */
 export function splitListItem(
@@ -250,7 +330,7 @@ export function splitList(
   context: SplitContext,
 ): SplitBlock | null {
   const request = { block, fitting, context };
-  const split = splitChildren(request, defaultChildSplit);
+  const split = splitChildren(request, checkedSplit);
   if (!split) return null;
   const ordered = block.node.type.name === 'ordered_list';
   const tail = ordered ? { order: listStart(block.node) + split.index } : {};

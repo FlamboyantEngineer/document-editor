@@ -78,6 +78,7 @@ const splitting: LayoutRules = {
   ...LAYOUT_RULES,
   paragraph: {
     ...LAYOUT_RULES.paragraph,
+    splitUnits: (entry) => entry.height,
     split: (entry, height) =>
       height < 10
         ? null
@@ -301,6 +302,7 @@ describe('page layout', () => {
       ...LAYOUT_RULES,
       paragraph: {
         ...LAYOUT_RULES.paragraph,
+        splitUnits: (entry) => entry.height,
         split: (entry, height) => {
           const cut = Math.floor(height / 10) * 10;
           if (cut < 10 || cut >= entry.height) return null;
@@ -401,5 +403,84 @@ describe('page layout', () => {
     });
     expect(heights(pages)).toEqual([[10, 10, 20], [30], [30]]);
     expect(pages.map(roomWithNotes)).toEqual([52, 34, 34]);
+  });
+});
+
+describe('complete page candidates and host boundaries', () => {
+  it('DOCE-PAGINATION-2.1 rounds only the complete candidate and the full available height', () => {
+    const exact = [paragraph(18.0625), paragraph(17.9375)];
+    for (const blocks of [exact, [...exact].reverse()]) {
+      expect(layoutPages(blocks, { pageHeight: 36 })).toHaveLength(1);
+      expect(layoutPages([...blocks, paragraph(1 / 64)], { pageHeight: 36 })).toHaveLength(2);
+    }
+    const lines = Array.from({ length: 64 }, () => paragraph(13.1875));
+    expect(heights(layoutPages(lines, { pageHeight: 844 }))[0]).toHaveLength(64);
+  });
+
+  it('DOCE-PAGINATION-2.1 carries the subtotal while preserving host callback prefixes', () => {
+    let reads = 0;
+    const blocks = Array.from({ length: 400 }, () => ({
+      ...paragraph(1),
+      get height() {
+        reads += 1;
+        return 1;
+      },
+    }));
+    expect(layoutPages(blocks, { pageHeight: 400 })).toHaveLength(1);
+    expect(reads).toBeLessThan(4 * blocks.length);
+    const calls: number[][] = [];
+    layoutPages([paragraph(8), paragraph(10), paragraph(12)], {
+      pageHeight: (prefix) => {
+        calls.push(prefix.map((entry) => entry.height));
+        return 30;
+      },
+    });
+    expect(calls).toEqual([[8], [8, 10], [8, 10, 12]]);
+  });
+
+  it('DOCE-PAGINATION-5.11 fits a nonempty block before ending its page, even when split', () => {
+    const intro = block('blockquote', 70);
+    const after = block('blockquote', 10);
+    const layout = (height: number, rules: LayoutRules = {}) =>
+      heights(
+        layoutPages([intro, paragraph(height), after], {
+          pageHeight: 100,
+          rules: { paragraph: { ...rules.paragraph, endsPage: true } },
+        }),
+      );
+    expect(layout(30)).toEqual([[70, 30], [10]]);
+    expect(layout(40)).toEqual([[70], [40], [10]]);
+    expect(layout(140)).toEqual([[70], [140], [10]]);
+    expect(layout(140, splitting)).toEqual([[70, 30], [100], [10], [10]]);
+    const many: LayoutRules = {
+      paragraph: {
+        endsPage: true,
+        splitUnits: (entry) => entry.height,
+        split: () => ({
+          head: paragraph(30),
+          tail: [paragraph(20, { breakBefore: true }), block('blockquote', 30)],
+        }),
+      },
+    };
+    expect(layout(80, many)).toEqual([[70, 30], [20, 30], [10]]);
+  });
+
+  it('DOCE-PAGINATION-5.11 rejects unchanged or alternating tails and invalid fragment geometry', () => {
+    const bad = (tail: LayoutBlock) => () =>
+      layoutPages([paragraph(100)], {
+        pageHeight: 50,
+        rules: { paragraph: { split: () => ({ head: paragraph(50), tail: [tail] }) } },
+      });
+    expect(bad(paragraph(100, { breakBefore: true }))).toThrow(/paragraph.*no progress/u);
+    expect(bad(paragraph(Number.NaN))).toThrow(/paragraph.*geometry/u);
+    const rules: LayoutRules = {
+      paragraph: { split: () => ({ head: paragraph(50), tail: [paragraph(100)] }) },
+    };
+    expect(() => layoutPages([paragraph(100)], { pageHeight: 50, rules })).toThrow(/paragraph/u);
+    expect(heights(layoutPages([paragraph(150)], { pageHeight: 50, rules: splitting }))).toEqual([
+      [50],
+      [50],
+      [50],
+    ]);
   });
 });

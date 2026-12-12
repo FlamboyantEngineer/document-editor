@@ -11,11 +11,15 @@ import type { Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import type { HistoryDirection } from '../engine/edit-lock.js';
 import { assignElementIds } from '../engine/element-ids.js';
+import { placementOf } from '../engine/placement.js';
 import type { RoomOrigin } from '../host/session-adapters.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { applyDocumentChange } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
+import { planOf } from './placement-plan.js';
+import { declinedMoves } from './placement-positions.js';
+import { placementConflict } from './placement-write.js';
 import { rereadTables } from './replay.js';
 import { changedRanges } from './step-ranges.js';
 import { addWaiting, bringWaiting, originOfLocal, stepsSince, type Waiting } from './sync-bring.js';
@@ -119,7 +123,8 @@ function sendChange(
 ): void {
   if (to.eq(from)) return applied();
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
-  const change = diffNodes(from, to, { places, tables: tablesOf(type), shared: type });
+  const move = steps?.map(placementOf).find((m) => m !== undefined);
+  const change = diffNodes(from, to, { move, places, tables: tablesOf(type), shared: type });
   doc.transact((transaction) => {
     applyDocumentChange(type, to.type.schema, change);
     // Observers can deliver another writer's update during this send. It follows this change.
@@ -180,18 +185,32 @@ function createSender(source: BindingSource) {
       const direction =
         change.by === source.origin ? historyOf(local.state, local.confirmed) : null;
       const history = direction ? historySendOf(source.origin) : null;
-      if (!history || !direction) sendChange(source, change);
-      else
-        history(direction, (by) =>
-          sendChange(source, {
-            ...change,
-            by,
-            applied: (transaction) => {
-              if (transaction) sentHistory.add(transaction);
-              change.applied();
-            },
-          }),
-        );
+      try {
+        if (!history || !direction) sendChange(source, change);
+        else
+          history(direction, (by) =>
+            sendChange(source, {
+              ...change,
+              by,
+              applied: (transaction) => {
+                if (transaction) sentHistory.add(transaction);
+                change.applied();
+              },
+            }),
+          );
+      } catch (error) {
+        if (!(error instanceof Error) || error.cause !== placementConflict) throw error;
+        // No shared write happened. Revert the optimistic view during the normal
+        // scheduled replay so the host sees the same notice as a merge refusal.
+        change.applied();
+        return (tr) => {
+          tr.replaceWith(0, tr.doc.content.size, change.from.content);
+          for (const [key, value] of Object.entries(change.from.attrs))
+            tr.setDocAttribute(key, value);
+          declinedMoves.add(tr);
+        };
+      }
+      if (planOf(source.type)) return null;
       const misread = misreadTables(change.from, change.to, source.type);
       const { schema } = change.to.type;
       const root = source.type;

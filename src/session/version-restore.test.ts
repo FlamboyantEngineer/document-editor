@@ -6,7 +6,8 @@ import { decodeRoomDocument, updateRoomDocument } from '../collab/convert.js';
 import type { EditorHost, VersionStoreAdapter } from '../host/adapters.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
-import { createDocumentSession, type DocumentSession } from './document-session.js';
+import type { DocumentSession } from './document-session.js';
+import { createRoomSession } from './room-session.js';
 import { createDocumentVersions } from './versions.js';
 
 const body = (text: string): DocumentFile => ({
@@ -39,10 +40,14 @@ async function openRoom(
     versions: VersionStoreAdapter,
     rooms: ReturnType<typeof createSessionRooms>,
   ) => VersionStoreAdapter,
+  readers: string[] = [],
 ) {
   const memory = createMemoryHost({ documents: [{ id: 'doc', content: body('Historical') }] });
   if (!memory.versions) throw new Error('No version store.');
-  const rooms = createSessionRooms({ documents: [{ id: 'doc', content: body('Current') }] });
+  const rooms = createSessionRooms({
+    documents: [{ id: 'doc', content: body('Current') }],
+    readers,
+  });
   // The room route must work without a store-mode document subscription.
   const host: EditorHost = {
     ...memory,
@@ -50,7 +55,7 @@ async function openRoom(
     collaboration: rooms.adapter('reader'),
     versions: versionStore(memory.versions, rooms),
   };
-  const session = createDocumentSession({ host, documentId: 'doc', mode: 'room' });
+  const session = createRoomSession({ host, documentId: 'doc' });
   await session.ready;
   const view = mount(session);
   const stop = session.document.subscribe((shown) => {
@@ -155,6 +160,39 @@ describe('authoritative room version restore', () => {
       } finally {
         handle.release();
       }
+    } finally {
+      await opened.close();
+    }
+  });
+
+  it('DOCE-SESSION-3.10 DOCE-VERSIONS-4.5 keeps restore available from the historical view', async () => {
+    const opened = await openRoom(({ restore: _, ...versions }) => versions);
+    try {
+      expect((await opened.versions.viewVersion('rev-1', { returnTo: null })).ok).toBe(true);
+      expect(opened.session.document.get()?.editingMode).toBe('read');
+      expect(opened.session.document.get()?.capabilities.edit).toBe(true);
+      await expect(opened.versions.restoreVersion('rev-1')).resolves.toMatchObject({ ok: true });
+      expect(textOf(opened.session)).toBe('Historical');
+    } finally {
+      await opened.close();
+    }
+  });
+
+  it('DOCE-SESSION-3.10 DOCE-VERSIONS-4.5 denies history restore when the room downgrades the returning editor', async () => {
+    const readers: string[] = [];
+    const restore = vi.fn(() =>
+      Promise.resolve({ ok: true as const, value: { revision: 'restored', sequence: 2 } }),
+    );
+    const opened = await openRoom((versions) => ({ ...versions, restore }), readers);
+    try {
+      expect((await opened.versions.viewVersion('rev-1', { returnTo: null })).ok).toBe(true);
+      readers.push('reader');
+      await expect(opened.versions.restoreVersion('rev-1')).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'denied' },
+      });
+      expect(restore).not.toHaveBeenCalled();
+      expect(textOf(opened.session)).toBe('Current');
     } finally {
       await opened.close();
     }

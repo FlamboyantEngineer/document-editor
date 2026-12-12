@@ -38,6 +38,7 @@ import { formatParagraphNumberingIndent } from '../model/numbering/paragraph-num
 import { documentPages } from '../model/pagination/document-pages.js';
 import { isJsonObject, isNumber, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
+import { fittedFigures } from './block-edges.js';
 import { decorationSpec } from './decoration-parts.js';
 import { engineNumbersKey } from './engine-numbers.js';
 import { forcedLinesKey } from './forced-lines.js';
@@ -274,6 +275,8 @@ export function pagesLayout(
   if (paragraphNumbers.length) layout.paragraphNumbers = paragraphNumbers;
   if (contents.length) layout.contents = contents;
   if (objects.length) layout.objects = objects;
+  const figures = fittedFigures(state);
+  if (figures.length) layout.fittedFigures = figures;
   if (getDocumentDirection(state.doc, engine.template) === 'rtl') layout.direction = 'rtl';
   return layout;
 }

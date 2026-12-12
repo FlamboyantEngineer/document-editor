@@ -200,7 +200,7 @@ describe('crafted cases in Word', () => {
     const body = partOf('variables');
     const valueOf = (key: string) =>
       new RegExp(
-        `variable:${key}"/></w:sdtPr><w:sdtContent><w:r><w:t xml:space="preserve">([^<]*)<`,
+        `variable:${key}"/>(?:<w:showingPlcHdr/>)?</w:sdtPr><w:sdtContent><w:r><w:t xml:space="preserve">([^<]*)<`,
       ).exec(body)?.[1];
     expect(valueOf('document.owner')).toBe('Sam Roe');
     expect(valueOf('document.title')).toBe('Host title');

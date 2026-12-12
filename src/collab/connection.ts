@@ -30,6 +30,8 @@ export interface ConnectionGateOptions {
   cached: boolean;
   /** Whether the connection has completed a sync with the room since the document opened. */
   hasSynced: boolean;
+  /** Last confirmed role. Legacy caches without a role retain the cache's original policy. */
+  access?: Exclude<RoomState['access'], 'pending'> | undefined;
 }
 
 /** What the reader may do in a phase. */
@@ -65,7 +67,10 @@ export function createConnectionGate(
       return { editable: true, locked: false };
     case 'connecting':
     case 'offline':
-      return { editable: options.cached || options.hasSynced, locked: false };
+      return {
+        editable: options.access !== 'read-only' && (options.cached || options.hasSynced),
+        locked: false,
+      };
   }
 }
 

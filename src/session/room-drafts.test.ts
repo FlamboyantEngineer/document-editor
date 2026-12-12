@@ -1,11 +1,14 @@
 import type { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expectInstance } from '../../test/narrowing.js';
+import { deferred } from '../../test/deferred.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
+import { positionOf } from '../../test/projection-fixtures.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { createMemoryHost, type MemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
-import { createDocumentSession, type DocumentSession } from './document-session.js';
+import type { DocumentSession } from './document-session.js';
+import { createRoomSession } from './room-session.js';
 
 const paragraph = (id: string, text: string) => ({
   type: 'paragraph',
@@ -35,10 +38,9 @@ const roomsFor = (content: DocumentFile) => {
 };
 
 function openAs(host: MemoryHost, person: string, options?: { offline?: boolean }) {
-  const session = createDocumentSession({
+  const session = createRoomSession({
     host: { ...host, collaboration: rooms?.adapter(person, options) },
     documentId: 'doc',
-    mode: 'room',
   });
   sessions.push(session);
   return session;
@@ -192,7 +194,7 @@ describe('room-mode drafts in a session', () => {
     await room.startOver([{ id: 'doc', content: file('Hello', 'World anew') }]);
     const adapter = room.adapter('ada');
     let connections = 0;
-    const again = createDocumentSession({
+    const again = createRoomSession({
       host: {
         ...host,
         collaboration: {
@@ -204,7 +206,6 @@ describe('room-mode drafts in a session', () => {
         },
       },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(again);
     await again.ready;
@@ -290,3 +291,322 @@ describe('room-mode drafts in a session', () => {
     expect(textOf(view.state)).toBe('Offline Hello|World');
   });
 });
+
+function typeBefore(session: DocumentSession, start: string, text: string) {
+  session.update((state) => state.apply(state.tr.insertText(text, positionOf(state.doc, start))));
+}
+
+it.each(['mine', 'theirs', 'both'] as const)(
+  'DOCE-SESSION-6.10 reopens unresolved versions beside a later edit and keeps %s',
+  async (choice) => {
+    const room = roomsFor(file('Hello', 'World'));
+    const host = createMemoryHost();
+    const first = openAs(host, 'ada');
+    expect(await first.ready).toBe(true);
+    room.providerOf('ada')?.disconnect();
+    typeBefore(first, 'Hello', 'Offline ');
+    first.close();
+    await room.startOver([{ id: 'doc', content: file('Remote Hello', 'World') }]);
+    const next = openAs(host, 'ada');
+    expect(await next.ready).toBe(true);
+    await vi.waitFor(() => expect(next.conflicts.get()).toHaveLength(1));
+    expect(next.document.get()?.editingMode).toBe('edit');
+    room.providerOf('ada')?.disconnect();
+    typeBefore(next, 'World', 'Later ');
+    expect(textOf(shown(next).state)).toBe('Remote Hello|Later World');
+    next.close();
+    const restored = openAs(host, 'ada', { offline: true });
+    expect(await restored.ready).toBe(true);
+    expect(textOf(shown(restored).state)).toBe('Remote Hello|Later World');
+    expect(restored.conflicts.get()).toMatchObject([
+      {
+        id: 'a0000001',
+        mine: { content: [{ text: 'Offline Hello' }] },
+        theirs: { content: [{ text: 'Remote Hello' }] },
+      },
+    ]);
+    // The view is mounted, but a controlled host can delay following session publications.
+    if (choice === 'mine') mount(restored);
+    await restored.resolveConflict('a0000001', choice);
+    const firstText = {
+      mine: 'Offline Hello',
+      theirs: 'Remote Hello',
+      both: 'Remote Hello|Offline Hello',
+    }[choice];
+    expect(textOf(shown(restored).state)).toBe(firstText + '|Later World');
+    expect(restored.conflicts.get()).toEqual([]);
+    restored.close();
+    const settled = openAs(host, 'ada', { offline: true });
+    expect(await settled.ready).toBe(true);
+    expect(settled.conflicts.get()).toEqual([]);
+    expect(textOf(shown(settled).state)).toBe(firstText + '|Later World');
+  },
+);
+
+it('DOCE-SESSION-6.10 locks further edits if the choices cannot be kept and retries storage', async () => {
+  const room = roomsFor(file('Hello', 'World'));
+  const host = createMemoryHost();
+  const first = openAs(host, 'ada');
+  expect(await first.ready).toBe(true);
+  const provider = expectPresent(room.providerOf('ada'));
+  provider.disconnect();
+  typeBefore(first, 'Hello', 'Offline ');
+  await room.startOver([{ id: 'doc', content: file('Remote Hello', 'World') }]);
+  const store = host.drafts.put.bind(host.drafts);
+  let blocked = true;
+  host.drafts.put = (id, draft) =>
+    draft.mode === 'room' && draft.conflicts?.length && blocked
+      ? Promise.resolve({ ok: false, error: { kind: 'unavailable' } })
+      : store(id, draft);
+  provider.connect();
+  await vi.waitFor(() =>
+    expect(first.status.get()).toMatchObject({ load: 'ready', draft: 'failed', save: 'error' }),
+  );
+  expect(shown(first).editingMode).toBe('read');
+  typeBefore(first, 'World', 'Blocked ');
+  expect(textOf(shown(first).state)).toBe('Remote Hello|World');
+  expect(first.hasUnsavedChanges()).toBe(true);
+  blocked = false;
+  expect(await first.save()).toBe(true);
+  expect(first.status.get().draft).toBe('kept');
+  expect(shown(first).editingMode).toBe('edit');
+  expect(first.conflicts.get()).toHaveLength(1);
+  await first.resolveConflict('a0000001', 'mine');
+  expect(textOf(shown(first).state)).toBe('Offline Hello|World');
+});
+
+it.each([true, false])(
+  'DOCE-SESSION-6.10 recovers twice during a first visit (draft storage %s)',
+  async (stored) => {
+    const room = roomsFor(file('Hello', 'World'));
+    const host = createMemoryHost();
+    const first = createRoomSession({
+      host: {
+        ...host,
+        drafts: stored ? host.drafts : undefined,
+        collaboration: room.adapter('ada'),
+      },
+      documentId: 'doc',
+    });
+    sessions.push(first);
+    expect(await first.ready).toBe(true);
+    for (const round of ['A', 'B']) {
+      const provider = expectPresent(room.providerOf('ada'));
+      provider.disconnect();
+      typeBefore(first, 'Hello', round);
+      await room.startOver([
+        { id: 'doc', content: file(round === 'A' ? 'Hello' : 'AHello', round + ' World') },
+      ]);
+      provider.connect();
+      const expected = round === 'A' ? 'AHello|A World' : 'ABHello|B World';
+      await vi.waitFor(() => expect(textOf(shown(first).state)).toBe(expected));
+      expect(first.status.get().load).toBe('ready');
+      expect(first.conflicts.get()).toEqual([]);
+      expect(await first.flush()).toBe(true);
+      expect(room.providerOf('ada')).not.toBe(provider);
+    }
+  },
+);
+
+it('DOCE-SESSION-6.10 retries a failed in-place recovery without a draft adapter', async () => {
+  const room = roomsFor(file('Hello', 'World'));
+  const adapter = room.adapter('ada');
+  const connect = adapter.connect.bind(adapter);
+  const first = createRoomSession({
+    host: { ...createMemoryHost(), drafts: undefined, collaboration: adapter },
+    documentId: 'doc',
+  });
+  sessions.push(first);
+  expect(await first.ready).toBe(true);
+  const provider = expectPresent(room.providerOf('ada'));
+  provider.disconnect();
+  typeBefore(first, 'Hello', 'Offline ');
+  await room.startOver([{ id: 'doc', content: file('Hello', 'New World') }]);
+  adapter.connect = () => Promise.resolve({ ok: false, error: { kind: 'unavailable' } });
+  provider.connect();
+  await vi.waitFor(() => expect(first.status.get().load).toBe('failed'));
+  expect(first.hasUnsavedChanges()).toBe(true);
+  expect(shown(first).editingMode).toBe('read');
+  expect(textOf(shown(first).state)).toBe('Offline Hello|World');
+  adapter.connect = connect;
+  expect(await first.save()).toBe(true);
+  expect(textOf(shown(first).state)).toBe('Offline Hello|New World');
+  expect(await first.flush()).toBe(true);
+});
+
+it.each(['success', 'failure', 'close'] as const)(
+  'DOCE-SESSION-6.10 waits for the replacement opening after prompt refusal (%s)',
+  async (outcome) => {
+    const room = roomsFor(file('Hello', 'World'));
+    const host = createMemoryHost();
+    const first = openAs(host, 'ada');
+    expect(await first.ready).toBe(true);
+    room.providerOf('ada')?.disconnect();
+    typeBefore(first, 'Hello', 'Offline ');
+    first.close();
+    await room.startOver([{ id: 'doc', content: file('Hello', 'New World') }]);
+    const adapter = room.adapter('ada');
+    const connect = adapter.connect.bind(adapter);
+    const waiting = deferred<void>();
+    const release = deferred<void>();
+    adapter.connect = async (...args) => {
+      if (args[1]?.draft) {
+        const cached = await connect(...args);
+        if (cached.ok)
+          await vi.waitFor(() => expect(cached.value.getState().roomGeneration).not.toBeNull());
+        return cached;
+      }
+      waiting.resolve();
+      await release.promise;
+      if (outcome === 'failure') return { ok: false, error: { kind: 'unavailable' } };
+      return connect(...args);
+    };
+    const again = createRoomSession({
+      host: { ...host, collaboration: adapter },
+      documentId: 'doc',
+    });
+    sessions.push(again);
+    await waiting.promise;
+    if (outcome === 'close') again.close();
+    release.resolve();
+    expect(await again.ready).toBe(outcome === 'success');
+    if (outcome === 'success') {
+      expect(again.status.get().load).toBe('ready');
+      expect(textOf(shown(again).state)).toBe('Offline Hello|New World');
+    } else if (outcome === 'failure') expect(again.status.get().load).toBe('failed');
+  },
+);
+
+it('DOCE-SESSION-6.9 DOCE-SESSION-6.10 publishes an offline revision with the new room text', async () => {
+  const room = roomsFor(file('Hello', 'World'));
+  const host = createMemoryHost({
+    templates: [{ formatVersion: 1, id: 'memo', page: { size: 'US Letter' } }],
+  });
+  const session = openAs(host, 'ada');
+  expect(await session.ready).toBe(true);
+  const provider = expectPresent(room.providerOf('ada'));
+  provider.disconnect();
+  const pin = { id: 'memo', revision: 'rev-1' };
+  expect((await session.setTemplate(pin)).ok).toBe(true);
+  await room.startOver([{ id: 'doc', content: file('Hello', 'New World') }]);
+  const observed: string[] = [];
+  const stop = session.document.subscribe((value) => {
+    if (value?.state.doc.textContent.includes('New World')) observed.push(value.pin?.id ?? 'base');
+  });
+  provider.connect();
+  await vi.waitFor(() => expect(textOf(shown(session).state)).toBe('Hello|New World'));
+  stop();
+  expect(observed.length).toBeGreaterThan(0);
+  expect(new Set(observed)).toEqual(new Set(['memo']));
+  expect(shown(session).pin).toEqual(pin);
+  expect(shown(session).template.page?.size).toBe('US Letter');
+  expect(session.conflicts.get()).toEqual([]);
+  expect(await session.flush()).toBe(true);
+  const peer = openAs(host, 'grace');
+  expect(await peer.ready).toBe(true);
+  expect(shown(peer).pin).toEqual(pin);
+  expect(textOf(shown(peer).state)).toBe('Hello|New World');
+});
+
+it('DOCE-SESSION-6.9 retries an unavailable template before sharing any recovered text', async () => {
+  const room = roomsFor(file('Hello', 'World'));
+  const host = createMemoryHost({
+    templates: [{ formatVersion: 1, id: 'memo', page: { size: 'US Letter' } }],
+  });
+  const session = openAs(host, 'ada');
+  expect(await session.ready).toBe(true);
+  const provider = expectPresent(room.providerOf('ada'));
+  provider.disconnect();
+  const pin = { id: 'memo', revision: 'rev-1' };
+  expect((await session.setTemplate(pin)).ok).toBe(true);
+  typeBefore(session, 'Hello', 'Offline ');
+  await room.startOver([{ id: 'doc', content: file('Hello', 'New World') }]);
+  host.memory.failNext('templates.load', { kind: 'unavailable' });
+  provider.connect();
+  await vi.waitFor(() => expect(session.status.get().load).toBe('failed'));
+  expect(session.hasUnsavedChanges()).toBe(true);
+  expect(textOf(shown(session).state)).toBe('Offline Hello|World');
+  const peer = openAs(createMemoryHost(), 'grace');
+  expect(await peer.ready).toBe(true);
+  expect(shown(peer).pin).toBeNull();
+  expect(textOf(shown(peer).state)).toBe('Hello|New World');
+  expect(await session.save()).toBe(true);
+  expect(shown(session).pin).toEqual(pin);
+  expect(textOf(shown(session).state)).toBe('Offline Hello|New World');
+});
+
+it('DOCE-SESSION-6.10 replaces an already refused draft before loading its unavailable old template', async () => {
+  const original = { ...file('Hello', 'World'), template: { id: 'old', revision: 'rev-1' } };
+  const room = roomsFor(original);
+  const host = createMemoryHost({ templates: [{ formatVersion: 1, id: 'old' }] });
+  const first = openAs(host, 'ada');
+  expect(await first.ready).toBe(true);
+  room.providerOf('ada')?.disconnect();
+  typeBefore(first, 'Hello', 'Offline ');
+  first.close();
+  await room.startOver([{ id: 'doc', content: file('Hello', 'New World') }]);
+  const adapter = room.adapter('ada');
+  const connect = adapter.connect.bind(adapter);
+  adapter.connect = async (...args) => {
+    const opened = await connect(...args);
+    if (opened.ok && args[1]?.draft)
+      await vi.waitFor(() => expect(opened.value.getState().roomGeneration).not.toBeNull());
+    return opened;
+  };
+  host.memory.failNext('templates.load', { kind: 'not-found' });
+  const load = vi.spyOn(host.templates, 'load');
+  const next = createRoomSession({ host: { ...host, collaboration: adapter }, documentId: 'doc' });
+  sessions.push(next);
+  expect(await next.ready).toBe(true);
+  expect(load).not.toHaveBeenCalled();
+  expect(shown(next).pin).toBeNull();
+  expect(textOf(shown(next).state)).toBe('Offline Hello|New World');
+});
+
+it.each(['mine', 'theirs'] as const)(
+  'DOCE-SESSION-6.9 keeps competing template covers separate before and after selecting %s',
+  async (choice) => {
+    const room = roomsFor(file('Hello', 'World'));
+    const templates = ['A', 'B'].map((id) => ({
+      formatVersion: 1 as const,
+      id,
+      sections: [
+        {
+          name: id,
+          required: true,
+          editable: false,
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: id + ' cover' }] }],
+        },
+      ],
+    }));
+    const host = createMemoryHost({ templates });
+    const first = openAs(host, 'ada');
+    expect(await first.ready).toBe(true);
+    const provider = expectPresent(room.providerOf('ada'));
+    provider.disconnect();
+    const mine = { id: 'A', revision: 'rev-1' };
+    const theirs = { id: 'B', revision: 'rev-1' };
+    expect((await first.setTemplate(mine)).ok).toBe(true);
+    typeBefore(first, 'Hello', 'Offline ');
+    const other = file('Hello', 'New World');
+    other.sections.push({ name: 'B', content: [paragraph('b0000001', 'B cover')] });
+    await room.startOver([{ id: 'doc', content: { ...other, template: theirs } }]);
+    provider.connect();
+    await vi.waitFor(() =>
+      expect(first.conflicts.get()).toMatchObject([{ template: { mine, theirs } }]),
+    );
+    expect(shown(first).pin).toEqual(theirs);
+    expect(textOf(shown(first).state)).toBe('Offline Hello|New World|B cover');
+    await first.resolveConflict('room:template', choice);
+    const selected = choice === 'mine' ? mine : theirs;
+    expect(shown(first).pin).toEqual(selected);
+    expect(first.conflicts.get()).toEqual([]);
+    const expected = 'Offline Hello|New World|' + selected.id + ' cover';
+    expect(textOf(shown(first).state)).toBe(expected);
+    expect(await first.flush()).toBe(true);
+    const peer = openAs(createMemoryHost({ templates }), 'grace');
+    expect(await peer.ready).toBe(true);
+    expect(shown(peer).pin).toEqual(selected);
+    expect(textOf(shown(peer).state)).toBe(expected);
+  },
+);

@@ -20,11 +20,8 @@ import type { RoomReload } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
 import type { TemplatePin } from '../model/format/template-format.js';
-import {
-  createDocumentSession,
-  type DocumentSession,
-  type RoomReloadNotice,
-} from './document-session.js';
+import type { DocumentSession, RoomReloadNotice } from './document-session.js';
+import { createRoomSession } from './room-session.js';
 
 const paragraph = (id: string, text: string) => ({
   type: 'paragraph',
@@ -128,10 +125,9 @@ function followReloads(session: DocumentSession, listener: (reload: RoomReloadNo
 
 function openAs(person: string, onReload?: (reload: RoomReloadNotice) => void) {
   const host = createMemoryHost({ person: { id: person, name: person } });
-  const session = createDocumentSession({
+  const session = createRoomSession({
     host: { ...host, collaboration: rooms?.adapter(person) },
     documentId: 'doc',
-    mode: 'room',
   });
   sessions.push(session);
   if (onReload) followReloads(session, onReload);
@@ -285,10 +281,9 @@ describe('a room that refuses a change for its merge', () => {
       }
       return load(...args);
     };
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...host, collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     await asked.promise;
@@ -339,10 +334,9 @@ describe('a room that refuses a change for its merge', () => {
         });
       return load(...args);
     };
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...host, collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
@@ -398,10 +392,9 @@ describe('a room that refuses a change for its merge', () => {
         return load(...args);
       };
       const open = () => {
-        const session = createDocumentSession({
+        const session = createRoomSession({
           host: { ...host, collaboration: adapter },
           documentId: 'doc',
-          mode: 'room',
         });
         sessions.push(session);
         return session;
@@ -463,10 +456,9 @@ describe('a room that refuses a change for its merge', () => {
     const room = createSessionRooms({ documents: [{ id: 'doc', content: original }] });
     rooms = room;
     const { adapter, reload } = replaceable(room);
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...createMemoryHost(), collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
@@ -510,10 +502,9 @@ describe('a room that refuses a change for its merge', () => {
   it('DOCE-SESSION-3.11 keeps the replacement when an unbound write triggers a synchronous reload', async () => {
     rooms = createSessionRooms({ documents: [{ id: 'doc', content: content('Intro') }] });
     const { adapter, reload } = replaceable(rooms);
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...createMemoryHost(), collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
@@ -537,10 +528,9 @@ describe('a room that refuses a change for its merge', () => {
   it('DOCE-SESSION-3.11 ignores a state from the old binding after reloading the same shared document', async () => {
     rooms = createSessionRooms({ documents: [{ id: 'doc', content: content('Intro') }] });
     const { adapter, reload } = replaceable(rooms);
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...createMemoryHost(), collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
@@ -567,10 +557,9 @@ describe('a room that refuses a change for its merge', () => {
       const notice = vi.fn();
       host.templates.load = (...args) =>
         args[0] === 'missing' && prior === 'pending' ? stalled.promise : load(...args);
-      const session = createDocumentSession({
+      const session = createRoomSession({
         host: { ...host, collaboration: adapter },
         documentId: 'doc',
-        mode: 'room',
       });
       sessions.push(session);
       followReloads(session, notice);
@@ -616,10 +605,9 @@ describe('a room that refuses a change for its merge', () => {
   it('DOCE-SESSION-3.11 keeps Select All confined to the replacement document’s bodies', async () => {
     rooms = createSessionRooms({ documents: [{ id: 'doc', content: DOCUMENT }] });
     const { adapter, reload } = replaceable(rooms);
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...createMemoryHost(), collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
@@ -646,10 +634,9 @@ describe('a room that refuses a change for its merge', () => {
     async (range) => {
       rooms = createSessionRooms({ documents: [{ id: 'doc', content: DOCUMENT }] });
       const { adapter, reload } = replaceable(rooms);
-      const session = createDocumentSession({
+      const session = createRoomSession({
         host: { ...createMemoryHost(), collaboration: adapter },
         documentId: 'doc',
-        mode: 'room',
       });
       sessions.push(session);
       expect(await session.ready).toBe(true);
@@ -698,10 +685,9 @@ describe('a room that refuses a change for its merge', () => {
     async ({ kind, before, after }) => {
       rooms = createSessionRooms({ documents: [{ id: 'doc', content: content(before) }] });
       const { adapter, reload } = replaceable(rooms);
-      const session = createDocumentSession({
+      const session = createRoomSession({
         host: { ...createMemoryHost(), collaboration: adapter },
         documentId: 'doc',
-        mode: 'room',
       });
       sessions.push(session);
       expect(await session.ready).toBe(true);
@@ -734,10 +720,9 @@ describe('a room that refuses a change for its merge', () => {
     const original = { ...DOCUMENT, sections: [{ content: [anonymous] }] };
     rooms = createSessionRooms({ documents: [{ id: 'doc', content: original }] });
     const { adapter, reload } = replaceable(rooms);
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...createMemoryHost(), collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
@@ -780,10 +765,9 @@ describe('a room that refuses a change for its merge', () => {
       return load(...args);
     };
     const notice = vi.fn();
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...host, collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     followReloads(session, notice);
@@ -830,10 +814,9 @@ describe('a room that refuses a change for its merge', () => {
     rooms = createSessionRooms({ documents: [{ id: 'doc', content: DOCUMENT }] });
     const { adapter, reload } = replaceable(rooms);
     const host = createMemoryHost();
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...host, collaboration: adapter },
       documentId: 'doc',
-      mode: 'room',
       createState(doc, { room }) {
         if (doc.textContent === 'Replacement') host.memory.setCapabilities(READ_ONLY_CAPABILITIES);
         return EditorState.create({ doc, plugins: room?.plugins ?? [] });

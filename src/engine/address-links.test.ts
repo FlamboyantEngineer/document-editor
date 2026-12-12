@@ -95,6 +95,31 @@ describe('addresses as links', () => {
     expect(runs(view.state.doc).at(-1)).toBe(') next');
   });
 
+  it.each([
+    ['https://example.org/a--b', '', ''],
+    ['https://example.org/_news_/release', '', ''],
+    ['https://example.org/help', '[', '].'],
+    ["https://example.org/O'Connor/year(tm)", '(', ')'],
+    ['https://example.org/items[2]', '', ','],
+  ])(
+    'DOCE-EDITING-6.7 DOCE-EDITING-6.2 DOCE-EDITING-6.3 keeps %s literal',
+    (url, before, after) => {
+      for (const enter of [true, false]) {
+        const view = viewOf('');
+        type(view, before + url + after);
+        if (enter) press(view, 'Enter');
+        else type(view, ' ');
+        expect(runs(view.state.doc)).toEqual(
+          [before, '[' + url + '](' + url + ')', after + (enter ? '' : ' ')].filter(Boolean),
+        );
+        if (!enter) {
+          expect(press(view, 'Backspace')).toBe(true);
+          expect(runs(view.state.doc)).toEqual([before + url + after + ' ']);
+        }
+      }
+    },
+  );
+
   it('DOCE-EDITING-6.7 leaves text that is not a whole address, and code', () => {
     for (const typed of ['https://localhost ', 'wwwexample.org ', 'xhttps://example.org ']) {
       const view = viewOf('');

@@ -22,6 +22,7 @@ import {
   inlineChildAround,
   unitsBefore,
 } from './flow-positions.js';
+import { sharedOrder, translate } from './placement-positions.js';
 import { isFlowContainer } from './room-layout.js';
 
 type TypeIndex = FlowIndex & { readonly type: Type };
@@ -116,6 +117,12 @@ function flowNodeOf(root: Type, doc: Node, type: Type) {
 
 // A shared type and an index in it as a position in the document.
 export function toFlowPosition(root: Type, doc: Node, at: TypeIndex): number | null {
+  const raw = sharedOrder(root, doc);
+  const pos = physicalPosition(root, raw, at);
+  return pos === null ? null : translate(raw, doc)(pos);
+}
+
+function physicalPosition(root: Type, doc: Node, at: TypeIndex): number | null {
   const found = flowNodeOf(root, doc, at.type);
   if (!found) return null;
   const { node, start } = found;
@@ -141,7 +148,10 @@ interface SharedRoot {
  * when the type does not hold the document's structure there.
  */
 export function toRelativeJSON({ type: root }: SharedRoot, doc: Node, pos: number): Fields | null {
-  const found = toFlowTypeIndex(root, doc, pos);
+  const raw = sharedOrder(root, doc);
+  const at = translate(doc, raw)(pos);
+  if (at === null) return null;
+  const found = toFlowTypeIndex(root, raw, at);
   if (!found) return null;
   const { type, index } = found;
   const assoc = 'assoc' in found ? found.assoc : 0;

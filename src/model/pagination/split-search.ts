@@ -11,6 +11,8 @@ const SPLIT_TRIES = 12;
 interface SplitRoom {
   /** The room the page has with none of the block's footnotes. */
   readonly top: number;
+  readonly body: number;
+  readonly empty: boolean;
   /** The room the page has with every footnote of the block. */
   readonly everyNote: number;
   /** The block split at a height; null when the split refuses it. */
@@ -28,6 +30,7 @@ interface Bounds {
   next: number;
   split?: number;
   best?: SplitBlock;
+  smallest?: SplitBlock;
 }
 
 /**
@@ -40,12 +43,25 @@ export function searchSplit(room: SplitRoom): SplitBlock | null {
   const { top, everyNote, at, roomFor } = room;
   const first = at(top);
   if (first && first.head.height <= roomFor(first.head)) return first;
-  const bounds: Bounds = { low: 0, high: top, next: first ? roomFor(first.head) : everyNote };
-  if (first) bounds.split = top;
+  // With no notes the whole body may fit, so a refusal at top need not mean the page is
+  // too short. Search inside the body, starting just before its last child ends.
+  const high = first ? top : Math.min(top, room.body);
+  const next = first
+    ? roomFor(first.head)
+    : room.body <= top
+      ? high - high * Number.EPSILON
+      : everyNote;
+  const bounds: Bounds = { low: 0, high, next };
+  if (first) {
+    bounds.split = top;
+    bounds.smallest = first;
+  }
   for (let count = 1; count < SPLIT_TRIES && bounds.high - bounds.low >= 1; count += 1) {
     narrow(bounds, room);
   }
-  return bounds.best ?? at(everyNote);
+  // An indivisible first note can exceed a whole sheet. Leave only its smallest fragment there,
+  // so its siblings can still flow onto later sheets.
+  return bounds.best ?? at(everyNote) ?? (room.empty ? (bounds.smallest ?? null) : null);
 }
 
 // One try: the next height inside the bounds, or their middle, and what its split says of them.
@@ -58,6 +74,8 @@ function narrow(bounds: Bounds, { at, roomFor }: SplitRoom) {
     else bounds.high = height;
     bounds.next = (bounds.low + bounds.high) / 2;
   } else if (parts.head.height > roomFor(parts.head)) {
+    if (!bounds.smallest || parts.head.height < bounds.smallest.head.height)
+      bounds.smallest = parts;
     Object.assign(bounds, { high: height, split: height, next: roomFor(parts.head) });
   } else {
     Object.assign(bounds, { low: height, split: height, next: (height + high) / 2 });

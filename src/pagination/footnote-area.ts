@@ -3,7 +3,9 @@
 // its blocks cite.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { LayoutBlock } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
+import { cited } from './section-places.js';
 
 /** A footnote area's measurements, in CSS pixels. */
 export interface FootnoteArea {
@@ -71,15 +73,48 @@ export function footnoteAreaOf(
  * space before the next, but the last without it.
  */
 export function measureFootnoteArea(area: FootnoteArea, ids: Iterable<string>): number {
-  let height = 0;
-  let end: string | null = null;
+  return heightOf(area, extend(area, { height: 0, end: null }, ids));
+}
+
+interface Subtotal {
+  readonly height: number;
+  readonly end: string | null;
+}
+
+function extend(area: FootnoteArea, start: Subtotal, ids: Iterable<string>): Subtotal {
+  let { height, end } = start;
   for (const id of ids) {
     const entry = area.entries.get(id);
     if (entry === undefined) continue;
     height += entry;
     end = id;
   }
+  return { height, end };
+}
+
+function heightOf(area: FootnoteArea, { height, end }: Subtotal) {
   if (end === null || height <= 0) return 0;
   const space = (area.entries.get(end) ?? 0) - (area.last?.get(end) ?? area.entries.get(end) ?? 0);
   return Math.max(0, height - Math.max(0, space)) + area.overhead;
+}
+
+/** Notes on the accepted prefix of one page. Trying a split or a group never reserves its notes. */
+export function pageNotes(area: FootnoteArea, options: Parameters<typeof cited>[1]) {
+  const placed = new Set<string>();
+  let total: Subtotal = { height: 0, end: null };
+  const fresh = (blocks: readonly LayoutBlock[]) =>
+    cited(blocks, {
+      hidden: options?.hidden,
+      skip: (id) => placed.has(id) || Boolean(options?.skip?.(id)),
+    });
+  return {
+    height(candidates: readonly LayoutBlock[]) {
+      return heightOf(area, extend(area, total, fresh(candidates)));
+    },
+    accept(block: LayoutBlock) {
+      const ids = fresh([block]);
+      for (const id of ids) placed.add(id);
+      total = extend(area, total, ids);
+    },
+  };
 }

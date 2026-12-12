@@ -8,7 +8,9 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { stringOrNull } from '../engine/attr-values.js';
+import { getUnpagedNumbering } from '../engine/footnote-numbers.js';
 import { elementNumbers } from '../engine/print-links.js';
+import { suggestionReading } from '../engine/suggestion-reading.js';
 import { storedValues } from '../model/document-values.js';
 import {
   createDocumentSchema,
@@ -85,11 +87,11 @@ export function renderPrintPage(
   options: PrintPageOptions = {},
 ): string {
   const schema = createDocumentSchema(options.kit);
+  const markup = options.markup ?? 'all';
+  // Decide on a detached reading before collecting notes, links, numbers or asset requests.
+  const reading = suggestionReading(readDocumentFile(file, schema).doc, markup);
   // The template's headers and footers, and the footnotes numbered in order, as the editor shows.
-  const { doc } = setPageRegions(
-    EditorState.create({ doc: readDocumentFile(file, schema).doc }).tr,
-    template,
-  );
+  const { doc } = setPageRegions(EditorState.create({ doc: reading.doc }).tr, template);
   const trees: PrintTree[] = [];
   const values = storedValues(doc);
   const drawing = withEdges(doc, {
@@ -107,10 +109,9 @@ export function renderPrintPage(
     },
   });
   doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
-  numberFootnotes(trees, doc);
+  numberFootnotes(trees, doc, getUnpagedNumbering(template));
   addLinks(trees, elementNumbers(doc, template), options);
   drawImages(trees, options.resolveImage);
-  const markup = options.markup ?? 'all';
   const root = printElement(
     'div',
     { class: ROOT_CLASS, 'data-mode': 'reading', 'data-markup': markup, 'data-print': 'true' },

@@ -5,6 +5,8 @@ import { clipboardEvent, dataTransfer, dragEvent } from '../../../test/clipboard
 import { documentSchema } from '../../../test/document-markup.js';
 import { loadImagesAt, pngBytes, pngDataUri, pngFile } from '../../../test/image-files.js';
 import { pagesState, stubEngine } from '../../../test/pages-fixtures.js';
+import { createClipboard } from '../../engine/clipboard.js';
+import { pasteKey } from '../../engine/paste-bookmarks.js';
 import { type AssetAdapter, createMemoryHost } from '../../host/index.js';
 import { BASE_TEMPLATE, readDocumentFile } from '../../model/index.js';
 import { bindViewPages } from '../../pagination/object-boxes.js';
@@ -524,6 +526,60 @@ describe('the place of pasted and dropped images', () => {
     expect(blocks(view)).toEqual(['One', '[board.png]', 'Two', 'Three and more']);
     view.destroy();
   });
+
+  it.each(['mapped', 'reloaded', 'removed', 'ambiguous'])(
+    'DOCE-EDITOR-4.6 keeps an image next to the right paragraph after multiple edits (%s)',
+    async (change) => {
+      const uploads = pendingUploads();
+      const { view, handlers, notified } = setUp(uploads.upload);
+      const doc = readDocumentFile(
+        {
+          formatVersion: 1,
+          sections: [
+            {
+              name: null,
+              content: ['One', 'Target', 'Three'].map((text, index) => ({
+                type: 'paragraph',
+                attrs: { id: 'abcdef0' + String(index) },
+                content: [{ type: 'text', text }],
+              })),
+            },
+          ],
+        },
+        documentSchema,
+      ).doc;
+      const starts: number[] = [];
+      doc.descendants((node, pos) => {
+        if (node.isTextblock) starts.push(pos + 1);
+      });
+      const [, target = 0, last = 0] = starts;
+      const selection = TextSelection.create(doc, target + 2);
+      const plugins = [createClipboard(documentSchema)];
+      view.updateState(EditorState.create({ doc, selection, plugins }));
+      handlers.handlePaste(view, pasteOf([picture('board.png')]));
+      expect(pasteKey.getState(view.state)?.size).toBe(1);
+      view.dispatch(view.state.tr.insertText('New ', last));
+      view.dispatch(view.state.tr.insertText('New ', target));
+      const updated = view.state.doc;
+      if (change === 'reloaded') view.updateState(EditorState.create({ doc: updated, plugins }));
+      if (change === 'removed') view.dispatch(view.state.tr.delete(target - 1, target + 11));
+      const paragraph = updated.nodeAt(target - 1);
+      if (change === 'ambiguous' && paragraph)
+        view.dispatch(view.state.tr.insert(target - 1, paragraph));
+      writeAtEnd(view, ' and');
+      await uploads.finish();
+      if (change === 'reloaded') await vi.waitFor(() => expect(figures(view)).toHaveLength(1));
+      await vi.waitFor(() => expect(pasteKey.getState(view.state)?.size).toBe(0));
+      if (change === 'removed' || change === 'ambiguous') {
+        expect(figures(view)).toEqual([]);
+        expect(notified).toContainEqual({ tone: 'error', text: LABELS.pasteAgain });
+      } else {
+        view.dispatch(view.state.tr.insertText(' more'));
+        expect(blocks(view)).toEqual(['One', 'New Target', '[board.png]', 'New Three and more']);
+      }
+      view.destroy();
+    },
+  );
 
   it('DOCE-EDITOR-4.6 follows the place through a change before it', async () => {
     const uploads = pendingUploads();

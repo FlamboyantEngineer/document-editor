@@ -8,14 +8,14 @@ import { hasContents } from '../engine/contents-presence.js';
 import { PAGE_COUNTER_DIGITS } from '../layout-engine/body-variables.js';
 import {
   type LayoutBlock,
-  layoutNextPage,
   type LayoutRules,
   resolveFootnoteSettings,
   type SectionPages,
 } from '../model/index.js';
+import { fillPage } from '../model/pagination/page-layout.js';
 import { isFunction } from '../utils/value-guards.js';
 import { hasBodyPageVariable } from './body-variables.js';
-import { type FootnoteArea, measureFootnoteArea } from './footnote-area.js';
+import { type FootnoteArea, measureFootnoteArea, pageNotes } from './footnote-area.js';
 import { forcedLinesKey } from './forced-lines.js';
 import {
   type IncrementalResult,
@@ -176,14 +176,10 @@ function layoutSection(
     const room = roomOn(index);
     return fill.pageHeight - room.header - room.footer;
   };
-  const pageHeight = (blocks: readonly LayoutBlock[], index: number) => {
-    if (!area) return baseHeight(index);
-    const fresh = cited(blocks, { skip: perPage ? undefined : (id) => shown.has(id), hidden });
-    return baseHeight(index) - measureFootnoteArea(area, fresh);
-  };
+  const citing = { skip: perPage ? undefined : (id: string) => shown.has(id), hidden };
   const measuredPage = (page: readonly LayoutBlock[], index: number): PageKept => {
-    const available = pageHeight(page, index);
-    const footnotes = baseHeight(index) - available;
+    const footnotes = area ? measureFootnoteArea(area, cited(page, citing)) : 0;
+    const available = baseHeight(index) - footnotes;
     const metric = pageMetric(page, { available, ...roomOn(index), footnotes });
     return { metric, cited: cited(page, { hidden }) };
   };
@@ -198,7 +194,12 @@ function layoutSection(
       const { header, footer } = roomOn(index);
       return `${header}/${footer}`;
     },
-    next: (queue, index) => layoutNextPage(queue, index, { pageHeight, rules: fill.rules }),
+    next: (queue, index) =>
+      fillPage(queue, index, {
+        pageHeight: baseHeight(index),
+        rules: fill.rules,
+        notes: area?.entries.size ? pageNotes(area, citing) : undefined,
+      }),
     // A reused page starts in the same state with the same blocks and room, so what was read from
     // it holds: a block holding a suggestion is laid out again in another markup.
     page(page, kept) {

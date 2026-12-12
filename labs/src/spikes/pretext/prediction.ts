@@ -375,6 +375,11 @@ const rules: LayoutRules = {
   heading: { keepsWithHeading: true },
   paragraph: {
     keepsWithHeading: true,
+    // Fragments reference the full source node. The measured line range shrinks at each split.
+    splitUnits(item) {
+      const { firstLine, lastLine } = measuredFragment(item).fragment;
+      return lastLine - firstLine;
+    },
     split(item, available) {
       const { block, from, to, firstLine, lastLine } = measuredFragment(item).fragment;
       if (!block.lines) return null;

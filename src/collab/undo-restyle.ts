@@ -5,14 +5,30 @@
 // mark and attribute steps it changes only the marks and attributes it changed.
 
 import type { Mark, Node } from 'prosemirror-model';
+import type { Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
   AttrStep,
+  type Mappable,
   RemoveMarkStep,
   ReplaceStep,
   type Step,
 } from 'prosemirror-transform';
+import { addMarkInOrder } from '../model/schema/mark-order.js';
+import type { Range } from './undo-log.js';
 import { diffSpan, type Docs, sameValue } from './undo-narrow.js';
+import {
+  mapStyle,
+  peerStyle,
+  restoreStyle,
+  styledBlock,
+  type subsequentStyles,
+} from './undo-style.js';
+
+export interface StylePart {
+  readonly step: Step;
+  readonly expected: Node | null;
+}
 
 /** A mark one step adds or removes across a run of positions. */
 interface MarkRun {
@@ -67,7 +83,7 @@ function markSteps({ before, after }: Docs, from: number, to: number): Step[] {
  * The mark and attribute steps that turn `after` back into `before`, which a step turned into
  * `after`; null when the step changed more than marks and block attributes.
  */
-export function restyleInverse(before: Node, after: Node): readonly Step[] | null {
+export function restyleInverse(before: Node, after: Node): readonly StylePart[] | null {
   const docs = { before, after };
   const span = diffSpan(docs);
   if (!span || span.from[0] !== span.from[1] || span.to[0] !== span.to[1]) return null;
@@ -75,7 +91,9 @@ export function restyleInverse(before: Node, after: Node): readonly Step[] | nul
   const steps = [...attrSteps(docs, from, to), ...markSteps(docs, from, to)];
   let doc: Node | null | undefined = after;
   for (const step of steps) doc = doc && step.apply(doc).doc;
-  return steps.length > 0 && doc?.eq(before) ? steps : null;
+  return steps.length > 0 && doc?.eq(before)
+    ? steps.map((step) => ({ step, expected: styledBlock(step, after) }))
+    : null;
 }
 
 /**
@@ -83,13 +101,70 @@ export function restyleInverse(before: Node, after: Node): readonly Step[] | nul
  * does, in the document after it; null for any other step. Text an undo manager puts back there by
  * its items takes those marks on, so such a step makes an undo or a redo there go as steps.
  */
-export function restyledRange(
-  step: Step,
-  before: Node,
-  after: Node,
-): readonly [number, number] | null {
+function restyledRange(step: Step, before: Node, after: Node): readonly [number, number] | null {
+  if (step instanceof AttrStep) {
+    const block = after.nodeAt(step.pos);
+    return block?.isTextblock ? [step.pos, step.pos + block.nodeSize] : null;
+  }
   if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) return [step.from, step.to];
   if (!(step instanceof ReplaceStep) || step.slice.size !== step.to - step.from) return null;
   if (step.from === step.to || !restyleInverse(before, after)) return null;
   return [step.from, step.to];
+}
+
+/** The text inside text blocks between two positions, as ranges, without the kept ranges. */
+export function textPieces(doc: Node, [from, to]: Range, kept: readonly Range[]): Range[] {
+  const pieces: Range[] = [];
+  const ordered = [...kept].sort((a, b) => a[0] - b[0]);
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isTextblock) return true;
+    let start = Math.max(from, pos + 1);
+    const end = Math.min(to, pos + node.nodeSize - 1);
+    for (const [keepFrom, keepTo] of ordered) {
+      if (keepTo <= start || keepFrom >= end) continue;
+      if (keepFrom > start) pieces.push([start, keepFrom]);
+      start = Math.max(start, keepTo);
+    }
+    if (end > start) pieces.push([start, end]);
+    return false;
+  });
+  return pieces;
+}
+
+// Takes back a step that changed only marks and block attributes by its mark and attribute steps,
+// mapped onto the document as it now is: a mark it puts back stays off what other writers inserted
+// since and takes its place among their marks in canonical order, and a part whose place is gone
+// is left out.
+export function applyRestyle(
+  tr: Transaction,
+  parts: readonly StylePart[],
+  {
+    later,
+    kept,
+    style,
+  }: { later: Mappable; kept: readonly Range[]; style: ReturnType<typeof subsequentStyles> },
+): boolean {
+  let skipped = false;
+  for (const { step, expected } of parts) {
+    const mapped = mapStyle(step, later, { doc: tr.doc, expected });
+    if (!mapped || restoreStyle(tr, mapped, style(expected)) === 'kept') {
+      skipped = true;
+      continue;
+    }
+    if (!(mapped instanceof AddMarkStep)) {
+      tr.maybeStep(mapped);
+      continue;
+    }
+    for (const [from, to] of textPieces(tr.doc, [mapped.from, mapped.to], kept))
+      addMarkInOrder(tr, { from, to }, mapped.mark);
+  }
+  return skipped;
+}
+
+/** Keep a peer's changes of marks and block style separate from inserted content. */
+export function peerChanges(step: Step, { before, after }: Docs) {
+  return {
+    peerStyle: peerStyle(step, before, after),
+    restyled: restyledRange(step, before, after),
+  };
 }

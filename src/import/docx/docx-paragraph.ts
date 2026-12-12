@@ -51,6 +51,7 @@ export interface ParagraphReading extends DocxReading {
   readonly inTable?: boolean;
   /** The headings in a style whose name or a parent's names an appendix or annex. */
   readonly appendixHeadings?: Set<StoredNode>;
+  readonly numberedHeadings: Set<StoredNode> | null;
 }
 
 const isBlankText = (node: StoredNode) => node.type === 'text' && !node.text?.trim();
@@ -293,12 +294,13 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
   if (read === null) return [{ kind: 'contents' }];
   const content = read;
   const outlineValue = childValue(pPr, 'w:outlineLvl');
-  const numbering = reading.numbering.roleOf({
+  const source = {
     own: numberingOf(pPr),
     style: reading.styles.numberingOf(styleId),
     styleId,
     styleName: reading.styles.namesOf(styleId)[0] ?? null,
-  });
+  };
+  const numbering = reading.numbering.roleOf(source);
   const role = titleRole(styled, { numbered: numbering?.kind === 'list', content }, reading);
   if (isClamped(role, outlineValue)) reading.warnings.add('heading-level-clamped');
   // A numbered heading takes the template's heading numbering instead of its own.
@@ -317,7 +319,6 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
   if (!content.length && PICTURES.some((name) => findElement(p, name))) return [];
   const empty = content.length ? null : emptyPieces(pPr, role);
   if (empty) return empty;
-  const appendix = reading.styles.namesOf(styleId).some((name) => /appendix|annex/.test(name));
   const pieces: Piece[] = isOn(childElement(pPr, 'w:pageBreakBefore'))
     ? [{ kind: 'block', node: { type: 'pageBreak' } }]
     : [];
@@ -328,14 +329,26 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
     else if (part.length || parts.length === 1 || (index > 0 && index < parts.length - 1))
       pieces.push(pieceOf(part, shape));
   });
-  if (appendix) markAppendix(pieces, reading);
+  recordHeadings(pieces, reading, source);
   return pieces;
 }
 
-// Records the headings of an appendix style, where the reader may start a document's appendices.
-function markAppendix(pieces: readonly Piece[], reading: ParagraphReading): void {
+function recordHeadings(
+  pieces: readonly Piece[],
+  reading: ParagraphReading,
+  source: { styleId: string | null; own: XmlElement | null; style: XmlElement | null },
+) {
+  const appendix = reading.styles
+    .namesOf(source.styleId)
+    .some((name) => /appendix|annex/.test(name));
+  if (appendix && reading.appendixHeadings) markHeadings(pieces, reading.appendixHeadings);
+  if (!reading.numberedHeadings) return;
+  const number = childValue(source.own, 'w:numId') ?? childValue(source.style, 'w:numId');
+  if (number && number !== '0') markHeadings(pieces, reading.numberedHeadings);
+}
+
+function markHeadings(pieces: readonly Piece[], headings: Set<StoredNode>): void {
   for (const piece of pieces) {
-    if (piece.kind === 'block' && piece.node.type === 'heading')
-      reading.appendixHeadings?.add(piece.node);
+    if (piece.kind === 'block' && piece.node.type === 'heading') headings.add(piece.node);
   }
 }

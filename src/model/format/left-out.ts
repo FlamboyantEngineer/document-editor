@@ -50,6 +50,31 @@ export const writtenCode = (
 // The text blocks a suggested paragraph break stands before (DOCE-SUGGESTIONS-1.4).
 const BREAK_BLOCKS = new Set(['paragraph', 'heading']);
 
+// A block's original formatting excludes identity and review attributes. As when deciding
+// formatting in the editor, keep those on the same block while restoring the recorded shape.
+const KEPT_ATTRIBUTES = new Set([
+  'id',
+  'author',
+  'aiSession',
+  'suggestionBreak',
+  'suggestionKind',
+  'suggestionId',
+]);
+
+function writtenBlock(node: StoredNode, suggestions: SuggestionsMode): StoredNode {
+  const record = node.attrs?.suggestionFormat;
+  if (
+    suggestions !== 'rejected' ||
+    !isFields(record) ||
+    !isString(record.id) ||
+    !isString(record.type)
+  )
+    return node;
+  const kept = Object.entries(node.attrs ?? {}).filter(([key]) => KEPT_ATTRIBUTES.has(key));
+  const original = isFields(record.attrs) ? record.attrs : {};
+  return { ...node, type: record.type, attrs: { ...original, ...Object.fromEntries(kept) } };
+}
+
 // Whether a stored text block's suggested break before it goes in a mode: accepted, a break taken
 // away; rejected, a break added. The block then joins the one before it.
 function joinsBefore(node: StoredNode, suggestions: SuggestionsMode): boolean {
@@ -68,8 +93,9 @@ export function keepAcceptedContent(
   suggestions: SuggestionsMode,
 ): StoredNode[] {
   const kept: StoredNode[] = [];
-  for (const node of content ?? []) {
-    if (isLeftOut(node, suggestions)) continue;
+  for (const source of content ?? []) {
+    if (isLeftOut(source, suggestions)) continue;
+    const node = writtenBlock(source, suggestions);
     const last = kept.at(-1);
     const joins =
       last &&
@@ -125,4 +151,22 @@ export function writtenFormats(
     ];
   }
   return formats;
+}
+
+/** The same reading for generated indexes as for the writer's visible blocks and runs. */
+export function writtenContent(
+  content: readonly StoredNode[],
+  mode: SuggestionsMode,
+): StoredNode[] {
+  return keepAcceptedContent(content, mode).map((node) => {
+    const shown = { ...node };
+    if (node.content) shown.content = writtenContent(node.content, mode);
+    if (node.marks) {
+      shown.marks = writtenFormats(node, mode).filter(
+        (mark) =>
+          mark.type !== 'insertion' && mark.type !== 'deletion' && mark.type !== 'formatChange',
+      );
+    }
+    return shown;
+  });
 }

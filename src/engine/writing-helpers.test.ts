@@ -2,8 +2,14 @@ import { undo } from 'prosemirror-history';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
+import {
+  countWords,
+  readDocumentFile,
+  type StoredNode,
+  writeDocumentFile,
+} from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
+import { countDocumentWords } from './document-statistics.js';
 import { markRemote } from './transaction-kind.js';
 import { countDocument, getContentLimit } from './writing-helpers.js';
 
@@ -51,6 +57,38 @@ describe('countDocument', () => {
 });
 
 describe('the content limit', () => {
+  it.each([
+    { type: 'lineBreak' },
+    { type: 'mention', attrs: { person: 'ada', label: 'Ada' } },
+    { type: 'math', attrs: { source: 'x + y' } },
+  ])('DOCE-EDITING-10.2 counts $type as a word boundary and one character', (separator) => {
+    const doc = docOf({
+      type: 'paragraph',
+      content: [{ type: 'text', text: "one's" }, separator, { type: 'text', text: 'two' }],
+    });
+    const plugins = createDocumentEditing(documentSchema, { limit: { words: 2 } });
+    const state = atFirstEnd(EditorState.create({ doc, plugins }));
+    const end = state.selection.from;
+    const selected = state.apply(
+      state.tr.setSelection(TextSelection.create(doc, state.selection.$from.start(), end)),
+    );
+    expect(countDocument(doc)).toEqual({ words: 2, characters: 9 });
+    expect(countWords(doc)).toBe(2);
+    expect(countDocumentWords(selected)).toEqual({ words: 2, selectedWords: 2 });
+    expect(state.apply(state.tr.insertText(' three').setMeta('paste', true)).doc.eq(doc)).toBe(
+      true,
+    );
+    const shorter = state.apply(state.tr.delete(end - 3, end));
+    expect(countDocumentWords(shorter).words).toBe(1);
+    expect(
+      undo(shorter, (tr) => {
+        const restored = shorter.apply(tr);
+        expect(countDocument(restored.doc)).toEqual(countDocument(doc));
+        expect(countDocumentWords(restored).words).toBe(2);
+      }),
+    ).toBe(true);
+  });
+
   it('DOCE-EDITING-10.2 refuses a local change past the limit and keeps one that shortens', () => {
     const plugins = createDocumentEditing(documentSchema, { limit: { words: 3 } });
     let state = atFirstEnd(EditorState.create({ doc: docOf(paragraph('One two')), plugins }));

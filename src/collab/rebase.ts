@@ -20,6 +20,7 @@ import {
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, isSelfOverlapping } from '../model/schema/mark-order.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
+import { rebasePlacement } from './placement-rebase.js';
 import { besideById } from './rebase-beside.js';
 import {
   deletesMore,
@@ -32,12 +33,7 @@ import {
   takesAfterGap,
   textDeletedBy,
 } from './rebase-flow.js';
-import {
-  entriesAsShared,
-  entriesDeletedAgain,
-  entryFixes,
-  writesEntries,
-} from './rebase-footnotes.js';
+import { entriesDeletedAgain, textBack, writesEntries } from './rebase-footnotes.js';
 import { appendRefitted } from './refit-maps.js';
 import { writtenSpans } from './step-ranges.js';
 
@@ -138,6 +134,15 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
     if (tr.maybeStep(step).failed) return null;
     mapping.appendMap(step.getMap());
   }
+  const placement = rebasePlacement(tr, { base, local, after: doc }, mapping);
+  return placement ?? reapplySteps(tr, { base, local, shared }, { docs, mapping });
+}
+
+function reapplySteps(
+  tr: Transform,
+  { base, local, shared }: Rebase,
+  { docs, mapping }: { docs: Node[]; mapping: Mapping },
+): Rebased {
   // Text the shared steps deleted and wrote again, as an undo of a deletion does, is not theirs.
   let spans: Span[] = writtenSpans(base, tr.doc, shared);
   let own: Span[] = [];
@@ -184,14 +189,6 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
     } else lost ||= mapped !== null;
   });
   return { mapping, steps, lost };
-}
-
-// After a step that wrote footnote entries again, made as recorded, the steps that gave each entry
-// back the text it held, then the entries the shared steps added or deleted as they left them.
-function textBack(tr: Transform, at: { prior: Node; origin: Node; step: Step | null }): Step[] {
-  if (!writesEntries(at.step)) return [];
-  const fixes = entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
-  return [...fixes, ...entriesAsShared(tr, { prior: at.prior, origin: at.origin, step: at.step })];
 }
 
 // The steps that make a local step again after the shared steps: as mapped, or for one the shared

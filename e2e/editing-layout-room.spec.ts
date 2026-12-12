@@ -257,3 +257,90 @@ test.describe('DOCE-LABS-9.2 edited pages in a shared room equal a fresh layout'
     }
   }
 });
+
+// Expected results specified from the seed and the two operations, independent of either peer,
+// the server's merged content, and the layout engine (DOCE-LABS-9.2).
+const row = (id: string, left: string, right: string): StoredNode => ({
+  type: 'tableRow',
+  attrs: { id: 'a000000' + id },
+  content: [left, right].map((text, index) => {
+    const key = id + String(index);
+    const run: StoredNode = { type: 'text', text };
+    if (key === '01')
+      run.marks = [{ type: 'bold' }, { type: 'comment', attrs: { thread: 'note' } }];
+    return {
+      type: 'tableCell',
+      attrs: { id: 'b00000' + key },
+      content: [{ type: 'paragraph', attrs: { id: 'c00000' + key }, content: [run] }],
+    };
+  }),
+});
+
+function expectedRows(moved: boolean, edited: boolean): DocumentFile {
+  const first = row('0', edited ? 'NEW one' : 'one', 'two');
+  const others = [row('1', 'red', 'blue'), row('2', 'low', 'high')];
+  const caption = { type: 'caption', attrs: { id: 'd0000002' } };
+  const content = moved ? [caption, ...others, first] : [caption, first, ...others];
+  const table = { type: 'table', attrs: { id: 'd0000001' }, content };
+  return { formatVersion: 1, template: null, sections: [{ name: null, content: [table] }] };
+}
+
+const serverFile = (page: Page) => page.evaluate(() => window.collabRoom.serverDocument());
+const writerFile = (page: Page, name: Name) =>
+  page.evaluate((n) => window.collabRoom.stored(n), name);
+
+async function expectPlacement(page: Page, expected: DocumentFile, trace: string) {
+  await expect.poll(() => serverFile(page), { message: trace }).toEqual(expected);
+  for (const name of NAMES) {
+    await expect.poll(() => writerFile(page, name), { message: trace }).toEqual(expected);
+  }
+  expect(await page.evaluate(() => window.collabRoom.lateDocument()), trace).toEqual(expected);
+  expect(await convergedProblems(page), trace).toEqual([]);
+  for (const name of NAMES) expect(await writerProblems(page, name), trace).toEqual([]);
+  expect(await page.evaluate(() => window.collabRoom.roomLog()), trace).toEqual([]);
+}
+
+for (const first of NAMES) {
+  const second = first === 'Ada' ? 'Grace' : 'Ada';
+  const trace = `seed placement, both offline, Ada moves row 1 to 3, Grace prefixes one, reconnect ${first} then ${second}`;
+  test(`DOCE-LABS-9.2 ${trace}`, async ({ page }) => {
+    await page.goto('collab-room.html?document=placement');
+    for (const name of NAMES) await expect(status(page, name)).toHaveText(/^ready · /);
+    await settle(page);
+    const original = expectedRows(false, false);
+    await expect.poll(() => serverFile(page)).toEqual(original);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const a = window.collabRoom.revision('Ada');
+          return (
+            a !== null && JSON.stringify(a) === JSON.stringify(window.collabRoom.revision('Grace'))
+          );
+        }),
+      )
+      .toBe(true);
+    for (const name of NAMES) {
+      expect(await writerFile(page, name)).toEqual(original);
+      await pane(page, name).getByRole('button', { name: 'Go offline' }).click();
+      await expect(status(page, name)).toHaveText('ready · offline');
+    }
+    expect(await page.evaluate(() => window.collabRoom.moveRow('Ada'))).toBe(true);
+    await page.evaluate(() => {
+      const one = window.collabRoom.textRanges('Grace').find(([from, to]) => to - from === 3);
+      if (!one) throw new Error('Missing the first cell.');
+      window.collabRoom.select('Grace', one[0], one[0]);
+    });
+    await page.keyboard.type('NEW ');
+    await expect.poll(() => writerFile(page, 'Ada')).toEqual(expectedRows(true, false));
+    await expect.poll(() => writerFile(page, 'Grace')).toEqual(expectedRows(false, true));
+    expect(await serverFile(page)).toEqual(original);
+    await pane(page, first).getByRole('button', { name: 'Go online' }).click();
+    await expect
+      .poll(() => serverFile(page))
+      .toEqual(expectedRows(first === 'Ada', first === 'Grace'));
+    await pane(page, second).getByRole('button', { name: 'Go online' }).click();
+    await expectPlacement(page, expectedRows(true, true), trace);
+    expect(await page.evaluate(() => window.collabRoom.undo('Ada'))).toBe(true);
+    await expectPlacement(page, expectedRows(false, true), trace + ', Ada undoes the move');
+  });
+}

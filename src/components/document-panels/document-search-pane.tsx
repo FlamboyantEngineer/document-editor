@@ -14,7 +14,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   leaveSearch,
   listSearchResults,
-  replaceAllMatches,
+  replaceAllMatchesWithResult,
   replaceMatch,
   revealMatchAt,
   setSearch,
@@ -72,7 +72,7 @@ const NO_RESULTS: readonly ShownResult[] = [];
 
 // The pane's search on a state, and its matches, none without a query.
 function searchShown(
-  { state, view, labels, isEditable, locked }: EditorContext,
+  { state, view, labels, isEditable }: EditorContext,
   template: TemplateFile | undefined,
 ): ShownSearch {
   const { query, selected, current } = searchControlState(state, 'pane');
@@ -86,7 +86,7 @@ function searchShown(
         isReplaceable: result.replaceable,
       }))
     : NO_RESULTS;
-  return { view, labels, query, selected, current, results, canReplace: isEditable && !locked };
+  return { view, labels, query, selected, current, results, canReplace: isEditable };
 }
 
 const sameResult = (a: ShownResult, b: ShownResult | undefined) =>
@@ -179,8 +179,11 @@ function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: 
   const pending = useDebouncedQuery({ owner: view?.dom, shown: query }, search);
   const typed = pending.typed ?? query;
   const replaceAll = (replacement: string) => {
-    const count = results.filter((result) => result.isReplaceable).length;
-    if (run(replaceAllMatches(replacement, 'pane'))) announce(labels.replacedCount(count));
+    if (view)
+      replaceAllMatchesWithResult(view, replacement, {
+        scope: 'pane',
+        onCommit: ({ replaced, locked }) => announce(labels.replacedCount(replaced, locked)),
+      });
   };
   return (
     <SearchPane

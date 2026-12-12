@@ -3,19 +3,21 @@ import type { DeltaConf } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { type JsonValue, requireDefined } from '../utils/value-guards.js';
-import { type AnyDelta, deepChangeOf, readContent } from './delta.js';
+import { type AnyDelta, deepChangeOf, readContent, readPhysical } from './delta.js';
 import type { FlowPlacements } from './flow-replay.js';
 import { captureGuardAnchors, createGuardAnchorCache, type GuardAnchor } from './guard-anchors.js';
 import { checkReading } from './guard-check.js';
 import { guardPositionsOf } from './guard-kept-positions.js';
 import type { GuardPositions } from './guard-positions.js';
 import { watchStaleRestores } from './guard-restores.js';
+import { planOf } from './placement-plan.js';
 import { replayChange } from './replay.js';
 import type { RoomScope } from './room-scope.js';
 
 export interface GuardSnapshot {
   readonly scope: RoomScope;
   readonly content: Node | null;
+  readonly original: Node | null;
   readonly comments: ReadonlyMap<string, unknown>;
   readonly meta: string;
   readonly anchors: readonly GuardAnchor[];
@@ -106,6 +108,7 @@ export function watchGuardSnapshots(
   const capture = (scope: RoomScope): GuardSnapshot => ({
     scope,
     content: repaired(scope, content.get(scope)) ?? null,
+    original: planOf(scope.content) ? readPhysical(options.schema, scope.content) : null,
     // A reading the replay could not keep matches the shared content no more: its anchors cannot
     // be placed, and the change is judged on the fitted reading or refused (DOCE-COLLAB-7.4).
     anchors: invalid.has(scope)

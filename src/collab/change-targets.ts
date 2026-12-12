@@ -5,7 +5,7 @@
 import { Type } from '@y/y';
 import type { Fragment, Node } from 'prosemirror-model';
 import { columnsOf } from '../model/table-columns.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
 
 /** The shared type of the child at `index` of a shared type, when it is one. */
@@ -57,7 +57,7 @@ export function noteTarget(change: AnyDelta, node: Node, target: ChangeTarget): 
 }
 
 /** A node's element id, or null when it has none. */
-export function idOf(node: Node): string | null {
+function idOf(node: Node): string | null {
   const id: unknown = node.attrs['dataId'];
   return isString(id) && id !== '' ? id : null;
 }
@@ -77,4 +77,70 @@ export function sharedTable(
   const id = idOf(a);
   if (shared && (id === null || shared.getAttr('dataId') === id)) return shared;
   return id === null ? undefined : tables?.(id);
+}
+
+// The ids that name one child each in a range of children.
+function uniqueIds(content: Fragment, from: number, to: number): Map<string, number> {
+  const seen = new Map<string, number>();
+  const repeated = new Set<string>();
+  for (let index = from; index < to; index += 1) {
+    const id = idOf(content.child(index));
+    if (id === null) continue;
+    if (seen.has(id)) repeated.add(id);
+    seen.set(id, index);
+  }
+  for (const id of repeated) seen.delete(id);
+  return seen;
+}
+
+/**
+ * The changed children of `a` and `b` that are the same element: the same type under the same
+ * element id, each id naming one child on either side, as many as keep their order. Such a child
+ * is changed in place, so the shared document keeps it and what it holds; lib0's diff would pair
+ * children by place, turning one block into its neighbour, and an undo of that change restores
+ * the text without its marks (DOCE-COLLAB-7.7).
+ */
+export function pairedById(
+  a: Fragment,
+  b: Fragment,
+  { start, endA, endB }: { start: number; endA: number; endB: number },
+): (readonly [number, number])[] {
+  const inA = uniqueIds(a, start, endA);
+  const pairs: (readonly [number, number])[] = [];
+  for (const [id, atB] of uniqueIds(b, start, endB)) {
+    const atA = inA.get(id);
+    if (atA !== undefined && a.child(atA).type === b.child(atB).type) pairs.push([atA, atB]);
+  }
+  pairs.sort(([x], [y]) => x - y);
+  return longestIncreasing(pairs);
+}
+
+// The longest run of pairs, in order of `a`, whose places in `b` also increase.
+function longestIncreasing(
+  pairs: readonly (readonly [number, number])[],
+): (readonly [number, number])[] {
+  const tails: number[] = [];
+  const previous: number[] = [];
+  pairs.forEach(([, atB], index) => {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      const pair = pairs[tails[middle] ?? -1];
+      if (pair === undefined) throw new RangeError('A tail names no pair.');
+      if (pair[1] < atB) low = middle + 1;
+      else high = middle;
+    }
+    previous[index] = low > 0 ? requireDefined(tails[low - 1], 'tails[low - 1]') : -1;
+    tails[low] = index;
+  });
+  const run: (readonly [number, number])[] = [];
+  for (
+    let index = tails.at(-1) ?? -1;
+    index >= 0;
+    index = requireDefined(previous[index], 'previous[index]')
+  ) {
+    run.push(requireDefined(pairs[index], 'pairs[index]'));
+  }
+  return run.reverse();
 }

@@ -5,11 +5,8 @@
 
 import { Doc, encodeStateAsUpdate } from '@y/y';
 import { createRoomScope, writeRoomDocument } from '../../src/collab/index.js';
-import {
-  DocumentEditor,
-  DocumentSessionBoundary,
-  useDocumentSession,
-} from '../../src/components/index.js';
+import { useRoomSession } from '../../src/components/document-session/room/index.js';
+import { DocumentEditor, DocumentSessionBoundary } from '../../src/components/index.js';
 import type {
   CollaborationAdapter,
   EditorHost,
@@ -107,10 +104,9 @@ function Field({
   name: string;
   field: (typeof FIELDS)[number];
 }) {
-  const session = useDocumentSession({
+  const session = useRoomSession({
     host,
     documentId: `${FIELDS_ROOM}:${field.key}`,
-    mode: 'room',
     fieldKey: field.key,
   });
   if (!session) return null;

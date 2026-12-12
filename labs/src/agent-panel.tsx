@@ -11,7 +11,7 @@ import {
   type AutomationEdit,
   describeBlocks,
 } from '../../src/document/index.js';
-import { runSelectionAction, streamText } from '../../src/engine/index.js';
+import { dispatchEdits, runSelectionAction, streamText } from '../../src/engine/index.js';
 import type { SelectionActionsAdapter } from '../../src/host/index.js';
 
 const AGENT: Actor = { id: 'lab-agent', kind: 'agent', session: 'lab-session' };
@@ -44,14 +44,14 @@ export function AgentPanel({ view }: { view: EditorView | null }) {
     if (!view) return;
     const batch = edits(view);
     if (!batch) return;
-    const result = applyEdits(view.state, batch, { actor: AGENT, mode });
-    if (!result.ok) {
+    const plan = applyEdits(view.state, batch, { actor: AGENT, mode });
+    setReport('Waiting for the edit');
+    const result = dispatchEdits(view, plan, (applied) => {
+      const threads = applied.threads.map((thread) => `"${thread.quote}"`).join(', ');
+      setReport(threads ? `Commented on ${threads}` : `Applied ${String(batch.length)} edit(s)`);
+    });
+    if (!result.ok && result.error.kind !== 'pending')
       setReport(`Refused: ${result.error.message}`);
-      return;
-    }
-    view.dispatch(result.value.tr);
-    const threads = result.value.threads.map((thread) => `"${thread.quote}"`).join(', ');
-    setReport(threads ? `Commented on ${threads}` : `Applied ${String(batch.length)} edit(s)`);
   };
   const rewrite = () =>
     run((current) => {
@@ -80,8 +80,15 @@ export function AgentPanel({ view }: { view: EditorView | null }) {
     });
   const shorten = async () => {
     if (!view) return;
-    const result = await runSelectionAction(view, SHORTEN, { action: 'shorten', mode });
-    setReport(result.ok ? 'Shortened the selection' : `Not shortened: ${result.error.kind}`);
+    setReport('Waiting for the edit');
+    const shortened = () => setReport('Shortened the selection');
+    const result = await runSelectionAction(view, SHORTEN, {
+      action: 'shorten',
+      mode,
+      onCommit: shortened,
+    });
+    if (result.ok) shortened();
+    else if (result.error.kind !== 'pending') setReport(`Not shortened: ${result.error.kind}`);
   };
   const stream = () => {
     const block = view && paragraphAfter(view, 'Interfaces');

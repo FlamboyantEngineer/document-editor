@@ -10,6 +10,7 @@ import { mapRangesToEnd, type RangeAfter } from '../utils/changed-ranges.js';
 import { noteRedrawn } from '../utils/decoration-changes.js';
 import { isFields, isNumber } from '../utils/value-guards.js';
 import { createViewOnlyInline } from '../utils/view-only-decorations.js';
+import type { ReadingMarkup } from './editor-reading.js';
 import { drawnOf, isMarked, mapDrawn, markMatches, marksAll } from './search-drawn.js';
 import {
   allMatches,
@@ -22,12 +23,8 @@ import {
   NO_MATCHES,
   touching,
 } from './search-matches.js';
-import {
-  findMatches,
-  findMatchesInBlocks,
-  type SearchMatch,
-  type SearchOptions,
-} from './search-text.js';
+import { searchReading, visibleMatches } from './search-reading.js';
+import { findMatchesInBlocks, type SearchMatch, type SearchOptions } from './search-text.js';
 import { isInlineTextOnly } from './transaction-kind.js';
 
 /** Which search: the find bar's or the search pane's. */
@@ -35,6 +32,7 @@ export type SearchScope = 'find' | 'pane';
 
 /** What a search plugin keeps. */
 export interface SearchState {
+  readonly markup?: ReadingMarkup;
   readonly query: string;
   readonly options: SearchOptions;
   /** Every match, in document order, listed on the first read; `list` reads them without that. */
@@ -103,7 +101,9 @@ const attributes: Readonly<Record<SearchScope, string>> = {
 const decorationRemovalLimit = 256;
 
 const decorationOf = (scope: SearchScope, match: SearchMatch, current: boolean) =>
-  createViewOnlyInline(match, { [attributes[scope]]: current ? 'current' : 'match' });
+  (match.parts ?? [match]).map((part) =>
+    createViewOnlyInline(part, { [attributes[scope]]: current ? 'current' : 'match' }),
+  );
 
 const decorate = (doc: ProseMirrorNode, scope: SearchScope, value: SearchFields) =>
   markMatches(doc, value, (match, current) => decorationOf(scope, match, current));
@@ -139,7 +139,7 @@ function redrawn(next: SearchFields, { tr, scope, decorations, dirty }: Redraw):
   }
   const added = [...indexes].flatMap((index) => {
     const match = getMatchAt(next.list, index);
-    return match ? [decorationOf(scope, match, index === next.current)] : [];
+    return match ? decorationOf(scope, match, index === next.current) : [];
   });
   // The pages draw again only what changed (DOCE-PAGINATION-7.13).
   const change = {
@@ -163,7 +163,7 @@ interface Searched {
 
 // The state with its matches found again, and the current one chosen.
 function searched({ doc, scope, start, holding }: Searched, value: SearchFields) {
-  const list = matchListOf(findMatches(doc, value));
+  const list = matchListOf(visibleMatches(doc, value));
   const current = currentFrom(list, start, { holding });
   return marked(doc, scope, { ...value, list, current });
 }
@@ -173,7 +173,19 @@ const shown = (value: SearchFields): SearchFields =>
   value.hidden ? { ...value, decorations: DecorationSet.empty } : value;
 
 /** A search's state after a transaction. */
-export function applySearch(scope: SearchScope, tr: Transaction, value: SearchState): SearchState {
+export function applySearch(
+  scope: SearchScope,
+  tr: Transaction,
+  { value, markup }: { value: SearchState; markup: ReadingMarkup },
+): SearchState {
+  if (markup !== (value.markup ?? 'all')) {
+    const changed = { ...value, markup };
+    const meta = tr.getMeta(searchKeys[scope]) as unknown;
+    if (isSearchMeta(meta) && 'query' in meta)
+      return stateOf(applyMeta(scope, tr, changed) ?? changed);
+    const start = getMatchAt(value.list, value.current)?.from ?? tr.selection.from;
+    return stateOf(shown(searched({ doc: tr.doc, scope, start }, changed)));
+  }
   const next = shown(applyMeta(scope, tr, value) ?? applyChange(scope, tr, value));
   return next === value ? value : stateOf(next);
 }
@@ -232,7 +244,12 @@ function applyChange(scope: SearchScope, tr: Transaction, value: SearchFields): 
   const start = replaced ? replaced.after : near === undefined ? 0 : tr.mapping.map(near);
   const next = { ...value, drawn: mapDrawn(value.drawn, tr) };
   const typing = !replaced && tr.getMeta(REPLACED_ALL) !== true && isInlineTextOnly(tr);
-  if (typing) return typed({ tr, scope, start }, next);
+  const stored =
+    !value.markup ||
+    value.markup === 'all' ||
+    value.options.model ||
+    searchReading(tr.doc, value).doc === tr.doc;
+  if (typing && stored) return typed({ tr, scope, start }, next);
   return searched({ doc: tr.doc, scope, start }, next);
 }
 

@@ -2,6 +2,7 @@
 // values it shows, and the footnotes it has cited so far.
 
 import { isString } from '../../../utils/value-guards.js';
+import type { DocumentValues } from '../../document-values.js';
 import type { SuggestionsMode } from '../left-out.js';
 import type { WriterValues } from '../writer-values.js';
 import type { CitedAbbreviation } from './abbreviations.js';
@@ -9,6 +10,8 @@ import type { CitedAbbreviation } from './abbreviations.js';
 export interface Writing {
   readonly suggestions: SuggestionsMode;
   readonly values: WriterValues;
+  /** Only present for a resolved reading, including when no value is stored. */
+  readonly storedValues?: DocumentValues | undefined;
   /** The footnotes' definitions, in the order cited. */
   readonly footnotes: string[];
   /** Whether a table's cell is being written, where a pipe ends the cell even in code. */

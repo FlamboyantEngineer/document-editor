@@ -21,6 +21,7 @@ export {
   showAuthorship,
 } from './authorship.js';
 export { getAutomationActor } from './automation.js';
+export { type AutomationDispatchResult, dispatchEdits } from './automation-dispatch.js';
 export type { StreamOptions, TextStream } from './automation-stream.js';
 export { streamText } from './automation-stream.js';
 export { deleteObject, insertParagraphBesideObject } from './block-commands.js';
@@ -138,6 +139,7 @@ export {
   offerCompletion,
   setInlineCompletionEnabled,
 } from './inline-completion.js';
+export { previewLayoutRepairs } from './layout-overflow.js';
 export type { LayoutSectionAt, LayoutSectionsOptions } from './layout-sections.js';
 export {
   createLayoutSections,

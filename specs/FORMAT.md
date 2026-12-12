@@ -175,8 +175,10 @@ The suggestions shall be written as if accepted, or rejected when asked (`sugges
 
 Adjacent text runs whose bold, italic or strikethrough delimiters would touch shall use HTML formatting tags for those marks, so the delimiters cannot change their formats or read back as text. The writer shall also use those tags when punctuation inside a delimiter touches a word character outside it, preventing the delimiter from opening or closing. Elsewhere it shall use Markdown delimiters.
 
-Implementation: `src/model/format/markdown/escape.ts`, `src/model/format/markdown/inlines.ts`, `src/model/format/markdown/blocks.ts`
-Verification: `src/model/format/markdown.test.ts`, `src/model/format/markdown-fidelity.test.ts`, `src/model/format/markdown-round-trip.test.ts`
+Rejecting a block format change shall use its recorded block type and attributes with its existing identity, as in DOCE-FORMAT-5.3.
+
+Implementation: `src/model/format/markdown/escape.ts`, `src/model/format/markdown/inlines.ts`, `src/model/format/markdown/blocks.ts`, `src/model/format/left-out.ts`
+Verification: `src/model/format/markdown.test.ts`, `src/model/format/markdown-fidelity.test.ts`, `src/model/format/markdown-round-trip.test.ts`, `src/model/format/docx.test.ts`
 
 ### DOCE-FORMAT-4.3 - Suggested blocks
 
@@ -198,9 +200,9 @@ Verification: `src/model/format/markdown-fidelity.test.ts`, `src/model/format/ma
 
 ### DOCE-FORMAT-4.5 - Values and format changes
 
-A variable shall be written as the text `values.variable(key)` gives, escaped, or as its key in braces when it gives none (DOCE-FORMAT-5.3), which reads back as the variable. Tags and entities in a variable value shall be written as literal text. A template block shall be written as the blocks it holds, what its markup rendered last with the texts the document stored (DOCE-TEMPLATES-9.1); one that holds none is left out. When the suggestions are written as rejected, text whose format a suggestion changed shall be written in the formats it had before. Rejecting a suggested link change shall restore its previous destination or plain text if it had no link.
+Markdown shall first use the escaped text from `values.variable(key)`. If the host supplies no text, the default `variableMode: 'tokens'` shall write `{{key}}` so it reads back as a variable. With `variableMode: 'resolved'` the writer shall use the stored fixed value before falling back to the same placeholder. An empty string is a value. Page counters never use a stored value. Tags and entities in a variable value shall be written as literal text. In resolved mode, a line break in a value becomes an inline `<br>` so it cannot start a new Markdown block. A template block shall be written as the blocks it holds, what its markup rendered last with the texts the document stored (DOCE-TEMPLATES-9.1); one that holds none is left out. When the suggestions are written as rejected, text whose format a suggestion changed shall be written in the formats it had before. Rejecting a suggested link change shall restore its previous destination or plain text if it had no link.
 
-Implementation: `src/model/format/markdown/inlines.ts`, `src/model/format/markdown/blocks.ts`
+Implementation: `src/model/format/markdown/inlines.ts`, `src/model/format/markdown/blocks.ts`, `src/model/format/fixed-values.ts`, `src/model/format/markdown.ts`
 Verification: `src/model/format/markdown-fidelity.test.ts`, `src/model/format/markdown-round-trip.test.ts`
 
 ### DOCE-FORMAT-4.6 - Title and front matter
@@ -256,7 +258,9 @@ Verification: `src/model/format/docx.test.ts`, `src/model/format/docx-cases.test
 
 ### DOCE-FORMAT-5.3 - What a writer leaves out and resolves
 
-Every writer shall apply one rule to a document's suggestions (`isLeftOut`, `keepAcceptedContent`): written as if accepted, it leaves out a suggested deletion; written as if rejected, a suggested insertion; a block suggested whole, such as a figure, by its `suggestionKind`, inline content by its insertion or deletion mark, and a suggested paragraph break by its block's `suggestionBreak`: a block whose break goes, taken away when accepted or added when rejected, is written joined into the paragraph or heading before it. A writer shall resolve the values the document names but does not hold through the host's `values` (`WriterValues`): a variable as the text the host gives, else the text the document stored for its key when its variables were last refreshed (`values`, DOCE-FORMAT-1.7, a key of the record's own only) (`getVariableValue`), or its key in double braces when neither has one (`getVariableText`), and an asset as the address the host gives, or the node's own `src` (`getAssetAddress`). The word processing writer writes a variable with neither value empty, as the editor shows it, in its tagged content control, in the body and in page headers and footers alike.
+Every writer shall apply one rule to a document's suggestions (`isLeftOut`, `keepAcceptedContent`): written as if accepted, it leaves out a suggested deletion; written as if rejected, a suggested insertion; a block suggested whole, such as a figure, by its `suggestionKind`, inline content by its insertion or deletion mark, and a suggested paragraph break by its block's `suggestionBreak`: a block whose break goes, taken away when accepted or added when rejected, is written joined into the paragraph or heading before it. A writer shall resolve the values the document names but does not hold through the host's `values` (`WriterValues`): a variable as the text the host gives, else the text the document stored for its key when its variables were last refreshed (`values`, DOCE-FORMAT-1.7, a key of the record's own only) (`getVariableValue`), or its key in double braces when neither has one (`getVariableText`), and an asset as the address the host gives, or the node's own `src` (`getAssetAddress`). The word processing writer writes a variable with neither value empty, as the editor shows it, in its tagged content control, in the body and in page headers and footers alike. It shall flag this blank result as a Word placeholder (`w:showingPlcHdr`) so it remains distinguishable from a fixed empty string on import.
+
+When rejecting formatting, the writer shall use the block type and attributes recorded in `suggestionFormat` and the previous inline formats. It shall retain the block's identity and apply pending paragraph breaks in the same reading, without modifying the stored file.
 
 Implementation: `src/model/format/left-out.ts`, `src/model/format/writer-values.ts`, `src/model/format/docx.ts`
 Verification: `src/model/format/left-out.test.ts`, `src/model/format/docx.test.ts`, `src/model/format/docx-cases.test.ts`
@@ -328,8 +332,10 @@ Verification: `src/model/format/docx/pictures.test.ts`, `src/model/format/docx-r
 
 A list of contents of a kind the editor lists by default (`DEFAULT_CONTENTS_KINDS`) shall be written as the editor shows it: its title (the template's custom title, else the host's word for it, `contentsLabels`, as the editor is given, else the editor's own) in `TOCHeading`, then its entries as the editor counts them (`catalogDocument` over the document under its resolved template): a table of contents' headings down to its depth (`depth`, every level when it has none), each in `TOC1` to `TOC6` by its level, its number a space before its text; the other lists' entries in `TableofFigures`, a number and its kind's separator before the text, grouped as the list shows its groups (`referenceFilter`), each group under its heading; or what the list shows when it lists nothing. Each entry links to a bookmark on what it names (DOCE-FORMAT-5.10). These styles take the template's list levels' type, indentation and spacing, a table of contents' title's type and the list of figures' first level for the other lists. A table of contents, and a list of figures, tables or code, stands inside the field a word processor builds it by again (`TOC` over the heading levels to its depth, or over the caption style, `caption`, `Table Caption` or `Code Caption`), marked to be updated, so the word processor adds the page numbers, which the writer cannot know without the layout, when it updates the document's fields; a list it cannot build (equations, references, abbreviations) is its entries alone. A list of another kind is left out and reported to `onLeftOut` (`unknown`).
 
-Implementation: `src/model/format/docx/contents.ts`, `src/model/format/docx/styles.ts`, `src/model/contents/contents-labels.ts`, `src/model/format/docx.ts`
-Verification: `src/model/format/docx/contents.test.ts`
+The writer shall compute the catalog, contents numbers and bookmark destinations in the same accepted or rejected reading as the body. Cached field results shall match the visible headings before any field refresh. A heading removed by the requested reading shall take no number, entry or bookmark. A link to a removed target shall keep its text.
+
+Implementation: `src/model/format/docx/contents.ts`, `src/model/format/docx/styles.ts`, `src/model/contents/contents-labels.ts`, `src/model/format/docx.ts`, `src/model/format/left-out.ts`, `src/model/format/docx/bookmarks.ts`, `src/model/format/docx/inline.ts`
+Verification: `src/model/format/docx/contents.test.ts`, `src/model/format/docx.test.ts`
 
 ### DOCE-FORMAT-5.14 - Equations in a word processing document
 
@@ -396,7 +402,9 @@ The editing plugins (DOCE-EDITING-3.1) shall run in a recorded order of plugin k
 
 The marks on the entries of suggested footnote markers (DOCE-FOOTNOTES-1.8) follow footnote numbering, and the body selection view runs after them and before the comment draft plugin so both editor configurations draw and edit a selection over section bodies (DOCE-EDITING-2.6).
 
-Implementation: `src/engine/document-editing.ts`, `src/model/pagination/fragments.ts`
+The `dispatch-receipts` plugin follows `comment-anchors` and precedes `suggestion-refusal` in the editing registry.
+
+Implementation: `src/engine/document-editing.ts`, `src/model/pagination/fragments.ts`, `src/engine/dispatch-receipt.ts`
 Verification: `src/engine/features.test.ts`
 
 ## DOCE-FORMAT-8 - Format versions
@@ -521,7 +529,9 @@ Verification: `src/document/stored-threads.test.ts`
 
 `getAuthoredContent(file, { headings, attrs, leaveOutput })` shall give a stored document's authored content as canonical JSON text, with object keys sorted, that a host hashes, and the heading ids it did not find (`missing`). It shall leave out comment anchors and contributor marks, the attributes that record who wrote (`author`, `aiSession`), which thread discusses a suggestion (`thread`) and when and how a script ran (`renderedAt`, `provenance`, `signatures`), the stored attributes named in `attrs`, such as a host's element state, and the output of each script whose source `leaveOutput` names; text nodes beside one another with the same marks shall read as one. The same projection shall apply to a section’s stored header and footer content. With `headings`, it shall read only the span of each named heading at a section's top that is not the title: from the heading to the next such heading of its level or above, across sections. A named heading inside another requested span is found, and overlapping spans shall be read once.
 
-Implementation: `src/document/authored-content.ts`, `src/session/stored-equality.ts`
+The default `version: 1` shall keep the original canonical text byte for byte. With `version: 2`, the canonical text shall encode `{version: 2, content, values}`. It includes each fixed variable key referenced by the selected content once, with its stored text or null if missing. Empty text remains distinct from a missing value. Template blocks use their tracked keys or their source tokens. A heading selection excludes page regions, and omitted script output contributes no keys. Unused values and live page counters shall have no effect. Hosts shall establish a new comparison baseline when switching versions and track changes to external resolvers separately.
+
+Implementation: `src/document/authored-content.ts`, `src/session/stored-equality.ts`, `src/model/format/fixed-values.ts`
 Verification: `src/document/authored-content.test.ts`
 
 ### DOCE-FORMAT-9.13 - Outline

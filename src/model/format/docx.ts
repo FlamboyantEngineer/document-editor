@@ -48,7 +48,7 @@ import {
 import { writeStylesPart } from './docx/styles.js';
 import { WORD_NAMESPACES, XML_DECLARATION } from './docx/word-xml.js';
 import type { Writing } from './docx/writing.js';
-import type { LeftOutNode, SuggestionsMode } from './left-out.js';
+import { type LeftOutNode, type SuggestionsMode, writtenContent } from './left-out.js';
 import type { TemplateFile, TemplateSection } from './template-format.js';
 import { mergeTemplateFiles } from './template-format-resolve.js';
 import type { WriterValues } from './writer-values.js';
@@ -118,7 +118,13 @@ function wordContents(file: DocumentFile, template: TemplateFile, options: DocxO
   if (!holdsContents(file.sections.flatMap((section) => section.content))) return null;
   const labels = options.contentsLabels ?? {};
   try {
-    const { doc } = readDocumentFile(file, createDocumentSchema(), { unknown: 'drop' });
+    const sections = file.sections.map((section) => ({
+      ...section,
+      content: writtenContent(section.content, options.suggestions ?? 'accepted'),
+    }));
+    const { doc } = readDocumentFile({ ...file, sections }, createDocumentSchema(), {
+      unknown: 'drop',
+    });
     return { catalog: catalogDocument(doc, template), labels };
   } catch {
     // A document the editor cannot read lists nothing.

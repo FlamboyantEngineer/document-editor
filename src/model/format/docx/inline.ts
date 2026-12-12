@@ -82,6 +82,8 @@ function textRun(node: StoredNode, writing: Writing): string {
     ? linkTarget(link)
     : referenceTarget(marks.find((mark) => mark.type === 'reference'));
   if (target) {
+    if (!writing.bookmarks.targets.has(target))
+      return run(value, markProperties(marks, writing) + direction);
     const shown = run(value, markProperties(marks, writing, link ? 'Hyperlink' : '') + direction);
     return `<w:hyperlink w:anchor="${escapeXml(bookmarkName(target))}">${shown}</w:hyperlink>`;
   }
@@ -108,9 +110,11 @@ function variableRun(node: StoredNode, writing: Writing): string {
   const key = text(node.attrs?.key);
   const page = PAGE_FIELDS.get(key);
   if (page) return field(page, '1');
-  const tag = `<w:sdtPr><w:tag w:val="${escapeXml(`variable:${key}`)}"/></w:sdtPr>`;
-  const value = getVariableValue(node, writing.values, writing.storedValues) ?? '';
-  return `<w:sdt>${tag}<w:sdtContent>${run(value)}</w:sdtContent></w:sdt>`;
+  const value = getVariableValue(node, writing.values, writing.storedValues);
+  // A blank placeholder differs from a fixed empty result when the document is read back.
+  const placeholder = value === null ? '<w:showingPlcHdr/>' : '';
+  const tag = `<w:sdtPr><w:tag w:val="${escapeXml(`variable:${key}`)}"/>${placeholder}</w:sdtPr>`;
+  return `<w:sdt>${tag}<w:sdtContent>${run(value ?? '')}</w:sdtContent></w:sdt>`;
 }
 
 function footnoteRun(node: StoredNode, writing: Writing): string {

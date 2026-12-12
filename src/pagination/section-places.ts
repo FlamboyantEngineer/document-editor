@@ -4,6 +4,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { LayoutBlock } from '../model/index.js';
 import { documentPages } from '../model/pagination/document-pages.js';
+import { tableSource } from '../model/pagination/table-split.js';
 import { isString } from '../utils/value-guards.js';
 
 // The footnotes each block cites, by the suggestion mark the markup hides, which a citation under it
@@ -42,9 +43,12 @@ export function cited(
   { skip, hidden = null }: Citing = {},
 ): string[] {
   const ids: string[] = [];
-  for (const block of blocks)
+  for (const block of blocks) {
+    const source = tableSource(block);
+    if (source !== block && !citedIn(source.node, hidden).length) continue;
     for (const id of citedIn(block.node, hidden))
       if (!skip?.(id) && !ids.includes(id)) ids.push(id);
+  }
   return ids;
 }
 

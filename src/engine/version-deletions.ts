@@ -8,19 +8,18 @@ import type { VersionBlock } from './version-collect.js';
 import type { VersionChange } from './version-compare.js';
 import { captionOwner } from './version-count-groups.js';
 import { type DeletedBlock, placeDeletedBlocks } from './version-deleted-blocks.js';
-import { tableText } from './version-tables.js';
 
 /** What deleted blocks are placed by: the versions, the newer one's blocks and last, the tables gone whole. */
 interface DeletionPlaces {
   readonly versions: { readonly older: ProseMirrorNode; readonly newer: ProseMirrorNode };
   readonly newerByKey: ReadonlyMap<string, VersionBlock>;
   readonly last: VersionBlock | undefined;
-  readonly tables: ReadonlySet<string>;
+  readonly tables: ReadonlyMap<string, string>;
 }
 
 // A whole table deleted, from its blocks, in order, is one deletion; a caption counts with its
 // object.
-function deletionsTogether(pending: readonly VersionBlock[], tables: ReadonlySet<string>) {
+function deletionsTogether(pending: readonly VersionBlock[], tables: ReadonlyMap<string, string>) {
   const groups: {
     id: string | null;
     text: string;
@@ -29,16 +28,15 @@ function deletionsTogether(pending: readonly VersionBlock[], tables: ReadonlySet
     countsWith?: string;
   }[] = [];
   for (const block of pending) {
-    const table = block.table && tables.has(block.table.id) ? block.table.id : null;
+    const { table } = block;
+    const text = table ? tables.get(table.id) : undefined;
     const last = groups.at(-1);
     const owner = captionOwner(block);
-    if (table === null) {
+    if (!table || text === undefined) {
       const group = { id: block.id, text: block.text, first: block };
       groups.push(owner === null ? group : { ...group, countsWith: owner });
-    } else if (last?.table && last.id === table) continue;
-    else {
-      const blocks = pending.filter((each) => each.table?.id === table);
-      groups.push({ id: table, text: tableText(blocks), first: block, table: true });
+    } else if (!last?.table || last.id !== table.id) {
+      groups.push({ id: table.id, text, first: block, table: true });
     }
   }
   return groups;

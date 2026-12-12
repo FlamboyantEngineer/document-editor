@@ -5,7 +5,11 @@
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { useEffect } from 'react';
 import { inlineScroller, shownEdges } from './inline-scroller.js';
-import { cardElementId } from './use-open-cards.js';
+
+/** Only the owning margin's card, even when another editor shows the same thread. */
+export function findCard(layer: HTMLElement, key: string): HTMLElement | null {
+  return layer.querySelector<HTMLElement>(`[data-card-key="${CSS.escape(key)}"]`);
+}
 
 /**
  * Scrolls the element's inline scroller sideways just enough to show it, its start first when it
@@ -32,16 +36,15 @@ export function useRevealActiveCard(
   { active, drawn }: { active: Key | null; drawn: boolean },
 ): void {
   useEffect(() => {
-    const document = layer?.ownerDocument;
     // The offer to comment on a selection follows the selection: it never scrolls the stage.
-    if (!document || !drawn || active === null || active === 'draft') return undefined;
+    if (!layer || !drawn || active === null || active === 'draft') return undefined;
     const reveal = () => {
-      const card = document.getElementById(cardElementId(String(active)));
+      const card = findCard(layer, String(active));
       if (card) revealInline(card);
     };
     reveal();
-    const scroller = layer && inlineScroller(layer);
-    const Observer = document.defaultView?.ResizeObserver;
+    const scroller = inlineScroller(layer);
+    const Observer = layer.ownerDocument.defaultView?.ResizeObserver;
     if (!scroller || !Observer) return undefined;
     const observer = new Observer(reveal);
     observer.observe(scroller);

@@ -85,7 +85,9 @@ Verification: `src/engine/version-blocks.test.ts`, `e2e/version-cases.spec.ts`
 
 A table, with its caption, that only one version holds, none of whose blocks the other version holds, shall be one change marked `table`, with the table's element id: an `insertion` whose part is the whole table with its caption, or a `deletion` whose text holds a line per row, its cells separated by `|`, its caption's line first. In markup each line of a deleted table shows on lines of its own. A table that keeps a block of the other version shall be compared block by block.
 
-Implementation: `src/engine/version-tables.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`
+The comparison shall group whole-table blocks by id in one pass per version and preserve the order of captions, rows and cells in both directions.
+
+Implementation: `src/engine/version-tables.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`, `src/engine/version-deletions.ts`
 Verification: `src/engine/version-blocks.test.ts`
 
 ### DOCE-VERSIONS-1.13 - One change counted once
@@ -112,8 +114,10 @@ An object in a line (an inline equation, a picture, a mention, a footnote marker
 
 A block without lines of text of its own (a figure's picture, a display equation, a rule, a page break) that is new, deleted, or whose content or attributes changed shall be marked on the block (`data-diff-change`, and in markup `data-diff-object` with the same kind), with no line marks: a figure whose picture changed or that is new is marked on the figure, while a figure whose caption alone changed is marked in its caption's words. A deleted one is drawn between blocks as other deleted blocks are (DOCE-VERSIONS-2.7), as the document draws it: a deleted equation typeset, centered as a kept one, without a number. The reference sheet outlines the object (a figure's picture, an equation) in the change's color, dims a deleted picture or equation, draws a rule or a page break's line and label in the change's color, a deleted page break's label struck, without changing any block's box, and draws the block's bar the height of the whole block, a figure's with its caption, a rule's with its spacing, a page break's its label's height (DOCE-VERSIONS-2.4). As bars (DOCE-VERSIONS-3.2) an object takes its bar alone: neither it, nor an object in a line, is marked `data-diff-object`, outlined or drawn in the change's color.
 
-Implementation: `src/engine/version-decorations.ts`
-Verification: `src/engine/version-compare.test.ts`, `src/engine/version-blocks.test.ts`
+The offsets in `positions` and `changedObjects` and the decorations that use them shall follow ProseMirror's UTF-16 offsets. An emoji represented by a surrogate pair advances the text offset by two. It does not advance either object index.
+
+Implementation: `src/engine/version-decorations.ts`, `src/engine/version-objects.ts`, `src/engine/version-compare.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/version-blocks.test.ts`, `src/engine/version-objects.test.ts`
 
 ### DOCE-VERSIONS-2.2 - Following the document
 

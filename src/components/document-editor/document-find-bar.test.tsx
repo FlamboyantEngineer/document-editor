@@ -5,6 +5,7 @@ import { createRef, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { createEditLock } from '../../engine/edit-lock.js';
 import { createDocumentEditing, setSearch } from '../../engine/index.js';
 import { searchState } from '../../engine/search.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -34,11 +35,20 @@ const initial = () =>
 function Harness({
   handleRef,
   find = 'bar',
+  lockSecond = false,
 }: {
   handleRef?: React.Ref<DocumentEditorHandle>;
   find?: DocumentFindMode;
+  lockSecond?: boolean;
 }) {
-  const [state, setState] = useState(initial);
+  const [state, setState] = useState(() => {
+    const start = initial();
+    if (!lockSecond) return start;
+    const at = TextSelection.atStart(start.doc).from + 6;
+    return start.reconfigure({
+      plugins: [...start.plugins, createEditLock({ isLocked: (_, pos) => pos >= at })],
+    });
+  });
   return (
     <DocumentEditor
       state={state}
@@ -189,6 +199,27 @@ describe('DocumentFindBar shortcuts', () => {
     render(<Harness handleRef={withoutFind} find="none" />);
     expect(withoutFind.current?.openFind()).toBe(false);
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('DOCE-SEARCH-2.3 DOCE-SEARCH-2.1 keeps replacement focus while crossing a lock', async () => {
+    const user = userEvent.setup();
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(<Harness handleRef={handleRef} lockSecond />);
+    const query = await openFindBar(user);
+    await user.type(query, 'he');
+    await user.keyboard('{Control>}h{/Control}');
+    const replacement = await screen.findByRole('textbox', { name: /Replace/ });
+    await user.type(replacement, 'she');
+    await user.keyboard('{F3}');
+    expect(replacement).toHaveFocus();
+    expect(replacement).toHaveValue('she');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^replace$/i })).toBeDisabled());
+    expect(screen.getByRole('button', { name: /replace all/i })).toBeEnabled();
+    await user.keyboard('{Shift>}{F3}{/Shift}');
+    expect(replacement).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^replace$/i })).toBeEnabled());
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('textbox', { name: 'Report' })).toHaveFocus();
   });
 
   it('DOCE-SEARCH-2.3 steps through the matches with F3, Shift+F3 and Mod-G from the document and the box', async () => {

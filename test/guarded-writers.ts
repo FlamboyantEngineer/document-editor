@@ -401,12 +401,22 @@ function writersIn<Name extends string>(
   return {
     writers,
     sync,
+    /** Deliver pending network updates while keeping each editor's scheduled replay paused. */
+    deliver: () => relay.send(),
     /** The writers the room cut off, in order. */
     refused: relay.refused,
     /** The writers whose change the room refused as a conflict, in order. */
     conflicted: relay.conflicted,
     /** Where the reference guard, reading the whole document, answered otherwise. */
     disagreements: relay.disagreements,
+    /** What an independent reader sees on connecting to the committed revision. */
+    lateJoin() {
+      const peer = new Doc();
+      applyUpdate(peer, encodeStateAsUpdate(relay.room));
+      const doc = readContent(documentSchema, peer.get(CONTENT_TYPE));
+      peer.destroy();
+      return doc;
+    },
     /** The document the room holds. */
     room: () => readContent(documentSchema, relay.room.get(CONTENT_TYPE)),
   };

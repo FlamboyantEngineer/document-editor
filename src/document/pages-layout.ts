@@ -143,6 +143,8 @@ export interface PagesLayout {
   readonly contents?: readonly PagesLayoutContents[] | undefined;
   /** The boxes of the nodes host rules sized, by position; absent where none was. */
   readonly objects?: readonly PagesLayoutObject[] | undefined;
+  /** Room for nested figures constrained by a page's actual header, footer and container. */
+  readonly fittedFigures?: readonly { readonly pos: number; readonly height: number }[] | undefined;
   /**
    * The served faces the pages were measured and drawn with, and the family each generic keyword
    * stands for (DOCE-HOST-1.14.1); null when the host serves none. What draws the layout draws

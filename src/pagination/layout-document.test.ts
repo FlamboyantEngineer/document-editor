@@ -740,3 +740,90 @@ describe('footnotes a markup hides', () => {
     expect(footnotesIn('original')).toEqual({ room: [false], entries: [] });
   });
 });
+
+describe('container footnotes', () => {
+  it.each(['document', 'page'] as const)(
+    'DOCE-PAGINATION-2.7 DOCE-PAGINATION-7.2 fits a list before its notes, numbered by %s',
+    (footnoteNumbering) => {
+      installFakeCanvas();
+      const content = Array.from({ length: 8 }, (_, index) => ({
+        type: 'listItem',
+        content: [
+          stored(
+            text('Claim ' + String(index)),
+            note('f' + String(1_000_000 + index), 'Long note'),
+          ),
+        ],
+      }));
+      const state = footnoteState([{ type: 'bulletList', content }]);
+      const real = createPagesTextEngine({ template: BASE_TEMPLATE });
+      // The 144px body fits the 930px page many times over. Each note takes a further 135px.
+      const engine: PagesTextEngine = {
+        ...real,
+        measureRegion: (node) =>
+          node.type.name === 'page_footnotes'
+            ? {
+                height: 1080,
+                gap: 0,
+                children: content.map((_, index) => ({
+                  top: index * 135,
+                  bottom: (index + 1) * 135,
+                })),
+              }
+            : null,
+      };
+      const memory = createLayoutMemory();
+      const run = () => {
+        const metrics: PageMetric[] = [];
+        const pages = layoutDocument(state, {
+          engine,
+          pageHeight: 930,
+          footnoteNumbering,
+          memory,
+          onPage: (metric) => metrics.push(metric),
+        });
+        expect(pages.flat().map((page) => page[0]?.childCount)).toEqual([6, 2]);
+        expect(metrics.map((page) => page.footnotes)).toEqual([810, 270]);
+        expect(metrics.some((page) => page.overflow)).toBe(false);
+        return pages;
+      };
+      expect(run()).toEqual(run());
+      real.destroy();
+    },
+  );
+
+  it('DOCE-PAGINATION-2.7 keeps an indivisible first note visible and flags just its own page', () => {
+    installFakeCanvas();
+    const state = footnoteState([
+      {
+        type: 'blockquote',
+        content: [
+          stored(text('First'), note('f1234567', 'Note')),
+          stored(text('Second')),
+          stored(text('Third')),
+        ],
+      },
+    ]);
+    const real = createPagesTextEngine({ template: BASE_TEMPLATE });
+    const engine: PagesTextEngine = {
+      ...real,
+      measureRegion: (node) =>
+        node.type.name === 'page_footnotes'
+          ? { height: 150, gap: 0, children: [{ top: 0, bottom: 150 }] }
+          : null,
+    };
+    const metrics: PageMetric[] = [];
+    const pages = layoutDocument(state, {
+      engine,
+      pageHeight: 100,
+      onPage: (metric) => metrics.push(metric),
+    });
+    expect(pages.flat().map((page) => page[0]?.nodeSize)).toHaveLength(2);
+    expect(pages.flat().map((page) => page[0]?.textContent)).toEqual(['First', 'SecondThird']);
+    expect(metrics.map((page) => [page.footnotes, Boolean(page.overflow)])).toEqual([
+      [150, true],
+      [0, false],
+    ]);
+    real.destroy();
+  });
+});

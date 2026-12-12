@@ -1,7 +1,7 @@
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type {
   HostCallOptions,
@@ -10,6 +10,7 @@ import type {
   SelectionActionsAdapter,
 } from '../host/index.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { listCommentAnchors } from './comments.js';
 import { createDocumentEditing } from './document-editing.js';
 import {
   createSelectionActionEdits,
@@ -165,6 +166,138 @@ describe('actions on the selected text', () => {
     expect(textOf(view.state)).toBe('Hi|Three');
     expect(listSuggestions(view.state.doc)).toEqual([]);
   });
+
+  it.each(['insertion', 'repeated', 'removed', 'unrelated'])(
+    'DOCE-AUTOMATION-5.3 validates the whole affected passage (%s)',
+    async (change) => {
+      const view = viewOf(0, 5);
+      const from = view.state.selection.from;
+      const at = change === 'insertion' ? 3 : 0;
+      const replacement = { elementId: 'a1a1a1a1', from: at, to: 3, text: '!' };
+      const promise = runSelectionAction(view, provider({ replacements: [replacement] }), {
+        action: 'translate',
+        mode: 'direct',
+      });
+      if (change === 'insertion')
+        view.dispatch(view.state.tr.insertText('Brand new', from, from + 7));
+      if (change === 'repeated') view.dispatch(view.state.tr.insertText('One new ', from));
+      if (change === 'removed') view.dispatch(view.state.tr.delete(from - 1, from + 8));
+      if (change === 'unrelated')
+        view.dispatch(view.state.tr.insertText('Four ', view.state.selection.to));
+      const before = view.state.doc;
+      const result = await promise;
+      if (change === 'unrelated') {
+        expect(result.ok).toBe(true);
+        expect(textOf(view.state)).toBe('! two|ThreeFour ');
+      } else {
+        expect(result).toMatchObject({
+          ok: false,
+          error: { kind: 'refused', cause: { kind: 'stale' } },
+        });
+        expect(view.state.doc).toBe(before);
+      }
+    },
+  );
+
+  it('DOCE-AUTOMATION-1.6 rejects a batch that loses a comment to a later replacement', async () => {
+    const view = viewOf(0, 0);
+    const at = { elementId: 'a1a1a1a1', from: 0, to: 3 };
+    const adapter = provider({
+      comments: [{ ...at, text: 'Why?' }],
+      replacements: [{ ...at, text: 'Three' }],
+    });
+    const result = await runSelectionAction(view, adapter, { action: 'edit', mode: 'direct' });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { kind: 'refused', cause: { kind: 'invalid', index: 0 } },
+    });
+    expect(textOf(view.state)).toBe('One two|Three');
+    expect(listCommentAnchors(view.state.doc)).toHaveLength(0);
+  });
+
+  it.each(['direct', 'suggest'] as const)(
+    'DOCE-AUTOMATION-1.6 keeps surviving overlapping anchors (%s)',
+    async (mode) => {
+      const view = viewOf(0, 0);
+      const at = { elementId: 'a1a1a1a1', from: 0, to: 3 };
+      const adapter = provider({
+        comments: [
+          { ...at, to: 6, text: 'Why?' },
+          { ...at, from: 3, to: 7, text: 'Which?' },
+        ],
+        replacements: [{ ...at, text: 'Three' }],
+      });
+      const result = await runSelectionAction(view, adapter, { action: 'edit', mode });
+      expect(result.ok && result.value.threads).toHaveLength(2);
+      expect(new Set(listCommentAnchors(view.state.doc).map(({ thread }) => thread)).size).toBe(2);
+    },
+  );
+
+  it('DOCE-AUTOMATION-5.2 consumes a receipt before its callback moves the selection', async () => {
+    const view = viewOf(0, 0);
+    const comments = [{ elementId: 'a1a1a1a1', from: 0, to: 3, text: 'Why?' }];
+    const onCommit = vi.fn().mockImplementationOnce(() => {
+      const at = TextSelection.atEnd(view.state.doc);
+      view.dispatch(view.state.tr.setSelection(at));
+    });
+    const result = await runSelectionAction(view, provider({ comments }), {
+      action: 'review',
+      mode: 'direct',
+      onCommit,
+    });
+    expect(result.ok).toBe(true);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(listCommentAnchors(view.state.doc)).toHaveLength(1);
+    expect(view.state.selection.eq(TextSelection.atEnd(view.state.doc))).toBe(true);
+  });
+
+  it.each(['limited', 'queued', 'dropped', 'unmounted'])(
+    'DOCE-AUTOMATION-5.2 DOCE-EDITOR-6.1 reports only committed threads (%s)',
+    async (scenario) => {
+      const view = viewOf(0, 0);
+      const queue: Transaction[] = [];
+      if (scenario === 'limited') {
+        const plugins = createDocumentEditing(documentSchema, { limit: { characters: 12 } });
+        view.updateState(view.state.reconfigure({ plugins }));
+      } else
+        view.setProps({
+          dispatchTransaction: (tr) => {
+            queue.push(tr);
+          },
+        });
+      const at = { elementId: 'a1a1a1a1', from: 0, to: 3 };
+      const adapter = provider({
+        comments: [{ ...at, from: 4, to: 7, text: 'Why?' }],
+        replacements: [{ ...at, text: 'Three' }],
+      });
+      const onCommit = vi.fn();
+      const result = await runSelectionAction(view, adapter, {
+        action: 'edit',
+        mode: 'direct',
+        onCommit,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { kind: scenario === 'limited' ? 'refused' : 'pending' },
+      });
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(listCommentAnchors(view.state.doc)).toHaveLength(0);
+      if (scenario === 'queued') {
+        const [tr] = queue;
+        if (!tr) throw new Error('The dispatch was expected to be queued');
+        const next = view.state.apply(tr);
+        expect(onCommit).not.toHaveBeenCalled();
+        view.updateState(next);
+        view.updateState(next);
+        expect(onCommit).toHaveBeenCalledTimes(1);
+        expect(listCommentAnchors(view.state.doc)).toHaveLength(1);
+      }
+      if (scenario === 'unmounted') {
+        view.destroy();
+        expect(onCommit).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('DOCE-AUTOMATION-5.3 writes nothing over text the writer changed while the provider answered', async () => {
     const view = viewOf(0, 0);

@@ -3,34 +3,34 @@
 // them: a change of formatting comes back as mark steps, and text as the insertions and deletions
 // its writer made (DOCE-COLLAB-4.13).
 
-import { Type } from '@y/y';
-import {
-  $deleteOp,
-  $insertOp,
-  $modifyOp,
-  $retainOp,
-  $setAttrOp,
-  $textOp,
-  clone as cloneDelta,
-  type DeltaAny,
-  type DeltaBuilderAny,
-} from 'lib0/delta';
+import type { Type } from '@y/y';
+import { $deleteOp, $insertOp, $modifyOp, $retainOp, $setAttrOp, $textOp } from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { requireDefined } from '../utils/value-guards.js';
 import {
   type AnyDelta,
   childDeltas,
-  contentToDelta,
-  deltaToFragment,
   deltaToNode,
   isWholeRecordAttr,
   keyedAttrOf,
+  readContent,
 } from './delta.js';
+import { diffNodes } from './diff.js';
 import { type FlowPlacements, replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
-import { insertedContent, positionOfUnit, replayFormat, replayKey, snap } from './replay-steps.js';
+import { checkPlacementVersion, placementKey, planOf } from './placement-plan.js';
+import { movedContent } from './placement-positions.js';
+import {
+  changedInline,
+  changeRuns,
+  insertedContent,
+  positionOfUnit,
+  replayFormat,
+  replayKey,
+  sharedChild,
+  snap,
+} from './replay-steps.js';
 import { HEADER_KEY, isFlowContainer, readRoomType, roomNameOf } from './room-layout.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
@@ -52,24 +52,6 @@ interface Place {
   readonly wide?: boolean | undefined;
   /** Where a reader that replays every change of the room keeps its flows' placements. */
   readonly placements?: FlowPlacements | undefined;
-}
-
-// The shared type of a container's child at `index`, when the container's own is known.
-function sharedChild(shared: Type | undefined, index: number): Type | undefined {
-  const child: unknown = shared?.get(index);
-  return child instanceof Type ? child : undefined;
-}
-
-// The inline content a change gives a node. Yjs reports a format change on an inline embed, such
-// as a footnote marker's suggestion mark, to the other peers as a deletion of the embed or without
-// the format, though it holds the change; so where the shared type is known, its content is read.
-function changedInline(place: Place, node: Node, change: AnyDelta): Fragment {
-  if (place.shared) {
-    return deltaToFragment(place.schema, place.shared.toDelta({ deep: true }));
-  }
-  const next = cloneDelta(contentToDelta(node.content)) as DeltaBuilderAny;
-  next.apply(change, { final: true });
-  return deltaToFragment(place.schema, next.done());
 }
 
 // Replaces a range with content: exactly, for a strict replay, or fitted to the schema.
@@ -97,6 +79,7 @@ function replayAttrs(place: Place, change: AnyDelta): void {
   for (const op of change.attrs) {
     const set = $setAttrOp.check(op);
     const key = String(op.key);
+    if (place.at < 0) checkPlacementVersion(key);
     // A record held whole is read as nothing (DOCE-COLLAB-6.9), so it is replayed as nothing.
     if (place.at < 0 && isWholeRecordAttr(key)) continue;
     const keyed = place.at < 0 ? keyedAttrOf(key) : null;
@@ -225,18 +208,6 @@ function replaceRun(
   replaceKeepingText(place, { from: run.pos, to }, slice);
 }
 
-type ChildOp = DeltaAny['children']['start'];
-
-// The ops of a change of a container's children, as runs of changed children between retains.
-function changeRuns(change: AnyDelta) {
-  const runs: { retain: number; ops: NonNullable<ChildOp>[] }[] = [{ retain: 0, ops: [] }];
-  for (let op = change.children.start; op !== null; op = op.next) {
-    if ($retainOp.check(op)) runs.push({ retain: op.retain, ops: [] });
-    else requireDefined(runs.at(-1), 'runs.at(-1)').ops.push(op);
-  }
-  return runs;
-}
-
 // Walks a container's children by runs of changed children. A run of changed children only is
 // replayed child by child; a run that deletes or inserts children, which a split, a join or a
 // change of a block's type gives, is replaced whole with the shared type's children, its text kept
@@ -350,6 +321,19 @@ export function rereadTables(
 
 /** Replays a deep change of the shared document on `tr`, on the node at `at` (-1: the document). */
 export function replayChange(place: Place, change: AnyDelta): void {
+  if (
+    place.at < 0 &&
+    place.shared &&
+    (planOf(place.shared) || [...change.attrs].some((op) => placementKey(op.key)))
+  ) {
+    if ([...change.attrs].some((op) => placementKey(op.key))) movedContent.add(place.tr);
+    const visible = readContent(place.schema, place.shared);
+    if (visible) {
+      const logical = diffNodes(place.tr.doc, visible);
+      replayChange({ ...place, shared: undefined }, logical);
+      return;
+    }
+  }
   const held = place.at < 0 ? null : nodeAt(place);
   if (held?.type.spec.tableRole === 'table' && place.shared) {
     replayTableOf(place, place.shared, change);

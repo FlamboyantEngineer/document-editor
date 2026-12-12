@@ -6,6 +6,7 @@
 
 import type { Plugin } from 'prosemirror-state';
 import type { RefObject } from 'react';
+import { createEditorReading } from '../../engine/editor-reading.js';
 import { createTemplateEditDefaults } from '../../engine/figure-defaults.js';
 import {
   createAbbreviationRefresh,
@@ -36,6 +37,7 @@ type LayoutPluginSource = Pick<
   | 'template'
   | 'contents'
   | 'compare'
+  | 'markup'
   | 'debug'
   | 'host'
   | 'isEditable'
@@ -75,6 +77,7 @@ export function layoutOwnPlugins(latest: RefObject<LayoutPluginSource>): Plugin[
           },
     ),
     editorContents(latest),
+    createEditorReading(() => latest.current.markup ?? 'all'),
     createSearch(),
     createSearch('pane'),
     createAuthorship(),

@@ -176,7 +176,7 @@ export interface DocumentEditorLabels
   readonly matchCase: string;
   readonly wholeWord: string;
   /** Announces how many matches Replace all replaced. */
-  readonly replacedCount: (count: number) => string;
+  readonly replacedCount: (count: number, locked?: number) => string;
   readonly zoom: string;
   /** The proofing status: checking, or how many issues are marked. */
   readonly proofingStatus: (issues: number, pending: boolean) => string;
@@ -303,7 +303,12 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   searchNoSection: 'Untitled section',
   matchCase: 'Match case',
   wholeWord: 'Whole words',
-  replacedCount: (count) => `Replaced ${count} ${count === 1 ? 'match' : 'matches'}`,
+  replacedCount: (count, locked = 0) => {
+    const changed = `Replaced ${count} ${count === 1 ? 'match' : 'matches'}`;
+    return locked
+      ? `${changed}. Skipped ${locked} locked ${locked === 1 ? 'match' : 'matches'}.`
+      : changed;
+  },
   zoom: 'Zoom',
   proofingStatus: (issues, pending) => {
     const known =

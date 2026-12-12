@@ -6,8 +6,9 @@ import { isMissing, isString } from '../../../utils/value-guards.js';
 import { storedCaptionOf } from '../../schema/caption-content.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
+import { fixedVariableKey } from '../fixed-values.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
-import { getAssetAddress } from '../writer-values.js';
+import { getAssetAddress, getVariableValue } from '../writer-values.js';
 import { codeSpan, escapeText, linkAddress, linkTitle, mathText } from './escape.js';
 import { needsMathHtml, writeMathHtml } from './math-html.js';
 import { text, type Writing } from './writing.js';
@@ -93,13 +94,18 @@ function mathOf(node: StoredNode, writing: Writing): string {
   return source ? `$${inCell(mathText(source), writing)}$` : '';
 }
 
-// A variable as the text the host gives, escaped, or as its key in braces when it gives none,
-// which reads back as the variable.
+// Prefer a host's text, then the stored text for resolved output, else a reusable token.
 function variableOf(node: StoredNode, writing: Writing): string {
   const key = text(node.attrs?.key);
-  const value = writing.values.variable?.(key);
+  const value = getVariableValue(
+    node,
+    writing.values,
+    fixedVariableKey(node) ? writing.storedValues : undefined,
+  );
   const token = `{{${key}}}`;
-  return isMissing(value) && /^[\w.-]+$/.test(key) ? token : escapeText(value ?? token);
+  if (isMissing(value) && /^[\w.-]+$/.test(key)) return token;
+  const escaped = escapeText(value ?? token);
+  return writing.storedValues ? escaped.replaceAll(/\r\n?|\n/g, '<br>') : escaped;
 }
 
 // An abbreviation as it shows: short, or its expansion with the short form after it.

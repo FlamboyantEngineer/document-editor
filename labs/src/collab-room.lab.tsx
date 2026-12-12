@@ -10,21 +10,25 @@
 // engine, and the probe opens a writer's stored document afresh in a third editor below them, so a
 // test compares each writer's pages with a fresh layout.
 
+import { encodeStateVector } from '@y/y';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { updateRoomDocument } from '../../src/collab/convert.js';
+import { decodeRoomDocument, updateRoomDocument } from '../../src/collab/convert.js';
 import { readContent } from '../../src/collab/delta.js';
 import { wholeValuesOf } from '../../src/collab/guard-shape.js';
+import {
+  createRoomSession,
+  useRoomSession,
+} from '../../src/components/document-session/room/index.js';
 import {
   DocumentEditor,
   type DocumentEditorHandle,
   DocumentSessionBoundary,
-  useDocumentSession,
   useSessionValue,
 } from '../../src/components/index.js';
 import type { PagesLayout } from '../../src/document/index.js';
-import { createDocumentEditing } from '../../src/engine/index.js';
+import { createDocumentEditing, moveTableLine, undoCommand } from '../../src/engine/index.js';
 import { createMemoryHost, type EditorHost } from '../../src/host/index.js';
 import {
   type DocumentFile,
@@ -46,6 +50,7 @@ import {
   roomReports,
   WRITER_RIGHTS,
 } from './room-guard.js';
+import { placementDocument } from './room-placement.js';
 import { LAB_FONTS } from './served-fonts.js';
 import { SCALE_DOCUMENTS } from './stress/scale-documents.js';
 
@@ -54,6 +59,7 @@ const DOCUMENT_ID = 'collab-room';
 const QUERY = new URLSearchParams(window.location.search);
 
 const STRESS = QUERY.get('document') === 'stress';
+const PLACEMENT = QUERY.get('document') === 'placement';
 
 // The scale lab's size shown unless `size` names another: about 300 pages.
 const STRESS_SIZE = 3;
@@ -61,6 +67,7 @@ const STRESS_SIZE = 3;
 // The lab's document: the scale lab's of the size asked, or the sample, with a long listing and a
 // long list of contents after it when asked.
 function labDocument(): DocumentFile {
+  if (PLACEMENT) return placementDocument();
   if (STRESS) {
     const asked = SCALE_DOCUMENTS[Number(QUERY.get('size') ?? STRESS_SIZE)];
     return (asked ?? SCALE_DOCUMENTS[STRESS_SIZE]).build();
@@ -97,11 +104,11 @@ const ROOM_OPTIONS = {
 };
 
 const ROOMS = createSessionRooms(
-  STRESS
+  STRESS || PLACEMENT
     ? {
         ...ROOM_OPTIONS,
         rules: guardedRules({ schema: documentSchema, log: LOG, verifyIdleMs: 2000 }, GUARD),
-        store: { debounceMs: 2000, maxDebounceMs: 10_000 },
+        ...(STRESS && { store: { debounceMs: 2000, maxDebounceMs: 10_000 } }),
       }
     : ROOM_OPTIONS,
 );
@@ -152,6 +159,14 @@ function Connection({ person }: { person: string }) {
 export interface CollabRoomProbe {
   /** The text of the document a writer's editor holds, the state its pages project. */
   canonicalText(name: string): string | null;
+  /** A writer's synchronized state vector, or null until connected. */
+  revision(name: string): number[] | null;
+  /** The authoritative room snapshot and what a new reader opens on. */
+  serverDocument(): Promise<DocumentFile | null>;
+  lateDocument(): Promise<DocumentFile | null>;
+  /** Move the first table row to the end and undo a writer's own last change. */
+  moveRow(name: string): boolean;
+  undo(name: string): boolean;
   /** The attributes only the pages set that a writer's room document holds other than whole. */
   pageOnlyInRoom(name: string): string[];
   /** The document a writer's editor holds, as stored. */
@@ -210,6 +225,40 @@ function textRanges(state: EditorState): [number, number][] {
 
 const probe: CollabRoomProbe = {
   canonicalText: (name) => STATES.get(name)?.doc.textContent ?? null,
+  revision: (name) => {
+    const person = WRITERS.find((writer) => writer.name === name);
+    const provider = person && ROOMS.providerOf(person.id);
+    return provider?.getState().synced ? Array.from(encodeStateVector(provider.doc)) : null;
+  },
+  serverDocument: async () => {
+    const room = await ROOMS.server.openRoom(DOCUMENT_ID);
+    try {
+      return decodeRoomDocument(room.snapshot(), { schema: documentSchema });
+    } finally {
+      room.release();
+    }
+  },
+  lateDocument: async () => {
+    const host = { ...createMemoryHost(), collaboration: ROOMS.adapter('late') };
+    const session = createRoomSession({ host, documentId: DOCUMENT_ID });
+    try {
+      if (!(await session.ready)) throw new Error('Late reader failed to join.');
+      const state = session.document.get()?.state;
+      return state ? writeDocumentFile(state.doc) : null;
+    } finally {
+      session.close();
+    }
+  },
+  moveRow: (name) => {
+    const handle = HANDLES.get(name)?.current;
+    let table = -1;
+    handle?.view()?.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'table' && table === -1) table = pos;
+      return table === -1;
+    });
+    return handle?.run(moveTableLine({ table, axis: 'row', index: 0 }, 2)) ?? false;
+  },
+  undo: (name) => HANDLES.get(name)?.current?.run(undoCommand) ?? false,
   pageOnlyInRoom: (name) => {
     const person = WRITERS.find((writer) => writer.name === name);
     const doc = person ? ROOMS.providerOf(person.id)?.doc : null;
@@ -332,10 +381,9 @@ function WriterPane({ person }: { person: Writer }) {
   }, [person.name]);
   const [web, setWeb] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
-  const session = useDocumentSession({
+  const session = useRoomSession({
     host: HOSTS.get(person.id) ?? hostOf(person),
     documentId: DOCUMENT_ID,
-    mode: 'room',
   });
   if (!session) return null;
   return (
