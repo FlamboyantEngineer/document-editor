@@ -43,6 +43,11 @@
       "import": "./dist/model/index.js",
       "default": "./dist/model/index.js"
     },
+    "./room": {
+      "types": "./dist/components/document-session/room/index.d.ts",
+      "import": "./dist/components/document-session/room/index.js",
+      "default": "./dist/components/document-session/room/index.js"
+    },
     "./collab": {
       "types": "./dist/collab/index.d.ts",
       "import": "./dist/collab/index.js",

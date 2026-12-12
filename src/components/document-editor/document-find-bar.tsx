@@ -202,7 +202,7 @@ interface FindShown {
 
 function findShown(context: EditorContext): FindShown {
   const { query, selected, current, matchCount } = searchControlState(context.state, 'find');
-  const canReplace = context.isEditable && !context.locked;
+  const canReplace = context.isEditable;
   const replaceable = canReplace ? replaceability(context.state) : { current: false, any: false };
   return {
     view: context.view,

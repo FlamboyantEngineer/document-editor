@@ -7,6 +7,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ComposesAtCaret, compositionStartEvents } from '../../engine/composition-start.js';
+import { controlledDispatch, publishReceipts } from '../../engine/dispatch-receipt.js';
 import { getProofingUpdate, getReviewChange } from '../../engine/index.js';
 import { writerChange } from '../../engine/writer-change.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
@@ -55,6 +56,7 @@ export function useDispatchBody(
         return;
       }
       const made = writerChange(tr, view.state, { suggesting, author, decides });
+      controlledDispatch(tr, made);
       if (!body) {
         applyChange(made, () => commit.applyDefault(made));
         return;
@@ -177,6 +179,7 @@ export function useEngineView(
   }, [events, tap]);
   const [commits] = useState(createCommittedChanges);
   useLayoutEffect(() => {
+    publishReceipts(state, true);
     commits.publish(state, (tr) => {
       if (onContentChange && isContentChange(tr)) onContentChange(tr, getContentChangeCause(tr));
       const change = onReviewChange && getReviewChange(tr);

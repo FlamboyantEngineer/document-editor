@@ -38,15 +38,19 @@ Verification: `src/engine/layout-sections.test.ts`
 
 Inside a layout section, `setLayoutPreset(preset)` shall change its preset. Added columns shall start with an empty paragraph. The columns a preset with fewer columns no longer holds shall move, with their content, into new sections of the preset right below, filling their columns in order; empty ones shall be dropped. A selection in a moved column shall move with it.
 
-Implementation: `src/engine/layout-sections.ts`
-Verification: `src/engine/layout-sections.test.ts`
+When peers choose a preset concurrently, the room's winning preset determines the number of columns. Every reader places each edited excess column once in following sections, in reading order. An initially empty column edited while it moves shall keep the edit. Unknown presets are left alone. `previewLayoutRepairs(doc)` returns a document showing how existing known preset mismatches would be corrected, without writing it back. The result retains nonempty columns and fills missing slots.
+
+Implementation: `src/engine/layout-sections.ts`, `src/engine/layout-overflow.ts`, `src/collab/placement-read.ts`, `src/collab/placement-write.ts`
+Verification: `src/engine/layout-sections.test.ts`, `src/collab/placement.test.ts`
 
 ### DOCE-LAYOUT-2.3 - Adding and moving sections
 
 `insertLayoutSectionBelow` shall insert an empty section of the same preset below the one holding the selection, with the caret in its first column; under a preset the library does not know, which a stored document may name, it has as many columns as the section holding the selection. `moveLayoutSection(direction)` shall move the section past the block above (-1) or below (1) by moving that block, so the section and the selection in it keep their place in the steps; at the end of the content it shall refuse.
 
-Implementation: `src/engine/layout-sections.ts`
-Verification: `src/engine/layout-sections.test.ts`
+In a room, a layout move uses both blocks' IDs. Concurrent edits, marks and relative anchors travel with the same content, whichever writer sends first.
+
+Implementation: `src/engine/layout-sections.ts`, `src/engine/placement.ts`, `src/collab/placement-read.ts`, `src/collab/placement-positions.ts`
+Verification: `src/engine/layout-sections.test.ts`, `src/collab/placement.test.ts`
 
 ### DOCE-LAYOUT-2.4 - Removing a section
 
@@ -75,8 +79,10 @@ Verification: `src/engine/layout-sections.test.ts`
 
 `countTextWords(text)` shall count a text's words, its runs of characters other than spaces. `countWords(doc)` shall count the words of a document's text, its footnotes included and its page headers and footers not. `estimateReadingMinutes(words, wordsPerMinute)` shall give the whole minutes they take to read at 200 words a minute unless told otherwise, rounded up and at least one.
 
+Hard breaks and inline objects separate words on either side. An apostrophe within a word belongs to that word. An inline equation separates words even when its source contains text. Its source contributes no words.
+
 Implementation: `src/model/document-words.ts`
-Verification: `src/model/layout/layout-sections.test.ts`
+Verification: `src/model/layout/layout-sections.test.ts`, `src/engine/writing-helpers.test.ts`
 
 ## DOCE-LAYOUT-4 - Web layout
 

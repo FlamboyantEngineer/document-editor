@@ -15,6 +15,7 @@ import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
 import { isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
+import { placementKey, validPlacement } from './placement-plan.js';
 import { HEADER_KEY, IN_KEY, isWrapper, MARKER, readRoomType, TYPE_KEY } from './room-layout.js';
 import type { RoomScope } from './room-scope.js';
 
@@ -181,7 +182,9 @@ function hasKnownAttrs(type: Type, node: NodeType, options: ShapeOptions): boole
   const keyed = type === options.root || node.spec.tableRole === 'table';
   type.forEachAttr((value, key: string | number) => {
     // A record held whole is refused where it is kept by key.
-    if (keyed && isWholeRecordAttr(key)) known = false;
+    if (type === options.root && placementKey(key)) {
+      if (!validPlacement(key, value)) known = false;
+    } else if (keyed && isWholeRecordAttr(key)) known = false;
     else if (
       !Object.hasOwn(node.spec.attrs ?? {}, key) &&
       !(keyed && isStoredKey(key, value)) &&

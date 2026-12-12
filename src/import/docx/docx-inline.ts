@@ -6,7 +6,6 @@
 // out with a warning; so is the result of a field it has no node for, which stays as text.
 
 import type { StoredMark, StoredNode } from '../../model/format/document-format.js';
-import { isString } from '../../utils/value-guards.js';
 import type { ImportWarnings } from '../import-warnings.js';
 import { joinText, textNode, withMark } from '../stored-inline.js';
 import {
@@ -33,9 +32,11 @@ import type { DocxPart } from './docx-package.js';
 import { type RunText, runTextOf, scriptOf, shownText, symbolCharacter } from './docx-run-text.js';
 import { type DocxStyles, isOn } from './docx-styles.js';
 import { symbolFont } from './docx-symbols.js';
+import { type CachedValues, recordValue, runText } from './docx-values.js';
 
 /** What reading a part needs: the part, the document's styles and notes, and the state that runs on from one paragraph to the next. */
 export interface DocxReading {
+  readonly cachedValues: CachedValues | null;
   readonly part: DocxPart;
   readonly styles: DocxStyles;
   readonly numbering: DocxNumbering;
@@ -63,7 +64,6 @@ const MONOSPACE =
 
 // The character style the writer sets inline code in, whatever its font.
 const INLINE_CODE = 'InlineCode';
-const EDGE_SPACE = /^[ \t\r\n]+|[ \t\r\n]+$/g;
 
 // The run properties that turn a mark on, and the character styles that mean the same.
 const TOGGLES: readonly (readonly [string, readonly string[], string | null])[] = [
@@ -121,11 +121,9 @@ type RunChildReader = (
 ) => StoredNode[];
 
 // Text, its edge white space dropped unless it is preserved (`xml:space="preserve"`), as Word does.
-const text: RunChildReader = (element, reading, marks) => {
-  const all = element.children.filter((child) => isString(child)).join('');
-  const raw = element.attrs['xml:space'] === 'preserve' ? all : all.replaceAll(EDGE_SPACE, '');
-  return [textNode(shownText(raw, reading.open.run, reading.warnings), marks)];
-};
+const text: RunChildReader = (element, reading, marks) => [
+  textNode(shownText(runText(element), reading.open.run, reading.warnings), marks),
+];
 
 // A review range applies to the run's non-text content just as it does to its text.
 const reviewAttrs = (marks: readonly StoredMark[]) => {
@@ -306,9 +304,10 @@ function contentControl(
   marks: StoredMark[],
 ): StoredNode[] {
   const tag = childValue(childElement(element, 'w:sdtPr'), 'w:tag') ?? '';
-  const variable = /^variable:(.+)$/.exec(tag);
-  if (variable) return [{ type: 'variable', attrs: { key: variable[1] } }];
-  return readInlineContent(childElement(element, 'w:sdtContent'), reading, marks);
+  const key = /^variable:(.+)$/.exec(tag)?.[1];
+  if (!key) return readInlineContent(childElement(element, 'w:sdtContent'), reading, marks);
+  recordValue(key, element, reading);
+  return [{ type: 'variable', attrs: { key } }];
 }
 
 const CONTAINERS = new Set(['w:smartTag', 'w:customXml', 'w:bdo', 'w:dir']);

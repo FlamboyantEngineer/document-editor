@@ -164,7 +164,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-1.19 - Drafts
 
-The host's optional `drafts` adapter shall keep at most one draft of a document per mode, read it (`get`, null for none), replace it (`put`) and remove it (`clear`): in store mode the unsaved content and the revision it was edited from; in room mode the shared document's state, the changes the room has not confirmed and the last state the room had confirmed all of (`confirmed`, the base a cache merges from after a new generation), for the room's generation. The editor touches no browser storage itself.
+The host's optional `drafts` adapter shall keep at most one draft of a document per mode, read it (`get`, null for none), replace it (`put`) and remove it (`clear`): in store mode the unsaved content and the revision it was edited from; in room mode the shared document's state, the changes the room has not confirmed and the last state the room had confirmed all of (`confirmed`, the base a cache merges from after a new generation), for the room's generation. Version 2 room drafts also carry the last granted `access`, pending `conflicts` including template pairs, and optional `placements` for deleted blocks. The adapter shall atomically keep the complete payload before acknowledging `put`. If it cannot store these fields, it shall return a failure and preserve the previous draft. The reader accepts older, unversioned drafts. The editor touches no browser storage itself.
 
 Implementation: `src/host/session-adapters.ts`, `src/host/memory-session.ts`
 Verification: `src/host/memory-host.test.ts`

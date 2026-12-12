@@ -213,7 +213,9 @@ export function refreshLayout(session: Session, remeasure: boolean): void {
 function keepShownSelection(session: Session): void {
   if (!session.view || session.shown !== session.canonical.doc) return;
   readDom(session);
-  syncSelection(session);
+  // When an alternate reading is exported it can hide the current caret. Never write the
+  // nearest visible fallback back into the document while returning to the original markup.
+  if (!session.map.isReading) syncSelection(session);
 }
 
 // Lays the pages out if all inputs are ready, and steps the projection onto them.
@@ -299,6 +301,9 @@ export function settleTyping(session: Session): void {
 export function showCanonical(session: Session, tr: Transform | null, how: Showing): void {
   const { projection, map, rules, canonical, shown } = session;
   const changed = canonical.doc !== shown;
+  // A peer can change a hidden range, or decide a pending change. Mirroring those steps
+  // directly would write pending source content onto pages of a different reading.
+  if (changed && session.map.isReading) return layout(session);
   const by = changed && tr?.before === shown ? tr : null;
   const mirrored = mirrorChange({ projection, map, rules }, { from: shown, canonical, tr: by });
   if (!mirrored) {
@@ -316,7 +321,7 @@ export function showCanonical(session: Session, tr: Transform | null, how: Showi
 function afterChange(session: Session, now: boolean, tr: Transaction): void {
   if (session.destroyed || session.pace.ready.failed()) return;
   session.pace.changed = true;
-  if (now) return requestLayout(session);
+  if (now || session.map.isReading) return requestLayout(session);
   session.pace.readiness.pending(() => {
     writeTrace(session.options.trace, 'settle');
     session.probe.request(tr);
@@ -364,13 +369,13 @@ function routeInput(session: Session, tr: Transaction): void {
   syncSelection(session);
   const replacement = routeBodyReplacement(tr, session.canonical);
   if (replacement) return dispatchCanonical(session, replacement);
-  const { rules } = session;
+  const { rules, map } = session;
   const routed = routeDomChange(tr, session);
   if (!routed) return refuse(session);
   // The pages laid out from the canonical document, kept to draw again if it refuses the edit.
-  const laidOut = { projection: session.projection, map: session.map, shown: session.shown };
-  const { doc } = routed.projection;
-  session.map = routed.atBreak ? createProjectionMap(doc, rules) : routed.map.on(doc);
+  const laidOut = { projection: session.projection, map, shown: session.shown };
+  const rejoin = routed.atBreak && !map.isReading;
+  session.map = rejoin ? createProjectionMap(routed.projection.doc, rules) : routed.map;
   // The pages now show the routed document, which the canonical state takes next.
   session.shown = routed.canonical.doc;
   // The mirror carries the edit's meta and not its scroll: scrolling to the caret reads its place,

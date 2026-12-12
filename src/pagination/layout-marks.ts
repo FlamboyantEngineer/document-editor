@@ -36,7 +36,7 @@ const laidOut = new WeakMap<ProseMirrorNode, readonly PageMetric[]>();
  * How the pages of the document a state shows were laid out, in order: what their blocks take of
  * the height they have. None until a layout, and after a change until the next one.
  */
-export function getPageMetrics(state: EditorState): readonly PageMetric[] | null {
+export function getPageMetrics(state: Pick<EditorState, 'doc'>): readonly PageMetric[] | null {
   return laidOut.get(state.doc) ?? null;
 }
 

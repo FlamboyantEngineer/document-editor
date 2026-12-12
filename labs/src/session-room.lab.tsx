@@ -11,11 +11,11 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
+import { useRoomSession } from '../../src/components/document-session/room/index.js';
 import {
   DocumentEditor,
   DocumentSessionBoundary,
   type DocumentSessionEditorProps,
-  useDocumentSession,
   useSessionValue,
 } from '../../src/components/index.js';
 import {
@@ -250,10 +250,9 @@ function ReaderEditor({ person, props, moderates, follows }: ReaderEditorProps) 
 
 function ReaderPane({ person, rightsProps }: { person: Reader; rightsProps: RightsProps }) {
   const host = HOSTS.get(person.id);
-  const session = useDocumentSession({
+  const session = useRoomSession({
     host: host ?? hostOf(person),
     documentId: DOCUMENT_ID,
-    mode: 'room',
   });
   // A change the room refused for its merge (DOCE-SESSION-3.11), or a room opened again after a
   // refusal for the reader's rights (DOCE-SESSION-3.12).

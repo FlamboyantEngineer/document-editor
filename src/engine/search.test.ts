@@ -29,6 +29,7 @@ import {
   getSearchSeed,
   leaveSearch,
   replaceAllMatches,
+  replaceAllMatchesWithResult,
   replaceMatch,
   revealMatchAt,
   SEARCH_MATCH_ATTR,
@@ -473,6 +474,19 @@ describe('search', () => {
     const replaced = run(found, replaceAllMatches('dog'));
     expect(textOf(replaced)).toBe('cat dog');
     expect(searchState(replaced)?.matches).toEqual([{ from: first, to: first + 3 }]);
+  });
+
+  it('DOCE-SEARCH-3.2 reports zero committed replacements for a refused transaction', () => {
+    const start = run(stateOf('cat cat'), setSearch('cat'));
+    const block = new Plugin({ filterTransaction: (tr) => !tr.docChanged });
+    const state = start.reconfigure({ plugins: [...start.plugins, block] });
+    const view = new EditorView(document.createElement('div'), { state });
+    const onCommit = vi.fn();
+    const result = replaceAllMatchesWithResult(view, 'dog', { onCommit });
+    expect(result).toEqual({ status: 'refused', replaced: 0, skipped: 2, locked: 0 });
+    expect(textOf(view.state)).toBe('cat cat');
+    expect(onCommit).not.toHaveBeenCalled();
+    view.destroy();
   });
 
   it('DOCE-SEARCH-1.4 keeps a replacement when it causes a different match to become locked', () => {

@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { undo } from 'prosemirror-history';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { createRef, useState } from 'react';
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { expectPresent } from '../../../test/narrowing.js';
+import { createEditLock } from '../../engine/edit-lock.js';
 import { createDocumentEditing, createSearch } from '../../engine/index.js';
 import { searchState } from '../../engine/search.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -43,11 +45,26 @@ const initial = () =>
 function Harness({
   handleRef,
   readOnly = false,
+  lockFirst = false,
 }: {
   handleRef: React.Ref<DocumentEditorHandle>;
   readOnly?: boolean;
+  lockFirst?: boolean;
 }) {
-  const [state, setState] = useState(initial);
+  const [state, setState] = useState(() => {
+    const start = initial();
+    if (!lockFirst) return start;
+    const at = TextSelection.atStart(start.doc).from;
+    const edited = start.apply(
+      start.tr
+        .insertText('cat cat', at, TextSelection.atEnd(start.doc).to)
+        .setMeta('addToHistory', false),
+    );
+    const lock = createEditLock({
+      isLocked: (doc, pos) => pos === at + 1 && doc.textContent.endsWith('dog'),
+    });
+    return edited.reconfigure({ plugins: [...start.plugins, lock] });
+  });
   return (
     <DocumentEditor
       state={state}
@@ -213,6 +230,29 @@ describe('DocumentSearchPane', () => {
     expect(viewport).toHaveFocus();
     expect(query).toHaveValue('cat');
     expect(screen.getAllByRole('option')).toHaveLength(3);
+  });
+
+  it('DOCE-SEARCH-3.2 announces the committed count when a replacement locks another match', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(<Harness handleRef={handleRef} lockFirst />);
+    await user.type(screen.getByRole('searchbox'), 'cat');
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    await user.click(screen.getByRole('button', { name: /replace/i, expanded: false }));
+    await user.type(screen.getByRole('textbox', { name: /replace/i }), 'dog');
+    await user.click(screen.getByRole('button', { name: /replace all/i }));
+    const editor = screen.getByRole('textbox', { name: 'Report' });
+    expect(editor).toHaveTextContent('cat dog');
+    const status = screen
+      .getAllByRole('status')
+      .find((region) => region.textContent?.includes('Replaced'));
+    expect(status).toHaveTextContent('Replaced 1 match. Skipped 1 locked match.');
+    act(() => {
+      handleRef.current?.run(undo);
+    });
+    expect(editor).toHaveTextContent('cat cat');
   });
 
   it('DOCE-SEARCH-3.2 announces how many matches Replace all replaced', async () => {

@@ -5,7 +5,8 @@
 
 import type { Node } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { countTextWords, listDocumentRegions, type RegionKind } from '../model/index.js';
+import { countsOf, countTextWords, textForCounts } from '../model/document-words.js';
+import { listDocumentRegions, type RegionKind } from '../model/index.js';
 import { getPageMap, type PageMap } from '../pagination/page-map.js';
 import { type ChildCounts, previousVersion, sumChildren } from './child-sums.js';
 
@@ -21,33 +22,7 @@ export interface DocumentStatistics {
   readonly selectedWords: number | null;
 }
 
-// A textblock's text, with each inline node that is not text, and the text inside one such as a
-// footnote, set apart by spaces.
-function inlineText(node: Node): string {
-  let text = '';
-  node.forEach((child) => {
-    if (child.isText) text += child.text ?? '';
-    else text += child.childCount > 0 ? ` ${inlineText(child)} ` : ' ';
-  });
-  return text;
-}
-
-const blockWords = new WeakMap<Node, number>();
-
-// The words of a block, counted once for each block node.
-function wordsOf(block: Node): number {
-  const known = blockWords.get(block);
-  if (known !== undefined) return known;
-  let words = 0;
-  if (block.isTextblock) words = countTextWords(inlineText(block));
-  else {
-    block.forEach((child) => {
-      words += wordsOf(child);
-    });
-  }
-  blockWords.set(block, words);
-  return words;
-}
+const wordsOf = (block: Node) => countsOf(block).words;
 
 const BODY_REGIONS: ReadonlySet<RegionKind> = new Set(['content', 'footnotes']);
 
@@ -94,7 +69,7 @@ export function countDocumentWords(
     : selection.ranges.reduce((sum, { $from, $to }) => {
         const depth = $from.sharedDepth($to.pos);
         const start = $from.start(depth);
-        const text = $from.node(depth).textBetween($from.pos - start, $to.pos - start, ' ', ' ');
+        const text = textForCounts($from.node(depth), $from.pos - start, $to.pos - start);
         return sum + countTextWords(text);
       }, 0);
   return { words: wordsIn(doc), selectedWords: selected > 0 ? selected : null };

@@ -212,6 +212,109 @@ describe('renderPrintPage', () => {
 });
 
 describe('renderPrintPage suggestions', () => {
+  it.each([
+    ['final', 'deletion'],
+    ['original', 'insertion'],
+  ] as const)(
+    'DOCE-EDITOR-6.27 DOCE-EDITOR-6.16 numbers visible notes and resolves only visible pictures in %s',
+    (markup, kind) => {
+      const mark = { type: kind, attrs: { id: 'a0000003', author: 'Ann' } };
+      const note = (id: string, body: string, marks: StoredNode['marks'] = []) => ({
+        type: 'footnote',
+        attrs: { id },
+        marks,
+        content: [text(body)],
+      });
+      const file: DocumentFile = {
+        formatVersion: 1,
+        sections: [
+          {
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  text('Body'),
+                  note('a0000001', 'old note', [mark]),
+                  note('a0000002', 'kept note'),
+                ],
+              },
+              {
+                type: 'figure',
+                attrs: {
+                  id: 'a0000004',
+                  author: 'Ann',
+                  suggestionKind: kind,
+                  suggestionId: 'a0000003',
+                  src: 'old.png',
+                  width: 45,
+                  height: 35,
+                },
+              },
+              { type: 'figure', attrs: { id: 'a0000005', src: 'kept.png', width: 45, height: 35 } },
+            ],
+          },
+          {
+            content: [{ type: 'paragraph', content: [note('a0000006', 'next section')] }],
+          },
+        ],
+      };
+      const resolved: string[] = [];
+      const html = {
+        filtered: renderPrintPage(file, BASE_TEMPLATE, {
+          markup,
+          resolveImage: (src) => {
+            resolved.push(src);
+            return src;
+          },
+        }),
+        all: renderPrintPage(file, BASE_TEMPLATE),
+        bySection: renderPrintPage(
+          file,
+          { ...BASE_TEMPLATE, footnotes: { numbering: 'page' } },
+          { markup },
+        ),
+      };
+      expect(resolved).toEqual(['kept.png']);
+      expect(html.filtered).not.toContain('old.png');
+      expect(html.filtered).not.toContain('old note');
+      expect(html.filtered.match(/kept note/g)).toHaveLength(1);
+      expect(html.filtered).toContain('href="#fn-a0000002" data-print-link="footnote">1</a>');
+      expect(html.filtered).toContain('href="#fn-a0000006" data-print-link="footnote">2</a>');
+      expect(html.bySection).toContain('href="#fn-a0000006" data-print-link="footnote">1</a>');
+      expect(html.all).toContain('old note');
+      expect(html.all).toContain('old.png');
+      expect(html.all).toContain('href="#fn-a0000002" data-print-link="footnote">2</a>');
+    },
+  );
+
+  it('DOCE-EDITOR-6.27 restores the original block and joins a rejected split before printing', () => {
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            {
+              type: 'heading',
+              attrs: {
+                level: 2,
+                id: 'a0000001',
+                suggestionFormat: { id: 'a0000002', author: 'Ann', type: 'paragraph', attrs: {} },
+              },
+              content: [text('First ')],
+            },
+            {
+              type: 'paragraph',
+              attrs: { suggestionBreak: { change: 'insert', id: 'a0000003', author: 'Ann' } },
+              content: [text('joined.')],
+            },
+          ],
+        },
+      ],
+    };
+    const view = renderPrintPage(file, BASE_TEMPLATE, { markup: 'original' });
+    expect(view).toMatch(/<p [^>]*id="a0000001"[^>]*>First joined\.<\/p>/);
+    expect(renderPrintPage(file, BASE_TEMPLATE)).toMatch(/<h2 [^>]*>First <\/h2>/);
+  });
   // A paragraph with an insertion and a deletion stored with their comment thread's ids and no ids
   // of their own.
   const SUGGESTED: DocumentFile = {

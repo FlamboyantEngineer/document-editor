@@ -12,7 +12,9 @@ import {
 } from '../format/document-format.js';
 import { assignStoredIds } from '../format/document-format-ids.js';
 import { writeStoredContent } from '../format/document-format-write.js';
+import { referencedKeys } from '../format/fixed-values.js';
 import type { TemplateFile, TemplateSection } from '../format/template-format.js';
+import { resolveSectionRegion } from '../format/template-format-resolve.js';
 import { fitStoredTables } from '../layout/stored-table-widths.js';
 import {
   expandContentsTokens,
@@ -75,6 +77,8 @@ export interface CreateDocumentOptions extends TemplateContentOptions {
 
 /** How content from elsewhere is composed into a template's sections. */
 export interface ComposeDocumentOptions extends CreateDocumentOptions {
+  /** Keep referenced fixed values by default, or reset them for a fresh document. */
+  readonly values?: 'preserve' | 'reset' | undefined;
   /** The editable template section that takes the content; the first editable one by default. */
   readonly section?: string | undefined;
   /**
@@ -218,6 +222,24 @@ export function composeDocumentFile(
   const kept = shown ? withoutTitle(body) : body;
   if (target && (namedTarget || kept.length)) target.content = kept;
   else if (kept.length) sections.push({ content: kept });
+  if (options.values !== 'reset' && !Array.isArray(content) && content.values) {
+    // A key newly introduced by the template must not inherit an unused value from the source.
+    const source = referencedKeys(content.sections);
+    const used = referencedKeys(
+      sections.map(({ name, content }) => {
+        const scope = findTemplateSection(template, name);
+        return {
+          content,
+          header: resolveSectionRegion(template, scope, 'header'),
+          footer: resolveSectionRegion(template, scope, 'footer'),
+        };
+      }),
+    );
+    const values = Object.entries(content.values).filter(
+      ([key]) => source.has(key) && used.has(key),
+    );
+    if (values.length) created.values = Object.fromEntries(values);
+  }
   return withIds({ ...created, sections: sections.map((each) => fitted(each, options)) }, options);
 }
 

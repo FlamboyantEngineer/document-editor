@@ -5,6 +5,7 @@ import type { DocumentFile, StoredNode } from './document-format.js';
 import { readDocumentFile } from './document-format-convert.js';
 import { writeDocumentFile } from './document-format-write.js';
 import { writeDocx } from './docx.js';
+import { writeMarkdown } from './markdown.js';
 import { writeZip } from './zip.js';
 
 const text = (value: string, ...marks: string[]): StoredNode => {
@@ -12,6 +13,8 @@ const text = (value: string, ...marks: string[]): StoredNode => {
   if (marks.length) node.marks = marks.map((type) => ({ type }));
   return node;
 };
+
+const change = (type: string, id: string) => ({ type, attrs: { id, author: 'Ann' } });
 
 describe('writeZip', () => {
   it('DOCE-FORMAT-5.1 deflates each file, in order, with a central directory', () => {
@@ -70,6 +73,87 @@ const linked = (href: string): StoredNode => ({
 });
 
 describe('writeDocx', () => {
+  it.each(['accepted', 'rejected'] as const)(
+    'DOCE-FORMAT-5.13 DOCE-FORMAT-5.5 numbers the %s headings and their cached contents together',
+    (suggestions) => {
+      const file: DocumentFile = {
+        formatVersion: 1,
+        sections: [
+          {
+            content: [
+              { type: 'contents', attrs: { kind: 'toc', id: 'a0000001' } },
+              {
+                type: 'heading',
+                attrs: {
+                  level: 1,
+                  id: 'a0000002',
+                  suggestionKind: 'insertion',
+                  suggestionId: 'a0000004',
+                  author: 'Ann',
+                },
+                content: [{ ...text('Draft'), marks: [change('insertion', 'a0000004')] }],
+              },
+              {
+                type: 'heading',
+                attrs: { level: 1, id: 'a0000005' },
+                content: [
+                  text('Project '),
+                  { ...text('April'), marks: [change('deletion', 'a0000006')] },
+                  { ...text('May'), marks: [change('insertion', 'a0000007')] },
+                ],
+              },
+              { type: 'paragraph', content: [linked('#a0000002')] },
+            ],
+          },
+        ],
+      };
+      const body = readZipParts(writeDocx(file, { suggestions })).get('word/document.xml') ?? '';
+      const accepted = suggestions === 'accepted';
+      expect(body).toContain(accepted ? '2. Project May' : '1. Project April');
+      expect(body).not.toContain(accepted ? 'April' : 'May');
+      expect(body.includes('1. Draft')).toBe(accepted);
+      expect(body.includes('w:anchor="_a0000002"')).toBe(accepted);
+      expect(body.includes('w:name="_a0000002"')).toBe(accepted);
+      expect(body).toContain('w:anchor="_a0000005"');
+      expect(body).toContain('w:name="_a0000005"');
+    },
+  );
+
+  it('DOCE-FORMAT-4.2 DOCE-FORMAT-5.3 restores the original block type, level and ID when rejecting formatting', () => {
+    const before = { type: 'heading', attrs: { level: 3 }, id: 'a0000002', author: 'Ann' };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            { type: 'contents' },
+            {
+              type: 'paragraph',
+              attrs: { id: 'a0000001', suggestionFormat: before },
+              content: [text('Draft', 'italic')],
+            },
+            {
+              type: 'heading',
+              attrs: {
+                level: 2,
+                id: 'a0000003',
+                suggestionFormat: { ...before, type: 'paragraph', attrs: {}, id: 'a0000004' },
+              },
+              content: [text('Plain')],
+            },
+          ],
+        },
+      ],
+    };
+    const options = { suggestions: 'rejected' } as const;
+    const xml = readZipParts(writeDocx(file, options)).get('word/document.xml') ?? '';
+    expect(xml).toContain('w:val="Heading3"');
+    expect(xml).not.toContain('w:val="Heading2"');
+    expect(xml).toContain('w:name="_a0000001"');
+    expect(writeMarkdown(file, options)).toBe('### *Draft*\n\nPlain\n');
+    expect(writeMarkdown(file)).toBe('*Draft*\n\n## Plain\n');
+  });
+
   it('DOCE-FORMAT-5.14 writes the math a stored document holds as Word equations', () => {
     const document = readZipParts(writeDocx(storedMath())).get('word/document.xml') ?? '';
     expect(document).toContain(
@@ -414,7 +498,7 @@ describe('writeDocx', () => {
     // With no value from the host and none stored, the variable shows nothing, as in the editor.
     expect(rejected).not.toContain('{{document.title}}');
     expect(rejected).toContain(
-      '<w:tag w:val="variable:document.title"/></w:sdtPr><w:sdtContent><w:r><w:t xml:space="preserve"></w:t>',
+      '<w:tag w:val="variable:document.title"/><w:showingPlcHdr/></w:sdtPr><w:sdtContent><w:r><w:t xml:space="preserve"></w:t>',
     );
   });
 

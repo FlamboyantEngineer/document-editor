@@ -223,7 +223,9 @@ With the host's `assets`, images pasted or dropped into an editable document sha
 
 When the caret moves during an upload, the figure still takes its default size and page width limit from the section where it is inserted. This applies to both pasted image files and the uploaded images in pasted HTML.
 
-Implementation: `src/components/document-editor/figure-paste.ts`, `src/components/document-editor/figure-size.ts`, `src/components/document-editor/paste-place.ts`, `src/components/document-editor/natural-size.ts`, `src/model/schema/image-size.ts`
+Each pending file upload follows the original selection through transactions, including edits made by other writers. When a host replaces the state or moves a paragraph, the editor can recover the place by its unique element id. If that element has disappeared or several blocks claim its id, leave the image out and report `pasteAgain`. The host owns the uploaded assets and their cleanup.
+
+Implementation: `src/components/document-editor/figure-paste.ts`, `src/components/document-editor/figure-size.ts`, `src/components/document-editor/paste-place.ts`, `src/components/document-editor/natural-size.ts`, `src/model/schema/image-size.ts`, `src/engine/paste-bookmarks.ts`
 Verification: `src/components/document-editor/figure-paste.test.ts`, `src/components/document-editor/editor-body.test.tsx`, `e2e/objects.spec.ts`
 
 ### DOCE-EDITOR-4.7 - Adding sections
@@ -469,8 +471,10 @@ Verification: `e2e/proofing.spec.ts`
 
 While the editing keeps a content limit (DOCE-EDITING-10.2), the words item shall show the body's words against the word limit, or its characters against the character limit when only that is kept (`limitStatus`), with `data-over` while a collaborator's change has taken it past the limit.
 
-Implementation: `src/components/document-editor/status-items.tsx`
-Verification: `src/components/document-editor/writing-decorations.test.tsx`
+The count shown shall follow the same word boundaries as the limit, including beside mentions and hard breaks (DOCE-EDITING-10.1).
+
+Implementation: `src/components/document-editor/status-items.tsx`, `src/engine/document-statistics.ts`, `src/model/document-words.ts`
+Verification: `src/components/document-editor/writing-decorations.test.tsx`, `src/engine/writing-helpers.test.ts`
 
 ### DOCE-EDITOR-5.8 - A narrow status bar
 
@@ -489,8 +493,10 @@ Losing focus cancels a pending focus notification, even when the document takes 
 
 Content and review notifications describe the transaction that changes the committed document. A transaction the host drops or a plugin filters does not produce a content or review notification. The engine's `onTransaction` sees the original transaction before the dispatch body. When the host's dispatch body calls `commit.applyDefault()` without an override, it commits the transaction it received, including a rewritten suggestion or a refusal notice. An explicit override replaces that transaction and supplies the notification if it changes the committed document. Each dispatch body can commit once.
 
-Implementation: `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/components/document-editor/committed-changes.ts`, `src/components/document-editor/use-paged-projection.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-comments/comment-controls.ts`, `labs/src/host-panel.tsx`
-Verification: `e2e/document-editor.spec.ts`, `e2e/full-editor.spec.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/edit-locked-banner.test.tsx`, `src/components/document-editor/use-host-events.test.ts`
+A selection action or a batch dispatched through the handle may return `pending` before a controlled host commits. Its optional `onCommit` callback runs once on the committed state containing the accepted transaction and its live anchors (DOCE-AUTOMATION-1.6). An updater the host evaluates and discards, a filtered change and a detached editor produce no success notification.
+
+Implementation: `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/components/document-editor/committed-changes.ts`, `src/components/document-editor/use-paged-projection.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-comments/comment-controls.ts`, `labs/src/host-panel.tsx`, `src/engine/dispatch-receipt.ts`, `src/engine/automation-dispatch.ts`
+Verification: `e2e/document-editor.spec.ts`, `e2e/full-editor.spec.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/edit-locked-banner.test.tsx`, `src/components/document-editor/use-host-events.test.ts`, `src/engine/selection-actions.test.ts`
 
 ### DOCE-EDITOR-6.2 - The host's keys
 
@@ -515,7 +521,7 @@ Verification: `src/components/document-editor/menubar-menus.test.ts`, `src/compo
 
 ### DOCE-EDITOR-6.5 - Showing suggestions
 
-`markup` shall choose how suggestions show, published as `data-markup`: `all` their markup (the default), `simple` the document as if they were accepted with a bar beside each line where suggested text shows, or where suggested-deleted text would be, on whichever page that line is (`de-change-lines__line` with `data-diff-line="suggestion"`, DOCE-VERSIONS-2.4), so a document opened with pending suggestions shows them barred whatever it is compared with, `final` as if accepted, and `original` as if rejected. It changes only what shows; the suggestions stay to decide.
+`markup` shall choose how suggestions show, published as `data-markup`: `all` their markup (the default), `simple` the document as if they were accepted with a bar beside each line where suggested text shows, or where suggested-deleted text would be, on whichever page that line is (`de-change-lines__line` with `data-diff-line="suggestion"`, DOCE-VERSIONS-2.4), so a document opened with pending suggestions shows them barred whatever it is compared with, `final` as if accepted, and `original` as if rejected. The choice controls the displayed text, copying (DOCE-EDITING-5.4) and the default search (DOCE-SEARCH-1.1). The suggestions stay to decide.
 
 Implementation: `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/change-lines-measure.ts`, `labs/reference/editor-chrome.css`
 Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/change-lines-measure.test.ts`
@@ -593,6 +599,8 @@ Verification: `src/engine/snapshot.test.ts`, `e2e/print.spec.ts`
 ### DOCE-EDITOR-6.16 - Suggestions in print
 
 A snapshot's `markup` shall say how its suggestions print: `all`, every suggested insertion and deletion with its markup; `final`, as if accepted, the suggested deletions left out and the insertions as plain text; or `original`, as if rejected, the other way round. Without it, a snapshot shall print as the editor shows suggestions, its `simple` markup as `final`. The snapshot root's `data-markup` shall carry the markup printed. A suggestion is an insertion or deletion element carrying its id (`data-id`) or only its comment thread's id (`data-comment-id`), as the schema reads either; a snapshot, `renderPrintPage` and a print drawn from the pages' layout shall each print both kinds as the markup says. With the text layout engine, a snapshot in another markup than the editor's shall be taken with the pages laid out in that markup for that moment (DOCE-PAGINATION-11.12), so the suggestions it leaves out leave no room behind.
+
+Each reading resolves suggested blocks, formatting and paragraph breaks before printing. Images and footnotes absent from the chosen reading shall be omitted and the remaining footnotes shall be numbered in reading order.
 
 When a paged editor cannot lay out explicitly requested alternate markup when it captures the snapshot, `exportSnapshot` shall reject. In the web layout, it shall print the requested markup without repaginating the document.
 
@@ -675,7 +683,9 @@ Verification: `src/engine/snapshot-ready.test.ts`, `src/document/headless-print.
 
 `renderPrintPage(file, template, options)`, from the server-safe `./document` entry, shall render a stored document as a standalone HTML page without an editor or a DOM, for a server's preview, an email or a print that needs no editor: the document as its schema renders it (`kit`, the host's schema choices and extensions), with the template's headers and footers and its footnotes numbered through the document as the editor numbers them (`numberFootnoteParts`, DOCE-FOOTNOTES-2.1), on the hooks its view draws, inside the editor root's hooks in reading mode (`data-print="true"`, `data-markup`), in the template's properties, and styled by the host's stylesheets (`styles`, `stylesheets`). It shall keep what a print snapshot keeps: the anchors, links and footnote links (DOCE-EDITOR-6.21, `citationHref`), the static numbers (DOCE-EDITOR-6.22), the allow-list, with signatures drawn from their vectors (DOCE-EDITOR-6.23), the images loaded at once from `resolveImage`'s address (DOCE-EDITOR-6.25), and the suggestions as `markup` shows them (DOCE-EDITOR-6.16, `all` by default). It shall print the stored values of fixed variables in content and page regions. Its root element shall carry the document’s resolved language and text direction (DOCE-PAGINATION-9.16, DOCE-PAGINATION-9.12). Nothing is laid out on pages: each section prints on its template sheet with the template's margins, from a new sheet, the browser breaking its pages, and its header and footer show once, at its start and end. A document laid out with the text layout engine prints page by page from its layout instead (`renderLayoutPrintPage`, DOCE-PAGINATION-13.4).
 
-Implementation: `src/document/print.ts`, `src/document/print-tree.ts`, `src/document/html-output.ts`
+The static renderer shall resolve the requested reading on a copy before numbering, linking or asking the host for images. In `final` and `original`, it shall join removed paragraph breaks, restore the chosen formatting, omit removed blocks and uncited notes and number surviving notes consecutively. The default `all` reading keeps pending suggestions and the full numbering. As in an unpaged editor, a template with per-page numbering restarts the count in each section.
+
+Implementation: `src/document/print.ts`, `src/document/print-tree.ts`, `src/document/html-output.ts`, `src/engine/suggestion-reading.ts`
 Verification: `src/document/print.test.ts`, `src/document/html-output.test.ts`
 
 ### DOCE-EDITOR-6.28 - File > Export

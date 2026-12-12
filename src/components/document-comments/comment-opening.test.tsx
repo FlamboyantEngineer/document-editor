@@ -22,7 +22,49 @@ const textElement = (wanted: string) => {
   return element;
 };
 
+const openEditor = () => {
+  const handle = createRef<DocumentEditorHandle>();
+  const store = host();
+  const { container } = render(<Harness host={store} options={markers} handleRef={handle} />);
+  const list = within(container).getByRole('list', { name: 'Comments' });
+  return {
+    async entries() {
+      const result = await expectPresent(store.comments).list('doc');
+      if (!result.ok) throw new Error('Cannot read threads.');
+      return result.value
+        .find((thread) => thread.id === 'open')
+        ?.entries.map((entry) => entry.text);
+    },
+    async open() {
+      await within(list).findAllByRole('listitem');
+      act(() => {
+        expect(handle.current?.openThread('open')).toBe(true);
+      });
+      const card = expectPresent(list.querySelector<HTMLElement>('[data-thread-id="open"]'));
+      await waitFor(() => expect(card).toHaveFocus());
+      return card;
+    },
+  };
+};
+
 describe('Opening comment cards', () => {
+  it('DOCE-COMMENTS-2.23 focuses and replies in the editor that opened a shared thread id', async () => {
+    const user = userEvent.setup();
+    const first = openEditor();
+    const second = openEditor();
+    const a = await first.open();
+    const b = await second.open();
+    expect(b.id).not.toBe(a.id);
+    for (const entry of b.querySelectorAll('[id]')) {
+      expect(a.querySelector(`[id="${CSS.escape(entry.id)}"]`)).toBeNull();
+    }
+    await user.type(within(b).getByRole('textbox', { name: 'Reply' }), 'B');
+    await user.click(within(b).getByRole('button', { name: 'Reply' }));
+    expect(await within(b).findByText('B')).toBeInTheDocument();
+    expect(await first.entries()).toEqual(['Is blue right?']);
+    expect(await second.entries()).toEqual(['Is blue right?', 'B']);
+  });
+
   it('DOCE-COMMENTS-2.23 shows markers by default and opens no card at load', async () => {
     const store = host();
     render(<Harness host={store} options={{ presentation: undefined }} />);

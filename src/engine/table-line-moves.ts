@@ -3,6 +3,8 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command } from 'prosemirror-state';
 import { CellSelection, TableMap } from 'prosemirror-tables';
+import { validId } from './element-id-counts.js';
+import { notePlacement } from './placement.js';
 import type { TableAxis } from './tables.js';
 
 /** The table node at a position before it, or null. */
@@ -44,7 +46,7 @@ function lineBounds(map: TableMap, range: Lines): [first: number, end: number] {
 }
 
 // Reuse each original cell, except when moving it across a header boundary changes its type.
-function reorderTable(
+export function reorderTable(
   table: ProseMirrorNode,
   axis: TableAxis,
   order: readonly number[],
@@ -96,6 +98,11 @@ export function moveLines(
       const order = others.slice(0, at).concat(selected, others.slice(at));
       const next = reorderTable(table, range.axis, order);
       const tr = state.tr.replaceWith(pos, pos + table.nodeSize, next);
+      if (range.axis === 'row') {
+        const ids = next.children.flatMap((row) => validId(row) ?? []);
+        if (ids.length === next.childCount)
+          notePlacement(tr, table, (id) => ({ kind: 'rows', id, order: ids }));
+      }
       const { anchor, head } = lineSelection(next, pos + 1, {
         axis: range.axis,
         first: at,

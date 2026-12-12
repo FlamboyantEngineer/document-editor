@@ -12,6 +12,7 @@ import {
   InlineTextDiff,
   type InlineTextDiffSegment,
 } from '@flamboyantengineer/ui-components/text-diff';
+import { useId } from 'react';
 import type { Suggestion } from '../../engine/suggestion-decisions.js';
 import type { CommentThread as StoredThread } from '../../host/index.js';
 import { activityRows } from './comment-activity-rows.js';
@@ -215,6 +216,7 @@ export function SuggestionCard({
   onDecide: (accept: boolean) => void;
   onReply: (text: string) => Promise<StoredThread | null>;
 }) {
+  const cardId = useId();
   const { canComment, labels, comments } = context;
   return (
     <CommentThread
@@ -239,7 +241,7 @@ export function SuggestionCard({
       activity={thread ? activityRows(comments.activity.get(thread.id), context) : undefined}
     >
       <SuggestionPost key="suggestion" suggestion={suggestion} thread={thread} context={context} />
-      {thread ? renderEntries({ thread, context }) : null}
+      {thread ? renderEntries({ cardId, thread, context }) : null}
     </CommentThread>
   );
 }

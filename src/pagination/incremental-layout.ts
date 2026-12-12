@@ -4,7 +4,7 @@
 // every page from there, each with the header and footer its new index has. A section whose blocks and inputs are all as they were reuses every page.
 
 import type { LayoutBlock } from '../model/index.js';
-import { headingLevel } from '../model/pagination/page-layout.js';
+import { headingLevel } from '../model/pagination/breaks.js';
 import { isFields, isObject } from '../utils/value-guards.js';
 
 /** A page laid out, with where it started, so a later layout can reuse it or start from it. */

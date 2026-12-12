@@ -210,6 +210,70 @@ const section = (...ids: string[]) => ({
 });
 
 describe('DocumentEditor', () => {
+  it.each(['accepted', 'superseded', 'without editing extension'])(
+    'DOCE-EDITOR-6.1 DOCE-AUTOMATION-5.2 publishes only a matching controlled commit (%s)',
+    async (scenario) => {
+      const handle = createRef<DocumentEditorHandle>();
+      const queue: (() => void)[] = [];
+      const onCommit = vi.fn();
+      const initialState = withIds();
+      const editorState =
+        scenario === 'without editing extension'
+          ? initialState.reconfigure({ plugins: [] })
+          : initialState;
+      const elementId = String(editorState.doc.resolve(textStart(editorState)).parent.attrs.dataId);
+      const Shown = () => {
+        const [state, setState] = useState(editorState);
+        return (
+          <DocumentEditor
+            state={state}
+            onStateChange={setState}
+            template={TEMPLATE}
+            layout="web"
+            isEditable
+            aria-label="Report"
+            handleRef={handle}
+            events={{
+              dispatchTransaction(tr, _view, commit) {
+                if (tr.docChanged) queue.push(() => commit.applyDefault(tr));
+                else commit.applyDefault(tr);
+              },
+            }}
+          />
+        );
+      };
+      render(<Shown />);
+      await waitFor(() => expect(handle.current?.view()).toBeTruthy());
+      const result = handle.current?.applyEdits(
+        [{ op: 'comment', at: { elementId, from: 0, to: 5 }, text: 'Why?' }],
+        { actor: { id: 'helper', kind: 'agent' }, mode: 'direct' },
+        onCommit,
+      );
+      expect(result).toMatchObject({ ok: false, error: { kind: 'pending' } });
+      expect(onCommit).not.toHaveBeenCalled();
+      if (scenario === 'superseded') {
+        act(() => {
+          handle.current?.run((state, dispatch) => {
+            dispatch?.(state.tr.insertText('New ', textStart(state)));
+            return true;
+          });
+        });
+        act(() => {
+          queue[1]?.();
+        });
+        expect(editor()).toHaveTextContent('New Hello');
+      }
+      act(() => {
+        queue[0]?.();
+      });
+      const current = handle.current?.view()?.state;
+      if (!current) throw new Error('An editor is mounted');
+      const expected = scenario === 'superseded' ? 0 : 1;
+      expect(onCommit).toHaveBeenCalledTimes(expected);
+      expect(listCommentAnchors(current.doc)).toHaveLength(expected);
+    },
+  );
+
   it('DOCE-HOST-1.31 asks the selection actions of its host, and none without them', async () => {
     const run = vi.fn<SelectionActionsAdapter['run']>(async () => ({ ok: true, value: {} }));
     const handle = createRef<DocumentEditorHandle>();

@@ -9,11 +9,12 @@ import { type Ref, type RefObject, useImperativeHandle, useMemo, useRef } from '
 import type { PagesLayout } from '../../document/pages-layout.js';
 import {
   applyEdits,
+  type AutomationApplied,
   type AutomationEdit,
   type AutomationOptions,
-  type AutomationResult,
 } from '../../engine/automation.js';
 import { type EditAddress, type FoundElement, textRange } from '../../engine/automation-address.js';
+import { type AutomationDispatchResult, dispatchEdits } from '../../engine/automation-dispatch.js';
 import {
   getCommentAnchors,
   isActive,
@@ -128,7 +129,11 @@ export interface DocumentEditorHandle {
    */
   isActive(name: string, attrs?: Attrs): boolean;
   /** Applies a batch of automation edits (DOCE-AUTOMATION) and dispatches it when it is accepted. */
-  applyEdits(edits: readonly AutomationEdit[], options: AutomationOptions): AutomationResult | null;
+  applyEdits(
+    edits: readonly AutomationEdit[],
+    options: AutomationOptions,
+    onCommit?: (applied: AutomationApplied) => void,
+  ): AutomationDispatchResult | null;
   /**
    * Asks the host's `selectionActions` provider to act on the selected text and records its answer
    * as the agent's suggestions and comment threads (`runSelectionAction`); null before the editor
@@ -311,11 +316,9 @@ export function useEditorHandle(
       },
       can: (command) => (view ? command(view.state, undefined, view) : false),
       isActive: (name, attrs) => (view ? isActive(view.state, name, attrs) : false),
-      applyEdits(edits, options) {
+      applyEdits(edits, options, onCommit) {
         if (!view) return null;
-        const result = applyEdits(view.state, edits, options);
-        if (result.ok) view.dispatch(result.value.tr);
-        return result;
+        return dispatchEdits(view, applyEdits(view.state, edits, options), onCommit);
       },
       runSelectionAction: async (options) =>
         view && selectionActions ? runSelectionAction(view, selectionActions, options) : null,

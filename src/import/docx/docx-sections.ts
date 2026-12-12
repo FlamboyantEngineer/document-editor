@@ -4,7 +4,9 @@
 
 import type { PageSettings, PageSizeName } from '../../model/format/template-format.js';
 import { lengthToCssPx, PAGE_SIZE_DIMENSIONS } from '../../model/templates/template-css-values.js';
+import { isString } from '../../utils/value-guards.js';
 import { childElement, childElements, type XmlElement } from '../xml-read.js';
+import type { DocxPart } from './docx-package.js';
 
 /** A section's page as the document sets it, with its size as lengths when no named size fits. */
 export interface ImportedPage extends PageSettings {
@@ -69,4 +71,37 @@ export function sectionRegionIds(sectPr: XmlElement | null): SectionRegionIds {
       (element) => (element.attrs['w:type'] ?? 'default') === 'default',
     )?.attrs['r:id'] ?? null;
   return { header: reference('w:headerReference'), footer: reference('w:footerReference') };
+}
+
+// The template section names the writer lists in the settings part, in section order.
+export function sectionNames(settings: DocxPart | null): string[] {
+  const variable = childElements(childElement(settings?.root, 'w:docVars'), 'w:docVar').find(
+    (element) => element.attrs['w:name'] === 'sections',
+  );
+  try {
+    const names: unknown = JSON.parse(variable?.attrs['w:val'] ?? '[]');
+    return Array.isArray(names) ? names.map((name) => (isString(name) ? name : '')) : [];
+  } catch {
+    return [];
+  }
+}
+
+// The body's block elements split at each section's end, with the properties that end it.
+export function bodySections(
+  body: XmlElement,
+): { elements: XmlElement[]; sectPr: XmlElement | null }[] {
+  const sections: { elements: XmlElement[]; sectPr: XmlElement | null }[] = [];
+  let elements: XmlElement[] = [];
+  for (const element of childElements(body)) {
+    if (element.name === 'w:sectPr') continue;
+    elements.push(element);
+    const sectPr =
+      element.name === 'w:p' ? childElement(childElement(element, 'w:pPr'), 'w:sectPr') : null;
+    if (sectPr) {
+      sections.push({ elements, sectPr });
+      elements = [];
+    }
+  }
+  sections.push({ elements, sectPr: childElement(body, 'w:sectPr') });
+  return sections;
 }

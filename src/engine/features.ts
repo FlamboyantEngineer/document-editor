@@ -122,13 +122,20 @@ export {
   runScripts,
   setScriptSource,
 } from './scripts.js';
-export type { SearchMatch, SearchOptions, SearchScope, SearchState } from './search.js';
+export type {
+  ReplacementCount,
+  SearchMatch,
+  SearchOptions,
+  SearchScope,
+  SearchState,
+} from './search.js';
 export {
   createSearch,
   getSearchSeed,
   isMatchReplaceable,
   leaveSearch,
   replaceAllMatches,
+  replaceAllMatchesWithResult,
   replaceMatch,
   revealMatchAt,
   selectNextMatch,

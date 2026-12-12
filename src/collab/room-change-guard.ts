@@ -11,6 +11,7 @@ import { checkDocumentChange } from './guard-content.js';
 import { createGuardDecisions, type TakenSuggestions } from './guard-decisions.js';
 import { hasElementIdFault } from './guard-element-ids.js';
 import { createGuardNarrowing, type GuardNarrowing } from './guard-narrow.js';
+import { guardPlacement } from './guard-placement.js';
 import type { GuardPositions } from './guard-positions.js';
 import { hasGuardedShape } from './guard-shape.js';
 import {
@@ -233,6 +234,14 @@ export function openGuardWith(
         if (!before) return false;
         const permissions = options.permissions(change.actor, change.capabilities);
         const author = options.authorOf ? options.authorOf(change.actor) : change.actor.id;
+        const writer = { permissions, actor: author, taken: decisions.takenBy(change.actor.id) };
+        for (const snapshot of before) {
+          const check = guardPlacement(snapshot, writer, {
+            transaction: change.transaction,
+            schema: options.schema,
+          });
+          if (check !== true) return check;
+        }
         const checks = before.map((snapshot) =>
           checkSnapshot(snapshot, {
             snapshots,

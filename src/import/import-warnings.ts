@@ -17,6 +17,8 @@ export type ImportWarningCode =
   | 'equation-as-text'
   /** A field whose result was kept as text, such as a date or a cross-reference. */
   | 'field-as-text'
+  /** A fixed variable has inconsistent cached results, so its value needs a decision. */
+  | 'variable-value-conflict'
   /** A part of the file that could not be read, such as a broken comment or footnote list. */
   | 'part-unreadable'
   /** A heading deeper than the sixth level, read at the sixth. */

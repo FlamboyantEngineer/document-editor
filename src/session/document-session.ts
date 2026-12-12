@@ -3,7 +3,6 @@
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { EditorState, Plugin } from 'prosemirror-state';
-import type { AwarenessPresenceOptions } from '../collab/awareness.js';
 import type { ConnectionGate, ConnectionPhase } from '../collab/connection.js';
 import type { EditorHost, HostResult, SavedState } from '../host/adapters.js';
 import type { EditingMode, EditorCapabilities } from '../host/capabilities.js';
@@ -12,7 +11,6 @@ import type { SessionLabels } from './draft-report.js';
 import type { DraftOffer } from './drafts.js';
 import type { MergeConflict } from './merge.js';
 import type { MergeChoice } from './merge-conflicts.js';
-import { createRoomSession } from './room-session.js';
 import type { SessionStatusStore } from './status.js';
 import { createStoreSession } from './store-session.js';
 import type { ValueStore } from './value-store.js';
@@ -39,12 +37,9 @@ export interface SessionStateContext {
   room?: { readonly plugins: readonly Plugin[] } | undefined;
 }
 
-export interface DocumentSessionOptions {
+export interface SessionOptions {
   host: EditorHost;
   documentId: string;
-  mode: SessionMode;
-  /** Independent field within the shared room; room mode only. */
-  fieldKey?: string | undefined;
   /** The schema documents are read with. Defaults to `createDocumentSchema()`. */
   schema?: Schema | undefined;
   /**
@@ -52,8 +47,6 @@ export interface DocumentSessionOptions {
    * (`createDocumentEditing`); in room mode it must run the context's `room` plugins.
    */
   createState?: ((doc: ProseMirrorNode, context: SessionStateContext) => EditorState) | undefined;
-  /** How long after the last change store mode saves, in milliseconds. Defaults to 1000. */
-  autosaveDelay?: number | undefined;
   /**
    * How long after the last change the unsaved content is kept as a draft through the host's
    * `drafts` adapter, in milliseconds. Defaults to 300.
@@ -61,11 +54,13 @@ export interface DocumentSessionOptions {
   draftDelay?: number | undefined;
   /** The texts the session tells the reader through the host's feedback. */
   labels?: Partial<SessionLabels> | undefined;
-  /**
-   * How the room's presence tells the reader's own input (`isReader`), and whether their caret is
-   * shared from the start (`placed`); room mode only (DOCE-SESSION-3.9).
-   */
-  presence?: Pick<AwarenessPresenceOptions, 'isReader' | 'placed'> | undefined;
+}
+
+/** Options for the document store. */
+export interface DocumentSessionOptions extends SessionOptions {
+  mode: 'store';
+  /** How long after the last change store mode saves, in milliseconds. Defaults to 1000. */
+  autosaveDelay?: number | undefined;
 }
 
 /**
@@ -191,7 +186,10 @@ export interface DocumentSession {
   close(): void;
 }
 
-/** Opens a document by id in the mode given (DOCE-SESSION-3). */
+/** Opens a document by id in the host's store (DOCE-SESSION-3). */
 export function createDocumentSession(options: DocumentSessionOptions): DocumentSession {
-  return options.mode === 'room' ? createRoomSession(options) : createStoreSession(options);
+  if (options.mode !== 'store') {
+    throw new TypeError('For shared rooms, use createRoomSession from the /room entry.');
+  }
+  return createStoreSession(options);
 }

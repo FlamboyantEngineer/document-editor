@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packTarball, runNpm } from '@flamboyantengineer/ui-components/tooling/lib/npm.mjs';
+import { checkSessionConsumer } from './lib/session-consumers.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
@@ -51,28 +52,54 @@ async function collectCopies(directory, copies) {
 }
 
 const consumer = await mkdtemp(join(tmpdir(), 'document-editor-consumer-'));
+const store = await mkdtemp(join(tmpdir(), 'document-editor-store-'));
 try {
   const { filename } = packTarball(root, consumer);
+  const strict = ['--strict-peer-deps', '--no-audit', '--no-fund'];
+  const dependencies = {
+    [manifest.name]: 'file:' + join(consumer, filename),
+    ...pins,
+    ...tested.packages,
+    katex: manifest.devDependencies.katex,
+  };
+  const storeOnly = { ...dependencies };
+  for (const name of ['@y/y', 'lib0', '@flamboyantengineer/collaboration-tools']) {
+    delete storeOnly[name];
+  }
+  await writeFile(
+    join(store, 'package.json'),
+    JSON.stringify({
+      name: 'store-consumer',
+      private: true,
+      type: 'module',
+      dependencies: storeOnly,
+      overrides: tested.toolingOverrides,
+    }),
+  );
+  runNpm(['install', ...strict], { cwd: store, stdio: 'inherit' });
+  const omitted = new Map([
+    ['@y/y', []],
+    ['lib0', []],
+  ]);
+  await collectCopies(store, omitted);
+  for (const [name, copies] of omitted) assert.deepEqual(copies, [], name);
+  await checkSessionConsumer(store, manifest.name, false);
   await writeFile(
     join(consumer, 'package.json'),
     JSON.stringify({
       name: 'consumer',
       private: true,
       type: 'module',
-      dependencies: {
-        [manifest.name]: `file:./${filename}`,
-        ...pins,
-        ...tested.packages,
-      },
+      dependencies,
       // Only tooling the base component library names as optional peers (README, Tested set).
       overrides: tested.toolingOverrides,
     }),
   );
-  const strict = ['--strict-peer-deps', '--no-audit', '--no-fund'];
   runNpm(['install', ...strict], { cwd: consumer, stdio: 'inherit' });
   await rm(join(consumer, 'node_modules'), { recursive: true });
   runNpm(['ci', ...strict], { cwd: consumer, stdio: 'inherit' });
 
+  await checkSessionConsumer(consumer, manifest.name, true);
   const sharedCopies = new Map(tested.shared.map((name) => [name, []]));
   await collectCopies(consumer, sharedCopies);
   for (const [name, copies] of sharedCopies) {
@@ -91,6 +118,7 @@ try {
     const model = await import('${manifest.name}/model');
     const host = await import('${manifest.name}/host');
     const formats = await import('${manifest.name}/import');
+    const room = await import('${manifest.name}/room');
     const collab = await import('${manifest.name}/collab');
     assert.equal(typeof client.DocumentEditor, 'function');
     assert.equal(typeof client.TemplateWorkspace, 'function');
@@ -98,6 +126,8 @@ try {
     assert.equal(typeof model.createDocumentSchema, 'function');
     assert.equal(typeof host.createMemoryHost, 'function');
     assert.equal(typeof formats.readMarkdown, 'function');
+    assert.equal(typeof room.createRoomSession, 'function');
+    assert.equal(typeof room.useRoomSession, 'function');
     assert.equal(typeof collab.createRoomChangeGuard, 'function');
     // The text layout engine's chunk, loaded behind \`textLayout: 'pretext'\`, imports the layout
     // library, so a host's bundler resolves it even with the option off: it comes with the package.
@@ -113,5 +143,6 @@ try {
     `The packed package installs strictly beside the tested set, sharing ${tested.shared.length} packages.`,
   );
 } finally {
+  await rm(store, { recursive: true, force: true });
   await rm(consumer, { recursive: true, force: true });
 }

@@ -139,6 +139,11 @@ function mathElement(tree: MathTree): PrintElement {
   );
 }
 
+function figureRoom(element: PrintElement, name: string, room: number | undefined) {
+  if (name === 'figure' && room !== undefined && Number.isFinite(room))
+    addStyle(element, `--de-figure-room: ${String(room)}px`);
+}
+
 /** The drawing of a layout's pages: its nodes' hooks, lines and variable values by position. */
 function layoutDrawing(
   doc: ProseMirrorNode,
@@ -152,6 +157,7 @@ function layoutDrawing(
   const numbers = new Map(layout.numbers.map((number) => [number.pos, number]));
   const paragraphNumbers = new Map(layout.paragraphNumbers?.map((number) => [number.pos, number]));
   const math = new Map((layout.math ?? []).map((typeset) => [typeset.pos, typeset]));
+  const figures = new Map(layout.fittedFigures?.map(({ pos, height }) => [pos, height]));
   const objects = new Map((layout.objects ?? []).map((object) => [object.pos, object]));
   const contents = new Map((layout.contents ?? []).map((list) => [list.pos, list]));
   const drawing: NodeDrawing = {
@@ -172,6 +178,7 @@ function layoutDrawing(
       if (isMath(node)) mathHooks(element, node, math.get(pos));
       const object = objects.get(pos);
       if (object) objectHooks(element, object);
+      figureRoom(element, name, figures.get(pos));
       contentsHooks(element, node, contents.get(pos));
       const order = Number(node.attrs.order ?? 1);
       // A list's continuation numbers on from the items before it, as the list starts draw it.

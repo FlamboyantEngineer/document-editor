@@ -264,6 +264,19 @@ export function decideSuggestions(
   decision: SuggestionDecision,
   options: DecideOptions = {},
 ): SuggestionDecisionReport | null {
+  return resolveSuggestions(tr, decision, options);
+}
+
+/** The displayed reading changes no authorship. Only a committed decision awards credit. */
+export function decideForReading(tr: Transaction, decision: SuggestionDecision): void {
+  resolveSuggestions(tr, decision, { reading: true });
+}
+
+function resolveSuggestions(
+  tr: Transaction,
+  decision: SuggestionDecision,
+  options: DecideOptions & { reading?: boolean },
+): SuggestionDecisionReport | null {
   const ids = options.ids ?? null;
   const decider = options.decider ?? null;
   const { insertion, deletion } = tr.doc.type.schema.marks;
@@ -316,7 +329,7 @@ export function decideSuggestions(
       chosen: (dataId, thread) => chosenOf(keyOf(dataId, thread)) !== null,
     });
     if (!node.isInline) return true;
-    const deciding = { kept, removed, chosenOf, authors, decider };
+    const deciding = { kept, removed, chosenOf, authors, decider, reading: options.reading };
     if (decideText(tr, { node, pos }, deciding)) ranges.push([pos, pos + node.nodeSize]);
     return false;
   });
@@ -332,6 +345,7 @@ export function decideSuggestions(
 }
 
 interface DecidingText {
+  readonly reading: boolean | undefined;
   readonly kept: MarkType;
   readonly removed: MarkType;
   /** The chosen suggestion a mark's key belongs to, or null. */
@@ -346,9 +360,9 @@ interface DecidingText {
 function decideText(
   tr: Transaction,
   { node, pos }: { node: ProseMirrorNode; pos: number },
-  { kept, removed, chosenOf, authors, decider }: DecidingText,
+  { kept, removed, chosenOf, authors, decider, reading }: DecidingText,
 ): boolean {
-  let [credited, goes] = [kept.name !== 'insertion', false];
+  let [credited, goes] = [reading || kept.name !== 'insertion', false];
   for (const mark of node.marks.filter((each) => chosenOf(markKey(each)) !== null)) {
     goes ||= mark.type === removed;
     if (mark.type !== kept) continue;

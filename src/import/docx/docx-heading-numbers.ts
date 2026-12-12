@@ -1,11 +1,8 @@
-// Typed numbers taken off the start of imported headings, since the template numbers headings:
-// decimal and appendix hierarchies (`1.2.3`, `A.1`), punctuated numbers, Roman numerals and letters
-// (`4.`, `IV.`, `B)`), and a bare number before a tab, each followed by white space, even across
-// runs of different formatting. A bare number before a space is a heading number only where the
-// headings at its level under one parent count up from 1 and there are two of them or a subheading
-// continues the count, so `2024 Results` or `747 Fleet Data` stay as they are.
+// Typed prefixes are ambiguous. Import keeps them unless the host requests detection or the
+// previous policy. Index sibling groups and their parents while heading text is read once.
 
 import type { StoredNode } from '../../model/format/document-format.js';
+import { formatRoman } from '../../model/numbering/numbering-format.js';
 import { isNumber } from '../../utils/value-guards.js';
 import type { ImportWarnings } from '../import-warnings.js';
 
@@ -58,68 +55,137 @@ function prefixLength(text: string, bareCounts: boolean): number {
 interface Placed {
   readonly at: number;
   readonly level: number;
-  readonly parent: number;
+  readonly node: StoredNode;
+  readonly parent: Placed | undefined;
+  readonly children: Placed[];
+  readonly text: string;
+  readonly native: boolean;
+  readonly token: string;
 }
 
-// Each heading of a run of blocks with its level and the index of the heading it sits under.
-function placeHeadings(blocks: readonly StoredNode[]): Placed[] {
+export interface RemovedHeadingNumber {
+  readonly section: number;
+  readonly block: number;
+  readonly heading: string;
+  readonly prefix: string;
+}
+
+export interface HeadingNumbers {
+  readonly policy: 'preserve' | 'detect' | 'legacy';
+  readonly native: Set<StoredNode>;
+  readonly removed: RemovedHeadingNumber[];
+}
+
+function leadingToken(text: string): string {
+  return /^(\S+)(?=\s+\S)/.exec(text)?.[1] ?? '';
+}
+
+function placeHeadings(blocks: readonly StoredNode[], native: ReadonlySet<StoredNode>) {
   const placed: Placed[] = [];
   const stack: Placed[] = [];
-  blocks.forEach((block, at) => {
-    if (block.type !== 'heading' || block.attrs?.title === true) return;
-    const level = isNumber(block.attrs?.level) ? block.attrs.level : 1;
+  const groups = new Map<string, Placed[]>();
+  blocks.forEach((node, at) => {
+    if (node.type !== 'heading' || node.attrs?.title === true) return;
+    const level = isNumber(node.attrs?.level) ? node.attrs.level : 1;
     while (stack.length && (stack.at(-1)?.level ?? 0) >= level) stack.pop();
-    const heading = { at, level, parent: stack.at(-1)?.at ?? -1 };
+    const parent = stack.at(-1);
+    const text = leadingText(node);
+    const token = leadingToken(text);
+    const heading: Placed = {
+      at,
+      level,
+      parent,
+      text,
+      node,
+      token,
+      children: [],
+      native: native.has(node),
+    };
+    parent?.children.push(heading);
     placed.push(heading);
     stack.push(heading);
+    const key = `${String(parent?.at ?? -1)}:${String(level)}`;
+    const group = groups.get(key);
+    if (group) group.push(heading);
+    else groups.set(key, [heading]);
   });
-  return placed;
+  return { placed, groups };
 }
 
-// The headings whose bare numbers before a space count: every heading of a level under one parent
-// numbered 1, 2, 3 in order, two at least or a subheading continuing the first's number.
-function countedHeadings(blocks: readonly StoredNode[], placed: readonly Placed[]): Set<number> {
-  const groups = new Map<string, Placed[]>();
-  for (const heading of placed) {
-    const key = `${String(heading.parent)}:${String(heading.level)}`;
-    groups.set(key, [...(groups.get(key) ?? []), heading]);
-  }
-  const counted = new Set<number>();
-  for (const group of groups.values()) {
-    const numbers = group.map(
-      (heading) => BARE.exec(leadingText(blocks[heading.at] ?? { type: 'heading' }))?.[1],
-    );
-    const counts = numbers.every((number, index) => number === String(index + 1));
-    const first = group[0];
-    const continued =
-      !!first &&
-      placed.some(
-        (child) =>
-          child.parent === first.at &&
-          leadingText(blocks[child.at] ?? { type: 'heading' }).startsWith(`${numbers[0] ?? ''}.`),
-      );
-    if (counts && (group.length >= 2 || continued))
-      for (const heading of group) counted.add(heading.at);
-  }
-  return counted;
+// Legacy counts bare numbers only when the full sibling group counts from 1.
+function countsBare(group: readonly Placed[]): boolean {
+  const first = group[0];
+  return (
+    !!first &&
+    group.every((heading, index) => BARE.exec(heading.text)?.[1] === String(index + 1)) &&
+    (group.length >= 2 || first.children.some((child) => child.text.startsWith('1.')))
+  );
 }
 
-/**
- * A run of blocks with the typed numbers taken off its headings, in place, each removal reported
- * as `heading-number-removed`; the rest of each heading's text and its marks stay.
- */
+// A repeated sequence has one punctuation style and starts at 1, A or I. A single heading
+// needs corroboration from its parent's or child's number, e.g. 1 Scope and 1.1 Details.
+function sequence(first: Placed) {
+  const parent = first.parent;
+  const prefix = parent && !parent.native ? parent.token.replace(/[.)]$/, '') : '';
+  const nested = prefix && first.token.startsWith(prefix + '.') ? prefix + '.' : '';
+  const local = first.token.slice(nested.length);
+  const suffix = /[.)]$/.exec(local)?.[0] ?? '';
+  const numeral = suffix ? local.slice(0, -1) : local;
+  if (numeral === '1') return (i: number) => nested + String(i) + suffix;
+  if (nested || !suffix) return null;
+  if (numeral === 'A' || numeral === 'a')
+    return (i: number) =>
+      i <= 26 ? String.fromCharCode(numeral.charCodeAt(0) + i - 1) + suffix : '';
+  if (numeral === 'I') return (i: number) => formatRoman(i) + suffix;
+  return null;
+}
+
+function detected(group: readonly Placed[]): boolean {
+  const first = group[0];
+  if (!first || first.native) return false;
+  const number = sequence(first);
+  if (!number || !group.every((h, i) => !h.native && !!h.token && h.token === number(i + 1)))
+    return false;
+  if (group.length >= 2) return true;
+  const label = first.token.replace(/[.)]$/, '');
+  if (
+    first.parent &&
+    !first.parent.native &&
+    label === first.parent.token.replace(/[.)]$/, '') + '.1'
+  )
+    return true;
+  return first.children.some(
+    (child) => !child.native && child.token.replace(/[.)]$/, '') === label + '.1',
+  );
+}
+
+/** Remove typed outline labels in document order, preserving the identity of every bookmark. */
 export function stripHeadingNumbers(
-  blocks: readonly StoredNode[],
-  warnings: ImportWarnings,
+  blocks: StoredNode[],
+  numbers: HeadingNumbers,
+  { warnings, section }: { warnings: ImportWarnings; section: number },
 ): StoredNode[] {
-  const placed = placeHeadings(blocks);
-  const counted = countedHeadings(blocks, placed);
-  for (const { at } of placed) {
-    const heading = blocks[at];
-    const length = heading ? prefixLength(leadingText(heading), counted.has(at)) : 0;
-    if (!heading || !length) continue;
-    takeLead(heading, length);
+  if (numbers.policy === 'preserve') return blocks;
+  const { placed, groups } = placeHeadings(blocks, numbers.native);
+  const counted = new Set<Placed>();
+  const legacy = numbers.policy === 'legacy';
+  for (const group of groups.values()) {
+    if (legacy ? countsBare(group) : detected(group)) {
+      for (const item of group) counted.add(item);
+    }
+  }
+  for (const heading of placed) {
+    if (!legacy && !counted.has(heading)) continue;
+    const length = prefixLength(heading.text, counted.has(heading));
+    if (!length) continue;
+    numbers.removed.push({
+      section,
+      block: heading.at,
+      heading: heading.text,
+      prefix: heading.text.slice(0, length),
+    });
+    takeLead(heading.node, length);
     warnings.add('heading-number-removed');
   }
-  return [...blocks];
+  return blocks;
 }

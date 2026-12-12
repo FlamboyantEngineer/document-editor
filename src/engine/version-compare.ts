@@ -20,9 +20,10 @@ import {
 import { captionOwner, rowsMovedWhole } from './version-count-groups.js';
 import type { DeletedBlock } from './version-deleted-blocks.js';
 import { deletionsOf } from './version-deletions.js';
+import { keptObjects } from './version-objects.js';
 import { pairUnmatchedBlocks } from './version-pairing.js';
 import { compareVersionSettings, type VersionSetting } from './version-settings.js';
-import { tableOf, tableText, type VersionTable, wholeTables } from './version-tables.js';
+import { tableOf, type VersionTable, wholeTables } from './version-tables.js';
 
 export type { CompareSuggestions } from './version-blocks.js';
 export type { DeletedBlock } from './version-deleted-blocks.js';
@@ -234,23 +235,10 @@ function changedObjectsOf(
 ): number[] {
   if (values(newer) === values(older)) return [];
   const changed: number[] = [];
-  const at = { older: 0, newer: 0, index: 0 };
-  const read = segments.length ? segments : [{ kind: 'kept' as const, text: newer.text }];
-  for (const { kind, text } of read) {
-    for (const character of text) {
-      const object = character === '￼';
-      if (
-        kind === 'kept' &&
-        object &&
-        older.objectValues[at.older] !== newer.objectValues[at.newer]
-      )
-        changed.push(newer.positions[at.index] ?? -1);
-      if (object && kind !== 'inserted') at.older += 1;
-      if (object && kind !== 'deleted') at.newer += 1;
-      if (kind !== 'deleted') at.index += 1;
-    }
+  for (const pair of keptObjects({ segments, text: newer.text, positions: newer.positions })) {
+    if (older.objectValues[pair.older] !== newer.objectValues[pair.newer]) changed.push(pair.pos);
   }
-  return changed.filter((pos) => pos >= 0);
+  return changed;
 }
 
 const insertionOf = (block: VersionBlock): VersionChange => {
@@ -271,8 +259,7 @@ const insertionOf = (block: VersionBlock): VersionChange => {
 };
 
 // A table only the newer version holds, whole: one insertion over it and its caption.
-function tableInsertion(table: VersionTable, blocks: readonly VersionBlock[]): VersionChange {
-  const text = tableText(blocks.filter((block) => block.table?.id === table.id));
+function tableInsertion(table: VersionTable, text: string): VersionChange {
   return {
     kind: 'insertion',
     id: table.id,
@@ -397,9 +384,10 @@ function changesFrom(older: OlderVersion, newer: ProseMirrorNode): VersionChange
   const tablesShown = new Set<string>();
   for (const block of after) {
     const previous = olderByKey.get(block.key);
-    const table = block.table && tables.inserted.has(block.table.id) ? block.table : null;
-    if (table && !tablesShown.has(table.id)) changes.push(tableInsertion(table, after));
-    if (table) {
+    const { table } = block;
+    const text = table ? tables.inserted.get(table.id) : undefined;
+    if (table && text !== undefined) {
+      if (!tablesShown.has(table.id)) changes.push(tableInsertion(table, text));
       tablesShown.add(table.id);
       continue;
     }

@@ -78,3 +78,19 @@ describe('connection phases', () => {
     expect(gateCapabilities(FULL_CAPABILITIES, synced)).toBe(FULL_CAPABILITIES);
   });
 });
+
+it('DOCE-COLLAB-5.2 keeps the last confirmed role until the room grants a new one', () => {
+  for (const phase of ['connecting', 'offline'] as const) {
+    for (const cached of [true, false]) {
+      const known = { cached, hasSynced: !cached };
+      expect(createConnectionGate(phase, { ...known, access: 'read-only' })).toEqual({
+        editable: false,
+        locked: false,
+      });
+      expect(createConnectionGate(phase, { ...known, access: 'read-write' }).editable).toBe(true);
+    }
+  }
+  expect(
+    createConnectionGate('synced', { cached: true, hasSynced: true, access: 'read-only' }).editable,
+  ).toBe(true);
+});

@@ -17,8 +17,10 @@ Verification: `src/model/pagination/fragments.test.ts`, `src/model/pagination/sp
 
 Captioned code and table figures shall identify their fragments by the enclosed code block's or table's id, including when nested in another split block. Different known enclosed ids shall keep figures separate. When an enclosed id is missing, fragments with consecutive part numbers shall join across every seam in the run, and part zero shall start a new run. The join shall keep a nested run's original first and last part numbers and any known enclosed id during the transform. The resulting block shall have its whole attributes.
 
+Fragments of a generated template shall join by their rendered children, retaining one original template, its id, markup, tracked keys and edit protection.
+
 Implementation: `src/model/pagination/fragments.ts`, `src/model/pagination/fragment-parts.ts`
-Verification: `src/model/pagination/fragments.test.ts`, `src/model/pagination/page-projection.test.ts`
+Verification: `src/model/pagination/fragments.test.ts`, `src/model/pagination/page-projection.test.ts`, `src/model/pagination/container-split.test.ts`
 
 ### DOCE-PAGINATION-1.3 - Code
 
@@ -66,9 +68,11 @@ Verification: `src/model/pagination/fragments.test.ts`, `src/model/pagination/co
 
 ### DOCE-PAGINATION-2.1 - Filling pages
 
-`layoutPages(blocks, { pageHeight })` shall lay a section's measured blocks (`LayoutBlock`) out on pages in order, each page taking the blocks that fit its content height, to the last thousandth of a pixel (heights are summed at a thousandth, so a block that fits exactly or with a pixel to spare stays on the page), and every page at least one block (`layoutNextPage` fills one). No blocks shall lay out on no pages.
+`layoutPages(blocks, { pageHeight })` shall lay a section's measured blocks (`LayoutBlock`) out on pages in order, each page taking the blocks that fit its content height, to the last thousandth of a pixel (the complete candidate height and available height are each rounded once after summing), and every page at least one block (`layoutNextPage` fills one). No blocks shall lay out on no pages.
 
-Implementation: `src/model/pagination/page-layout.ts`
+The accepted prefix shall keep its unrounded height and the last block’s bottom margin. Only a host page-height callback needs the entire candidate list. That callback shall receive the same blocks in order for each candidate.
+
+Implementation: `src/model/pagination/page-layout.ts`, `src/pagination/layout-document.ts`, `src/pagination/footnote-area.ts`
 Verification: `src/model/pagination/page-layout.test.ts`, `src/model/pagination/container-split.test.ts`
 
 ### DOCE-PAGINATION-2.2 - Margins
@@ -89,15 +93,19 @@ Verification: `src/model/pagination/page-layout.test.ts`
 
 A page shall end after a page break, and before a block that starts a page (`breakBefore`), such as each fragment after a split's first. A page break is a marker only: it takes none of its page's height, and the reference stylesheet draws it over the page's content as a thin line that fades towards the page's edges with light centred lettering (`--de-page-break-label`), with no margins.
 
-Implementation: `src/model/pagination/page-layout.ts`, `labs/reference/document.css`
-Verification: `src/model/pagination/page-layout.test.ts`, `e2e/editing.spec.ts`
+A permitted manual break within a quote or other stack shall end the page even if the stack fits. A leading or trailing break remains a single marker after rejoining. A trailing break also separates the next sibling outside the stack.
+
+Implementation: `src/model/pagination/page-layout.ts`, `labs/reference/document.css`, `src/model/pagination/breaks.ts`, `src/model/pagination/container-split.ts`
+Verification: `src/model/pagination/page-layout.test.ts`, `e2e/editing.spec.ts`, `src/model/pagination/container-split.test.ts`
 
 ### DOCE-PAGINATION-2.5 - Headings keep with what they head
 
 A heading shall move to the next page with the deeper headings directly under it and the block they head, when that block's type keeps with a heading (`keepsWithHeading`) and the group does not fit. A splittable block shall need only its lead to fit: the first fragment its own split (`LayoutRule.split`) places in the height left below the headings. So the split's limits decide, and a heading over a paragraph that cannot keep two lines on each side of a split, or over a table whose caption, header rows and first body row do not fit, moves with it. A document title shall rank above every heading level. Every built-in block keeps with a heading, a block embed and a figure included, but a list item and a list of contents.
 
-Implementation: `src/model/pagination/page-layout.ts`
-Verification: `src/model/pagination/page-layout.test.ts`
+Apply this rule inside quotes, columns and generated stacks. A manual break takes precedence. A group too tall for an empty page may split there.
+
+Implementation: `src/model/pagination/page-layout.ts`, `src/model/pagination/breaks.ts`, `src/model/pagination/container-split.ts`
+Verification: `src/model/pagination/page-layout.test.ts`, `src/model/pagination/container-split.test.ts`
 
 ### DOCE-PAGINATION-2.6 - Page height
 
@@ -108,9 +116,11 @@ Verification: `src/model/pagination/page-layout.test.ts`
 
 ### DOCE-PAGINATION-2.7 - A split sized by what its head holds
 
-A block split across pages shall be split to the room its head leaves itself: the page height is asked for the head that would be on the page, not the whole block, so the footnotes cited only in its tail take no room on the page. The split is tried at the room the page has without any of the block's footnotes; while the head's own footnotes leave it too little room, at the room they leave; and otherwise between the heights known to give no head that fits, at most twelve tries in all look for the tallest head that fits. A height whose head does not fit bounds the search from above. A height the split refuses, because its head or its tail would be too short, bounds it from below when it is under a height that split and from above when it is over one; the page's whole room counts as over every head, so when the split refuses it the search goes on at the room with every footnote of the block and between the two. A head that leaves out a marker is found though the heights on each side of it give a refusal and a head that is too tall. When no try fits, the block is split at the room the page has with every footnote of the block. A heading keeps with the block it heads (DOCE-PAGINATION-2.5) by the same split.
+A block split across pages shall be split to the room its head leaves itself: the page height is asked for the head that would be on the page, not the whole block, so the footnotes cited only in its tail take no room on the page. The split is tried at the room the page has without any of the block's footnotes; while the head's own footnotes leave it too little room, at the room they leave; and otherwise between the heights known to give no head that fits, at most twelve tries in all look for the tallest head that fits. A height whose head does not fit bounds the search from above. A height the split refuses, because its head or its tail would be too short, bounds it from below when it is under a height that split and from above when it is over one; the upper bound shall be no higher than the whole body when that body fits without its notes. The search shall then start just inside the body so a refusal above its last boundary cannot skip a fitting head. A head that leaves out a marker is found though the heights on each side of it give a refusal and a head that is too tall. When no try fits, the block is split at the room the page has with every footnote of the block. A heading keeps with the block it heads (DOCE-PAGINATION-2.5) by the same split.
 
-Implementation: `src/model/pagination/page-layout.ts`, `src/model/pagination/split-search.ts`
+For each trial, reserve only the notes cited in the candidate and the accepted prefix, counting repeated references once where applicable. An indivisible note remains visible with its first citing fragment, and the page metric reports `overflow: true` if the sheet overflows.
+
+Implementation: `src/model/pagination/page-layout.ts`, `src/model/pagination/split-search.ts`, `src/pagination/footnote-area.ts`, `src/pagination/page-metric.ts`, `src/pagination/section-places.ts`
 Verification: `src/model/pagination/page-layout.test.ts`, `src/pagination/layout-document.test.ts`
 
 ## DOCE-PAGINATION-3 - Text splits
@@ -203,6 +213,8 @@ Verification: `src/model/pagination/container-split.test.ts`, `e2e/regression.sp
 
 A measured quote shall split between or through its blocks as a list does (`splitContainer`), and its fragments shall join back (DOCE-PAGINATION-1.1). A container's measured `overhead`, the height it takes beyond its children's span, shall count in each fragment: the children shall fit the height less it, and each fragment's height shall include it.
 
+On an empty sheet the first oversized child shall have its own fit rule applied inside the available container space. A child that can neither shrink nor split shall overflow alone, leaving later siblings for subsequent sheets.
+
 Implementation: `src/model/pagination/container-split.ts`, `src/model/pagination/fragments.ts`
 Verification: `src/model/pagination/container-split.test.ts`
 
@@ -212,7 +224,9 @@ A measured table shall split after its last body row that fits with its height b
 
 A nested table shall move to the next page when no body row fits beneath preceding children of its container. The oversized row rule applies there when it is the first child on the new page.
 
-Implementation: `src/model/pagination/table-split.ts`, `src/model/pagination/container-split.ts`, `src/layout-engine/blocks/tables.ts`, `src/model/pagination/page-layout.ts`, `src/model/pagination/fragments.ts`, `src/pagination/layout-document.ts`, `src/components/document-editor/start-paging.ts`, `labs/reference/document.css`
+For one immutable table, the built-in page loop shall share span boundaries and row geometry across continuations. Each continuation shall record its first remaining body row. The visible part materializes its rows, and a host reading the full continuation shall still receive the complete node and measurement.
+
+Implementation: `src/model/pagination/table-split.ts`, `src/model/pagination/container-split.ts`, `src/layout-engine/blocks/tables.ts`, `src/model/pagination/page-layout.ts`, `src/model/pagination/fragments.ts`, `src/pagination/layout-document.ts`, `src/components/document-editor/start-paging.ts`, `labs/reference/document.css`, `src/model/pagination/held-split.ts`
 Verification: `src/model/pagination/container-split.test.ts`, `src/pagination/projection-map.test.ts`, `e2e/regression.spec.ts`
 
 ### DOCE-PAGINATION-4.6 - Script blocks
@@ -226,7 +240,9 @@ Verification: `src/model/pagination/container-split.test.ts`, `e2e/layout-rules.
 
 A measured layout section (`ContainerMeasurement`: where each column sits, each with its own blocks' layouts) shall split by splitting every column at the same height (`splitLayoutSection`): a column that fits stays whole on the first fragment, one whose blocks split there splits between or through them, and one with no block that fits moves whole to the second. A column with nothing on one side shall hold an empty paragraph there, marked `continuationPlaceholder` as an item's continuation marks it (DOCE-PAGINATION-4.3), which takes no room on the page: the column is as tall as its padding, and the reference stylesheet hides the paragraph. A column's height shall be its blocks' span and its overhead, not the height a grid stretched it to beside a taller column. The section shall not split when no column has a block of its own that fits, or none has one left for the next page; a column that holds only a split's empty paragraph has none, so a section whose column starts with a block taller than a page stays whole on a page of its own rather than splitting page after page. It shall keep with a heading before it.
 
-Implementation: `src/model/pagination/layout-section-split.ts`, `src/model/pagination/page-layout.ts`
+The first oversized child in each column follows the same empty-sheet rule as a quote, allowing other columns to use that sheet as well.
+
+Implementation: `src/model/pagination/layout-section-split.ts`, `src/model/pagination/page-layout.ts`, `src/model/pagination/container-split.ts`
 Verification: `src/model/pagination/container-split.test.ts`, `e2e/layout-rules.spec.ts`
 
 ## DOCE-PAGINATION-5 - Measuring
@@ -311,8 +327,10 @@ Verification: `src/pagination/page-geometry.test.ts`
 
 `DocumentEditor` shall lay its pages out with the host's `layoutRules` over the library's (`createLayoutRules`) and join their fragments with the host's `fragmentRules` over `FRAGMENT_RULES` (DOCE-PAGINATION-1.7), on pages and when it joins them for the web layout. The layout rules, and the template's repeat-header settings of each section, shall be read as each section lays out, so a renamed section or other host rules apply from the next layout; other host rules, told apart from the last by each node type's settings rather than by identity (so rules passed inline on each render lay nothing out again while any functions they hold stay the same objects), lay every section out again at once, so no section keeps the rules before; the fragment rules are read when the pages mount.
 
-Implementation: `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/start-paging.ts`
-Verification: `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/start-paging.test.ts`
+A rule with `endsPage` shall still fit or split a nonempty block before ending the page after its final fragment. A zero-height marker may end the page immediately. A host split shall either return null or a head and nonempty tails with finite heights and margins and nonnegative heights. The total remaining source units of all tails shall strictly decrease. A rule may supply a pure `splitUnits(block)` returning a positive safe integer for equal-looking fragments whose source cursor advances. The default is the node’s `nodeSize`. A violation shall fail the layout with a diagnostic naming the rule, keeping the previous layout available for a retry.
+
+Implementation: `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/start-paging.ts`, `src/model/pagination/page-layout.ts`, `src/model/pagination/split-progress.ts`, `src/model/pagination/breaks.ts`
+Verification: `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/start-paging.test.ts`, `src/model/pagination/page-layout.test.ts`, `src/pagination/incremental-layout.test.ts`
 
 ### DOCE-PAGINATION-5.12 - A first layout before the first paint
 
@@ -866,8 +884,10 @@ Verification: `src/layout-engine/blocks/containers.test.ts`, `src/layout-engine/
 
 A figure shall take the image box its stored size fixes, which every figure has (DOCE-SCHEMA-3.14): at its size, narrowed to the width when wider, or across the width when set to the page's width, each scaled whole, its height in its proportions, as the stylesheet draws it (`fixedImageBox`); and its caption across the content width unless switched off, with the paragraph's bottom spacing. A figure, caption included, shall be no taller than a page's content between the template's header and footer heights and their spacing (`BlockMetrics.pageBody`): a taller image box is cut to the room its caption leaves, its width kept, and the stylesheet draws the picture whole in it; so a figure stored larger than the page prints whole with its caption, and the page's footer stays on the sheet. Where a page's header, footer or footnotes take more than that, a figure alone on its page with less room than it takes is fit to the room the page leaves it, its image giving way to its caption (the `figure` layout rule's `fit`), and the stylesheet draws it in that room. Code with its caption shall be one box padded as the code is, holding the caption above or below the code with the stylesheet's caption gap either side of its caption rule, measured by its code's lines. Linked code shall be laid out as code with its caption, the caption derived from its address and the code its stored lines, and labelled as code. A display equation shall be laid out from its math layout (DOCE-PAGINATION-12.10) with the stylesheet's equation spacing as margins, and one with no math layout is not laid out; a horizontal rule as tall as the stylesheet's rule height, with its rule spacing as margins; a page break no height; a kept block, which nothing sizes, no room (DOCE-PAGINATION-14.6).
 
-Implementation: `src/layout-engine/blocks/objects.ts`, `src/layout-engine/blocks/metrics.ts`, `src/model/pagination/page-layout.ts`, `labs/reference/document.css`
-Verification: `src/layout-engine/blocks/objects.test.ts`, `src/layout-engine/blocks/metrics.test.ts`, `src/model/pagination/page-layout.test.ts`, `e2e/regression.spec.ts`, `e2e/random-documents.spec.ts`
+A fitted nested figure shall keep its source dimensions and proportions. The editor and static renderer shall emit the measured maximum height in `--de-figure-room` on that figure, recorded by position in the optional `PagesLayout.fittedFigures`.
+
+Implementation: `src/layout-engine/blocks/objects.ts`, `src/layout-engine/blocks/metrics.ts`, `src/model/pagination/page-layout.ts`, `labs/reference/document.css`, `src/pagination/block-edges.ts`, `src/pagination/pages-layout.ts`, `src/document/pages-layout.ts`, `src/document/print-pages.ts`
+Verification: `src/layout-engine/blocks/objects.test.ts`, `src/layout-engine/blocks/metrics.test.ts`, `src/model/pagination/page-layout.test.ts`, `e2e/regression.spec.ts`, `e2e/random-documents.spec.ts`, `src/document/print-pages.test.ts`
 
 ### DOCE-PAGINATION-10.5 - Tables
 
@@ -1040,12 +1060,14 @@ Verification: `src/layout-engine/text-layout.test.ts`, `src/layout-engine/line-m
 
 ### DOCE-PAGINATION-11.12 - Suggestions a markup hides
 
-The engine shall lay the pages out in the editor's markup (`markup`, its `simple` markup as `final`): as if accepted, each suggested deletion's content takes no room, and as if rejected, each suggested insertion's, as the markup's stylesheet hides them and a print in that markup leaves them out (DOCE-EDITOR-6.16). Such content is left out of the block's runs, text and inline atoms alike; its block's lines still tile the content, the line table naming the nonoverlapping hidden ranges (`hidden`) in content order, and each line's marks start and end on its first and last shown character and stretch only its shown spaces, so the pages draw the same lines with the content hidden. A block holding a suggestion is measured again in another markup and kept by it; the regions and containers laid out are forgotten when the markup changes, and the engine is kept. Another markup on the editor lays the pages out again. A layout handed over (`pagesLayout({ markup })`, DOCE-PAGINATION-13.2) or a snapshot (`exportSnapshot`) in another markup shall lay the pages out in it, take what was asked and lay them out in the editor's markup again, all in one task, so the screen never shows the other markup; a print as if accepted of a long deletion then has no blank pages. A footnote marker the markup hides cites nothing on its page: a footnote cited only there takes no footnote room and the page's footnote area holds no entry for it (`hiddenSuggestion` on the engine, the projection's `hidden`), while its number stays as the document numbers it. Blocks the DOM measures, and suggested whole blocks, keep the room the stylesheet gives them. Drawing a line shall seek to its first intersecting hidden range and visit just the ranges at that line.
+The paged editor shall lay out `final` and `simple` as if suggestions were accepted and `original` as if rejected. Before measuring it shall resolve whole blocks, inline marks, formatting and suggested paragraph breaks on a copy. A hidden figure or block takes no space. A deleted break joins its paragraphs in the final reading. Only visible markers cite footnotes, numbered in the order of that reading (DOCE-EDITOR-6.16). The projection shall map visible edits and selections back to the stored document. Changing markup shall preserve pending decisions, including a selection inside content temporarily hidden by an export. All markup shows the full source.
+
+For inline content passed directly to the engine, hidden text and atoms are left out of the runs. The lines still tile the source content, with nonoverlapping hidden ranges (`hidden`) in content order. A line starts and ends on its shown characters and stretches only shown spaces. Drawing a line shall seek to its first intersecting hidden range and visit just the ranges at that line. A markup change shall invalidate affected blocks, regions and containers while keeping the engine. A layout handed over (`pagesLayout({ markup })`, DOCE-PAGINATION-13.2) or a snapshot (`exportSnapshot`) in another markup shall lay out that reading, capture it and restore the editor's markup within one task.
 
 If `pagesLayout({ markup })` cannot lay out the requested alternate markup immediately, as while the user is composing text, it shall return null. If `exportSnapshot` cannot lay out the requested alternate markup when capturing the snapshot, it shall reject.
 
-Implementation: `src/layout-engine/line-visibility.ts`, `src/layout-engine/hidden-suggestions.ts`, `src/layout-engine/runs.ts`, `src/layout-engine/lines.ts`, `src/layout-engine/line-marks.ts`, `src/layout-engine/text-layout.ts`, `src/pagination/text-engine.ts`, `src/pagination/text-engine-holder.ts`, `src/components/document-editor/layout-markup.ts`, `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/start-paging.ts`, `src/components/document-editor/editor-handle.ts`, `labs/src/regression/regression-lab.tsx`, `src/pagination/section-places.ts`, `src/pagination/layout-document.ts`, `src/pagination/projection-layout.ts`, `src/model/pagination/page-projection.ts`
-Verification: `src/layout-engine/text-layout-work.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/layout-engine/line-marks.test.ts`, `src/pagination/text-engine.test.ts`, `src/components/document-editor/document-editor.test.tsx`, `e2e/suggestion-markup.spec.ts`, `src/pagination/layout-document.test.ts`
+Implementation: `src/engine/suggestion-reading.ts`, `src/pagination/projection-layout.ts`, `src/layout-engine/line-visibility.ts`, `src/layout-engine/hidden-suggestions.ts`, `src/layout-engine/runs.ts`, `src/layout-engine/lines.ts`, `src/layout-engine/line-marks.ts`, `src/layout-engine/text-layout.ts`, `src/pagination/text-engine.ts`, `src/pagination/text-engine-holder.ts`, `src/components/document-editor/layout-markup.ts`, `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/start-paging.ts`, `src/components/document-editor/editor-handle.ts`, `labs/src/regression/regression-lab.tsx`, `src/pagination/section-places.ts`, `src/pagination/layout-document.ts`, `src/pagination/projection-layout.ts`, `src/model/pagination/page-projection.ts`
+Verification: `src/pagination/suggestion-reading.test.ts`, `src/layout-engine/text-layout-work.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/layout-engine/line-marks.test.ts`, `src/pagination/text-engine.test.ts`, `src/components/document-editor/document-editor.test.tsx`, `e2e/suggestion-markup.spec.ts`, `src/pagination/layout-document.test.ts`
 
 ### DOCE-PAGINATION-11.13 - Template variables in the text
 
@@ -1327,6 +1349,8 @@ The editor shall reuse its measurements when only template metadata changes (DOC
 When a projection overrides its template's footnote numbering (DOCE-PAGINATION-7.2), the inputs shall record the effective `footnoteNumbering` only if it differs from the template's mode. Equal recorded inputs shall give the same key in any runtime, however they were built. The canonical encoding shall preserve field boundaries when values contain line breaks or other separators. A host can compare the keys of two layouts to learn which recorded input differs. Comparing page breaks also requires the same layout-generated text and the same behavior from custom layout rules, including split functions.
 
 The layout key prefix shall distinguish layouts saved before the correction to fractional table padding, empty region geometry, rule revisions and page counter widths.
+
+Key version 30 invalidates the earlier page decisions for fractional fits, container continuations and footnotes.
 
 Implementation: `src/pagination/layout-inputs.ts`, `src/pagination/text-engine.ts`, `src/pagination/served-template.ts`, `src/components/document-editor/use-pages-fonts.ts`, `src/pagination/pages-layout.ts`, `src/document/pages-layout.ts`
 Verification: `src/pagination/layout-inputs.test.ts`, `src/pagination/text-engine.test.ts`, `src/pagination/projection-footnotes.test.ts`, `src/components/document-editor/template-layout.test.tsx`

@@ -2,6 +2,7 @@
 // reviewed content changed: discussion, authorship and bookkeeping are left out, so a comment, a
 // resolved thread or a re-run signature never reads as a change to what was reviewed.
 
+import { collectFixedKeys } from '../model/format/fixed-values.js';
 import type { RegionSettings } from '../model/format/template-format.js';
 import type { DocumentFile, StoredMark, StoredNode } from '../model/index.js';
 import { stableKey } from '../utils/stable-key.js';
@@ -10,6 +11,8 @@ import { storedElementId } from './stored-walk.js';
 
 /** What `getAuthoredContent` reads, and what else it leaves out. */
 export interface AuthoredContentOptions {
+  /** Version 1 (default) compares structure. Version 2 also compares referenced fixed values. */
+  readonly version?: 1 | 2 | undefined;
   /**
    * The ids of the headings at a section's top whose spans to read, each from the heading to the
    * next heading of its level or above; the whole document when left out.
@@ -34,6 +37,7 @@ const LEFT_OUT_MARKS = new Set(['comment', 'contributor']);
 const LEFT_OUT_ATTRS = ['author', 'aiSession', 'thread', 'renderedAt', 'provenance', 'signatures'];
 
 interface Projection {
+  readonly keys: Set<string> | null;
   readonly attrs: ReadonlySet<string>;
   readonly leaveOutput: (source: string) => boolean;
 }
@@ -67,6 +71,7 @@ function joinText(nodes: StoredNode[]): StoredNode[] {
 }
 
 function projectNode(node: StoredNode, projection: Projection): StoredNode {
+  if (projection.keys) collectFixedKeys(node, projection.keys);
   const source = node.type === 'script' ? node.attrs?.source : null;
   const output = isString(source) && projection.leaveOutput(source);
   const content =
@@ -111,14 +116,23 @@ function headingSpans(file: DocumentFile, ids: readonly string[]) {
  */
 export function getAuthoredContent(
   file: DocumentFile,
-  { headings, attrs = [], leaveOutput = () => false }: AuthoredContentOptions = {},
+  { headings, attrs = [], leaveOutput = () => false, version = 1 }: AuthoredContentOptions = {},
 ): AuthoredContent {
-  const projection = { attrs: new Set([...LEFT_OUT_ATTRS, ...attrs]), leaveOutput };
+  const keys = version === 2 ? new Set<string>() : null;
+  const projection = { attrs: new Set([...LEFT_OUT_ATTRS, ...attrs]), leaveOutput, keys };
+  const compare = <T>(content: readonly T[]) => {
+    if (!keys) return stableKey(content);
+    const stored = file.values ?? {};
+    const values = Object.fromEntries(
+      Array.from(keys, (key) => [key, Object.hasOwn(stored, key) ? stored[key] : null]),
+    );
+    return stableKey({ version, content, values });
+  };
   const project = (nodes: readonly StoredNode[]) =>
     joinText(nodes.map((node) => projectNode(node, projection)));
   if (headings) {
     const { spans, missing } = headingSpans(file, headings);
-    return { content: stableKey(project(spans)), missing };
+    return { content: compare(project(spans)), missing };
   }
   const projectRegion = (region: RegionSettings | null | undefined) =>
     region?.content ? { ...region, content: project(region.content) } : region;
@@ -128,5 +142,5 @@ export function getAuthoredContent(
     footer: projectRegion(footer),
     content: project(content),
   }));
-  return { content: stableKey(sections), missing: [] };
+  return { content: compare(sections), missing: [] };
 }

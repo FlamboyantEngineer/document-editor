@@ -18,6 +18,7 @@ import {
   textRange,
   wholeElement,
 } from './automation-address.js';
+import { planned } from './automation-anchors.js';
 import { isReviewMark } from './clipboard-copies.js';
 import { anchorCommentRanges } from './comments.js';
 import { editLockKey, touchesLock } from './edit-lock.js';
@@ -364,8 +365,7 @@ export function applyEdits(
     if (refused) return { ok: false, error: { ...refused, index } };
   }
   const tr = batch.tr.setMeta(automationKey, options.actor);
-  if (options.mode === 'direct')
-    return { ok: true, value: { tr: tr.scrollIntoView(), threads: batch.threads } };
+  if (options.mode === 'direct') return planned(tr, batch.threads, edits);
   const author = options.actor.id;
   const suggested = suggestTransaction(
     tr,
@@ -381,5 +381,5 @@ export function applyEdits(
     return { ok: false, error };
   }
   const applied = suggested.setMeta(automationKey, options.actor).scrollIntoView();
-  return { ok: true, value: { tr: applied, threads: batch.threads } };
+  return planned(applied, batch.threads, edits);
 }

@@ -5,7 +5,7 @@ import type { Doc } from '@y/y';
 import { createConnectionGate, getConnectionPhase } from '../collab/connection.js';
 import type { HostError } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
-import type { RoomConnection, RoomReload, RoomState } from '../host/session-adapters.js';
+import type { RoomReload, RoomState } from '../host/session-adapters.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import type { SessionConnection, SessionDocument } from './document-session.js';
 import type { RoomBinding } from './room-binding.js';
@@ -15,18 +15,11 @@ import type { RoomRun } from './room-session.js';
 import { roomRefusal, roomSavePhase } from './room-status.js';
 import { withCapabilities } from './session-follow.js';
 import type { SessionStores } from './store-session.js';
-import type { ValueStore } from './value-store.js';
 
 /** How a session follows its room's connection. */
 interface ConnectionFollowing {
-  /** Whether the session opened on a draft of the room. */
-  cached: boolean;
   /** The capabilities the host grants the reader. */
   granted: () => EditorCapabilities;
-  /** Why the editor stopped following the room, once it has (DOCE-COLLAB-4.7). */
-  unreadable: ValueStore<HostError | null>;
-  /** Whether a reload is waiting for the template its replacement content pins. */
-  reloading: ValueStore<boolean>;
   /** Whether this connection still belongs to the session. */
   isCurrent: () => boolean;
   /** Registers a subscription's cleanup with the active room. */
@@ -51,12 +44,14 @@ export function failRoomOpen(run: RoomRun, previous: SessionDocument | null, err
 }
 
 /** The phase a room connection is in, and its gate, for a session opened on a draft or not. */
-export function readConnection(
-  state: RoomState,
-  { cached, hasSynced }: { cached: boolean; hasSynced: boolean },
-): SessionConnection {
+export function readConnection(state: RoomState, room: OpenedRoom): SessionConnection {
   const phase = getConnectionPhase(state);
-  return { phase, gate: createConnectionGate(phase, { cached, hasSynced }) };
+  if (state.access !== 'pending') room.access = state.access;
+  const cached = room.draft !== null;
+  return {
+    phase,
+    gate: createConnectionGate(phase, { cached, hasSynced: !cached, access: room.access }),
+  };
 }
 
 /**
@@ -66,35 +61,49 @@ export function readConnection(
  * locks every surface.
  */
 function followConnection(
-  connection: RoomConnection,
+  room: OpenedRoom,
   { status, document, connection: shownConnection }: SessionStores,
-  { cached, granted, unreadable, reloading, isCurrent, keep }: ConnectionFollowing,
+  { granted, isCurrent, keep }: ConnectionFollowing,
 ) {
-  let hasSynced = !cached;
+  const { connection, unreadable, reloading, pausing, draftError } = room;
   let version = 0;
-  const show = () => {
-    if (!isCurrent()) return;
-    const reading = ++version;
-    const state = connection.getState();
-    hasSynced ||= state.synced;
-    const unread = unreadable.get();
-    const error = unread ?? roomRefusal(state);
-    const save = error ? 'error' : roomSavePhase(state);
-    status.set({ ...status.get(), save, error, dirty: state.hasUnconfirmedChanges });
-    if (!isCurrent() || reading !== version) return;
-    const read = readConnection(state, { cached, hasSynced });
-    const next = unread || reloading.get() ? { ...read, gate: LOCKED } : read;
+  const publish = (next: SessionConnection) => {
     const last = shownConnection.get();
     if (last?.phase === next.phase && sameGate(last, next)) return;
     shownConnection.set(next);
     const shown = document.get();
-    if (shown && isCurrent() && shownConnection.get() === next)
+    if (
+      shown &&
+      isCurrent() &&
+      shownConnection.get() === next &&
+      (room.binding.owns(shown.state) || next.gate.locked)
+    )
       document.set(withCapabilities(shown, granted(), next.gate));
+  };
+  const show = () => {
+    if (!isCurrent()) return;
+    const reading = ++version;
+    const state = connection.getState();
+    const read = readConnection(state, room);
+    const unread = unreadable.get() ?? draftError.get();
+    const error = unread ?? roomRefusal(state);
+    const save = error ? 'error' : roomSavePhase(state);
+    status.set({
+      ...status.get(),
+      save,
+      error,
+      dirty: state.hasUnconfirmedChanges || !!draftError.get(),
+    });
+    if (!isCurrent() || reading !== version) return;
+    const next = unread || reloading.get() || pausing.get() ? { ...read, gate: LOCKED } : read;
+    publish(next);
   };
   keep(connection.subscribe(show));
   if (!isCurrent()) return;
   keep(unreadable.subscribe(show));
   keep(reloading.subscribe(show));
+  keep(pausing.subscribe(show));
+  keep(draftError.subscribe(show));
   show();
 }
 
@@ -105,7 +114,7 @@ const sameGate = (one: SessionConnection, other: SessionConnection) =>
 export function watchRoomPin(
   run: RoomRun,
   binding: RoomBinding,
-  onPin: (pin: TemplatePin | null) => void = (pin) => void run.showPin(pin, binding),
+  onPin: (pin: TemplatePin | null) => void = (pin) => run.followPin(binding, pin),
 ) {
   run.current.stopPin();
   run.current.stopPin = binding.followPin(onPin);
@@ -122,6 +131,19 @@ export function leaveRoom({ drafts, current }: RoomRun) {
   } finally {
     room?.connection.destroy();
   }
+}
+
+// A new binding may replay refused typing before publication. The previous binding never
+// passes its identity check. Once published, local edits and history require a live writer.
+export function mayWriteRoom({ current, signal, stores }: RoomRun, doc: Doc): boolean {
+  const room = current.room;
+  if (signal.aborted || room?.binding.shared !== doc || room.pausing.get()) return false;
+  if (room.reloading.get()) return true;
+  const capabilities = stores.document.get()?.capabilities;
+  return !!(
+    stores.connection.get()?.gate.editable &&
+    (capabilities?.edit || capabilities?.suggest)
+  );
 }
 
 /** Whether a binding is active and the reader may repair remote shape and element ids. */
@@ -152,7 +174,7 @@ export function followRoom(
 ) {
   const { current, signal, stores } = run;
   const { document } = stores;
-  const { connection, unreadable, reloading } = room;
+  const { connection } = room;
   current.room = room;
   const isCurrent = () => !signal.aborted && current.room === room;
   const keep = (stop: () => void) => {
@@ -160,15 +182,7 @@ export function followRoom(
     else stop();
   };
   const granted = () => run.follow.granted(room.capabilities);
-  const following = {
-    cached: room.draft !== null,
-    granted,
-    unreadable,
-    reloading,
-    isCurrent,
-    keep,
-  };
-  followConnection(connection, stores, following);
+  followConnection(room, stores, { granted, isCurrent, keep });
   if (!isCurrent()) return;
   document.set(withCapabilities(shown, granted(), stores.connection.get()?.gate));
   if (!isCurrent()) return;

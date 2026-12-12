@@ -20,13 +20,19 @@ import { collabUndoKey, type UndoState } from './undo-kept.js';
 import { linkTransaction, markMirrors } from './undo-log.js';
 import { createUndoRecords, type UndoRecords } from './undo-records.js';
 
-/** How a shared document's undo groups changes. */
+type Unavailable = 'unbound' | 'history' | 'conflict' | 'read-only';
+
+/** How a shared document's undo groups changes and reports refusals. */
 export interface RoomUndoOptions {
   /**
    * Changes the editor sends within this many milliseconds of each other undo as one. Defaults to
    * 500, as the editing history groups typing.
    */
   captureTimeout?: number | undefined;
+  /** Check the live room grant before applying history, including manager-only changes. */
+  canWrite?: (() => boolean) | undefined;
+  /** Called on execution only. A query for availability has no side effects. */
+  onUnavailable?: ((direction: HistoryDirection, reason: Unavailable) => void) | undefined;
 }
 
 // Marks an undo or a redo that kept a block for another writer's text.
@@ -73,25 +79,27 @@ function stepBack(
   records.reach(view.state);
   for (let item = stack().at(-1); item; item = stack().at(-1)) {
     const own = records.of(item);
-    const change =
-      own && needsInverse(records.log, own)
-        ? buildInverse(records.log, { own, state: view.state })
-        : null;
-    if (!change) {
+    if (!own) return false;
+    const placement = own.every((index) => records.log.at(index)?.placement);
+    if (placement || !needsInverse(records.log, own)) {
       if (revertTop(manager, direction)) return true;
+      // A peer may have superseded this placement. Stop here or a single Undo would
+      // silently remove the writer's preceding edit.
+      if (placement) {
+        view.dispatch(view.state.tr.setMeta(KEPT_META, true));
+        return true;
+      }
       continue;
     }
-    // Steps that change nothing, as when their place is gone, leave the item to the manager.
-    if (!change.tr.docChanged && !change.kept) {
-      if (revertTop(manager, direction)) return true;
-      continue;
-    }
+    // A failed inverse must never fall back to reverting shared content under a peer's edit.
+    const change = buildInverse(records.log, { own, state: view.state });
+    if (!change) return false;
     // A change that only kept blocks for other writers still uses the step, and says why.
     stack().pop();
     const tr = markHistoryChange(markMirrors(change.tr, change.mirrors), direction)
       .setMeta(ROOM_HISTORY_META, true)
       .setMeta('addToHistory', false);
-    view.dispatch(change.kept ? tr.setMeta(KEPT_META, true) : tr);
+    view.dispatch(change.kept || !tr.docChanged ? tr.setMeta(KEPT_META, true) : tr);
     return true;
   }
   return false;
@@ -99,20 +107,29 @@ function stepBack(
 
 // The manager's undo or redo, with the caret at what it changed.
 function stepping(
-  undo: () => { manager: UndoManager; records: UndoRecords } | null,
+  undo: () => { manager: UndoManager; records: UndoRecords; view: EditorView } | null,
   direction: HistoryDirection,
+  { canWrite = () => true, onUnavailable }: RoomUndoOptions,
 ): Command {
-  return (state, dispatch, view) => {
-    const own = undo();
-    if (!own || !(direction === 'undo' ? own.manager.canUndo() : own.manager.canRedo()))
+  return (state, dispatch, caller) => {
+    const unavailable = (reason: Unavailable) => {
+      if (dispatch) onUnavailable?.(direction, reason);
       return false;
+    };
+    const own = undo();
+    if (!own || getRoomSync(own.view.state) !== getRoomSync(state)) return unavailable('unbound');
+    if (!canWrite()) return unavailable('read-only');
+    const { view, manager, records } = own;
+    const item = (direction === 'undo' ? manager.undoStack : manager.redoStack).at(-1);
+    if (!item || !records.of(item)) return unavailable('history');
     if (!dispatch) return true;
-    if (!view) return own.manager[direction]() !== null;
     // Changes from the shared document that wait come first, so the undo maps through them.
     getRoomSync(state)?.flush();
+    if (undo()?.view !== view) return unavailable('unbound');
+    if (!canWrite()) return unavailable('read-only');
     const before = view.state.doc;
-    if (!stepBack(view, { ...own, direction })) return false;
-    caretAtChange(view, before, dispatch);
+    if (!stepBack(view, { ...own, direction })) return unavailable('conflict');
+    if (caller) caretAtChange(view, before, dispatch);
     return true;
   };
 }
@@ -122,11 +139,12 @@ function stepping(
  * plugin (`createRoomSync`) keeps. Run it after the sync plugin, with the editing history off
  * (`createDocumentEditing({ history: false })`).
  */
-export function createRoomUndo({ captureTimeout = 500 }: RoomUndoOptions = {}): Plugin {
+export function createRoomUndo(options: RoomUndoOptions = {}): Plugin {
+  const { captureTimeout = 500 } = options;
   let manager: UndoManager | null = null;
   // The shared type the manager tracks, and whether a view keeps it.
   let tracked: ReturnType<typeof getRoomSync> = null;
-  let kept = false;
+  let bound: EditorView | null = null;
   const records = createUndoRecords((state) => collabUndoKey.getState(state)?.link);
   const plugin = new Plugin<UndoState>({
     key: collabUndoKey,
@@ -143,7 +161,7 @@ export function createRoomUndo({ captureTimeout = 500 }: RoomUndoOptions = {}): 
     },
     view(view) {
       // One view at a time keeps the undo manager, as the sync plugin binds one view at a time.
-      if (kept) return {};
+      if (bound) return {};
       const sync = getRoomSync(view.state);
       if (!sync) throw new Error('createRoomUndo runs only with a sync plugin (createRoomSync).');
       // A state that takes other plugins, as when the paged layout starts or stops, starts every
@@ -161,16 +179,16 @@ export function createRoomUndo({ captureTimeout = 500 }: RoomUndoOptions = {}): 
         new UndoManager(sync.type, { trackedOrigins: new Set([sync.origin]), captureTimeout });
       manager = own;
       tracked = sync;
-      kept = true;
+      bound = view;
       const stop = records.watch({ manager: own, sync, state: () => view.state });
       return {
         update: () => records.reach(view.state),
         destroy() {
-          kept = false;
+          bound = null;
           stop();
           // The manager goes once no view has taken it over by the end of this change.
           queueMicrotask(() => {
-            if (kept || manager !== own) return;
+            if (bound || manager !== own) return;
             own.destroy();
             provideHistorySend(sync.origin, null);
             manager = null;
@@ -180,9 +198,9 @@ export function createRoomUndo({ captureTimeout = 500 }: RoomUndoOptions = {}): 
       };
     },
   });
-  const current = () => (manager ? { manager, records } : null);
+  const current = () => (manager && bound ? { manager, records, view: bound } : null);
   return provideUndoCommands(plugin, {
-    undo: stepping(current, 'undo'),
-    redo: stepping(current, 'redo'),
+    undo: stepping(current, 'undo', options),
+    redo: stepping(current, 'redo', options),
   });
 }

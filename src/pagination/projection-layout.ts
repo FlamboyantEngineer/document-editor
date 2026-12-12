@@ -6,6 +6,7 @@
 
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { renumberFootnotes } from '../engine/footnote-numbers.js';
+import { suggestionReading } from '../engine/suggestion-reading.js';
 import {
   type FragmentRules,
   projectDocument,
@@ -39,6 +40,7 @@ interface LayoutSource {
   /** The state the pages are laid out from, holding the canonical document (`followDocument`). */
   readonly source: EditorState;
   readonly canonical: EditorState;
+  readonly reading: ReturnType<typeof suggestionReading>;
   /** What the latest layout found, which this one starts from. */
   readonly memory?: LayoutMemory | undefined;
   /** Told of each section laid out, by how many of its blocks the engine laid out again. */
@@ -72,7 +74,7 @@ interface ProjectionLayout {
 
 /** The projection transaction onto the canonical document's pages, and the map after it. */
 function layOutProjection(
-  { projection, source, canonical, memory, onSection, onUnsettled }: LayoutSource,
+  { projection, source, canonical, reading, memory, onSection, onUnsettled }: LayoutSource,
   options: ProjectionLayoutOptions,
 ): ProjectionLayout {
   const metrics: PageMetric[] = [];
@@ -100,7 +102,13 @@ function layOutProjection(
   const target = projectDocument(source.doc, sections, { footnoteNumbering, hidden });
   const tr = projection.tr;
   repaginate(tr, target, options.fragmentRules);
-  const map = createProjectionMap(tr.doc, options.fragmentRules);
+  const map = createProjectionMap(
+    tr.doc,
+    options.fragmentRules,
+    reading.doc === canonical.doc
+      ? undefined
+      : { original: canonical.doc, mapping: reading.mapping },
+  );
   tr.setSelection(
     projectionSelection(map, canonical.selection, nearAfter(projection.selection, tr)),
   );
@@ -114,12 +122,15 @@ export function applyProjectionLayout(
   take: (session: Session, tr: Transaction) => void,
 ) {
   const { canonical, projection, options, rules, pace, view } = session;
-  const source = followDocument(session.source, canonical.doc, pace.restart);
+  const hidden = engine.hiddenSuggestion();
+  const markup = hidden === 'deletion' ? 'final' : hidden === 'insertion' ? 'original' : 'all';
+  const reading = suggestionReading(canonical.doc, markup);
+  const source = followDocument(session.source, reading.doc, pace.restart);
   session.source = source;
   pace.restart = false;
   const { memory, counter } = pace;
   const laid = layOutProjection(
-    { projection, source, canonical, memory, ...counter.reports },
+    { projection, source, canonical, reading, memory, ...counter.reports },
     { ...options, fragmentRules: rules, engine },
   );
   const { tr, metrics, footnoteNumbering, clipped } = laid;

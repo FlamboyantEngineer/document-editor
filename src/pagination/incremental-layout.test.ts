@@ -312,3 +312,26 @@ describe('incremental layout', () => {
     expect(reads).toBeLessThan(edited.length * 4);
   });
 });
+
+it('DOCE-PAGINATION-5.11 stops an alternating custom split before committing incremental pages and retries', () => {
+  const first = block(350);
+  const other = block(350, true);
+  const rules: LayoutRules = {
+    paragraph: { split: () => ({ head: block(10), tail: [other] }) },
+    heading: { split: () => ({ head: block(10), tail: [first] }) },
+  };
+  let pages = 0;
+  const layout = () =>
+    layoutSectionIncrementally({
+      blocks: [first],
+      key: 'custom',
+      state: () => '',
+      next: (queue, index) => layoutNextPage(queue, index, { pageHeight: PAGE_HEIGHT, rules }),
+      page: () => {
+        pages += 1;
+      },
+    });
+  expect(layout).toThrow(/Layout rule "heading".*no progress/u);
+  expect(pages).toBe(1);
+  expect(layOut([first]).pages).toHaveLength(1);
+});

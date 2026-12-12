@@ -128,6 +128,14 @@ async function loadedPackages(entry: string): Promise<string[]> {
 }
 
 describe('server entry packages', () => {
+  it('DOCE-ENTRY-2.7 keeps the optional room peers outside the root module graph', async () => {
+    const optional = /^(?:@y\/y|lib0)(?:\/|$)/u;
+    expect((await loadedPackages('src/index.ts')).filter((name) => optional.test(name))).toEqual(
+      [],
+    );
+    expect(await loadedPackages('src/components/document-session/room/index.ts')).toContain('@y/y');
+  }, 30_000);
+
   // Packages that draw the editor; a server entry that loads one installs and runs the browser stack.
   const VIEW_PACKAGES =
     /^(react|react-dom|react-aria|react-aria-components|react-stately|react-reconciler|@handlewithcare\/react-prosemirror|@flamboyantengineer\/ui-components\/rich-text-editor)$/;
@@ -160,7 +168,15 @@ describe('one home per name', () => {
   it('DOCE-ENTRY-3.1 exports each name from one entry of the package', () => {
     const root = fileURLToPath(new URL('../', import.meta.url));
     expect(packageEntries(root).map(({ entry }) => entry)).toEqual(
-      expect.arrayContaining(['.', './model', './host', './document', './import', './collab']),
+      expect.arrayContaining([
+        '.',
+        './model',
+        './host',
+        './document',
+        './import',
+        './collab',
+        './room',
+      ]),
     );
     const names = readEntryNames(root);
     expect(names['.']).toContain('DocumentEditor');

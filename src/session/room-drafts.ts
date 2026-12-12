@@ -2,23 +2,28 @@
 // adapter while the session is connected, and, when the room refuses a draft for belonging to an
 // older generation, what the draft held beyond the room's confirmed state merged into the new
 // generation's document, with the blocks that could not be placed left for the reader to settle.
-// The realtime library loads only with the offline module, on demand (DOCE-SESSION-3.1).
 
 import type { Schema } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import type { RoomDrafts } from '../collab/offline.js';
+import {
+  captureRoomDraft,
+  keepRoomDrafts,
+  type RoomDrafts,
+  sendRoomDocument,
+} from '../collab/offline.js';
 import { createElementId } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
-import type { EditorHost } from '../host/adapters.js';
+import type { EditorHost, HostError } from '../host/adapters.js';
 import type { RoomState } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
-import { accessDrafts } from './draft-access.js';
-import { createDraftReport, type DraftReport, type SessionLabels } from './draft-report.js';
+import type { DocumentSession } from './document-session.js';
+import { createDraftReport, type SessionLabels } from './draft-report.js';
 import { type MergeConflict, mergeDocuments } from './merge.js';
 import { findConflictVersion, type MergeChoice, resolveMergeConflict } from './merge-conflicts.js';
-import { readStored } from './open-document.js';
+import { failure, readStored } from './open-document.js';
 import type { OpenedRoom, RoomDraft } from './room-open.js';
+import type { RoomChoices } from './room-read.js';
 import { roomRefusal } from './room-status.js';
 import type { SessionStores } from './store-session.js';
 
@@ -30,64 +35,14 @@ interface RoomDraftsContext {
   stores: SessionStores;
   labels?: Partial<SessionLabels> | undefined;
   isCurrent: (room: OpenedRoom) => boolean;
+  setTemplate: DocumentSession['setTemplate'];
 }
 
-// What keeps the draft of the current connection: `keeper` once the offline module has loaded.
-interface Keeping {
-  stop: () => void;
-  keeper: RoomDrafts | null;
-  closed: boolean;
-  report: DraftReport;
-}
-
-const loadOffline = () => import('../collab/offline.js');
 const SWAPPED: Record<MergeChoice, MergeChoice> = { mine: 'theirs', theirs: 'mine', both: 'both' };
-type SendRoomDocument = Awaited<ReturnType<typeof loadOffline>>['sendRoomDocument'];
-
-// Keeps the room's draft once no leftover waits for the reader, so a reload keeps them too.
-async function keepDraft(context: RoomDraftsContext, keeping: Keeping, room: OpenedRoom) {
-  const { host, documentId, stores } = context;
-  const drafts = host.drafts;
-  if (!drafts || keeping.closed || stores.conflicts.get().length > 0) return;
-  let stopped = false;
-  keeping.stop = () => {
-    stopped = true;
-  };
-  const { keepRoomDrafts } = await loadOffline();
-  if (stopped || keeping.closed) return;
-  const kept = keepRoomDrafts({
-    documentId,
-    drafts,
-    connection: room.connection,
-    lifecycle: host.lifecycle,
-    restored: room.draft,
-    onKept: keeping.report.kept,
-  });
-  keeping.keeper = kept;
-  keeping.stop = () => {
-    kept.stop();
-    if (keeping.keeper === kept) keeping.keeper = null;
-  };
-}
-
-// The draft of a refused room's document as it is now, kept at once so a reload merges it too.
-// The refusal locks the document, so nothing changes while the offline module loads.
-async function refusedDraft(
-  { host, documentId }: RoomDraftsContext,
-  keeping: Keeping,
-  { room, opened }: { room: OpenedRoom; opened: RoomDraft },
-) {
-  const { captureRoomDraft } = await loadOffline();
-  const connection = room.connection;
-  const draft =
-    keeping.keeper?.capture() ?? captureRoomDraft(connection, { confirmed: opened.confirmed });
-  // A storage worker may take ownership of its buffers. The generation merge still needs them.
-  if (host.drafts)
-    void accessDrafts(host.drafts, documentId)
-      .put(structuredClone(draft))
-      .then(keeping.report.kept);
-  return draft;
-}
+const NO_STORAGE: HostError = failure(
+  'unavailable',
+  'This device cannot keep edits with unresolved changes. Resolve them to continue editing.',
+);
 
 // The room shows its own side of an unresolved edit. If that side deleted the block, restore
 // just its insertion from the merge, retaining any later room edits and other pending choices.
@@ -123,107 +78,151 @@ function currentDocument(context: RoomDraftsContext, room: OpenedRoom) {
   return { ...shown, state: held };
 }
 
-// A bound editor sends the settlement as usual. An unbound state sends it before publication,
-// so a provider's synchronous reload takes precedence over that state.
+// Send the settlement before retiring the choice, even if the view follows session state
+// asynchronously. A synchronous reload takes precedence over the settled state.
 function showDraftState(
   { stores: { document }, isCurrent }: RoomDraftsContext,
   room: OpenedRoom,
-  { state, send }: { state: EditorState; send: SendRoomDocument },
+  state: EditorState,
 ) {
   const shown = document.get();
   const { binding } = room;
   const currentBinding = () => isCurrent(room) && room.binding === binding;
   if (!shown || !currentBinding() || !binding.owns(state)) return false;
-  send(room.connection.doc, { from: shown.state, to: state });
+  if (binding.bound) {
+    if (!binding.commit(state)) return false;
+  } else sendRoomDocument(room.connection.doc, { from: shown.state, to: state });
   const current = document.get();
   if (!currentBinding()) return false;
   if (current?.state === shown.state) document.set({ ...current, state: binding.held(state) });
   return currentBinding();
 }
 
+function settleBlock(
+  context: RoomDraftsContext,
+  room: OpenedRoom,
+  {
+    leftover,
+    choice,
+    placements,
+  }: {
+    leftover: MergeConflict;
+    choice: MergeChoice;
+    placements: DocumentFile | null;
+  },
+) {
+  const shown = currentDocument(context, room);
+  if (!shown) return false;
+  const content = writeDocumentFile(shown.state.doc, { template: shown.pin });
+  const resolved = settleDraftConflict(content, leftover, { choice, placements });
+  if (resolved === content) return false;
+  const read = readStored(resolved, context.schema);
+  if (!read.ok) return false;
+  const change = replaceDocumentContent(shown.state, read.value.doc);
+  const { state, transactions } = shown.state.applyTransaction(change);
+  if (change.docChanged && !transactions.length) return false;
+  return showDraftState(context, room, state);
+}
+
+// Refuse recovery only once per connection. The provider may already have reported its refusal
+// before the document is displayed, or this can be the first visit, with no cached draft at all.
+function followRefusal(
+  room: OpenedRoom,
+  capture: () => RoomDraft,
+  onRefused: (draft: RoomDraft) => void,
+) {
+  let stopped = false;
+  const check = (state: RoomState) => {
+    if (stopped || roomRefusal(state)?.kind !== 'conflict') return;
+    stopped = true;
+    // Let the provider finish closing the refused socket before destroying it.
+    const draft = capture();
+    queueMicrotask(() => onRefused(draft));
+  };
+  const stop = room.connection.subscribe(check);
+  check(room.connection.getState());
+  return () => {
+    stopped = true;
+    stop();
+  };
+}
+
 /** A room session's drafts, for one room connection after another. */
 export function createRoomDrafts(context: RoomDraftsContext) {
-  const { schema, stores } = context;
+  const { stores, host, documentId, isCurrent } = context;
   const { conflicts } = stores;
+  const report = createDraftReport(context, stores.status);
   let placements: DocumentFile | null = null;
-  const keeping: Keeping = {
-    stop: () => undefined,
-    keeper: null,
-    closed: false,
-    report: createDraftReport(context, stores.status),
+  let keeper: RoomDrafts | null = null;
+  const stop = () => {
+    keeper?.stop();
+    keeper = null;
   };
-  const keep = (room: OpenedRoom) => keepDraft(context, keeping, room);
-
+  const choices = () => ({ conflicts: conflicts.get(), placements });
+  const retry = async (room: OpenedRoom) => {
+    if (!host.drafts && conflicts.get().length) room.draftError.set(NO_STORAGE);
+    else await keeper?.flush();
+    return isCurrent(room) && !room.draftError.get();
+  };
   return {
-    /**
-     * Starts on a connected room: merges `merged`, a draft of an older generation, into the room's
-     * document first, then keeps the room's draft.
-     */
-    start: async (room: OpenedRoom, merged: RoomDraft | null) => {
-      if (merged) {
-        const { mergeRoomDraft, sendRoomDocument } = await loadOffline();
-        const shown = currentDocument(context, room);
-        if (!shown) return;
-        placements = null;
-        const merge = mergeRoomDraft(shown.state, merged, {
-          schema,
-          onDeletedPlacements: (content) => {
-            placements = content;
-          },
-        });
-        if (merge.transaction) {
-          const state = shown.state.apply(merge.transaction);
-          if (!showDraftState(context, room, { state, send: sendRoomDocument })) return;
-        }
-        conflicts.set(merge.leftovers);
+    start: async (room: OpenedRoom, initial?: RoomChoices) => {
+      if (initial) {
+        placements = initial.placements;
+        conflicts.set(initial.conflicts);
       }
-      await keep(room);
+      if (!isCurrent(room)) return;
+      const kept = keepRoomDrafts({
+        documentId,
+        drafts: host.drafts,
+        connection: room.connection,
+        lifecycle: host.lifecycle,
+        restored: room.draft,
+        choices,
+        onKept: (result) => {
+          if (!isCurrent(room) || kept !== keeper) return;
+          report.kept(result);
+          if (conflicts.get().length) room.draftError.set(result.ok ? null : NO_STORAGE);
+        },
+      });
+      keeper = kept;
+      if (conflicts.get().length) await retry(room);
     },
-    /**
-     * Calls `onRefused` when the room refuses the draft the session opened on for its generation,
-     * once the connection's state change is through, with the draft of the document as it is by
-     * then: the reader may have gone on editing it since it opened.
-     */
-    follow: (room: OpenedRoom, onRefused: (draft: RoomDraft) => void) => {
-      const { draft } = room;
-      if (!draft) return () => undefined;
-      let refused = false;
-      const check = (state: RoomState) => {
-        if (refused || roomRefusal(state)?.kind !== 'conflict') return;
-        refused = true;
-        void refusedDraft(context, keeping, { room, opened: draft }).then(onRefused);
-      };
-      // The room may have refused it before the session follows.
-      const stop = room.connection.subscribe(check);
-      queueMicrotask(() => check(room.connection.getState()));
-      return stop;
-    },
-    /** Settles a leftover: the reader's version, the room's, or both; then keeps the draft. */
+    follow: (room: OpenedRoom, onRefused: (draft: RoomDraft) => void) =>
+      followRefusal(
+        room,
+        () => {
+          const draft =
+            keeper?.capture() ??
+            room.draft ??
+            captureRoomDraft(room.connection, { confirmed: null });
+          void keeper?.flush();
+          return draft;
+        },
+        onRefused,
+      ),
+    retry,
     resolve: async (room: OpenedRoom | null, id: string, choice: MergeChoice) => {
-      if (!room) return;
-      const { sendRoomDocument } = await loadOffline();
+      if (!room || !isCurrent(room) || room.pausing.get() || room.unreadable.get()) return;
       const leftover = conflicts.get().find((each) => each.id === id);
-      const shown = currentDocument(context, room);
-      if (!leftover || !shown) return;
-      const content = writeDocumentFile(shown.state.doc, { template: shown.pin });
-      const resolved = settleDraftConflict(content, leftover, { choice, placements });
-      if (resolved === content) return;
-      const read = readStored(resolved, schema);
-      if (!read.ok) return;
-      const change = replaceDocumentContent(shown.state, read.value.doc);
-      const { state, transactions } = shown.state.applyTransaction(change);
-      if (change.docChanged && !transactions.length) return;
-      if (!showDraftState(context, room, { state, send: sendRoomDocument })) return;
+      if (!leftover || room.access === 'read-only') return;
+      if (leftover.template) {
+        if (choice === 'both') return;
+        const result = await context.setTemplate(leftover.template[choice]);
+        if (!result.ok) {
+          if (isCurrent(room))
+            stores.status.set({ ...stores.status.get(), save: 'error', error: result.error });
+          return;
+        }
+      } else if (!settleBlock(context, room, { leftover, choice, placements })) return;
+      if (!isCurrent(room)) return;
       conflicts.set(conflicts.get().filter((each) => each !== leftover));
-      if (!conflicts.get().length) placements = null;
-      void keep(room);
+      if (!conflicts.get().length) {
+        placements = null;
+        room.draftError.set(null);
+      }
+      await keeper?.flush();
     },
-    /** Stops keeping the draft of the current connection. */
-    stop: () => keeping.stop(),
-    close: () => {
-      placements = null;
-      keeping.closed = true;
-      keeping.stop();
-    },
+    stop,
+    close: stop,
   };
 }

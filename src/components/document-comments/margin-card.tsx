@@ -2,7 +2,7 @@
 // hundreds of threads redraws the cards the caret moves between, not every card
 // (DOCE-COMMENTS-3.7). The panel's cards are compared the same way.
 
-import { memo, type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, type RefObject, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { SuggestionPolicy } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
@@ -11,7 +11,7 @@ import { useFocusHandOver } from './card-focus.js';
 import { hooks } from './comment-cards.js';
 import { type CardActions, type CommentItem, renderCommentCard } from './comment-items.js';
 import { isSameItem } from './same-items.js';
-import { cardElementId, focusCard, focusReplyOnPress } from './use-open-cards.js';
+import { focusCard, focusReplyOnPress } from './use-open-cards.js';
 
 /** A card as the margin and the panel draw one: its item and what it does. */
 export interface ShownCard {
@@ -43,13 +43,16 @@ const isSameCard = (previous: MarginCardProps, next: MarginCardProps) =>
 
 /** A card beside its anchor's page, whatever the page's size and orientation. */
 export const MarginCard = memo(function MarginCard({ item, offset = 0, actions }: MarginCardProps) {
+  const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   useFocusHandOver(ref);
   const replyOnActive = useReplyOnceActive(ref, actions.isActive);
   return (
     <div
       ref={ref}
-      id={cardElementId(item.key)}
+      id={id}
+      data-card-key={item.key}
+      data-thread-id={'thread' in item ? item.thread?.id : undefined}
       // Focused when its card opens from its text or a link; a press on the card itself, not one
       // of its controls, focuses its reply box.
       tabIndex={-1}

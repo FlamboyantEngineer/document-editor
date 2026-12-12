@@ -2,8 +2,9 @@
 // plugin under the editor's template, with the kinds and labels the host gives, whose citations
 // link where the host's references adapter says.
 
-import type { EditorState, Plugin } from 'prosemirror-state';
+import type { Plugin } from 'prosemirror-state';
 import { contentsKey } from '../../engine/contents.js';
+import { receiptsKey } from '../../engine/dispatch-receipt.js';
 import { type ContentsOptions, createContents } from '../../engine/index.js';
 import type { EditorHost } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
@@ -29,10 +30,13 @@ export function editorContents(latest: { readonly current: ContentsSource }): Pl
   });
 }
 
-/** The plugins of the editor's own a state lacks, leaving out a contents plugin the host installed. */
-export function lackedPlugins(state: EditorState, own: readonly Plugin[]): Plugin[] {
-  const hosts = contentsKey.get(state);
-  return own.filter(
-    (plugin) => !state.plugins.includes(plugin) && !(hosts && plugin.spec.key === contentsKey),
-  );
+// Keep a host's contents plugin and the editing extension's dispatch receipts. Check
+// the same way before scheduling a state update and when the host applies it.
+export function lackedPlugins(plugins: readonly Plugin[], own: readonly Plugin[]): Plugin[] {
+  return own.filter((plugin) => {
+    const key = plugin.spec.key;
+    if (key === contentsKey || key === receiptsKey)
+      return !plugins.some((installed) => installed.spec.key === key);
+    return !plugins.includes(plugin);
+  });
 }

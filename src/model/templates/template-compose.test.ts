@@ -53,7 +53,35 @@ function firstColumnWidth(cell: StoredNode): number | undefined {
   return isNumber(first) ? first : undefined;
 }
 
+const fields = (...keys: string[]) => ({
+  type: 'paragraph',
+  content: keys.map((key) => ({ type: 'variable', attrs: { key } })),
+});
+
 describe('composing imported documents', () => {
+  it('DOCE-IMPORT-3.2 preserves only fixed values referenced both before and after composition', () => {
+    const template = TEMPLATE([fields('new')]);
+    const file: DocumentFile = {
+      formatVersion: 1,
+      values: { person: 'Ann', old: 'old value', new: 'unused value', 'page.total': '3' },
+      sections: [
+        { header: { content: [fields('old')] }, content: [fields('person', 'page.total')] },
+      ],
+    };
+    const options = { template, newId: counter() };
+    expect(composeDocumentFile(file, options).values).toEqual({ person: 'Ann' });
+    expect(composeDocumentFile(file, { ...options, values: 'preserve' }).values).toEqual({
+      person: 'Ann',
+    });
+    expect(composeDocumentFile(file, { ...options, values: 'reset' }).values).toBeUndefined();
+    const sameHeader = { ...template, header: { content: [fields('old')] } };
+    expect(composeDocumentFile(file, { ...options, template: sameHeader }).values).toEqual({
+      old: 'old value',
+      person: 'Ann',
+    });
+    expect(file.values?.old).toBe('old value');
+  });
+
   it('DOCE-IMPORT-3.2 composes a wide run of unmatched blocks in order', () => {
     const content: StoredNode[] = Array.from({ length: 140_000 }, () => ({ type: 'paragraph' }));
     content[0] = paragraph('First');

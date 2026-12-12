@@ -5,7 +5,11 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { footnotePartLinks } from '../engine/footnote-anchors.js';
 import { idOf } from '../engine/footnote-model.js';
-import { footnoteDigitsAttrs, numberFootnoteParts } from '../engine/footnote-numbers.js';
+import {
+  footnoteDigitsAttrs,
+  type FootnoteNumbering,
+  numberFootnoteParts,
+} from '../engine/footnote-numbers.js';
 import {
   isAllowedAttribute,
   SNAPSHOT_DROPPED,
@@ -96,7 +100,7 @@ const footnoteKey = (page: number, id: string) => `${String(page)} ${id}`;
 export function numberFootnotes(
   trees: PrintTree[],
   doc: ProseMirrorNode,
-  numbering: 'document' | 'page' = 'document',
+  numbering: FootnoteNumbering = 'document',
 ) {
   const parts = numberFootnoteParts(doc, numbering);
   if (!parts.length) return;

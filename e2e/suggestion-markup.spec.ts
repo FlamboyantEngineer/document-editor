@@ -242,3 +242,62 @@ test.describe('DOCE-PAGINATION-11.12 pages laid out in a markup', () => {
     expect(await page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
   });
 });
+
+const paragraph = (text: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text }],
+});
+
+test('DOCE-PAGINATION-11.12 removes whole deleted blocks from editor, viewer, snapshot and layout print', async ({
+  page,
+}) => {
+  await open(page, '&markup=final');
+  const attrs = { author: 'Ann', suggestionKind: 'deletion', suggestionId: 'a0000005' };
+  const removed: StoredNode[] = Array.from({ length: 16 }, (_, index) => ({
+    type: 'paragraph',
+    attrs: { ...attrs, id: 'c' + String(index).padStart(7, '0') },
+    content: [
+      {
+        type: 'text',
+        text: 'Removed text',
+        marks: [{ type: 'deletion', attrs: { id: 'a0000005', author: 'Ann' } }],
+      },
+    ],
+  }));
+  const figure: StoredNode = {
+    type: 'figure',
+    attrs: {
+      ...attrs,
+      id: 'b0000001',
+      src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      alt: 'Deleted figure',
+      width: 125,
+      height: 125,
+    },
+  };
+  await load(page, {
+    formatVersion: 1,
+    sections: [{ content: [paragraph('Start'), ...removed, figure, paragraph('End')] }],
+  });
+  await expect(editorPages(page)).toHaveCount(1);
+  expect(await sheetsIn(page, 'all')).toBeGreaterThan(1);
+  expect(await sheetsIn(page, 'final')).toBe(1);
+  await page.evaluate(() => window.regressionLab.showViewer(Infinity, 'final'));
+  const viewer = page.locator('.de-document-viewer .pm-page');
+  await expect(viewer).toHaveCount(1);
+  await expect(viewer).toContainText('End');
+  await expect(viewer.locator('img')).toHaveCount(0);
+  const snapshot = await page.evaluate(() => window.regressionLab.snapshot({ markup: 'final' }));
+  for (const html of [snapshot, await layoutPrint(page, 'final')]) {
+    if (!html) throw new Error('Missing print');
+    const shown = await page.evaluate((source) => {
+      const body = new DOMParser().parseFromString(source, 'text/html').body;
+      return {
+        images: body.querySelectorAll('img').length,
+        pages: body.querySelectorAll('.pm-page').length,
+        text: body.textContent.replaceAll(/\s+/gu, ''),
+      };
+    }, html);
+    expect(shown).toEqual({ images: 0, pages: 1, text: 'StartEnd' });
+  }
+});

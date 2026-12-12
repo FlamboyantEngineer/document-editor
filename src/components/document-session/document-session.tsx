@@ -11,6 +11,7 @@ import {
   createDocumentSession,
   type DocumentSession,
   type DocumentSessionOptions,
+  type SessionOptions,
   type SessionStateUpdate,
 } from '../../session/document-session.js';
 import type { SessionStatus } from '../../session/status.js';
@@ -47,33 +48,39 @@ export function useSessionValue<T>(store: ValueStore<T>): T {
 }
 
 /**
- * Opens a document session while the component is shown, and again whenever the host, the
- * document or the mode changes; null until the first one opens, and while the one for a new host,
- * document or mode opens, never the previous one (DOCE-SESSION-1.6). The other options are read when a
- * session opens.
+ * Opens a store session while the component is shown, and again whenever the host or document
+ * id changes. Returns null while opening, including when switching documents (DOCE-SESSION-1.6).
+ * The other options are read when a session opens.
  */
 export function useDocumentSession(options: DocumentSessionOptions): DocumentSession | null {
-  // The session with what it was opened for: one opened for another host, document or mode is
+  return useSession(options, createDocumentSession);
+}
+
+/** Own one session per host and document id, with the factory fixed by the entry. */
+export function useSession<T extends SessionOptions>(
+  options: T,
+  open: (options: T) => DocumentSession,
+): DocumentSession | null {
+  // The session with what it was opened for: one opened for another host or document is
   // closed, and is never given out while its replacement opens.
   const [opened, setOpened] = useState<{
     session: DocumentSession;
-    host: DocumentSessionOptions['host'];
+    host: SessionOptions['host'];
   } | null>(null);
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
   }, [options]);
-  const { host, documentId, mode } = options;
+  const { host, documentId } = options;
   useEffect(() => {
-    const session = createDocumentSession({ ...latest.current, host, documentId, mode });
+    const session = open(latest.current);
     // The session is opened outside React, by this effect, and closes with it.
 
     setOpened({ session, host });
     return () => session.close();
-  }, [host, documentId, mode]);
+  }, [host, documentId, open]);
   const session = opened?.session;
-  const current =
-    session?.documentId === documentId && session.mode === mode && opened?.host === host;
+  const current = session?.documentId === documentId && opened?.host === host;
   return current ? session : null;
 }
 

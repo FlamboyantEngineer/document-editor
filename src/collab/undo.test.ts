@@ -21,6 +21,7 @@ import { redoCommand, undoCommand } from '../engine/undo-commands.js';
 import type { DocumentFile } from '../model/index.js';
 import { createRoomSync, readRoomSyncChange } from './sync.js';
 import { createRoomUndo } from './undo.js';
+import { undoKeptCount } from './undo-kept.js';
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -119,6 +120,113 @@ describe('shared document undo', () => {
     expect(text(b)).toBe('Title from BFirst paragraph.');
     expect(sharedDocument(b.doc)?.toJSON()).toEqual(b.state.doc.toJSON());
   });
+
+  it('DOCE-COLLAB-6.11 reports unavailable history on execution and keeps queries silent', () => {
+    const refusals: string[] = [];
+    const plugin = createRoomUndo({
+      onUnavailable: (direction, reason) => {
+        refusals.push(direction + ' ' + reason);
+      },
+    });
+    const a = headlessEditor(readFixture(FILE), { plugins: [plugin] });
+    expect(undoCommand(a.state)).toBe(false);
+    expect(run(a, redoCommand)).toBe(false);
+    type(a, 1, ' change');
+    expect(undoCommand(a.state)).toBe(true);
+    const before = a.state.doc;
+    a.destroy();
+    expect(undoCommand(a.state)).toBe(false);
+    expect(run(a, undoCommand)).toBe(false);
+    expect(undoCommand(a.state, a.dispatch, a.view)).toBe(false);
+    expect(a.state.doc).toBe(before);
+    expect(refusals).toEqual(['redo history', 'undo unbound', 'undo unbound']);
+  });
+
+  it.each([true, false])(
+    'DOCE-COLLAB-6.11 keeps a later heading level and undoes only independent fields, same field %s',
+    async (same) => {
+      const { a, b, sync } = pair();
+      const at = positionOf(a.state.doc, 'Title') - 1;
+      const title = a.state.doc.nodeAt(at);
+      if (!title) throw new Error('Missing title');
+      a.dispatch(
+        a.state.tr.setNodeMarkup(at, undefined, { ...title.attrs, level: 2, numbered: false }),
+      );
+      await sync();
+      b.dispatch(b.state.tr.setNodeAttribute(at, same ? 'level' : 'className', same ? 3 : 'other'));
+      type(b, 0, ' changed');
+      await sync();
+      expect(run(a, undoCommand)).toBe(true);
+      await sync();
+      const kept = { level: same ? 3 : 1, numbered: true, className: same ? '' : 'other' };
+      for (const editor of [a, b]) {
+        expect(editor.state.doc.nodeAt(at)?.attrs).toMatchObject(kept);
+        expect(text(editor)).toContain('Title changed');
+      }
+      expect(undoKeptCount(a.state)).toBe(same ? 1 : 0);
+      expect(run(a, redoCommand)).toBe(true);
+      await sync();
+      expect(b.state.doc.nodeAt(at)?.attrs).toMatchObject({
+        ...kept,
+        numbered: false,
+        level: same ? 3 : 2,
+      });
+      expect(run(a, undoCommand)).toBe(true);
+      await sync();
+      expect(b.state.doc.nodeAt(at)?.attrs).toMatchObject(kept);
+      expect(text(b)).toContain('Title changed');
+    },
+  );
+
+  it('DOCE-COLLAB-6.11 redoes an independent field while keeping a newer heading level', async () => {
+    const { a, b, sync } = pair();
+    const at = positionOf(a.state.doc, 'Title') - 1;
+    const title = a.state.doc.nodeAt(at);
+    if (!title) throw new Error('Missing title');
+    a.dispatch(
+      a.state.tr.setNodeMarkup(at, undefined, { ...title.attrs, level: 2, numbered: false }),
+    );
+    await sync();
+    expect(run(a, undoCommand)).toBe(true);
+    await sync();
+    b.dispatch(b.state.tr.setNodeAttribute(at, 'level', 3));
+    await sync();
+    expect(run(a, redoCommand)).toBe(true);
+    await sync();
+    expect(undoKeptCount(a.state)).toBe(1);
+    for (const editor of [a, b]) {
+      expect(editor.state.doc.nodeAt(at)?.attrs).toMatchObject({ level: 3, numbered: false });
+    }
+  });
+
+  it.each([2, 1])(
+    'DOCE-COLLAB-6.11 retains a peer heading choice of %s and reverses the independent class',
+    async (level) => {
+      const { a, b, sync } = pair();
+      const at = positionOf(a.state.doc, 'First') - 1;
+      const first = a.state.doc.nodeAt(at);
+      const heading = a.state.schema.nodes.heading;
+      if (!first || !heading) throw new Error('Missing heading or paragraph');
+      a.dispatch(
+        a.state.tr.setNodeMarkup(at, heading, { ...first.attrs, level: 1, className: 'banner' }),
+      );
+      await sync();
+      b.dispatch(b.state.tr.setNodeAttribute(at, 'level', 2));
+      await sync();
+      if (level === 1) {
+        b.dispatch(b.state.tr.setNodeAttribute(at, 'level', 1));
+        await sync();
+      }
+      expect(run(a, undoCommand)).toBe(true);
+      await sync();
+      for (const editor of [a, b]) {
+        const block = editor.state.doc.nodeAt(at);
+        expect(block?.type.name).toBe('heading');
+        expect(block?.attrs).toMatchObject({ level, className: '' });
+      }
+      expect(undoKeptCount(a.state)).toBe(1);
+    },
+  );
 
   it('DOCE-COMMENTS-2.42 undoes the writer’s edits in a room, never their threads’ anchors', async () => {
     const { a, sync } = pair();

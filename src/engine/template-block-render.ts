@@ -11,6 +11,7 @@ import {
 } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { storedValue } from '../model/document-values.js';
+import { TEMPLATE_BLOCK_TOKEN, templateBlockKeys } from '../model/format/fixed-values.js';
 import { isString } from '../utils/value-guards.js';
 import { stringOrNull } from './attr-values.js';
 import { identifyOutput, outputIds, sameOutputContent } from './script-output.js';
@@ -18,16 +19,12 @@ import { identifyOutput, outputIds, sameOutputContent } from './script-output.js
 /** The text a template block shows for a variable's key; empty for none. */
 export type TemplateValue = (key: string) => string;
 
-const TOKEN = /\{\{\s*([\w.-]+)\s*\}\}/g;
-
 /** The keys a template block's markup shows: its tracked keys, else the keys of its tokens. */
 export function listTemplateBlockKeys(node: ProseMirrorNode): string[] {
-  const tracked = String(node.attrs.trackedKeys ?? '')
-    .split(/[\s,]+/)
-    .filter(Boolean);
-  if (tracked.length) return [...new Set(tracked)];
-  const source = String(node.attrs.templateHtml ?? '');
-  return [...new Set(Array.from(source.matchAll(TOKEN), (match) => match[1] ?? ''))];
+  return templateBlockKeys(
+    String(node.attrs.templateHtml ?? ''),
+    String(node.attrs.trackedKeys ?? ''),
+  );
 }
 
 const NO_VALUE: TemplateValue = () => '';
@@ -42,7 +39,9 @@ function filledBody(source: string, owner: Document, valueOf: TemplateValue) {
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
     const value = text.nodeValue ?? '';
     if (value.includes('{{')) {
-      text.nodeValue = value.replaceAll(TOKEN, (_token, key: string) => valueOf(key));
+      text.nodeValue = value.replaceAll(TEMPLATE_BLOCK_TOKEN, (_token, key: string) =>
+        valueOf(key),
+      );
     }
   }
   return body;

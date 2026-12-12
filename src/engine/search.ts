@@ -12,11 +12,13 @@ import {
   Transaction,
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { type DispatchStatus, dispatchWithReceipt } from './dispatch-receipt.js';
 import { isEditRangeLocked } from './edit-lock.js';
+import { activeMarkup } from './editor-reading.js';
 import { replaceMarkedText } from './replace-text.js';
 import { scrollRangeIntoView } from './reveal.js';
 import { searchHistoryKey, willCloseSearchHistory } from './search-history.js';
-import { allMatches, eachMatch, getMatchAt, type MatchList, NO_MATCHES } from './search-matches.js';
+import { eachMatch, getMatchAt, type MatchList, NO_MATCHES } from './search-matches.js';
 import { followShown } from './search-shown.js';
 import {
   applySearch,
@@ -64,7 +66,7 @@ export function createSearch(scope: SearchScope = 'find'): Plugin<SearchState> {
     key: searchKeys[scope],
     state: {
       init: () => NO_SEARCH,
-      apply: (tr, value) => applySearch(scope, tr, value),
+      apply: (tr, value, state) => applySearch(scope, tr, { value, markup: activeMarkup(state) }),
     },
     view: (view) => followShown(view, { key: searchKeys[scope], meta: (drawn) => ({ drawn }) }),
     appendTransaction(transactions, _previous, state) {
@@ -174,20 +176,66 @@ export function anyReplaceable(state: EditorState, list: MatchList): boolean {
   return false;
 }
 
+function replaceAllPlan(state: EditorState, replacement: string, scope: SearchScope) {
+  const matches = searchState(state, scope)?.matches ?? [];
+  const eligible = replaceableMatches(state, matches);
+  const tr = state.tr;
+  let replaced = 0;
+  let locked =
+    eligible.length === matches.length
+      ? 0
+      : matches.filter((match) => isEditRangeLocked(state, match)).length;
+  for (const { match, marks } of eligible.toReversed()) {
+    // A host policy may depend on content changed by a preceding replacement.
+    if (tr.doc !== state.doc && isEditRangeLocked(state, match, tr.doc)) {
+      locked += 1;
+      continue;
+    }
+    const count = tr.steps.length;
+    replaceMarkedText(tr, { ...match, marks }, replacement);
+    if (tr.steps.length > count) replaced += 1;
+  }
+  noteReplacedAll(tr);
+  return {
+    tr: scope === 'find' ? tr.scrollIntoView() : tr,
+    count: { replaced, skipped: matches.length - replaced, locked },
+  };
+}
+
+/** How many replacements committed, and how many results were skipped, including locked ones. */
+export interface ReplacementCount {
+  readonly replaced: number;
+  readonly skipped: number;
+  readonly locked: number;
+}
+
+/** Replace all on a live view. Announce only the count accepted by the editor or host. */
+export function replaceAllMatchesWithResult(
+  view: EditorView,
+  replacement: string,
+  {
+    scope = 'find',
+    onCommit,
+  }: { scope?: SearchScope; onCommit?: (count: ReplacementCount) => void } = {},
+): ReplacementCount & { status: DispatchStatus } {
+  const { tr, count } = replaceAllPlan(view.state, replacement, scope);
+  const status = !tr.docChanged
+    ? 'refused'
+    : dispatchWithReceipt(view, tr, {
+        dispatch: (change) => dispatchReplacement(change, view.dispatch, view),
+        onCommit: () => onCommit?.(count),
+      });
+  if (status === 'committed') return { status, ...count };
+  return { status, replaced: 0, locked: count.locked, skipped: count.skipped + count.replaced };
+}
+
 /** Replaces each match of a search the writer may replace, as one change; the others stay found. */
 export function replaceAllMatches(replacement: string, scope: SearchScope = 'find'): Command {
   return (state, dispatch, view) => {
-    const list = searchState(state, scope)?.list ?? NO_MATCHES;
-    if (!dispatch) return anyReplaceable(state, list);
-    const tr = state.tr;
-    for (const { match, marks } of replaceableMatches(state, allMatches(list)).toReversed()) {
-      // A host policy may depend on content changed by a preceding replacement.
-      if (tr.doc !== state.doc && isEditRangeLocked(state, match, tr.doc)) continue;
-      replaceMarkedText(tr, { ...match, marks }, replacement);
-    }
+    if (!dispatch) return anyReplaceable(state, searchState(state, scope)?.list ?? NO_MATCHES);
+    const { tr } = replaceAllPlan(state, replacement, scope);
     if (!tr.docChanged) return false;
-    noteReplacedAll(tr);
-    dispatchReplacement(scope === 'find' ? tr.scrollIntoView() : tr, dispatch, view);
+    dispatchReplacement(tr, dispatch, view);
     return true;
   };
 }

@@ -15,8 +15,10 @@ Verification: `src/engine/tables.test.ts`
 
 `moveTableLine(line, to)` shall move a row or column of a table to the index `to`, taking along the rows or columns a merged cell spans, and select it where it lands, as one change. It shall refuse a move that stays in place, leaves the table or lands inside the rows or columns it moves. A moved row keeps its identity and writer, and cells moved across a header boundary take the header or body role at their destination.
 
-Implementation: `src/engine/tables.ts`
-Verification: `src/engine/tables.test.ts`
+Moving a row in a room changes its place by row ID. A writer typing into that row concurrently or after the move shall keep their text, including through Undo and Redo of the move. The same row and cell IDs must occur once, with the original marks.
+
+Implementation: `src/engine/tables.ts`, `src/engine/table-line-moves.ts`, `src/collab/placement-read.ts`
+Verification: `src/engine/tables.test.ts`, `src/collab/placement.test.ts`
 
 ### DOCE-TABLES-1.3 - Moving from the keyboard
 
@@ -73,8 +75,10 @@ When two writers change one table's rows and columns at the same moment, such as
 - An undo of a row or column change takes back the writer's own change alone, leaves the table as the shared document reads it by its columns, and takes back only the columns its own change added or removed. A row added and then undone after another writer added a column goes, and their column stays. A column added and then undone after another writer added a row goes, with that row's empty cell in it. A row or column deleted comes back with an empty cell in each column or row another writer added since.
 - A room's guard reads a table the same way (DOCE-COLLAB-7.2): a writer who may only suggest may type into an unwritten cell, and their text is their suggestion, but may not add, remove or reorder a column. The guard refuses a cell that names no column, a column the table never held, or one the same change takes out, which no reader would show; it admits a cell of a column another writer took out meanwhile, as a row added at that moment holds. Spans two writers' changes left crossing are read cut, so both writers' changes are admitted.
 
-Implementation: `src/model/table-columns.ts`, `src/engine/element-ids.ts`, `src/engine/object-views.ts`, `src/collab/table-read.ts`, `src/collab/table-diff.ts`, `src/collab/table-replay.ts`, `src/collab/delta.ts`, `src/collab/room-layout.ts`, `src/collab/replay.ts`, `src/collab/diff.ts`, `src/collab/guard-shape.ts`, `src/collab/sync-binding.ts`, `src/collab/undo-log.ts`, `src/collab/undo-inverse.ts`, `src/collab/undo-tables.ts`, `src/collab/guard-positions.ts`
-Verification: `src/collab/table-columns-room.test.ts`, `src/collab/table-headers-room.test.ts`, `e2e/session-room-tables.spec.ts`, `src/engine/object-views.test.ts`, `e2e/table-selection.spec.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-room-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`, `src/engine/tables.test.ts`
+A room reads row order by the stable row IDs named in a move (DOCE-COLLAB-4.9). Concurrent additions keep their own slots. A missing or ambiguous target shall cause a recoverable conflict. Cell contents remain attached to their shared types as the row moves.
+
+Implementation: `src/model/table-columns.ts`, `src/engine/element-ids.ts`, `src/engine/object-views.ts`, `src/collab/table-read.ts`, `src/collab/table-diff.ts`, `src/collab/table-replay.ts`, `src/collab/delta.ts`, `src/collab/room-layout.ts`, `src/collab/replay.ts`, `src/collab/diff.ts`, `src/collab/guard-shape.ts`, `src/collab/sync-binding.ts`, `src/collab/undo-log.ts`, `src/collab/undo-inverse.ts`, `src/collab/undo-tables.ts`, `src/collab/guard-positions.ts`, `src/collab/placement-read.ts`, `src/collab/placement-write.ts`
+Verification: `src/collab/table-columns-room.test.ts`, `src/collab/table-headers-room.test.ts`, `e2e/session-room-tables.spec.ts`, `src/engine/object-views.test.ts`, `e2e/table-selection.spec.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-room-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`, `src/engine/tables.test.ts`, `src/collab/placement.test.ts`
 
 ### DOCE-TABLES-1.9 - Pasting cells
 

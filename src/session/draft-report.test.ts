@@ -8,6 +8,7 @@ import type { EditorHost } from '../host/adapters.js';
 import { createMemoryHost, type MemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
+import { createRoomSession } from './room-session.js';
 
 const DOCUMENT: DocumentFile = {
   formatVersion: 1,
@@ -91,10 +92,9 @@ describe('drafts the host cannot keep', () => {
     const memory = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
     memory.memory.failNext('drafts.put', { kind: 'unavailable' }, 100);
     const { host, told } = withFeedback(memory);
-    const session = createDocumentSession({
+    const session = createRoomSession({
       host: { ...host, collaboration: rooms.adapter('ada') },
       documentId: 'doc',
-      mode: 'room',
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);

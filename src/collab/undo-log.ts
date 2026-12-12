@@ -30,7 +30,8 @@ import { transactionMeta } from '../utils/transaction-meta.js';
 import { readRoomSyncChange } from './sync.js';
 import { readCollabRebase } from './sync-bring.js';
 import { narrowInverse } from './undo-narrow.js';
-import { restyledRange, restyleInverse } from './undo-restyle.js';
+import { peerChanges, restyleInverse, type StylePart } from './undo-restyle.js';
+import { type PeerStyle, styledBlock } from './undo-style.js';
 
 /**
  * Whose a logged step is: the writer's own (an undo takes it back), another writer's, derived
@@ -48,17 +49,22 @@ export interface LoggedStep {
   readonly kind: LoggedKind;
   /** Whether it adds, removes, joins, retypes or wraps blocks, not only text and formatting. */
   readonly structural: boolean;
+  /** The shared transaction wrote only an order record. */
+  placement: boolean;
   /** The text blocks it changed, whole, in the document after it; null for none. */
   readonly blocks: Range | null;
   /** What it changed, in the document after it, when it adds or removes table rows or cells. */
   readonly cells: Range | null;
   /** The writer's own steps: the step that takes it back, on the document after it. */
   readonly inverse: Step | null;
+  /** A text block's markup just after the writer styled it, without retaining its contents. */
+  readonly styled: Node | null;
+  readonly peerStyle: PeerStyle | null;
   /**
    * A step the undo manager made by reverting items that changed only marks and block attributes:
    * the mark and attribute steps that take it back, in place of `inverse`.
    */
-  readonly restyle: readonly Step[] | null;
+  readonly restyle: readonly StylePart[] | null;
   /** The writer's own change of a table's columns: each column it changed, with its key before. */
   readonly columns: ColumnChanges | null;
   /** Another writer's steps: what it inserted, in the document after it. */
@@ -88,6 +94,8 @@ export interface StepLog {
   reach(link: LogLink): void;
   /** The numbers of the writer's own steps taken in since the last call. */
   takeOwn(): number[];
+  /** The first step awaiting capture, if a plugin update ran before the manager. */
+  readonly pending: number | undefined;
   /** Forgets the steps before `index`. */
   forget(index: number): void;
 }
@@ -208,7 +216,7 @@ function localKind(tr: Transaction): LoggedKind {
 // Whose each step of a transaction is.
 function kindsOf(tr: Transaction): LoggedKind[] {
   const change = readRoomSyncChange(tr);
-  if (!change) return tr.steps.map(() => localKind(tr));
+  if (!change) return Array<LoggedKind>(tr.steps.length).fill(localKind(tr));
   const shared: LoggedKind = change.kind === 'undo' ? 'own' : 'other';
   const rebase = readCollabRebase(tr);
   if (!rebase) return tr.steps.map(() => shared);
@@ -265,25 +273,24 @@ function logStep(
       if (range[3] > range[2]) inserted.push([range[2], range[3]]);
     });
   const identity = isIdentityStep(step, before);
-  const logged: LoggedStep = {
+  const own = kind === 'own' && !identity;
+  return {
     map,
     kind,
+    placement: false,
+    ...(kind === 'other'
+      ? peerChanges(step, { before, after })
+      : { peerStyle: null, restyled: null }),
     structural: !identity && isStructural(step, before),
     blocks: range && [blockAround(after, range[0], false), blockAround(after, range[1], true)],
     cells: range && !identity && changesTableParts(step, before) ? range : null,
-    inverse:
-      kind !== 'own' || identity
-        ? null
-        : reverted
-          ? narrowInverse(step, before, after)
-          : step.invert(before),
-    restyle: kind === 'own' && reverted && !identity ? restyleInverse(before, after) : null,
+    styled: own ? styledBlock(step, after) : null,
+    inverse: !own ? null : reverted ? narrowInverse(step, before, after) : step.invert(before),
+    restyle: own && reverted ? restyleInverse(before, after) : null,
     columns: kind === 'own' ? changedColumns(step, before) : null,
     inserted,
-    restyled: kind === 'other' ? restyledRange(step, before, after) : null,
     mirror,
-  };
-  return logged;
+  } satisfies LoggedStep;
 }
 
 /** The link a transaction adds after `parent`. */
@@ -356,6 +363,9 @@ export function createStepLog(): StepLog {
       link.parent = null;
       reached = link;
     },
+    get pending() {
+      return own[0];
+    },
     takeOwn() {
       const taken = own;
       own = [];
@@ -363,6 +373,10 @@ export function createStepLog(): StepLog {
     },
     forget(index) {
       if (index <= start) return;
+      // A transaction with no net change may never have produced a manager event. Its
+      // pending step numbers must not attach to the next item after pruning.
+      own = own.filter((step) => step >= index);
+      local = local.filter((step) => step >= index);
       steps = steps.slice(index - start);
       start = index;
     },

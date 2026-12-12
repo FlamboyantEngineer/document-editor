@@ -12,10 +12,7 @@ import type { OpenedComment } from './comment-focus.js';
 import type { CommentItem } from './comment-items.js';
 import { useCommentPointer } from './comment-pointer-controls.js';
 import type { ClickedAnchor } from './document-pointer.js';
-import { useRevealActiveCard } from './reveal-card.js';
-
-/** The element id of a margin card, by its item's key. */
-export const cardElementId = (key: string) => `de-comment-card-${key}`;
+import { findCard, useRevealActiveCard } from './reveal-card.js';
 
 /** The key of the card a click on its text opens, among the items the margin shows. */
 function itemKeyOf(anchor: ClickedAnchor, items: readonly CommentItem[]): string | null {
@@ -120,8 +117,13 @@ function useOpenCards({ items, markers, layer, startThread }: OpenCardsOptions) 
   useLayoutEffect(() => {
     const request = focusing.current;
     if (!request || !layer) return;
-    const card = layer.ownerDocument.getElementById(cardElementId(request.key));
-    if (focusCard(card, request.target)) focusing.current = null;
+    // Blurring a different editor can synchronously commit a transaction. Let this commit
+    // finish first, and ignore superseded requests and unmounted margins.
+    queueMicrotask(() => {
+      if (focusing.current !== request || !layer.isConnected) return;
+      const card = findCard(layer, request.key);
+      if (focusCard(card, request.target)) focusing.current = null;
+    });
   });
   return { openKeys, onOpenChange, openCard, focusOn };
 }

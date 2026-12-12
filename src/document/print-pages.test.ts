@@ -13,12 +13,15 @@ import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { TextLine } from '../layout-engine/line-table.js';
 import { placeMath } from '../layout-engine/math-atoms.js';
 import { BASE_TEMPLATE, type TemplateFile } from '../model/index.js';
+import { createBlockEdges } from '../pagination/block-edges.js';
 import { canonicalDecorations } from '../pagination/canonical-decorations.js';
 import { engineMath } from '../pagination/engine-math.js';
 import { engineNumbers } from '../pagination/engine-numbers.js';
 import { engineObjects } from '../pagination/engine-objects.js';
 import { forcedRegions } from '../pagination/forced-regions.js';
+import { markLayout } from '../pagination/layout-marks.js';
 import { pagesLayout } from '../pagination/pages-layout.js';
+import { createPaginationCounter } from '../pagination/pagination-stats.js';
 import { createProjectionMap } from '../pagination/projection-map.js';
 import { createPagesTextEngine } from '../pagination/text-engine.js';
 import type { DrawnLines } from '../pagination/text-engine-types.js';
@@ -1334,4 +1337,41 @@ describe('lists of contents drawn from the layout', () => {
     expect(printed.querySelector('.de-contents')).toBeNull();
     expect(printed.querySelector('.toc-block')?.textContent).toBe('');
   });
+});
+
+it('DOCE-PAGINATION-10.4 draws the nested figure at its fitted height in the editor and print', () => {
+  const figure = node('figure', { dataId: 'f', width: 300, height: 1200, src: 'image.png' }, [
+    node('figure_caption', null, [text('A caption')]),
+  ]);
+  const doc = pagesDocument([page([node('blockquote', null, [figure])])]);
+  const original = pagesState(doc, stubEngine(), [createBlockEdges()]);
+  const metrics = [
+    {
+      available: 90,
+      used: 90,
+      stacked: 90,
+      blocks: [90],
+      tops: [0],
+      header: 10,
+      footer: 0,
+      footnotes: 0,
+      fittedFigures: [{ id: 'f', height: 90 }],
+    },
+  ];
+  const state = original.apply(
+    markLayout(original.tr, { metrics, stats: createPaginationCounter(() => 0).stats() }),
+  );
+  const view = new EditorView(document.createElement('div'), { state });
+  views.push(view);
+  const layout = pagesLayout(state);
+  if (!layout) throw new Error('Missing pages layout');
+  const print = new DOMParser().parseFromString(
+    renderLayoutPrintPage(layout, BASE_TEMPLATE),
+    'text/html',
+  );
+  for (const drawing of [view.dom, print]) {
+    const picture = drawing.querySelector('figure');
+    expect(picture?.style.getPropertyValue('--de-figure-room')).toBe('90px');
+    expect(picture?.getAttribute('data-figure-height')).toBe('1200');
+  }
 });

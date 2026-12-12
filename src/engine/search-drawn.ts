@@ -29,7 +29,7 @@ export interface Marking {
 }
 
 /** Makes a match's mark, the current match's marked as such. */
-type MarkMatch = (match: SearchMatch, current: boolean) => Decoration;
+type MarkMatch = (match: SearchMatch, current: boolean) => Decoration[];
 
 /** Whether every match is marked. */
 export const marksAll = (value: Marking) => value.list.length <= MARKED_ALL_LIMIT;
@@ -69,11 +69,12 @@ export function isMarked(value: Marking, index: number): boolean {
 /** The marks of a search's matches, made again. */
 export function markMatches(doc: ProseMirrorNode, value: Marking, mark: MarkMatch) {
   const { start, end } = markedSpan(value);
-  const marks = matchesBetween(value.list, start, end).map((match, index) =>
+  const marks = matchesBetween(value.list, start, end).flatMap((match, index) =>
     mark(match, start + index === value.current),
   );
   const current = getMatchAt(value.list, value.current);
-  if (current && (value.current < start || value.current >= end)) marks.push(mark(current, true));
+  if (current && (value.current < start || value.current >= end))
+    marks.push(...mark(current, true));
   return DecorationSet.create(doc, marks);
 }
 

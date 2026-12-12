@@ -12,6 +12,22 @@ import { setLink } from './object-commands.js';
 // A web address at the end of the text, after its start, a space or an opening bracket or quote.
 const TYPED_ADDRESS = /(?<=^|[\s([{<"'“‘])(?:https?:\/\/|www\.)[^\s<>]+$/iu;
 
+// A shortcut inside an address would change where it points before the writer finishes typing.
+// Intercept only punctuation that can complete a mark or a typography rule. Leave the space
+// after the address to the link rule, and ordinary characters to the browser.
+export const literalAddress = new InputRule(
+  /(?<=^|[\s([{<"'“‘])(?:https?:\/\/|www\.)[^\s<>]*[-._*~\u0060)"'=]$/iu,
+  (state, match, ...[start, end, typed]: [number, number, string]) =>
+    typed ? state.tr.insertText(typed, start + match[0].length - typed.length, end) : state.tr,
+  { undoable: false, inCodeMark: false },
+);
+
+const brackets = new Map([
+  [')', '('],
+  [']', '['],
+  ['}', '{'],
+]);
+
 // Punctuation that ends a sentence around an address rather than belonging to it.
 const TRAILING = /[.,;:!?'"”’]+$/u;
 
@@ -31,7 +47,10 @@ function endingAddress(text: string): EndingAddress | null {
   if (!typed) return null;
   let address = typed.replace(TRAILING, '');
   // A closing bracket the address does not open belongs to the sentence.
-  while (address.endsWith(')') && count(address, '(') < count(address, ')')) {
+  while (address.length) {
+    const close = address.slice(-1);
+    const open = brackets.get(close);
+    if (!open || count(address, open) >= count(address, close)) break;
     address = address.slice(0, -1).replace(TRAILING, '');
   }
   const href = /^www\./iu.test(address) ? `https://${address}` : address;

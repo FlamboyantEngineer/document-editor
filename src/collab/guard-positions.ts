@@ -12,6 +12,7 @@ import {
   type RelativeJSON,
   relativeJSONOf,
 } from './guard-items.js';
+import { sharedOrder, translate } from './placement-positions.js';
 import { isFlowContainer, isWrapper } from './room-layout.js';
 import { readPieces } from './table-read.js';
 
@@ -270,8 +271,13 @@ function indexIn(place: Place, local: number): number {
  * compared in the shared type's indexes, not turned back into one of those positions.
  */
 export function createGuardPositions(root: Type, doc: Node) {
-  const { ordered, byType } = buildPlaces(root, doc);
-  const indexAt = (pos: number, assoc = 0) => placeIndexAt(ordered, { pos, assoc, doc });
+  const raw = sharedOrder(root, doc);
+  const physical = translate(doc, raw);
+  const { ordered, byType } = buildPlaces(root, raw);
+  const indexAt = (position: number, assoc = 0) => {
+    const pos = physical(position);
+    return pos === null ? null : placeIndexAt(ordered, { pos, assoc, doc: raw });
+  };
   // The index a relative position names, read once for each position.
   const resolved = new WeakMap<RelativeJSON, Named | null>();
   const named = (doc: Doc, value: RelativeJSON) => {

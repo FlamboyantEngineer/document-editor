@@ -18,6 +18,7 @@ import { DOMSerializer } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { insertMath } from '../../engine/index.js';
+import { followPaste } from '../../engine/paste-bookmarks.js';
 import { hostResult } from '../../host/host-result.js';
 import type { AssetAdapter, EditorHost, FeedbackAdapter } from '../../host/index.js';
 import { createFigure } from '../../model/schema/caption-content.js';
@@ -25,7 +26,7 @@ import type { ImageSize } from '../../model/schema/image-size.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { newFigureBox } from './figure-size.js';
 import { fileImageSize } from './natural-size.js';
-import { insertAt, insertFigureAt, type PastePlace } from './paste-place.js';
+import { insertAt, insertFiguresAt, type PastePlace } from './paste-place.js';
 import { hasUnsizedAddresses, sizeAddresses } from './pasted-addresses.js';
 import { hasPastedImages, hasPastedMath, hasPastedText, pastedImages } from './pasted-images.js';
 
@@ -151,8 +152,15 @@ async function insertMathImages(
   if (maths.some((math) => math === null)) return false;
   if (!canTake(view) || options.isCurrent?.() === false) return true;
   let place = at;
-  for (const math of maths)
-    if (math) place = insertAt(view, place, () => insertMath(math.source, math));
+  for (const math of maths) {
+    if (!math) continue;
+    const next = insertAt(view, place, () => insertMath(math.source, math));
+    if (!next) {
+      refuse(options, options.pasteAgain);
+      break;
+    }
+    place = next;
+  }
   return true;
 }
 
@@ -163,13 +171,17 @@ async function insertFigures(
   { files, at }: { files: File[]; at: PastePlace },
   options: FigurePasteOptions,
 ) {
-  if (await insertMathImages(view, { files, at }, options)) return;
-  const stored = await uploadAll(view, files, options);
-  if (!stored || !canTake(view) || options.isCurrent?.() === false) return;
-  let place = at;
-  stored.forEach((asset, index) => {
-    place = insertFigureAt(view, place, { ...asset, alt: files[index]?.name ?? '' });
-  });
+  const tracking = followPaste(view, at.selection);
+  try {
+    const place: PastePlace = { ...at, bookmark: tracking?.id };
+    if (await insertMathImages(view, { files, at: place }, options)) return;
+    const stored = await uploadAll(view, files, options);
+    if (!stored || !canTake(view) || options.isCurrent?.() === false) return;
+    const images = stored.map((asset, index) => ({ ...asset, alt: files[index]?.name ?? '' }));
+    if (!insertFiguresAt(view, place, images)) refuse(options, options.pasteAgain);
+  } finally {
+    tracking?.release();
+  }
 }
 
 // A stored image of pasted HTML written as a figure's markup, at the size a new figure takes where

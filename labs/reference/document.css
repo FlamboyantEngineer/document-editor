@@ -1290,10 +1290,14 @@ div.de-host-view {
      way to the caption, its width kept and its picture drawn whole in it (DOCE-PAGINATION-10.4).
      A figure of the page's own content is no taller than the room its page's header and footer
      leave, below. */
-  max-height: calc(
-    var(--doc-page-height) - var(--doc-page-margin-top, 0px) - var(--doc-page-margin-bottom, 0px) -
-      var(--doc-page-header-height, 0px) - var(--doc-page-header-content-gap, 0px) -
-      var(--doc-page-footer-height, 0px) - var(--doc-page-footer-content-gap, 0px)
+  max-height: var(
+    --de-figure-room,
+    calc(
+      var(--doc-page-height) - var(--doc-page-margin-top, 0px) -
+        var(--doc-page-margin-bottom, 0px) - var(--doc-page-header-height, 0px) -
+        var(--doc-page-header-content-gap, 0px) - var(--doc-page-footer-height, 0px) -
+        var(--doc-page-footer-content-gap, 0px)
+    )
   );
 }
 

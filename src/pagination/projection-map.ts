@@ -12,6 +12,8 @@ import { mapStepRange, mirrorStep } from './projection-steps.js';
 
 /** The positions between a paged projection and the canonical whole document it shows. */
 export interface ProjectionMap {
+  /** The map goes through a temporary suggestion decision as well as the page transform. */
+  readonly isReading: boolean;
   readonly projection: ProseMirrorNode;
   readonly canonical: ProseMirrorNode;
   /**
@@ -92,11 +94,15 @@ interface Inverse {
 }
 
 function mapFrom(
-  docs: { readonly projection: ProseMirrorNode; readonly canonical: ProseMirrorNode },
+  docs: {
+    readonly projection: ProseMirrorNode;
+    readonly canonical: ProseMirrorNode;
+    readonly isReading?: boolean;
+  },
   forward: Mapping,
   inverse: Inverse = { backward: null },
 ): ProjectionMap {
-  const { projection, canonical } = docs;
+  const { projection, canonical, isReading = false } = docs;
   const positions = () => {
     inverse.backward ??= forward.invert();
     return { projection, canonical, forward, backward: inverse.backward };
@@ -108,15 +114,16 @@ function mapFrom(
     docs: { readonly projection: ProseMirrorNode; readonly canonical: ProseMirrorNode },
   ) => {
     if (movesNothing(maps.before) && movesNothing(maps.after))
-      return mapFrom(docs, forward, inverse);
+      return mapFrom({ ...docs, isReading }, forward, inverse);
     const next = new Mapping();
     if (maps.before) next.appendMap(maps.before);
     next.appendMapping(forward);
     // Paired as mirrors, the canonical map's insertions map back onto the projection's.
     if (maps.after) next.appendMap(maps.after, maps.mirror ? 0 : undefined);
-    return mapFrom(docs, next);
+    return mapFrom({ ...docs, isReading }, next);
   };
   const map: ProjectionMap = {
+    isReading,
     projection,
     canonical,
     length: forward.maps.length,
@@ -155,7 +162,9 @@ function mapFrom(
       extended({ before: step.getMap().invert() }, { projection: next, canonical }),
     mirror: (step, next) => mirrorStep(map, { step, canonical: next }),
     on: (next) =>
-      next === projection ? map : mapFrom({ projection: next, canonical }, forward, inverse),
+      next === projection
+        ? map
+        : mapFrom({ projection: next, canonical, isReading }, forward, inverse),
   };
   return map;
 }
@@ -167,7 +176,14 @@ function mapFrom(
 export function createProjectionMap(
   projection: ProseMirrorNode,
   rules: FragmentRules = FRAGMENT_RULES,
+  reading?: { readonly original: ProseMirrorNode; readonly mapping: Mapping },
 ): ProjectionMap {
   const joined = joinDocumentPages(projection, rules);
-  return mapFrom({ projection, canonical: joined.doc }, joined.mapping);
+  // Join the pages into the reading first. The inverse of the view-only decision then
+  // restores the positions of hidden text, removed blocks and paragraph boundaries.
+  if (reading) joined.mapping.appendMappingInverted(reading.mapping);
+  return mapFrom(
+    { projection, canonical: reading?.original ?? joined.doc, isReading: !!reading },
+    joined.mapping,
+  );
 }

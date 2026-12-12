@@ -4,6 +4,7 @@
 // the same way; a block both sides changed differently is a conflict for the reader to settle.
 
 import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
+import type { TemplatePin } from '../model/format/template-format.js';
 import type { Writable } from '../utils/writable.js';
 import { withMergedChildren as withChildren } from './merge-children.js';
 import { identifyBlocks } from './merge-identity.js';
@@ -19,7 +20,9 @@ import { sameStored as same } from './stored-equality.js';
 
 /** A block or section both sides changed differently, or one side changed and the other deleted. */
 export interface MergeConflict {
-  /** The block's element id or the section's merge key. */
+  /** A competing room template choice, including revisions and an explicit base (null). */
+  readonly template?: { readonly mine: TemplatePin | null; readonly theirs: TemplatePin | null };
+  /** The block's element id, the section's merge key or the room template key. */
   readonly id: string;
   /** The reader's version, or null when the reader deleted it. */
   readonly mine: StoredNode | StoredSection | null;

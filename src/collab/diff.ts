@@ -6,13 +6,16 @@
 import type { Type } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny, diff as diffDelta } from 'lib0/delta';
 import type { Fragment, Node } from 'prosemirror-model';
+import type { Placement } from '../engine/placement.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { requireDefined } from '../utils/value-guards.js';
-import { childType, embeddedType, idOf, noteTarget, sharedTable } from './change-targets.js';
+import { childType, embeddedType, noteTarget, pairedById, sharedTable } from './change-targets.js';
 import { appendChildrenGap } from './children-gap.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
 import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
 import { diffInlineByRanges } from './inline-change.js';
+import { sharedPlaces } from './placement-positions.js';
+import { writePlacement } from './placement-write.js';
 import { isFlowContainer, roomNameOf } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
 import { type HeldDeletions, heldDeletions, keptTextChange } from './suggested-match.js';
@@ -115,72 +118,6 @@ function diffChildren(
     fromB = atB + 1;
   }
   gap(endA, endB);
-}
-
-// The ids that name one child each in a range of children.
-function uniqueIds(content: Fragment, from: number, to: number): Map<string, number> {
-  const seen = new Map<string, number>();
-  const repeated = new Set<string>();
-  for (let index = from; index < to; index += 1) {
-    const id = idOf(content.child(index));
-    if (id === null) continue;
-    if (seen.has(id)) repeated.add(id);
-    seen.set(id, index);
-  }
-  for (const id of repeated) seen.delete(id);
-  return seen;
-}
-
-/**
- * The changed children of `a` and `b` that are the same element: the same type under the same
- * element id, each id naming one child on either side, as many as keep their order. Such a child
- * is changed in place, so the shared document keeps it and what it holds; lib0's diff would pair
- * children by place, turning one block into its neighbour, and an undo of that change restores
- * the text without its marks (DOCE-COLLAB-7.7).
- */
-function pairedById(
-  a: Fragment,
-  b: Fragment,
-  { start, endA, endB }: { start: number; endA: number; endB: number },
-): (readonly [number, number])[] {
-  const inA = uniqueIds(a, start, endA);
-  const pairs: (readonly [number, number])[] = [];
-  for (const [id, atB] of uniqueIds(b, start, endB)) {
-    const atA = inA.get(id);
-    if (atA !== undefined && a.child(atA).type === b.child(atB).type) pairs.push([atA, atB]);
-  }
-  pairs.sort(([x], [y]) => x - y);
-  return longestIncreasing(pairs);
-}
-
-// The longest run of pairs, in order of `a`, whose places in `b` also increase.
-function longestIncreasing(
-  pairs: readonly (readonly [number, number])[],
-): (readonly [number, number])[] {
-  const tails: number[] = [];
-  const previous: number[] = [];
-  pairs.forEach(([, atB], index) => {
-    let low = 0;
-    let high = tails.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      const pair = pairs[tails[middle] ?? -1];
-      if (pair === undefined) throw new RangeError('A tail names no pair.');
-      if (pair[1] < atB) low = middle + 1;
-      else high = middle;
-    }
-    previous[index] = low > 0 ? requireDefined(tails[low - 1], 'tails[low - 1]') : -1;
-    tails[low] = index;
-  });
-  const run: (readonly [number, number])[] = [];
-  for (
-    let index = tails.at(-1) ?? -1;
-    index >= 0;
-    index = requireDefined(previous[index], 'previous[index]')
-  ) {
-    run.push(requireDefined(pairs[index], 'pairs[index]'));
-  }
-  return run.reverse();
 }
 
 const SURROGATE = /[\uD800-\uDFFF]/;
@@ -309,6 +246,7 @@ function flowDiffer(
 
 /** How to read a change: where the editor's steps made it, and the room it goes into. */
 interface DiffOptions {
+  readonly move?: Placement | undefined;
   readonly places?: StepPlaces | undefined;
   /** The suggested deletions of the document the change starts from, which kept text never takes. */
   readonly held?: HeldDeletions | undefined;
@@ -347,12 +285,18 @@ function appendRowChange(
  * `places`, when given, names where the editor's steps changed them, so inline content changes
  * exactly there.
  */
-export function diffNodes(a: Node, b: Node, options: DiffOptions = {}): AnyDelta {
+export function diffNodes(before: Node, after: Node, options: DiffOptions = {}): AnyDelta {
+  const change = createDelta();
+  const { a, b } = writePlacement(before, after, { change, options });
+  if (a !== before)
+    options = {
+      ...options,
+      places: sharedPlaces({ a: before, b: after }, { a, b }, options.places),
+    };
   const table = sharedTable(a, options);
   const placed = table ? placedTable(b) : b;
   if (placed !== b) return diffNodes(a, placed, options);
   const { places, held = heldDeletions(a), tables } = options;
-  const change = createDelta();
   diffAttrs(change, { a, b });
   if (a.content === b.content) return change.done();
   const inner = places && { ...places, a: places.a + 1, b: places.b + 1 };

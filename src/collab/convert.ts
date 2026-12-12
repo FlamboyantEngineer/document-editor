@@ -218,7 +218,7 @@ export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUp
         samePin,
       );
       if (!held.eq(kept)) {
-        const change = diffNodes(held, kept, { tables: tablesOf(content) });
+        const change = diffNodes(held, kept, { tables: tablesOf(content), shared: content });
         applyDocumentChange(content, options.schema, change);
       }
     }

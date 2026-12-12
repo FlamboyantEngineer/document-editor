@@ -9,7 +9,7 @@ import {
   type RoomServer,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import { applyUpdate, Doc, encodeStateVector, mergeUpdates } from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, mergeUpdates } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import stored from '../../test/fixtures/yjs-pending-updates.json' with { type: 'json' };
@@ -344,6 +344,54 @@ describe('merging a room draft into a new generation', () => {
       savedAt: '2026-01-01T00:00:00.000Z',
     };
   };
+
+  const memo = { id: 'memo', revision: 'rev-1' };
+  const revised = { id: 'memo', revision: 'rev-2' };
+  const letter = { id: 'letter', revision: null };
+  it.each([
+    { name: 'local', base: null, mine: memo, theirs: null, expected: memo },
+    { name: 'remote', base: memo, mine: memo, theirs: revised, expected: undefined },
+    { name: 'matching', base: memo, mine: letter, theirs: letter, expected: undefined },
+    { name: 'base', base: memo, mine: null, theirs: memo, expected: null },
+  ])(
+    'DOCE-SESSION-6.9 recovers a $name pin alongside the new room text',
+    ({ base, mine, theirs, expected }) => {
+      const draft = draftOf({ ...file('One'), template: mine }, { ...file('One'), template: base });
+      const state = editorOf(file('Room text'));
+      const merge = mergeRoomDraft(state, draft, { schema, pin: theirs });
+      expect(merge.pin).toEqual(expected);
+      expect(merge.leftovers).toEqual([]);
+      expect(merge.transaction).toBeNull();
+    },
+  );
+
+  it('DOCE-SESSION-6.9 treats a legacy draft with no template field as no pin change', () => {
+    const draft = draftOf(file('Offline'), { ...file('One'), template: memo });
+    const doc = new Doc();
+    try {
+      applyUpdate(doc, draft.state);
+      doc.get('meta').deleteAttr('template');
+      draft.state = encodeStateAsUpdate(doc);
+      draft.unconfirmed = [draft.state];
+    } finally {
+      doc.destroy();
+    }
+    const state = editorOf(file('One'));
+    const merge = mergeRoomDraft(state, draft, { schema, pin: revised });
+    expect(merge.pin).toBeUndefined();
+    expect(merge.leftovers).toEqual([]);
+    expect(merge.transaction?.doc.textContent).toBe('Offline');
+  });
+
+  it('DOCE-SESSION-6.9 reports both revisions for competing choices', () => {
+    const draft = draftOf(
+      { ...file('One'), template: revised },
+      { ...file('One'), template: letter },
+    );
+    const merge = mergeRoomDraft(editorOf(file('One')), draft, { schema, pin: memo });
+    expect(merge.pin).toBeUndefined();
+    expect(merge.leftovers).toMatchObject([{ template: { mine: revised, theirs: memo } }]);
+  });
 
   it('DOCE-SESSION-6.9 takes offline edits into blocks the new generation left alone', () => {
     const state = editorOf(file('One', 'Two changed'));

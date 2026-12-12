@@ -7,11 +7,8 @@ import { readContent } from '../collab/delta.js';
 import { createRoomChangeGuard } from '../collab/room-change-guard.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
-import {
-  createDocumentSession,
-  type DocumentSession,
-  type RoomReloadNotice,
-} from './document-session.js';
+import type { DocumentSession, RoomReloadNotice } from './document-session.js';
+import { createRoomSession } from './room-session.js';
 
 const DOCUMENT: DocumentFile = {
   formatVersion: 1,
@@ -54,10 +51,9 @@ function openRefusable(notices: RoomReloadNotice[]) {
   });
   rooms = opened;
   const host = createMemoryHost({ person: { id: 'grace', name: 'grace' } });
-  const session = createDocumentSession({
+  const session = createRoomSession({
     host: { ...host, collaboration: opened.adapter('grace') },
     documentId: 'doc',
-    mode: 'room',
   });
   sessions.push(session);
   session.lastReload.subscribe((notice) => {

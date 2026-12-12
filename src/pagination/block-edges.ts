@@ -7,9 +7,11 @@
 // print draw the same marks, from the pages' document.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { Plugin, PluginKey } from 'prosemirror-state';
+import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { isInlineTextOnly } from '../engine/transaction-kind.js';
+import { isString } from '../utils/value-guards.js';
+import { getPageMetrics, isPaginationTransaction } from './layout-marks.js';
 
 /** The attribute that names the edges a block's margins do not cross. */
 export const EDGE_ATTRIBUTE = 'data-edge';
@@ -36,7 +38,7 @@ function passesMargins(node: ProseMirrorNode): boolean {
 // A child a margin passes over to the next one, as it takes no room: a continued item's hidden
 // placeholder (DOCE-PAGINATION-4.3) or an empty template block.
 function takesNoRoom(node: ProseMirrorNode): boolean {
-  if (node.attrs.continuationPlaceholder === true) return true;
+  if (node.type.name === 'page_break' || node.attrs.continuationPlaceholder === true) return true;
   return node.type.name === 'dynamic_template' && node.childCount === 0;
 }
 
@@ -123,10 +125,38 @@ export function edgeBlocks(doc: ProseMirrorNode): EdgeBlock[] {
 /** The plugin that marks the blocks at the pages' edges. */
 const blockEdgesKey = new PluginKey<DecorationSet>('block-edges');
 
-function decorate(doc: ProseMirrorNode): DecorationSet {
+// A nested figure cannot rely on max-height: 100% of the page content like a top-level figure.
+export function fittedFigures(state: Pick<EditorState, 'doc'>) {
+  const figures: { pos: number; height: number }[] = [];
+  const fitting = new Map<string, number>();
+  for (const page of getPageMetrics(state) ?? []) {
+    for (const figure of page.fittedFigures ?? []) fitting.set(figure.id, figure.height);
+  }
+  if (!fitting.size) return figures;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name !== 'figure') return !node.isTextblock;
+    const id: unknown = node.attrs.dataId;
+    const height = isString(id) ? fitting.get(id) : undefined;
+    if (height !== undefined) figures.push({ pos, height });
+    return false;
+  });
+  return figures;
+}
+
+function decorate(state: Pick<EditorState, 'doc'>): DecorationSet {
+  const { doc } = state;
   const decorations = edgeBlocks(doc).map(({ node, pos, edges }) =>
     Decoration.node(pos, pos + node.nodeSize, { [EDGE_ATTRIBUTE]: edges }),
   );
+  for (const { pos, height } of fittedFigures(state)) {
+    const figure = doc.nodeAt(pos);
+    if (figure)
+      decorations.push(
+        Decoration.node(pos, pos + figure.nodeSize, {
+          style: `--de-figure-room: ${String(height)}px`,
+        }),
+      );
+  }
   return DecorationSet.create(doc, decorations);
 }
 
@@ -135,11 +165,12 @@ export function createBlockEdges(): Plugin<DecorationSet> {
   return new Plugin<DecorationSet>({
     key: blockEdgesKey,
     state: {
-      init: (_config, state) => decorate(state.doc),
+      init: (_config, state) => decorate(state),
       // Typing moves no block to or from an edge, off the keystroke's path (DOCE-EDITING-3.4).
       apply(tr, set) {
+        if (isPaginationTransaction(tr)) return decorate(tr);
         if (!tr.docChanged) return set;
-        return isInlineTextOnly(tr) ? set.map(tr.mapping, tr.doc) : decorate(tr.doc);
+        return isInlineTextOnly(tr) ? set.map(tr.mapping, tr.doc) : decorate(tr);
       },
     },
     props: { decorations: (state) => blockEdgesKey.getState(state) ?? null },

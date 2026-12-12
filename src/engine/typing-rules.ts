@@ -24,7 +24,7 @@ import {
 import { canJoin, findWrapping, type Step } from 'prosemirror-transform';
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
-import { addressRules, createAddressLinks } from './address-links.js';
+import { addressRules, createAddressLinks, literalAddress } from './address-links.js';
 import type { KeyCommands } from './key-commands.js';
 import { isTypedText } from './typed-as-written.js';
 
@@ -334,6 +334,12 @@ export const undoTypingRule: Command = (state, dispatch) => {
   return true;
 };
 
+function protectAddresses(options: TypingRulesOptions) {
+  return options.links !== false && (options.marks !== false || options.typography !== false)
+    ? [literalAddress]
+    : [];
+}
+
 /**
  * The typing shortcuts as plugins: the input rules, the last shortcut they made, and Backspace
  * taking it back. A rule never runs in code.
@@ -342,6 +348,7 @@ export function createTypingRules(schema: Schema, options: TypingRulesOptions = 
   const { blocks = true, marks = true, typography = true, links = true } = options;
   const rules = [
     ...(blocks ? blockRules(schema) : []),
+    ...protectAddresses(options),
     ...(marks ? markRules(schema) : []),
     ...(typography ? TYPOGRAPHY_RULES : []),
     ...(links ? addressRules(schema) : []),

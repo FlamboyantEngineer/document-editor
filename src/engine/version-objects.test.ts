@@ -20,6 +20,11 @@ const mention = (person: string, label: string): StoredNode => ({
   type: 'mention',
   attrs: { person, label },
 });
+const link = (href: string): StoredNode => ({
+  type: 'text',
+  text: 'details',
+  marks: [{ type: 'link', attrs: { href } }],
+});
 const read = (...content: StoredNode[]) =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
 
@@ -77,15 +82,38 @@ describe('objects in a comparison', () => {
     expect(struck(older, newer)).toEqual(['del - x^2']);
   });
 
-  it('DOCE-VERSIONS-2.1 marks a kept object whose attributes changed as a replaced word', () => {
-    const older = read(paragraph('a0000001', text('By '), mention('grace', 'Grace'), text('.')));
-    const newer = read(paragraph('a0000001', text('By '), mention('ada', 'Ada'), text('.')));
+  it.each(['', '👍', '👍👍'])('DOCE-VERSIONS-2.1 marks the replaced mention after %s', (emoji) => {
+    const prefix = 'Approved ' + emoji + ' by ';
+    const older = read(paragraph('a0000001', text(prefix), mention('grace', 'Grace'), text('.')));
+    const newer = read(paragraph('a0000001', text(prefix), mention('ada', 'Ada'), text('.')));
+    const [change] = compareVersions(older, newer);
+    const positions: number[] = [];
+    newer.descendants((node, pos) => {
+      if (node.type.name === 'mention') positions.push(pos);
+    });
+    expect(change?.changedObjects).toEqual(positions);
     expect(drawn(older, newer, 'markup')).toEqual([
       'paragraph {"data-diff-change":"modification","data-diff-lines":"kept"}',
       'mention {"data-diff-line":"modification","data-diff-change":"modification","data-diff-object":"modification"}',
     ]);
     // The older object is drawn struck before it.
     expect(struck(older, newer)).toEqual(['del deletion @Grace']);
+  });
+
+  it.each(['', '👍', '👍👍'])('DOCE-VERSIONS-2.1 aligns links and deletions after %s', (emoji) => {
+    const prefix = 'View ' + emoji + ' ';
+    const older = read(paragraph('a0000001', text(prefix + 'old '), link('https://old.example')));
+    const newer = read(paragraph('a0000001', text(prefix), link('https://new.example')));
+    const changes = compareVersions(older, newer);
+    const [change] = changes;
+    const start = change?.positions[prefix.length];
+    expect(change?.targets).toContain('link');
+    expect(newer.nodeAt(expectPresent(start))?.text).toBe('details');
+    const decorations = createVersionChangeDecorations(newer, changes, 'markup').find();
+    const removed = decorations.find((decoration) =>
+      specValue(decoration, 'insertedText', isString)?.includes('old'),
+    );
+    expect(removed?.from).toBe(start);
   });
 
   it('DOCE-VERSIONS-2.1 marks a display equation whole, with no lines', () => {

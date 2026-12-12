@@ -9,6 +9,7 @@ import { diffText } from './text-diff.js';
 import { compareVersions } from './version-compare.js';
 import { createVersionChangeDecorations } from './version-decorations.js';
 import { countVersionChanges } from './version-scope.js';
+import { wholeTables } from './version-tables.js';
 
 const paragraph = (id: string, value: string): StoredNode => ({
   type: 'paragraph',
@@ -116,6 +117,27 @@ const table = (id: string, ...rows: [string, string][]): StoredNode => ({
   })),
 });
 
+const visits = (count: number) => {
+  let reads = 0;
+  const blocks = Array.from({ length: count }, (_, index) => {
+    const id = String(index);
+    return ['Caption', 'Left', 'Right'].map((text, at) => ({
+      key: id + '-' + String(at),
+      text,
+      get table() {
+        reads += 1;
+        return { id, from: index, to: index + 1, row: at === 0 ? null : index };
+      },
+    }));
+  }).flat();
+  const inserted = wholeTables([], blocks).inserted;
+  const deleted = wholeTables(blocks, []).deleted;
+  expect(inserted.size).toBe(count);
+  expect(inserted.get('0')).toBe('Caption\nLeft | Right');
+  expect(deleted).toEqual(inserted);
+  return reads;
+};
+
 describe('blocks without ids', () => {
   it('DOCE-VERSIONS-1.8 pairs blocks without ids only by their text, inside the same container', () => {
     const before = paragraph('a0000001', 'Before');
@@ -201,6 +223,28 @@ describe('blocks without ids', () => {
     };
     const captionOnly = compareVersions(read(before, code, after), read(before, bare, after));
     expect(countVersionChanges(captionOnly)).toMatchObject({ total: 1 });
+  });
+
+  it('DOCE-VERSIONS-1.12 indexes repeated captions and cells in linear work', () => {
+    const small = visits(100);
+    expect(small).toBeGreaterThan(0);
+    expect(visits(200)).toBeLessThanOrEqual(small * 2);
+  });
+
+  it('DOCE-VERSIONS-1.12 keeps adjacent tables in order in both directions', () => {
+    const before = paragraph('a0000001', 'Before');
+    const ids = Array.from({ length: 100 }, (_, index) => 't' + String(index).padStart(7, '0'));
+    const older = read(before);
+    const newer = read(before, ...ids.map((id) => table(id, [id, 'Repeated'])));
+    const inserted = compareVersions(older, newer);
+    const deleted = compareVersions(newer, older);
+    for (const changes of [inserted, deleted]) {
+      expect(changes.map(({ id, text, table }) => [id, text, table])).toEqual(
+        ids.map((id) => [id, id + ' | Repeated', true]),
+      );
+    }
+    expect(inserted.every((change) => change.kind === 'insertion')).toBe(true);
+    expect(deleted.every((change) => change.kind === 'deletion')).toBe(true);
   });
 
   it('DOCE-VERSIONS-1.12 counts a table that comes or goes whole once', () => {

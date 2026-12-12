@@ -4,8 +4,8 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
+import { countsOf, type DocumentCounts } from '../model/document-words.js';
 import {
-  countTextWords,
   listDocumentRegions,
   listDocumentSections,
   listSectionRegions,
@@ -19,12 +19,7 @@ import {
   markDerived,
 } from './transaction-kind.js';
 
-/** How many words and characters a document's body holds. */
-export interface DocumentCounts {
-  readonly words: number;
-  /** Its text's characters, an inline object counting one. */
-  readonly characters: number;
-}
+export type { DocumentCounts } from '../model/document-words.js';
 
 /** The most words, characters or both a document's body may hold. */
 export interface ContentLimit {
@@ -39,39 +34,6 @@ export interface WritingHelperOptions {
 }
 
 const BODY_REGIONS: ReadonlySet<RegionKind> = new Set(['content', 'footnotes']);
-
-// A textblock's text, with each inline object one character, set apart by spaces.
-function inlineText(node: ProseMirrorNode): string {
-  let text = '';
-  node.forEach((child) => {
-    if (child.isText) text += child.text ?? '';
-    else text += child.childCount > 0 ? ` ${inlineText(child)} ` : '￼';
-  });
-  return text;
-}
-
-const blockCounts = new WeakMap<ProseMirrorNode, DocumentCounts>();
-
-// A block's counts, counted once for each block node.
-function countsOf(block: ProseMirrorNode): DocumentCounts {
-  const known = blockCounts.get(block);
-  if (known) return known;
-  let counts: DocumentCounts = { words: 0, characters: 0 };
-  if (block.isTextblock) {
-    const text = inlineText(block);
-    counts = { words: countTextWords(text), characters: text.length };
-  } else {
-    block.forEach((child) => {
-      const inner = countsOf(child);
-      counts = {
-        words: counts.words + inner.words,
-        characters: counts.characters + inner.characters,
-      };
-    });
-  }
-  blockCounts.set(block, counts);
-  return counts;
-}
 
 /**
  * The words and characters of a document's body and footnotes, without page headers and footers;

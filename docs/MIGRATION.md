@@ -1,0 +1,50 @@
+# Migrating to the editor reliability changes
+
+The document file still uses `formatVersion: 1`. Existing files open without a bulk rewrite. **Coordinate the room upgrade before allowing writers to move content.** The shared room representation, the session factory and several defaults have changed.
+
+## Shared rooms
+
+1. Upgrade the room server, guard, conversion workers and clients together. Drain older writers and prevent older clients from reconnecting to upgraded rooms. A room can acquire a versioned `#placements.v1.<sequence>.<target>` attribute on the content root. It orders existing elements by ID while text, marks and relative positions stay attached to their shared types. Older readers cannot reliably interpret those moves. Preserve the complete shared state when persisting a room. Convert to a document with the updated library before handing it to a file-only consumer.
+2. Keep `@y/y` and `lib0` installed for room hosts. Change the import and remove the room mode argument. The same change applies to the React hook. [Choosing a session](../README.md#choosing-a-session) covers mixed-mode hosts.
+3. Persist all fields of room drafts, including version, access, unresolved choices and placement information. Keep the previous draft until its replacement succeeds. A merge conflict with a `template` field carries two template pins, each of which may be null. A custom conflict picker should display those choices. The built-in picker handles both template and content conflicts.
+4. Treat `session.ready` as the result of opening, including recovery if the first generation has gone away. When a room becomes unavailable, a known reader stays read-only. Expect input to pause while the session confirms the final save before suspension. If suspension fails, keep the session mounted so the writer can retry.
+5. Query `undoCommand(state)` and `redoCommand(state)` for availability. Both toolbar and keyboard execution require a bound shared editor and enough history to map the action through later changes. The oldest actions can expire. The optional `createRoomUndo({ onUnavailable })` callback reports the direction and reason for a refused execution. Undo can retain another writer's words or later heading style and report it through the existing feedback hook.
+
+Before the upgrade, room clients opened a session through the package root.
+
+```ts
+import { createDocumentSession } from '@flamboyantengineer/document-editor';
+
+const session = createDocumentSession({ host, documentId, mode: 'room' });
+```
+
+After the upgrade, use the room entry.
+
+```ts
+import { createRoomSession } from '@flamboyantengineer/document-editor/room';
+
+const session = createRoomSession({ host, documentId });
+```
+
+Store clients keep their root import and `mode: 'store'`. They can omit the two room dependencies. For saved layouts with more columns than a known preset supports, `previewLayoutRepairs(doc)` returns a proposed document. Inspect it before persisting. Nonempty surplus columns move into following sections. Unknown presets stay intact.
+
+## Page layout and reading
+
+- Regenerate cached layouts. Exact fits, footnotes inside lists, generated blocks, nested figures, headings, manual breaks and suggested changes can all affect page starts. `endsPage` now ends the page after a block fits, or after its last fragment. A zero-height break still ends the current page.
+- A custom `split` must return finite geometry and make progress. The sum of tail units must be smaller than the input. The default unit count is the node size. Supply `splitUnits(block)` with a positive safe integer when equal-sized fragments represent different amounts of remaining content. A faulty split raises a diagnostic naming the rule. Correct it before retrying.
+- In custom stylesheets honor the measured figure height with `max-height: var(--de-figure-room, …)`, replacing the ellipsis with the existing maximum. See [the reference stylesheet](../labs/reference/document.css). `PagesLayout.fittedFigures` carries fitted heights for rendering elsewhere. A page metric can report `overflow` when indivisible content is too tall.
+- Final and Simple use the accepted reading. Original uses the rejected reading. This changes the page count, visible footnote numbers, clipboard and search results. Use All markup for complete revisions. A search result spanning a hidden change supports navigation only. Search options include `model: true` for callers that deliberately search the source.
+- For a custom comment action, find the card inside the owning editor using `data-thread-id`. DOM IDs now vary by editor instance. Version comparison offsets count UTF-16 code units. Hard breaks and inline objects separate words in the limit and the status bar.
+- Selection actions may return `pending` when a host queues a transaction. Publish threads only after commit. Use the commit callback when handling deferred dispatch and avoid publishing twice for synchronous dispatch. A stale target, a rejected edit or a missing comment anchor can refuse the action.
+
+## Imports, exports and comparisons
+
+| Call                                 | Previous behavior                                 | After the upgrade                                                                                                                                                                                |
+| ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `readDocx(bytes, options)`           | Could remove a number that belonged to a heading. | `headingNumbers` defaults to `'preserve'`. Choose `'detect'` for detected outlines or `'legacy'` for the old rule. Inspect `removedHeadingNumbers` when present.                                 |
+| `readDocx(bytes, options)`           | Lost cached fixed field values.                   | `cachedValues` defaults to `'preserve'`. Inspect `valueConflicts` for inconsistent results, or explicitly choose `'discard'`.                                                                    |
+| `composeDocumentFile(file, options)` | Lost stored values when changing templates.       | Referenced fixed values carry over by default. Use `values: 'reset'` to start fresh.                                                                                                             |
+| `writeMarkdown(file, options)`       | Wrote variable tokens.                            | Tokens remain the default. Choose `variableMode: 'resolved'` for a reading with stored values.                                                                                                   |
+| `getAuthoredContent(file, options)`  | Compared structure only.                          | Version 1 stays the default. Use `version: 2` on both sides to include referenced fixed values and distinguish missing from empty. Regenerate any saved comparison keys when switching versions. |
+
+Word contents and print output follow the exported reading. Rejecting a suggested change of block type restores the original type. Keep saved source documents separate from presentation exports.

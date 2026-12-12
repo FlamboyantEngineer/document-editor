@@ -2,10 +2,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { createSessionRooms } from '../../../test/session-rooms.js';
 import type { EditorHost } from '../../host/adapters.js';
 import { createMemoryHost } from '../../host/memory-host.js';
 import type { DocumentFile, StoredNode } from '../../model/format/document-format.js';
 import { createDocumentSession, type DocumentSession } from '../../session/document-session.js';
+import { createRoomSession } from '../../session/room-session.js';
 import { MergeConflicts } from './merge-conflicts.js';
 
 const paragraph = (id: string, text: string): StoredNode => ({
@@ -102,3 +104,44 @@ describe('MergeConflicts', () => {
     expect(paragraphText(session)).toBe('Hello worldHello there');
   });
 });
+
+it.each(['mine', 'theirs'] as const)(
+  'DOCE-SESSION-4.3 DOCE-SESSION-6.10 settles the template choice as %s',
+  async (choice) => {
+    const user = userEvent.setup();
+    const templates = [
+      { formatVersion: 1 as const, id: 'memo' },
+      { formatVersion: 1 as const, id: 'letter' },
+    ];
+    const mine = { id: 'memo', revision: 'rev-1' };
+    const theirs = { id: 'letter', revision: null };
+    const rooms = createSessionRooms({ documents: [{ id: 'doc', content: document('Hello') }] });
+    const host = { ...createMemoryHost({ templates }), collaboration: rooms.adapter('ada') };
+    const session = createRoomSession({ host, documentId: 'doc' });
+    try {
+      expect(await session.ready).toBe(true);
+      const provider = rooms.providerOf('ada');
+      provider?.disconnect();
+      expect((await session.setTemplate(mine)).ok).toBe(true);
+      await rooms.startOver([
+        { id: 'doc', content: { ...document('New Hello'), template: theirs } },
+      ]);
+      provider?.connect();
+      await waitFor(() =>
+        expect(session.conflicts.get()).toMatchObject([{ template: { mine, theirs } }]),
+      );
+      render(<MergeConflicts session={session} />);
+      const group = screen.getByRole('group', { name: 'You chose different templates' });
+      const local = within(group).getByRole('button', { name: 'Keep mine (memo · rev-1)' });
+      const remote = within(group).getByRole('button', { name: 'Keep theirs (letter)' });
+      expect(within(group).queryByRole('button', { name: 'Keep both' })).not.toBeInTheDocument();
+      await user.click(choice === 'mine' ? local : remote);
+      await waitFor(() => expect(session.conflicts.get()).toEqual([]));
+      expect(session.document.get()?.pin).toEqual(choice === 'mine' ? mine : theirs);
+      expect(paragraphText(session)).toBe('New Hello');
+    } finally {
+      session.close();
+      await rooms.close();
+    }
+  },
+);

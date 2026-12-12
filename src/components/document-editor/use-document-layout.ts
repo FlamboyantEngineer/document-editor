@@ -12,6 +12,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Plugin, Transaction } from 'prosemirror-state';
 import { type ComponentType, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { contentsKey } from '../../engine/contents.js';
+import { createDispatchReceipts } from '../../engine/dispatch-receipt.js';
 import { documentSectionsKey } from '../../engine/document-sections.js';
 import {
   getUnpagedNumbering,
@@ -218,9 +219,9 @@ function useLayoutPlugins(options: DocumentLayoutOptions, own: RefObject<readonl
   }, [options]);
   useEffect(() => {
     const layoutPlugins = own.current;
-    if (layoutPlugins.every((plugin) => plugins.includes(plugin))) return;
+    if (!lackedPlugins(plugins, layoutPlugins).length) return;
     onStateChange((state) => {
-      const absent = lackedPlugins(state, layoutPlugins);
+      const absent = lackedPlugins(state.plugins, layoutPlugins);
       if (absent.length === 0) return state;
       const plugged = state.reconfigure({ plugins: [...state.plugins, ...absent] });
       return restyleSections(latestTemplate.current)(plugged);
@@ -256,12 +257,14 @@ export function useDocumentLayout(
   const [paged, setPaged] = useState<PagedEditor | null>(null);
   const markup = useLayoutMarkup(options.markup, latest, active);
   useEffect(() => {
-    const own = layoutOwnPlugins(latest);
+    // A controlled editor also acknowledges host commits when the state arrives without
+    // the editing extension. Keep the extension's receipt plugin when already present.
+    const own = [...layoutOwnPlugins(latest), createDispatchReceipts()];
     ownPlugins.current = own;
     const { onStateChange } = latest.current;
     onStateChange((state) =>
       restyleSections(latest.current.template)(
-        state.reconfigure({ plugins: [...state.plugins, ...lackedPlugins(state, own)] }),
+        state.reconfigure({ plugins: [...state.plugins, ...lackedPlugins(state.plugins, own)] }),
       ),
     );
     return () => {
