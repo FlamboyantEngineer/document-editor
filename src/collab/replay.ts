@@ -4,34 +4,28 @@
 // its writer made (DOCE-COLLAB-4.13).
 
 import type { Type } from '@y/y';
-import { $deleteOp, $insertOp, $modifyOp, $retainOp, $setAttrOp, $textOp } from 'lib0/delta';
+import { $deleteOp, $insertOp, $modifyOp, $retainOp, $textOp } from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
-import {
-  type AnyDelta,
-  childDeltas,
-  deltaToNode,
-  isWholeRecordAttr,
-  keyedAttrOf,
-  readContent,
-} from './delta.js';
+import { type AnyDelta, childDeltas, deltaToNode, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { type FlowPlacements, replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
-import { checkPlacementVersion, placementKey, planOf } from './placement-plan.js';
+import { placementKey, planOf } from './placement-plan.js';
 import { movedContent } from './placement-positions.js';
+import { replayAttrs } from './replay-attrs.js';
 import {
   changedInline,
   changeRuns,
   insertedContent,
   positionOfUnit,
   replayFormat,
-  replayKey,
   sharedChild,
   snap,
 } from './replay-steps.js';
-import { HEADER_KEY, isFlowContainer, readRoomType, roomNameOf } from './room-layout.js';
+import { isFlowContainer } from './room-layout.js';
+import type { RoomReadingChange } from './room-reading.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
 
@@ -52,6 +46,10 @@ interface Place {
   readonly wide?: boolean | undefined;
   /** Where a reader that replays every change of the room keeps its flows' placements. */
   readonly placements?: FlowPlacements | undefined;
+  /** Whether the replay is on the room's stored order, which the moves are not laid over. */
+  readonly storedOrder?: boolean | undefined;
+  /** What the change did to the room's visible reading, where the room holds moves. */
+  readonly reading?: RoomReadingChange | null | undefined;
 }
 
 // Replaces a range with content: exactly, for a strict replay, or fitted to the schema.
@@ -66,36 +64,6 @@ const nodeAt = ({ tr, at }: Place): Node => {
   if (!node) throw new Error(`No node at ${String(at)} to replay a change on.`);
   return node;
 };
-
-// A cell's header flag set or taken away (DOCE-TABLES-1.8): the cell becomes a header cell or a
-// plain one.
-function replayHeader(place: Place, header: boolean): void {
-  const node = nodeAt(place);
-  const type = readRoomType(place.schema, roomNameOf(node.type), header);
-  if (type && type !== node.type) place.tr.setNodeMarkup(place.at, type, node.attrs);
-}
-
-function replayAttrs(place: Place, change: AnyDelta): void {
-  for (const op of change.attrs) {
-    const set = $setAttrOp.check(op);
-    const key = String(op.key);
-    if (place.at < 0) checkPlacementVersion(key);
-    // A record held whole is read as nothing (DOCE-COLLAB-6.9), so it is replayed as nothing.
-    if (place.at < 0 && isWholeRecordAttr(key)) continue;
-    const keyed = place.at < 0 ? keyedAttrOf(key) : null;
-    if (keyed) {
-      replayKey(place.tr, keyed, set ? op.value : undefined);
-      continue;
-    }
-    if (key === HEADER_KEY && place.at >= 0) {
-      replayHeader(place, set && op.value === true);
-      continue;
-    }
-    const value: unknown = set ? op.value : nodeAt(place).type.spec.attrs?.[key]?.default;
-    if (place.at < 0) place.tr.setDocAttribute(key, value);
-    else place.tr.setNodeAttribute(place.at, key, value);
-  }
-}
 
 // Walks an inline change op by op: formatting as mark steps, deletions and insertions where the
 // shared text has them. An inline node changed in place is left for the comparison after.
@@ -319,21 +287,39 @@ export function rereadTables(
   }
 }
 
+// Whether the replaying shows the same reading the change starts from: the same shape, which a
+// reading that missed a change of the room, or holds one the room does not, would not have.
+const isShownAs = (shown: Node, reading: Node) =>
+  shown.content.size === reading.content.size &&
+  shown.childCount === reading.childCount &&
+  shown.children.every((child, i) => child.nodeSize === reading.child(i).nodeSize);
+
+// In a room that holds moves, the change is replayed as what it did to the visible reading: the
+// change between the kept readings before and after it, which share every node it left alone, or
+// else the difference between what is shown and the room read afresh (DOCE-COLLAB-4.9).
+function replayVisible(place: Place, shared: Type, change: AnyDelta): boolean {
+  const moves = [...change.attrs].some((op) => placementKey(op.key));
+  const { reading } = place;
+  if (!reading && !moves && !planOf(shared)) return false;
+  if (moves) movedContent.add(place.tr);
+  const visible = reading && isShownAs(place.tr.doc, reading.before);
+  if (visible) {
+    replayChange(
+      { ...place, shared: undefined, reading: undefined },
+      diffNodes(reading.before, reading.after),
+    );
+    return true;
+  }
+  const read = readContent(place.schema, shared);
+  if (!read) return false;
+  replayChange({ ...place, shared: undefined, reading: undefined }, diffNodes(place.tr.doc, read));
+  return true;
+}
+
 /** Replays a deep change of the shared document on `tr`, on the node at `at` (-1: the document). */
 export function replayChange(place: Place, change: AnyDelta): void {
-  if (
-    place.at < 0 &&
-    place.shared &&
-    (planOf(place.shared) || [...change.attrs].some((op) => placementKey(op.key)))
-  ) {
-    if ([...change.attrs].some((op) => placementKey(op.key))) movedContent.add(place.tr);
-    const visible = readContent(place.schema, place.shared);
-    if (visible) {
-      const logical = diffNodes(place.tr.doc, visible);
-      replayChange({ ...place, shared: undefined }, logical);
-      return;
-    }
-  }
+  const { shared } = place;
+  if (place.at < 0 && shared && !place.storedOrder && replayVisible(place, shared, change)) return;
   const held = place.at < 0 ? null : nodeAt(place);
   if (held?.type.spec.tableRole === 'table' && place.shared) {
     replayTableOf(place, place.shared, change);

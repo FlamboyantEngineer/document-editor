@@ -3,7 +3,7 @@ import type { DeltaConf } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { type JsonValue, requireDefined } from '../utils/value-guards.js';
-import { type AnyDelta, deepChangeOf, readContent, readPhysical } from './delta.js';
+import { deepChangeOf, readContent } from './delta.js';
 import type { FlowPlacements } from './flow-replay.js';
 import { captureGuardAnchors, createGuardAnchorCache, type GuardAnchor } from './guard-anchors.js';
 import { checkReading } from './guard-check.js';
@@ -12,6 +12,7 @@ import type { GuardPositions } from './guard-positions.js';
 import { watchStaleRestores } from './guard-restores.js';
 import { planOf } from './placement-plan.js';
 import { replayChange } from './replay.js';
+import { keepRoomReading, readRoomReading, readRoomReadingChange } from './room-reading.js';
 import type { RoomScope } from './room-scope.js';
 
 export interface GuardSnapshot {
@@ -36,11 +37,14 @@ export type GuardReplay = typeof replayChange;
 // schema.
 // The guard replays every change of the shared content, so it keeps each flow's placements from one
 // change to the next (`FlowPlacements`).
+// In a room that holds moves, the change is read from the room's kept readings (DOCE-COLLAB-4.9).
 function replayOn(scope: RoomScope, { schema, replay }: { schema: Schema; replay: GuardReplay }) {
   const placements: FlowPlacements = new WeakMap();
-  return (held: Node, delta: AnyDelta, strict: boolean): Node => {
+  return (held: Node, event: YEvent<DeltaConf>, strict: boolean): Node => {
     const tr = new Transform(held);
-    replay({ tr, schema, at: -1, strict, shared: scope.content, placements }, delta);
+    const shared = scope.content;
+    const reading = readRoomReadingChange(shared, { schema, replay, event });
+    replay({ tr, schema, at: -1, strict, shared, placements, reading }, deepChangeOf(event));
     return tr.doc;
   };
 }
@@ -50,16 +54,20 @@ function replayOn(scope: RoomScope, { schema, replay }: { schema: Schema; replay
 function fittedReading(
   replay: ReturnType<typeof replayOn>,
   held: Node,
-  delta: AnyDelta,
+  event: YEvent<DeltaConf>,
 ): Node | null {
   try {
-    const reading = replay(held, delta, false);
+    const reading = replay(held, event, false);
     checkReading(reading);
     return reading;
   } catch {
     return null;
   }
 }
+
+// The stored order of a room that holds moves, which the placement guard compares (DOCE-COLLAB-4.9).
+const storedOrderOf = (root: Type, schema: Schema) =>
+  planOf(root) ? (readRoomReading(schema, root)?.physical ?? null) : null;
 
 /** Keeps parsed content incrementally while the server owns and rolls back the shadow document. */
 export function watchGuardSnapshots(
@@ -81,23 +89,23 @@ export function watchGuardSnapshots(
     restores.get(scope)?.read(reading) ?? reading;
   const stops = options.scopes.map((scope) => {
     content.set(scope, readContent(options.schema, scope.content));
+    keepRoomReading(scope.content, options.schema, replayWith);
     const replay = replayOn(scope, { schema: options.schema, replay: replayWith });
-    const fit = (held: Node | null | undefined, delta: AnyDelta) => {
-      const reading = held && fittedReading(replay, held, delta);
+    const fit = (held: Node | null | undefined, event: YEvent<DeltaConf>) => {
+      const reading = held && fittedReading(replay, held, event);
       if (reading) fitted.set(scope, reading);
     };
     const observer = (event: YEvent<DeltaConf>) => {
       restores.get(scope)?.note(event.transaction);
       const held = content.get(scope);
-      const delta = deepChangeOf(event);
       try {
         content.set(
           scope,
-          held ? replay(held, delta, true) : readContent(options.schema, scope.content),
+          held ? replay(held, event, true) : readContent(options.schema, scope.content),
         );
       } catch {
         invalid.add(scope);
-        fit(held, delta);
+        fit(held, event);
       }
     };
     scope.content.observeDeep(observer);
@@ -108,7 +116,7 @@ export function watchGuardSnapshots(
   const capture = (scope: RoomScope): GuardSnapshot => ({
     scope,
     content: repaired(scope, content.get(scope)) ?? null,
-    original: planOf(scope.content) ? readPhysical(options.schema, scope.content) : null,
+    original: storedOrderOf(scope.content, options.schema),
     // A reading the replay could not keep matches the shared content no more: its anchors cannot
     // be placed, and the change is judged on the fitted reading or refused (DOCE-COLLAB-7.4).
     anchors: invalid.has(scope)

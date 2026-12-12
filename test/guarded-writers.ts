@@ -16,6 +16,7 @@ import type { EditorView } from 'prosemirror-view';
 import { encodeRoomDocument } from '../src/collab/convert.js';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
 import type { GuardPermissions } from '../src/collab/guard-comments.js';
+import { planOf } from '../src/collab/placement-plan.js';
 import { replayChange } from '../src/collab/replay.js';
 import { createRoomChangeGuard, openGuardWith } from '../src/collab/room-change-guard.js';
 import { createRoomSync } from '../src/collab/sync.js';
@@ -172,9 +173,12 @@ function guardedRelay(
       const expected = checkOn(referenceShadow, referenceGuard, peer.name, update);
       if (expected !== answer)
         disagreements.push(`${peer.name}: ${String(answer)}, whole ${String(expected)}`);
-      // The kept reading, replayed with the placements the guard keeps, matches a fresh read.
-      if (answer === true && !guard.verify()) disagreements.push(`${peer.name}: kept reading`);
     }
+    // The kept reading, replayed with the placements the guard keeps, matches a fresh read: checked
+    // with the reference guard, and in a room that holds moves (DOCE-COLLAB-4.9), after every change.
+    const checked = referenceShadow !== null || planOf(shadow.get(CONTENT_TYPE)) !== null;
+    if (answer === true && checked && !guard.verify())
+      disagreements.push(`${peer.name}: kept reading`);
     if (answer === true) {
       applyUpdate(room, update, peer);
       for (const other of peers) if (other !== peer) applyUpdate(other.doc, update, 'network');
