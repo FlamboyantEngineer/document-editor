@@ -45,6 +45,7 @@ import {
   type SectionPageHeight,
 } from './layout-document.js';
 import { shownBy } from './layout-latency.js';
+import { createPageMetrics } from './layout-marks.js';
 import { createLayoutReadiness, type LayoutState } from './layout-readiness.js';
 import type { LayoutTraceSink } from './layout-trace.js';
 import { awaitLayoutInputs, frameIn, settleEdits } from './layout-triggers.js';
@@ -263,10 +264,7 @@ function projectionState(
       inputPlugin(session, source),
       bodySelectionView(),
       canonicalPlugins(source, options.state.schema),
-      cellSelectionDecorations({
-        selection: () => session().canonical.selection,
-        map: () => session().map,
-      }),
+      cellSelectionDecorations({ selection: () => session().canonical.selection, map }),
       canonicalDecorations({
         ...source,
         pages: () => session().pageMaps.read(session().canonical),
@@ -274,6 +272,7 @@ function projectionState(
       // The deleted blocks a comparison draws, laid out on the pages as copies of their own.
       deletedCopyBars((set) => take(session(), set(session().projection.tr))),
       pageChromeDecorations(),
+      createPageMetrics(),
       // The blocks at the pages' edges, drawn without the margins the engine lays out without.
       createBlockEdges(),
       splitBreaksPlugin(),

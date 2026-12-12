@@ -49,10 +49,10 @@ Verification: `src/session/document-session.test.ts`, `src/session/store-refresh
 
 ### DOCE-SESSION-1.6 - Sessions in React
 
-`useDocumentSession(options)` opens a store session and `useRoomSession(options)` opens a room session. Each hook shall open a session while its component is shown and replace it when the host or document id changes. It shall close the previous session and return null until the new one is open. `DocumentSessionBoundary` shall show its `fallback` while the document loads, `renderError(error)` when it cannot load, and otherwise render its children with the editor's props: the state and `onStateChange`, the template, `isEditable` and `isSuggesting` from the editing mode, the reader as `author` (`session.author`, the host's current person), so their suggestions are attributed to them, the capabilities and the session, for a host to spread onto `DocumentEditor`. `useSessionValue(store)` renders again whenever a session store changes.
+`useDocumentSession(options)` opens a store session and `useRoomSession(options)` opens a room session. Each hook shall open a session while its component is shown and replace it when the host or document id changes. A room session shall also reopen when its `fieldKey` changes (DOCE-COLLAB-7.1), even if the connection uses the same document id. It shall close the previous session and return null until the new one is open. `DocumentSessionBoundary` shall show its `fallback` while the document loads, `renderError(error)` when it cannot load, and otherwise render its children with the editor's props: the state and `onStateChange`, the resolved `template`, the stored `templatePin` from `document.pin` (null for the base template), `isEditable` and `isSuggesting` from the editing mode, the reader as `author` (`session.author`, the host's current person), so their suggestions are attributed to them, the capabilities and the session, for a host to spread onto `DocumentEditor`. `useSessionValue(store)` renders again whenever a session store changes.
 
 Implementation: `src/components/document-session/document-session.tsx`, `src/components/document-session/room-session.ts`
-Verification: `src/components/document-session/document-session.test.tsx`, `e2e/editing-layout-room.spec.ts`
+Verification: `src/components/document-session/document-session.test.tsx`, `src/components/document-session/room-session.test.ts`, `e2e/editing-layout-room.spec.ts`
 
 ### DOCE-SESSION-1.7 - Ids on opening
 
@@ -242,7 +242,7 @@ Verification: `src/session/merge.test.ts`, `src/session/merge-identity.test.ts`,
 
 ### DOCE-SESSION-4.2 - Conflicts
 
-A block both sides changed differently, or a block or section one side deleted while the other changed it, shall be a conflict (`MergeConflict`: its merge key, the reader's version and the stored one, null for a deletion). The merged document shows the reader's version, or the changed one over a deletion. While conflicts remain, the session's `conflicts` store lists them, its status is `error` with a `conflict` error, and it does not save, so `flush()` resolves false. Identified section keys are distinct from anonymous position keys. An identified section id beginning with a hash is escaped with another hash. Another save taken in meanwhile keeps each conflict whose stored block or section it left as it was. An unresolved reader deletion remains a choice while the stored version survives, including after another edit to that version. An anonymous section is matched by its unique surviving content or element ids, so changing a section's position cannot misapply a choice. An ambiguous match leaves the choice pending. `resolveConflict(id, choice)` settles one. The choice `mine` keeps the reader's block or section as it is now. The choice `theirs` puts the stored version in its place. A deletion removes the block or section. The choice `both` applies to two blocks with text (`canKeepBoth`) and keeps the reader's block with the stored one after it under new element ids. A choice that cannot be applied leaves the document and conflict in place, including a missing target for a version to keep, deletion of the only section, and a change the editor refuses. `resolveMergeConflict` returns the input document unchanged when it cannot apply the choice. Once no conflict remains, the session saves again.
+A block both sides changed differently, or a block or section one side deleted while the other changed it, shall be a conflict (`MergeConflict`: its merge key, the reader's version and the stored one, null for a deletion). The merged document shows the reader's version, or the changed one over a deletion. While conflicts remain, the session's `conflicts` store lists them, its status is `error` with a `conflict` error, and it does not save, so `flush()` resolves false. Identified section keys are distinct from anonymous position keys. An identified section id beginning with a hash is escaped with another hash. Another save taken in meanwhile keeps each conflict whose stored block or section it left as it was. An unresolved reader deletion remains a choice while the stored version survives, including after another edit to that version. An anonymous section is matched by its unique surviving content or element ids, so changing a section's position cannot misapply a choice. An ambiguous match leaves the choice pending. `resolveConflict(id, choice)` settles one. The choice `mine` keeps the reader's block or section as it is now. The choice `theirs` puts the stored version in its place. A deletion removes the block or section. The choice `both` applies to two blocks with text (`canKeepBoth`) and keeps the reader's block with the stored one after it under new element ids. A choice that cannot be applied leaves the document and conflict in place, including a missing target for a version to keep, deletion of the only section, and a change the editor refuses. `resolveMergeConflict` returns the input document unchanged when it cannot apply the choice. An unresolved choice counts as unsaved even when the displayed content matches the store, as happens when the reader deleted a block the other writer edited. The reader's document, baseline, choices and save status shall agree before document listeners run. Once no conflict remains, the session saves again.
 
 Implementation: `src/session/merge.ts`, `src/session/merge-conflicts.ts`, `src/session/store-refresh.ts`, `src/session/store-saving.ts`
 Verification: `src/session/merge.test.ts`, `src/session/merge-identity.test.ts`, `src/session/store-refresh.test.ts`
@@ -258,10 +258,10 @@ Verification: `src/components/document-session/merge-conflicts.test.tsx`, `e2e/s
 
 ### DOCE-SESSION-5.1 - The unsaved-changes reader
 
-`hasUnsavedChanges()` shall say whether the document has changes the store does not hold yet, for an unsaved-changes guard.
+`hasUnsavedChanges()` shall say whether the document has changes the store does not hold yet, for an unsaved-changes guard. In store mode these include unresolved merge choices.
 
 Implementation: `src/session/store-saving.ts`
-Verification: `src/session/document-session.test.ts`
+Verification: `src/session/document-session.test.ts`, `src/session/store-refresh.test.ts`
 
 ### DOCE-SESSION-5.2 - Leaving the page
 
@@ -274,31 +274,31 @@ Verification: `src/session/document-session.test.ts`, `e2e/session.spec.ts`
 
 ### DOCE-SESSION-6.1 - Keeping store-mode drafts
 
-In store mode, while the document has unsaved changes, the session shall keep its content in the stored format, with its template pin and the revision it was edited from, through the host's `drafts` adapter once changes pause for `draftDelay` milliseconds (300 by default), so a reload or a crash does not lose it. A change to the template pin alone also schedules a draft. Once a save leaves nothing unsaved, the session shall remove the draft. The session shall apply puts and clears in the order they were requested for a document, including a request made from within an adapter callback, and read after any outstanding writes from a previous session.
+In store mode, while the document has unsaved changes, the session shall keep its content in the stored format, with its template pin, unresolved conflicts and the revision it was edited from, through the host's `drafts` adapter once changes pause for `draftDelay` milliseconds (300 by default), so a reload or a crash does not lose it. A change to the template pin alone also schedules a draft. Once a save leaves nothing unsaved, the session shall remove the draft. The session shall apply puts and clears in the order they were requested for a document, including a request made from within an adapter callback, and read after any outstanding writes from a previous session.
 
 Implementation: `src/session/drafts.ts`, `src/session/draft-access.ts`, `src/session/store-session.ts`, `src/utils/trailing-timer.ts`
 Verification: `src/session/drafts.test.ts`, `src/utils/trailing-timer.test.ts`, `e2e/session.spec.ts`
 
 ### DOCE-SESSION-6.2 - Offering a draft
 
-When a document opens and the `drafts` adapter holds a draft for it, the session's `draft` store shall offer it (`savedAt`, `outdated`) until it is restored or discarded, and no later change replaces the offered draft meanwhile. `restoreDraft()` shall show the draft's content and template in place of the stored ones, as a change to save. The draft body and resolved template shall be published together. Closing the session or discarding the offer during preparation shall leave its document and template intact.
+When a document opens and the `drafts` adapter holds a draft for it, the session's `draft` store shall offer it (`savedAt`, `outdated`) until it is restored or discarded, and no later change replaces the offered draft meanwhile. `restoreDraft()` shall show the draft's content and template in place of the stored ones, as a change to save. The draft body, resolved template and unresolved choices shall be published together. A save requested by a document listener must wait for those choices to be settled. An older draft with no `conflicts` field has no recorded choices. Closing the session or discarding the offer during preparation shall leave its document and template intact.
 
 Implementation: `src/session/drafts.ts`, `src/session/store-session.ts`
-Verification: `src/session/drafts.test.ts`, `e2e/offline.spec.ts`
+Verification: `src/session/drafts.test.ts`, `src/session/store-refresh.test.ts`, `e2e/offline.spec.ts`
 
 ### DOCE-SESSION-6.3 - Drafts the store already holds
 
-A draft whose content and template pin the store already holds, compared as DOCE-SESSION-2.1 compares them, shall not be offered, and the session shall remove it.
+The session shall remove a draft without offering it when the store already holds its content and template pin (DOCE-SESSION-2.1) and it carries no unresolved conflicts. A draft with pending choices shall still be offered.
 
 Implementation: `src/session/drafts.ts`
-Verification: `src/session/drafts.test.ts`
+Verification: `src/session/drafts.test.ts`, `src/session/store-refresh.test.ts`
 
 ### DOCE-SESSION-6.4 - Drafts from an older revision
 
-A draft edited from an older revision than the store holds shall be offered as `outdated`. Once restored, it shall be saved against the revision it was edited from, with that revision's content (`versions.load`) as its base, so the store refuses it as a `conflict` and the session merges it into the newer save (DOCE-SESSION-4) rather than losing either; blocks both changed wait for the reader. When the host cannot give that revision, having no `versions` adapter or failing to load it, the base shall be an empty document, so every block the draft and the newer save hold differently waits for the reader. If the baseline advances during a template load, the restored draft shall still merge from its original revision. A local body or pin edit made while restore is pending shall keep the offer available for another decision, even if the reader saves that edit before the restore finishes.
+A draft edited from an older revision than the store holds shall be offered as `outdated`. Before publishing it, the session shall merge the draft into the current saved document, using the original revision's content (`versions.load`) as the base. It shall carry unresolved choices through the merge (DOCE-SESSION-4), then save against the current revision once the reader has settled them. Restoration requires no write against a known stale revision. When the host cannot give that revision, having no `versions` adapter or failing to load it, the base shall be an empty document, so every block the draft and the newer save hold differently waits for the reader. An unchanged copy displayed for a pending deletion still represents the reader's deletion even without version history. If the other writer also deleted the block it stays deleted. If they edited it again, the choice is between deleting it and keeping their latest edit. If the baseline advances during a template load, the restored draft shall still merge from its original revision. A local body or pin edit made while restore is pending shall keep the offer available for another decision, even if the reader saves that edit before the restore finishes.
 
-Implementation: `src/session/drafts.ts`
-Verification: `src/session/drafts.test.ts`
+Implementation: `src/session/drafts.ts`, `src/session/merge-conflicts.ts`, `src/session/store-saving.ts`
+Verification: `src/session/drafts.test.ts`, `src/session/store-refresh.test.ts`
 
 ### DOCE-SESSION-6.5 - Discarding a draft
 

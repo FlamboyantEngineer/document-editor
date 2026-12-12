@@ -51,6 +51,22 @@ describe('layout validation', () => {
     view.destroy();
   });
 
+  it('DOCE-PAGINATION-5.9 measures the padded content box in unscaled pixels at half zoom', () => {
+    const view = mount(['One', 'Two']);
+    document.body.append(view.dom);
+    const sheet = view.dom.querySelector<HTMLElement>('.pm-page');
+    if (!sheet) throw new Error('Missing page');
+    sheet.style.paddingBottom = '78px';
+    sheet.style.borderBottom = '2px solid';
+    Object.defineProperty(sheet, 'offsetHeight', { value: 800 });
+    drawPages(360);
+    expect(findPageOverflow(view, { scale: 0.5 })).toEqual([]);
+    expect(findPageOverflow(view)).toEqual([]);
+    drawPages(365);
+    expect(findPageOverflow(view)).toEqual([{ index: 0, by: 10 }]);
+    view.destroy();
+  });
+
   it('DOCE-PAGINATION-5.9 reads a page scrolled above the viewport, past regions drawn without a box', () => {
     const view = mount(['One', 'Two']);
     drawPages(400, -5000);

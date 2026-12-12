@@ -6,7 +6,7 @@ import type { EditorState } from 'prosemirror-state';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { HostError } from '../../host/adapters.js';
 import type { EditorCapabilities } from '../../host/capabilities.js';
-import type { TemplateFile } from '../../model/format/template-format.js';
+import type { TemplateFile, TemplatePin } from '../../model/format/template-format.js';
 import {
   createDocumentSession,
   type DocumentSession,
@@ -22,6 +22,8 @@ export interface DocumentSessionEditorProps {
   state: EditorState;
   onStateChange: (update: SessionStateUpdate) => void;
   template: TemplateFile;
+  /** The document's stored pin for exports and scripts, or null for the base template. */
+  templatePin: TemplatePin | null;
   /** Whether the reader edits or suggests, rather than reads or only comments. */
   isEditable: boolean;
   /** Whether the reader's changes are suggestions. */
@@ -56,16 +58,16 @@ export function useDocumentSession(options: DocumentSessionOptions): DocumentSes
   return useSession(options, createDocumentSession);
 }
 
-/** Own one session per host and document id, with the factory fixed by the entry. */
+/** Own one session per host, document id and room field, with the factory fixed by the entry. */
 export function useSession<T extends SessionOptions>(
   options: T,
   open: (options: T) => DocumentSession,
+  fieldKey?: string,
 ): DocumentSession | null {
-  // The session with what it was opened for: one opened for another host or document is
-  // closed, and is never given out while its replacement opens.
   const [opened, setOpened] = useState<{
     session: DocumentSession;
     host: SessionOptions['host'];
+    fieldKey: string | undefined;
   } | null>(null);
   const latest = useRef(options);
   useEffect(() => {
@@ -76,12 +78,12 @@ export function useSession<T extends SessionOptions>(
     const session = open(latest.current);
     // The session is opened outside React, by this effect, and closes with it.
 
-    setOpened({ session, host });
+    setOpened({ session, host, fieldKey });
     return () => session.close();
-  }, [host, documentId, open]);
-  const session = opened?.session;
-  const current = session?.documentId === documentId && opened?.host === host;
-  return current ? session : null;
+  }, [host, documentId, fieldKey, open]);
+  // During a switch the old session can still write to the previous field.
+  if (!opened || opened.host !== host || opened.fieldKey !== fieldKey) return null;
+  return opened.session.documentId === documentId ? opened.session : null;
 }
 
 /** Shows the editor a session's document once it loads, and a fallback until then. */
@@ -95,6 +97,7 @@ export function DocumentSessionBoundary(props: DocumentSessionBoundaryProps) {
     state: document.state,
     onStateChange: session.update,
     template: document.template,
+    templatePin: document.pin,
     isEditable: document.editingMode === 'edit' || document.editingMode === 'suggest',
     isSuggesting: document.editingMode === 'suggest',
     author: session.author,

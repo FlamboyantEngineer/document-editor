@@ -9,10 +9,10 @@ import { createElementId } from '../../model/element-id.js';
 import {
   DOCUMENT_FORMAT_VERSION,
   type DocumentFile,
-  type StoredMark,
   type StoredNode,
   type StoredSection,
 } from '../../model/format/document-format.js';
+import { MAX_NAME_LENGTH } from '../../model/format/stored-attr-rules.js';
 import type { TemplateFile } from '../../model/format/template-format.js';
 import { type ImportError, importError, isImportError } from '../import-error.js';
 import {
@@ -49,7 +49,7 @@ import {
   openPackage,
   relationshipKind,
 } from './docx-package.js';
-import { type DocxCounts, fitPictures, readSummary, resolveBookmarks } from './docx-resolve.js';
+import { type DocxCounts, readSummary, resolveBookmarks, textWidth } from './docx-resolve.js';
 import {
   bodySections,
   type ImportedPage,
@@ -252,7 +252,7 @@ async function readSections(
 
 // The suggestion marks of tracked changes: a fresh id for each change, the parts of one change
 // (one Word id) sharing it, and the change's author as the suggestion's.
-function changeMarks(newId: () => string): Shared['changeMark'] {
+function changeMarks(newId: () => string, warnings: ImportWarnings): Shared['changeMark'] {
   const ids = new Map<string, string>();
   return (kind, change) => {
     const wordId = change.attrs['w:id'];
@@ -262,9 +262,10 @@ function changeMarks(newId: () => string): Shared['changeMark'] {
       if (wordId !== undefined) ids.set(wordId, id);
     }
     const author = change.attrs['w:author'];
-    const attrs: NonNullable<StoredMark['attrs']> = { id };
-    if (author) attrs.author = author;
-    return { type: kind, attrs };
+    if (author?.trim() && author.length <= MAX_NAME_LENGTH)
+      return { type: kind, attrs: { id, author } };
+    warnings.add('content-left-out', 'tracked change author');
+    return { type: kind, attrs: { id, author: 'Unknown author' } };
   };
 }
 
@@ -294,7 +295,7 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
       newId,
     ),
     keepsStyle: (key) => !options.template || Object.hasOwn(custom ?? {}, key),
-    changeMark: changeMarks(newId),
+    changeMark: changeMarks(newId, warnings),
     keepsReview,
     textCaptions: options.textCaptions !== false,
     bookmarks: new Map(),
@@ -316,10 +317,11 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
   const sections = split?.sections ?? read.sections;
   const pages = split ? split.from.map((index) => read.pages[index] ?? null) : read.pages;
   resolveBookmarks(sections, { bookmarks: shared.bookmarks, warnings, newId });
-  fitPictures(sections, pages, warnings);
   const file: DocumentFile = {
     formatVersion: DOCUMENT_FORMAT_VERSION,
-    sections: sections.map((section) => fitStoredSection(section, warnings)),
+    sections: sections.map((section, index) =>
+      fitStoredSection(section, warnings, textWidth(pages[index] ?? null)),
+    ),
   };
   const values = applyValues(file, shared.cachedValues, warnings);
   const removedHeadingNumbers = shared.headingNumbers.removed;

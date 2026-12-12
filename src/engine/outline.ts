@@ -14,8 +14,8 @@ import {
 } from '../model/index.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { isSectionNode } from '../model/schema/document-structure.js';
+import { changedChildren, createPreviousDocument } from '../utils/changed-children.js';
 import { isString } from '../utils/value-guards.js';
-import { changedChildren, previousVersion } from './child-sums.js';
 
 /**
  * A heading of an outline, whichever it is read from: the editor's state (`listOutline`), a stored
@@ -126,14 +126,13 @@ function changedHeadings(
   previous: ProseMirrorNode,
   before: readonly Found[],
 ): Found[] {
-  const { start, end, endBefore } = changedChildren(node, previous);
+  const { start, end, endBefore, replaced } = changedChildren(node, previous);
   const now = node.content.content;
   const then = previous.content.content;
   let from = 0;
   for (let index = 0; index < start; index += 1) from += now[index]?.nodeSize ?? 0;
   let toBefore = from;
   for (let index = start; index < endBefore; index += 1) toBefore += then[index]?.nodeSize ?? 0;
-  const replaced = end - start === 1 && endBefore - start === 1 ? (then[start] ?? null) : null;
   const content = getRegionKind(node) === 'content';
   const found = before.filter((each) => each.offset < from);
   let to = from;
@@ -212,7 +211,7 @@ export function listOutlineHeadings(
 ): readonly OutlineHeading[] {
   const kept = outlinesByDocument.get(doc);
   if (kept && kept.template === template) return kept.headings;
-  const headings = findOutlineHeadings(doc, previousVersion(recentDocuments, doc), template);
+  const headings = findOutlineHeadings(doc, previousDocument(doc), template);
   outlinesByDocument.set(doc, { template, headings });
   return headings;
 }
@@ -225,7 +224,7 @@ const outlinesByDocument = new WeakMap<
 >();
 
 // The documents outlined lately, each compared with the one most like it.
-const recentDocuments: ProseMirrorNode[] = [];
+const previousDocument = createPreviousDocument();
 
 // A heading's text, kept by node, so the headings a key left alone are not read again.
 const headingTexts = new WeakMap<ProseMirrorNode, string>();
@@ -273,10 +272,6 @@ function findOutlineHeadings(
   };
   // The one section a key changed is read from its version before.
   const changed = previous ? changedChildren(doc, previous) : null;
-  const replaced =
-    changed && changed.end - changed.start === 1 && changed.endBefore - changed.start === 1
-      ? (previous?.child(changed.start) ?? null)
-      : null;
   doc.forEach((child, offset, index) => {
     if (isSectionNode(child)) counted.key += `|${String(child.attrs.sectionName)}`;
     if (child.type.name === 'heading') {
@@ -284,7 +279,7 @@ function findOutlineHeadings(
       return;
     }
     if (child.isTextblock || !holdsStructuralHeadings(child)) return;
-    const before = changed && index === changed.start ? replaced : null;
+    const before = changed && index === changed.start ? changed.replaced : null;
     for (const each of headingsInside(child, before)) take(each, offset + 1 + each.offset);
   });
   if (!template || !counted.positions.length) return headings;

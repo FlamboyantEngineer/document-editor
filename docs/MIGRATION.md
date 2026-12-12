@@ -2,6 +2,13 @@
 
 The document file still uses `formatVersion: 1`. Existing files open without a bulk rewrite. **Coordinate the room upgrade before allowing writers to move content.** The shared room representation, the session factory and several defaults have changed.
 
+## Projection metrics, editor props and drafts
+
+- Pass the projected editor state to `getPageMetrics`, for example `getPageMetrics(view.state)` on the paged view or `getPageMetrics(projection.projection)`. Replace calls that pass only `{ doc }`. Two views of the same document can have different measurements. A canonical state or an unmeasured projection returns `null`.
+- `DocumentSessionEditorProps` and `HistoricalEditorProps` now require `templatePin`. Pass through the props from `DocumentSessionBoundary` or `getHistoricalEditorProps`. When building those props by hand, supply the displayed version's stored pin or `null` for the base template. This keeps exports and script checks on the right version.
+- Preserve the optional `conflicts` array when serializing a store draft. Existing drafts without it still load. A writer must resolve outstanding choices before a save can complete, including a deletion that leaves the displayed document identical to the stored copy.
+- History remains empty until the session grants history access. Revoking access closes the historical view and clears its list. Changing `fieldKey` on `useRoomSession` opens a session for that field. Handle the loading state as on first mount.
+
 ## UI Components commit
 
 Install the editor and `@flamboyantengineer/ui-components` together. The editor previously required `5f8a947`. It now requires [`ef9e9fc`](https://github.com/FlamboyantEngineer/ui-components/commit/ef9e9fc17e60dd1a8402d883fb67adebcd626d91). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.

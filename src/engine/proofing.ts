@@ -16,16 +16,11 @@ import { createViewOnlyInline } from '../utils/view-only-decorations.js';
 import { hasUncheckedText } from './proofing-pending.js';
 import {
   issueFromDecoration,
-  issueOf,
+  mapDecorations,
   mapProofingIssueKey,
   proofingIssueKey,
 } from './proofing-ranges.js';
-import {
-  proofedBlocks,
-  proofingLanguage,
-  proofingRangeMatches,
-  proofingTextKey,
-} from './proofing-text.js';
+import { proofedBlocks, proofedRange, proofingTextKey } from './proofing-text.js';
 import { isTechnicalToken } from './proofing-tokens.js';
 import { proofingView } from './proofing-view.js';
 import { isRemoteTransaction } from './transaction-kind.js';
@@ -125,6 +120,8 @@ export interface ProofingState {
    */
   readonly reason: string | null;
   readonly decorations: DecorationSet;
+  /** Number of marked issues, kept with the decorations as they move. */
+  readonly issueCount: number;
   /** Whether the latest change to the document came from elsewhere (`isRemote`). */
   readonly remoteChange: boolean;
   /** The issue just revealed (`ProofingIssueAt.key`), marked `data-proofing-flash` for a moment. */
@@ -201,23 +198,17 @@ function issuesOf(doc: ProseMirrorNode, value: ProofingState) {
   const issues: { issue: ProofingIssueAt; language: string | null }[] = [];
   for (const block of proofedBlocks(doc, value.language)) {
     for (const issue of value.results.get(proofingTextKey(block)) ?? []) {
-      const first = block.offsets[issue.from];
-      const last = block.offsets[issue.to - 1];
-      if (first === undefined || last === undefined || issue.to <= issue.from) continue;
-      // An issue wholly in an inline atom's text, which the writer cannot edit there.
-      if (first === last && !doc.nodeAt(block.start + first)?.isText) continue;
-      const text = block.text.slice(issue.from, issue.to);
+      const range = proofedRange(block, issue);
+      if (!range) continue;
       const located = {
         ...issue,
-        from: block.start + first,
-        to: block.start + last + 1,
+        ...range,
         message: issue.message,
         rule: issue.rule,
         category: issue.category,
-        text,
       };
       const key = proofingIssueKey(located);
-      if (isIgnored(value, { issue, text, key })) continue;
+      if (isIgnored(value, { issue, text: range.text, key })) continue;
       issues.push({ issue: { ...located, key }, language: block.language });
     }
   }
@@ -225,9 +216,10 @@ function issuesOf(doc: ProseMirrorNode, value: ProofingState) {
 }
 
 function decorate(doc: ProseMirrorNode, value: ProofingState): ProofingState {
+  const issues = issuesOf(doc, value);
   const decorations = DecorationSet.create(
     doc,
-    issuesOf(doc, value).map(({ issue, language }) => {
+    issues.map(({ issue, language }) => {
       const attrs: DecorationAttrs = {
         [PROOFING_ISSUE_ATTR]: issue.kind,
         [PROOFING_CATEGORY_ATTR]: issue.category ?? issue.kind,
@@ -237,7 +229,7 @@ function decorate(doc: ProseMirrorNode, value: ProofingState): ProofingState {
       return createViewOnlyInline(issue, attrs, { issue, language });
     }),
   );
-  return { ...value, decorations };
+  return { ...value, decorations, issueCount: issues.length };
 }
 
 // The results kept for the texts the document holds, with new ones.
@@ -274,6 +266,7 @@ function applyMeta(meta: ProofingMeta, value: ProofingState, doc: ProseMirrorNod
     return {
       ...value,
       ignoredOnce: adding(value.ignoredOnce, meta.ignoreOnce),
+      issueCount: value.issueCount - ignored.length,
       decorations: decorations.remove(ignored),
     };
   }
@@ -294,27 +287,10 @@ function applyMeta(meta: ProofingMeta, value: ProofingState, doc: ProseMirrorNod
     generation: value.generation + 1,
     results: new Map(),
     decorations: DecorationSet.empty,
+    issueCount: 0,
     status: 'ready',
     reason: null,
   };
-}
-
-// The issues' marks moved through a change, without those whose text it changed, which wait for
-// the next check. Comparing each mark's text keeps this as cheap for a change of many steps, such as
-// a new layout of the pages, as for a key press.
-function mapDecorations({ decorations, language }: ProofingState, tr: Transaction): DecorationSet {
-  if (decorations === DecorationSet.empty) return decorations;
-  const mapped = decorations.map(tr.mapping, tr.doc);
-  const changed = mapped.find().filter(({ from, to, spec }) => {
-    const marked: unknown = spec;
-    const $from = tr.doc.resolve(from);
-    const was = isFields(marked) ? marked.language : undefined;
-    return (
-      proofingLanguage($from.parent, language) !== was ||
-      !proofingRangeMatches($from, to, issueOf(marked).text)
-    );
-  });
-  return changed.length > 0 ? mapped.remove(changed) : mapped;
 }
 
 function mapProofingState(value: ProofingState, tr: Transaction, remoteChange: boolean) {
@@ -322,7 +298,7 @@ function mapProofingState(value: ProofingState, tr: Transaction, remoteChange: b
   const remap = (key: string) => mapProofingIssueKey(key, tr.mapping);
   return {
     ...value,
-    decorations: mapDecorations(value, tr),
+    ...mapDecorations(value, tr),
     remoteChange,
     visited: visited && { key: remap(visited.key) ?? '', from: tr.mapping.map(visited.from) },
     ignoredOnce: ignoredOnce.size
@@ -380,6 +356,7 @@ export function createProofing(options: ProofingOptions): Plugin<ProofingState> 
         status: 'ready',
         reason: null,
         decorations: DecorationSet.empty,
+        issueCount: 0,
         remoteChange: false,
         flash: null,
         enabled: true,
@@ -391,9 +368,10 @@ export function createProofing(options: ProofingOptions): Plugin<ProofingState> 
       }),
       apply(tr: Transaction, value) {
         const meta: unknown = tr.getMeta(proofingKey);
-        if (isProofingMeta(meta)) return applyMeta(meta, value, tr.doc);
-        if (!tr.docChanged) return value;
-        return mapProofingState(value, tr, (options.isRemote ?? isRemoteTransaction)(tr));
+        const next = tr.docChanged
+          ? mapProofingState(value, tr, (options.isRemote ?? isRemoteTransaction)(tr))
+          : value;
+        return isProofingMeta(meta) ? applyMeta(meta, next, tr.doc) : next;
       },
     },
     props: {

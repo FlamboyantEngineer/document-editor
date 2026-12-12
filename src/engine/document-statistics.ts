@@ -3,12 +3,10 @@
 // out, and so are the header rows a split table repeats on later pages. Each block's count is kept
 // for as long as the block is, so a long document is counted again only where it changed.
 
-import type { Node } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { countsOf, countTextWords, textForCounts } from '../model/document-words.js';
-import { listDocumentRegions, type RegionKind } from '../model/index.js';
+import { countTextWords, countWords, textForCounts } from '../model/document-words.js';
+import { getRegionKind } from '../model/schema/document-structure.js';
 import { getPageMap, type PageMap } from '../pagination/page-map.js';
-import { type ChildCounts, previousVersion, sumChildren } from './child-sums.js';
 
 /** A document's pages and words, as a status bar reports them. */
 export interface DocumentStatistics {
@@ -22,40 +20,6 @@ export interface DocumentStatistics {
   readonly selectedWords: number | null;
 }
 
-const wordsOf = (block: Node) => countsOf(block).words;
-
-const BODY_REGIONS: ReadonlySet<RegionKind> = new Set(['content', 'footnotes']);
-
-const wordsByDocument = new WeakMap<Node, number>();
-const regionWords: ChildCounts = new WeakMap();
-const recentDocuments: Node[] = [];
-const regionsByDocument = new WeakMap<Node, readonly Node[]>();
-
-// A document's body and footnote regions, kept for the next version to compare with.
-function bodyRegions(doc: Node): readonly Node[] {
-  const known = regionsByDocument.get(doc);
-  if (known) return known;
-  const regions = listDocumentRegions(doc, BODY_REGIONS).map((region) => region.node);
-  regionsByDocument.set(doc, regions);
-  return regions;
-}
-
-// The words of a document's body and footnotes, counted once for each document, so the parts that
-// report them on one state share the count; each region is compared with its version in the
-// document counted before, so the blocks a key left alone are not looked up one by one.
-function wordsIn(doc: Node): number {
-  const known = wordsByDocument.get(doc);
-  if (known !== undefined) return known;
-  const previous = previousVersion(recentDocuments, doc);
-  const before = previous ? bodyRegions(previous) : [];
-  let words = 0;
-  bodyRegions(doc).forEach((region, index) => {
-    words += sumChildren(region, before[index], { kept: regionWords, count: wordsOf });
-  });
-  wordsByDocument.set(doc, words);
-  return words;
-}
-
 /**
  * The words of the document's body and footnotes and of the selection, as `getDocumentStatistics`
  * counts them, without reading the pages.
@@ -64,15 +28,21 @@ export function countDocumentWords(
   state: EditorState,
 ): Pick<DocumentStatistics, 'words' | 'selectedWords'> {
   const { doc, selection } = state;
+  const words = countWords(doc);
   const selected = selection.empty
     ? 0
     : selection.ranges.reduce((sum, { $from, $to }) => {
         const depth = $from.sharedDepth($to.pos);
         const start = $from.start(depth);
-        const text = textForCounts($from.node(depth), $from.pos - start, $to.pos - start);
+        const node = $from.node(depth);
+        const from = $from.pos - start;
+        const to = $to.pos - start;
+        if (from === 0 && to === node.content.size && getRegionKind(node) === 'content')
+          return sum + countWords(node);
+        const text = textForCounts(node, from, to);
         return sum + countTextWords(text);
       }, 0);
-  return { words: wordsIn(doc), selectedWords: selected > 0 ? selected : null };
+  return { words, selectedWords: selected > 0 ? selected : null };
 }
 
 /**

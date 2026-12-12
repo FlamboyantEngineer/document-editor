@@ -1,5 +1,5 @@
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { type EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -19,7 +19,7 @@ import type { TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 import { DEFAULT_EDITOR_LABELS as labels } from './editor-labels.js';
-import { scriptEntries, scriptsWaitReason } from './script-entries.js';
+import { scriptEntries, scriptsWaitReason, usePinnedScripts } from './script-entries.js';
 
 let view: EditorView | null = null;
 afterEach(() => view?.destroy());
@@ -41,6 +41,26 @@ const press = (entries: readonly MenuEntry[], id: string) =>
     ?.onAction?.();
 
 describe('scriptEntries', () => {
+  it('DOCE-EDITOR-4.8 gives script checks and previews independent copies of the same pin', async () => {
+    const pin = { id: 'report', revision: 'rev-1' };
+    const check = vi.fn<NonNullable<ScriptRunnerAdapter['check']>>(() =>
+      Promise.resolve({ ok: true, value: [] }),
+    );
+    const scripts = { ...counting(), check };
+    const { result } = renderHook(() => usePinnedScripts({ host: { scripts }, templatePin: pin }));
+    const runner = result.current.host.scripts;
+    const context = { blockId: 'a0000001', document: { formatVersion: 1 as const, sections: [] } };
+    await runner.check('count()', { context });
+    const checked = expectPresent(check.mock.calls[0]?.[1]?.context?.document.template);
+    expect(checked).toEqual(pin);
+    checked.revision = 'rev-2';
+    await runner.run({ ...context, source: 'count()', purpose: 'preview' });
+    expect(scripts.run.mock.calls[0]?.[0].document.template).toEqual({
+      id: 'report',
+      revision: 'rev-1',
+    });
+  });
+
   it('DOCE-EDITOR-4.8 runs the script block selected, or every script', async () => {
     const shown = viewOf([
       { id: 'a0000001', source: 'first()' },
@@ -175,6 +195,7 @@ describe('a document as it opens', () => {
     );
     await waitFor(() => expect(scriptRunner.inputsKey).toHaveBeenCalledTimes(1));
     expect(scriptRunner.inputsKey.mock.calls[0]?.[0].document.template).toEqual(pin);
+    expect(scriptRunner.inputsKey.mock.calls[0]?.[0].document.template).not.toBe(pin);
     rerender(<Harness templatePin={pin} layout="page" host={{ scripts: scriptRunner }} />);
     await screen.findByRole('textbox', { name: 'Report' });
     await user.click(screen.getByRole('button', { name: 'Open another' }));

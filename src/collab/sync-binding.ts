@@ -14,14 +14,15 @@ import { assignElementIds } from '../engine/element-ids.js';
 import { placementOf } from '../engine/placement.js';
 import type { RoomOrigin } from '../host/session-adapters.js';
 import { requireDefined } from '../utils/value-guards.js';
-import { readContent, writeContent } from './delta.js';
+import { writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { applyDocumentChange } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
 import { planOf } from './placement-plan.js';
 import { declinedMoves } from './placement-positions.js';
 import { placementConflict } from './placement-write.js';
-import { rereadTables } from './replay.js';
+import { replayChange, rereadTables } from './replay.js';
+import { keepRoomReading } from './room-reading.js';
 import { changedRanges } from './step-ranges.js';
 import { addWaiting, bringWaiting, originOfLocal, stepsSince, type Waiting } from './sync-bring.js';
 import { watchChanges } from './sync-observer.js';
@@ -170,7 +171,7 @@ function joinChange(
   view: EditorView,
   { doc, type, derivedOrigin }: BindingSource,
 ): { kind: RoomSyncChangeKind; replay: (tr: Transform) => void } | null {
-  const held = readContent(view.state.schema, type);
+  const held = keepRoomReading(type, view.state.schema, replayChange);
   if (held) {
     if (held.eq(view.state.doc)) return null;
     const replay = (tr: Transform) => {

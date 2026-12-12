@@ -5,6 +5,7 @@
 
 import type { LayoutBlock } from '../model/index.js';
 import { headingLevel } from '../model/pagination/breaks.js';
+import { type PageCursor, peekBlock } from '../model/pagination/page-cursor.js';
 import { isFields, isObject } from '../utils/value-guards.js';
 
 /** A page laid out, with where it started, so a later layout can reuse it or start from it. */
@@ -36,8 +37,8 @@ interface IncrementalSection<Kept> {
   /** What else its pages depend on; a different key lays every page out again. */
   readonly key: string;
   readonly previous?: SectionLayout<Kept> | undefined;
-  /** Lays one page out from the front of the queue, removing what it places. */
-  readonly next: (queue: LayoutBlock[], pageIndex: number) => LayoutBlock[];
+  /** Lays one page out and advances past its blocks. */
+  readonly next: (cursor: PageCursor, pageIndex: number) => LayoutBlock[];
   /** The caller's state before the next page, which a reused page must start in. */
   readonly state: () => string;
   /** The measured header and footer on a page of a given index. */
@@ -80,19 +81,6 @@ function readsThrough(blocks: readonly LayoutBlock[], end: number): number {
   return index + 1;
 }
 
-// Where the queue stands among the section's blocks: the fragments at its front, and the index of
-// the first block still whole in it.
-function queueStart(queue: readonly LayoutBlock[], blocks: readonly LayoutBlock[]) {
-  let fragments = 0;
-  while (
-    fragments < queue.length &&
-    queue[fragments] !== blocks[blocks.length - (queue.length - fragments)]
-  ) {
-    fragments += 1;
-  }
-  return { head: queue.slice(0, fragments), start: blocks.length - (queue.length - fragments) };
-}
-
 // The pages a new layout keeps from the start: those that read no changed block.
 function keptPrefix(previous: SectionLayout<unknown>, first: number): number {
   const { pages, blocks } = previous;
@@ -108,14 +96,20 @@ function keptPrefix(previous: SectionLayout<unknown>, first: number): number {
 // Where a new layout starts: the pages it keeps from the previous one, the queue after them, and
 // where the blocks the change left alike at the end start, in the new blocks and from the old.
 function resume<Kept>(previous: SectionLayout<Kept> | undefined, blocks: readonly LayoutBlock[]) {
-  if (!previous) return { kept: [], queue: [...blocks], shift: 0, suffixFrom: blocks.length };
+  if (!previous)
+    return {
+      kept: [],
+      cursor: { blocks, start: 0, head: [] },
+      shift: 0,
+      suffixFrom: blocks.length,
+    };
   const range = changedRange(previous.blocks, blocks);
   const unchanged = range.first === blocks.length && blocks.length === previous.blocks.length;
   const kept = keptPrefix(previous, unchanged ? Number.POSITIVE_INFINITY : range.first);
   const from = previous.pages[kept];
   return {
     kept: previous.pages.slice(0, kept),
-    queue: from ? [...from.head, ...blocks.slice(from.start)] : [],
+    cursor: { blocks, start: from?.start ?? blocks.length, head: from?.head ?? [] },
     shift: blocks.length - previous.blocks.length,
     suffixFrom: blocks.length - range.same,
   };
@@ -257,18 +251,18 @@ export function layoutSectionIncrementally<Kept>(
   };
   const place = resume(previous, blocks);
   for (const record of place.kept) reuse(record, record.start);
-  const { queue } = place;
+  const { cursor } = place;
   const old = oldStarts(previous, place);
   let laidOut = 0;
   // Even a section without body blocks has a sheet with its header and footer.
-  while (queue.length || records.length === 0) {
-    const next = { ...queueStart(queue, blocks), state: section.state() };
+  while (peekBlock(cursor) || records.length === 0) {
+    const next = { start: cursor.start, head: cursor.head, state: section.state() };
     const rest = meetsOld(old, next, { index: records.length, geometry });
     if (rest) {
       for (const record of rest) reuse(record, record.start + place.shift);
       break;
     }
-    const page = queue.length ? section.next(queue, records.length) : [];
+    const page = section.next(cursor, records.length);
     const kept = section.page(page, undefined);
     records.push({ blocks: page, ...next, geometry: geometry(records.length), kept });
     laidOut += 1;

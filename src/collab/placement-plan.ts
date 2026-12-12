@@ -5,6 +5,7 @@ import type { Placement } from '../engine/placement.js';
 import { ELEMENT_ID_PATTERN } from '../model/element-id.js';
 import { findDocumentLayoutPreset } from '../model/schema/layout-presets.js';
 import { isFields, isString } from '../utils/value-guards.js';
+import type { AnyDelta } from './delta.js';
 
 /** The reserved content-root attribute naming relocations, absent in older rooms. */
 const PREFIX = '#placements.v1.';
@@ -12,6 +13,15 @@ const PREFIX = '#placements.v1.';
 /** Whether an attribute is reserved for the supported room placement version. */
 export function placementKey(key: string | number | null): key is string {
   return isString(key) && key.startsWith(PREFIX);
+}
+
+// A text edit leaves the move records alone. Only root attribute changes can alter their plan.
+export function changesPlacement(change: AnyDelta): boolean {
+  for (const op of change.attrs) {
+    checkPlacementVersion(op.key);
+    if (placementKey(op.key)) return true;
+  }
+  return false;
 }
 
 /** Do not present the original reading of moves stored by a newer peer. */

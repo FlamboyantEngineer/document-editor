@@ -11,7 +11,7 @@ import { repeatedIdRepairs } from './id-repair.js';
 import { withdrawInheritedAfter } from './inherited-deletions.js';
 import { replayChange } from './replay.js';
 import { readRepaired, restoreRuns } from './restore-readings.js';
-import { keepRoomReading, readRoomReadingChange } from './room-reading.js';
+import { readRoomReadingChange } from './room-reading.js';
 import { deleteUnits, emptyContainerDeletions } from './shape-repair.js';
 import { repairRestores, staleRestores } from './stale-restores.js';
 import type { BindingSource, RoomSyncChangeKind } from './sync-binding.js';
@@ -93,7 +93,7 @@ function replayEvent(
 ) {
   const runs = repaired ? restoreRuns(staleRestores(event.transaction, shared), shared) : [];
   // Read now, while the room's kept readings stand at this change, though the replay may wait.
-  const reading = readRoomReadingChange(shared, { schema, replay: replayChange, event });
+  const reading = readRoomReadingChange(shared, schema, event);
   return (tr: Transform) => {
     replayChange({ tr, schema, at: -1, shared, wide: true, reading }, deepChangeOf(event));
     readRepaired(tr, schema, runs);
@@ -118,8 +118,6 @@ export function watchChanges(
 ): () => void {
   const { type } = source;
   const repairs = watchRepairs(source, schema);
-  // The room's readings under moves are kept from now on, for the editor's own sends as well.
-  keepRoomReading(type, schema, replayChange);
   const observer = (event: YEvent<DeltaConf>, transaction: YTransaction) => {
     const from = originOf(transaction);
     if (isOwn(from, transaction)) return;

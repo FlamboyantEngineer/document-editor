@@ -214,6 +214,8 @@ export function followTyping(
   const shift = tr.doc.content.size - tr.before.content.size;
   const head = firstStartingAt(matches, span.from);
   const tail = firstStartingAt(matches, span.to - shift);
+  // A single changed block has no untouched matches between its ends.
+  if (blocks.length === 1) return replaceMatches(matches, { head, tail, between: found, shift });
   const inBlock = (pos: number) => blocks.some((block) => pos > block.from && pos < block.to);
   const between: SearchMatch[] = [...found];
   for (const match of matchesBetween(matches, head, tail)) {

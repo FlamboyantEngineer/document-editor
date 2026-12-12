@@ -1,8 +1,10 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { EditorState } from 'prosemirror-state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
-import { findNode, parseMarkup } from '../../test/document-markup.js';
-import { node as pageNode } from '../../test/pages-fixtures.js';
+import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
+import { node as pageNode, page, pagesDocument } from '../../test/pages-fixtures.js';
+import { mount } from '../../test/projection-fixtures.js';
 import { rectList } from '../../test/rect-lists.js';
 import {
   LAYOUT_RULES,
@@ -527,6 +529,47 @@ const make = (template: TemplateFile) =>
   });
 
 describe('holdTextEngine', () => {
+  it('DOCE-PAGINATION-14.2 redraws lines and removes old boxes when a host changes its rule on the same page', async () => {
+    const person = pageNode('mention', { userId: 'ada', label: 'Ada' });
+    const block = pageNode('paragraph', null, [person, documentSchema.text(' wrote this.')]);
+    const state = EditorState.create({ doc: pagesDocument([page([block])]) });
+    let wide = false;
+    const size = ({ width }: { width: number }) => ({ width: wide ? width : 50, height: 20 });
+    let rules: LayoutRules = { mention: { size, sizeKey: 'short' } };
+    const holder = holdTextEngine({
+      setting: {
+        template: () => BASE_TEMPLATE,
+        fonts: Promise.resolve(served()),
+        layoutRules: () => rules,
+      },
+      changed: () => undefined,
+    });
+    await holder.loaded;
+    const { projection, drain } = mount({ state, textEngine: holder });
+    const lines = () => projection.view.dom.querySelector('.de-forced-lines');
+    const box = () => projection.view.dom.querySelector('.de-object-box');
+    const refresh = () => {
+      projection.refresh({ remeasure: true });
+      drain();
+    };
+    try {
+      expect(lines()).toHaveAttribute('data-lines', '1');
+      expect(box()).toHaveAttribute('data-object-box', 'inline');
+      wide = true;
+      rules = { mention: { size, sizeKey: 'full' } };
+      refresh();
+      expect(lines()).toHaveAttribute('data-lines', '2');
+      rules = {};
+      refresh();
+      expect(lines()).toHaveAttribute('data-lines', '1');
+      expect(box()).toBeNull();
+      expect(holder.engine()?.objectOf(person)).toBeNull();
+    } finally {
+      projection.destroy();
+      holder.destroy();
+    }
+  });
+
   it('DOCE-PAGINATION-13.12 records portable template inputs across local font aliases', async () => {
     const portable = {
       ...BASE_TEMPLATE,

@@ -1,43 +1,45 @@
 // What marks a layout: the transaction that moves a projection onto new pages carries what the
-// layouts had done (`getLayoutStats`), and the laid-out document how its pages were filled
+// layouts had done (`getLayoutStats`), and the projection state how its pages were filled
 // (`getPageMetrics`).
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
+import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { PageMetric } from './page-metric.js';
 import type { PageRegionName } from './page-regions.js';
 import type { PaginationStats } from './pagination-stats.js';
 
-/** Marks the transactions that move a projection onto new pages. */
-export const paginationKey = new PluginKey<boolean>('pagination');
+type PageMetrics = readonly PageMetric[] | null;
 
-// What the layouts had done and the regions a layout cut off, on the transaction a layout moves
-// the editor with.
-const laidKey = new PluginKey('pagination-laid');
+/** Marks the transactions that move a projection onto new pages. */
+export const paginationKey = new PluginKey<PageMetrics>('pagination');
 
 interface LaidMark {
+  readonly metrics: readonly PageMetric[];
   readonly stats: PaginationStats;
-  readonly clipped: readonly PageRegionName[];
+  readonly clipped?: readonly PageRegionName[] | undefined;
 }
 
 // The marks of the transactions a layout moved the editor with, by transaction.
 const laidMarks = new WeakMap<Transaction, LaidMark>();
 
-function laidMark(tr: Transaction): LaidMark | null {
-  return laidMarks.get(tr) ?? null;
-}
-
 const NONE_CLIPPED: readonly PageRegionName[] = [];
 
-// The pages each laid-out document was laid out as, in order.
-const laidOut = new WeakMap<ProseMirrorNode, readonly PageMetric[]>();
+/** A layout can change page geometry without changing the document shared by two views. */
+export function createPageMetrics(): Plugin<PageMetrics> {
+  return new Plugin<PageMetrics>({
+    key: paginationKey,
+    state: {
+      init: () => null,
+      apply: (tr, previous) => laidMarks.get(tr)?.metrics ?? (tr.docChanged ? null : previous),
+    },
+  });
+}
 
 /**
- * How the pages of the document a state shows were laid out, in order: what their blocks take of
- * the height they have. None until a layout, and after a change until the next one.
+ * The metrics of this projection state, in page order. Returns null for a canonical state or
+ * after a document change until the next layout.
  */
-export function getPageMetrics(state: Pick<EditorState, 'doc'>): readonly PageMetric[] | null {
-  return laidOut.get(state.doc) ?? null;
+export function getPageMetrics(state: EditorState): PageMetrics {
+  return paginationKey.getState(state) ?? null;
 }
 
 /**
@@ -45,17 +47,9 @@ export function getPageMetrics(state: Pick<EditorState, 'doc'>): readonly PageMe
  * transaction that moved onto them as a layout's, with what the layouts had done (`getLayoutStats`),
  * out of the undo history.
  */
-export function markLayout(
-  tr: Transaction,
-  laid: {
-    readonly metrics: readonly PageMetric[];
-    readonly stats: PaginationStats;
-    readonly clipped?: readonly PageRegionName[] | undefined;
-  },
-): Transaction {
-  laidOut.set(tr.doc, laid.metrics);
-  laidMarks.set(tr, { stats: laid.stats, clipped: laid.clipped ?? NONE_CLIPPED });
-  return tr.setMeta(laidKey, true).setMeta(paginationKey, true).setMeta('addToHistory', false);
+export function markLayout(tr: Transaction, laid: LaidMark): Transaction {
+  laidMarks.set(tr, laid);
+  return tr.setMeta(paginationKey, true).setMeta('addToHistory', false);
 }
 
 /** Whether a transaction moved the editor onto new pages, rather than changing its content. */
@@ -68,7 +62,7 @@ export function isPaginationTransaction(tr: Transaction): boolean {
  * onto new pages; null for any other transaction.
  */
 export function getLayoutStats(tr: Transaction): PaginationStats | null {
-  return laidMark(tr)?.stats ?? null;
+  return laidMarks.get(tr)?.stats ?? null;
 }
 
 /**
@@ -77,5 +71,6 @@ export function getLayoutStats(tr: Transaction): PaginationStats | null {
  * other transaction.
  */
 export function getClippedRegions(tr: Transaction): readonly PageRegionName[] | null {
-  return laidMark(tr)?.clipped ?? null;
+  const laid = laidMarks.get(tr);
+  return laid ? (laid.clipped ?? NONE_CLIPPED) : null;
 }

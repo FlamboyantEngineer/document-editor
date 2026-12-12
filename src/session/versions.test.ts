@@ -179,6 +179,33 @@ describe('createDocumentVersions', () => {
     session.close();
   });
 
+  it('DOCE-VERSIONS-4.5 reports an unsaved fallback restore after a concurrent save merges cleanly', async () => {
+    const memory = hostWith();
+    const { load, save } = memory.documents;
+    await save('doc', { content: paragraph('Current'), baseRevision: 'rev-1' });
+    // Without a document subscription, the session first sees the new metadata at save time.
+    const { session, versions } = await openWithVersions({ ...memory, documents: { load, save } });
+    try {
+      await save('doc', {
+        content: { ...paragraph('Current'), language: 'en' },
+        baseRevision: 'rev-2',
+      });
+      await expect(versions.restoreVersion('rev-1')).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'unavailable' },
+      });
+      expect(session.document.get()?.state.doc.textContent).toBe('First');
+      expect(session.hasUnsavedChanges()).toBe(true);
+      expect(await session.save()).toBe(true);
+      expect(await load('doc')).toMatchObject({
+        value: { content: { ...paragraph('First'), language: 'en' } },
+      });
+    } finally {
+      versions.close();
+      session.close();
+    }
+  });
+
   it('DOCE-VERSIONS-4.5 reports a filtered fallback restore and preserves the saved document', async () => {
     const memory = hostWith();
     if (!memory.versions) throw new Error('Missing versions.');
@@ -288,6 +315,41 @@ describe('createDocumentVersions', () => {
     expect(versions.list.get()).toMatchObject({ status: 'ready', versions: previous, error: null });
     versions.close();
     session.close();
+  });
+
+  it('DOCE-VERSIONS-4.7 waits for history access, clears a revoked view and lists again on a new grant', async () => {
+    const host = hostWith();
+    if (!host.versions) throw new Error('Missing versions.');
+    const list = vi.spyOn(host.versions, 'list');
+    const noHistory = { ...FULL_CAPABILITIES, history: false };
+    host.memory.setCapabilities(noHistory);
+    const session = createDocumentSession({ host, documentId: 'doc', mode: 'store' });
+    const versions = createDocumentVersions({ host, session });
+    try {
+      expect(versions.list.get().status).toBe('loading');
+      expect(await session.ready).toBe(true);
+      expect(list).not.toHaveBeenCalled();
+      expect(versions.list.get()).toMatchObject({ status: 'failed', error: { kind: 'denied' } });
+
+      host.memory.setCapabilities(FULL_CAPABILITIES);
+      await vi.waitFor(() => expect(versions.list.get().versions).toHaveLength(1));
+      expect((await versions.viewVersion('rev-1', { returnTo: null })).ok).toBe(true);
+      host.memory.setCapabilities(noHistory);
+      expect(versions.view.get()).toBeNull();
+      expect(versions.list.get()).toMatchObject({
+        status: 'failed',
+        versions: [],
+        groups: [],
+        error: { kind: 'denied' },
+      });
+      await host.documents.save('doc', { content: paragraph('Next'), baseRevision: 'rev-1' });
+      host.memory.setCapabilities(FULL_CAPABILITIES);
+      await vi.waitFor(() => expect(versions.list.get().versions).toHaveLength(2));
+      expect(versions.view.get()).toBeNull();
+    } finally {
+      versions.close();
+      session.close();
+    }
   });
 
   it.each(['list', 'view'] as const)(

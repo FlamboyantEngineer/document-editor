@@ -4,7 +4,8 @@
 // alone, without the editor's chrome or the host's page around it.
 
 import type { HostResult } from './adapters.js';
-import type { DocumentExport, ExportSnapshotOptions } from './export-adapters.js';
+import type { DocumentExport, ExportRequest, ExportSnapshotOptions } from './export-adapters.js';
+import { hostResult, UNAVAILABLE } from './host-result.js';
 
 /** How the browser print prints. */
 export interface BrowserPrintOptions {
@@ -18,8 +19,8 @@ export interface BrowserPrintOptions {
   readonly label?: string | undefined;
 }
 
+const noop = (): void => undefined;
 const DONE: HostResult<void> = { ok: true, value: undefined };
-const ABORTED: HostResult<void> = { ok: false, error: { kind: 'unavailable' } };
 
 // Resolves once the frame's document has loaded with its stylesheets and images, and its fonts.
 async function whenLoaded(frame: HTMLIFrameElement) {
@@ -27,6 +28,7 @@ async function whenLoaded(frame: HTMLIFrameElement) {
     frame.addEventListener('load', () => resolve(), { once: true });
   });
   await frame.contentDocument?.fonts.ready;
+  return frame.contentWindow;
 }
 
 // How long a frame stays whose print never says it ended, a last resort: a reader may keep a
@@ -49,6 +51,50 @@ function printOnce(frame: HTMLIFrameElement, shown: Window) {
   if (!ended) timer = setTimeout(end, FRAME_KEPT_MS);
 }
 
+// A snapshot or stylesheet can stall indefinitely. Stop waiting as soon as the editor closes.
+async function printDocument(
+  { snapshot }: ExportRequest,
+  options: BrowserPrintOptions,
+  signal?: AbortSignal,
+): Promise<HostResult<void>> {
+  if (signal?.aborted) return UNAVAILABLE;
+  let stop = noop;
+  const stopped = new Promise<null>((resolve) => {
+    stop = () => resolve(null);
+  });
+  signal?.addEventListener('abort', stop, { once: true });
+  let frame: HTMLIFrameElement | undefined;
+  try {
+    const html = await Promise.race([snapshot(options.snapshot), stopped]);
+    if (!html || signal?.aborted) return UNAVAILABLE;
+    if (!html.ok) return html;
+    const owner = options.document ?? document;
+    frame = owner.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    // A browser may skip layout for a hidden frame. Keep it off screen instead.
+    Object.assign(frame.style, {
+      position: 'fixed',
+      top: '0',
+      left: '-10000px',
+      width: '0',
+      height: '0',
+    });
+    frame.srcdoc = html.value;
+    const loaded = whenLoaded(frame);
+    owner.body.append(frame);
+    const shown = await Promise.race([loaded, stopped]);
+    if (!shown || signal?.aborted) return UNAVAILABLE;
+    printOnce(frame, shown);
+    // The print dialog now owns the frame until afterprint.
+    frame = undefined;
+    return DONE;
+  } finally {
+    signal?.removeEventListener('abort', stop);
+    frame?.remove();
+  }
+}
+
 /**
  * The host's print through the browser's print dialog (`ExportsAdapter.print`): the document's
  * print snapshot in a hidden frame, printed once it has loaded, the frame removed after; nothing
@@ -58,34 +104,6 @@ export function createBrowserPrintExport(options: BrowserPrintOptions = {}): Doc
   return {
     id: options.id ?? 'print',
     label: options.label ?? 'Print',
-    run: async ({ snapshot }, { signal } = {}) => {
-      const html = await snapshot(options.snapshot);
-      if (!html.ok) return html;
-      if (signal?.aborted) return ABORTED;
-      const owner = options.document ?? document;
-      const frame = owner.createElement('iframe');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.tabIndex = -1;
-      // Out of sight and out of the page's layout, yet laid out, which a frame that is not shown is
-      // not: browsers print such a frame unreliably.
-      Object.assign(frame.style, {
-        position: 'fixed',
-        top: '0',
-        left: '-10000px',
-        width: '0',
-        height: '0',
-      });
-      frame.srcdoc = html.value;
-      const loaded = whenLoaded(frame);
-      owner.body.append(frame);
-      await loaded;
-      const shown = frame.contentWindow;
-      if (signal?.aborted || !shown) {
-        frame.remove();
-        return ABORTED;
-      }
-      printOnce(frame, shown);
-      return DONE;
-    },
+    run: (request, { signal } = {}) => hostResult(() => printDocument(request, options, signal)),
   };
 }

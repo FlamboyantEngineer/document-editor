@@ -39,11 +39,12 @@ interface PageReach {
   readonly blocks: number;
 }
 
-// How far a page's regions and content blocks reach below its content box, on screen.
-function reach(page: HTMLElement): PageReach {
+// Convert the distance from the sheet edge to CSS pixels before adding the unscaled insets.
+function reach(page: HTMLElement, scale: number | undefined): PageReach {
   const style = page.ownerDocument.defaultView?.getComputedStyle(page);
-  const bottom =
-    page.getBoundingClientRect().bottom - px(style?.paddingBottom) - px(style?.borderBottomWidth);
+  const box = page.getBoundingClientRect();
+  const zoom = scale ?? (page.offsetHeight > 0 ? box.height / page.offsetHeight : 1);
+  const inset = px(style?.paddingBottom) + px(style?.borderBottomWidth);
   let lowest = Number.NEGATIVE_INFINITY;
   let blocks = 0;
   for (const region of page.children) {
@@ -53,7 +54,7 @@ function reach(page: HTMLElement): PageReach {
     const last = region.lastElementChild;
     if (last) lowest = Math.max(lowest, bottomOf(last));
   }
-  return { by: lowest - bottom, blocks };
+  return { by: (lowest - box.bottom) / (zoom > 0 ? zoom : 1) + inset, blocks };
 }
 
 /**
@@ -62,14 +63,13 @@ function reach(page: HTMLElement): PageReach {
  */
 export function findPageOverflow(
   view: EditorView,
-  { scale = 1, pages }: { scale?: number | undefined; pages?: PageFilter | undefined } = {},
+  { scale, pages }: { scale?: number | undefined; pages?: PageFilter | undefined } = {},
 ): PageOverflow[] {
-  const ratio = scale > 0 ? scale : 1;
   const found: PageOverflow[] = [];
   listPageElements(view).forEach((page, index) => {
     if (!page || (pages && !pages(index))) return;
-    const { by, blocks } = reach(page);
-    if (blocks > 1 && by / ratio > 1) found.push({ index, by: by / ratio });
+    const { by, blocks } = reach(page, scale);
+    if (blocks > 1 && by > 1) found.push({ index, by });
   });
   return found;
 }

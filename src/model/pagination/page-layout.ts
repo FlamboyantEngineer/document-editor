@@ -16,6 +16,7 @@ import { type RowsMeasurement, splitContents } from './contents-split.js';
 import { splitHeldWith } from './held-split.js';
 import { imageBox } from './image-box.js';
 import { splitLayoutSection } from './layout-section-split.js';
+import { advanceBlock, type PageCursor, peekBlock } from './page-cursor.js';
 import { measureSignature } from './signature-size.js';
 import { checkedSplit, registerBuiltIn } from './split-progress.js';
 import { searchSplit } from './split-search.js';
@@ -205,9 +206,8 @@ export function createLayoutRules({
 export const LAYOUT_RULES: LayoutRules = createLayoutRules();
 
 // Measurements are compared at a thousandth of a pixel, so sums of fractional heights stay stable.
-function snap(value: number): number {
-  return Number.isFinite(value) ? Math.max(0, Math.round(value * 1000) / 1000) : 0;
-}
+const snap = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, Math.round(value * 1000) / 1000) : 0;
 
 function ruleFor(rules: LayoutRules, node: ProseMirrorNode): LayoutRule {
   const rule = (Object.hasOwn(rules, node.type.name) ? rules[node.type.name] : undefined) ?? {};
@@ -217,7 +217,10 @@ function ruleFor(rules: LayoutRules, node: ProseMirrorNode): LayoutRule {
 
 // A page break is a marker that ends its page: the block before it is the page's last, so no
 // margin parts them (DOCE-PAGINATION-2.2).
-const endsMarker = (block: LayoutBlock) => tableSource(block).node.type.name === 'page_break';
+function gapBefore(last: LayoutBlock | undefined, block: LayoutBlock): number {
+  if (!last || tableSource(block).node.type.name === 'page_break') return 0;
+  return Math.max(0, last.marginBottom, block.marginTop);
+}
 
 /**
  * The height blocks take stacked, with each pair's margins collapsed and no outer margins; a page
@@ -226,10 +229,7 @@ const endsMarker = (block: LayoutBlock) => tableSource(block).node.type.name ===
 function stackedHeight(blocks: readonly LayoutBlock[]): number {
   let height = 0;
   blocks.forEach((block, index) => {
-    const previous = index > 0 ? blocks[index - 1] : undefined;
-    const parted = previous && !endsMarker(block);
-    const gap = parted ? Math.max(previous.marginBottom, block.marginTop, 0) : 0;
-    height += gap + Math.max(0, block.height);
+    height += gapBefore(blocks[index - 1], block) + Math.max(0, block.height);
   });
   return height;
 }
@@ -274,11 +274,6 @@ interface PageFill {
 const sameBlocks = (one: readonly LayoutBlock[], other: readonly LayoutBlock[]) =>
   one.length === other.length && one.every((block, index) => block === other[index]);
 
-function gapBefore(page: PageFill, block: LayoutBlock): number {
-  const last = page.blocks.at(-1);
-  return last && !endsMarker(block) ? Math.max(0, last.marginBottom, block.marginTop) : 0;
-}
-
 // The height left on the page below its blocks and the gap before the next one, with the page's
 // height asked for its blocks and the ones that would join them (`counted`, all the candidates by
 // default).
@@ -289,7 +284,7 @@ function remainingHeight(
 ) {
   const [next] = candidates;
   const pageHeight = resolvePageHeight(page, counted);
-  const used = page.used + (next ? gapBefore(page, next) : 0);
+  const used = page.used + (next ? gapBefore(page.blocks.at(-1), next) : 0);
   return {
     pageHeight,
     remaining: Math.max(0, pageHeight - used),
@@ -342,16 +337,17 @@ function splitToFit(page: PageFill, block: LayoutBlock): SplitBlock | null {
 // lines on each side or a table's header and first row, decide.
 function leadMissing(page: PageFill, headings: readonly LayoutBlock[], block: LayoutBlock) {
   const first = headings[0];
-  const used = page.used + (first ? gapBefore(page, first) : 0) + stackedHeight(headings);
+  const used =
+    page.used + (first ? gapBefore(page.blocks.at(-1), first) : 0) + stackedHeight(headings);
   const placed = { ...page, used, pending: headings, blocks: [...page.blocks, ...headings] };
   if (remainingHeight(placed, [block]).fits(block.height)) return false;
   return !splitToRoom(placed, block);
 }
 
 // Whether a heading, and what it keeps with, would leave the page for the next one.
-function headingMovesOn(page: PageFill, queue: readonly LayoutBlock[]): boolean {
-  if (!page.blocks.length || headingLevel(queue[0]?.node) === null) return false;
-  const group = headingGroup(queue, page.rules);
+function headingMovesOn(page: PageFill, cursor: PageCursor, block: LayoutBlock): boolean {
+  if (!page.blocks.length || headingLevel(block.node) === null) return false;
+  const group = headingGroup(cursor, page.rules);
   if (remainingHeight(page, group).fits(stackedHeight(group))) return false;
   const last = group.at(-1);
   if (!last || headingLevel(last.node) !== null) return true;
@@ -363,15 +359,13 @@ function headingMovesOn(page: PageFill, queue: readonly LayoutBlock[]): boolean 
 }
 
 function accept(page: PageFill, block: LayoutBlock) {
-  page.used += gapBefore(page, block) + Math.max(0, block.height);
+  page.used += gapBefore(page.blocks.at(-1), block) + Math.max(0, block.height);
   page.blocks.push(block);
   page.notes?.accept(block);
 }
 
 // EndsPage applies after the whole block, never as permission to overfill a page.
-function placeNext(page: PageFill, queue: LayoutBlock[]): boolean {
-  const [block] = queue;
-  if (!block) return false;
+function placeNext(page: PageFill, cursor: PageCursor, block: LayoutBlock): boolean {
   const rule = ruleFor(page.rules, tableSource(block).node);
   const room = remainingHeight(page, [block]);
   const forced = manualBreak(tableSource(block).node);
@@ -379,24 +373,24 @@ function placeNext(page: PageFill, queue: LayoutBlock[]): boolean {
   const ends = Boolean(end) || forced === 'end';
   if (forced !== 'inside' && (room.fits(block.height) || (block.height === 0 && ends))) {
     accept(page, block);
-    queue.shift();
+    advanceBlock(cursor);
     return !ends;
   }
   const parts = splitToRoom(page, block);
   if (parts) {
     accept(page, parts.head);
-    queue.splice(0, 1, ...continuations(parts.tail, end));
+    advanceBlock(cursor, continuations(parts.tail, end));
     return parts.tail.length > 0 || !ends;
   }
   if (page.blocks.length) return false;
   accept(page, rule.fit ? rule.fit(block, room.remaining) : block);
-  queue.shift();
+  advanceBlock(cursor);
   return !ends;
 }
 
 /** Internal page fill with incremental note reservations. The public callback receives full pages. */
 export function fillPage(
-  queue: LayoutBlock[],
+  cursor: PageCursor,
   pageIndex: number,
   options: PageLayoutOptions & { notes?: PageNotes | undefined },
 ): LayoutBlock[] {
@@ -409,9 +403,10 @@ export function fillPage(
     rules: options.rules ?? LAYOUT_RULES,
     tested: {},
   };
-  while (queue.length) {
-    if ((page.blocks.length && queue[0]?.breakBefore) || headingMovesOn(page, queue)) break;
-    if (!placeNext(page, queue)) break;
+  for (;;) {
+    const block = peekBlock(cursor);
+    if (!block || (page.blocks.length && block.breakBefore)) break;
+    if (headingMovesOn(page, cursor, block) || !placeNext(page, cursor, block)) break;
   }
   return page.blocks;
 }
@@ -422,7 +417,10 @@ export function layoutNextPage(
   pageIndex: number,
   options: PageLayoutOptions,
 ): LayoutBlock[] {
-  return fillPage(queue, pageIndex, options);
+  const cursor: PageCursor = { blocks: queue, start: 0, head: [] };
+  const page = fillPage(cursor, pageIndex, options);
+  queue.splice(0, cursor.start, ...cursor.head);
+  return page;
 }
 
 /** A section's blocks laid out on pages in order. */
@@ -430,8 +428,8 @@ export function layoutPages(
   blocks: readonly LayoutBlock[],
   options: PageLayoutOptions,
 ): LayoutBlock[][] {
-  const queue = [...blocks];
+  const cursor: PageCursor = { blocks, start: 0, head: [] };
   const pages: LayoutBlock[][] = [];
-  while (queue.length) pages.push(layoutNextPage(queue, pages.length, options));
+  while (peekBlock(cursor)) pages.push(fillPage(cursor, pages.length, options));
   return pages;
 }
