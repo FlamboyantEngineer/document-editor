@@ -3,7 +3,7 @@
 // pairing children by their element ids (DOCE-COLLAB-4.9).
 import { Fragment, type Node } from 'prosemirror-model';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { identity } from './placement-read.js';
+import { identity } from './element-index.js';
 
 /** A place the edit changed: children of one container, or text inside one textblock. */
 export interface Place {

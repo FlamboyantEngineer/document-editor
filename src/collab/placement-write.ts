@@ -10,11 +10,11 @@ import { validId } from '../engine/element-id-counts.js';
 import { type Placement, placementOf } from '../engine/placement.js';
 import { listDocumentSections } from '../model/index.js';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { readPhysical } from './delta.js';
 import { entry, type PlacementEntry, planOf, type RoomPlacement } from './placement-plan.js';
 import { translate } from './placement-positions.js';
 import { writeByPlaces } from './placement-ranges.js';
 import { elementPositions, project } from './placement-read.js';
+import { readRoomReading, storedOrderAfter } from './room-reading.js';
 
 /** A relocation which would require overwriting a live shared subtree. */
 export const placementConflict = Symbol('placement conflict');
@@ -156,7 +156,7 @@ function preparePlacement(
   move ??= placementOf(b);
   const current = planOf(shared);
   if (!current && !move) return null;
-  const raw = current ? (readPhysical(a.type.schema, shared) ?? a) : a;
+  const raw = current ? (readRoomReading(a.type.schema, shared)?.physical ?? a) : a;
   const plan = current ?? [];
   if (move) {
     const moved = addMove(raw, b, { plan, move });
@@ -168,7 +168,7 @@ function preparePlacement(
     }
     throw conflict('The moved content cannot be placed safely.');
   }
-  return current ? writeEdit(raw, b, { current, mayMove }) : null;
+  return current ? writeEdit(raw, b, { current, mayMove, a, shared }) : null;
 }
 
 // The first stored element of each section's body in a reading.
@@ -227,22 +227,24 @@ function recorded({
   return write;
 }
 
-// A move whose target the edit deletes is dropped with it, so a moved table, section or
-// layout stays deletable while other moves remain (DOCE-COLLAB-4.9). Any other edit is written
-// place by place into the shared order (`writeByPlaces`).
-function writeEdit(
+// An edit written place by place: with the moved rows back in their slots, or, where the writer
+// may move, in the order the rows show in under one record; null where neither reads as `b`.
+function writeAround(
   raw: Node,
   b: Node,
-  { current, mayMove }: { current: PlacementEntry[]; mayMove: boolean },
-): Write {
-  const edited = withTextEdits(raw, b);
-  if (matches(edited, current, b)) return { a: raw, b: edited };
-  const visible = project(raw, current).doc;
-  const next = elementPositions(b);
-  const exists = ({ move }: PlacementEntry) =>
-    next.has(move.id) && (move.kind !== 'swap' || next.has(move.other));
-  const placed = mayMove ? retarget(current, visible, b) : current;
-  const kept = placed.filter(exists);
+  {
+    visible,
+    current,
+    mayMove,
+    exists,
+  }: {
+    visible: Node;
+    current: PlacementEntry[];
+    mayMove: boolean;
+    exists: (record: PlacementEntry) => boolean;
+  },
+): Write | null {
+  const kept = (mayMove ? retarget(current, visible, b) : current).filter(exists);
   const movedRows = (id: string) =>
     current.some(({ move }) => move.kind === 'rows' && move.id === id);
   const slots = writeByPlaces(raw, { visible, b, movedRows, rows: 'slots' });
@@ -252,6 +254,36 @@ function writeEdit(
   const ordered = order && withRowOrders(kept, order.orders);
   if (order && ordered && matches(order.doc, ordered, b))
     return recorded({ raw, edited: order.doc, current, kept: ordered });
+  return null;
+}
+
+// A move whose target the edit deletes is dropped with it, so a moved table, section or
+// layout stays deletable while other moves remain (DOCE-COLLAB-4.9). Any other edit is written
+// place by place into the shared order (`writeByPlaces`).
+function writeEdit(
+  raw: Node,
+  b: Node,
+  {
+    current,
+    mayMove,
+    a,
+    shared,
+  }: { current: PlacementEntry[]; mayMove: boolean; a: Node; shared: Type },
+): Write {
+  // Typing into the kept reading: the stored order with the typed textblocks, which the moves lay
+  // over as `b` (DOCE-COLLAB-4.9).
+  const carried = storedOrderAfter(a.type.schema, shared, { a, b });
+  if (carried) return { a: raw, b: carried };
+  const edited = withTextEdits(raw, b);
+  if (matches(edited, current, b)) return { a: raw, b: edited };
+  // The kept reading where it reads the same stored order, else a fresh one.
+  const reading = readRoomReading(a.type.schema, shared);
+  const visible = reading?.physical === raw ? reading.visible : project(raw, current).doc;
+  const next = elementPositions(b);
+  const exists = ({ move }: PlacementEntry) =>
+    next.has(move.id) && (move.kind !== 'swap' || next.has(move.other));
+  const byPlaces = writeAround(raw, b, { visible, current, mayMove, exists });
+  if (byPlaces) return byPlaces;
   const unchanged = current.filter(exists);
   const dropped = current.filter((record) => !unchanged.includes(record));
   const translated =

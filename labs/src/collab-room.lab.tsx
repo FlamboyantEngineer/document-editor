@@ -28,7 +28,12 @@ import {
   useSessionValue,
 } from '../../src/components/index.js';
 import type { PagesLayout } from '../../src/document/index.js';
-import { createDocumentEditing, moveTableLine, undoCommand } from '../../src/engine/index.js';
+import {
+  createDocumentEditing,
+  insertDocumentSection,
+  moveTableLine,
+  undoCommand,
+} from '../../src/engine/index.js';
 import { createMemoryHost, type EditorHost } from '../../src/host/index.js';
 import {
   type DocumentFile,
@@ -64,13 +69,34 @@ const PLACEMENT = QUERY.get('document') === 'placement';
 // The scale lab's size shown unless `size` names another: about 300 pages.
 const STRESS_SIZE = 3;
 
+// With `?tables=<count>`, that many small tables spread through the scale lab's document, for
+// moves of their rows (DOCE-LABS-2.10).
+function withTables(file: DocumentFile): DocumentFile {
+  const count = Number(QUERY.get('tables') ?? 0);
+  const content = file.sections[0]?.content;
+  if (!content || count <= 0) return file;
+  const every = Math.max(1, Math.floor(content.length / (count + 1)));
+  for (let index = count; index >= 1; index -= 1)
+    content.splice(index * every, 0, {
+      type: 'table',
+      content: ['one two', 'red blue', 'low high'].map((words) => ({
+        type: 'tableRow',
+        content: words.split(' ').map((word) => ({
+          type: 'tableCell',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: word }] }],
+        })),
+      })),
+    });
+  return file;
+}
+
 // The lab's document: the scale lab's of the size asked, or the sample, with a long listing and a
 // long list of contents after it when asked.
 function labDocument(): DocumentFile {
   if (PLACEMENT) return placementDocument();
   if (STRESS) {
     const asked = SCALE_DOCUMENTS[Number(QUERY.get('size') ?? STRESS_SIZE)];
-    return (asked ?? SCALE_DOCUMENTS[STRESS_SIZE]).build();
+    return withTables((asked ?? SCALE_DOCUMENTS[STRESS_SIZE]).build());
   }
   const file = sampleDocument(['Startup', 'Shutdown']);
   if (QUERY.get('document') !== 'long') return file;
@@ -164,11 +190,11 @@ export interface CollabRoomProbe {
   /** The authoritative room snapshot and what a new reader opens on. */
   serverDocument(): Promise<DocumentFile | null>;
   lateDocument(): Promise<DocumentFile | null>;
-  /**
-   * Move the first table row to the end, leaving the focus where it is, and undo a writer's own
-   * last change.
-   */
-  moveRow(name: string): boolean;
+  /** Move the first row of the first table, or of the `nth`, to the end, leaving the focus where it is. */
+  moveRow(name: string, nth?: number): boolean;
+  /** Starts a document section at the writer's `nth` body textblock. */
+  startSection(name: string, nth: number): boolean;
+  /** Undo a writer's own last change. */
   undo(name: string): boolean;
   /** The attributes only the pages set that a writer's room document holds other than whole. */
   pageOnlyInRoom(name: string): string[];
@@ -252,18 +278,36 @@ const probe: CollabRoomProbe = {
       session.close();
     }
   },
-  moveRow: (name) => {
+  moveRow: (name, nth = 0) => {
     const handle = HANDLES.get(name)?.current;
-    let table = -1;
+    const tables: number[] = [];
     handle?.view()?.state.doc.descendants((node, pos) => {
-      if (node.type.name === 'table' && table === -1) table = pos;
-      return table === -1;
+      if (node.type.name === 'table') tables.push(pos);
+      return tables.length <= nth && node.type.name !== 'table';
     });
+    const table = tables[nth] ?? -1;
     // Through the view, which keeps the focus where it is, as another writer's move arrives.
     const view = handle?.view();
     return view
       ? moveTableLine({ table, axis: 'row', index: 0 }, 2)(view.state, view.dispatch)
       : false;
+  },
+  startSection: (name, nth) => {
+    const handle = HANDLES.get(name)?.current;
+    const template = TEMPLATES.get(name);
+    if (!handle || !template) return false;
+    return handle.run((state, dispatch) => {
+      let at = -1;
+      let seen = 0;
+      state.doc.descendants((node, pos, parent) => {
+        if (at < 0 && node.isTextblock && parent?.type.name === 'page_content' && seen++ === nth)
+          at = pos + 1;
+        return at < 0;
+      });
+      if (at < 0) return false;
+      const placed = state.apply(state.tr.setSelection(TextSelection.near(state.doc.resolve(at))));
+      return insertDocumentSection(template, null)(placed, dispatch);
+    });
   },
   undo: (name) => HANDLES.get(name)?.current?.run(undoCommand) ?? false,
   pageOnlyInRoom: (name) => {

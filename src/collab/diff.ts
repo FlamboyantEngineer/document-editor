@@ -11,7 +11,7 @@ import { diffFragments } from '../utils/fragment-diff.js';
 import { requireDefined } from '../utils/value-guards.js';
 import { childType, embeddedType, noteTarget, pairedById, sharedTable } from './change-targets.js';
 import { appendChildrenGap } from './children-gap.js';
-import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
+import { type AnyDelta, blockAttrs, contentToDelta } from './delta.js';
 import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
 import { diffInlineByRanges } from './inline-change.js';
 import { sharedPlaces } from './placement-positions.js';
@@ -35,8 +35,10 @@ interface StepPlaces {
 
 function diffAttrs(change: Builder, { a, b }: { a: Node; b: Node }) {
   if (a.attrs === b.attrs) return;
-  const was = deltaAttrs(nodeToDelta(a));
-  const is = deltaAttrs(nodeToDelta(b));
+  // The attributes alone: a whole node's delta would read all it holds, a whole document for the top
+  // node.
+  const was = blockAttrs(a);
+  const is = blockAttrs(b);
   for (const [key, value] of Object.entries(is)) {
     if (JSON.stringify(was[key]) !== JSON.stringify(value)) change.setAttr(key, value);
   }

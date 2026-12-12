@@ -8,8 +8,9 @@ import { validId } from '../engine/element-id-counts.js';
 import { idOf, isFootnoteMarker } from '../engine/footnote-model.js';
 import { reorderTable } from '../engine/table-line-moves.js';
 import { getRegionKind } from '../model/index.js';
+import { identity } from './element-index.js';
 import { changedPlaces, childrenOf, type Place } from './placement-places.js';
-import { elementPositions, identity } from './placement-read.js';
+import { elementPositions } from './placement-read.js';
 
 type Positions = ReadonlyMap<string, { readonly node: Node; readonly pos: number }>;
 
