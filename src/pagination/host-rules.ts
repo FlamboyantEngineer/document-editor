@@ -57,16 +57,16 @@ export function watchedRules(options: TextEngineOptions, changed: () => void) {
   let hostViews = new Set<string>();
   let markup = options.markup?.() ?? 'all';
   let markupVersion = 0;
+  // Kept by node at every depth, so asking of a block typed in reads only the path to the change.
   const holdsSized = (node: ProseMirrorNode): boolean => {
+    if (sizedTypes.has(node.type.name)) return true;
+    if (node.isLeaf || !sizedTypes.size) return false;
     const kept = sizedBlocks.get(node);
     if (kept !== undefined) return kept;
-    let found = sizedTypes.has(node.type.name);
-    if (!found && sizedTypes.size) {
-      node.descendants((child) => {
-        found ||= sizedTypes.has(child.type.name);
-        return !found;
-      });
-    }
+    let found = false;
+    node.forEach((child) => {
+      found ||= holdsSized(child);
+    });
     sizedBlocks.set(node, found);
     return found;
   };

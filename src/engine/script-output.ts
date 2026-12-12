@@ -10,6 +10,7 @@ import {
   type StoredContent,
 } from '../model/index.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
+import { holdsType } from '../utils/holds-type.js';
 import { isFields, isString } from '../utils/value-guards.js';
 
 /** A script block of a document, by its element id. */
@@ -23,7 +24,7 @@ export interface ScriptBlockAt {
 export function listScriptBlocks(doc: ProseMirrorNode): ScriptBlockAt[] {
   const found: ScriptBlockAt[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name !== 'script_block') return !node.isTextblock;
+    if (node.type.name !== 'script_block') return holdsType(node, 'script_block');
     const id = node.attrs.dataId as unknown;
     if (isString(id) && id) found.push({ id, pos, node });
     return false;

@@ -13,6 +13,7 @@ import {
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import type { DomAttributes } from '../model/schema/dom-attributes.js';
+import { holdsType } from '../utils/holds-type.js';
 import { stringOrNull } from './attr-values.js';
 
 // The base library's preset for each language name a block may carry; the others are plain text.
@@ -185,7 +186,7 @@ export function paintCodeHighlights(view: EditorView): CodePainting {
     if (!highlights || view.isDestroyed) return;
     const next = new Map<Node, PaintedBlock>();
     view.state.doc.descendants((node, pos) => {
-      if (node.type.name !== 'code_block') return !node.isTextblock;
+      if (node.type.name !== 'code_block') return holdsType(node, 'code_block');
       const dom = view.nodeDOM(pos);
       if (!dom) return false;
       const before = painted.get(dom);

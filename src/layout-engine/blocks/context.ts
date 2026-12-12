@@ -76,3 +76,13 @@ export function layChildren(
 export function isLaid(value: { readonly blocks: LayoutBlock[] } | Laid): value is Laid {
   return 'ok' in value;
 }
+
+/**
+ * Where a cell or an item is laid out, as the key it is kept by (DOCE-PAGINATION-11.17): its width
+ * and what its place gives its text; null in a header or footer, whose text shows its page's values.
+ */
+export function keptPlaceKey(context: BlockContext, width: number): string | null {
+  const { place } = context;
+  if (place.region || place.variables) return null;
+  return `${String(width)}|${place.scope ?? ''}|${place.align ?? ''}|${place.cellAlign ?? ''}`;
+}
