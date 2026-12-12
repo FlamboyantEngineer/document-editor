@@ -30,12 +30,12 @@ describe('The active card when focus leaves', () => {
       );
       const card = await cardOf('Is blue right?');
       await user.click(within(card).getByText('Is blue right?'));
-      await waitFor(() => expect(card).toHaveAttribute('data-active', 'true'));
+      await waitFor(() => expect(card).toHaveAttribute('data-current', 'true'));
       await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
       await waitFor(() =>
         active
-          ? expect(card).toHaveAttribute('data-active', 'true')
-          : expect(card).not.toHaveAttribute('data-active'),
+          ? expect(card).toHaveAttribute('data-current', 'true')
+          : expect(card).not.toHaveAttribute('data-current'),
       );
     },
   );

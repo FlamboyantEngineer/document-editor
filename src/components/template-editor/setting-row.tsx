@@ -125,7 +125,7 @@ export function rows(
       const run = settings.slice(index);
       const end = run.findIndex((each) => headingOf(each) !== heading);
       shown.push(
-        <PropertyGroup key={`group:${heading}`} heading={heading}>
+        <PropertyGroup key={`group:${heading}`} title={heading}>
           {run.slice(0, end < 0 ? run.length : end).map(rowOf)}
         </PropertyGroup>,
       );

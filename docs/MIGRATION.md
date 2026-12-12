@@ -2,6 +2,14 @@
 
 The document file still uses `formatVersion: 1`. Existing files open without a bulk rewrite. **Coordinate the room upgrade before allowing writers to move content.** The shared room representation, the session factory and several defaults have changed.
 
+## UI Components commit
+
+Install the editor and `@flamboyantengineer/ui-components` together. The editor previously required `5f8a947`. It now requires [`ef9e9fc`](https://github.com/FlamboyantEngineer/ui-components/commit/ef9e9fc17e60dd1a8402d883fb67adebcd626d91). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.
+
+- Keep using `comments.clearsActiveOnBlur` and the existing asset search adapter. The editor translates these to the new annotation and picker APIs. Changing the search function still refreshes an open asset picker.
+- In custom CSS and UI tests, change `[data-active]` to `[data-current]` on the UI annotation layer’s marks, cards, entries and markers. Change `.ui-property-card__name` to `.ui-property-card__title`.
+- When using UI Components directly, field menus now require `FieldMenus` from `@flamboyantengineer/ui-components/field/menus`. The editor supplies the menu for template settings. A custom numbering field now passes `{ id }` for a preset, `{ text }` for typed text or `null` to the UI combobox. The template file still stores a string.
+
 ## Shared rooms
 
 1. Upgrade the room server, guard, conversion workers and clients together. Drain older writers and prevent older clients from reconnecting to upgraded rooms. A room can acquire a versioned `#placements.v1.<sequence>.<target>` attribute on the content root. It orders existing elements by ID while text, marks and relative positions stay attached to their shared types. Older readers cannot reliably interpret those moves. Preserve the complete shared state when persisting a room. Convert to a document with the updated library before handing it to a file-only consumer.
