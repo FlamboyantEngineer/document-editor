@@ -7,17 +7,18 @@ import type { CharacterGridCategory } from '@flamboyantengineer/ui-components/ch
 import { SpecialCharacterGlyph } from '@flamboyantengineer/ui-components/core';
 import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popover';
 import type { EditorView } from 'prosemirror-view';
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { insertCharacter } from '../../engine/index.js';
 import { isElement } from '../../utils/is-element.js';
+import { lazySurface } from './lazy-dialog.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
 import { useCommandShown, usePopoverCommand } from './popover-command.js';
 
 // The grid loads the first time the picker opens, so the editor's own code does not carry it
 // (DOCE-ENTRY-2.2).
-const CharacterGrid = /* @__PURE__ */ lazy(async () => ({
-  default: (await SURFACE_LOADERS.symbols()).CharacterGrid,
-}));
+const CharacterGrid = /* @__PURE__ */ lazySurface(
+  async () => (await SURFACE_LOADERS.symbols()).CharacterGrid,
+);
 
 /** The look of the text at the caret, which the characters show in. */
 export function lookAtCaret(view: EditorView | null) {
@@ -54,16 +55,14 @@ export function SymbolGrid({
   onChoose: (char: string) => void;
 }) {
   return (
-    <Suspense fallback={null}>
-      <CharacterGrid
-        aria-label={label}
-        categories={symbols}
-        {...look}
-        columns={COLUMNS}
-        autoFocus
-        onSelect={({ char }) => onChoose(char)}
-      />
-    </Suspense>
+    <CharacterGrid
+      aria-label={label}
+      categories={symbols}
+      {...look}
+      columns={COLUMNS}
+      autoFocus
+      onSelect={({ char }) => onChoose(char)}
+    />
   );
 }
 

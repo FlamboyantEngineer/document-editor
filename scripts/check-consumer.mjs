@@ -128,6 +128,8 @@ try {
     `
     import assert from 'node:assert/strict';
     const client = await import('${manifest.name}');
+    const engine = await import('${manifest.name}/engine');
+    const pagination = await import('${manifest.name}/pagination');
     const document = await import('${manifest.name}/document');
     const model = await import('${manifest.name}/model');
     const host = await import('${manifest.name}/host');
@@ -136,6 +138,8 @@ try {
     const collab = await import('${manifest.name}/collab');
     assert.equal(typeof client.DocumentEditor, 'function');
     assert.equal(typeof client.TemplateWorkspace, 'function');
+    assert.equal(typeof engine.createDocumentEditing, 'function');
+    assert.equal(typeof pagination.createPagedProjection, 'function');
     assert.equal(typeof document.createStoredTable, 'function');
     assert.equal(typeof model.createDocumentSchema, 'function');
     assert.equal(typeof host.createMemoryHost, 'function');

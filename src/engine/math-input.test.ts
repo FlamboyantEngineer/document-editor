@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../test/document-markup.js';
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import { createDocumentEditing } from './document-editing.js';
-import { cancelMathEditing, commitMathEditing, findMathEditingAt } from './math-views.js';
+import { cancelMathEditing, commitMathEditing, findMathEditingAt } from './math-input.js';
 
 let view: EditorView | null = null;
 

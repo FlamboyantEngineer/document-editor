@@ -1,6 +1,6 @@
 # Entry Points
 
-The browser editor, room sessions, model, document operations, host contracts, format readers and server-safe room operations have separate entries. The server entries read no DOM when they load, so a service reads, checks and changes the documents the editor makes without a browser.
+The browser editor, editing engine, pagination, room sessions, model, document operations, host contracts, format readers and server-safe room operations have separate entries. The server entries read no DOM when they load, so a service reads, checks and changes the documents the editor makes without a browser.
 
 ## DOCE-ENTRY-1 - Server entries
 
@@ -69,11 +69,15 @@ Verification: `test/bundle-budgets.test.ts`, `src/components/document-editor/obj
 Implementation: `src/components/document-editor/lazy-surfaces.ts`, `src/components/document-editor/object-dialogs.tsx`, `src/components/document-editor/symbol-button.tsx`, `labs/src/host-panel.tsx`
 Verification: `src/components/document-editor/lazy-surfaces.test.ts`
 
-### DOCE-ENTRY-2.4 - A dialog that fails to load
+### DOCE-ENTRY-2.4 - Surfaces that fail to load
 
-A dialog of DOCE-ENTRY-2.2 whose code fails to load, as a dropped connection may make it, shall close once and tell the writer once per failed opening through the host's `feedback` (`dialogUnavailable`), and load again the next time it opens rather than failing for good (`lazyDialog`). The field that edits math in place (DOCE-OBJECTS-1.8) shall do the same: one whose code fails to load cancels the edit, leaving the math as it is, tells the writer (`mathFieldUnavailable`), and loads again the next time math is edited.
+A dialog of DOCE-ENTRY-2.2 whose code fails to load shall close once and tell the writer once per failed opening through the host's `feedback` (`dialogUnavailable`). If the field that edits math in place (DOCE-OBJECTS-1.8) fails to load, the editor shall cancel the edit, leave the math unchanged and tell the writer (`mathFieldUnavailable`).
 
-Implementation: `src/components/document-editor/lazy-dialog.tsx`, `src/components/document-editor/object-dialogs.tsx`, `src/components/document-editor/object-editors.tsx`, `src/components/document-editor/math-field-loader.tsx`
+If the symbol grid, template image picker or debugging pane's source view fails to load, the editor shall show a localized alert (`surfaceUnavailable`) in its place. The surrounding editor shall remain usable. Drawing the open picker or pane again shall keep the alert without retrying.
+
+Openings may share a pending load. After a failure, each surface shall retry on its next opening. A dialog, picker or pane that is closed when the failure arrives shall give no alert or notification.
+
+Implementation: `src/components/document-editor/lazy-dialog.tsx`, `src/components/document-editor/object-dialogs.tsx`, `src/components/document-editor/object-editors.tsx`, `src/components/document-editor/math-field-loader.tsx`, `src/components/document-editor/symbol-button.tsx`, `src/components/document-editor/template-image-button.tsx`, `src/components/document-editor/debug-pane.tsx`, `src/components/document-editor/shell-labels.ts`
 Verification: `src/components/document-editor/lazy-dialog.test.tsx`, `src/components/document-editor/object-editors.test.tsx`
 
 ### DOCE-ENTRY-2.5 - The template workspace's surfaces
@@ -92,7 +96,7 @@ Verification: `test/bundle-budgets.test.ts`
 
 ### DOCE-ENTRY-2.7 - Packed client entry and UI peer
 
-The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the packed package. The manifest’s peer and development pins and the lockfile shall agree on one exact Git commit of the base component library. Each packed consumer install, including the locked reinstall, shall verify npm’s installed UI resolution and any `gitHead` in the installed package against that commit. `npm run check:consumer` shall install the packed editor with strict peers and load the client entry against that commit and import each public JavaScript subpath from the installed tarball.
+The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the packed package. The installed consumers shall compile and run imports from `./engine` and `./pagination` with and without the optional room peers. The manifest’s peer and development pins and the lockfile shall agree on one exact Git commit of the base component library. Each packed consumer install, including the locked reinstall, shall verify npm’s installed UI resolution and any `gitHead` in the installed package against that commit. `npm run check:consumer` shall install the packed editor with strict peers and load the client entry against that commit and import each public JavaScript subpath from the installed tarball.
 
 A store-only consumer shall resolve the root declarations and run a session in Node without either optional room peer. The shared session factories belong to `./room` (DOCE-SESSION-3.1). The packed consumer check shall resolve the declarations and bundle both installations with Webpack and esbuild, including dynamically imported modules.
 
@@ -103,9 +107,11 @@ Verification: `test/node-entry.test.ts`, `src/session/store-bundle.test.ts`
 
 ### DOCE-ENTRY-3.1 - No name in two entries
 
-Each exported name, value or type, shall have one home: the entry it belongs to. `.` is the browser editor: the components, the editing runtime, the pages and the store session. `./model` holds the document model and the stored format, `./host` the host contracts, `./document` the operations on whole documents, `./import` the readers of other formats and composing into templates, `./collab` the server-safe shared room operations and `./room` the shared session. No entry re-exports another's names, so `.` exports none of `./model`, `./host`, `./document`, `./import`, `./collab` or `./room`, and a host imports each name from its home. `npm run check:entries` shall read every name of every entry from its source and fail when a name is exported by more than one; `npm run check` runs it.
+Each exported value or type shall have one home. The package root exports the React components and store sessions. Browser hosts that use commands, plugins and view-only decorations import them from `./engine`. Hosts that control page layout or read page metrics import those APIs from `./pagination`. The engine and pagination entries shall load no modules from `src/components/`. Pagination shall read math results from the installed plugin without importing the UI peer. All three entries shall work without the optional room peers.
 
-Implementation: `src/index.ts`, `src/engine/index.ts`, `src/session/index.ts`, `src/model/index.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`, `scripts/check.mjs`, `src/components/document-session/room/index.ts`
+`./model` holds the document model and the stored format, `./host` the host contracts, `./document` the operations on whole documents, `./import` the readers of other formats and composing into templates, `./collab` the server-safe shared room operations and `./room` the shared session. `npm run check:entries` shall read every name of every entry from its source and fail when a name is exported by more than one. `npm run check` runs it.
+
+Implementation: `package.json`, `src/index.ts`, `src/engine/index.ts`, `src/pagination/index.ts`, `src/session/index.ts`, `src/model/index.ts`, `scripts/check-entries.mjs`, `scripts/lib/entry-names.mjs`, `scripts/check.mjs`, `src/components/document-session/room/index.ts`
 Verification: `test/node-entry.test.ts`
 
 ### DOCE-ENTRY-3.2 - Public names are named in a spec

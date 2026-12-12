@@ -189,6 +189,11 @@ export function isMatchReplaceable(
   doc = state.doc,
 ): boolean {
   if (match.parts || isEditRangeLocked(state, match, doc)) return false;
+  return isTextRange(doc, match);
+}
+
+/** Whether a contiguous range contains only plain text in the document’s own content. */
+export function isTextRange(doc: ProseMirrorNode, match: SearchMatch): boolean {
   // A match sits in one text block, so its start tells whether an embed or an output holds it.
   if (isHostContentAt(doc, match.from)) return false;
   let plain = true;
@@ -205,8 +210,8 @@ interface ReplaceableMatch {
   readonly marks: readonly Mark[];
 }
 
-/** Reads replaceable matches in one editable block, returning the first character's marks. */
-export function readReplaceableInBlock(state: EditorState, block: ProseMirrorNode, start: number) {
+/** Reads the first character’s marks for each plain text range in a block, before lock checks. */
+export function readTextMatchMarks(block: ProseMirrorNode, start: number) {
   // Ordered matches share a cursor, so no preview or replacement starts a new scan of the block.
   let index = 0;
   let first = block.maybeChild(index);
@@ -224,7 +229,7 @@ export function readReplaceableInBlock(state: EditorState, block: ProseMirrorNod
       if (!child.isText) return null;
       at += child.nodeSize;
     }
-    return isEditRangeLocked(state, match) ? null : first.marks;
+    return first.marks;
   };
 }
 
@@ -242,7 +247,7 @@ export function replaceableMatches(
     // What the host owns is never replaced, so its matches are passed over.
     if (holdsHostContent(node)) return false;
     if (!node.isTextblock) return true;
-    const read = readReplaceableInBlock(state, node, pos + 1);
+    const read = readTextMatchMarks(node, pos + 1);
     while ((matches[next]?.from ?? Infinity) < pos) next += 1;
     for (
       let match = matches[next];
@@ -251,7 +256,7 @@ export function replaceableMatches(
     ) {
       next += 1;
       const marks = read(match);
-      if (marks) found.push({ match, marks });
+      if (marks && !isEditRangeLocked(state, match)) found.push({ match, marks });
     }
     return false;
   });

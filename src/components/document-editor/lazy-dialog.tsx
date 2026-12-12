@@ -1,45 +1,68 @@
-// The dialogs that load on first use (DOCE-ENTRY-2.2), loaded again the next time one opens when its
-// code failed to load, as a dropped connection may make it: React keeps a lazy component's failure
-// for good, so a failed one is made anew. A dialog that fails to load closes, and the editor tells
-// the writer (`DialogLoadFailed`).
+// The editor's dialogs, pickers and panes load on first use (DOCE-ENTRY-2.2).
 
-import { type ComponentType, createContext, lazy, use, useEffect, useRef } from 'react';
+import {
+  type ComponentType,
+  createContext,
+  lazy,
+  Suspense,
+  use,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useEditorPart } from './editor-store.js';
+import { DEFAULT_SHELL_LABELS } from './shell-labels.js';
 
 /** Tells the writer a dialog could not load; the editor around the dialogs provides it. */
 export const DialogLoadFailed = createContext<() => void>(() => undefined);
 
-// What a dialog that failed to load renders: nothing, closing itself once, telling the writer and
-// making the dialog load again when it next opens.
-function Failed({ onClose, reset }: { readonly onClose: () => void; readonly reset: () => void }) {
+function FailedDialog({ onClose }: { readonly onClose: () => void }) {
   const failed = use(DialogLoadFailed);
   const reported = useRef(false);
   useEffect(() => {
     if (reported.current) return;
     reported.current = true;
-    reset();
     failed();
     onClose();
-  }, [failed, onClose, reset]);
+  }, [failed, onClose]);
   return null;
 }
 
-/** A dialog that loads the first time it opens, and again the next time after a failed load. */
-export function lazyDialog<P extends { readonly onClose: () => void }>(
+function Unavailable() {
+  const message = useEditorPart(({ labels }) => labels.surfaceUnavailable);
+  return <span role="alert">{message ?? DEFAULT_SHELL_LABELS.surfaceUnavailable}</span>;
+}
+
+/** Share a successful load across openings, but retry a failed import on the next opening. */
+export function lazySurface<P extends object>(
   load: () => Promise<ComponentType<P>>,
+  Failure: ComponentType<P> = Unavailable,
 ) {
   const make = () =>
     lazy(async (): Promise<{ default: ComponentType<P> }> => {
       try {
         return { default: await load() };
       } catch {
-        const reset = () => {
-          Loaded = make();
-        };
-        return { default: ({ onClose }: P) => <Failed onClose={onClose} reset={reset} /> };
+        // React caches the failure. Replace it even if this opening has already closed.
+        next = make();
+        return { default: Failure };
       }
     });
-  let Loaded = make();
-  return function LazyDialog(props: P) {
-    return <Loaded {...props} />;
+  let next = make();
+  return function LazySurface(props: P) {
+    // Keep the current attempt above Suspense so an ordinary render cannot start another.
+    const [Surface] = useState(() => next);
+    return (
+      <Suspense fallback={null}>
+        <Surface {...props} />
+      </Suspense>
+    );
   };
+}
+
+/** A failed dialog closes and reports the failure once through the host. */
+export function lazyDialog<P extends { readonly onClose: () => void }>(
+  load: () => Promise<ComponentType<P>>,
+) {
+  return lazySurface<P>(load, FailedDialog);
 }

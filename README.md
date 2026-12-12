@@ -10,7 +10,7 @@ A paginated, template-driven document editor for React, built on [`@flamboyanten
 
 The library is in early `0.x` development and has no release yet.
 
-Upgrading an existing integration? Read the [migration guide](docs/MIGRATION.md) for the coordinated room rollout, session API changes, layout requirements and file conversion defaults.
+Upgrading an existing integration? Read the [migration guide](docs/MIGRATION.md) for [changed imports](docs/MIGRATION.md#editing-and-page-layout-imports), the coordinated room rollout, session API changes, layout requirements and file conversion defaults.
 
 ## Start here
 
@@ -73,15 +73,17 @@ The other props, from side panels (`panels`) to the zoom, each name a spec in th
 
 ## Entry points
 
-| Entry point                                    | Contents                                                                                    |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@flamboyantengineer/document-editor`          | Browser editor components, editing runtime, pagination, sessions and view-only decorations. |
-| `@flamboyantengineer/document-editor/host`     | Host adapter contracts, capabilities and an in-memory host.                                 |
-| `@flamboyantengineer/document-editor/model`    | The document schema and stored-markup helpers, safe to import on a server.                  |
-| `@flamboyantengineer/document-editor/document` | Operations on whole documents that need no editor view, safe on a server.                   |
-| `@flamboyantengineer/document-editor/room`     | Shared document sessions and their React hook. Requires `@y/y` and `lib0`.                  |
-| `@flamboyantengineer/document-editor/collab`   | The shared-room binding and the conversion a room server runs, safe on a server.            |
-| `@flamboyantengineer/document-editor/import`   | Documents of other formats read into stored documents, and content composed into templates. |
+| Entry point                                      | Contents                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `@flamboyantengineer/document-editor`            | React components and store sessions.                                                        |
+| `@flamboyantengineer/document-editor/engine`     | Editing commands, plugins, document statistics and view-only decorations.                   |
+| `@flamboyantengineer/document-editor/pagination` | Page layout, projections, font loading and page metrics.                                    |
+| `@flamboyantengineer/document-editor/host`       | Host adapter contracts, capabilities and an in-memory host.                                 |
+| `@flamboyantengineer/document-editor/model`      | The document schema and stored-markup helpers, safe to import on a server.                  |
+| `@flamboyantengineer/document-editor/document`   | Operations on whole documents that need no editor view, safe on a server.                   |
+| `@flamboyantengineer/document-editor/room`       | Shared document sessions and their React hook. Requires `@y/y` and `lib0`.                  |
+| `@flamboyantengineer/document-editor/collab`     | The shared-room binding and the conversion a room server runs, safe on a server.            |
+| `@flamboyantengineer/document-editor/import`     | Documents of other formats read into stored documents, and content composed into templates. |
 
 `./model`, `./document`, `./host` and `./collab` read no DOM when they load ([specs/ENTRY-POINTS.md](specs/ENTRY-POINTS.md)); `test/node-entry.test.ts` imports them in Node to keep it so.
 

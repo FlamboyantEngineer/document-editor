@@ -298,16 +298,19 @@ export function formatPartsOf(node: ProseMirrorNode) {
  */
 export function decideFormatting(
   tr: Transaction,
-  pos: number,
+  { node: original, pos }: { node: ProseMirrorNode; pos: number },
   {
     reject,
     chosen,
   }: { reject: boolean; chosen: (dataId: string | null, thread: string | null) => boolean },
 ): void {
-  const node = tr.doc.nodeAt(pos);
-  if (!node) return;
-  const block = blockFormatOf(node);
+  // Looking up every node by position would scan all earlier siblings for each one. Check the
+  // node we already visited, then read the current attributes or marks only for pending changes.
+  const block = blockFormatOf(original);
   if (block && chosen(block.id, null)) {
+    // This decision may already have cleared the block's break or split.
+    const node = tr.doc.nodeAt(pos);
+    if (!node) return;
     const { type, attrs } = (reject && blockBeforeFormatChange(node)) || node;
     try {
       tr.setNodeMarkup(pos, type, { ...attrs, suggestionFormat: null });
@@ -315,7 +318,8 @@ export function decideFormatting(
       tr.setNodeAttribute(pos, 'suggestionFormat', null);
     }
   }
-  const range = [pos, pos + node.nodeSize] as const;
+  if (!original.type.schema.marks.format_change?.isInSet(original.marks)) return;
+  const range = [pos, pos + original.nodeSize] as const;
   const decided = new Set<Mark>();
   for (;;) {
     const record = formatChangesOf(tr.doc.nodeAt(pos)?.marks ?? []).find(

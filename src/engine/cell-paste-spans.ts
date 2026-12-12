@@ -4,29 +4,22 @@
 // lands before the table, or the paste throws. Those cells are split here first, at their place
 // in the document, and the cells pasted in the same transaction.
 
-import type { Slice } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
-  __clipCells as clipCells,
+  type __Area as Area,
   __insertCells as insertCells,
-  __pastedCells as pastedCells,
   CellSelection,
-  selectionCell,
+  nextCell,
   TableMap,
+  type TableRect,
 } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
-
-interface Rect {
-  readonly start: number;
-  readonly top: number;
-  readonly left: number;
-  readonly bottom: number;
-  readonly right: number;
-}
+import { requireDefined } from '../utils/value-guards.js';
+import { appendTransaction } from './table-parts.js';
 
 /** Splits, in `tr`, each cell between columns `left` and `right` spanning across row `row`. */
-function splitRowSpans(tr: Transaction, rect: Rect, row: number): void {
-  const { start } = rect;
+function splitRowSpans(tr: Transaction, rect: TableRect, row: number): void {
+  const { tableStart: start } = rect;
   const table = tr.doc.nodeAt(start - 1);
   if (!table) return;
   const map = TableMap.get(table);
@@ -48,48 +41,38 @@ function splitRowSpans(tr: Transaction, rect: Rect, row: number): void {
   }
 }
 
-/** Where the cells go: the selected cells, or from the caret's cell as far as the cells reach. */
-function pasteRect(view: EditorView, width: number, height: number): Rect {
-  const { selection } = view.state;
-  if (selection instanceof CellSelection) {
-    const start = selection.$anchorCell.start(-1);
-    const map = TableMap.get(selection.$anchorCell.node(-1));
-    const rect = map.rectBetween(
-      selection.$anchorCell.pos - start,
-      selection.$headCell.pos - start,
-    );
-    return { ...rect, start };
-  }
-  const $cell = selectionCell(view.state);
-  const start = $cell.start(-1);
-  const { top, left } = TableMap.get($cell.node(-1)).findCell($cell.pos - start);
-  return { top, left, bottom: top + height, right: left + width, start };
+// insertCells finds its head by skipping cells starting on earlier rows. That can select the
+// next column or throw at the end of a row. Remove the temporary lower cell from fitCells and
+// point the selection at the cell that actually covers the bottom-right corner.
+function restoreCorner(tr: Transaction, rowspan: number): void {
+  const { selection } = tr;
+  if (!(selection instanceof CellSelection)) throw new Error('Expected pasted cells.');
+  const { $anchorCell, $headCell } = selection;
+  const upper = requireDefined(nextCell($headCell, 'vert', -1), 'upper corner');
+  tr.delete($headCell.pos, selection.$to.after());
+  tr.setNodeAttribute(upper.pos, 'rowspan', rowspan);
+  tr.setSelection(CellSelection.create(tr.doc, $anchorCell.pos, upper.pos));
 }
 
-/**
- * Pastes table cells over cells spanning rows across the pasted rectangle's edges, splitting them
- * first; false, pasting nothing, where no such cell is in the way.
- */
-export function pasteOverSpannedRows(view: EditorView, slice: Slice): boolean {
-  const pasted = pastedCells(slice);
-  if (!pasted) return false;
-  const rect = pasteRect(view, pasted.width, pasted.height);
+/** Paste the fitted cells in one edit, splitting any row spans crossing their top or bottom. */
+export function pasteOverSpannedRows(
+  view: EditorView,
+  target: TableRect,
+  cells: Area & { cornerSpan: number },
+): void {
+  const rect = { ...target, right: target.left + cells.width, bottom: target.top + cells.height };
   const tr = view.state.tr;
   splitRowSpans(tr, rect, rect.top);
   splitRowSpans(tr, rect, rect.bottom);
-  if (!tr.docChanged) return false;
-  const cells = clipCells(pasted, rect.right - rect.left, rect.bottom - rect.top);
+  const state = tr.docChanged ? view.state.apply(tr) : view.state;
   insertCells(
-    view.state.apply(tr),
-    (pasting: Transaction) => {
-      for (const step of pasting.steps) tr.step(step);
-      view.dispatch(
-        tr.setSelection(pasting.selection.map(tr.doc, tr.mapping.slice(tr.steps.length))),
-      );
+    state,
+    (pasting) => {
+      if (cells.cornerSpan > 1) restoreCorner(pasting, cells.cornerSpan);
+      view.dispatch(tr.docChanged ? appendTransaction(tr, pasting) : pasting);
     },
-    rect.start,
+    rect.tableStart,
     rect,
     cells,
   );
-  return true;
 }

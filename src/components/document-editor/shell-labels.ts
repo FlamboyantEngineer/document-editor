@@ -37,6 +37,8 @@ export interface ShellLabels {
   readonly updateVariables: string;
   /** Tells the writer a dialog that loads on first use could not open; it loads again next time. */
   readonly dialogUnavailable: string;
+  /** Shown in a picker or pane whose code could not load. */
+  readonly surfaceUnavailable: string;
   /** Names the inline completion toggle. */
   readonly inlineCompletion: string;
   /** Why the inline completion toggle is unavailable when the provider gives no reason. */
@@ -66,6 +68,7 @@ export const DEFAULT_SHELL_LABELS: ShellLabels = {
   updateAbbreviations: 'Update abbreviations from the glossary',
   updateVariables: 'Update variables and dates',
   dialogUnavailable: 'The dialog could not be opened. Try again.',
+  surfaceUnavailable: 'This tool could not load. Close and reopen it to try again.',
   inlineCompletion: 'Inline completion',
   reasonCompletionUnavailable: 'Completion is not available now',
   connectionStatus: DEFAULT_CONNECTION_STATUS_LABELS,

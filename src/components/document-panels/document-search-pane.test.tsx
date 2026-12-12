@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { undo } from 'prosemirror-history';
+import { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { createRef, useState } from 'react';
@@ -9,7 +10,13 @@ import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { expectPresent } from '../../../test/narrowing.js';
 import { createEditLock } from '../../engine/edit-lock.js';
-import { createDocumentEditing, createSearch } from '../../engine/index.js';
+import { createEditorReading, type ReadingMarkup } from '../../engine/editor-reading.js';
+import {
+  createDocumentEditing,
+  createSearch,
+  revealMatchAt,
+  setSearch,
+} from '../../engine/index.js';
 import { searchState } from '../../engine/search.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from '../document-editor/document-editor.js';
@@ -103,6 +110,92 @@ describe('DocumentSearchPane', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('DOCE-SEARCH-3.2 reuses previews when moving the caret or visiting another match', () => {
+    const view = paneView();
+    setSearch('cat', {}, 'pane')(view.state, view.dispatch);
+    const { rerender, unmount } = render(<DocumentSearchPane context={paneContext(view)} />);
+    try {
+      const block = TextSelection.atStart(view.state.doc).$from.parent;
+      expect(screen.getAllByRole('option')).toHaveLength(3);
+      view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+      const caret = paneContext(view);
+      revealMatchAt(2, 'pane')(view.state, view.dispatch);
+      // The view also draws a decoration when a match becomes current. Measure the pane alone.
+      const reads = vi.spyOn(Node.prototype, 'forEach');
+      rerender(<DocumentSearchPane context={caret} />);
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
+      rerender(<DocumentSearchPane context={paneContext(view)} />);
+      expect(reads.mock.contexts.filter((node) => node === block)).toHaveLength(0);
+      reads.mockRestore();
+      expect(screen.getAllByRole('option')[2]).toHaveAttribute('aria-selected', 'true');
+    } finally {
+      unmount();
+      view.destroy();
+    }
+  });
+
+  it('DOCE-SEARCH-3.2 rechecks a changing host lock without reading the same previews', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    let locked = false;
+    const lock = createEditLock({ isLocked: () => locked });
+    const view = paneView();
+    view.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, lock] }));
+    setSearch('cat', {}, 'pane')(view.state, view.dispatch);
+    const { rerender, unmount } = render(<DocumentSearchPane context={paneContext(view)} />);
+    try {
+      await user.click(screen.getByRole('button', { name: /replace/i, expanded: false }));
+      const replace = screen.getByRole('button', { name: 'Replace' });
+      expect(replace).toBeEnabled();
+      const block = TextSelection.atStart(view.state.doc).$from.parent;
+      const reads = vi.spyOn(Node.prototype, 'forEach');
+      locked = true;
+      rerender(<DocumentSearchPane context={paneContext(view)} />);
+      expect(replace).toBeDisabled();
+      locked = false;
+      rerender(<DocumentSearchPane context={paneContext(view)} />);
+      expect(replace).toBeEnabled();
+      expect(reads.mock.contexts.filter((node) => node === block)).toHaveLength(0);
+      reads.mockRestore();
+    } finally {
+      unmount();
+      view.destroy();
+    }
+  });
+
+  it('DOCE-SEARCH-3.2 refreshes previews after a heading edit and a change of reading', () => {
+    let markup: ReadingMarkup = 'all';
+    const doc = documentSchema.node('doc', null, [
+      documentSchema.node('heading', { level: 1 }, documentSchema.text('Notes')),
+      documentSchema.node('paragraph', null, [
+        documentSchema.text('old ', [
+          documentSchema.mark('deletion', { dataAuthor: 'ada', dataId: 'deadc0de' }),
+        ]),
+        documentSchema.text('cat'),
+      ]),
+    ]);
+    const plugins = [createEditorReading(() => markup), createSearch('pane')];
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({ doc, plugins }),
+    });
+    setSearch('cat', {}, 'pane')(view.state, view.dispatch);
+    const { rerender, unmount } = render(<DocumentSearchPane context={paneContext(view)} />);
+    try {
+      expect(screen.getByRole('option')).toHaveTextContent('Notes');
+      expect(screen.getByRole('option')).toHaveTextContent('old cat');
+      view.dispatch(view.state.tr.insertText('New ', 1));
+      rerender(<DocumentSearchPane context={paneContext(view)} />);
+      expect(screen.getByRole('option')).toHaveTextContent('New Notes');
+      markup = 'final';
+      view.dispatch(view.state.tr.setMeta('addToHistory', false));
+      rerender(<DocumentSearchPane context={paneContext(view)} />);
+      expect(screen.getByRole('option')).not.toHaveTextContent('old');
+      expect(screen.getByRole('option')).toHaveTextContent('cat');
+    } finally {
+      unmount();
+      view.destroy();
+    }
   });
 
   it('DOCE-SEARCH-3.2 searches once the reader pauses, apart from the find bar', async () => {

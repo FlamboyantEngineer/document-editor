@@ -176,6 +176,114 @@ describe('useCommentThreads', () => {
     expect([...result.current.threads.keys()].sort()).toEqual(['new', 'old']);
   });
 
+  it.each(['subscribed deletion', 'resolution', 'resolution before delivery'])(
+    'DOCE-COMMENTS-2.16 keeps a %s when an earlier reply returns last',
+    async (action) => {
+      const { store, identity } = host();
+      const receipt = deferred<void>();
+      const slow: CommentStoreAdapter = {
+        ...store,
+        subscribe: action === 'subscribed deletion' ? store.subscribe : undefined,
+        reply: async (id, reply) => {
+          if (action === 'resolution before delivery') await receipt.promise;
+          const accepted = await store.reply(id, reply);
+          await receipt.promise;
+          return accepted;
+        },
+      };
+      const { result } = renderHook(() => useThreads(slow, identity));
+      await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
+      let posted: Promise<CommentThread | null> = Promise.resolve(null);
+      act(() => {
+        posted = result.current.reply('t1', 'Because');
+      });
+      if (action === 'subscribed deletion') await act(() => store.remove('doc', 't1'));
+      else {
+        await act(() => result.current.setState('t1', 'resolved'));
+        expect(result.current.threads.get('t1')?.state).toBe('resolved');
+      }
+      await act(async () => {
+        receipt.resolve();
+        await posted;
+      });
+      if (action === 'subscribed deletion') expect(result.current.threads.has('t1')).toBe(false);
+      else {
+        expect(result.current.threads.get('t1')?.state).toBe('resolved');
+        expect(result.current.threads.get('t1')?.entries.at(-1)?.text).toBe('Because');
+      }
+    },
+  );
+
+  it.each(['reply first', 'deletion first'])(
+    'DOCE-COMMENTS-2.16 hides a confirmed deletion without another listing (%s)',
+    async (order) => {
+      const { store, identity } = host();
+      const receipt = deferred<void>();
+      let offline = false;
+      const adapter: CommentStoreAdapter = {
+        ...store,
+        subscribe: undefined,
+        list: (id) => (offline ? Promise.reject(new Error('Offline.')) : store.list(id)),
+        reply: async (id, reply) => {
+          const answer = await store.reply(id, reply);
+          if (order === 'deletion first') await receipt.promise;
+          return answer;
+        },
+      };
+      const { result } = renderHook(() => useThreads(adapter, identity));
+      await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
+      offline = true;
+      await act(async () => {
+        const posted = result.current.reply('t1', 'Because');
+        await result.current.remove('t1');
+        receipt.resolve();
+        await posted;
+      });
+      expect(result.current.threads.has('t1')).toBe(false);
+      expect(result.current.error).toBeNull();
+    },
+  );
+
+  it.each(['later change', 'failed listing'])(
+    'DOCE-COMMENTS-2.16 keeps the last known thread while checking overlapping writes (%s)',
+    async (outcome) => {
+      const { store, identity } = host();
+      const refreshed = deferred<HostResult<CommentThread[]>>();
+      let checking = false;
+      const slow: CommentStoreAdapter = {
+        ...store,
+        subscribe: undefined,
+        list: (id) => (checking ? refreshed.promise : store.list(id)),
+      };
+      const { result } = renderHook(() => useThreads(slow, identity));
+      await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
+      checking = true;
+      await act(() =>
+        Promise.all([
+          result.current.reply('t1', 'Because'),
+          result.current.setState('t1', 'resolved'),
+        ]),
+      );
+      expect(result.current.threads.get('t1')?.entries.at(-1)?.text).toBe('Because');
+      if (outcome === 'later change') {
+        await act(() => result.current.remove('t1'));
+        await act(async () => refreshed.resolve({ ok: true, value: [thread('t1')] }));
+        expect(result.current.threads.has('t1')).toBe(false);
+      } else {
+        await act(async () =>
+          refreshed.resolve({ ok: false, error: { kind: 'unavailable', message: 'Offline.' } }),
+        );
+        expect(result.current.error).toBe('Offline.');
+        expect(result.current.threads.get('t1')?.entries.at(-1)?.text).toBe('Because');
+        await act(() => result.current.create({ id: 't2', text: 'Another', quote: 'red' }));
+        expect(result.current.error).toBe('Offline.');
+        await act(() => result.current.setState('t1', 'resolved'));
+        expect(result.current.threads.get('t1')?.state).toBe('resolved');
+        expect(result.current.error).toBeNull();
+      }
+    },
+  );
+
   it('DOCE-COMMENTS-2.15 DOCE-COMMENTS-2.17 shows a reply being posted, and a failed one with Retry', async () => {
     const { store, identity } = host();
     let answer = deferred<HostResult<CommentThread>>();
@@ -258,6 +366,7 @@ describe('useCommentThreads', () => {
     const settled: unknown[] = [];
     const lively: CommentStoreAdapter = {
       ...store,
+      subscribe: undefined,
       settleEntry: (_documentId, entry) => {
         settled.push(entry);
         return store.list('doc').then(() => ({ ok: true, value: thread('t1') }));
@@ -271,11 +380,14 @@ describe('useCommentThreads', () => {
     await waitFor(() => expect(result.current.activity.get('t1')).toHaveLength(1));
     const [pending] = result.current.activity.get('t1') ?? [];
     expect(pending).toMatchObject({ kind: 'pending', person: 'bot' });
-    act(() => pending?.onCancel?.());
-    expect(settled).toEqual([{ threadId: 't1', entryId: 'a1', action: 'cancel' }]);
     act(() => tell([{ threadId: 't1', person: 'grace', kind: 'typing' }]));
     expect(result.current.activity.get('t1')).toEqual([
       expect.objectContaining({ kind: 'pending' }),
+      expect.objectContaining({ kind: 'typing', person: 'grace' }),
+    ]);
+    await act(async () => pending?.onCancel?.());
+    expect(settled).toEqual([{ threadId: 't1', entryId: 'a1', action: 'cancel' }]);
+    expect(result.current.activity.get('t1')).toEqual([
       expect.objectContaining({ kind: 'typing', person: 'grace' }),
     ]);
   });

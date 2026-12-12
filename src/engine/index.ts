@@ -1,6 +1,12 @@
 // The editing runtime: commands and plugins an editor installs.
 
 export type { CitationHref, PrintedCitation } from '../model/schema/reference-mark.js';
+export {
+  createViewOnlyInline,
+  createViewOnlyNode,
+  createViewOnlyWidget,
+  VIEW_ONLY_ATTRIBUTE,
+} from '../utils/view-only-decorations.js';
 export type { AbbreviationDisplay, AbbreviationEntry } from './abbreviations.js';
 export {
   insertAbbreviation,
@@ -150,9 +156,9 @@ export {
   removeLayoutSection,
   setLayoutPreset,
 } from './layout-sections.js';
+export { cancelMathEditing, commitMathEditing, findMathEditingAt } from './math-input.js';
 export type { InvalidMathText, MathViewsOptions } from './math-views.js';
 export { createMathViews, DEFAULT_INVALID_MATH_TEXT, DEFAULT_MATH_TIMEOUT } from './math-views.js';
-export { cancelMathEditing, commitMathEditing, findMathEditingAt } from './math-views.js';
 export type { FigureSource, LinkedCode } from './object-commands.js';
 export type { EditingMathOptions } from './object-plugins.js';
 export { editCaption } from './object-views.js';

@@ -5,14 +5,18 @@
 // header rows and columns, a plain cell elsewhere, whatever it was where it was copied.
 
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
-import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
+import { Plugin, PluginKey } from 'prosemirror-state';
 import {
+  type __Area as Area,
+  __clipCells as clipCells,
   __pastedCells as pastedCells,
-  handlePaste,
+  CellSelection,
   isInTable,
   selectedRect,
-  TableMap,
+  tableNodeTypes,
+  type TableRect,
 } from 'prosemirror-tables';
+import { requireDefined } from '../utils/value-guards.js';
 import { pasteOverSpannedRows } from './cell-paste-spans.js';
 import { tableHeaders } from './table-headers.js';
 
@@ -30,42 +34,46 @@ function onlyTable(slice: Slice): ProseMirrorNode | null {
   return table;
 }
 
-/**
- * A slice's cells as one table whose cells take the header state of where they land in the
- * selection's table; null when the slice holds no cells, nor one table, or the selection is in
- * no table.
- */
-function fitPastedCells(slice: Slice, state: EditorState): Slice | null {
-  if (!isInTable(state)) return null;
-  const table = onlyTable(slice);
-  const cells = pastedCells(table ? new Slice(Fragment.from(table), 0, 0) : slice);
-  const {
-    table: tableType,
-    table_row: rowType,
-    table_cell: plain,
-    table_header: header,
-  } = state.schema.nodes;
-  if (!cells || !tableType || !rowType || !plain || !header) return null;
-  // The top left of the selected cells, or of the caret's cell, where the cells are pasted.
-  const { table: target, top, left } = selectedRect(state);
-  const headers = tableHeaders(target);
-  const pasted = tableType.create(
-    null,
-    cells.rows.map((row) => rowType.create(null, row)),
-  );
-  const map = TableMap.get(pasted);
-  const rows: ProseMirrorNode[] = [];
-  pasted.forEach((row, rowOffset) => {
-    const retyped: ProseMirrorNode[] = [];
-    row.forEach((cell, cellOffset) => {
-      const place = map.findCell(rowOffset + 1 + cellOffset);
-      const isHeader = top + place.top < headers.rows || left + place.left < headers.columns;
+// The top-left corner determines the type. A cell spanning rows consumes its columns on
+// later rows too, even though the row fragments hold it only once.
+function fitCells(cells: Area, target: TableRect, selected: boolean) {
+  const headers = tableHeaders(target.table);
+  const { cell: plain, header_cell: header } = tableNodeTypes(target.table.type.schema);
+  // Clip columns first. Repeating rows here lets each copy take its own header state and
+  // limits each row span to the rows still available below its actual starting row.
+  const width = selected ? target.right - target.left : cells.width;
+  const height = selected ? target.bottom - target.top : cells.height;
+  const source = clipCells(cells, width, cells.height);
+  const coveredUntil = new Array<number>(width).fill(0);
+  let cornerSpan = 1;
+  let lower: ProseMirrorNode | null = null;
+  const rows = Array.from({ length: height }, (_, index) => {
+    const row = requireDefined(source.rows[index % source.height], 'pasted row');
+    let column = 0;
+    const retyped = row.content.map((cell) => {
+      while ((coveredUntil[column] ?? 0) > index) column++;
+      const isHeader = target.top + index < headers.rows || target.left + column < headers.columns;
       const type = isHeader ? header : plain;
-      retyped.push(cell.type === type ? cell : type.create(cell.attrs, cell.content, cell.marks));
+      const colspan = Number(cell.attrs.colspan);
+      const end = column + colspan;
+      let span = Math.min(Number(cell.attrs.rowspan), height - index);
+      // insertCells needs a cell starting on the final row at its selection head. Split
+      // just that corner until the transaction is ready to dispatch (restoreCorner).
+      if (span > 1 && end === width && index + span === height) {
+        cornerSpan = span;
+        span -= 1;
+        lower = requireDefined(type.createAndFill({ colspan }), 'lower corner');
+      }
+      if (span > 1) coveredUntil.fill(index + span, column, end);
+      column = end;
+      return cell.type === type && span === cell.attrs.rowspan
+        ? cell
+        : type.create({ ...cell.attrs, rowspan: span }, cell.content, cell.marks);
     });
-    rows.push(row.copy(Fragment.fromArray(retyped)));
+    if (lower && index === height - 1) retyped.push(lower);
+    return Fragment.fromArray(retyped);
   });
-  return new Slice(Fragment.from(pasted.copy(Fragment.fromArray(rows))), 0, 0);
+  return { width, height, rows, cornerSpan };
 }
 
 /**
@@ -76,10 +84,15 @@ export function createCellPaste(): Plugin {
   return new Plugin({
     key: new PluginKey('cell-paste'),
     props: {
-      handlePaste(view, event, slice) {
-        const cells = fitPastedCells(slice, view.state);
-        if (cells === null) return false;
-        return pasteOverSpannedRows(view, cells) || handlePaste(view, event, cells);
+      handlePaste(view, _event, slice) {
+        if (!isInTable(view.state)) return false;
+        const table = onlyTable(slice);
+        const cells = pastedCells(table ? new Slice(Fragment.from(table), 0, 0) : slice);
+        if (!cells) return false;
+        const target = selectedRect(view.state);
+        const fitted = fitCells(cells, target, view.state.selection instanceof CellSelection);
+        pasteOverSpannedRows(view, target, fitted);
+        return true;
       },
     },
   });
