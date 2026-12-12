@@ -5,13 +5,14 @@
 import { UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import { Transform } from 'prosemirror-transform';
+import { type Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { markChangeNotMerged } from '../engine/suggestion-refusal.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import type { RoomOrigin } from '../host/session-adapters.js';
 import { transactionMeta } from '../utils/transaction-meta.js';
 import { declinedMoves, followMove, movedContent } from './placement-positions.js';
+import { rebaseTextOverMove } from './placement-rebase.js';
 import { freshRepeatedIds, rebasedPart, rebaseSteps } from './rebase.js';
 import type { BindingSource, RoomSyncChangeKind } from './sync-binding.js';
 
@@ -71,34 +72,62 @@ function bring(
   state: EditorState,
   waiting: Waiting,
   binding: { confirmed: Node; source: BindingSource },
-) {
+): Brought {
+  if (state.doc === binding.confirmed) return bringOnto(state, waiting);
+  return bringRebased(state, waiting, binding) ?? sharedInstead(state, waiting);
+}
+
+interface Brought {
+  readonly tr: Transaction;
+  readonly local: boolean;
+  readonly rebased: readonly Step[];
+  readonly lost: boolean;
+}
+
+// What waits, applied onto an editor document with no local steps since the shared one.
+function bringOnto(state: EditorState, waiting: Waiting): Brought {
   const tr = state.tr;
   const shared = waiting.tr.steps;
-  if (state.doc === binding.confirmed) {
-    for (const step of shared) tr.step(step);
-    if (state.selection instanceof TextSelection && movedContent.has(waiting.tr))
-      followMove(tr, state.selection);
-    if (waiting.kind === 'undo') freshRepeatedIds(tr, state.doc);
-    return { tr, local: false, rebased: tr.steps.slice(shared.length), lost: false };
-  }
+  for (const step of shared) tr.step(step);
+  if (state.selection instanceof TextSelection && movedContent.has(waiting.tr))
+    followMove(tr, state.selection);
+  if (waiting.kind === 'undo') freshRepeatedIds(tr, state.doc);
+  return { tr, local: false, rebased: tr.steps.slice(shared.length), lost: false };
+}
+
+// What waits, with the local steps since the shared document moved after it; null when they do not
+// apply.
+function bringRebased(
+  state: EditorState,
+  waiting: Waiting,
+  binding: { confirmed: Node; source: BindingSource },
+): Brought | null {
+  const tr = state.tr;
+  const shared = waiting.tr.steps;
   const tracked = binding.source.tracked(state);
-  const rebased =
-    tracked.base === binding.confirmed
-      ? rebaseSteps(tr, { base: binding.confirmed, local: tracked.steps, shared })
-      : null;
-  if (rebased) {
-    const count = tr.steps.length;
-    const rebase = {
-      undone: tracked.steps.length,
-      shared: shared.length,
-      again: rebased.steps.length,
-    };
-    rebaseMeta.set(tr, rebase);
-    freshRepeatedIds(tr, waiting.kind === 'undo' ? state.doc : waiting.tr.doc);
-    tr.setSelection(state.selection.map(tr.doc, rebased.mapping));
-    const steps = [...rebased.steps, ...tr.steps.slice(count)];
-    return { tr, local: true, rebased: steps, lost: rebased.lost };
-  }
+  if (tracked.base !== binding.confirmed) return null;
+  const local = { base: binding.confirmed, local: tracked.steps, shared };
+  // Another writer's move rewrites the blocks it moves: edits in them follow them by their ids.
+  const overMove = movedContent.has(waiting.tr) ? rebaseTextOverMove(tr.doc, local) : null;
+  for (const step of overMove?.tr.steps ?? []) tr.step(step);
+  const rebased = overMove?.rebased ?? rebaseSteps(tr, local);
+  if (!rebased) return null;
+  const count = tr.steps.length;
+  const rebase = {
+    undone: tracked.steps.length,
+    shared: shared.length,
+    again: rebased.steps.length,
+  };
+  rebaseMeta.set(tr, rebase);
+  freshRepeatedIds(tr, waiting.kind === 'undo' ? state.doc : waiting.tr.doc);
+  tr.setSelection(state.selection.map(tr.doc, rebased.mapping));
+  if (overMove && state.selection instanceof TextSelection) followMove(tr, state.selection);
+  const steps = [...rebased.steps, ...tr.steps.slice(count)];
+  return { tr, local: true, rebased: steps, lost: rebased.lost };
+}
+
+// The shared document in place of the editor's, when the local steps cannot be moved after it.
+function sharedInstead(state: EditorState, waiting: Waiting): Brought {
   const replaced = state.tr.replaceWith(0, state.doc.content.size, waiting.tr.doc.content);
   for (const [key, value] of Object.entries(waiting.tr.doc.attrs))
     replaced.setDocAttribute(key, value);

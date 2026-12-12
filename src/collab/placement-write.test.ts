@@ -273,4 +273,38 @@ describe('Writing into a room that holds placement records', () => {
       '',
     ]);
   });
+
+  it.each([false, true])(
+    'DOCE-COLLAB-4.9 keeps a deletion made while another writer’s row move waits, a move before %s',
+    (before) => {
+      const room = guardedWriters(
+        [paragraph('alpha'), grid('cell', 3, 2)],
+        { a: editor, b: editor },
+        { reference: true },
+      );
+      room.sync();
+      const { a, b } = room.writers;
+      const moveFirstRow = () =>
+        a.run(moveTableLine({ table: tableAt(a.state.doc, 0), axis: 'row', index: 0 }, 2));
+      if (before) {
+        moveFirstRow();
+        room.sync();
+      }
+      place(b, 'cell10');
+      b.type('xyz');
+      moveFirstRow();
+      // The move reaches the writer's room but waits, as a composition or a drag holds it.
+      room.deliver();
+      const at = textAt(b.state.doc, 'xyz');
+      b.select(at, at + 3);
+      b.type('Q');
+      const shared = expectAgreed(room);
+      const table = expectPresent(shared.nodeAt(tableAt(shared, 0)));
+      expect(table.children.map((row) => row.textContent)).toEqual(
+        before
+          ? ['cell20cell21', 'cell00cell01', 'Qcell10cell11']
+          : ['Qcell10cell11', 'cell20cell21', 'cell00cell01'],
+      );
+    },
+  );
 });

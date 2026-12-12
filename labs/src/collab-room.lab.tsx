@@ -164,7 +164,10 @@ export interface CollabRoomProbe {
   /** The authoritative room snapshot and what a new reader opens on. */
   serverDocument(): Promise<DocumentFile | null>;
   lateDocument(): Promise<DocumentFile | null>;
-  /** Move the first table row to the end and undo a writer's own last change. */
+  /**
+   * Move the first table row to the end, leaving the focus where it is, and undo a writer's own
+   * last change.
+   */
   moveRow(name: string): boolean;
   undo(name: string): boolean;
   /** The attributes only the pages set that a writer's room document holds other than whole. */
@@ -256,7 +259,11 @@ const probe: CollabRoomProbe = {
       if (node.type.name === 'table' && table === -1) table = pos;
       return table === -1;
     });
-    return handle?.run(moveTableLine({ table, axis: 'row', index: 0 }, 2)) ?? false;
+    // Through the view, which keeps the focus where it is, as another writer's move arrives.
+    const view = handle?.view();
+    return view
+      ? moveTableLine({ table, axis: 'row', index: 0 }, 2)(view.state, view.dispatch)
+      : false;
   },
   undo: (name) => HANDLES.get(name)?.current?.run(undoCommand) ?? false,
   pageOnlyInRoom: (name) => {
