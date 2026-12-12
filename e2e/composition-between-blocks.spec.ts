@@ -207,16 +207,23 @@ test.describe('composition over a selection between blocks', () => {
   }
 });
 
-// Each page of the document editor lab as the reader sees it: its text, read once it is drawn.
-async function pagesRead(page: Page) {
-  const pages = editor(page).first().locator('.pm-page');
-  const count = await pages.count();
-  const texts: string[] = [];
-  for (let index = 0; index < count; index += 1) {
-    await pages.nth(index).scrollIntoViewIfNeeded();
-    texts.push(((await pages.nth(index).textContent()) ?? '').replaceAll(' ', ' '));
-  }
-  return texts;
+// The text each page of the document editor lab holds. Text the view draws in widgets is left out:
+// only the pages near the screen are drawn on the layout engine's lines (DOCE-PAGINATION-11.6),
+// and there a split table's repeated caption shows its first part's text in a widget, so reading
+// it would depend on where the reader scrolled and when the drawing caught up.
+function pagesRead(page: Page) {
+  return editor(page)
+    .first()
+    .evaluate((root) =>
+      [...root.querySelectorAll('.pm-page')].map((each) => {
+        const walker = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
+        let text = '';
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.parentElement?.closest('.ProseMirror-widget')) text += node.textContent ?? '';
+        }
+        return text.replaceAll('\u00a0', ' ');
+      }),
+    );
 }
 
 test.describe('a composition the edit lock refuses', () => {
