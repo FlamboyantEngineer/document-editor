@@ -17,6 +17,7 @@ import {
 import {
   addProofingWord,
   countAlikeIssues,
+  countDocumentIssues,
   disableProofingRule,
   findProofingIssueAt,
   ignoreProofingIssue,
@@ -116,6 +117,41 @@ describe('proofing', () => {
     const reads = vi.spyOn(Node.prototype, 'textBetween');
     expect(findProofingIssueAt(state, last.to)?.key).toBe(last.key);
     expect(reads).toHaveBeenCalledTimes(1);
+  });
+
+  it('DOCE-PROOFING-1.3 DOCE-PROOFING-3.1 checks only touched issues while typing and counting', async () => {
+    const state = await checked(
+      stateOf(...Array.from({ length: 200 }, () => paragraph(text('teh')))),
+    );
+    const [first, second] = listProofingIssues(state);
+    if (!first || !second) throw new Error('Both spelling issues are marked');
+    const reads = vi.spyOn(Node.prototype, 'textBetween');
+    const typed = state.apply(state.tr.insertText('!', first.from + 1));
+    expect(countDocumentIssues(typed)).toBe(199);
+    expect(reads).toHaveBeenCalledTimes(1);
+    reads.mockRestore();
+    expect(findProofingIssueAt(typed, second.from + 1)).toMatchObject({
+      from: second.from + 1,
+      text: 'teh',
+    });
+    const deleted = typed.apply(typed.tr.delete(second.from + 1, second.to + 1));
+    expect(countDocumentIssues(deleted)).toBe(198);
+    expect(listProofingIssues(deleted)).toHaveLength(198);
+  });
+
+  it('DOCE-PROOFING-3.1 counts only live marks through decisions, rechecks and multi-step edits', async () => {
+    const state = await checked(stateOf(paragraph(text('teh and teh and recieve'))));
+    const [first, second, third] = listProofingIssues(state);
+    if (!first || !second || !third) throw new Error('Three spelling issues are marked');
+    const ignored = run(state, ignoreProofingOnce(first));
+    expect(countDocumentIssues(ignored)).toBe(2);
+    expect(countDocumentIssues(run(ignored, ignoreProofingIssue(second)))).toBe(1);
+    expect(countDocumentIssues(run(ignored, recheckProofing))).toBe(0);
+    const edited = ignored.apply(
+      ignored.tr.delete(third.from, third.to).insertText('x', second.from + 1),
+    );
+    expect(countDocumentIssues(edited)).toBe(0);
+    expect(listProofingIssues(edited)).toEqual([]);
   });
 
   it('DOCE-PROOFING-1.1 leaves out code and text a suggestion deletes', async () => {
@@ -433,6 +469,17 @@ describe('proofing', () => {
     expect(segments.map((segment) => segment.offset)).toEqual([0, 9, 20]);
     expect(splitTextSegments('Short', 12)).toEqual([{ text: 'Short', offset: 0 }]);
   });
+
+  it.each([0, -2, Number.NaN, 0.5])(
+    'DOCE-PROOFING-1.5 always advances by a full character with a limit of %s',
+    (limit) => {
+      expect(splitTextSegments('ABC', limit)).toEqual([
+        { text: 'A', offset: 0 },
+        { text: 'B', offset: 1 },
+        { text: 'C', offset: 2 },
+      ]);
+    },
+  );
 
   it('DOCE-PROOFING-1.6 keeps whether the proofers answered', () => {
     const state = stateOf(paragraph(text('Some text')));

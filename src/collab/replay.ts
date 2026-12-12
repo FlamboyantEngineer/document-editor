@@ -12,8 +12,8 @@ import { type AnyDelta, childDeltas, deltaToNode, readContent } from './delta.js
 import { diffNodes } from './diff.js';
 import { type FlowPlacements, replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
-import { placementKey, planOf } from './placement-plan.js';
-import { movedContent } from './placement-positions.js';
+import { changesPlacement, planOf } from './placement-plan.js';
+import { movedContent, sharedPlaces } from './placement-positions.js';
 import { replayAttrs } from './replay-attrs.js';
 import {
   changedInline,
@@ -26,6 +26,7 @@ import {
 } from './replay-steps.js';
 import { isFlowContainer } from './room-layout.js';
 import type { RoomReadingChange } from './room-reading.js';
+import { changedRanges } from './step-ranges.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
 
@@ -298,15 +299,27 @@ const isShownAs = (shown: Node, reading: Node) =>
 // change between the kept readings before and after it, which share every node it left alone, or
 // else the difference between what is shown and the room read afresh (DOCE-COLLAB-4.9).
 function replayVisible(place: Place, shared: Type, change: AnyDelta): boolean {
-  const moves = [...change.attrs].some((op) => placementKey(op.key));
+  const moves = changesPlacement(change);
   const { reading } = place;
   if (!reading && !moves && !planOf(shared)) return false;
   if (moves) movedContent.add(place.tr);
   const visible = reading && isShownAs(place.tr.doc, reading.before);
   if (visible) {
+    // Comparing equal letters cannot tell which one a writer typed. Map the original ranges
+    // back to their visible textblocks so the caret and queued edits follow the same letters.
+    const { before, after } = reading;
+    // The room guard only needs the new document. It maps no positions through the replay.
+    const stored = place.wide ? reading.stored : undefined;
+    const places =
+      stored &&
+      sharedPlaces(
+        { a: stored.before, b: stored.doc },
+        { a: before, b: after },
+        { ranges: changedRanges(stored.steps), a: -1, b: -1 },
+      );
     replayChange(
       { ...place, shared: undefined, reading: undefined },
-      diffNodes(reading.before, reading.after),
+      diffNodes(before, after, { places }),
     );
     return true;
   }

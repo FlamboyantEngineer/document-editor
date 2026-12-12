@@ -243,6 +243,7 @@ describe('File > Export', () => {
     await user.click(await openExport(user, 'PDF'));
     await waitFor(() => expect(pdf.requests).toHaveLength(1));
     expect(pdf.requests[0]?.content.template).toEqual(pin);
+    expect(pdf.requests[0]?.content.template).not.toBe(pin);
   });
 
   it('DOCE-EDITOR-6.28 runs an export once at a time and tells the reader when it fails', async () => {

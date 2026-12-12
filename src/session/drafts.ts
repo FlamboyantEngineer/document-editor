@@ -14,6 +14,8 @@ import { storedContentKey } from './dirty.js';
 import type { SessionDocument } from './document-session.js';
 import { accessDrafts } from './draft-access.js';
 import { createDraftReport, type DraftReport, type SessionLabels } from './draft-report.js';
+import type { MergeConflict } from './merge.js';
+import { mergeStoreChanges } from './merge-conflicts.js';
 import { readStored, samePin } from './open-document.js';
 import type { PendingEdits } from './pending-edits.js';
 import type { SessionStatus } from './status.js';
@@ -37,6 +39,7 @@ interface StoreDraftsContext {
   documentId: string;
   /** The document's content now, in the stored format, or null before it loads. */
   content: () => DocumentFile | null;
+  conflicts: ValueStore<readonly MergeConflict[]>;
   /** The revision the content was edited from. */
   revision: () => string;
   /** How long after the last change the draft is kept, in milliseconds. */
@@ -46,8 +49,7 @@ interface StoreDraftsContext {
 }
 
 const sameContent = (one: DocumentFile, other: DocumentFile) =>
-  (one.template?.id ?? null) === (other.template?.id ?? null) &&
-  (one.template?.revision ?? null) === (other.template?.revision ?? null) &&
+  samePin(one.template ?? null, other.template ?? null) &&
   storedContentKey(one) === storedContentKey(other);
 
 /** The drafts of a store-mode document (DOCE-SESSION-6). */
@@ -63,8 +65,10 @@ function createStoreDrafts(context: StoreDraftsContext) {
 
   const keepNow = () => {
     cancel();
+    if (!adapter || held || closed) return;
     const content = context.content();
-    if (!adapter || !content || held || closed) return;
+    if (!content) return;
+    const conflicts = context.conflicts.get();
     kept = true;
     const draft: StoreDraft = {
       mode: 'store',
@@ -72,6 +76,7 @@ function createStoreDrafts(context: StoreDraftsContext) {
       baseRevision: context.revision(),
       savedAt: now().toISOString(),
     };
+    if (conflicts.length) draft.conflicts = structuredClone(conflicts);
     void adapter.put(draft).then(context.report.kept);
   };
   const { schedule, cancel } = createTrailingTimer(context.delay, keepNow);
@@ -95,7 +100,7 @@ function createStoreDrafts(context: StoreDraftsContext) {
       if (draft?.mode !== 'store' || closed) return null;
       kept = true;
       held = false;
-      if (sameContent(draft.content, stored.content)) {
+      if (!draft.conflicts?.length && sameContent(draft.content, stored.content)) {
         clear();
         return null;
       }
@@ -137,98 +142,85 @@ interface SessionDraftsContext {
   delay: number;
   document: WritableStore<SessionDocument | null>;
   status: WritableStore<SessionStatus>;
+  conflicts: ValueStore<readonly MergeConflict[]>;
   labels?: Partial<SessionLabels> | undefined;
   pending: PendingEdits;
   /** Publishes the restored body and pin together while the offer is current. */
-  applyDraft(
-    doc: ProseMirrorNode,
-    pin: TemplatePin | null,
-    current: () => boolean,
-  ): Promise<boolean>;
+  applyDraft(change: {
+    doc: ProseMirrorNode;
+    pin: TemplatePin | null;
+    current: () => boolean;
+    commit: () => void;
+  }): Promise<boolean>;
   /** The session's saving, once the document is loaded. */
   saving: () => Pick<
     StoreSaving,
-    'baseline' | 'rebase' | 'changed' | 'hasUnsavedChanges' | 'changeCount'
+    'baseline' | 'rebase' | 'inFlight' | 'hasUnsavedChanges' | 'changeCount'
   > | null;
 }
 
 type StoreSaving = ReturnType<typeof createStoreSaving>;
 
-function readBase(content: DocumentFile, schema: Schema) {
-  const read = readStored(content, schema);
-  return read.ok ? { content, doc: read.value.doc } : null;
-}
-
-/**
- * The document as stored at the revision a draft was edited from, through the host's versions,
- * as the base a later conflict merges the draft from; null when the host cannot give it.
- */
+// Use the same canonical form as a live refresh. With no history, an empty base makes
+// competing versions of the same block a conflict rather than overwriting either one.
 async function draftBase(context: SessionDraftsContext, draft: StoreDraft) {
   const store = context.host.versions;
   const loaded =
     store && (await hostResult(() => store.load(context.documentId, draft.baseRevision)));
-  if (!loaded?.ok) return null;
-  return readBase(loaded.value, context.schema);
+  if (loaded?.ok) {
+    const read = readStored(loaded.value, context.schema);
+    if (read.ok) return writeDocumentFile(read.value.doc, { template: loaded.value.template });
+  }
+  const doc = context.schema.topNodeType.createAndFill();
+  return doc && writeDocumentFile(doc);
 }
 
-// The base of a draft whose revision the host cannot give: an empty document. Merged from it,
-// every block the draft and the newer save hold differently waits for the reader, where saving the
-// draft as a plain change would write it over that save.
-function unknownBase(schema: Schema) {
-  const doc = schema.topNodeType.createAndFill();
-  return doc ? { content: writeDocumentFile(doc), doc } : null;
-}
-
-// The base of a draft from an older revision than the one stored: that revision when the host
-// gives it, and the unknown base otherwise.
-async function outdatedBase(context: SessionDraftsContext, draft: StoreDraft) {
-  const loaded = await draftBase(context, draft);
-  return loaded ?? unknownBase(context.schema);
-}
-
-// Saving from the revision a draft was edited from: a draft from an older one then conflicts with
-// the newer save and merges into it from that base, rather than overwriting it.
-function rebaseOnDraft(
-  saving: NonNullable<ReturnType<SessionDraftsContext['saving']>>,
-  draft: StoreDraft & { documentId: string },
-  base: { content: DocumentFile; doc: ProseMirrorNode },
-) {
-  const stored = {
-    id: draft.documentId,
-    content: base.content,
-    revision: draft.baseRevision,
-    sequence: saving.baseline().sequence - 1,
-  };
-  saving.rebase(stored, { doc: base.doc, hold: false });
-}
-
-// Shows a draft in place of the stored content, as a change to save; false when it cannot, or
-// when `current` says the draft is no longer offered.
+// Merge an older draft against the actual baseline before publishing it. A save arriving
+// while the template loads can advance that baseline. Only local edits cancel restoration.
 async function showDraft(
   context: SessionDraftsContext,
   draft: StoreDraft,
   current: () => boolean,
 ): Promise<boolean> {
   const saver = context.saving();
-  const read = readStored(draft.content, context.schema);
-  if (!read.ok || !saver) return false;
-  const pin = draft.content.template ?? null;
+  const original = readStored(draft.content, context.schema);
+  if (!saver || !original.ok) return false;
   const initial = saver.baseline();
   const changes = saver.changeCount();
-  const outdated = initial.revision !== draft.baseRevision;
-  const base = outdated ? await outdatedBase(context, draft) : null;
-  if (outdated && !base) return false;
-  const mayApply = () => current() && saver.changeCount() === changes;
-  if (!(await context.applyDraft(withElementIds(read.value.doc), pin, mayApply))) return false;
-  // A store notification can arrive while a new template loads. Save against the original
-  // revision so changes made to the same block go through the ordinary conflict resolution.
-  if (saver.baseline().revision !== draft.baseRevision) {
-    const originalBase = base ?? readBase(initial.content, context.schema);
-    if (originalBase)
-      rebaseOnDraft(saver, { ...draft, documentId: context.documentId }, originalBase);
+  const base =
+    initial.revision === draft.baseRevision ? initial.content : await draftBase(context, draft);
+  if (!base) return false;
+  while (current() && saver.changeCount() === changes) {
+    const pending = saver.inFlight();
+    if (pending) {
+      await pending;
+      continue;
+    }
+    const latest = saver.baseline();
+    const merged =
+      latest.revision === draft.baseRevision
+        ? null
+        : mergeStoreChanges(
+            {
+              base,
+              mine: writeDocumentFile(original.value.doc, { template: draft.content.template }),
+              theirs: latest.content,
+            },
+            draft.conflicts,
+          );
+    const read = merged ? readStored(merged.content, context.schema) : original;
+    const { content, conflicts } = merged ?? draft;
+    if (!read.ok) return false;
+    const unchanged = () => saver.baseline() === latest && !saver.inFlight();
+    const applied = await context.applyDraft({
+      doc: withElementIds(read.value.doc),
+      pin: content.template ?? null,
+      current: () => current() && saver.changeCount() === changes && unchanged(),
+      commit: () => saver.rebase(conflicts),
+    });
+    if (applied || unchanged()) return applied;
   }
-  saver.changed();
-  return true;
+  return false;
 }
 
 /**
@@ -266,6 +258,7 @@ export function createSessionDrafts(context: SessionDraftsContext) {
       if (!changed) return;
       kept.changed(true);
     }),
+    context.conflicts.subscribe(() => kept.changed(unsaved())),
     context.status.subscribe((status) => {
       if (!status.dirty) kept.changed(false);
     }),

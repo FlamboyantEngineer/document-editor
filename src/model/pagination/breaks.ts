@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model';
+import { type PageCursor, peekBlock } from './page-cursor.js';
 import type { LayoutBlock, LayoutRules } from './page-layout.js';
 
 // A manual break ends the nearest page even inside a stack that would fit whole. Cells and list
@@ -52,9 +53,11 @@ export function keepsHeading(before: Node, next: Node, rules: LayoutRules): bool
 
 // The blocks a heading keeps on its page: the deeper headings under it, and the block they head
 // when that block keeps with a heading.
-export function headingGroup(blocks: readonly LayoutBlock[], rules: LayoutRules): LayoutBlock[] {
+export function headingGroup(cursor: PageCursor, rules: LayoutRules): LayoutBlock[] {
   const group: LayoutBlock[] = [];
-  for (const block of blocks) {
+  for (;;) {
+    const block = peekBlock(cursor, group.length);
+    if (!block) break;
     const level = headingLevel(block.node);
     const previous = group.at(-1);
     if (previous && !keepsHeading(previous.node, block.node, rules)) break;

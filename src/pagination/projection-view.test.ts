@@ -192,6 +192,16 @@ describe('projection view', () => {
     expect(projection.stats()).toMatchObject({ refused: 0, relaid: 0 });
   });
 
+  it('DOCE-PAGINATION-7.11 respects a host key that consumes Enter without dispatching', () => {
+    const { projection } = mount({ keys: { Enter: () => true } });
+    const { view, state } = projection;
+    const event = new KeyboardEvent('keydown', { key: 'Enter' });
+    expect(view.someProp('handleKeyDown', (handle) => handle(view, event))).toBe(true);
+    expect(projection.state.doc).toBe(state.doc);
+    expect(projection.state.selection.eq(state.selection)).toBe(true);
+    projection.destroy();
+  });
+
   it('DOCE-PAGINATION-7.11 runs keys and commands on the canonical state, with the selection mirrored', () => {
     const { projection } = mount({ keys: { 'Mod-z': undo } });
     const { view } = projection;

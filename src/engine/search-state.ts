@@ -6,12 +6,12 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { PluginKey, type Transaction } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
-import { mapRangesToEnd, type RangeAfter } from '../utils/changed-ranges.js';
+import { replacedEnds } from '../utils/changed-ranges.js';
 import { noteRedrawn } from '../utils/decoration-changes.js';
 import { isFields, isNumber } from '../utils/value-guards.js';
 import { createViewOnlyInline } from '../utils/view-only-decorations.js';
 import type { ReadingMarkup } from './editor-reading.js';
-import { drawnOf, isMarked, mapDrawn, markMatches, marksAll } from './search-drawn.js';
+import { drawnOf, mapDrawn, markedSpan, markMatches, marksAll } from './search-drawn.js';
 import {
   allMatches,
   currentFrom,
@@ -111,7 +111,7 @@ const decorate = (doc: ProseMirrorNode, scope: SearchScope, value: SearchFields)
 // The state with its marks made again, and the range they are drawn for kept while not all are.
 function marked(doc: ProseMirrorNode, scope: SearchScope, value: SearchFields): SearchFields {
   const next = { ...value, drawn: drawnOf(value) };
-  return { ...next, decorations: decorate(doc, scope, next) };
+  return next.hidden ? next : { ...next, decorations: decorate(doc, scope, next) };
 }
 
 interface Redraw {
@@ -128,14 +128,15 @@ function redrawn(next: SearchFields, { tr, scope, decorations, dirty }: Redraw):
   const { doc } = tr;
   let kept = decorations.map(tr.mapping, doc);
   const indexes = new Set<number>();
+  const visible = markedSpan(next);
   for (const range of dirty) {
     const removed = kept.find(range.from, range.to);
     if (removed.length > decorationRemovalLimit) return marked(doc, scope, next);
     kept = kept.remove(removed);
     const { start, end } = touching(next.list, range);
-    for (let index = start; index < end; index += 1) {
-      if (isMarked(next, index)) indexes.add(index);
-    }
+    if (next.current >= start && next.current < end) indexes.add(next.current);
+    const limit = Math.min(end, visible.end);
+    for (let index = Math.max(start, visible.start); index < limit; index += 1) indexes.add(index);
   }
   const added = [...indexes].flatMap((index) => {
     const match = getMatchAt(next.list, index);
@@ -168,10 +169,6 @@ function searched({ doc, scope, start, holding }: Searched, value: SearchFields)
   return marked(doc, scope, { ...value, list, current });
 }
 
-// The state, its marks left off while hidden.
-const shown = (value: SearchFields): SearchFields =>
-  value.hidden ? { ...value, decorations: DecorationSet.empty } : value;
-
 /** A search's state after a transaction. */
 export function applySearch(
   scope: SearchScope,
@@ -184,9 +181,9 @@ export function applySearch(
     if (isSearchMeta(meta) && 'query' in meta)
       return stateOf(applyMeta(scope, tr, changed) ?? changed);
     const start = getMatchAt(value.list, value.current)?.from ?? tr.selection.from;
-    return stateOf(shown(searched({ doc: tr.doc, scope, start }, changed)));
+    return stateOf(searched({ doc: tr.doc, scope, start }, changed));
   }
-  const next = shown(applyMeta(scope, tr, value) ?? applyChange(scope, tr, value));
+  const next = applyMeta(scope, tr, value) ?? applyChange(scope, tr, value);
   return next === value ? value : stateOf(next);
 }
 
@@ -212,7 +209,7 @@ function applyMeta(scope: SearchScope, tr: Transaction, value: SearchFields): Se
   const meta = isSearchMeta(given) ? given : undefined;
   const { doc } = tr;
   if (!meta || 'after' in meta) return null;
-  if ('hidden' in meta) return { ...value, hidden: true };
+  if ('hidden' in meta) return { ...value, hidden: true, decorations: DecorationSet.empty };
   if ('drawn' in meta) {
     const next = { ...value, drawn: meta.drawn };
     return marksAll(next) ? next : marked(doc, scope, next);
@@ -243,7 +240,7 @@ function applyChange(scope: SearchScope, tr: Transaction, value: SearchFields): 
   const near = getMatchAt(value.list, value.current)?.from;
   const start = replaced ? replaced.after : near === undefined ? 0 : tr.mapping.map(near);
   const next = { ...value, drawn: mapDrawn(value.drawn, tr) };
-  const typing = !replaced && tr.getMeta(REPLACED_ALL) !== true && isInlineTextOnly(tr);
+  const typing = tr.getMeta(REPLACED_ALL) !== true && isInlineTextOnly(tr);
   const stored =
     !value.markup ||
     value.markup === 'all' ||
@@ -255,16 +252,10 @@ function applyChange(scope: SearchScope, tr: Transaction, value: SearchFields): 
 
 // The start of each text block a typing change touched, in the document after it.
 function typedBlocks(tr: Transaction): number[] {
-  const replaced: RangeAfter[] = [];
-  tr.steps.forEach((step, after) => {
-    step.getMap().forEach((...[, , from, to]) => replaced.push({ from, to, after }));
-  });
   const starts = new Set<number>();
-  for (const { from, to } of mapRangesToEnd(tr.mapping.maps, replaced)) {
-    for (const pos of [from, to]) {
-      const $pos = tr.doc.resolve(pos);
-      if ($pos.parent.isTextblock) starts.add($pos.before());
-    }
+  for (const pos of replacedEnds([tr])) {
+    const $pos = tr.doc.resolve(pos);
+    if ($pos.parent.isTextblock) starts.add($pos.before());
   }
   return [...starts].sort((one, other) => one - other);
 }
@@ -290,6 +281,7 @@ function typed(
   );
   const list = followTyping(tr, { matches: value.list, blocks, found });
   const next = { ...value, list, current: currentFrom(list, start) };
+  if (next.hidden) return next;
   if (value.list.length === 0 || marksAll(value) !== marksAll(next)) {
     return marked(doc, scope, next);
   }

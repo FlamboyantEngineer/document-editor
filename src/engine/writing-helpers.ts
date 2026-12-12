@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
-import { countsOf, type DocumentCounts } from '../model/document-words.js';
+import { countDocument } from '../model/document-words.js';
 import {
   listDocumentRegions,
   listDocumentSections,
@@ -19,7 +19,7 @@ import {
   markDerived,
 } from './transaction-kind.js';
 
-export type { DocumentCounts } from '../model/document-words.js';
+export { countDocument, type DocumentCounts } from '../model/document-words.js';
 
 /** The most words, characters or both a document's body may hold. */
 export interface ContentLimit {
@@ -31,25 +31,6 @@ export interface ContentLimit {
 export interface WritingHelperOptions {
   /** Whether a change came from elsewhere. Defaults to `isRemoteTransaction`. */
   readonly isRemote?: ((tr: Transaction) => boolean) | undefined;
-}
-
-const BODY_REGIONS: ReadonlySet<RegionKind> = new Set(['content', 'footnotes']);
-
-/**
- * The words and characters of a document's body and footnotes, without page headers and footers;
- * a long document is counted again only where it changed.
- */
-export function countDocument(doc: ProseMirrorNode): DocumentCounts {
-  let words = 0;
-  let characters = 0;
-  for (const region of listDocumentRegions(doc, BODY_REGIONS)) {
-    region.node.forEach((block) => {
-      const counts = countsOf(block);
-      words += counts.words;
-      characters += counts.characters;
-    });
-  }
-  return { words, characters };
 }
 
 const exceedsLimit = (after: number, limit: number | undefined) =>

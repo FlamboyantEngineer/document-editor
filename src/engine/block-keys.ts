@@ -2,8 +2,33 @@
 // and an empty paragraph removed when no join takes it away.
 
 import { createParagraphNear } from 'prosemirror-commands';
-import type { ContentMatch, Node as ProseMirrorNode, NodeType } from 'prosemirror-model';
+import {
+  type ContentMatch,
+  Fragment,
+  type Node as ProseMirrorNode,
+  type NodeType,
+  Slice,
+} from 'prosemirror-model';
 import { type Command, NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { replaceInPlace } from './delete-in-place.js';
+
+/** Shift+Enter breaks the line at the selection and keeps the current text block. */
+export const insertHardBreak: Command = (state, dispatch) => {
+  const br = state.schema.nodes.hard_break;
+  const { $from } = state.selection;
+  if (
+    !br ||
+    !$from.parent.isTextblock ||
+    !$from.parent.canReplaceWith($from.index(), $from.index(), br)
+  )
+    return false;
+  if (dispatch) {
+    const line = br.create();
+    const crossing = replaceInPlace(state, new Slice(Fragment.from(line), 0, 0));
+    dispatch(crossing ?? state.tr.replaceSelectionWith(line).scrollIntoView());
+  }
+  return true;
+};
 
 // The first text block a place takes, as ProseMirror's own Enter picks one.
 function textblockAt(match: ContentMatch): NodeType | null {

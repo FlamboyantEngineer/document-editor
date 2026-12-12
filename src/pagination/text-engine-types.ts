@@ -270,9 +270,8 @@ export interface PagesTextEngine {
   /** A count that moves whenever a math node is placed anew or the placements are forgotten. */
   mathVersion(): number;
   /**
-   * A count that moves once math the engine gave a provisional reserved box, before its typeset
-   * answer or while its glyphs loaded, can be laid out from its layout; the engine then forgets
-   * what it kept laid out with it, and what drew it draws it again (DOCE-PAGINATION-12.13).
+   * A count that moves when a sizing rule changes or provisional math settles. The pages then
+   * redraw their lines and object boxes even if no block moved (DOCE-PAGINATION-12.13, 14.2).
    */
   atomsVersion(): number;
   /**

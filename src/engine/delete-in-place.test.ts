@@ -80,6 +80,24 @@ const TABLE = readDocumentFile(
 ).doc;
 
 describe('Backspace and Delete across a table, caption or footnote edge (DOCE-EDITING-2.10)', () => {
+  it.each([
+    '{Control>}{Backspace}{/Control}',
+    '{Control>}{Delete}{/Control}',
+    '{Shift>}{Backspace}{/Shift}',
+  ])(
+    'DOCE-EDITING-2.10 %s deletes a crossing selection before the base keymap can join it',
+    async (chord) => {
+      const user = userEvent.setup({ document });
+      const view = viewOf(selecting(TABLE, 'Before', 'rainfall'));
+      view.focus();
+      await user.keyboard(chord);
+      expect(blocks(view.state.doc).slice(0, 2)).toEqual(['Before', 'rainfall']);
+      expect(view.state.selection.empty).toBe(true);
+      expect(view.state.selection.from).toBe(positionOf(view.state.doc, 'Before', true));
+      view.destroy();
+    },
+  );
+
   it.each(['Backspace', 'Delete'] as const)(
     'DOCE-EDITING-2.10 %s keeps a paragraph and the caption after it apart',
     (key) => {

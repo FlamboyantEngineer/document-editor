@@ -70,7 +70,9 @@ const read = (file: DocumentFile) => () => readDocumentFile(file, documentSchema
 describe('stored document format', () => {
   it('DOCE-FORMAT-1.1 reads a stored document and writes it back unchanged', () => {
     const doc = readDocumentFile(FILE, documentSchema).doc;
-    expect(writeDocumentFile(doc, { template: FILE.template })).toEqual(FILE);
+    const stored = writeDocumentFile(doc, { template: FILE.template });
+    expect(stored).toEqual(FILE);
+    expect(stored.template).not.toBe(FILE.template);
   });
 
   it('DOCE-TEMPLATES-11.1 keeps the template pin and refuses one that is not an id', () => {

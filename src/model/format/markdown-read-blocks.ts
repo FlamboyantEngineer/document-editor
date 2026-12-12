@@ -7,9 +7,11 @@
 
 import type { Token } from 'markdown-it';
 import { joinText } from '../../import/stored-inline.js';
+import { orderedList } from '../../import/stored-list.js';
 import type { StoredNode } from './document-format.js';
 import { withObjects } from './markdown-read-captions.js';
 import { type InlineContext, isStandaloneBreak, readInline } from './markdown-read-inline.js';
+import { MAX_NAME_LENGTH } from './stored-attr-rules.js';
 
 function withContent(type: string, content: StoredNode[], attrs?: StoredNode['attrs']): StoredNode {
   const node: StoredNode = { type };
@@ -43,15 +45,6 @@ function taskItem(item: StoredNode, boxed: WeakSet<StoredNode>): StoredNode {
   };
 }
 
-function listOf(open: Token, items: StoredNode[], boxed: WeakSet<StoredNode>): StoredNode {
-  const ordered = open.type === 'ordered_list_open';
-  const start = Number(open.attrGet('start') ?? 1);
-  const node: StoredNode = { type: ordered ? 'orderedList' : 'bulletList' };
-  if (ordered && start !== 1) node.attrs = { start };
-  node.content = ordered ? items : items.map((item) => taskItem(item, boxed));
-  return node;
-}
-
 function cellOf(open: Token, content: StoredNode[]): StoredNode {
   const align = /text-align:(center|right)/.exec(String(open.attrGet('style') ?? ''))?.[1];
   const node: StoredNode = { type: open.type === 'th_open' ? 'tableHeader' : 'tableCell' };
@@ -71,6 +64,7 @@ function paragraphOf(content: StoredNode[], display: boolean): StoredNode {
 
 // The block a closing token ends, from the token that opened it and the content between them.
 function closed(frame: Open, boxed: WeakSet<StoredNode>): StoredNode[] {
+  if (frame.list) return [frame.list];
   const { token: open, content } = frame;
   switch (open.type) {
     case 'paragraph_open': {
@@ -88,8 +82,7 @@ function closed(frame: Open, boxed: WeakSet<StoredNode>): StoredNode[] {
     case 'list_item_open':
       return [withContent('listItem', ledByParagraph(withObjects(content)))];
     case 'bullet_list_open':
-    case 'ordered_list_open':
-      return [listOf(open, content, boxed)];
+      return [{ type: 'bulletList', content: content.map((item) => taskItem(item, boxed)) }];
     case 'table_open':
       return [{ type: 'table', content: [{ type: 'caption' }, ...content] }];
     case 'tr_open':
@@ -114,8 +107,13 @@ function leafOf(token: Token, context: InlineContext): StoredNode[] {
   switch (token.type) {
     case 'inline':
       return readInline(token.children ?? [], context);
-    case 'fence':
-      return [codeOf(token.content.replace(/\n$/, ''), token.info.trim().split(/\s/)[0])];
+    case 'fence': {
+      const source = token.content.replace(/\n$/, '');
+      const [language = ''] = token.info.trim().split(/\s/, 1);
+      if (language.length <= MAX_NAME_LENGTH) return [codeOf(source, language)];
+      context.warnings.add('content-left-out', 'code language too long');
+      return [codeOf(source)];
+    }
     case 'code_block':
       return [codeOf(token.content.replace(/\n+$/, ''))];
     case 'math_block': {
@@ -138,10 +136,21 @@ function leafOf(token: Token, context: InlineContext): StoredNode[] {
 interface Open {
   readonly token: Token;
   readonly content: StoredNode[];
+  readonly list?: StoredNode;
   /** Whether the block holds only `$$` math, read as display math. */
   display: boolean;
   /** Whether its Markdown starts with a task list box. */
   box: boolean;
+}
+
+// Report an unsupported list number before any warnings from its first line of text.
+function openBlock(token: Token, context: InlineContext): Open {
+  const content: StoredNode[] = [];
+  const list =
+    token.type === 'ordered_list_open'
+      ? orderedList(content, Number(token.attrGet('start') ?? 1), context.warnings)
+      : undefined;
+  return { token, content, list, display: false, box: false };
 }
 
 // A block may contain more inline or child nodes than can be passed as function arguments.
@@ -157,7 +166,7 @@ export function readBlocks(tokens: readonly Token[], context: InlineContext): St
   const into = () => stack.at(-1)?.content ?? root;
   for (const token of tokens) {
     context.warnings.at(token.map?.[0]);
-    if (token.nesting === 1) stack.push({ token, content: [], display: false, box: false });
+    if (token.nesting === 1) stack.push(openBlock(token, context));
     else if (token.nesting === -1) {
       const open = stack.pop();
       if (open) appendNodes(into(), closed(open, boxed));

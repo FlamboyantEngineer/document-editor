@@ -15,7 +15,7 @@ import type { VersionChangeDisplay } from '../../engine/version-changes.js';
 import { compareVersionSettings } from '../../engine/version-settings.js';
 import type { DocumentVersion, EditorHost, EditorPerson, HostResult } from '../../host/adapters.js';
 import { type EditorCapabilities, READ_ONLY_CAPABILITIES } from '../../host/capabilities.js';
-import type { TemplateFile } from '../../model/format/template-format.js';
+import type { TemplateFile, TemplatePin } from '../../model/format/template-format.js';
 import type { DocumentSession, SessionStateUpdate } from '../../session/document-session.js';
 import type { VersionGroup } from '../../session/version-groups.js';
 import {
@@ -84,6 +84,8 @@ export interface HistoricalEditorProps {
   onStateChange: (update: SessionStateUpdate) => void;
   /** The template the version pins. */
   template: TemplateFile;
+  /** The version's stored pin for exports, or null for the base template. */
+  templatePin: TemplatePin | null;
   /** A historical version never accepts changes. */
   isEditable: false;
   /** The older version compared with, or null. */
@@ -287,6 +289,7 @@ export function getHistoricalEditorProps<R>(
     state: view.version.state,
     onStateChange: versions.updateView,
     template: view.version.template,
+    templatePin: view.version.pin,
     isEditable: false,
     compare: view.previous ? { previous: view.previous.state.doc, display } : null,
   };

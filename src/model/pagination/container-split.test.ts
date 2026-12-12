@@ -728,6 +728,52 @@ describe('container boundaries', () => {
     }
   });
 
+  it('DOCE-PAGINATION-2.4 keeps the break after an oversized child on that child’s page', () => {
+    const quote = node('blockquote', null, [
+      paragraph('Tall'),
+      node('page_break', null),
+      paragraph('Next'),
+    ]);
+    const block = measured(quote, 220, [
+      { top: 0, bottom: 200 },
+      { top: 200, bottom: 200 },
+      { top: 200, bottom: 220 },
+    ]);
+    const pages = layoutPages([block], { pageHeight: 100 });
+    expect(pages.map((page) => page[0]?.node.textContent)).toEqual(['Tall', 'Next']);
+    expect(pages[0]?.[0]?.node.lastChild?.type.name).toBe('page_break');
+    expect(joinFragments(pages.flat().map((part) => part.node))[0]?.eq(quote)).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-4.4 DOCE-PAGINATION-4.7 subtracts the surrounding column’s padding inside a quote', () => {
+    const figure = node('figure', { dataId: 'f', width: 100, height: 95, src: 'image.png' }, [
+      node('figure_caption', null),
+    ]);
+    const quote = node('blockquote', null, [figure, paragraph('After')]);
+    const section = node('layout_section', null, [
+      column('left', [quote]),
+      column('right', [paragraph('Side')]),
+    ]);
+    const child = measured(quote, 115, [
+      { top: 0, bottom: 95 },
+      { top: 95, bottom: 115 },
+    ]);
+    const left = {
+      top: 0,
+      bottom: 125,
+      measurement: {
+        ...columnLayout(1).measurement,
+        children: [{ top: 0, bottom: 115, measurement: child.measurement }],
+      },
+    };
+    const pages = layoutPages([measured(section, 125, [left, columnLayout(1)])], {
+      pageHeight: 100,
+    });
+    expect(pages.map((page) => page[0]?.height)).toEqual([100, 30]);
+    expect(pages[0]?.[0]?.fittedFigures).toEqual([{ id: 'f', height: 90 }]);
+    expect(joinFragments(pages.flat().map((part) => part.node))[0]?.eq(section)).toBe(true);
+  });
+
   it('DOCE-PAGINATION-4.4 DOCE-PAGINATION-4.7 fits an oversized first figure inside its column', () => {
     const figure = node('figure', { dataId: 'f', width: 300, height: 1200, src: 'image.png' }, [
       node('figure_caption', null),

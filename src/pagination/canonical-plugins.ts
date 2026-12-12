@@ -4,7 +4,7 @@
 // and DOM events run on it, with positions mapped, before the projection's own handling. A press
 // stays the projection's: it places the caret on the pages, or starts a cell drag across them.
 
-import type { Node as ProseMirrorNode, Schema, Slice } from 'prosemirror-model';
+import { Mark, type Node as ProseMirrorNode, type Schema, type Slice } from 'prosemirror-model';
 import {
   type EditorState,
   Plugin,
@@ -15,7 +15,7 @@ import {
 import { tableEditingKey } from 'prosemirror-tables';
 import type { DOMEventMap, EditorProps, EditorView } from 'prosemirror-view';
 import type { FragmentRules } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import { canonicalClipboard, copySelectedCells, isClipboardEvent } from './canonical-clipboard.js';
 import {
   canonicalAttributes,
@@ -156,22 +156,30 @@ function textInput(source: CanonicalPluginsSource): NonNullable<Props['handleTex
       has: (plugin) => Boolean(plugin.props.handleTextInput),
       handle(plugin, canonical) {
         const map = source.map();
-        const start = map.toCanonical(from, -1);
-        const end = map.toCanonical(to, 1);
-        if (start === null || end === null) return false;
+        const range = typedRange(map, from, to);
+        if (!range) return false;
+        const { start, end } = range;
         const typed = () => source.canonical().tr.insertText(text, start, end);
         return plugin.props.handleTextInput?.call(plugin, canonical, start, end, text, typed);
       },
     }) || typedOnCanonical(source, { pages: view.state.doc, from, to }, text);
 }
 
-// Whether a range of the pages runs from one textblock into another, as a selection from a
-// paragraph into a list does. Where one of those blocks is split across pages, the pages hold its
-// parts as blocks of their own, and replacing the range there would join the wrong ones.
-function joinsBlocks(doc: ProseMirrorNode, from: number, to: number): boolean {
-  if (from === to) return false;
-  const $from = doc.resolve(from);
-  return !$from.sameParent(doc.resolve(to));
+// A caret has one position even where splitting a code block left a newline off the pages.
+function typedRange(map: ProjectionMap, from: number, to: number) {
+  const start = map.toCanonical(from);
+  const end = from === to ? start : map.toCanonical(to);
+  return start === null || end === null ? null : { start, end };
+}
+
+// At a split the continuation sees only the formatting on its right, and the head cannot
+// tell whether a non-inclusive mark such as a link continues on the next page.
+function differentMarks(map: ProjectionMap, pos: number): boolean {
+  const here = map.projection.resolve(pos);
+  if (!isNumber(here.parent.attrs.splitPartIndex)) return false;
+  if (here.parentOffset !== 0 && here.parentOffset !== here.parent.content.size) return false;
+  const at = map.toCanonical(pos);
+  return at !== null && !Mark.sameSet(here.marks(), map.canonical.resolve(at).marks());
 }
 
 // Types text no plugin took on the canonical state, where every block stands whole: over a range
@@ -187,14 +195,14 @@ function typedOnCanonical(
   }: { readonly pages: ProseMirrorNode; readonly from: number; readonly to: number },
   text: string,
 ): boolean {
-  const joins = joinsBlocks(pages, from, to);
-  if (!joins && !source.canonical().storedMarks) return false;
+  const joins = from !== to && !pages.resolve(from).sameParent(pages.resolve(to));
+  const whole = joins || (from === to && differentMarks(source.map(), from));
+  if (!whole && !source.canonical().storedMarks) return false;
   source.prepare({ fromDom: false });
   const state = source.canonical();
-  const map = source.map();
-  const start = map.toCanonical(from, -1);
-  const end = map.toCanonical(to, 1);
-  if ((!joins && !state.storedMarks) || start === null || end === null) return false;
+  const range = typedRange(source.map(), from, to);
+  if ((!whole && !state.storedMarks) || !range) return false;
+  const { start, end } = range;
   // The browser may hand back text already there with the new text, such as a space at the end of
   // a line: that keeps its own marks, and only what is new takes the held ones.
   const kept = joins ? 0 : sharedStart(state.doc.textBetween(start, end), text);

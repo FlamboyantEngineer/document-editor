@@ -17,6 +17,7 @@ import { createTrailingTimer } from '../utils/trailing-timer.js';
 import { isFunction } from '../utils/value-guards.js';
 import { contentKey, storedContentKey } from './dirty.js';
 import type { SessionDocument, SessionStateUpdate } from './document-session.js';
+import type { MergeConflict } from './merge.js';
 import { samePin } from './open-document.js';
 import { sameStoredContent } from './same-content.js';
 import { createSaveRetry } from './save-retry.js';
@@ -57,6 +58,7 @@ interface StoreSavingContext {
   host: EditorHost;
   documentId: string;
   status: WritableStore<SessionStatus>;
+  conflicts: WritableStore<readonly MergeConflict[]>;
   /** The document and pin to save now. */
   current: () => { doc: ProseMirrorNode; pin: TemplatePin | null } | null;
   autosaveDelay: number;
@@ -88,8 +90,6 @@ interface SavingState {
   baseline: StoreBaseline;
   dirty: boolean;
   closed: boolean;
-  // Whether saving waits for the reader to settle a merge's conflicts.
-  held: boolean;
 }
 
 interface Saver {
@@ -122,7 +122,7 @@ async function saveOnce(saver: Saver, automatic: boolean): Promise<HostError | n
   const { context, state } = saver;
   if (state.closed) return null;
   const current = context.current();
-  if (!current || !state.dirty || state.closed || state.held) return null;
+  if (!current || !state.dirty || state.closed || context.conflicts.get().length) return null;
   if (automatic && wouldEmpty(state.baseline, current.doc)) return null;
   const { doc, pin } = current;
   // Written once: its key measures it, the store keeps it and the baseline takes both.
@@ -176,13 +176,15 @@ function takeSaved(
 
 // Measures the document now against the baseline, and saves it after a pause when it changed.
 function remeasure({ context, state, schedule }: Saver) {
+  if (context.conflicts.get().length) {
+    // A reader's unresolved deletion can leave the displayed content identical to the store's.
+    state.dirty = true;
+    patchStatus(context, { save: 'error', error: { kind: 'conflict' }, dirty: true });
+    return;
+  }
   const current = context.current();
   state.dirty = current !== null && changedSince(state.baseline, current);
   const { dirty } = state;
-  if (state.held) {
-    patchStatus(context, { save: 'error', error: { kind: 'conflict' }, dirty });
-    return;
-  }
   // A document taken in clean, before the reader saved anything, has nothing saved to report.
   const clean = context.status.get().save === 'idle' ? 'idle' : 'saved';
   patchStatus(context, { save: dirty ? 'dirty' : clean, error: null, dirty });
@@ -206,9 +208,10 @@ async function runSave(
 
 /** Saving for a store-mode session, from the baseline it was loaded at. */
 export function createStoreSaving(context: StoreSavingContext, initial: StoreBaseline) {
-  const state: SavingState = { baseline: initial, dirty: false, closed: false, held: false };
+  const state: SavingState = { baseline: initial, dirty: false, closed: false };
   let saving: Promise<void> | null = null;
   let changes = 0;
+  const canSave = () => state.dirty && !context.conflicts.get().length;
   const pause = createTrailingTimer(context.autosaveDelay, () => void save(true));
   const retry = createSaveRetry(() => void save(true), context.host.lifecycle);
   const cancelTimer = () => {
@@ -248,19 +251,10 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
     changeCount: () => changes,
     /** The last queued save, if any. It settles after the ones ahead of it. */
     inFlight: () => saving,
-    /**
-     * Takes a newer stored document as the baseline, `doc` being its content as read, then measures
-     * the document against it; `hold` keeps it from saving until `release`.
-     */
-    rebase: (stored: StoredDocument, { doc, hold }: { doc: ProseMirrorNode; hold: boolean }) => {
-      state.baseline = storeBaseline(doc, stored);
-      state.held = hold;
-      remeasure(saver);
-    },
-    /** Lets saving go on once the reader settled the conflicts. */
-    release: () => {
-      state.held = false;
-      remeasure(saver);
+    /** Publish the baseline, choices and save status before a document subscriber can save. */
+    rebase: (conflicts: readonly MergeConflict[] = [], baseline = state.baseline) => {
+      state.baseline = baseline;
+      context.conflicts.set([...conflicts], () => remeasure(saver));
     },
     /**
      * Takes a new document as maybe changed and saves it after a pause. It is not measured here,
@@ -271,28 +265,28 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
       retry.reset();
       if (!state.dirty) {
         state.dirty = true;
-        if (!state.held) patchStatus(context, { save: 'dirty', dirty: true });
+        patchStatus(context, { save: 'dirty', dirty: true });
       }
-      if (!state.held) saver.schedule();
+      if (canSave()) saver.schedule();
     },
     /** Saves now; resolves whether nothing is left unsaved. */
     save: async () => {
       await save(false);
-      return !state.held && !state.dirty;
+      return !state.dirty;
     },
     flush: async () => {
       // A held field can be the only change. Reading it commits it before the dirty check.
-      if (!state.dirty && !state.closed) context.current();
+      if (!canSave() && !state.closed) context.current();
       cancelTimer();
       // A save the store refuses for another writer's is merged into theirs and left to save. The
       // flush saves that merge too, once for each save it meets, rather than report it unsaved.
-      for (let attempt = 0; attempt < flushAttempts && state.dirty && !state.held; attempt += 1) {
+      for (let attempt = 0; attempt < flushAttempts && canSave(); attempt += 1) {
         const { revision } = state.baseline;
         await save(true);
         if (state.baseline.revision === revision) break;
       }
       if (saving) await saving;
-      return !state.held && !state.dirty;
+      return !state.dirty;
     },
     hasUnsavedChanges: () => state.dirty,
     close: () => {

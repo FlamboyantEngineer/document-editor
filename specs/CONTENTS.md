@@ -78,10 +78,10 @@ Verification: `e2e/contents.spec.ts`
 
 ### DOCE-CONTENTS-2.2 - Lists across pages
 
-`splitContents(block, fitting)` shall split a list after the last entry row that fits, so the part on the next page continues with the next entry and shows no title. Each part shall draw the entries it holds, from the first to the last, wherever the list stands in its section, including after other blocks, so the parts together draw each entry once. A list's element shall name what its rendering depends on beyond its node with `data-de-measure-key`, and a changed key shall draw its rows again.
+`splitContents(block, fitting, context?)` shall split a list after the last entry row that fits, so the part on the next page continues with the next entry and shows no title. When even an empty page cannot hold the first remaining row, the layout shall place just that row with any title on the page and continue with the following rows. Each part shall draw the entries it holds, from the first to the last, wherever the list stands in its section, including after other blocks, so the parts together draw each entry once. A list's element shall name what its rendering depends on beyond its node with `data-de-measure-key`, and a changed key shall draw its rows again.
 
 Implementation: `src/model/pagination/contents-split.ts`, `src/layout-engine/blocks/contents.ts`, `src/engine/contents.ts`, `src/engine/contents-view.ts`, `src/pagination/canonical-decorations.ts`
-Verification: `e2e/contents.spec.ts`, `e2e/regression.spec.ts`, `src/engine/contents-view.test.ts`
+Verification: `e2e/contents.spec.ts`, `e2e/regression.spec.ts`, `src/engine/contents-view.test.ts`, `src/pagination/contents-pages.test.ts`
 
 ### DOCE-CONTENTS-2.3 - Renumbering
 

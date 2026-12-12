@@ -44,29 +44,22 @@ export function leadReserved(
   return lead ? reservedBoxes(lead.text, { offset: 0, font: lead.font, reserve }) : [];
 }
 
-/** A caption's label as a block's lines take it: its item in the first run, and its text. */
+/** A heading number or caption label and its item in the first run. */
 interface LabelInput {
   readonly label?: { readonly item: number; readonly text: string };
 }
 
 /**
- * The text the pages draw before a block's content in its parts (`LineTable.label`): a caption's
- * label, and a heading's number that holds a cluster of a reserved width, which the stylesheet's
- * generated content cannot draw in its box; the item in the first run before which only a
- * numbered paragraph's box is.
+ * A number or label may wrap inside its text or just before the content. The stylesheet can
+ * generate it only if the first line needs no such break and no reserved boxes.
  */
 export function labelInput(
   place: TextBlockPlace,
-  {
-    marker,
-    boxes,
-    lead,
-  }: { marker: Marker; boxes: readonly ReservedBox[]; lead?: number | undefined },
+  { marker, lead }: { marker: Marker; lead?: number | undefined },
 ): LabelInput {
   if (place.footnoteNumber !== undefined) return {};
-  if (marker && place.label) return { label: { item: lead ? 1 : 0, text: place.label } };
-  if (boxes.length && place.prefix) return { label: { item: 0, text: place.prefix } };
-  return {};
+  const text = marker ? place.label : place.prefix;
+  return text ? { label: { item: lead ? 1 : 0, text } } : {};
 }
 
 /**

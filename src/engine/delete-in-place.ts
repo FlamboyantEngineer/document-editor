@@ -4,6 +4,7 @@
 // would move into the other, which a shared room holds as a deletion and a copy, so another writer's
 // change to that text at the same moment would be lost or come back.
 
+import { baseKeymap, chainCommands, deleteSelection } from 'prosemirror-commands';
 import type { Node, ResolvedPos, Slice } from 'prosemirror-model';
 import {
   type Command,
@@ -16,6 +17,7 @@ import {
 import type { EditorView } from 'prosemirror-view';
 import { stringOrNull } from './attr-values.js';
 import { captionHolderAt } from './caption-holder-range.js';
+import type { KeyCommands } from './key-commands.js';
 import { isSectionTextSelection } from './section-text-selection.js';
 import { appendTransaction, captureTransaction } from './table-parts.js';
 import { keepInputTiming } from './transaction-kind.js';
@@ -202,8 +204,19 @@ export const deleteAcrossHomes: Command = (state, dispatch) => {
   return true;
 };
 
-// Puts a slice where a crossing selection started, once its text is deleted in place.
-function replaceInPlace(state: EditorState, slice: Slice): Transaction | null {
+/** Delete selected text, keeping the two sides in their own containers. */
+export const removeSelection = chainCommands(deleteAcrossHomes, deleteSelection);
+
+// ProseMirror binds several keys to each deletion command, including the platform's word keys.
+// Give every alias the same check before its ordinary deleteSelection can join across a box.
+export const deleteAliases: KeyCommands = {};
+for (const [key, command] of Object.entries(baseKeymap)) {
+  if (command === baseKeymap.Backspace || command === baseKeymap.Delete)
+    deleteAliases[key] = deleteAcrossHomes;
+}
+
+/** Puts a slice where a crossing selection started, once its text is deleted in place. */
+export function replaceInPlace(state: EditorState, slice: Slice): Transaction | null {
   const range = crossing(state);
   if (!range) return null;
   return inPlace(state, { ...range, keepStart: slice.size > 0 }, (tr) =>

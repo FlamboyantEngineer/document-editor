@@ -84,6 +84,22 @@ const scrollToEnd = (page: Page) =>
     });
 
 test.describe('editing lab', () => {
+  test('DOCE-EDITING-2.3 Shift+Enter breaks a line inside the same paged paragraph', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('editing');
+    await caretIn(scopeConditions(page));
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('First');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('Next');
+    const paragraph = page.locator('.lab-pages p', { hasText: /^FirstNext$/ });
+    await expect(paragraph.locator('br:not(.ProseMirror-trailingBreak)')).toHaveCount(1);
+    await expect(paragraph).toHaveAttribute('data-lines', '2');
+  });
+
   test('DOCE-EDITING-2.3 splits a block with Enter into a new element with its own id', async ({
     lab,
     page,

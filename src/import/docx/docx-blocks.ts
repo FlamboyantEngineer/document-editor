@@ -5,6 +5,7 @@
 // stored format has no place for is left out.
 
 import type { StoredNode } from '../../model/format/document-format.js';
+import { orderedList } from '../stored-list.js';
 import { childElement, childElements, childValue, type XmlElement } from '../xml-read.js';
 import {
   type BlockReading,
@@ -87,11 +88,11 @@ function countItem(counts: Map<string, number>, { list, depth }: ItemNumbering):
 function placeItem(
   assembly: Assembly,
   piece: Extract<Piece, { kind: 'item' }>,
-  counts: Map<string, number>,
+  reading: BlockReading,
 ): void {
   const { depth, ordered, start, list: numbering } = piece.list;
   const item = checklistItem(piece.node, ordered);
-  const before = countItem(counts, piece.list);
+  const before = countItem(reading.listCounts, piece.list);
   let lists = assembly.lists.filter((list) => list.depth <= depth);
   const top = lists.at(-1);
   if (top?.depth === depth && top.ordered === ordered && top.list === numbering) {
@@ -100,12 +101,9 @@ function placeItem(
     return;
   }
   if (top?.depth === depth) lists = lists.slice(0, -1);
-  const first = start + before;
-  const type = ordered ? 'orderedList' : 'bulletList';
-  const node =
-    ordered && first !== 1
-      ? { type, attrs: { start: first }, content: [item] }
-      : { type, content: [item] };
+  const node = ordered
+    ? orderedList([item], start + before, reading.warnings)
+    : { type: 'bulletList', content: [item] };
   const parent = lists.at(-1)?.node.content.at(-1);
   if (parent) (parent.content ??= []).push(node);
   else assembly.out.push(node);
@@ -121,7 +119,7 @@ function itemBlock(item: StoredNode, node: StoredNode): StoredNode {
 
 function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
   if (piece.kind === 'item') {
-    placeItem(assembly, piece, reading.listCounts);
+    placeItem(assembly, piece, reading);
     return;
   }
   const item = assembly.lists.at(-1)?.node.content.at(-1);

@@ -224,6 +224,17 @@ describe('ticking items', () => {
 });
 
 describe('new checklist items', () => {
+  it('DOCE-EDITING-7.3 keeps the tick and id with the text when Enter adds an item before it', () => {
+    const original = { ...item('Tent'), attrs: { checked: true, id: 'aabb0001' } };
+    const view = viewOf([bullets(original)], 'Tent');
+    const at = view.state.selection.$from.start();
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+    press(view, 'Enter');
+    expect(items(view.state.doc)).toEqual(['o ', 'x Tent']);
+    expect(view.state.selection.$from.node(-1).attrs.dataId).toBe('aabb0001');
+    expect(view.state.selection.$from.parentOffset).toBe(0);
+  });
+
   it('DOCE-EDITING-7.3 adds a clear item on Enter after a ticked one', () => {
     const view = viewOf([bullets(item('Tent', true))], 'Tent');
     press(view, 'Enter');

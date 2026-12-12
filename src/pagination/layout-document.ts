@@ -194,8 +194,8 @@ function layoutSection(
       const { header, footer } = roomOn(index);
       return `${header}/${footer}`;
     },
-    next: (queue, index) =>
-      fillPage(queue, index, {
+    next: (cursor, index) =>
+      fillPage(cursor, index, {
         pageHeight: baseHeight(index),
         rules: fill.rules,
         notes: area?.entries.size ? pageNotes(area, citing) : undefined,

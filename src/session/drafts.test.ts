@@ -469,8 +469,8 @@ describe('store-mode drafts', () => {
     await session.ready;
     expect(session.draft.get()).toMatchObject({ outdated: true });
     expect(await session.restoreDraft()).toBe(true);
-    await session.save();
-    await session.save();
+    expect(text(session)).toContain('Bye');
+    expect(await session.save()).toBe(true);
     expect(session.conflicts.get()).toEqual([]);
     expect(session.hasUnsavedChanges()).toBe(false);
     const stored = await storedJson(host);

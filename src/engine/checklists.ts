@@ -130,10 +130,21 @@ export const toggleItemChecked: Command = (state, dispatch) => {
 
 /** Enter in a checklist item: the item it adds is clear, whether the item split was ticked. */
 export function splitChecklistItem(item: NodeType): Command {
-  return (state, dispatch, view) =>
-    isInChecklist(state)
-      ? splitListItem(item, { checked: false })(state, dispatch, view)
-      : splitListItem(item)(state, dispatch, view);
+  const split = splitListItem(item);
+  const clearAfter = splitListItem(item, { checked: false });
+  return (state, dispatch, view) => {
+    if (!isInChecklist(state)) return split(state, dispatch, view);
+    const { empty, $from } = state.selection;
+    // At an item's start the new item is the empty one before the caret. Let the content
+    // keep the original item's attributes just as it does for an ordinary list.
+    if (!empty || $from.parentOffset || $from.index(-1) || !$from.parent.content.size)
+      return clearAfter(state, dispatch, view);
+    return split(
+      state,
+      dispatch && ((tr) => dispatch(tr.setNodeAttribute($from.before(-1), 'checked', false))),
+      view,
+    );
+  };
 }
 
 /** A click on a checklist item's box ticks or clears it, in an editable document. */

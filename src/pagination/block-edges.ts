@@ -126,7 +126,7 @@ export function edgeBlocks(doc: ProseMirrorNode): EdgeBlock[] {
 const blockEdgesKey = new PluginKey<DecorationSet>('block-edges');
 
 // A nested figure cannot rely on max-height: 100% of the page content like a top-level figure.
-export function fittedFigures(state: Pick<EditorState, 'doc'>) {
+export function fittedFigures(state: EditorState) {
   const figures: { pos: number; height: number }[] = [];
   const fitting = new Map<string, number>();
   for (const page of getPageMetrics(state) ?? []) {
@@ -143,7 +143,7 @@ export function fittedFigures(state: Pick<EditorState, 'doc'>) {
   return figures;
 }
 
-function decorate(state: Pick<EditorState, 'doc'>): DecorationSet {
+function decorate(state: EditorState): DecorationSet {
   const { doc } = state;
   const decorations = edgeBlocks(doc).map(({ node, pos, edges }) =>
     Decoration.node(pos, pos + node.nodeSize, { [EDGE_ATTRIBUTE]: edges }),
@@ -167,10 +167,10 @@ export function createBlockEdges(): Plugin<DecorationSet> {
     state: {
       init: (_config, state) => decorate(state),
       // Typing moves no block to or from an edge, off the keystroke's path (DOCE-EDITING-3.4).
-      apply(tr, set) {
-        if (isPaginationTransaction(tr)) return decorate(tr);
+      apply(...[tr, set, , state]) {
+        if (isPaginationTransaction(tr)) return decorate(state);
         if (!tr.docChanged) return set;
-        return isInlineTextOnly(tr) ? set.map(tr.mapping, tr.doc) : decorate(tr);
+        return isInlineTextOnly(tr) ? set.map(tr.mapping, tr.doc) : decorate(state);
       },
     },
     props: { decorations: (state) => blockEdgesKey.getState(state) ?? null },

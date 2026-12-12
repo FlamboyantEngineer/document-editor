@@ -89,6 +89,19 @@ describe('a paste into a caption', () => {
     expect(textsOf(view.state.doc, 'table_caption')).toEqual(['Cells one two three blocks']);
   });
 
+  it.each(['First<br>Second', '<p>First<br>Second</p>'])(
+    'DOCE-EDITING-5.7 separates words around a pasted hard break in a caption (%s)',
+    (html) => {
+      const view = editor();
+      const from = at(view.state.doc, 'holding', 0);
+      view.dispatch(
+        view.state.tr.setSelection(TextSelection.create(view.state.doc, from, from + 7)),
+      );
+      view.pasteHTML(html, clipboardEvent('paste'));
+      expect(textsOf(view.state.doc, 'table_caption')).toEqual(['Cells First Second blocks']);
+    },
+  );
+
   it('DOCE-EDITING-5.7 still splits a paragraph a paste of paragraphs lands in', () => {
     const view = editor();
     const pos = at(view.state.doc, 'Plain', 2);

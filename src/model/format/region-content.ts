@@ -78,10 +78,9 @@ const NO_PAGE_BREAK = new Set(['table_cell', 'table_header', 'list_item']);
 export function misplacedBodyOnly(type: string, within: readonly string[]): string | null {
   const own = NOT_IN_OWN_KIND.get(type);
   if (own !== undefined && within.includes(type)) return `${own} cannot stand in ${type}`;
+  if (type !== 'page_break') return null;
   const holder = within.findLast((each) => NO_PAGE_BREAK.has(each));
-  return type === 'page_break' && holder !== undefined
-    ? `${BODY_ONLY_NAMES.pageBreak} cannot stand in ${holder}`
-    : null;
+  return holder !== undefined ? `${BODY_ONLY_NAMES.pageBreak} cannot stand in ${holder}` : null;
 }
 
 function withKeptChildren(node: ProseMirrorNode, inner: Fragment): ProseMirrorNode | null {

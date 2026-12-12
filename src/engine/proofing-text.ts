@@ -4,8 +4,9 @@
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { getRegionKind, type RegionKind } from '../model/index.js';
+import { visitChildChanges } from '../utils/changed-children.js';
+import type { ChangedRange } from '../utils/changed-ranges.js';
 import { isString } from '../utils/value-guards.js';
-import { type ChildCounts, sumChildren } from './child-sums.js';
 
 // Page headers and footers, which the template fills.
 const UNPROOFED_REGIONS: ReadonlySet<RegionKind | null> = new Set(['header', 'footer']);
@@ -18,15 +19,19 @@ const UNPROOFED_MARKS = new Set(['code', 'deletion']);
 export function proofingRangeMatches($from: ResolvedPos, to: number, text: string): boolean {
   const { parent: block, parentOffset: start } = $from;
   const end = start + to - $from.pos;
-  if (!block.isTextblock || end > block.content.size || block.textBetween(start, end) !== text)
-    return false;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     const node = $from.node(depth);
     if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(getRegionKind(node)))
       return false;
   }
+  return matchesText(block, { from: start, to: end }, text);
+}
+
+function matchesText(block: ProseMirrorNode, { from, to }: ChangedRange, text: string): boolean {
+  if (!block.isTextblock || to > block.content.size || block.textBetween(from, to) !== text)
+    return false;
   let checked = true;
-  block.nodesBetween(start, end, (child) => {
+  block.nodesBetween(from, to, (child) => {
     if (child.marks.some((mark) => UNPROOFED_MARKS.has(mark.type.name))) checked = false;
     return false;
   });
@@ -39,8 +44,32 @@ export interface ProofedBlock {
   readonly language: string | null;
   /** The position of the block's content. */
   readonly start: number;
-  /** Each character's offset in the block's content. */
-  readonly offsets: readonly number[];
+  readonly node: ProseMirrorNode;
+  /** Omitted for ordinary text, whose positions and provider offsets already agree. */
+  readonly offsets?: readonly number[];
+}
+
+/** Only mark provider results that address the same text in the actual document. */
+export function proofedRange(block: ProofedBlock, { from, to }: ChangedRange) {
+  if (
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    from < 0 ||
+    from >= to ||
+    to > block.text.length
+  )
+    return null;
+  const text = block.text.slice(from, to);
+  if (block.offsets) {
+    const first = block.offsets[from];
+    const last = block.offsets[to - 1];
+    if (first === undefined || last === undefined) return null;
+    if (first === last && !block.node.nodeAt(first)?.isText) return null;
+    from = first;
+    to = last + 1;
+    if (!matchesText(block.node, { from, to }, text)) return null;
+  }
+  return { from: block.start + from, to: block.start + to, text };
 }
 
 type BlockText = Omit<ProofedBlock, 'start'>;
@@ -65,6 +94,16 @@ const blockTexts = new WeakMap<ProseMirrorNode, BlockText>();
 function blockText(block: ProseMirrorNode): BlockText {
   const known = blockTexts.get(block);
   if (known) return known;
+  const language = proofingLanguage(block, null);
+  if (
+    block.content.content.every(
+      (child) => child.isText && !child.marks.some((mark) => UNPROOFED_MARKS.has(mark.type.name)),
+    )
+  ) {
+    const read = { node: block, text: block.textContent, language };
+    blockTexts.set(block, read);
+    return read;
+  }
   let text = '';
   const offsets: number[] = [];
   block.forEach((child, offset) => {
@@ -80,8 +119,7 @@ function blockText(block: ProseMirrorNode): BlockText {
       for (let index = 0; index < read.length; index += 1) offsets.push(offset);
     }
   });
-  const language = proofingLanguage(block, null);
-  const read = { text, language, offsets };
+  const read = { node: block, text, language, offsets };
   blockTexts.set(block, read);
   return read;
 }
@@ -113,17 +151,10 @@ interface UncheckedContext {
   readonly language: string | null;
   readonly checked: (key: string) => boolean;
   readonly memo: WeakMap<ProseMirrorNode, number>;
-  /** Each container's counts by child, so the next version of it reads only the children it changed. */
-  readonly children?: ChildCounts | undefined;
-  /** The version of the node counted before, whose children it shares at its start and end. */
-  readonly previous?: ProseMirrorNode | null | undefined;
+  readonly previous: ProseMirrorNode | null;
 }
 
-/**
- * How many of a node's prose blocks (`proofedBlocks`) are not checked yet, kept by node in `memo`,
- * so a changed document is read again only where it changed; with `children` and the version
- * counted before (`previous`), the children it shares with that version are not looked up.
- */
+/** Count the document's unchecked blocks, reusing the totals for unchanged subtrees. */
 export function countUnchecked(node: ProseMirrorNode, context: UncheckedContext): number {
   const known = context.memo.get(node);
   if (known !== undefined) return known;
@@ -140,12 +171,14 @@ function uncheckedIn(node: ProseMirrorNode, context: UncheckedContext): number {
     const key = text.trim() && proofingTextKey({ text, language: language ?? context.language });
     return key && !context.checked(key) ? 1 : 0;
   }
+  const previous = context.previous?.type === node.type ? context.previous : null;
+  const before = previous && context.memo.get(previous);
+  let count = before ?? 0;
   const inner = { ...context, previous: null };
-  return sumChildren(node, context.previous, {
-    kept: context.children ?? new WeakMap(),
-    count: (child, replaced) =>
-      countUnchecked(child, replaced ? { ...context, previous: replaced } : inner),
+  visitChildChanges(node, before === undefined ? null : previous, (child, replaced, sign) => {
+    count += sign * countUnchecked(child, replaced ? { ...context, previous: replaced } : inner);
   });
+  return count;
 }
 
 /** A piece of a text, and where it starts in it. */
@@ -159,6 +192,7 @@ export interface TextSegment {
  * one, a space, so a proofer never sees a word cut in two; a text within the limit is one segment.
  */
 export function splitTextSegments(text: string, limit: number): TextSegment[] {
+  limit = Math.max(1, Math.floor(limit) || 1);
   const segments: TextSegment[] = [];
   let offset = 0;
   while (text.length - offset > limit) {
