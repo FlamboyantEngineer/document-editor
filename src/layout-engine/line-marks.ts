@@ -147,23 +147,21 @@ function lastTab(node: ProseMirrorNode, { hidden }: LineTable, line: TextLine): 
   return found;
 }
 
+// A wrapped line's shown text, where its text ends before hanging spaces, and its values' words.
+interface JustifiedLine {
+  line: TextLine;
+  text: string;
+  end: number;
+  values: readonly ValueWordAt[];
+}
+
 // The marks that stretch a justified line's spaces by one width each: its text's
 // (`de-forced-lines__justified`) and, after each of its values' words, a gap as wide as that word's
 // spaces stretch (`de-forced-lines__gap`), since the page draws a value's words beside its text.
 function justifiedMarks(
   node: ProseMirrorNode,
   table: JustifiedLines,
-  {
-    line,
-    text,
-    end,
-    values,
-  }: {
-    line: TextLine;
-    text: string;
-    end: number;
-    values: readonly ValueWordAt[];
-  },
+  { line, text, end, values }: JustifiedLine,
 ): LineMark[] {
   if (!table.justify) return [];
   const { room, words: all } = justifiedRoom(node, table, { line, values });
