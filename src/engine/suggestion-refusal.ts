@@ -37,7 +37,9 @@ import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction
  * too (`struck`, DOCE-SUGGESTIONS-1.8), as is, from a writer who may not decide suggestions, an
  * edit that changes another writer's pending suggestion (`othersSuggestion`, DOCE-SUGGESTIONS-1.15).
  * A local change that another writer's change, arriving while it waited, left nowhere to go is
- * not made either (`merge`, DOCE-COLLAB-4.13). Typing or deleting in an equation's source or a
+ * not made either (`merge`, DOCE-COLLAB-4.13), nor one the room cannot write around the sections,
+ * rows or layouts its placement records moved, with no other writer involved (`unplaced`,
+ * DOCE-COLLAB-4.9). Typing or deleting in an equation's source or a
  * variable's text, which take no suggestion marks, cannot be suggested (`unmarked`). A writer's
  * change, suggested or not, that touches a position the edit lock locks is not made either
  * (`locked`, DOCE-EDITING-4.1).
@@ -58,6 +60,7 @@ const REFUSAL_REASONS = [
   'othersSuggestion',
   'othersMove',
   'merge',
+  'unplaced',
   'unmarked',
   'locked',
 ] as const;
@@ -247,10 +250,14 @@ export function markSuggestionRefused(
 
 /**
  * Records on a change from the shared document that a local change waiting for it could not be
- * made after it (DOCE-COLLAB-4.13), so the editor tells the writer.
+ * made after it (`merge`, DOCE-COLLAB-4.13), or, with `unplaced`, that the room could not write it
+ * around the blocks its placement records moved (DOCE-COLLAB-4.9), so the editor tells the writer.
  */
-export function markChangeNotMerged<T extends Transaction>(tr: T): T {
-  tr.setMeta(refusalKey, 'merge' satisfies SuggestionRefusalReason);
+export function markChangeNotMerged<T extends Transaction>(
+  tr: T,
+  reason: Extract<SuggestionRefusalReason, 'merge' | 'unplaced'> = 'merge',
+): T {
+  tr.setMeta(refusalKey, reason);
   return tr;
 }
 

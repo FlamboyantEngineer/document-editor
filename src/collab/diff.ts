@@ -259,6 +259,12 @@ interface DiffOptions {
   readonly tables?: TableTypes | undefined;
   /** The shared type that holds `a`, when known. */
   readonly shared?: Type | undefined;
+  /**
+   * Whether the writer may change the room's placement records to keep an edit where it was made,
+   * as a block added at the start of a section a record made needs (DOCE-COLLAB-4.9); true when
+   * unknown.
+   */
+  readonly mayMove?: boolean | undefined;
 }
 
 type TableTypes = (id: string) => Type | undefined;

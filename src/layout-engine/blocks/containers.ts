@@ -9,6 +9,7 @@ import {
   type BlockContext,
   type BlockParent,
   isLaid,
+  keptPlaceKey,
   type Laid,
   laid,
   layChildren,
@@ -79,6 +80,14 @@ function layListItem(context: BlockContext, node: ProseMirrorNode, last: boolean
   return laid({ ...result.block, height: Math.max(result.block.height, minimum) });
 }
 
+// A list item, kept by node where it holds only text (DOCE-PAGINATION-11.17).
+function keptItem(context: BlockContext, item: ProseMirrorNode, last: boolean): Laid {
+  const { kept } = context.options;
+  const place = kept ? keptPlaceKey(context, context.place.width) : null;
+  if (!kept || place === null) return layListItem(context, item, last);
+  return kept.item(item, `${place}|${String(last)}`, () => layListItem(context, item, last));
+}
+
 /** A bulleted or numbered list: its items indented by the template's indentation. */
 export function layList(context: BlockContext, list: ProseMirrorNode): Laid {
   const { metrics, place } = context;
@@ -87,7 +96,7 @@ export function layList(context: BlockContext, list: ProseMirrorNode): Laid {
   for (let index = 0; index < list.childCount; index += 1) {
     const item = list.child(index);
     const itemContext = { ...context, place: { ...place, width }, parent: 'other' as const };
-    const result = layListItem(itemContext, item, index === list.childCount - 1);
+    const result = keptItem(itemContext, item, index === list.childCount - 1);
     if (!result.ok) return result;
     blocks.push(result.block);
   }

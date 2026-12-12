@@ -75,20 +75,33 @@ const FIRST_TEXT = 3;
 
 // Inserts a section of a preset below the top-level block holding the selection, or in its place
 // when that block is an empty paragraph.
+// The block a section is inserted below, or replaces, and where it is: a selected block itself, or
+// the innermost block around the selection whose parent may hold a section.
+function blockAt(state: EditorState, type: ProseMirrorNode['type']) {
+  const { selection } = state;
+  const { $from } = selection;
+  if (selection instanceof NodeSelection && selection.node.isBlock) {
+    const index = $from.index();
+    if ($from.parent.canReplaceWith(index, index + 1, type))
+      return { block: selection.node, before: selection.from, after: selection.to };
+  }
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const index = $from.index(depth - 1);
+    if ($from.node(depth - 1).canReplaceWith(index, index + 1, type))
+      return { block: $from.node(depth), before: $from.before(depth), after: $from.after(depth) };
+  }
+  return null;
+}
+
 function insertSection(state: EditorState, preset: string, dispatch?: (tr: Transaction) => void) {
   const section = sectionOf(state.schema, preset);
   if (!section) return false;
-  const { $from } = state.selection;
-  let depth = 0;
-  for (let candidate = $from.depth; candidate > 0 && !depth; candidate -= 1) {
-    const index = $from.index(candidate - 1);
-    if ($from.node(candidate - 1).canReplaceWith(index, index + 1, section.type)) depth = candidate;
-  }
-  if (!depth) return false;
+  const at = blockAt(state, section.type);
+  if (!at) return false;
   if (!dispatch) return true;
-  const block = $from.node(depth);
+  const { block } = at;
   const replace = isEmptyParagraph(block);
-  const pos = replace ? $from.before(depth) : $from.after(depth);
+  const pos = replace ? at.before : at.after;
   const tr = replace
     ? state.tr.replaceWith(pos, pos + block.nodeSize, section)
     : state.tr.insert(pos, section);

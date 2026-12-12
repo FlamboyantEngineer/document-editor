@@ -7,12 +7,13 @@
 import type { Doc, Transaction as YTransaction, Type } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import type { Step, Transform } from 'prosemirror-transform';
+import { type Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import type { HistoryDirection } from '../engine/edit-lock.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { placementOf } from '../engine/placement.js';
 import type { RoomOrigin } from '../host/session-adapters.js';
+import { requireDefined } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { applyDocumentChange } from './flow-settle.js';
@@ -24,7 +25,7 @@ import { rereadTables } from './replay.js';
 import { changedRanges } from './step-ranges.js';
 import { addWaiting, bringWaiting, originOfLocal, stepsSince, type Waiting } from './sync-bring.js';
 import { watchChanges } from './sync-observer.js';
-import { rebaseSend } from './sync-send-rebase.js';
+import { between, rebaseSend } from './sync-send-rebase.js';
 import { tablesOf } from './table-diff.js';
 import { misreadTables } from './table-replay.js';
 
@@ -106,7 +107,7 @@ interface SendOptions {
 // known to lead from one to the other, place inline changes where the editor made them
 // (DOCE-COLLAB-4.12).
 function sendChange(
-  { doc, type }: BindingSource,
+  source: BindingSource,
   {
     from,
     to,
@@ -121,15 +122,46 @@ function sendChange(
     applied: (transaction?: YTransaction) => void;
   },
 ): void {
+  const { doc, type } = source;
   if (to.eq(from)) return applied();
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
   const move = steps?.map(placementOf).find((m) => m !== undefined);
-  const change = diffNodes(from, to, { move, places, tables: tablesOf(type), shared: type });
+  const change = diffNodes(from, to, {
+    move,
+    places,
+    tables: tablesOf(type),
+    shared: type,
+    mayMove: source.mayEdit?.() ?? true,
+  });
   doc.transact((transaction) => {
     applyDocumentChange(type, to.type.schema, change);
     // Observers can deliver another writer's update during this send. It follows this change.
     applied(transaction);
   }, by);
+}
+
+// The steps that take a refused change back, from the document it led to: its own steps inverted
+// when they lead there, else the steps between the two documents; never a replacement of the whole
+// document, which a later change mapped over it would repeat (DOCE-COLLAB-4.9).
+function takeBack({
+  from,
+  to,
+  steps,
+}: {
+  from: Node;
+  to: Node;
+  steps?: readonly Step[] | undefined;
+}) {
+  const forward = new Transform(from);
+  for (const step of steps ?? []) if (forward.maybeStep(step).failed) break;
+  if (!steps || forward.steps.length !== steps.length || !forward.doc.eq(to))
+    return between(to, from).steps;
+  const back: Step[] = [];
+  for (const [index, step] of forward.steps.entries())
+    back.unshift(step.invert(requireDefined(forward.docs[index], 'step document')));
+  const undone = new Transform(to);
+  for (const step of back) if (undone.maybeStep(step).failed) return between(to, from).steps;
+  return undone.doc.eq(from) ? back : between(to, from).steps;
 }
 
 // What the editor takes from the shared document as it binds: the content it holds, or, when it is
@@ -200,13 +232,13 @@ function createSender(source: BindingSource) {
           );
       } catch (error) {
         if (!(error instanceof Error) || error.cause !== placementConflict) throw error;
-        // No shared write happened. Revert the optimistic view during the normal
-        // scheduled replay so the host sees the same notice as a merge refusal.
+        // No shared write happened. Take the change back with its own steps inverted, in the
+        // normal scheduled replay so the host sees the same notice as a merge refusal: a change
+        // the writer makes before that replay is moved after them, and keeps its own steps.
         change.applied();
+        const back = takeBack(change);
         return (tr) => {
-          tr.replaceWith(0, tr.doc.content.size, change.from.content);
-          for (const [key, value] of Object.entries(change.from.attrs))
-            tr.setDocAttribute(key, value);
+          for (const step of back) tr.step(step);
           declinedMoves.add(tr);
         };
       }

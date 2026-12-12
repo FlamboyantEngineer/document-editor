@@ -44,6 +44,23 @@ function linesState(count: number): EditorState {
   return EditorState.create({ doc });
 }
 
+// A table of sixty one-line rows of two cells, long enough to be split across pages.
+function tableState(): EditorState {
+  const cellOf = (value: string): StoredNode => ({ type: 'tableCell', content: [line(value)] });
+  const table: StoredNode = {
+    type: 'table',
+    content: Array.from({ length: 60 }, (_, index) => ({
+      type: 'tableRow',
+      content: [cellOf(`Row ${String(index)}`), cellOf('Value')],
+    })),
+  };
+  const { doc } = readDocumentFile(
+    { formatVersion: 1, sections: [{ content: [line('Before'), table, line('After')] }] },
+    documentSchema,
+  );
+  return EditorState.create({ doc });
+}
+
 describe('typing in a block split across pages', () => {
   beforeEach(() => {
     installFakeCanvas();
@@ -85,6 +102,27 @@ describe('typing in a block split across pages', () => {
     drain();
     expect(projection.stats().layouts).toBe(layouts + 1);
     expect(engine.stats().laid - laid).toBe(1);
+    engine.destroy();
+  });
+
+  it('DOCE-PAGINATION-5.17 finds a continued table part’s block by the place typed in it', () => {
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
+    const { projection, drain } = mount({
+      textEngine: heldEngine(engine),
+      state: tableState(),
+      pageHeight: 300,
+      settle: 150,
+    });
+    drain();
+    const layouts = projection.stats().layouts;
+    // A letter typed in a row of the table's third part: the table keeps its height, so the
+    // pages are not laid out on the next frame.
+    edit(projection, (state) => {
+      const at = positionOf(state.doc, 'Row 45') + 'Row 45'.length;
+      return state.tr.setSelection(TextSelection.create(state.doc, at)).insertText('x', at);
+    });
+    drain();
+    expect(projection.stats().layouts).toBe(layouts);
     engine.destroy();
   });
 

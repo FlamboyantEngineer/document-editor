@@ -16,6 +16,7 @@ import { drawnContents } from './contents-drawn.js';
 import { type ContentsLists, createContentsLists } from './contents-lists.js';
 import { hostRuleSizes, sizedReading, textAtomsOf, watchedRules } from './host-rules.js';
 import { holdInsertedTexts, NO_INSERTED } from './inserted-texts.js';
+import { createKeptParts } from './kept-parts.js';
 import { engineSources } from './layout-inputs.js';
 import { createNestedLines } from './nested-lines.js';
 import { holdNodeNumbers, type NodeNumbers } from './node-numbers.js';
@@ -29,12 +30,13 @@ import {
   provisionalMath,
 } from './text-engine-atoms.js';
 import { createCounts, createRefusals, unsized } from './text-engine-counts.js';
-import { keptBlocks, keptLines, sharingTwins } from './text-engine-kept.js';
+import { keptBlocks, keptLines } from './text-engine-kept.js';
 import type {
   PagesTextEngine,
   TextEngineOptions,
   TextMeasureContext,
 } from './text-engine-types.js';
+import { sharingTwins } from './text-twins.js';
 
 /** What the engine's layouts read and tell. */
 interface LayoutInputs {
@@ -111,6 +113,7 @@ function engineLayouts(
   const twins = sharingTwins(laidText, options.markup);
   const { text } = twins;
   const objects = createObjectRecorder();
+  const parts = createKeptParts(recording);
   const geometry = createBlockLayout({
     text: numberedText(text, { numbers, inserted: words.current, recording }),
     atoms,
@@ -124,11 +127,13 @@ function engineLayouts(
     onObject: objects.record,
     ruleSizes: sizes,
     onRefused: refused,
+    kept: parts.parts,
   });
   laying = text;
   return {
     text,
     twins,
+    parts,
     geometry,
     objects,
     select,
@@ -157,7 +162,8 @@ function readers(
   const footnoteOf = (part: ProseMirrorNode) => numbers().footnoteOf(part);
   const labelOf = (caption: ProseMirrorNode) => numbers().labelOf(caption);
   const contentsKey = (node: ProseMirrorNode) => contents.keyOf(node, numbers().doc);
-  const place = { ...inputs, geometry, labelOf, footnoteOf, contentsKey };
+  const { measuring } = layouts.parts;
+  const place = { ...inputs, geometry, labelOf, footnoteOf, contentsKey, measuring };
   const tables = keptLines(text, inputs);
   const nested = createNestedLines(place);
   const regions = createRegionLines(place);
@@ -262,12 +268,14 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     refuse: refusals.refuse,
     laid: counts.laid,
     withInserted: words.with,
+    measuring: layouts.parts.measuring,
   });
   const drawings = readers(layouts, blocks, { ...keyed, recording, words, contents, select });
   const forget = () => {
     blocks.forget();
     drawings.forget();
     layouts.twins.forget();
+    layouts.parts.forget();
   };
   return {
     ...engineSources(options),

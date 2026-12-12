@@ -55,10 +55,11 @@ export interface TypingProbe {
   stop(): void;
 }
 
-/** A block of a page's content, or a part of one, and where it is on the pages. */
+/** A block of a page's content, or a part of one, where it is on the pages, and a place typed in it. */
 interface PageBlock {
   readonly node: ProseMirrorNode;
   readonly pos: number;
+  readonly typed: number;
 }
 
 // The block of a page's content a range lies in, or null when it reaches past one.
@@ -70,7 +71,7 @@ function blockOf(doc: ProseMirrorNode, { from, to }: ChangedRange): PageBlock | 
     const pos = $from.posAtIndex(index, depth);
     const node = $from.node(depth).maybeChild(index);
     if (!node || to > pos + node.nodeSize) return null;
-    return { node, pos };
+    return { node, pos, typed: from };
   }
   return null;
 }
@@ -101,7 +102,9 @@ function contentBlockAt(doc: ProseMirrorNode, pos: number) {
 
 // Whether the canonical block a block of the pages is part of is laid out now at another height
 // than the latest layout gave it, whole, beyond half a pixel: the whole block is compared whether
-// or not it is split, since a split block's parts repeat its caption, header row or edges.
+// or not it is split, since a split block's parts repeat its caption, header row or edges. The
+// block is found from the place typed in it: a later part's own start, such as a continued table's
+// figure, has no place in the canonical document.
 // It is laid out as the next layout lays it out, from the layout's source, which keeps it, with
 // the words inserted in it, read once for every block a probe measures.
 function heightMoved(
@@ -109,7 +112,7 @@ function heightMoved(
   inserted: () => InsertedTexts,
   block: PageBlock,
 ): boolean {
-  const at = map.toCanonical(block.pos + 1, 1);
+  const at = map.toCanonical(block.typed);
   const found = at === null ? null : contentBlockAt(source.doc, at);
   const before = found ? laid[found.section]?.[found.index] : undefined;
   if (!found || before === undefined) return true;
