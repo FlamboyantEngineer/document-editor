@@ -176,6 +176,22 @@ describe('holdNodeNumbers while typing', () => {
     expect(numbersOf(numbers.current(), doc)).toEqual(numbersOf(fresh.current(), doc));
   });
 
+  it('DOCE-PAGINATION-11.14 keeps the number of a heading rebuilt unchanged while typing in a quote', () => {
+    const doc = documentOf([
+      { type: 'heading', attrs: { level: 1 }, content: [text('One')] },
+      { type: 'blockquote', content: [paragraph(text('Quoted words'))] },
+    ]);
+    const [heading = 0, quoted = 0] = textBlockStarts(doc);
+    const title = doc.resolve(heading).parent;
+    const typed = new Transform(doc)
+      .setNodeMarkup(heading - 1, undefined, title.attrs)
+      .insert(quoted + 6, schema.text(' more')).doc;
+    const numbers = holdNodeNumbers(BASE_TEMPLATE);
+    numbers.number(doc);
+    numbers.number(typed);
+    expect(numbers.current().prefixOf(typed.resolve(heading).parent)).toBe('1. ');
+  });
+
   it.each(REGRESSION)(
     'DOCE-PAGINATION-11.14 keeps the numbers of %s through text typed or deleted in each text block',
     (name) => {

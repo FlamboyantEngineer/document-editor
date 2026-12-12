@@ -13,6 +13,7 @@ import {
 } from 'prosemirror-transform';
 import { ELEMENT_ID_PATTERN } from '../model/element-id.js';
 import { getRegionKind, isStructureNode } from '../model/index.js';
+import { changedRanges, stepSpan } from '../utils/changed-ranges.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
 
 // The regions the pagination draws from the template and the footnotes, which hold no stored
@@ -52,19 +53,57 @@ export function forEachStoredElement(
  * when the range is empty, with its position; the structure around the elements is passed
  * through. An element that only touches the range is not visited.
  */
-export function forEachOutermostElement(
+function forEachOutermostElement(
   doc: ProseMirrorNode,
   range: { readonly from: number; readonly to: number },
   visit: (node: ProseMirrorNode, pos: number) => void,
 ): void {
   const from = Math.max(0, range.from);
   const to = Math.min(doc.content.size, Math.max(range.to, from));
-  doc.nodesBetween(from, to, (node, pos) => {
+  if (from > to) return;
+  // A change entirely inside a cell only touches blocks in that cell. Reading the
+  // whole table both rescans unrelated rows on Enter and treats untouched ids as copies.
+  const $from = doc.resolve(from);
+  const shared = $from.sharedDepth(to);
+  let container = doc;
+  let start = 0;
+  for (let depth = 1; depth <= shared; depth += 1) {
+    const parent = $from.node(depth);
+    if (isDrawnRegion(parent)) return;
+    const role: unknown = parent.type.spec.tableRole;
+    if (role === 'cell' || role === 'header_cell') {
+      container = parent;
+      start = $from.start(depth);
+    }
+  }
+  container.nodesBetween(from - start, to - start, (node, pos) => {
     if (node.isText || isDrawnRegion(node)) return false;
     if (!isStoredElement(node)) return true;
-    visit(node, pos);
+    visit(node, start + pos);
     return false;
   });
+}
+
+// The outermost elements a run of transactions' local edits changed, in the document after them,
+// in order, each once.
+export function changedElements(
+  doc: ProseMirrorNode,
+  transactions: readonly Transaction[],
+  steps: ReadonlySet<Step>,
+) {
+  const ranges = changedRanges(transactions, (step) => (steps.has(step) ? stepSpan(step) : []));
+  const found = new Map<number, ProseMirrorNode>();
+  for (const range of ranges)
+    forEachOutermostElement(doc, range, (node, pos) => found.set(pos, node));
+  // A separate step can touch a table that already contains one of the changed blocks.
+  const outer = [];
+  let end = 0;
+  for (const [pos, node] of [...found].sort(([a], [b]) => a - b)) {
+    if (pos < end) continue;
+    outer.push({ node, pos });
+    end = pos + node.nodeSize;
+  }
+  return outer;
 }
 
 // The valid ids an element and the elements inside it hold.

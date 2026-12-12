@@ -9,6 +9,7 @@
 import { Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { scrollerOf, viewingFrameOf, type WindowBox } from '../utils/scroll-frame.js';
+import { movePastFootnotes } from './body-arrows.js';
 import { moveToBodyEdge } from './body-edge.js';
 import { caretBox, revealCaret } from './selection-reveal.js';
 
@@ -118,7 +119,7 @@ export function createPageKeys(): Plugin {
     props: {
       handleKeyDown(view, event) {
         const key = pagingKey(event);
-        if (!key) return false;
+        if (!key) return movePastFootnotes(view, event);
         return key.kind === 'page'
           ? movePage(view, key.direction, event.shiftKey)
           : moveToEdge(view, key.direction, event.shiftKey);

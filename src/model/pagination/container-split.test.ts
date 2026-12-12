@@ -163,6 +163,62 @@ describe('container splits', () => {
     expect(joined?.childCount).toBe(2);
   });
 
+  it.each(['at the end', 'before more text'])(
+    'DOCE-PAGINATION-4.3 fits a figure %s in a continued item',
+    (position) => {
+      const more = position === 'before more text';
+      const figure = node('figure', { dataId: 'f', width: 200, height: 180, src: 'image.png' }, [
+        node('figure_caption', null),
+      ]);
+      const children = [paragraph('Lead'), figure];
+      const sizes = [
+        { top: 0, bottom: 20 },
+        { top: 20, bottom: 200 },
+      ];
+      if (more) {
+        children.push(paragraph('After'));
+        sizes.push({ top: 200, bottom: 220 });
+      }
+      const list = node('ordered_list', { order: 7 }, [
+        item('first', children),
+        item('second', [paragraph('Next')]),
+      ]);
+      const height = more ? 220 : 200;
+      const first = {
+        top: 0,
+        bottom: height,
+        measurement: { kind: 'container' as const, children: sizes },
+      };
+      const block = measured(list, height + 20, [first, ...rows(1, 20, height)]);
+      const sheets = layoutPages([block], { pageHeight: 100 }).flat();
+      expect(sheets.map((part) => part.height)).toEqual([20, 100, more ? 40 : 20]);
+      expect(sheets.map((part) => part.node.attrs)).toMatchObject([
+        { order: 7 },
+        { order: 7 },
+        { order: more ? 7 : 8 },
+      ]);
+      expect(sheets[1]?.fittedFigures).toEqual([{ id: 'f', height: 100 }]);
+      expect(joinFragments(sheets.map((part) => part.node))[0]?.eq(list)).toBe(true);
+    },
+  );
+
+  it('DOCE-PAGINATION-4.3 splits a continued item whose heading and lead exceed an empty sheet', () => {
+    const heading = node('heading', { level: 1 }, [documentSchema.text('Heading')]);
+    const entry = item('entry', [paragraph('Before'), heading, paragraph('After')]);
+    const list = node('bullet_list', null, [entry]);
+    const measuredItem = measured(entry, 210, [
+      { top: 0, bottom: 90 },
+      { top: 90, bottom: 130 },
+      { top: 130, bottom: 210 },
+    ]);
+    const block = measured(list, 210, [
+      { top: 0, bottom: 210, measurement: measuredItem.measurement },
+    ]);
+    const sheets = layoutPages([block], { pageHeight: 100 }).flat();
+    expect(sheets.map((part) => part.node.textContent)).toEqual(['Before', 'Heading', 'After']);
+    expect(joinFragments(sheets.map((part) => part.node))[0]?.eq(list)).toBe(true);
+  });
+
   it('DOCE-PAGINATION-4.4 splits a quote between its blocks', () => {
     const quote = node('blockquote', { dataId: 'q1' }, [
       paragraph('A'),
@@ -557,6 +613,36 @@ describe('script block and layout section splits', () => {
     expect(split?.head.node.child(0).textContent).toBe('w00 w01 w02 w03 w04 w05 ');
     expect(split?.head.node.child(1).textContent).toBe('Side');
     expect(joinFragments(parts(split))[0]?.eq(section)).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-4.7 places a column ending with a manual break beside the first split part', () => {
+    const section = node('layout_section', null, [
+      column('left', [paragraph('A'), node('page_break', null)]),
+      column('right', [paragraph('B'), paragraph('C')]),
+    ]);
+    // The marker sits below the paragraph's margin, which the column already counts in its overhead.
+    const left = {
+      top: 0,
+      bottom: 190,
+      measurement: {
+        kind: 'container' as const,
+        overhead: 20,
+        children: [
+          { top: 0, bottom: 80 },
+          { top: 90, bottom: 90 },
+        ],
+      },
+    };
+    const right = {
+      top: 0,
+      bottom: 190,
+      measurement: { kind: 'container' as const, overhead: 10, children: rows(2, 90) },
+    };
+    const block = measured(section, 190, [left, right]);
+    const sheets = layoutPages([block], { pageHeight: 100 }).flat();
+    expect(sheets.map((part) => part.node.textContent)).toEqual(['AB', 'C']);
+    expect(sheets.map((part) => part.height)).toEqual([100, 100]);
+    expect(joinFragments(sheets.map((part) => part.node))[0]?.eq(section)).toBe(true);
   });
 
   it('DOCE-PAGINATION-4.7 keeps a column block taller than a page whole on the page after the split', () => {

@@ -18,6 +18,19 @@ function holdsOnlyText(block: ProseMirrorNode, from: number, to: number): boolea
   return only;
 }
 
+// The number maps use node identity. Even a copy equal to the node it replaces needs a new
+// mapping, so every sibling outside the typed path must be the very same node.
+function changedChild(before: ProseMirrorNode, after: ProseMirrorNode): number {
+  if (before.childCount !== after.childCount) return -1;
+  let changed = -1;
+  for (let index = 0; index < before.childCount; index += 1) {
+    if (before.child(index) === after.child(index)) continue;
+    if (changed >= 0) return -1;
+    changed = index;
+  }
+  return changed;
+}
+
 /**
  * The nodes of the document after an edit, from the document down to the one text block it typed
  * in, each by the node it replaced in the document before; null when the two differ otherwise, so
@@ -28,25 +41,26 @@ export function typedTextPath(
   before: ProseMirrorNode,
   after: ProseMirrorNode,
 ): ReadonlyMap<ProseMirrorNode, ProseMirrorNode> | null {
-  if (!before.sameMarkup(after)) return null;
-  const diff = diffFragments(before.content, after.content);
+  const path = new Map<ProseMirrorNode, ProseMirrorNode>();
+  let block = before;
+  let typed = after;
+  for (;;) {
+    if (!block.sameMarkup(typed)) return null;
+    path.set(typed, block);
+    if (block.isTextblock) break;
+    const index = changedChild(block, typed);
+    if (index < 0) return null;
+    block = block.child(index);
+    typed = typed.child(index);
+  }
+  const diff = diffFragments(block.content, typed.content);
   if (!diff) return null;
-  const $before = before.resolve(diff.start);
-  const $after = after.resolve(diff.start);
-  const block = $before.parent;
-  const typed = $after.parent;
-  if (!block.isTextblock || !typed.isTextblock || $before.depth !== $after.depth) return null;
-  if (diff.endA > $before.end() || diff.endB > $after.end()) return null;
-  const start = $before.start();
-  if (!holdsOnlyText(block, diff.start - start, diff.endA - start)) return null;
-  if (!holdsOnlyText(typed, diff.start - start, diff.endB - start)) return null;
+  if (!holdsOnlyText(block, diff.start, diff.endA)) return null;
+  if (!holdsOnlyText(typed, diff.start, diff.endB)) return null;
   if (
     block.type.name === 'paragraph' &&
     hasParagraphNumberingContent(block) !== hasParagraphNumberingContent(typed)
   )
     return null;
-  const path = new Map<ProseMirrorNode, ProseMirrorNode>();
-  for (let depth = 0; depth <= $after.depth; depth += 1)
-    path.set($after.node(depth), $before.node(depth));
   return path;
 }

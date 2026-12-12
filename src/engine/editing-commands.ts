@@ -1,7 +1,7 @@
 // The editing commands a document's keys run beside ProseMirror's own: lists that join their
 // neighbours, paragraph levels, a split that keeps the level, Select All over the body, clearing formatting and a page break.
 
-import { autoJoin, splitBlock } from 'prosemirror-commands';
+import { autoJoin, chainCommands, newlineInCode, splitBlock } from 'prosemirror-commands';
 import type { Node as ProseMirrorNode, NodeType, ResolvedPos } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { type Command, Selection, TextSelection, type Transaction } from 'prosemirror-state';
@@ -19,6 +19,7 @@ import { isMissing, isString } from '../utils/value-guards.js';
 import { isBodyParent, topLevelBlockEnd } from './block-place.js';
 import { wrapBodyLists } from './body-list.js';
 import { createBodySelection, isBodySelection } from './body-selection.js';
+import { splitAcrossHomes } from './delete-in-place.js';
 import { sameList } from './list-joins.js';
 import { visitSelectedNodes } from './selected-nodes.js';
 
@@ -100,7 +101,7 @@ export function changeParagraphLevel(direction: 1 | -1, template: () => Template
 }
 
 /** Splits the text block at the selection; a paragraph's new half keeps its level. */
-export const splitBlockKeepingLevel: Command = (state, dispatch, view) => {
+const splitBlockKeepingLevel: Command = (state, dispatch, view) => {
   const source = state.selection.$from.parent;
   if (source.type.name !== 'paragraph' || !dispatch) return splitBlock(state, dispatch, view);
   const level: unknown = source.attrs.paragraphLevel;
@@ -116,6 +117,12 @@ export const splitBlockKeepingLevel: Command = (state, dispatch, view) => {
     view,
   );
 };
+
+/** Over a selection into another container, Enter keeps the split in the first container. */
+export function splitAtSelection(splitItem: Command): Command {
+  const atCaret = chainCommands(newlineInCode, splitItem, splitBlockKeepingLevel);
+  return chainCommands(splitAcrossHomes(atCaret), splitBlockKeepingLevel);
+}
 
 // The text blocks inside a node, each with where it starts, `at` being where the node's content starts.
 function textblocksIn(node: ProseMirrorNode, at: number): { pos: number; node: ProseMirrorNode }[] {

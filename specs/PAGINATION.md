@@ -206,6 +206,8 @@ Verification: `src/model/pagination/container-split.test.ts`
 
 An item's second fragment that starts with a block other than a paragraph shall open with an empty paragraph and be marked continued. The empty paragraph has no id, is marked `continuationPlaceholder` (`data-continuation-placeholder`), and takes no room on the page; the reference stylesheet hides it (`data-orphaned-list-continuation`), and a margin passes over it to the block after it, which the pages mark at the page's edge (DOCE-PAGINATION-2.2). An item shall not split where either fragment would hold only that empty paragraph.
 
+On an empty sheet the first block after the placeholder follows the same fitting and heading rules as the first block of a quote. A fitted figure keeps the item's current number. If the figure finishes the item, the following item advances the number.
+
 Implementation: `src/model/pagination/container-split.ts`
 Verification: `src/model/pagination/container-split.test.ts`, `e2e/regression.spec.ts`
 
@@ -240,7 +242,7 @@ Verification: `src/model/pagination/container-split.test.ts`, `e2e/layout-rules.
 
 A measured layout section (`ContainerMeasurement`: where each column sits, each with its own blocks' layouts) shall split by splitting every column at the same height (`splitLayoutSection`): a column that fits stays whole on the first fragment, one whose blocks split there splits between or through them, and one with no block that fits moves whole to the second. A column with nothing on one side shall hold an empty paragraph there, marked `continuationPlaceholder` as an item's continuation marks it (DOCE-PAGINATION-4.3), which takes no room on the page: the column is as tall as its padding, and the reference stylesheet hides the paragraph. A column's height shall be its blocks' span and its overhead, not the height a grid stretched it to beside a taller column. The section shall not split when no column has a block of its own that fits, or none has one left for the next page; a column that holds only a split's empty paragraph has none, so a section whose column starts with a block taller than a page stays whole on a page of its own rather than splitting page after page. It shall keep with a heading before it.
 
-The first oversized child in each column follows the same empty-sheet rule as a quote, allowing other columns to use that sheet as well.
+The first oversized child in each column follows the same empty-sheet rule as a quote, allowing other columns to use that sheet as well. The column's span ends with the last child that takes height. A trailing page break adds no space beyond the margins already included in the column's overhead.
 
 Implementation: `src/model/pagination/layout-section-split.ts`, `src/model/pagination/page-layout.ts`, `src/model/pagination/container-split.ts`
 Verification: `src/model/pagination/container-split.test.ts`, `e2e/layout-rules.spec.ts`
@@ -676,6 +678,13 @@ An edit at the start or end of a text block shall build the map between the page
 Implementation: `src/pagination/projection-input.ts`
 Verification: `src/pagination/projection-break.test.ts`
 
+### DOCE-PAGINATION-7.32 - Body arrows past footnotes
+
+In page and web layouts, arrows moving out of body text across editable footnotes shall continue in the next or previous body, skipping the notes and intervening headers and footers. Up and Down shall leave a paragraph only from its first or last visual line and keep the horizontal position where possible. Shift shall extend the selection to the same destination so typing over it edits only the selected body text. At the end of the last body the caret shall stop before the notes. Arrows within a footnote shall retain their usual behavior.
+
+Implementation: `src/engine/body-arrows.ts`, `src/engine/page-keys.ts`, `src/pagination/projection-input-plugin.ts`
+Verification: `src/engine/body-arrows.test.ts`, `e2e/body-arrows.spec.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers
@@ -981,6 +990,8 @@ A page whose template section scope changes shall draw its body, nested blocks a
 
 The drawing shall group a justified block's value words by visiting its line starts and words in order. Other alignments shall skip the grouping.
 
+Only ordinary spaces and tabs hang at a wrapped line's end. A no-break space just before them shall share the line's justification.
+
 The editor, viewer and print shall draw the stored output of a template block (`dynamic_template`, DOCE-TEMPLATES-9.1) on the lines the layout engine measured for it.
 
 When an inline atom ends a forced block, the reference stylesheet shall keep ProseMirror's separator in the DOM without a box, so the trailing break stays at the atom's trailing edge even when the atom overflows the line. Clicking that edge shall place the caret after the atom, where the writer can type, including on a continued list paragraph and in right-to-left text.
@@ -1062,6 +1073,8 @@ The words another plugin draws in a text block as widgets that are not its conte
 
 After sorting the comparison's insertions, the engine shall visit their positions in document order as it cuts the block's marked text into runs.
 
+An indented line containing a tab before a deleted block shall shift through its last character or inline node. The comparison's break occupies no position in the text.
+
 Implementation: `src/layout-engine/inserted-text.ts`, `src/layout-engine/runs.ts`, `src/layout-engine/lines.ts`, `src/layout-engine/line-marks.ts`, `src/model/pagination/text-split.ts`, `src/pagination/inserted-texts.ts`, `src/pagination/forced-lines.ts`, `src/pagination/forced-blocks.ts`, `src/pagination/forced-sets.ts`, `src/pagination/nested-lines.ts`, `src/pagination/object-boxes.ts`, `src/pagination/text-engine.ts`, `src/pagination/layout-document.ts`, `src/pagination/text-lines.ts`, `src/engine/version-decorations.ts`, `labs/reference/document.css`
 Verification: `src/layout-engine/text-layout.test.ts`, `src/layout-engine/line-marks.test.ts`, `src/model/pagination/text-split.test.ts`, `src/engine/version-compare.test.ts`, `src/pagination/forced-lines.test.ts`, `src/pagination/text-engine.test.ts`, `src/pagination/text-engine-inputs.test.ts`, `e2e/inline-geometry.spec.ts`
 
@@ -1070,6 +1083,8 @@ Verification: `src/layout-engine/text-layout.test.ts`, `src/layout-engine/line-m
 The paged editor shall lay out `final` and `simple` as if suggestions were accepted and `original` as if rejected. Before measuring it shall resolve whole blocks, inline marks, formatting and suggested paragraph breaks on a copy. A hidden figure or block takes no space. A deleted break joins its paragraphs in the final reading. Only visible markers cite footnotes, numbered in the order of that reading (DOCE-EDITOR-6.16). The pages lay out that reading with the suggestions it shows still marked, and the inline text it leaves out put back, marked, in the blocks it keeps, where the engine hides that text and gives it no room, so change bars and comment markers find their text (DOCE-EDITOR-6.5). The projection shall map visible edits and selections back to the stored document. Changing markup shall preserve pending decisions, including a selection inside content temporarily hidden by an export. All markup shows the full source.
 
 For inline content passed directly to the engine, hidden text and atoms are left out of the runs. The lines still tile the source content, with nonoverlapping hidden ranges (`hidden`) in content order. A line starts and ends on its shown characters and stretches only shown spaces. Drawing a line shall seek to its first intersecting hidden range and visit just the ranges at that line. A markup change shall invalidate affected blocks, regions and containers while keeping the engine. A layout handed over (`pagesLayout({ markup })`, DOCE-PAGINATION-13.2) or a snapshot (`exportSnapshot`) in another markup shall lay out that reading, capture it and restore the editor's markup within one task.
+
+When hidden ranges separate trailing spaces, the justification shall stop before all of them. A line ending in a visible inline node followed by those spaces shall still draw its break in an empty element after the spaces.
 
 If `pagesLayout({ markup })` cannot lay out the requested alternate markup immediately, as while the user is composing text, it shall return null. If `exportSnapshot` cannot lay out the requested alternate markup when capturing the snapshot, it shall reject.
 
@@ -1089,6 +1104,8 @@ Verification: `src/layout-engine/text-layout.test.ts`, `src/pagination/body-vari
 
 A document that differs from the one the engine last numbered only in the text of one text block, as a typed letter, a deleted word or a mark makes it, shall keep that document's numbers without counting them again (`typedTextPath`): no heading, paragraph, caption, footnote or equation number is counted from text, so each node the edit replaced, from the document down to the text block, is found as the node it replaced, and no other block is walked. An edit that adds or removes an inline atom, such as a footnote marker, changes a node's type or attributes, reaches past one text block, or makes a paragraph come to hold text or stop holding it (DOCE-NUMBERING-3.3), numbers the document again. A typed letter in a document of 4,000 paragraphs walks at most 16 of its nodes' children to number it.
 
+The engine shall reuse the number maps only when all siblings along the edited path retain their node identities. Rebuilding another block, even as an equal copy, shall refresh the maps so its numbers still affect its measured lines.
+
 Implementation: `src/pagination/typed-text.ts`, `src/pagination/node-numbers.ts`, `src/pagination/numbered-text.ts`
 Verification: `src/pagination/node-numbers-typing.test.ts`
 
@@ -1104,6 +1121,8 @@ Verification: `src/pagination/contents-pages.test.ts`, `src/pagination/text-engi
 ### DOCE-PAGINATION-11.16 - A typed paragraph laid out once
 
 A text block holding only text, laid out with no label, footnote number, variables, alignment or continuing part, shall take the line table laid out last for an equal block (`Node.eq`) in the same place: the same width, scope, heading number, paragraph number, inserted words and, when it holds a suggestion, markup. The pages draw a typed paragraph from their own copy of it, and the typing probe and the next layout measure the source document's, two nodes with the same content, so a keystroke lays the paragraph out once. The last layout is kept for an equal block, and each block's own (DOCE-PAGINATION-11.17). A block holding an inline atom, such as a footnote marker, and a part a later part continues are laid out for drawing and for measuring.
+
+Editable code and linked excerpts shall keep separate lines even for identical text blocks. Only editable code draws the caret row after a final newline. Linked excerpts shall share lines only when their original gutters reserve the same number of digits.
 
 Implementation: `src/pagination/text-twins.ts`, `src/pagination/text-engine.ts`
 Verification: `src/pagination/text-engine-kept.test.ts`
@@ -1365,6 +1384,8 @@ When a projection overrides its template's footnote numbering (DOCE-PAGINATION-7
 The layout key prefix shall distinguish layouts saved before the correction to fractional table padding, empty region geometry, rule revisions and page counter widths.
 
 Key version 30 invalidates the earlier page decisions for fractional fits, container continuations and footnotes.
+
+Key version 32 invalidates page decisions made before the fixes to continued list items, column heights and linked code measurements.
 
 Implementation: `src/pagination/layout-inputs.ts`, `src/pagination/text-engine.ts`, `src/pagination/served-template.ts`, `src/components/document-editor/use-pages-fonts.ts`, `src/pagination/pages-layout.ts`, `src/document/pages-layout.ts`
 Verification: `src/pagination/layout-inputs.test.ts`, `src/pagination/text-engine.test.ts`, `src/pagination/projection-footnotes.test.ts`, `src/components/document-editor/template-layout.test.tsx`

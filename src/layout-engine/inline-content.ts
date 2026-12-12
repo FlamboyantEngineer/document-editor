@@ -67,10 +67,11 @@ export function inlineText(block: ProseMirrorNode, from: number, to: number): st
 export function atomAt(
   { content }: ProseMirrorNode,
   at: number,
-): { from: number; to: number } | null {
+): { from: number; to: number; node: ProseMirrorNode } | null {
   if (at < 0 || at >= content.size) return null;
   const starts = childStarts(content);
   const index = childIndex(starts, at);
-  if (content.child(index).isText) return null;
-  return { from: starts[index] ?? 0, to: starts[index + 1] ?? content.size };
+  const node = content.child(index);
+  if (node.isText) return null;
+  return { from: starts[index] ?? 0, to: starts[index + 1] ?? content.size, node };
 }

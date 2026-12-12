@@ -5,10 +5,23 @@
 // as it was laid out.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { sourceCode } from '../layout-engine/blocks/linked-code.js';
 import { suggestionKey, type SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import { insertedKey } from '../layout-engine/inserted-text.js';
 import { paragraphPlacementKey } from '../layout-engine/numbers.js';
 import type { TextBlockLayout, TextBlockPlace, TextLayout } from '../layout-engine/text-layout.js';
+import { gutterDigits } from '../model/pagination/code-lines.js';
+
+// A linked excerpt's text block can equal an editable block but draws no trailing caret row.
+// Its gutter width also comes from the original excerpt, even after a page split.
+function sameText(a: ProseMirrorNode, b: ProseMirrorNode): boolean {
+  if (!a.eq(b)) return false;
+  if (a.type.name !== 'code_block') return true;
+  const left = sourceCode(a);
+  const right = sourceCode(b);
+  if (left === a || right === b) return left === a && right === b;
+  return gutterDigits(left) === gutterDigits(right);
+}
 
 // What a plain text block's lines depend on beside its content, as a key: null for a block holding
 // anything but text, or laid out with a label, a footnote number, variables, an alignment or the
@@ -49,7 +62,7 @@ export function sharingTwins(
     if (key === null) return text.layoutText(node, place);
     const kept = byNode.get(node);
     if (kept?.key === key) return kept.laid;
-    if (last?.key === key && last.node.eq(node)) return last.laid;
+    if (last?.key === key && sameText(last.node, node)) return last.laid;
     const laid = text.layoutText(node, place);
     last = { key, node, laid };
     byNode.set(node, { key, laid });

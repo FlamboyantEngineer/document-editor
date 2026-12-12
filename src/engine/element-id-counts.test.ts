@@ -13,7 +13,7 @@ import {
   forEachStoredElement,
   validId,
 } from './element-id-counts.js';
-import { withElementIds } from './element-ids.js';
+import { createElementIds, withElementIds } from './element-ids.js';
 
 const paragraph = (text: string): StoredNode => ({
   type: 'paragraph',
@@ -47,7 +47,55 @@ function caretAt(state: EditorState, text: string): EditorState {
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
 }
 
+function tableState() {
+  const doc = read({
+    type: 'table',
+    content: [
+      {
+        type: 'tableRow',
+        content: ['One', 'Two'].map((text) => ({
+          type: 'tableCell',
+          content: [paragraph(text)],
+        })),
+      },
+    ],
+  });
+  return EditorState.create({ doc, plugins: [createElementIds()] });
+}
+
 describe('ElementIdCounts', () => {
+  it('DOCE-EDITING-1.9 keeps an untouched cell’s id when its paragraph is copied into an earlier cell', () => {
+    const state = tableState();
+    const { doc } = state;
+    const first = caretAt(state, 'One').selection.$from;
+    const source = caretAt(state, 'Two').selection.$from;
+    const copy = state.tr.replaceWith(first.before(), first.after(), source.parent);
+    const changed = state.applyTransaction(copy);
+    const inserted = changed.state.doc.resolve(first.before() + 1).parent;
+    const original = changed.state.doc.resolve(source.pos).parent;
+    expect(inserted.content.eq(source.parent.content)).toBe(true);
+    expect(validId(inserted)).not.toBeNull();
+    expect(validId(inserted)).not.toBe(validId(source.parent));
+    expect(original.eq(source.parent)).toBe(true);
+    let counts = countElementIds(doc);
+    for (const tr of changed.transactions) counts = countsAfter(counts, tr);
+    expectCounted(counts, changed.state.doc);
+  });
+
+  it('DOCE-EDITING-1.9 assigns ids once when a change edits both the table and one of its cells', () => {
+    const state = tableState();
+    const { $from } = caretAt(state, 'One').selection;
+    const table = $from.before(-3);
+    const tr = state.tr.split($from.pos).setNodeMarkup(table, null, $from.node(-3).attrs);
+    const changed = state.applyTransaction(tr);
+    const original = changed.state.doc.resolve($from.pos).parent;
+    const added = changed.state.doc.resolve($from.pos + 2).parent;
+    expect(original.eq($from.parent)).toBe(true);
+    expect(validId(added)).not.toBeNull();
+    expect(validId(added)).not.toBe(validId(original));
+    expect(changed.transactions.flatMap((each) => each.steps)).toHaveLength(3);
+  });
+
   it('DOCE-EDITING-1.9 counts each id as blocks are wrapped, unwrapped, split, joined and retyped', () => {
     const { nodes } = documentSchema;
     const list = nodes.bullet_list;

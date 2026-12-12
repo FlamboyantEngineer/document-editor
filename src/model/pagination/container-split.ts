@@ -58,7 +58,7 @@ export function containerOverhead(measurement: BlockMeasurement | undefined): nu
 type ChildSplit = (block: LayoutBlock, height: number, context: SplitContext) => SplitBlock | null;
 
 interface ChildrenSplit {
-  /** The index of the child that crosses the page's foot. */
+  /** The number of whole children placed, including a child fitted without a tail. */
   index: number;
   /** The child split in two, when it split. */
   splitChild: ProseMirrorNode | null;
@@ -111,6 +111,11 @@ function childToSplit(child: ProseMirrorNode, layout: ContinuedChild): LayoutBlo
   );
 }
 
+// The paragraph a continued list item needs for the schema occupies no space on the page.
+function firstVisibleIndex(node: ProseMirrorNode): number {
+  return isContinuationPlaceholder(node.firstChild) ? 1 : 0;
+}
+
 // Splits through the child that crosses the page's foot, keeping its first fragment on the page.
 function splitThroughChild(request: SplitRequest, index: number, splitChild: ChildSplit) {
   const children = request.block.node.children;
@@ -127,9 +132,9 @@ function splitThroughChild(request: SplitRequest, index: number, splitChild: Chi
   const available = request.fitting - layout.top;
   const parts = splitChild(childBlock, available, context);
   if (!parts) {
-    if (index || context.remainingHeight < context.pageHeight) return null;
+    if (context.remainingHeight < context.pageHeight) return null;
     if (childBlock.height + containerOverhead(measurement) <= context.pageHeight) return null;
-    return firstAlone(request, childBlock, available);
+    return firstAlone({ ...request, fitting: available }, index, childBlock);
   }
   const tailLayouts = stack(parts.tail, context);
   const tailHeight = tailLayouts.at(-1)?.bottom ?? 0;
@@ -142,7 +147,8 @@ function splitThroughChild(request: SplitRequest, index: number, splitChild: Chi
     ? layout.bottom - tailHeight
     : (layouts[index + 1]?.top ?? layout.bottom);
   return {
-    index,
+    // A fitted item placed whole advances the ordered list just like a cut between items.
+    index: parts.tail.length ? index : index + 1,
     splitChild: child,
     head: [...children.slice(0, index), parts.head.node],
     headLayouts: [...layouts.slice(0, index), headLayout],
@@ -155,17 +161,22 @@ function splitThroughChild(request: SplitRequest, index: number, splitChild: Chi
 
 // A child that cannot split on an empty sheet gets its fit rule. Otherwise isolate just that
 // child, allowing later siblings to continue normally.
-function firstAlone(request: SplitRequest, first: LayoutBlock, room: number): ChildrenSplit | null {
+function firstAlone(
+  request: SplitRequest,
+  index: number,
+  first: LayoutBlock,
+): ChildrenSplit | null {
+  if (index !== firstVisibleIndex(request.block.node)) return null;
   const { node } = first;
   const fit = request.context.rules[node.type.name]?.fit;
-  const fitted = fit?.(first, room) ?? first;
+  const fitted = fit?.(first, request.fitting) ?? first;
   const smaller = fitted.height < first.height;
-  if (!smaller && request.block.node.childCount === 1) return null;
-  const result = cutBefore(request.block, 1);
+  if (!smaller && request.block.node.childCount === index + 1) return null;
+  const result = cutBefore(request.block, index + 1);
   if (!result) return null;
   if (smaller) {
-    result.head[0] = fitted.node;
-    result.headLayouts[0] = { top: 0, bottom: fitted.height, measurement: fitted.measurement };
+    result.head[index] = fitted.node;
+    result.headLayouts[index] = { top: 0, bottom: fitted.height, measurement: fitted.measurement };
     const id: unknown = node.attrs.dataId;
     if (node.type.name === 'figure' && isString(id))
       result.fittedFigures = [{ id, height: fitted.height }];
@@ -199,7 +210,10 @@ function withHeadings(request: SplitRequest, index: number) {
     start -= 1;
   }
   // A group bigger than an empty page must be allowed to break.
-  return !start && request.context.remainingHeight >= request.context.pageHeight ? index : start;
+  const first = firstVisibleIndex(request.block.node);
+  return start === first && request.context.remainingHeight >= request.context.pageHeight
+    ? index
+    : start;
 }
 
 function splitChildren(request: SplitRequest, splitChild: ChildSplit): ChildrenSplit | null {
@@ -303,6 +317,7 @@ export function splitListItem(
   const request = { block, fitting, context };
   const split = splitChildren(request, splitItemChild);
   if (!split || !split.head.some((child) => !isContinuationPlaceholder(child))) return null;
+  if (!split.tail.length) return fragments(request, split, { head: {}, tail: {} });
   if (!split.tail.some((child) => !isContinuationPlaceholder(child))) return null;
   const opensWithParagraph = split.tail[0]?.type.name === 'paragraph';
   if (!opensWithParagraph) {
