@@ -287,7 +287,7 @@ export async function openSections(panel: Locator): Promise<void> {
 /** A card of a section, by its name, which its summary follows. */
 export const cardOf = (section: Locator, name: string) =>
   section.locator('.ui-property-card').filter({
-    has: section.page().locator('.ui-property-card__name', { hasText: new RegExp(`^${name}$`) }),
+    has: section.page().locator('.ui-property-card__title', { hasText: new RegExp(`^${name}$`) }),
   });
 
 /** Opens a card of a section, by its name, and returns it. */
@@ -437,7 +437,7 @@ export async function writeFields(
     const field = added.getByRole('textbox', { name: 'Name' });
     await field.fill(name);
     await field.press('Enter');
-    await expect(styles.locator('.ui-property-card__name', { hasText: name })).toHaveCount(1);
+    await expect(styles.locator('.ui-property-card__title', { hasText: name })).toHaveCount(1);
   }
   const groups = new Map<string, SettingStep[]>();
   for (const step of steps) {

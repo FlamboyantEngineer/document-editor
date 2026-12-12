@@ -288,7 +288,7 @@ function useRenderCard({ items, offsets, actions }: MarginCards) {
   return useMemo(() => {
     const byKey = new Map(items.map((item) => [item.key, item]));
     const shared = { context, policy, run, startThread, onStored };
-    return (annotation: Annotation, { isActive }: AnnotationCardState) => {
+    return (annotation: Annotation, { isCurrent: isActive }: AnnotationCardState) => {
       const item = byKey.get(String(annotation.id));
       return item ? (
         <MarginCard item={item} offset={offsets?.get(item.key)} actions={{ ...shared, isActive }} />
@@ -394,9 +394,9 @@ function CommentsMargin(props: DocumentCommentsProps) {
         presentation={cards.markers ? 'icons' : 'cards'}
         crowding="overlap"
         openKeys={cards.openKeys}
-        onOpenChange={cards.onOpenChange}
+        onOpenKeysChange={cards.onOpenChange}
         getInlineOffset={markerOffset}
-        clearsActiveOnBlur={clearsActiveOnBlur}
+        clearsCurrentOnBlur={clearsActiveOnBlur}
         renderCard={renderCard}
       />
     </AnnotationLayer>

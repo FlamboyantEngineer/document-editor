@@ -3,9 +3,9 @@
 
 import type {
   AssetPickerItem,
-  AssetPickerSearch,
+  AssetPickerLoader,
 } from '@flamboyantengineer/ui-components/asset-picker';
-import { useMemo } from 'react';
+import { useState } from 'react';
 import type { AssetAdapter, FoundAsset } from '../../host/index.js';
 
 const pickerItem = (asset: FoundAsset): AssetPickerItem => ({
@@ -18,19 +18,24 @@ const pickerItem = (asset: FoundAsset): AssetPickerItem => ({
 });
 
 /** Keeps the snapshot behind each picker row until the row and its selection are released. */
+function assetSource(search: NonNullable<AssetAdapter['search']>, searchKey: number) {
+  const assets = new WeakMap<AssetPickerItem, FoundAsset>();
+  const load: AssetPickerLoader = async (query, signal, cursor) => {
+    const result = await search(query, { signal, cursor });
+    if (!result.ok) throw new Error(result.error.message ?? result.error.kind);
+    const items = result.value.items.map((asset) => {
+      const item = pickerItem(asset);
+      assets.set(item, asset);
+      return item;
+    });
+    return { items, cursor: result.value.cursor };
+  };
+  return { search, searchKey, load, found: (item: AssetPickerItem) => assets.get(item) };
+}
+
+// A different adapter invalidates both the picker's current request and its snapshot map.
 export function useAssetSearch(search: NonNullable<AssetAdapter['search']>) {
-  return useMemo(() => {
-    const assets = new WeakMap<AssetPickerItem, FoundAsset>();
-    const load: AssetPickerSearch = async (query, signal, cursor) => {
-      const result = await search(query, { signal, cursor });
-      if (!result.ok) throw new Error(result.error.message ?? result.error.kind);
-      const items = result.value.items.map((asset) => {
-        const item = pickerItem(asset);
-        assets.set(item, asset);
-        return item;
-      });
-      return { items, cursor: result.value.cursor };
-    };
-    return { load, found: (item: AssetPickerItem) => assets.get(item) };
-  }, [search]);
+  const [source, setSource] = useState(() => assetSource(search, 0));
+  if (source.search !== search) setSource(assetSource(search, source.searchKey + 1));
+  return source;
 }

@@ -18,11 +18,12 @@ export function TemplateImagePicker({
   onCancel: () => void;
   onChoose: (asset: FoundAsset) => void;
 }) {
-  const { load, found } = useAssetSearch(search);
+  const { load, found, searchKey } = useAssetSearch(search);
   return (
     <AssetPicker
       aria-label={label}
-      search={load}
+      loadItems={load}
+      searchKey={searchKey}
       onCancel={onCancel}
       onSelect={(item) => {
         const asset = found(item);

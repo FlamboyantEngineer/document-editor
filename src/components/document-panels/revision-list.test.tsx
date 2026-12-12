@@ -229,6 +229,8 @@ describe('Revision list hooks and empty states', () => {
       />,
     );
     expect(screen.getByText('Kept')).toHaveClass('de-revision-list__summary');
+    // Loading the history does not add a load-more row to the versions already shown.
+    expect(screen.getAllByRole('row')).toHaveLength(1);
     expect(
       screen.getByRole('grid', { name: 'Versions' }).closest('.de-revision-list'),
     ).toHaveAttribute('data-loading', 'true');

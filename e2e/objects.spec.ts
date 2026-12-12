@@ -678,7 +678,8 @@ test.describe('objects', () => {
     await expect(preview.locator('[data-token="keyword"]', { hasText: 'const' })).toHaveCount(1);
     // A whole file scrolls in the preview, while the field stays in view.
     await field.fill('https://example.com/firmware/schedule.ts');
-    await expect(numbers).toHaveCount(120);
+    // Long code draws a chunk at a time (UIC-CODE-BLOCK-1.8): the first lines now, the last on scrolling.
+    await expect(numbers.first()).toHaveAttribute('data-line-number', '1');
     const body = modal.locator('.ui-dialog__body');
     const sizes = await body.evaluate((element) => ({
       scrolls: element.scrollHeight > element.clientHeight + 1,
@@ -688,6 +689,7 @@ test.describe('objects', () => {
       element.scrollTop = element.scrollHeight;
     });
     await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(preview.locator('[data-line-number="120"]')).toBeInViewport();
     await expect(field).toBeInViewport();
   });
 
