@@ -9,9 +9,11 @@ import { rebaseSteps } from './rebase.js';
 import { replayChange } from './replay.js';
 import type { Waiting } from './sync-bring.js';
 
-// Recovers steps between snapshots where the binding did not record them, as between the own
-// and derived sends of a replay. Use inline mark steps so review work leaves shared text in place.
-function between(from: Node, to: Node): Transform {
+/**
+ * Recovers steps between snapshots where the binding did not record them, as between the own and
+ * derived sends of a replay. Uses inline mark steps so review work leaves shared text in place.
+ */
+export function between(from: Node, to: Node): Transform {
   const tr = new Transform(from);
   if (from.eq(to)) return tr;
   replayChange({ tr, schema: from.type.schema, at: -1, wide: true }, diffNodes(from, to));
