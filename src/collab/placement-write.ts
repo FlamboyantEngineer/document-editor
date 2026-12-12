@@ -103,7 +103,11 @@ function insertRegionSection(
 
 // If the edit is outside the moved block, map just the changed range back into its
 // original shared coordinates. The round trip checks both boundaries.
-function translateEdit(raw: Node, b: Node, plan: PlacementEntry[]): Node | null {
+function translateEdit(
+  raw: Node,
+  b: Node,
+  { plan, kept }: { plan: PlacementEntry[]; kept: PlacementEntry[] },
+): Node | null {
   const visible = project(raw, plan).doc;
   const delta = diffFragments(visible.content, b.content);
   if (!delta) return raw.type.create(b.attrs, raw.content);
@@ -115,7 +119,7 @@ function translateEdit(raw: Node, b: Node, plan: PlacementEntry[]): Node | null 
   const after = step.apply(raw).doc;
   if (!after) return null;
   const edited = raw.type.create(b.attrs, after.content);
-  return matches(edited, plan, b) ? edited : null;
+  return matches(edited, kept, b) ? edited : null;
 }
 
 function unplacedRows(raw: Node, b: Node, plan: PlacementEntry[]): Node | null {
@@ -167,13 +171,22 @@ function preparePlacement(
   return current ? writeEdit(raw, b, current) : null;
 }
 
+// A move whose target the edit deletes is dropped with it, so a moved table, section or
+// layout stays deletable while other moves remain (DOCE-COLLAB-4.9).
 function writeEdit(raw: Node, b: Node, current: PlacementEntry[]): Write {
   const edited = withTextEdits(raw, b);
   if (matches(edited, current, b)) return { a: raw, b: edited };
-  const kept = translateEdit(raw, b, current) ?? unplacedRows(raw, b, current);
-  if (kept) return { a: raw, b: kept };
   const next = elementPositions(b);
-  if (current.every(({ move }) => !next.has(move.id))) return { a: raw, b, remove: current };
+  const kept = current.filter(
+    ({ move }) => next.has(move.id) && (move.kind !== 'swap' || next.has(move.other)),
+  );
+  const remove = current.filter((record) => !kept.includes(record));
+  const translated =
+    translateEdit(raw, b, { plan: current, kept }) ??
+    (remove.length ? null : unplacedRows(raw, b, current));
+  if (translated)
+    return remove.length ? { a: raw, b: translated, remove } : { a: raw, b: translated };
+  if (!kept.length) return { a: raw, b, remove: current };
   throw conflict('The change overlaps a moved block.');
 }
 

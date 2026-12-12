@@ -41,8 +41,9 @@ function orderRows(tr: Transform, { node, pos }: At, ids: string[]): boolean {
   if (node.type.spec.tableRole !== 'table') return false;
   const rows = new Map(node.children.map((row, i) => [validId(row), i]));
   if (rows.has(null) || rows.size !== node.childCount) return false;
+  // A row deleted since the move drops out of the order; the move keeps the rows left.
   const order = ids.flatMap((id) => rows.get(id) ?? []);
-  if (order.length !== ids.length) return false;
+  if (order.length < 2) return true;
   // Keep concurrent additions in their slots.
   const known = new Set(order);
   let next = 0;

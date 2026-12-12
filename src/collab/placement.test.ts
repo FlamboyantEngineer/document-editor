@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model';
+import { deleteRow } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { type GuardedWriter, guardedWriters, textAt } from '../../test/guarded-writers.js';
@@ -487,4 +488,32 @@ describe('Two editors in a guarded room', () => {
       expect(wordsOf(expectAgreement())).toContain('HELLO');
     },
   );
+  it('DOCE-COLLAB-4.9 deletes a row of a table whose rows moved', () => {
+    const { a, b, expectAgreement } = pair([grid()]);
+    a.run(moveTableLine({ table: find(a.state.doc, 'table'), axis: 'row', index: 0 }, 2));
+    expectAgreement();
+    place(b, 'red');
+    b.run(deleteRow);
+    expect(rows(expectAgreement())).toEqual(['low|high', 'one|two']);
+  });
+  it('DOCE-COLLAB-4.9 deletes one moved table while another move stays', () => {
+    const { a, expectAgreement } = pair([grid(), paragraph('mid'), grid()]);
+    const tables = () => {
+      const at: number[] = [];
+      a.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'table') at.push(pos);
+        return true;
+      });
+      return at;
+    };
+    for (const table of [0, 1])
+      a.run(moveTableLine({ table: expectPresent(tables()[table]), axis: 'row', index: 0 }, 2));
+    expectAgreement();
+    const figure = find(a.state.doc, 'table_figure');
+    const node = expectPresent(a.state.doc.nodeAt(figure));
+    a.dispatch(a.state.tr.delete(figure, figure + node.nodeSize));
+    const shared = expectAgreement();
+    expect(tables()).toHaveLength(1);
+    expect(rows(shared)).toEqual(['red|blue', 'low|high', 'one|two']);
+  });
 });

@@ -9,6 +9,35 @@ import { planOf } from './placement-plan.js';
 import { elementPositions, identity } from './placement-read.js';
 import type { ChangedRange } from './step-ranges.js';
 
+// Where a node starts in the other reading: by its own ID, or for a wrapper without one (a
+// table's figure) by its first identified descendant at the same offset in the same wrapper.
+function startOf(node: Node, targets: ReadonlyMap<string, { node: Node; pos: number }>) {
+  const id = identity(node);
+  if (id) return targets.get(id)?.pos ?? null;
+  const inner = firstIdentified(node);
+  const target = inner && targets.get(inner.id);
+  return target ? target.pos - inner.offset : null;
+}
+
+function firstIdentified(node: Node): { id: string; offset: number } | null {
+  const found: { id: string; offset: number }[] = [];
+  node.descendants((child, offset) => {
+    if (found.length || child.isText) return false;
+    const id = identity(child);
+    if (id) found.push({ id, offset: offset + 1 });
+    return !found.length;
+  });
+  return found[0] ?? null;
+}
+
+// The same node's edges in the other reading, when it is the same kind of node there.
+function boundary(to: Node, node: Node, targets: ReadonlyMap<string, { node: Node; pos: number }>) {
+  const start = startOf(node, targets);
+  const placed = start !== null && start >= 0 ? to.nodeAt(start) : null;
+  if (start === null || placed?.type !== node.type) return null;
+  return { start, end: start + placed.nodeSize };
+}
+
 /** A coordinate map for one reading, with no walk when both orders coincide. */
 export function translate(from: Node, to: Node) {
   if (from === to) return (pos: number) => pos;
@@ -23,11 +52,10 @@ export function translate(from: Node, to: Node) {
       if (target && parent.content.eq(target.node.content))
         return target.pos + pos - here.before(depth);
     }
-    for (const child of [here.nodeAfter, here.nodeBefore]) {
-      const id = child && identity(child);
-      const target = id && targets.get(id);
-      if (target) return target.pos + (child === here.nodeAfter ? 0 : target.node.nodeSize);
-    }
+    const after = here.nodeAfter && boundary(to, here.nodeAfter, targets);
+    if (after) return after.start;
+    const before = here.nodeBefore && boundary(to, here.nodeBefore, targets);
+    if (before) return before.end;
     if (pos === 0) return 0;
     if (pos === from.content.size) return to.content.size;
     return null;
