@@ -6,7 +6,7 @@
 
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { renumberFootnotes } from '../engine/footnote-numbers.js';
-import { suggestionReading } from '../engine/suggestion-reading.js';
+import { markedSuggestionReading } from '../engine/suggestion-reading.js';
 import {
   type FragmentRules,
   projectDocument,
@@ -40,7 +40,7 @@ interface LayoutSource {
   /** The state the pages are laid out from, holding the canonical document (`followDocument`). */
   readonly source: EditorState;
   readonly canonical: EditorState;
-  readonly reading: ReturnType<typeof suggestionReading>;
+  readonly reading: ReturnType<typeof markedSuggestionReading>;
   /** What the latest layout found, which this one starts from. */
   readonly memory?: LayoutMemory | undefined;
   /** Told of each section laid out, by how many of its blocks the engine laid out again. */
@@ -124,7 +124,7 @@ export function applyProjectionLayout(
   const { canonical, projection, options, rules, pace, view } = session;
   const hidden = engine.hiddenSuggestion();
   const markup = hidden === 'deletion' ? 'final' : hidden === 'insertion' ? 'original' : 'all';
-  const reading = suggestionReading(canonical.doc, markup);
+  const reading = markedSuggestionReading(canonical.doc, markup);
   const source = followDocument(session.source, reading.doc, pace.restart);
   session.source = source;
   pace.restart = false;
