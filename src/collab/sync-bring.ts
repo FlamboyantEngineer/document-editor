@@ -168,7 +168,8 @@ export function bringWaiting(
   const before =
     state.doc === confirmed ? 0 : (stepsSince(source, state, confirmed)?.length ?? null);
   markChange(tr, brought, source);
-  if (lost || brought.lost || declinedMoves.has(brought.tr)) markChangeNotMerged(tr);
+  if (lost || brought.lost) markChangeNotMerged(tr);
+  else if (declinedMoves.has(brought.tr)) markChangeNotMerged(tr, 'unplaced');
   dispatch(tr);
   const appended =
     before === null

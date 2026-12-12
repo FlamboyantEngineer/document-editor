@@ -29,7 +29,7 @@ Verification: `src/model/layout/layout-sections.test.ts`
 
 ### DOCE-LAYOUT-2.1 - Inserting a section
 
-Outside a layout section, `setLayoutPreset(preset)` shall insert an empty section of the preset below the top-level block holding the selection, or in place of it when it is an empty paragraph, with the caret in its first column. A preset the library does not know shall be refused. `findLayoutSection(state)` and `getActiveLayoutPreset(state)` shall give the section holding the selection and its preset.
+Outside a layout section, `setLayoutPreset(preset)` shall insert an empty section of the preset below the top-level block holding the selection, or the selected block, in that block's own document section, or in place of it when it is an empty paragraph, with the caret in its first column. A preset the library does not know shall be refused. `findLayoutSection(state)` and `getActiveLayoutPreset(state)` shall give the section holding the selection and its preset.
 
 Implementation: `src/engine/layout-sections.ts`
 Verification: `src/engine/layout-sections.test.ts`

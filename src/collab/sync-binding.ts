@@ -107,7 +107,7 @@ interface SendOptions {
 // known to lead from one to the other, place inline changes where the editor made them
 // (DOCE-COLLAB-4.12).
 function sendChange(
-  { doc, type }: BindingSource,
+  source: BindingSource,
   {
     from,
     to,
@@ -122,10 +122,17 @@ function sendChange(
     applied: (transaction?: YTransaction) => void;
   },
 ): void {
+  const { doc, type } = source;
   if (to.eq(from)) return applied();
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
   const move = steps?.map(placementOf).find((m) => m !== undefined);
-  const change = diffNodes(from, to, { move, places, tables: tablesOf(type), shared: type });
+  const change = diffNodes(from, to, {
+    move,
+    places,
+    tables: tablesOf(type),
+    shared: type,
+    mayMove: source.mayEdit?.() ?? true,
+  });
   doc.transact((transaction) => {
     applyDocumentChange(type, to.type.schema, change);
     // Observers can deliver another writer's update during this send. It follows this change.

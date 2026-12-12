@@ -1,5 +1,5 @@
 import type { Node } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection } from 'prosemirror-state';
+import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -69,6 +69,20 @@ describe('layout section commands', () => {
     state = run(stateAt(read(paragraph('')), null), setLayoutPreset('thirds'));
     expect(outline(state)).toEqual(['thirds[||]']);
     expect(setLayoutPreset('unknown')(state)).toBe(false);
+  });
+
+  it('DOCE-LAYOUT-2.1 inserts a section of a preset below a selected block, in its section', () => {
+    const doc = read(paragraph('Lead'), { type: 'rule' }, paragraph('Tail'));
+    let rule = -1;
+    doc.descendants((node, pos) => {
+      if (node.type.name === 'horizontal_rule') rule = pos;
+      return rule < 0;
+    });
+    const state = EditorState.create({ doc, plugins: [createLayoutSections()] });
+    const selected = state.apply(state.tr.setSelection(NodeSelection.create(doc, rule)));
+    const next = run(selected, setLayoutPreset('halves'));
+    expect(next.doc.childCount).toBe(1);
+    expect(outline(next)).toEqual(['Lead', '', 'halves[|]', 'Tail']);
   });
 
   it('DOCE-LAYOUT-2.2 changes a preset, moving the columns it no longer holds into sections below', () => {

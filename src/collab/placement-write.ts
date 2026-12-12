@@ -5,7 +5,7 @@ import type { Type } from '@y/y';
 import type { DeltaBuilderAny } from 'lib0/delta';
 import { Fragment, type Node } from 'prosemirror-model';
 import { ReplaceStep, Transform } from 'prosemirror-transform';
-import { sectionOf } from '../engine/document-sections.js';
+import { contentOf, sectionOf } from '../engine/document-sections.js';
 import { validId } from '../engine/element-id-counts.js';
 import { type Placement, placementOf } from '../engine/placement.js';
 import { listDocumentSections } from '../model/index.js';
@@ -13,6 +13,7 @@ import { diffFragments } from '../utils/fragment-diff.js';
 import { readPhysical } from './delta.js';
 import { entry, type PlacementEntry, planOf, type RoomPlacement } from './placement-plan.js';
 import { translate } from './placement-positions.js';
+import { writeByPlaces } from './placement-ranges.js';
 import { elementPositions, project } from './placement-read.js';
 
 /** A relocation which would require overwriting a live shared subtree. */
@@ -37,7 +38,7 @@ export function withTextEdits(raw: Node, after: Node): Node {
 interface Write {
   a: Node;
   b: Node;
-  set?: PlacementEntry;
+  set?: readonly PlacementEntry[];
   remove?: readonly PlacementEntry[];
 }
 
@@ -58,14 +59,14 @@ function addMove(
     if (matches(raw, earlier, b)) return { a: raw, b: raw, remove: [last] };
     if (move.kind === 'rows' && last.move.kind === 'rows' && last.move.id === move.id) {
       const set = entry(move, last.rank);
-      if (matches(raw, [...earlier, set], b)) return { a: raw, b: raw, set };
+      if (matches(raw, [...earlier, set], b)) return { a: raw, b: raw, set: [set] };
     }
   }
   const placed = project(raw, [...plan, next]);
   if (!placed.complete) throw conflict('The move no longer has a unique target.');
-  if (placed.doc.eq(b)) return { a: raw, b: raw, set: next };
+  if (placed.doc.eq(b)) return { a: raw, b: raw, set: [next] };
   const updated = withTextEdits(raw, b);
-  if (matches(updated, [...plan, next], b)) return { a: raw, b: updated, set: next };
+  if (matches(updated, [...plan, next], b)) return { a: raw, b: updated, set: [next] };
   return null;
 }
 
@@ -98,7 +99,7 @@ function insertRegionSection(
   const edited = new Transform(raw).insert(source.pos + source.node.nodeSize, section).doc;
   const next = entry({ kind: 'section', id }, (plan.at(-1)?.rank ?? 0) + 1);
   const visible = project(edited, [...plan, next]);
-  return visible.complete && visible.doc.eq(b) ? { a: raw, b: edited, set: next } : null;
+  return visible.complete && visible.doc.eq(b) ? { a: raw, b: edited, set: [next] } : null;
 }
 
 // If the edit is outside the moved block, map just the changed range back into its
@@ -106,9 +107,8 @@ function insertRegionSection(
 function translateEdit(
   raw: Node,
   b: Node,
-  { plan, kept }: { plan: PlacementEntry[]; kept: PlacementEntry[] },
+  { visible, kept }: { visible: Node; kept: PlacementEntry[] },
 ): Node | null {
-  const visible = project(raw, plan).doc;
   const delta = diffFragments(visible.content, b.content);
   if (!delta) return raw.type.create(b.attrs, raw.content);
   const original = translate(visible, raw);
@@ -142,7 +142,7 @@ function grow(raw: Node, b: Node, { plan, id }: { plan: PlacementEntry[]; id: st
   if (section && desired) {
     const { node, pos } = section;
     const edited = new Transform(raw).replaceWith(pos, pos + node.nodeSize, desired.node).doc;
-    if (matches(edited, [...plan, next], b)) return { a: raw, b: edited, set: next };
+    if (matches(edited, [...plan, next], b)) return { a: raw, b: edited, set: [next] };
   }
   throw conflict('Cannot place layout columns without overwriting shared content.');
 }
@@ -151,7 +151,7 @@ function grow(raw: Node, b: Node, { plan, id }: { plan: PlacementEntry[]; id: st
 function preparePlacement(
   a: Node,
   b: Node,
-  { shared, move }: { shared: Type; move?: Placement | undefined },
+  { shared, move, mayMove }: { shared: Type; move?: Placement | undefined; mayMove: boolean },
 ): Write | null {
   move ??= placementOf(b);
   const current = planOf(shared);
@@ -168,25 +168,98 @@ function preparePlacement(
     }
     throw conflict('The moved content cannot be placed safely.');
   }
-  return current ? writeEdit(raw, b, current) : null;
+  return current ? writeEdit(raw, b, { current, mayMove }) : null;
+}
+
+// The first stored element of each section's body in a reading.
+const sectionStarts = (doc: Node) =>
+  listDocumentSections(doc).map((section) => {
+    const first = contentOf(section)?.firstChild;
+    return first ? validId(first) : null;
+  });
+
+// A section a record starts at a block now starts at another, as when the writer adds a block at
+// its start or deletes its first: the record names the block that starts it in the edit.
+function retarget(plan: readonly PlacementEntry[], visible: Node, b: Node): PlacementEntry[] {
+  const before = sectionStarts(visible);
+  const after = sectionStarts(b);
+  if (before.length !== after.length) return [...plan];
+  return plan.map((record) => {
+    const { move } = record;
+    if (move.kind !== 'split' && move.kind !== 'section') return record;
+    const index = before.indexOf(move.id);
+    const id = after[index];
+    return index > 0 && id && id !== move.id ? entry({ ...move, id }, record.rank) : record;
+  });
+}
+
+// A table written in the order it shows its rows in (`RowWriting`) gets one record of that order in
+// place of its row records, at the rank of its last, or none when it shows its stored order.
+function withRowOrders(plan: readonly PlacementEntry[], orders: ReadonlyMap<string, string[]>) {
+  const next = plan.filter(({ move }) => move.kind !== 'rows' || !orders.has(move.id));
+  for (const [id, order] of orders) {
+    const records = plan.filter(({ move }) => move.kind === 'rows' && move.id === id);
+    const rank = records.at(-1)?.rank;
+    if (rank === undefined || order.length < 2) continue;
+    next.push(entry({ kind: 'rows', id, order }, rank));
+  }
+  return next.sort((x, y) => x.rank - y.rank || (x.key < y.key ? -1 : 1));
+}
+
+// The write of an edit and the records it removes and sets.
+function recorded({
+  raw,
+  edited,
+  current,
+  kept,
+}: {
+  raw: Node;
+  edited: Node;
+  current: readonly PlacementEntry[];
+  kept: readonly PlacementEntry[];
+}): Write {
+  // A record set again under its key replaces it there.
+  const remove = current.filter((record) => !kept.some((each) => each.key === record.key));
+  const set = kept.filter((record) => !current.includes(record));
+  const write: Write = { a: raw, b: edited };
+  if (remove.length) write.remove = remove;
+  if (set.length) write.set = set;
+  return write;
 }
 
 // A move whose target the edit deletes is dropped with it, so a moved table, section or
-// layout stays deletable while other moves remain (DOCE-COLLAB-4.9).
-function writeEdit(raw: Node, b: Node, current: PlacementEntry[]): Write {
+// layout stays deletable while other moves remain (DOCE-COLLAB-4.9). Any other edit is written
+// place by place into the shared order (`writeByPlaces`).
+function writeEdit(
+  raw: Node,
+  b: Node,
+  { current, mayMove }: { current: PlacementEntry[]; mayMove: boolean },
+): Write {
   const edited = withTextEdits(raw, b);
   if (matches(edited, current, b)) return { a: raw, b: edited };
+  const visible = project(raw, current).doc;
   const next = elementPositions(b);
-  const kept = current.filter(
-    ({ move }) => next.has(move.id) && (move.kind !== 'swap' || next.has(move.other)),
-  );
-  const remove = current.filter((record) => !kept.includes(record));
+  const exists = ({ move }: PlacementEntry) =>
+    next.has(move.id) && (move.kind !== 'swap' || next.has(move.other));
+  const placed = mayMove ? retarget(current, visible, b) : current;
+  const kept = placed.filter(exists);
+  const movedRows = (id: string) =>
+    current.some(({ move }) => move.kind === 'rows' && move.id === id);
+  const slots = writeByPlaces(raw, { visible, b, movedRows, rows: 'slots' });
+  if (slots && matches(slots.doc, kept, b))
+    return recorded({ raw, edited: slots.doc, current, kept });
+  const order = mayMove ? writeByPlaces(raw, { visible, b, movedRows, rows: 'order' }) : null;
+  const ordered = order && withRowOrders(kept, order.orders);
+  if (order && ordered && matches(order.doc, ordered, b))
+    return recorded({ raw, edited: order.doc, current, kept: ordered });
+  const unchanged = current.filter(exists);
+  const dropped = current.filter((record) => !unchanged.includes(record));
   const translated =
-    translateEdit(raw, b, { plan: current, kept }) ??
-    (remove.length ? null : unplacedRows(raw, b, current));
+    translateEdit(raw, b, { visible, kept: unchanged }) ??
+    (dropped.length ? null : unplacedRows(raw, b, current));
   if (translated)
-    return remove.length ? { a: raw, b: translated, remove } : { a: raw, b: translated };
-  if (!kept.length) return { a: raw, b, remove: current };
+    return dropped.length ? { a: raw, b: translated, remove: dropped } : { a: raw, b: translated };
+  if (!unchanged.length) return { a: raw, b, remove: current };
   throw conflict('The change overlaps a moved block.');
 }
 
@@ -199,13 +272,21 @@ export function writePlacement(
     options,
   }: {
     change: DeltaBuilderAny;
-    options: { shared?: Type | undefined; move?: Placement | undefined };
+    options: {
+      shared?: Type | undefined;
+      move?: Placement | undefined;
+      mayMove?: boolean | undefined;
+    };
   },
 ) {
   if (!options.shared || a.type !== a.type.schema.topNodeType) return { a, b };
-  const placed = preparePlacement(a, b, { shared: options.shared, move: options.move });
+  const placed = preparePlacement(a, b, {
+    shared: options.shared,
+    move: options.move,
+    mayMove: options.mayMove ?? true,
+  });
   if (!placed) return { a, b };
   for (const record of placed.remove ?? []) change.deleteAttr(record.key);
-  if (placed.set) change.setAttr(placed.set.key, placed.set.move);
+  for (const record of placed.set ?? []) change.setAttr(record.key, record.move);
   return placed;
 }
