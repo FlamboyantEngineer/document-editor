@@ -307,7 +307,6 @@ const ToolbarGroups = memo(function ToolbarGroups({
 }) {
   return (
     <ToolbarRow
-      showEdgeFades
       className={className}
       aria-label={label}
       justify="start"

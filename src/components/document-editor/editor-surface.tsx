@@ -239,7 +239,6 @@ export const EditorSurface = memo(function EditorSurface({
       <Workspace sides={sides} banners={fixed.banners}>
         {props.isScrollable ? (
           <ScrollRegion
-            showEdgeFades
             {...hooks.slot('viewport')}
             ref={setRegion}
             role="region"

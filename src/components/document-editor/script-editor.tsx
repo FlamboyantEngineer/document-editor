@@ -205,7 +205,7 @@ export function ScriptEditor({
         onChange={onScriptChange}
       />
       <Tabs {...hooks.slot('aside')} defaultSelectedKey="preview" size="sm">
-        <TabsList showEdgeFades aria-label={labels.scriptAside}>
+        <TabsList aria-label={labels.scriptAside}>
           <TabsTrigger id="preview">{labels.scriptPreview}</TabsTrigger>
           <TabsTrigger id="reference">{labels.scriptReference}</TabsTrigger>
         </TabsList>

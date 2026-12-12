@@ -46,7 +46,6 @@ export function WorkspaceLayout({
         <div {...workspaceHooks.slot('body')}>
           {parts.preview}
           <DockPanel
-            showEdgeFades
             {...workspaceHooks.slot('panel')}
             label={labels.panel}
             position="end"
