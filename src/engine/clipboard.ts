@@ -79,6 +79,13 @@ function stateAtDrop(view: EditorView, event: DragEvent): EditorState {
   return state.apply(state.tr.setSelection(TextSelection.near(state.doc.resolve(at.pos))));
 }
 
+// Whether a paste holds files and no text or markup, so there was nothing for the filters to drop.
+function filesAlone(event: ClipboardEvent): boolean {
+  const data = event.clipboardData;
+  if (!data?.files.length) return false;
+  return !data.getData('text/plain') && !data.getData('text/html');
+}
+
 /**
  * The clipboard (DOCE-EDITING-5.1): one `transformPasted` pipeline for pastes and drops, word
  * processor HTML cleaned (DOCE-FORMAT-6.2), plain text read one paragraph per line, and copied
@@ -110,7 +117,8 @@ export function createClipboard(
         },
       },
       // An empty replacement would erase the selection even when every pasted node was left out.
-      handlePaste: (_view, _event, slice) => slice.size === 0,
+      // A paste of files alone, such as an image, is left to the handlers after this one.
+      handlePaste: (_view, event, slice) => slice.size === 0 && !filesAlone(event),
       clipboardParser: clipboardParser(schema),
       clipboardSerializer: clipboardSerializer(schema),
       transformPastedHTML: (html, view) =>

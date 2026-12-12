@@ -1,9 +1,9 @@
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
-import { EditorState, type Plugin, TextSelection } from 'prosemirror-state';
+import { EditorState, Plugin, TextSelection } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
-import { clipboardEvent, dragEvent } from '../../test/clipboard-events.js';
+import { clipboardEvent, dataTransfer, dragEvent } from '../../test/clipboard-events.js';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { caretAt, footnoteParts, footnoteState, note } from '../../test/footnote-fixtures.js';
@@ -134,6 +134,26 @@ describe('the paste pipeline', () => {
     pasteHtml(view, '<p><del data-id="s1" data-au="bea">gone</del></p>');
     expect(view.state.doc.eq(doc)).toBe(true);
     expect(view.state.selection.eq(selection)).toBe(true);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.1 leaves a paste of a file alone to the handlers after the clipboard', () => {
+    const doc = parseMarkup('<p>Keep this</p>');
+    const files: string[] = [];
+    const later = new Plugin({
+      props: {
+        handlePaste: (_view, event) => {
+          files.push(...[...(event.clipboardData?.files ?? [])].map((file) => file.name));
+          return true;
+        },
+      },
+    });
+    const view = viewOf(doc, [createClipboard(documentSchema), later], 'this');
+    const image = new File(['png'], 'chart.png', { type: 'image/png' });
+    const event = clipboardEvent('paste', dataTransfer({ files: [image] }));
+    view.someProp('handlePaste', (handle) => handle(view, event, Slice.empty));
+    expect(files).toEqual(['chart.png']);
+    expect(view.state.doc.eq(doc)).toBe(true);
     view.destroy();
   });
 
