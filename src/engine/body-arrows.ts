@@ -63,6 +63,8 @@ function arrowTarget(view: EditorView, key: string, head: ResolvedPos) {
 export function movePastFootnotes(view: EditorView, event: KeyboardEvent): boolean {
   if (!event.key.startsWith('Arrow') || event.isComposing || view.composing || !view.editable)
     return false;
+  // Command+arrows go to a line or document edge, never one block past the notes.
+  if (event.metaKey) return false;
   const { selection } = view.state;
   if (!(selection instanceof TextSelection) || (!selection.empty && !event.shiftKey)) return false;
   const target = arrowTarget(view, event.key, selection.$head);

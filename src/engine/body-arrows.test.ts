@@ -46,6 +46,10 @@ describe('DOCE-PAGINATION-7.32 moving past editable footnotes', () => {
     const end = positionOf(doc, 'Last') + 4;
     const view = editor(end);
     expect(press(view, 'ArrowRight', { isComposing: true })).toBeFalsy();
+    const first = editor(positionOf(doc, 'First') + 5);
+    expect(press(first, 'ArrowDown', { metaKey: true })).toBeFalsy();
+    expect(first.state.selection.head).toBe(positionOf(doc, 'First') + 5);
+    first.destroy();
     expect(press(view, 'ArrowRight')).toBe(true);
     expect(view.state.selection.head).toBe(end);
     const at = positionOf(doc, 'One') + 3;

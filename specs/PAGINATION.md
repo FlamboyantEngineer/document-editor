@@ -680,7 +680,7 @@ Verification: `src/pagination/projection-break.test.ts`
 
 ### DOCE-PAGINATION-7.32 - Body arrows past footnotes
 
-In page and web layouts, arrows moving out of body text across editable footnotes shall continue in the next or previous body, skipping the notes and intervening headers and footers. Up and Down shall leave a paragraph only from its first or last visual line and keep the horizontal position where possible. Shift shall extend the selection to the same destination so typing over it edits only the selected body text. At the end of the last body the caret shall stop before the notes. Arrows within a footnote shall retain their usual behavior.
+In page and web layouts, arrows moving out of body text across editable footnotes shall continue in the next or previous body, skipping the notes and intervening headers and footers. Up and Down shall leave a paragraph only from its first or last visual line and keep the horizontal position where possible. Shift shall extend the selection to the same destination so typing over it edits only the selected body text. At the end of the last body the caret shall stop before the notes. Arrows within a footnote, and Command with an arrow, shall retain their usual behavior.
 
 Implementation: `src/engine/body-arrows.ts`, `src/engine/page-keys.ts`, `src/pagination/projection-input-plugin.ts`
 Verification: `src/engine/body-arrows.test.ts`, `e2e/body-arrows.spec.ts`
