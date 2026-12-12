@@ -5,7 +5,9 @@
 
 import { toggleMark } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
+import { dropPoint } from 'prosemirror-transform';
 import { EditorView } from 'prosemirror-view';
+import { contentStart } from '../src/engine/document-sections.js';
 import { writeDocumentFile } from '../src/model/format/document-format-write.js';
 import type { DocumentFile } from '../src/model/index.js';
 import { requireDefined } from '../src/utils/value-guards.js';
@@ -60,16 +62,24 @@ function pasteOwnSelection(view: EditorView): void {
 }
 
 // Drags the writer's selection to the start of the document, as the view's drop does.
-function dropAtStart(writer: GuardedWriter): void {
+// A drop of the selection at the start of the document: at position 1, before the first page, as
+// the sweeps of a fresh document have always run it; or, with `inContent`, where the slice fits at
+// the start of the first section's content, as a drop there finds it. A sweep after a move drops
+// there, since a block before the first page is a place the moves' records do not hold.
+function dropAtStart(writer: GuardedWriter, inContent: boolean): void {
   const slice = writer.state.selection.content();
   const tr = writer.state.tr.deleteSelection();
-  const start = tr.mapping.map(1);
-  tr.replaceRange(start, start, slice);
+  const start = tr.mapping.map(inContent ? contentStart(writer.state.doc.child(0), 0) : 1);
+  const at = inContent ? (dropPoint(tr.doc, start, slice) ?? start) : start;
+  tr.replaceRange(at, at, slice);
   writer.dispatch(tr.setMeta('uiEvent', 'drop'));
 }
 
 /** What a writer types, pastes, cuts and drags where their selection is. */
-export function inputActions(writer: GuardedWriter): InputAction[] {
+export function inputActions(
+  writer: GuardedWriter,
+  { dropInContent = false }: { dropInContent?: boolean } = {},
+): InputAction[] {
   const typed = ['x', 'word ', '1. ', '# ', '$x$', '``` ', '---'].map((text): InputAction => ({
     id: `type ${text}`,
     run: () => writer.typeWithRules(text),
@@ -90,7 +100,7 @@ export function inputActions(writer: GuardedWriter): InputAction[] {
       id: 'cut',
       run: () => writer.dispatch(writer.state.tr.deleteSelection().setMeta('uiEvent', 'cut')),
     },
-    { id: 'drag to the start', run: () => dropAtStart(writer) },
+    { id: 'drag to the start', run: () => dropAtStart(writer, dropInContent) },
   ];
 }
 

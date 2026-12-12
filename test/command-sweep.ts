@@ -26,7 +26,7 @@ import {
   type ToolbarGroup,
 } from '../src/components/document-editor/toolbar-items.js';
 import { keysOf } from '../src/components/keys-of.js';
-import { createDocumentKeys } from '../src/engine/index.js';
+import { createDocumentKeys, insertDocumentSection, moveTableLine } from '../src/engine/index.js';
 import { decideSuggestions, listSuggestions } from '../src/engine/suggestion-decisions.js';
 import { createMemoryHost } from '../src/host/index.js';
 import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
@@ -222,12 +222,14 @@ interface SweepMode {
   readonly decides: boolean;
   readonly withKeys: boolean;
   readonly template?: TemplateFile | undefined;
+  /** Whether a drag drops in the first content rather than before the first page. */
+  readonly dropInContent?: boolean;
 }
 
 /** Every action the writer is offered where their selection is. */
 export function actionsAt(
   writer: GuardedWriter,
-  { suggesting, decides, withKeys, template }: SweepMode,
+  { suggesting, decides, withKeys, template, dropInContent = false }: SweepMode,
   openDialog: () => void,
 ) {
   const view = viewOf(writer);
@@ -261,7 +263,7 @@ export function actionsAt(
     id: name,
     run: () => writer.key(name),
   }));
-  const inputs = inputActions(writer).map(({ id, run }): SweepAction => ({
+  const inputs = inputActions(writer, { dropInContent }).map(({ id, run }): SweepAction => ({
     source: 'input',
     id,
     run,
@@ -282,6 +284,62 @@ export function actionsAt(
 }
 
 const OTHER: WriterRights = { edit: true, suggest: true, comment: true, decide: true };
+
+/**
+ * A move made in the room before a sweep, so that the room holds a placement record
+ * (DOCE-COLLAB-4.9): a section started at the second block of the first section, or the last row of
+ * the first table of three rows or more moved up one; made by the swept writer or the other.
+ */
+export interface PreparedMove {
+  readonly move: 'split' | 'rows';
+  readonly by: 'writer' | 'other';
+}
+
+// The first table of three rows or more, and where it starts.
+function tableToMove(doc: Node) {
+  let found: { pos: number; rows: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (!found && node.type.spec.tableRole === 'table' && node.childCount >= 3)
+      found = { pos, rows: node.childCount };
+    return !found;
+  });
+  return found as { pos: number; rows: number } | null;
+}
+
+// Where the first text of the first section's second or later block is.
+function secondBlockText(doc: Node): number | null {
+  let at: number | null = null;
+  doc.descendants((node, pos, parent) => {
+    if (at !== null || node.isText) return false;
+    if (parent?.type.name !== 'page_content') return true;
+    if (doc.resolve(pos).index() < 1) return false;
+    if (node.isTextblock) at = pos + 1;
+    else
+      node.descendants((child, offset) => {
+        if (at === null && child.isTextblock) at = pos + 1 + offset + 1;
+        return at === null;
+      });
+    return false;
+  });
+  return at;
+}
+
+// Makes the move as the writer, and says whether it changed the document.
+function prepare(writer: GuardedWriter, move: PreparedMove['move']): boolean {
+  const before = writer.state.doc;
+  if (move === 'rows') {
+    const table = tableToMove(before);
+    if (!table) return false;
+    const line = { table: table.pos, axis: 'row', index: table.rows - 1 } as const;
+    writer.run(moveTableLine(line, table.rows - 2));
+  } else {
+    const at = secondBlockText(before);
+    if (at === null) return false;
+    writer.select(at);
+    writer.run(insertDocumentSection(BASE_TEMPLATE, null));
+  }
+  return !writer.state.doc.eq(before);
+}
 const settled = () =>
   new Promise((resolve) => {
     setTimeout(resolve, 0);
@@ -302,13 +360,23 @@ export async function sweepActions(
     keys = true,
     places = 'all',
     template,
-  }: { keys?: boolean; places?: SweptPlaces; template?: TemplateFile } = {},
+    prepared,
+    dropInContent = prepared !== undefined,
+  }: {
+    keys?: boolean;
+    places?: SweptPlaces;
+    template?: TemplateFile;
+    prepared?: PreparedMove;
+    /** Whether a drag drops in the first content (by default after a prepared move only). */
+    dropInContent?: boolean;
+  } = {},
 ): Promise<SweepRow[]> {
   const mode = {
     suggesting: rights.suggesting ?? false,
     decides: rights.decide,
     withKeys: keys,
     template,
+    dropInContent,
   };
   // Whether the last run left the room holding another document than the writer's.
   let diverged = false;
@@ -320,6 +388,9 @@ export async function sweepActions(
       template ? { template } : {},
     );
     made.sync();
+    if (prepared && !prepare(made.writers[prepared.by], prepared.move))
+      throw new Error(`The ${prepared.move} move does not apply to this document.`);
+    if (prepared) made.sync();
     return made;
   };
   let room = make();
@@ -417,6 +488,58 @@ const OUTSIDE_THE_DOCUMENT = new Set([
   'go-to-target',
   'next-issue',
 ]);
+
+// Each run by its place, where it was offered, its id, and which of the same at that place it is.
+function runKeys(rows: readonly SweepRow[]) {
+  const seen = new Map<string, number>();
+  return rows.map((row) => {
+    const key = `${row.place} :: ${row.source} :: ${row.id}`;
+    const nth = seen.get(key) ?? 0;
+    seen.set(key, nth + 1);
+    return `${key} :: ${String(nth)}`;
+  });
+}
+
+/**
+ * The runs that changed the document in a sweep without a move, `control`, and change nothing in
+ * the same sweep after one (`PreparedMove`), with the reason the editor gave, if it gave one.
+ */
+export function declinedAfterMove(control: readonly SweepRow[], moved: readonly SweepRow[]) {
+  const changed = new Set(runKeys(control).filter((_, i) => control[i]?.changed));
+  return runKeys(moved).flatMap((key, i) => {
+    const row = moved[i];
+    return row && !row.changed && changed.has(key) ? [`${key}: ${row.refusal ?? 'no reason'}`] : [];
+  });
+}
+
+// The writer's undo takes back their own move first, and the sweep's redo then has none to redo:
+// after a move by the swept writer, the history actions are not compared with the control.
+const HISTORY = /:: (key :: (Mod-z|Mod-y|Mod-Shift-z)|\w+ :: (\w+ > )?history > (undo|redo)) ::/;
+
+/**
+ * Every action an editor is offered at every kind of place of a regression document, swept in a
+ * room without a move and again after `move` by each writer (`PreparedMove`): by who moved, the
+ * runs that changed the document without the move and nothing after it, and the runs the room
+ * cut the writer off at.
+ */
+export async function sweepAfterMoves(name: string, move: PreparedMove['move']) {
+  const file = sweptDocument(name);
+  // Without a move, with the same drops, as the runs after it.
+  const control = await sweepActions(file, OTHER, { dropInContent: true });
+  const after = async (by: PreparedMove['by']) => {
+    const runs = await sweepActions(file, OTHER, { prepared: { move, by } });
+    const declined = declinedAfterMove(control, runs);
+    return {
+      declined: by === 'writer' ? declined.filter((run) => !HISTORY.test(run)) : declined,
+      cutOff: runs.filter((run) => run.cutOff),
+    };
+  };
+  const found = {
+    changed: control.filter((run) => run.changed).length,
+    after: { other: await after('other'), writer: await after('writer') },
+  };
+  return found;
+}
 
 /**
  * The actions offered at some place that changed nothing at any: neither the document, nor the

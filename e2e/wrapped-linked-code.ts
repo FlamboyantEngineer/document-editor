@@ -2,7 +2,7 @@
 // of each linked code block's code: long highlighted lines, one with an emoji no served font draws,
 // numbered from line 998 so the gutter widens to four digits, and a final line feed.
 
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import { waitForLab } from './fixtures.js';
 
@@ -34,19 +34,24 @@ export async function loadWrappedLinkedCode(page: Page): Promise<void> {
     },
     { code: CODE, language: 'typescript', startLine: 998 },
   );
-  // The lab stays marked ready from the document before: wait for the pages to show the code's
-  // lines and settle, or a quick read finds the pages of no document yet.
-  await page.waitForFunction(
-    (line) =>
-      document.querySelector('.de-document-editor')?.getAttribute('data-layout-state') ===
-        'settled' &&
-      window.regressionLab
-        .textLines()
-        .some((each) =>
-          each.blocks.some((block) => block.lines?.some(({ text }) => text.includes(line))),
-        ),
-    'const short = 1;',
-    { polling: 50 },
-  );
+  // The lab stays marked ready from the document it held: wait for the new editor's settled pages
+  // to show the wrapped code, so that no test reads the lines while it opens.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll('.de-document-editor')].every(
+            (editor) => editor.getAttribute('data-layout-state') === 'settled',
+          ) &&
+          window.regressionLab
+            .textLines()
+            .some((each) =>
+              each.blocks.some((block) =>
+                block.lines?.some((line) => line.text.includes('station')),
+              ),
+            ),
+      ),
+    )
+    .toBe(true);
   await waitForLab(page);
 }
