@@ -3,12 +3,8 @@
 
 import { BooleanField } from '@flamboyantengineer/ui-components/boolean-field';
 import { ColorField } from '@flamboyantengineer/ui-components/color-field';
-import {
-  type Key,
-  PageLandscapeGlyph,
-  PagePortraitGlyph,
-} from '@flamboyantengineer/ui-components/core';
-import { defaultFieldMenu, type FieldMenuEntry } from '@flamboyantengineer/ui-components/field';
+import { PageLandscapeGlyph, PagePortraitGlyph } from '@flamboyantengineer/ui-components/core';
+import { defaultFieldMenu, FieldMenus } from '@flamboyantengineer/ui-components/field/menus';
 import { NumberField } from '@flamboyantengineer/ui-components/number-field';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
@@ -87,9 +83,6 @@ export interface ControlProps extends SettingRowProps {
     /** The rule of the template the setting breaks, in the validator's words. */
     readonly errorMessage: string | undefined;
     readonly showHelpButton: false;
-    /** The field's context menu: its own, then inheriting again while it has a value of its own. */
-    readonly menu: readonly FieldMenuEntry[];
-    readonly onMenuAction: (key: Key) => void;
   };
   placeholder: string | undefined;
 }
@@ -267,15 +260,6 @@ export function SettingControl(props: SettingRowProps): ReactNode {
         : undefined,
     showHelpButton: false as const,
     errorMessage: problem,
-    menu: [
-      ...defaultFieldMenu,
-      ...(isUnset(value) || hasNothing(inherited)
-        ? []
-        : [{ id: INHERIT, label: labels.resetToInherited }]),
-    ],
-    onMenuAction: (key: Key) => {
-      if (key === INHERIT) props.onChange(null);
-    },
   };
   const Control = CONTROLS[props.setting.kind.type];
   const inherits = isUnset(value) && !hasNothing(inherited);
@@ -287,7 +271,18 @@ export function SettingControl(props: SettingRowProps): ReactNode {
         inherits && props.inheritedFrom ? labels.inheritedTitle(props.inheritedFrom) : setting.tip
       }
     >
-      <Control {...props} fieldLabels={labels} common={common} placeholder={placeholder} />
+      <FieldMenus
+        menu={
+          isUnset(value) || hasNothing(inherited)
+            ? defaultFieldMenu
+            : [...defaultFieldMenu, { id: INHERIT, label: labels.resetToInherited }]
+        }
+        onMenuAction={(key) => {
+          if (key === INHERIT) props.onChange(null);
+        }}
+      >
+        <Control {...props} fieldLabels={labels} common={common} placeholder={placeholder} />
+      </FieldMenus>
     </span>
   );
 }

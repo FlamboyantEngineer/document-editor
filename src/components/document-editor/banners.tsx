@@ -336,6 +336,7 @@ export const DocumentBanners = memo(function DocumentBanners(props: DocumentBann
   if (shown.length === 0) return null;
   return (
     <ScrollRegion
+      showEdgeFades
       ref={region}
       {...hooks.slot('banners')}
       role="region"

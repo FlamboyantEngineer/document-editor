@@ -109,7 +109,7 @@ test.describe('comments lab', () => {
     const box = await anchor.first().boundingBox();
     if (!box) throw new Error('The anchor should be laid out.');
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(thread).toHaveAttribute('data-active', 'true');
+    await expect(thread).toHaveAttribute('data-current', 'true');
     await expect
       .poll(async () => Math.abs((await top(thread)) - (await top(anchor.first()))))
       .toBeLessThan(16);
@@ -411,7 +411,7 @@ test.describe('comments lab', () => {
       before,
     );
     await expect(page.getByRole('textbox', { name: 'Sample document' })).toBeFocused();
-    await expect(card(page, 'Is one second measured')).toHaveAttribute('data-active', 'true');
+    await expect(card(page, 'Is one second measured')).toHaveAttribute('data-current', 'true');
   });
 
   test('DOCE-COMMENTS-3.6 draws the anchor holding the caret as active', async ({ lab, page }) => {
@@ -600,7 +600,7 @@ test.describe('comments lab', () => {
     await page.getByRole('button', { name: 'Answer the first comment' }).click();
     const panel = page.getByRole('region', { name: 'All comments' });
     const thread = card(page, 'Is one second measured');
-    await expect(thread).toHaveAttribute('data-active', 'true');
+    await expect(thread).toHaveAttribute('data-current', 'true');
     await expect(panel.locator('[data-highlighted="true"]')).toContainText(
       'Is one second measured',
     );

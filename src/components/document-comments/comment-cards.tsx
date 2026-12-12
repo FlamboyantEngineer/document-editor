@@ -238,7 +238,6 @@ export function renderEntries({
   context: CardContext;
   onRemove?: (() => Promise<void>) | undefined;
 }) {
-  const { people } = context.comments;
   const renderCard = mentionCardOf(context);
   // A reply still being written, or that failed, shows as an activity row instead.
   return thread.entries.map((entry, index) =>
@@ -248,12 +247,14 @@ export function renderEntries({
         id={entryElementId(cardId, entry.id)}
         // A comment an assistant wrote names it, for the host to mark it so.
         data-agent={entry.agent}
-        author={people.get(entry.author) ?? { name: context.labels.someone }}
+        author={context.comments.people.get(entry.author) ?? { name: context.labels.someone }}
         time={entry.createdAt}
         text={entry.text}
         isEdited={Boolean(entry.editedAt)}
         reactions={<Reactions thread={thread} entry={entry} context={context} />}
         menuItems={context.commentActions?.({ thread, entry, index })}
+        // The thread's activity row already reports a refused delete without confirmation.
+        onDeleteError={() => undefined}
         {...entryActions(thread, { entry, index }, { context, onRemove })}
       >
         <CommentText

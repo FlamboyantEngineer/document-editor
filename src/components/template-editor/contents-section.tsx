@@ -72,7 +72,7 @@ const STEPS = [
 function AllLevelsCard({ context, scope }: { context: Rows; scope: readonly string[] }) {
   const path = [...scope, 'levels'];
   return (
-    <PropertyCard name="All levels">
+    <PropertyCard title="All levels">
       <PropertyRow label="Levels" unit="pt" hint="Sets every level when edited">
         <PropertyStrip>
           {STEPS.map(([key, letter, label]) => (

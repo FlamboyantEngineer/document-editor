@@ -112,6 +112,7 @@ export function TemplateSectionTabs(props: SectionTabsProps) {
   return (
     <>
       <TabsList
+        showEdgeFades
         aria-label={labels.scopes}
         onAdd={isDisabled ? undefined : () => insert(sections.length)}
         onRename={(key, text) => {

@@ -302,6 +302,7 @@ const PanelShell = memo(function PanelShell({ props, latest }: PanelShellProps) 
   const mainRoom = props.minMainSize ?? pageRoom(props.template, room);
   return (
     <DockPanel
+      showEdgeFades
       ref={panel}
       {...hooks.root({ className: props.className })}
       label={props.label ?? (props.position === 'start' ? labels.startPanel : labels.endPanel)}
