@@ -79,6 +79,12 @@ const ASSETS: AssetAdapter = {
     }),
 };
 
+function emptyAssetSearch() {
+  return vi
+    .fn<NonNullable<AssetAdapter['search']>>()
+    .mockResolvedValue({ ok: true, value: { items: [] } });
+}
+
 function uploadResult(id: string): Awaited<ReturnType<AssetAdapter['upload']>> {
   return { ok: true, value: { id, url: '', name: `${id}.png`, mediaType: 'image/png' } };
 }
@@ -193,6 +199,20 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
     expect(choose()).toBeInTheDocument();
     rerender(<FigureDialog {...props} />);
     expect(choose()).not.toBeInTheDocument();
+  });
+
+  it('DOCE-OBJECTS-1.4 repeats the open picker query when the host changes sources', async () => {
+    const user = userEvent.setup();
+    const props = { view: editorView(), labels: DEFAULT_EDITOR_LABELS, onClose: () => {} };
+    const first = emptyAssetSearch();
+    const second = emptyAssetSearch();
+    const { rerender } = render(<FigureDialog {...props} assets={{ ...ASSETS, search: first }} />);
+    await user.click(screen.getByRole('button', { name: 'Choose an image…' }));
+    await user.type(await screen.findByRole('searchbox'), 'panel');
+    await waitFor(() => expect(first).toHaveBeenCalledWith('panel', expect.anything()));
+    rerender(<FigureDialog {...props} assets={{ ...ASSETS, search: second }} />);
+    await waitFor(() => expect(second).toHaveBeenCalledWith('panel', expect.anything()));
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
   it('DOCE-OBJECTS-1.4 inserts the selected snapshot when an older search settles last', async () => {

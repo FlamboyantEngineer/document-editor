@@ -136,14 +136,15 @@ function AssetBrowser({
   onPick: (asset: PickedAsset) => void;
 }) {
   const [isOpen, setOpen] = useState(false);
-  const { load, found } = useAssetSearch(search);
+  const { load, found, searchKey } = useAssetSearch(search);
   return (
     <PopoverTrigger isOpen={isOpen} onOpenChange={setOpen}>
       <Button data-item="choose-image">{labels.chooseImage}</Button>
       <Popover placement="bottom start" aria-label={labels.chooseImage} isNonModal>
         <AssetPicker
           aria-label={labels.chooseImage}
-          search={load}
+          loadItems={load}
+          searchKey={searchKey}
           onCancel={() => setOpen(false)}
           onSelect={(item) => {
             const asset = found(item);

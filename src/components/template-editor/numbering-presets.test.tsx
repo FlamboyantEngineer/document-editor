@@ -42,6 +42,8 @@ describe('numbering formats', () => {
     await user.click(field);
     await user.click(await screen.findByRole('option', { name: /I\., II\., III\./ }));
     expect(changes.at(-1)).toBe('I.');
+    expect(field).toHaveValue('I.');
+    expect(field).toHaveAttribute('aria-expanded', 'false');
     await user.clear(field);
     await user.type(field, 'Ab.1x');
     // A format keeps only what numbers, and a typed one waits for Enter.
@@ -51,6 +53,27 @@ describe('numbering formats', () => {
     expect(changes.at(-1)).toBe('I.');
     await user.keyboard('{Enter}');
     expect(changes.at(-1)).toBe('A.1');
+  });
+
+  it('DOCE-TEMPLATE-EDITOR-1.7 restores the format with Escape and writes only once on leaving', async () => {
+    const user = userEvent.setup();
+    const changes: JsonValue[] = [];
+    render(
+      <>
+        <FormatField changes={changes} />
+        <button type="button">Next setting</button>
+      </>,
+    );
+    const field = screen.getByRole('combobox', { name: 'Format' });
+    const next = screen.getByRole('button', { name: 'Next setting' });
+    await user.type(field, '1-i');
+    if (field.getAttribute('aria-expanded') === 'true') await user.keyboard('{Escape}');
+    await user.keyboard('{Escape}');
+    expect(field).toHaveValue('');
+    expect(changes).toEqual([]);
+    await user.type(field, 'A_i');
+    await user.click(next);
+    expect(changes).toEqual(['A_i']);
   });
 
   it('DOCE-TEMPLATE-EDITOR-1.7 keeps the separators . - ) _ and the space, and nothing else', async () => {

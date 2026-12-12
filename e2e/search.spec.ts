@@ -302,8 +302,11 @@ test.describe('find bar on a long document', () => {
     await page.keyboard.press('ControlOrMeta+f');
     await page.getByRole('searchbox', { name: 'Find in document' }).fill('the');
     const bar = page.locator('.de-document-editor__find');
-    await expect(bar).toContainText(/\d+ of \d{4,}/);
-    const total = Number(/of (\d+)/.exec((await bar.textContent()) ?? '')?.[1]);
+    // The find bar groups digits by the locale: 6,094.
+    await expect(bar).toContainText(/\d+ of \d{1,3}(,\d{3})+/);
+    const total = Number(
+      /of ([\d,]+)/.exec((await bar.textContent()) ?? '')?.[1]?.replaceAll(',', ''),
+    );
     // The marks on screen.
     const shown = () =>
       matches(page).evaluateAll(
@@ -322,6 +325,6 @@ test.describe('find bar on a long document', () => {
     }
     // Fewer marks are drawn than there are matches; the count is every match.
     expect(await matches(page).count()).toBeLessThan(total);
-    await expect(bar).toContainText(`of ${String(total)}`);
+    await expect(bar).toContainText(`of ${total.toLocaleString('en-US')}`);
   });
 });

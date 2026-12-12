@@ -181,7 +181,7 @@ function CustomStyleCard({
   const scope: StyleScope = { context: rowsContext, path: ['styles', 'custom', name] };
   return (
     <PropertyCard
-      name={name}
+      title={name}
       summary={
         state === 'own' ? styleSummary(scope) : `${styleSummary(scope)} · ${labels.inheritedStyle}`
       }
