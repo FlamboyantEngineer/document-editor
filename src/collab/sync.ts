@@ -10,6 +10,7 @@ import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { isDerivedTransaction } from '../engine/transaction-kind.js';
 import type { RoomOrigin } from '../host/session-adapters.js';
 import { transactionMeta } from '../utils/transaction-meta.js';
+import { keepElementIndexesThrough } from './element-index.js';
 import { holdDuringGestures } from './gesture-hold.js';
 import { readHistoryChange } from './history-sends.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
@@ -167,7 +168,12 @@ export function createRoomSync({
       init: () => NOT_TRACKING,
       // The steps since the document the shared document last agreed with, so local changes the
       // binding has not sent yet can be moved after changes that reach the editor first.
-      apply: (tr, value) => (tr.docChanged && binding ? tracked(tr, value, binding) : value),
+      apply: (tr, value) => {
+        if (!tr.docChanged || !binding) return value;
+        // Carets convert through the editor's document by element ids (DOCE-COLLAB-4.9).
+        keepElementIndexesThrough(tr);
+        return tracked(tr, value, binding);
+      },
     },
     view(view) {
       // One view at a time takes the shared document's changes: a second binding would replay

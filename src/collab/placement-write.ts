@@ -10,10 +10,10 @@ import { validId } from '../engine/element-id-counts.js';
 import { type Placement, placementOf } from '../engine/placement.js';
 import { listDocumentSections } from '../model/index.js';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { readPhysical } from './delta.js';
 import { entry, type PlacementEntry, planOf, type RoomPlacement } from './placement-plan.js';
 import { translate } from './placement-positions.js';
 import { elementPositions, project } from './placement-read.js';
+import { readRoomReading, storedOrderAfter } from './room-reading.js';
 
 /** A relocation which would require overwriting a live shared subtree. */
 export const placementConflict = Symbol('placement conflict');
@@ -156,7 +156,7 @@ function preparePlacement(
   move ??= placementOf(b);
   const current = planOf(shared);
   if (!current && !move) return null;
-  const raw = current ? (readPhysical(a.type.schema, shared) ?? a) : a;
+  const raw = current ? (readRoomReading(a.type.schema, shared)?.physical ?? a) : a;
   const plan = current ?? [];
   if (move) {
     const moved = addMove(raw, b, { plan, move });
@@ -168,12 +168,20 @@ function preparePlacement(
     }
     throw conflict('The moved content cannot be placed safely.');
   }
-  return current ? writeEdit(raw, b, current) : null;
+  return current ? writeEdit(raw, b, { current, a, shared }) : null;
 }
 
 // A move whose target the edit deletes is dropped with it, so a moved table, section or
 // layout stays deletable while other moves remain (DOCE-COLLAB-4.9).
-function writeEdit(raw: Node, b: Node, current: PlacementEntry[]): Write {
+function writeEdit(
+  raw: Node,
+  b: Node,
+  { current, a, shared }: { current: PlacementEntry[]; a: Node; shared: Type },
+): Write {
+  // Typing into the kept reading: the stored order with the typed textblocks, which the moves lay
+  // over as `b` (DOCE-COLLAB-4.9).
+  const carried = storedOrderAfter(a.type.schema, shared, { a, b });
+  if (carried) return { a: raw, b: carried };
   const edited = withTextEdits(raw, b);
   if (matches(edited, current, b)) return { a: raw, b: edited };
   const next = elementPositions(b);

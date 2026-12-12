@@ -4,18 +4,20 @@ import type { Type } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { Transform } from 'prosemirror-transform';
-import { readPhysical } from './delta.js';
+import { type ElementAt, findElement, identity } from './element-index.js';
 import { planOf } from './placement-plan.js';
-import { elementPositions, identity } from './placement-read.js';
+import { readRoomReading } from './room-reading.js';
 import type { ChangedRange } from './step-ranges.js';
 
 // Where a node starts in the other reading: by its own ID, or for a wrapper without one (a
 // table's figure) by its first identified descendant at the same offset in the same wrapper.
-function startOf(node: Node, targets: ReadonlyMap<string, { node: Node; pos: number }>) {
+type Targets = (id: string) => ElementAt | undefined;
+
+function startOf(node: Node, targets: Targets) {
   const id = identity(node);
-  if (id) return targets.get(id)?.pos ?? null;
+  if (id) return targets(id)?.pos ?? null;
   const inner = firstIdentified(node);
-  const target = inner && targets.get(inner.id);
+  const target = inner && targets(inner.id);
   return target ? target.pos - inner.offset : null;
 }
 
@@ -31,24 +33,24 @@ function firstIdentified(node: Node): { id: string; offset: number } | null {
 }
 
 // The same node's edges in the other reading, when it is the same kind of node there.
-function boundary(to: Node, node: Node, targets: ReadonlyMap<string, { node: Node; pos: number }>) {
+function boundary(to: Node, node: Node, targets: Targets) {
   const start = startOf(node, targets);
   const placed = start !== null && start >= 0 ? to.nodeAt(start) : null;
   if (start === null || placed?.type !== node.type) return null;
   return { start, end: start + placed.nodeSize };
 }
 
-/** A coordinate map for one reading, with no walk when both orders coincide. */
+/** A coordinate map for one reading, finding each element by the reading's index. */
 export function translate(from: Node, to: Node) {
   if (from === to) return (pos: number) => pos;
-  const targets = elementPositions(to);
+  const targets = (id: string) => findElement(to, id);
   return (pos: number): number | null => {
     if (!Number.isInteger(pos) || pos < 0 || pos > from.content.size) return null;
     const here = from.resolve(pos);
     for (let depth = here.depth; depth > 0; depth--) {
       const parent = here.node(depth);
       const id = identity(parent);
-      const target = id && targets.get(id);
+      const target = id && targets(id);
       if (target && parent.content.eq(target.node.content))
         return target.pos + pos - here.before(depth);
     }
@@ -64,7 +66,7 @@ export function translate(from: Node, to: Node) {
 
 /** The unplaced reading for a document whose visible blocks may have moved. */
 export function sharedOrder(root: Type, doc: Node): Node {
-  return planOf(root) ? (readPhysical(doc.type.schema, root) ?? doc) : doc;
+  return planOf(root) ? (readRoomReading(doc.type.schema, root)?.physical ?? doc) : doc;
 }
 
 /** A replay which restores the room after a local placement could not be represented. */
