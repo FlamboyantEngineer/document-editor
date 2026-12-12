@@ -36,6 +36,9 @@ async function act(user: ReturnType<typeof userEvent.setup>, text: string, actio
 const settleEntry: CommentStoreAdapter['settleEntry'] = () =>
   Promise.resolve({ ok: false, error: { kind: 'denied' } });
 
+const refuseDelete = () =>
+  Promise.resolve({ ok: false, error: { kind: 'denied', message: 'Delete denied.' } } as const);
+
 // A host whose open thread has these comments after its opening one, and which settles replies.
 function hostWith(entries: CommentEntry[], fields: Partial<CommentThread> = {}) {
   const open = thread('open', 'open', 'Is blue right?');
@@ -116,6 +119,29 @@ describe('Comment records', () => {
       within(readOnly).queryByRole('textbox', { name: 'Reply', hidden: true }),
     ).not.toBeInTheDocument();
   });
+
+  it.each(['Is blue right?', 'Still unsure.'])(
+    'DOCE-COMMENTS-2.15 DOCE-COMMENTS-2.33 reports a refused immediate delete of "%s" once and keeps its thread and anchor',
+    async (text) => {
+      const user = userEvent.setup();
+      const { host } = hostWith([
+        { id: 'r1', author: 'ada', text: 'Still unsure.', createdAt: '2026-01-02T03:06:00Z' },
+      ]);
+      const comments = { ...host.comments, remove: refuseDelete, removeEntry: refuseDelete };
+      render(<Harness host={{ ...host, comments }} options={{ confirmsDelete: false }} />);
+      await act(user, text, 'Delete');
+      const card = within(margin()).getByRole('group', { name: 'Comment thread' });
+      const cancel = await within(card).findByRole('button', { name: 'Cancel' });
+      expect(cancel.closest('li')).toHaveTextContent('Delete denied.');
+      expect(within(card).getByText('Is blue right?')).toBeInTheDocument();
+      expect(within(card).getByText('Still unsure.')).toBeInTheDocument();
+      expect(
+        listCommentAnchors(expectPresent(seen.state).doc).map((each) => each.thread),
+      ).toContain('open');
+      await user.click(cancel);
+      expect(within(card).queryByText('Delete denied.')).not.toBeInTheDocument();
+    },
+  );
 
   it('DOCE-COMMENTS-2.32 keeps a deleted reply and a deleted thread as records, shown nowhere', async () => {
     const user = userEvent.setup();

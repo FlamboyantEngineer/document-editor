@@ -92,7 +92,7 @@ Verification: `test/bundle-budgets.test.ts`
 
 ### DOCE-ENTRY-2.7 - Packed client entry and UI peer
 
-The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the packed package. The manifest shall require the base component library at the same exact Git commit used in development. `npm run check:consumer` shall install the packed editor with strict peers and load the client entry against that commit and import each public JavaScript subpath from the installed tarball.
+The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the packed package. The manifest’s peer and development pins and the lockfile shall agree on one exact Git commit of the base component library. Each packed consumer install, including the locked reinstall, shall verify npm’s installed UI resolution and any `gitHead` in the installed package against that commit. `npm run check:consumer` shall install the packed editor with strict peers and load the client entry against that commit and import each public JavaScript subpath from the installed tarball.
 
 A store-only consumer shall resolve the root declarations and run a session in Node without either optional room peer. The shared session factories belong to `./room` (DOCE-SESSION-3.1). The packed consumer check shall resolve the declarations and bundle both installations with Webpack and esbuild, including dynamically imported modules.
 

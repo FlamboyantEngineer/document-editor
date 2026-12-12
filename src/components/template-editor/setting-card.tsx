@@ -40,10 +40,10 @@ export const SettingCard = memo(
         {rows(context, path, card.settings ?? [])}
       </>
     );
-    if (card.inline) return <PropertyGroup heading={card.title}>{content}</PropertyGroup>;
+    if (card.inline) return <PropertyGroup title={card.title}>{content}</PropertyGroup>;
     return (
       <PropertyCard
-        name={card.title}
+        title={card.title}
         summary={card.style?.includes('font') ? styleSummary(style) : undefined}
         isOverridden={isOverridden}
       >

@@ -3,14 +3,14 @@
 // editor restyles once per edit rather than per key; Escape puts the template's value back, a draft
 // that is not valid shows why and is never committed, and an emptied field inherits again.
 
-import { ComboboxField } from '@flamboyantengineer/ui-components/combobox';
+import { type ComboboxEntry, ComboboxField } from '@flamboyantengineer/ui-components/combobox';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { isComposingKey } from '@flamboyantengineer/ui-components/utils';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { isString, type JsonValue } from '../../utils/value-guards.js';
 import type { MeasuredStyle } from '../measured-style.js';
-import { NUMBERING_OPTIONS } from './numbering-presets.js';
+import { NUMBERING_OPTIONS, NUMBERING_PRESETS } from './numbering-presets.js';
 import type { ControlProps } from './setting-controls.js';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
@@ -107,41 +107,14 @@ export function LengthControl(props: ControlProps) {
   );
 }
 
-// Commits a combobox's text on Enter and puts the value back on Escape, unless its list took the
-// key, and commits the text once focus leaves the input; the combobox takes no key or focus props,
-// so its input is listened to.
-function useComboboxDraft(
-  draft: { text: string; commit: (text: string) => void },
-  revert: () => void,
-) {
-  const input = useRef<HTMLInputElement>(null);
-  const latest = useRef({ draft, revert });
-  useEffect(() => {
-    latest.current = { draft, revert };
-  }, [draft, revert]);
-  useEffect(() => {
-    const element = input.current;
-    if (!element) return;
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      // An open list takes Escape, which closes it, and Enter on an option, which picks it.
-      const isOpen = element.getAttribute('aria-expanded') === 'true';
-      const isOnOption = isOpen && element.hasAttribute('aria-activedescendant');
-      if (isComposingKey(event) || event.defaultPrevented) return;
-      const now = latest.current;
-      if (event.key === 'Enter' && !isOnOption) now.draft.commit(now.draft.text);
-      if (event.key === 'Escape' && !isOpen) now.revert();
-    };
-    const onBlur = () => {
-      latest.current.draft.commit(latest.current.draft.text);
-    };
-    element.addEventListener('keydown', onKeyDown);
-    element.addEventListener('blur', onBlur);
-    return () => {
-      element.removeEventListener('keydown', onKeyDown);
-      element.removeEventListener('blur', onBlur);
-    };
-  }, []);
-  return input;
+// A preset's key is its format. Custom text is limited to the same numbering characters.
+const formatOf = (entry: ComboboxEntry) =>
+  entry === null ? '' : 'id' in entry ? String(entry.id) : cleanNumbering(entry.text);
+
+// Returning a picked option as typed text would start a new search as the list closes.
+function savedFormat(text: string): ComboboxEntry {
+  if (!text) return null;
+  return NUMBERING_PRESETS.includes(text) ? { id: text } : { text };
 }
 
 /** A numbering format, typed or picked from the formats offered with the numbers each gives. */
@@ -149,7 +122,20 @@ export function NumberingControl(props: ControlProps) {
   const { setting, value, common, placeholder } = props;
   const check = (text: string) => setting.check?.(text) ?? null;
   const draft = useDraftField(props, (text) => ({ value: text, problem: check(text) }));
-  const input = useComboboxDraft(draft, () => draft.setText(shown(value)));
+  const saved = savedFormat(draft.field.committedValue);
+  // Tab can move to Clear without leaving the field. Escape belongs to an open list first.
+  const input = useRef<HTMLInputElement>(null);
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || isComposingKey(event)) return;
+    if (event.key === 'Tab') draft.commit(draft.text);
+    if (event.key === 'Escape' && input.current?.getAttribute('aria-expanded') !== 'true')
+      draft.setText(shown(value));
+  });
+  useEffect(() => {
+    const element = input.current;
+    element?.addEventListener('keydown', onKey);
+    return () => element?.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <ComboboxField
       {...common}
@@ -157,14 +143,16 @@ export function NumberingControl(props: ControlProps) {
       allowsCustomValue
       menuTrigger="focus"
       defaultItems={NUMBERING_OPTIONS}
-      inputValue={draft.text}
+      tracksChanges
+      changeLayout="hidden"
+      committedValue={saved}
+      value={
+        draft.text === draft.field.committedValue ? saved : draft.text ? { text: draft.text } : null
+      }
       placeholder={draft.text === '' ? placeholder : undefined}
       errorMessage={draft.problem ?? check(shown(value)) ?? common.errorMessage}
-      // A format picked from the list is committed at once.
-      onChange={(id) => {
-        if (isString(id)) draft.commit(id);
-      }}
-      onInputChange={(text) => draft.setText(cleanNumbering(text))}
+      onChange={(entry) => draft.setText(formatOf(entry))}
+      onCommit={(entry) => draft.commit(formatOf(entry))}
     />
   );
 }

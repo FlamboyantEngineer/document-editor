@@ -33,6 +33,20 @@ for (const [name, version] of Object.entries(tested.packages)) {
     assert.equal(range, version, `${name}: peer ${range}, tested ${version}.`);
 }
 
+// Different commits share the same package version. Check what npm actually prepared.
+async function checkUiCommit(directory) {
+  const name = '@flamboyantengineer/ui-components';
+  const installed = await read(join(directory, 'node_modules', name, 'package.json'));
+  // npm can prepare a GitHub archive without a checkout or a gitHead stamp.
+  const lock = await read(join(directory, 'node_modules', '.package-lock.json'));
+  const resolved = lock.packages[`node_modules/${name}`].resolved;
+  const expected = pins[name].split('#')[1];
+  assert.equal(resolved.split('#')[1], expected, `Unexpected UI resolution in ${directory}`);
+  if (installed.gitHead !== undefined) {
+    assert.equal(installed.gitHead, expected, `Unexpected UI gitHead in ${directory}`);
+  }
+}
+
 // Every copy of the shared packages in one walk of the installed tree, nested copies included.
 async function collectCopies(directory, copies) {
   const modules = join(directory, 'node_modules');
@@ -73,10 +87,10 @@ try {
       private: true,
       type: 'module',
       dependencies: storeOnly,
-      overrides: tested.toolingOverrides,
     }),
   );
   runNpm(['install', ...strict], { cwd: store, stdio: 'inherit' });
+  await checkUiCommit(store);
   const omitted = new Map([
     ['@y/y', []],
     ['lib0', []],
@@ -91,13 +105,13 @@ try {
       private: true,
       type: 'module',
       dependencies,
-      // Only tooling the base component library names as optional peers (README, Tested set).
-      overrides: tested.toolingOverrides,
     }),
   );
   runNpm(['install', ...strict], { cwd: consumer, stdio: 'inherit' });
+  await checkUiCommit(consumer);
   await rm(join(consumer, 'node_modules'), { recursive: true });
   runNpm(['ci', ...strict], { cwd: consumer, stdio: 'inherit' });
+  await checkUiCommit(consumer);
 
   await checkSessionConsumer(consumer, manifest.name, true);
   const sharedCopies = new Map(tested.shared.map((name) => [name, []]));

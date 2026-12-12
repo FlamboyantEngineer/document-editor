@@ -32,7 +32,7 @@ const TextStyleCard = memo(
     const scope: StyleScope = { context, path: ['styles', id] };
     return (
       <PropertyCard
-        name={label}
+        title={label}
         summary={styleSummary(scope)}
         isOverridden={isStyleOverridden(scope)}
       >

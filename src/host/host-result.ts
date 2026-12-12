@@ -1,4 +1,4 @@
-// The one way the editor asks a host adapter (DOCE-HOST-12): a throw or a rejection reads as `unavailable`.
+// The one way the editor asks a host adapter (DOCE-HOST-1.29): a throw or a rejection reads as `unavailable`.
 import type { HostError, HostResult } from './adapters.js';
 
 /**
