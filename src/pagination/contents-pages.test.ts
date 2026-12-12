@@ -7,6 +7,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { reservedPage } from '../layout-engine/blocks/contents.js';
 import {
   BASE_TEMPLATE,
+  joinFragments,
   readDocumentFile,
   setPageRegions,
   type StoredNode,
@@ -89,6 +90,30 @@ const measure = (laid: PagesTextEngine, value: EditorState, memory = createLayou
 };
 
 describe('the page boxes of a list of contents', () => {
+  it('DOCE-CONTENTS-2.2 DOCE-PAGINATION-10.11 lets later entries flow past an oversized contents row', () => {
+    const content: StoredNode[] = [
+      { type: 'paragraph', content: [text('Intro')] },
+      { type: 'contents', attrs: { id: 'list' } },
+      heading('An unusually long heading '.repeat(60)),
+      heading('Second'),
+      heading('Third'),
+    ];
+    const { doc } = readDocumentFile({ formatVersion: 1, sections: [{ content }] }, documentSchema);
+    const engine = engineOf();
+    try {
+      const [pages] = layoutDocument(EditorState.create({ doc }), { pageHeight: 120, engine });
+      const parts = pages?.flat().filter((node) => node.type.name === 'toc_block') ?? [];
+      expect(pages?.[0]?.map((node) => node.type.name)).toEqual(['paragraph']);
+      expect(parts.map((part) => part.attrs)).toMatchObject([
+        { entryStart: 0, entryEnd: 1, showTitle: true },
+        { entryStart: 1, entryEnd: null, showTitle: false },
+      ]);
+      expect(joinFragments(parts)).toEqual([find(doc, 'toc_block')?.node]);
+    } finally {
+      engine.destroy();
+    }
+  });
+
   it('DOCE-PAGINATION-10.11 keeps room for three digits, whatever the pages read', () => {
     const engine = engineOf();
     const doc = documentOf(3);

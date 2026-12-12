@@ -1,7 +1,7 @@
 // Splits a list of contents between its entries. The editor measures where each entry's row sits;
 // a part shows a range of the entries, and the parts after the first show no title.
 
-import type { LayoutBlock, SplitBlock } from './page-layout.js';
+import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 
 /** Where a row sits, measured from the top of its block. */
 export interface RowLayout {
@@ -21,14 +21,19 @@ export interface RowsMeasurement {
 }
 
 /**
- * A list of contents split after the last entry whose row fits the height, or null when no row or
- * every row fits.
+ * A list of contents split after the last fitting entry. If even an empty sheet cannot hold
+ * the first row, isolate it with its title so the other entries can continue.
  */
-export function splitContents(block: LayoutBlock, fitting: number): SplitBlock | null {
+export function splitContents(
+  block: LayoutBlock,
+  fitting: number,
+  context?: SplitContext,
+): SplitBlock | null {
   if (block.measurement?.kind !== 'rows') return null;
   const { rows } = block.measurement;
   let fit = 0;
   while (fit < rows.length && (rows[fit]?.bottom ?? Number.POSITIVE_INFINITY) <= fitting) fit += 1;
+  if (!fit && context && context.remainingHeight >= context.pageHeight) fit = 1;
   const next = rows[fit];
   const last = rows[fit - 1];
   if (!fit || !next || !last) return null;

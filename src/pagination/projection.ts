@@ -53,7 +53,7 @@ import { pageChromeDecorations } from './page-chrome.js';
 import { createPageMapScope } from './page-map.js';
 import { createPaginationCounter, type PaginationStats } from './pagination-stats.js';
 import { bindProjectionView } from './projection-attachment.js';
-import { inputPlugin } from './projection-input-plugin.js';
+import { inputPlugin, inputWithoutKeyDown } from './projection-input-plugin.js';
 import { createProjectionMap, type ProjectionMap } from './projection-map.js';
 import {
   dispatchCanonical,
@@ -263,10 +263,7 @@ function projectionState(
       inputPlugin(session, source),
       bodySelectionView(),
       canonicalPlugins(source, options.state.schema),
-      cellSelectionDecorations({
-        selection: () => session().canonical.selection,
-        map: () => session().map,
-      }),
+      cellSelectionDecorations({ selection: () => session().canonical.selection, map }),
       canonicalDecorations({
         ...source,
         pages: () => session().pageMaps.read(session().canonical),
@@ -285,6 +282,7 @@ function projectionState(
       ...(options.resizeColumns === false ? [] : [columnResizing({ View: null })]),
       // The pages number their own footnotes, through the document or on each page.
       ...withFootnoteNumbers(options.plugins ?? [], options.footnoteNumbering),
+      inputWithoutKeyDown(),
     ],
   });
   making = false;

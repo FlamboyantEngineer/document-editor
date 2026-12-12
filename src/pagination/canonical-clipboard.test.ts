@@ -13,6 +13,13 @@ import {
 } from '../../test/projection-fixtures.js';
 import { createClipboard } from '../engine/clipboard.js';
 import { OWN_COPY_ATTR } from '../engine/clipboard-fit.js';
+import { createReferences } from '../engine/references.js';
+import { BASE_TEMPLATE } from '../model/index.js';
+
+const citationTemplate = () => ({
+  ...BASE_TEMPLATE,
+  references: { formats: { 'external-document': '[{{doc.numbering}}]' } },
+});
 
 // A canonical state whose page header and footer hold text, as a template's do.
 function withChrome(state: EditorState): EditorState {
@@ -69,6 +76,71 @@ describe('the clipboard on the pages', () => {
     expect(pagesIn(copied.slice.content.firstChild ?? view.state.doc)).toBeLessThan(2);
     expect(typesIn(copied.slice).has('page_footer')).toBe(false);
     expect(copied.dom.querySelectorAll('p')).toHaveLength(2);
+  });
+
+  it('DOCE-PAGINATION-7.11 cuts text across a page break once and leaves a caret at the join', () => {
+    const { projection, drain } = mount({
+      state: withChrome(canonicalState([createClipboard(documentSchema)])),
+    });
+    const { view } = projection;
+    selectOnPages(view, 'two', 'Gamma');
+    const event = clipboardEvent('cut');
+    view.dom.dispatchEvent(event);
+    drain();
+    expect(event.clipboardData?.getData('text/plain')).toBe('two\nGamma');
+    expect(textOf(projection.state.doc)).toContain('Beta  three');
+    expect(projection.state.selection.from).toBe(positionOf(projection.state.doc, 'Beta') + 5);
+    expect(projection.state.selection.empty).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-7.11 ignores an empty clipboard over a selection across pages', () => {
+    const { projection, drain } = mount();
+    const { view } = projection;
+    selectOnPages(view, 'two', 'Gamma');
+    const { doc, selection } = projection.state;
+    view.dom.dispatchEvent(clipboardEvent('paste'));
+    drain();
+    expect(projection.state.doc.eq(doc)).toBe(true);
+    expect(projection.state.selection.eq(selection)).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-7.15 pastes lines across pages without requiring a clipboard plugin', () => {
+    const { projection, drain } = mount();
+    const { view } = projection;
+    selectOnPages(view, 'two', 'Gamma');
+    view.pasteText('New\r\n\r\nNext', clipboardEvent());
+    drain();
+    const { doc, selection } = projection.state;
+    expect(doc.textBetween(0, doc.content.size, '|')).toContain('Beta New||Next three');
+    expect(selection.from).toBe(positionOf(doc, 'Next') + 4);
+    expect(selection.empty).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-7.15 DOCE-REFERENCES-1.10 formats a citation pasted onto a later page', () => {
+    const state = canonicalState([
+      createClipboard(documentSchema),
+      createReferences({ template: citationTemplate }),
+    ]);
+    const { projection, drain } = mount({ state });
+    const { view } = projection;
+    const baseline = {
+      version: 1,
+      documentId: 'doc-7',
+      numbering: 'PWR-100',
+      title: 'Power interface',
+      revision: { majorRevision: 'B', minorRevision: null },
+      revisionLabel: 'Rev B',
+      target: null,
+      defaultLabel: 'PWR-100',
+    };
+    selectOnPages(view, 'five', 'five');
+    view.pasteHTML(
+      `<p><span data-reference="true" data-ref-type="external-document" data-reference-baseline='${JSON.stringify(baseline)}'>stale</span></p>`,
+      clipboardEvent(),
+    );
+    drain();
+    expect(textOf(projection.state.doc)).toContain('Epsilon [PWR-100]');
+    expect(textOf(view.state.doc)).toContain('Epsilon [PWR-100]');
   });
 
   it('DOCE-PAGINATION-7.11 pastes what was copied across a page break into one page a section', () => {

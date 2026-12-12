@@ -189,6 +189,23 @@ function justifiedMarks(
   return marks;
 }
 
+// The number's box is outside the paragraph content. If it fills the line, put the break
+// before the first character unless a break between inserted words already does so.
+function isNumberOnlyLine(
+  node: ProseMirrorNode,
+  line: TextLine,
+  { prefixed, next }: { prefixed: boolean; next: TextLine | undefined },
+): boolean {
+  return (
+    prefixed &&
+    node.type.name === 'paragraph' &&
+    line.to === line.from &&
+    !endsAmongInserted(line) &&
+    next !== undefined &&
+    !endsAmongInserted(next)
+  );
+}
+
 // The marks that draw one line; a line followed by one that starts among inserted text ends at
 // that line's break instead.
 function marksOfLine(
@@ -214,6 +231,8 @@ function marksOfLine(
   const start = prefixed || among ? null : startMark(node, table, { line, text });
   const marks: LineMark[] = start ? [start] : [];
   if (line.end !== 'wrap') return marks;
+  if (isNumberOnlyLine(node, line, { prefixed, next }))
+    return [{ from: line.to, to: line.to, class: 'de-forced-lines__end', side: -1 }];
   // A line inside a value draws only its value's words, which it stretches.
   if (line.to <= line.from) {
     marks.push(...justifiedMarks(node, table, { line, text: '', values }));

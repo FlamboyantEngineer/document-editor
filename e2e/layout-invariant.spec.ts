@@ -780,8 +780,10 @@ const PINNED: Readonly<
   // the engine's height, no longer rounded up to the browser's layout unit (DOCE-PAGINATION-10.10),
   // so the pages with footnotes have 0.005 px more room.
   // Code continuation offsets include the newline the page split dropped (DOCE-PAGINATION-11.3).
-  'long-mixed': { lines: '61318d81fa2ed4fc', heights: 'e57464014e08e3c0' },
-  'oversized-blocks': { lines: '50c6db2fb84ad93e', heights: 'f3be75ce06ce1c8d' },
+  // Split parts keep their unrounded line heights, so planned tops and heights move by 0.001 px
+  // and no page break moves.
+  'long-mixed': { lines: '61318d81fa2ed4fc', heights: '6c20a29e83a95302' },
+  'oversized-blocks': { lines: '50c6db2fb84ad93e', heights: 'fda174ce860d4a7f' },
   'roman-numbering-stress': { lines: '94afcf7cec6e0914', heights: 'd40800e840119375' },
 };
 

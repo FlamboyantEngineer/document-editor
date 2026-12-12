@@ -23,14 +23,14 @@ import {
   type NamedColumns,
   namedColumns,
 } from '../model/table-columns.js';
-import { type ChangedRange, changedRanges, stepSpan } from '../utils/changed-ranges.js';
+import { type ChangedRange, changedRanges } from '../utils/changed-ranges.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
 import {
+  changedElements,
   countElementIds,
   countOf,
   countsAfter,
   type ElementIdCounts,
-  forEachOutermostElement,
   forEachStoredElement,
   isDrawnRegion,
   isStoredElement,
@@ -278,20 +278,6 @@ function insertedBy(step: Step): ChangedRange[] {
     if (to > from) ranges.push({ from, to });
   });
   return ranges;
-}
-
-// The outermost elements a run of transactions' local edits changed, in the document after them,
-// in order, each once.
-function changedElements(
-  doc: ProseMirrorNode,
-  transactions: readonly Transaction[],
-  steps: ReadonlySet<Step>,
-) {
-  const ranges = changedRanges(transactions, (step) => (steps.has(step) ? stepSpan(step) : []));
-  const found = new Map<number, ProseMirrorNode>();
-  for (const range of ranges)
-    forEachOutermostElement(doc, range, (node, pos) => found.set(pos, node));
-  return [...found].sort(([a], [b]) => a - b).map(([pos, node]) => ({ node, pos }));
 }
 
 // Gives the elements a change touched ids of their own, read against the counts of the whole

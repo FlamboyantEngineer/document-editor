@@ -31,6 +31,8 @@ export function ownControlOf(target: EventTarget | null, root: HTMLElement): Ele
  * a control of its own, such as a host view's text field, is that control's.
  */
 export function insertTypedText(view: EditorView, event: InputEvent): boolean {
+  // A noncancelable edit will already reach the view through the browser's DOM change.
+  if (!view.editable || event.defaultPrevented || !event.cancelable) return false;
   const text = event.data;
   if (event.inputType !== 'insertText' || !text || event.isComposing || view.composing) {
     return false;

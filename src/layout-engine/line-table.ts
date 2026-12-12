@@ -73,7 +73,7 @@ export interface LineTable {
    */
   readonly text?: string | undefined;
   /**
-   * A caption's label as the lines draw it when a line breaks inside it or right after it: the
+   * A caption label or heading number as the lines draw it when a line breaks inside it or right after it: the
    * label's part on each line it starts, each ending in a line feed but a last one that shares its
    * line with the content (DOCE-PAGINATION-11.2); absent when the content starts on the label's
    * line.

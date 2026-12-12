@@ -50,9 +50,10 @@ function indexed(lines: readonly MeasuredLine[]): LineIndex {
   return index;
 }
 
-/** The height a split part reserves, to the nearest thousandth of a pixel. */
-export function snapSplitHeight(value: number): number {
-  return Number.isFinite(value) ? Math.max(1, Math.round(value * 1000) / 1000) : 1;
+// Keep the original line heights through every split. Rounding an exact fit upward can move a
+// whole line to the next page, and rounding the tail changes the overhead the next split sees.
+export function splitHeight(value: number): number {
+  return Number.isFinite(value) ? Math.max(1, value) : 1;
 }
 
 function sumHeights(lines: readonly MeasuredLine[], first: number, end: number): number {
@@ -142,11 +143,11 @@ export function planLineSplit(
   while (index >= minimum && !canSplitAt(lines, index, { offset, end })) index -= 1;
   const next = lines[index]?.from;
   if (index < minimum || next === undefined) return null;
-  const headHeight = snapSplitHeight(overhead + sumHeights(lines, first, index));
+  const headHeight = splitHeight(overhead + sumHeights(lines, first, index));
   return {
     end: next - offset,
     next: next - offset,
     headHeight,
-    tailHeight: snapSplitHeight(input.height - headHeight),
+    tailHeight: splitHeight(input.height - headHeight),
   };
 }

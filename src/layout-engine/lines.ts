@@ -290,7 +290,10 @@ function drawnLabel(input: LineLayoutInput, placed: readonly Placed[]): string |
   // first item, after any content hidden before it.
   const run = input.runs[0];
   const content = run?.offsets.find((offset, index) => offset >= 0 && run.sides[index] === null);
-  const ends = placed[starts.length + 1]?.from === (content ?? run?.start);
+  // A line starting among inserted words already has a break between their elements.
+  const next = placed[starts.length + 1];
+  const ends =
+    next && next.side === undefined && !next.inWord && next.from === (content ?? run?.start);
   if (!starts.length && !ends) return null;
   const { text } = input.label;
   const edges = [0, ...starts, text.length];

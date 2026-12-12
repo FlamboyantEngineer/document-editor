@@ -22,6 +22,7 @@ import { isBoolean } from '../utils/value-guards.js';
 import {
   addParagraphNear,
   deleteEmptyParagraph,
+  insertHardBreak,
   leaveCodeBlock,
   selectAtom,
   selectMarker,
@@ -34,7 +35,7 @@ import { createClipboard, type PasteFilter } from './clipboard.js';
 import { createCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft } from './comment-draft.js';
 import { createCustomStyles } from './custom-styles.js';
-import { createDeleteInPlace, deleteAcrossHomes } from './delete-in-place.js';
+import { createDeleteInPlace, deleteAliases, removeSelection } from './delete-in-place.js';
 import { createDispatchReceipts } from './dispatch-receipt.js';
 import { combineLocks, createEditLock, type EditLockOptions } from './edit-lock.js';
 import {
@@ -180,8 +181,14 @@ export function createDocumentKeys(
   const listKey = (command: (type: NonNullable<typeof item>) => Command): Command =>
     item ? command(item) : () => false;
   return {
+    ...deleteAliases,
     ...boundKeys(schema, table),
-    'Shift-Enter': chainCommands(inOneLine, replaceBodyWithBreak(true)),
+    'Shift-Enter': chainCommands(
+      inOneLine,
+      replaceBodyWithBreak(true),
+      newlineInCode,
+      insertHardBreak,
+    ),
     Enter: keepIdentityWithContent(
       chainCommands(
         inOneLine,
@@ -196,8 +203,7 @@ export function createDocumentKeys(
       ),
     ),
     Backspace: chainCommands(
-      deleteAcrossHomes,
-      deleteSelection,
+      removeSelection,
       selectMarker(-1),
       atOneLineEdge(-1),
       deleteEmptyListItem,
@@ -206,8 +212,7 @@ export function createDocumentKeys(
       deleteEmptyParagraph(-1),
     ),
     Delete: chainCommands(
-      deleteAcrossHomes,
-      deleteSelection,
+      removeSelection,
       selectMarker(1),
       atOneLineEdge(1),
       deleteEmptyParagraph(1),

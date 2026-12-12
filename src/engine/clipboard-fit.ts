@@ -170,8 +170,13 @@ export function clipboardParser(schema: Schema): DOMParser {
   const parser = new DOMParser(schema, DOMParser.fromSchema(schema).rules);
   const parse = parser.parseSlice.bind(parser);
   parser.parseSlice = (dom: globalThis.Node, options?: ParseOptions) => {
-    const slice = parse(dom, options);
     const written = writtenDepths(dom);
+    // The view discards a final <br> from external HTML as browser padding. In our own
+    // serialized slices every <br> is authored, so use the schema's rules for them.
+    const slice = parse(
+      dom,
+      written ? { context: options?.context, preserveWhitespace: true } : options,
+    );
     return fitSlice(slice, {
       openStart: Math.min(slice.openStart, written?.openStart ?? slice.openStart),
       openEnd: Math.min(slice.openEnd, written?.openEnd ?? slice.openEnd),

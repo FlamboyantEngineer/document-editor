@@ -323,16 +323,18 @@ function splitToRoom(page: PageFill, block: LayoutBlock): SplitBlock | null {
 
 // The split itself, as above.
 function splitToFit(page: PageFill, block: LayoutBlock): SplitBlock | null {
-  if (!ruleFor(page.rules, tableSource(block).node).split && !isFunction(page.options.pageHeight))
-    return null;
+  if (!ruleFor(page.rules, tableSource(block).node).split) return null;
   const open = remainingHeight(page, [block], []);
   const context = splitContext(page, open.pageHeight, open.remaining);
+  const at = (height: number) => (height > 0 ? checkedSplit(block, height, context) : null);
+  // With fixed room the splitter already knows the largest fragment it can place.
+  if (!page.notes && !isFunction(page.options.pageHeight)) return at(open.remaining);
   return searchSplit({
     top: open.remaining,
     body: block.height,
     empty: page.blocks.length === 0,
     everyNote: remainingHeight(page, [block]).remaining,
-    at: (height) => (height > 0 ? checkedSplit(block, height, context) : null),
+    at,
     roomFor: (head) => remainingHeight(page, [block], [head]).remaining,
   });
 }

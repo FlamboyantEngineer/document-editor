@@ -1,6 +1,8 @@
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { parseMarkup } from '../../test/document-markup.js';
+import { documentSchema, parseMarkup } from '../../test/document-markup.js';
+import { documentWithRegions, node, page, pagesDocument } from '../../test/pages-fixtures.js';
+import { positionOf } from '../../test/projection-fixtures.js';
 import { moveToBodyEdge } from './body-edge.js';
 
 // A document opening and ending with an object that holds no caret.
@@ -13,6 +15,32 @@ function run(state: EditorState, command: Command) {
 }
 
 describe('body edge keys', () => {
+  it('DOCE-PAGINATION-7.21 skips headers and footers when moving or extending across sections', () => {
+    const sections = documentWithRegions('Alpha', 'Bravo');
+    const start = positionOf(sections, 'Alpha');
+    const end = positionOf(sections, 'Bravo') + 'Bravo'.length;
+    const state = EditorState.create({ doc: sections });
+    const first = run(state, moveToBodyEdge(-1, false));
+    const last = run(first, moveToBodyEdge(1, true));
+    expect([last.selection.anchor, last.selection.head]).toEqual([start, end]);
+    const back = run(run(last, moveToBodyEdge(1, false)), moveToBodyEdge(-1, true));
+    expect([back.selection.anchor, back.selection.head]).toEqual([end, start]);
+  });
+
+  it('DOCE-PAGINATION-7.21 skips notes after the last body text and pages with only objects', () => {
+    const footnotes = [
+      node('footnote_entry', { footnoteId: 'note' }, [documentSchema.text('Note')]),
+    ];
+    const objects = page([node('horizontal_rule', null)], { footnotes });
+    const body = page([node('paragraph', null, [documentSchema.text('Body')])], { footnotes });
+    const state = EditorState.create({ doc: pagesDocument([objects, body, objects]) });
+    const at = positionOf(state.doc, 'Body');
+    expect(run(state, moveToBodyEdge(-1, false)).selection.head).toBe(at);
+    expect(run(state, moveToBodyEdge(1, false)).selection.head).toBe(at + 'Body'.length);
+    const none = EditorState.create({ doc: pagesDocument([objects]) });
+    expect(moveToBodyEdge(1, false)(none)).toBe(false);
+  });
+
   it('DOCE-PAGINATION-7.21 puts the caret at the first and last text, past objects', () => {
     const state = EditorState.create({ doc, selection: TextSelection.create(doc, 6) });
     const start = run(state, moveToBodyEdge(-1, false)).selection;

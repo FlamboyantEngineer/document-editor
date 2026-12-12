@@ -208,6 +208,21 @@ describe('page layout', () => {
     expect(splits).toBe(1);
   });
 
+  it('DOCE-PAGINATION-2.7 tries a refused split once when the room cannot change', () => {
+    const offers: number[] = [];
+    const rules: LayoutRules = {
+      paragraph: {
+        split(_block, fitting) {
+          offers.push(fitting);
+          return null;
+        },
+      },
+    };
+    const pages = layoutPages([paragraph(85), paragraph(40)], { pageHeight: 100, rules });
+    expect(heights(pages)).toEqual([[85], [40]]);
+    expect(offers).toEqual([15]);
+  });
+
   it('DOCE-PAGINATION-2.4 ends a page after a page break and before a block that starts one', () => {
     const blocks = [
       paragraph(10),

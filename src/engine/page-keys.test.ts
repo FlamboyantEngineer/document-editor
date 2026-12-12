@@ -3,11 +3,16 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
+import { documentWithRegions } from '../../test/pages-fixtures.js';
+import { positionOf } from '../../test/projection-fixtures.js';
 import { createPageKeys } from './page-keys.js';
 
 // An editor in an area 300 pixels high whose content is 3000 pixels tall, every position drawn
 // on screen where the area scrolls it, at `positionTop` down the document.
-function editorIn({ editable = true } = {}) {
+function editorIn({
+  editable = true,
+  doc = parseMarkup('<p>Alpha</p><p>Beta</p><p>Gamma</p>'),
+} = {}) {
   const scroller = appendElement(document.body, 'div');
   scroller.style.overflowY = 'auto';
   Object.defineProperties(scroller, {
@@ -23,7 +28,7 @@ function editorIn({ editable = true } = {}) {
   });
   scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
   const state = EditorState.create({
-    doc: parseMarkup('<p>Alpha</p><p>Beta</p><p>Gamma</p>'),
+    doc,
     plugins: [createPageKeys()],
   });
   const view = new EditorView(appendElement(scroller, 'div'), {
@@ -54,6 +59,34 @@ afterEach(() => {
 });
 
 describe('paging keys', () => {
+  it('DOCE-EDITING-2.13 skips a repeated header and page gaps when paging into a new section', () => {
+    const doc = documentWithRegions('Alpha', 'Beta');
+    const { view, scroller } = editorIn({ doc });
+    const start = positionOf(doc, 'Alpha');
+    const end = positionOf(doc, 'Beta');
+    const header = positionOf(doc, 'Header 2');
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, start)));
+    view.posAtCoords = ({ top }) => ({ pos: top > 250 ? header : end, inside: -1 });
+    press(view, 'PageDown', { shiftKey: true });
+    expect([view.state.selection.anchor, view.state.selection.head]).toEqual([start, end]);
+    view.posAtCoords = () => ({ pos: 0, inside: -1 });
+    press(view, 'PageDown');
+    expect(scroller.scrollTop).toBe(600);
+    expect([view.state.selection.anchor, view.state.selection.head]).toEqual([start, end]);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-2.13 pages to the body edges while the scroller cannot move', () => {
+    const doc = documentWithRegions('Alpha', 'Beta');
+    const { view, scroller } = editorIn({ doc });
+    press(view, 'PageUp');
+    expect(view.state.selection.head).toBe(positionOf(doc, 'Alpha'));
+    scroller.scrollTop = 2700;
+    press(view, 'PageDown');
+    expect(view.state.selection.head).toBe(positionOf(doc, 'Beta') + 'Beta'.length);
+    view.destroy();
+  });
+
   it('DOCE-EDITING-2.13 moves the caret a view down and up, the area scrolling with it', () => {
     const { view, scroller } = editorIn();
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));

@@ -158,6 +158,46 @@ describe('Enter in each text block', () => {
     },
   );
 
+  it.each(cases)(
+    'DOCE-EDITING-2.3 adds a line inside %s with Shift+Enter and keeps typing on it',
+    (_name, content) => {
+      const doc = read(content);
+      const next = press(stateAt(doc, positionOf(doc, 'Alpha') + 2), 'Shift-Enter');
+      const typed = next.apply(next.tr.insertText('Next'));
+      const { $from } = typed.selection;
+      expect($from.parent.textBetween(0, $from.parent.content.size, '', '\n')).toBe('Al\nNextpha');
+      expect($from.parentOffset).toBe(7);
+      expect($from.parent.type.name).toBe(doc.resolve(positionOf(doc, 'Alpha')).parent.type.name);
+    },
+  );
+
+  it('DOCE-EDITING-2.3 replaces selected text with a hard break and undoes it', () => {
+    const doc = read([{ ...paragraph('First and last'), attrs: { id: '1234abcd' } }]);
+    const state = stateAt(doc, positionOf(doc, ' and'));
+    const selection = TextSelection.create(doc, state.selection.from, positionOf(doc, 'last'));
+    const next = press(state.apply(state.tr.setSelection(selection)), 'Shift-Enter');
+    expect(next.selection.$from.nodeBefore?.type.name).toBe('hard_break');
+    expect(next.selection.$from.nodeAfter?.text).toBe('last');
+    expect(outline(next.doc)).toEqual(['paragraph:Firstlast']);
+    expect(press(next, 'Mod-z').doc.eq(doc)).toBe(true);
+  });
+
+  it('DOCE-EDITING-2.3 Shift+Enter leaves a selection across two cells in separate cells', () => {
+    const doc = read([table('Alpha', 'Beta')]);
+    const state = stateAt(doc, positionOf(doc, 'pha'));
+    const selection = TextSelection.create(doc, state.selection.from, positionOf(doc, 'eta'));
+    const next = press(state.apply(state.tr.setSelection(selection)), 'Shift-Enter');
+    expect(next.selection.$from.nodeBefore?.type.name).toBe('hard_break');
+    const row = next.selection.$from.node(-2);
+    expect(row.children.map((cell) => cell.textContent)).toEqual(['Al', 'eta']);
+  });
+
+  it('DOCE-EDITING-2.3 stays in code even on the second empty line with Shift+Enter', () => {
+    const doc = read([code('x\n\n')]);
+    const next = press(stateAt(doc, positionOf(doc, 'x') + 3), 'Shift-Enter');
+    expect(outline(next.doc)).toEqual(['code_figure:x\n\n\n']);
+  });
+
   it('DOCE-EDITING-2.3 keeps a table cell split inside the cell, with no new row or column', () => {
     const doc = read([table('Alpha', 'Beta')]);
     const next = press(stateAt(doc, positionOf(doc, 'Alpha') + 5), 'Enter');
