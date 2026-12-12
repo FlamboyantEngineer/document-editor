@@ -10,7 +10,7 @@ import { clusterStart } from './graphemes.js';
 import { atomAt, endsInCodeSpace, positionText } from './inline-content.js';
 import { indentOf, insertedStart, px, startMark } from './line-starts.js';
 import type { LineTable, TextLine, ValueWordAt } from './line-table.js';
-import { shownLine, shownRanges, shownText } from './line-visibility.js';
+import { hangingSpaces, shownLine, shownRanges, shownText } from './line-visibility.js';
 import type { ReservedBox } from './reserved-boxes.js';
 
 /** A range of a block's content, by offset, and the hooks drawing it on its line. */
@@ -45,9 +45,6 @@ export interface JustifiedLines extends LineTable {
   readonly justify: boolean;
 }
 
-// A space or a tab, which hangs at a wrapped line's end.
-const HANGING = /^[ \t]$/;
-
 // Where a line's last grapheme cluster starts, so its mark never cuts a cluster: a surrogate
 // pair, a joined emoji sequence, a flag or a letter with any number of combining marks; or where
 // the inline node it ends with starts.
@@ -61,15 +58,13 @@ function lastCharacter(node: ProseMirrorNode, line: TextLine): number {
 // own after them, since a line feed drawn inside the node's own box, as typeset math's inline
 // block, makes that box a line taller, and the browser may break between a node wider than its
 // column and the spaces after it.
-function endsAtAtom(node: ProseMirrorNode, line: TextLine): boolean {
-  let end = line.to;
-  while (end > line.from && HANGING.test(positionText(node, end - 1, end))) end -= 1;
-  const atom = atomAt(node, clusterStart(node, end, line.from));
-  return atom !== null && atom.to === end;
+function endsAtAtom(node: ProseMirrorNode, line: TextLine, end: number): boolean {
+  return end > line.from && atomAt(node, end - 1)?.to === end;
 }
 
 // The characters Chromium stretches by `word-spacing`: spaces and no-break spaces, not tabs.
-const spacesIn = (text: string) => (text.trimEnd().match(/[ \u00a0]/gu) ?? []).length;
+const spacesIn = (text: string) =>
+  (text.slice(0, text.length - hangingSpaces(text)).match(/[ \u00a0]/gu) ?? []).length;
 
 // A soft hyphen, which the browser draws as a hyphen only at a break it chose itself.
 const SOFT_HYPHEN = '\u00ad';
@@ -152,13 +147,21 @@ function lastTab(node: ProseMirrorNode, { hidden }: LineTable, line: TextLine): 
   return found;
 }
 
+// A wrapped line's shown text, where its text ends before hanging spaces, and its values' words.
+interface JustifiedLine {
+  line: TextLine;
+  text: string;
+  end: number;
+  values: readonly ValueWordAt[];
+}
+
 // The marks that stretch a justified line's spaces by one width each: its text's
 // (`de-forced-lines__justified`) and, after each of its values' words, a gap as wide as that word's
 // spaces stretch (`de-forced-lines__gap`), since the page draws a value's words beside its text.
 function justifiedMarks(
   node: ProseMirrorNode,
   table: JustifiedLines,
-  { line, text, values }: { line: TextLine; text: string; values: readonly ValueWordAt[] },
+  { line, text, end, values }: JustifiedLine,
 ): LineMark[] {
   if (!table.justify) return [];
   const { room, words: all } = justifiedRoom(node, table, { line, values });
@@ -173,7 +176,6 @@ function justifiedMarks(
   const each = room / spaces;
   const marks: LineMark[] = [];
   if (line.to > line.from && textSpaces > 0) {
-    const end = line.to - (text.length - text.trimEnd().length);
     const style = `--de-word-spacing: ${px(each)}`;
     marks.push({ from, to: end, class: 'de-forced-lines__justified', style });
   }
@@ -227,18 +229,16 @@ function marksOfLine(
   const line = shownLine(hidden, laid);
   // A line that starts inside an inserted word starts in no content of its own.
   const among = line.side !== undefined || line.inWord;
-  const text = shownText(node, hidden, line);
+  const shown = shownText(node, hidden, line);
+  const { text } = shown;
   const start = prefixed || among ? null : startMark(node, table, { line, text });
   const marks: LineMark[] = start ? [start] : [];
   if (line.end !== 'wrap') return marks;
   if (isNumberOnlyLine(node, line, { prefixed, next }))
     return [{ from: line.to, to: line.to, class: 'de-forced-lines__end', side: -1 }];
   // A line inside a value draws only its value's words, which it stretches.
-  if (line.to <= line.from) {
-    marks.push(...justifiedMarks(node, table, { line, text: '', values }));
-    return marks;
-  }
-  marks.push(...justifiedMarks(node, table, { line, text, values }));
+  marks.push(...justifiedMarks(node, table, { line, ...shown, values }));
+  if (line.to <= line.from) return marks;
   // A line that ends at a line feed, as a code block's lines do, is broken there by the browser.
   // A line followed by one that starts inside an inserted word ends inside that word's widget,
   // where no mark can break it: the browser breaks it there, inside its 8px overhang. One followed
@@ -266,7 +266,7 @@ function marksOfLine(
   }
   // A line that ends at an inline node ends with an empty element after it, before the content and
   // the cursor there, as a break among inserted words is drawn.
-  if (endsAtAtom(node, line)) {
+  if (endsAtAtom(node, line, shown.end)) {
     marks.push({ from: line.to, to: line.to, side: -1, class: 'de-forced-lines__end' });
     return marks;
   }

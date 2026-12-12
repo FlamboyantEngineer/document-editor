@@ -38,11 +38,7 @@ import { createCustomStyles } from './custom-styles.js';
 import { createDeleteInPlace, deleteAliases, removeSelection } from './delete-in-place.js';
 import { createDispatchReceipts } from './dispatch-receipt.js';
 import { combineLocks, createEditLock, type EditLockOptions } from './edit-lock.js';
-import {
-  changeParagraphLevel,
-  deleteEmptyListItem,
-  splitBlockKeepingLevel,
-} from './editing-commands.js';
+import { changeParagraphLevel, deleteEmptyListItem, splitAtSelection } from './editing-commands.js';
 import { createElementIds } from './element-ids.js';
 import { footnotePlugins } from './footnote-plugins.js';
 import { createHistoryReveal } from './history-reveal.js';
@@ -180,6 +176,7 @@ export function createDocumentKeys(
   const item = schema.nodes.list_item;
   const listKey = (command: (type: NonNullable<typeof item>) => Command): Command =>
     item ? command(item) : () => false;
+  const splitItem = listKey(splitChecklistItem);
   return {
     ...deleteAliases,
     ...boundKeys(schema, table),
@@ -195,11 +192,11 @@ export function createDocumentKeys(
         replaceBodyWithBreak(false),
         leaveCodeBlock,
         newlineInCode,
-        noteSplitSource(listKey(splitChecklistItem)),
+        noteSplitSource(splitItem),
         addParagraphNear,
         deleteSelectedNode,
         liftEmptyBlock,
-        noteSplitSource(splitBlockKeepingLevel),
+        noteSplitSource(splitAtSelection(splitItem)),
       ),
     ),
     Backspace: chainCommands(

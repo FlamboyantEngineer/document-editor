@@ -11,6 +11,7 @@ import { planParagraphSplit } from '../model/pagination/text-split.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { linkedCodeFigure } from './blocks/linked-code.js';
 import type { InsertedText } from './inserted-text.js';
+import { lineMarks } from './line-marks.js';
 import type { LineTable } from './line-table.js';
 import { pageBoxWidth } from './page-box.js';
 import { createTextLayout, lineTableMeasurement, type TextLayoutOptions } from './text-layout.js';
@@ -142,6 +143,38 @@ describe('createTextLayout', () => {
     const original = table(node, 100, { hidden: () => 'insertion' });
     expect(original.hidden).toEqual([[deleted, deleted + 5]]);
     expect(original.lines.length).toBeGreaterThan(2);
+  });
+
+  it('DOCE-PAGINATION-11.12 leaves spaces around a hidden deletion hanging after a mention', () => {
+    const deletion = documentSchema.mark('deletion', { id: 'removed', author: 'Ann' });
+    const mention = documentSchema.node('mention', { userId: 'u1', label: 'Ann' });
+    const node = paragraph(
+      documentSchema.text('Hi '),
+      mention,
+      documentSchema.text(' '),
+      documentSchema.text('old', [deletion]),
+      documentSchema.text(' next'),
+    );
+    const drawn = table(node, 48, { hidden: () => 'deletion' });
+    expect(starts(drawn)).toEqual([
+      [0, 9, 'wrap'],
+      [9, 13, 'end'],
+    ]);
+    expect(lineMarks(node, { ...drawn, justify: true })).toEqual([
+      { from: 0, to: 4, class: 'de-forced-lines__justified', style: '--de-word-spacing: 9.000px' },
+      { from: 9, to: 9, class: 'de-forced-lines__end', side: -1 },
+    ]);
+  });
+
+  it('DOCE-PAGINATION-11.2 stretches a no-break space just before the hanging spaces', () => {
+    const node = paragraph(documentSchema.text('a b\u00a0  next'));
+    const drawn = table(node, 30);
+    expect(lineMarks(node, { ...drawn, justify: true })).toContainEqual({
+      from: 0,
+      to: 4,
+      class: 'de-forced-lines__justified',
+      style: '--de-word-spacing: 4.500px',
+    });
   });
 
   it('DOCE-PAGINATION-9.1 lays a paragraph out on lines that tile its content', () => {
@@ -922,6 +955,26 @@ describe('createTextLayout', () => {
     expect(lay([x, variable, y], 'aaaa bbbb cccc', 50)).toEqual(
       lay([x, coded('aaaa bbbb cccc'), y], '', 50),
     );
+  });
+
+  it('DOCE-PAGINATION-11.11 shifts the whole tabbed line before a deleted block', () => {
+    const engine = createTextLayout({ template: BASE_TEMPLATE });
+    const mention = documentSchema.node('mention', { userId: 'u1', label: 'Ann' });
+    for (const end of [documentSchema.text('Done'), mention]) {
+      const node = paragraph(documentSchema.text('Task\t'), end);
+      const offset = node.content.size;
+      const result = engine.layoutText(node, {
+        width: 200,
+        align: 'right',
+        inserted: [{ offset, pieces: ['Old status'], sides: [2], alone: 'after' }],
+      });
+      if (!result.ok) throw new Error(result.reason);
+      const marks = lineMarks(node, { ...result.table, justify: false });
+      expect(marks.find((mark) => mark.class === 'de-forced-lines__shifted')).toMatchObject({
+        from: 0,
+        to: offset,
+      });
+    }
   });
 
   it('DOCE-PAGINATION-11.11 lays an inserted word before the template variable at its anchor', () => {
