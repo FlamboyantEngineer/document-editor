@@ -4,13 +4,7 @@
 // child its kind starts with given an empty one, and a node with nothing left in it that its kind
 // needs left out. Each node left out adds a `content-left-out` warning naming it.
 
-import {
-  type ContentMatch,
-  Fragment,
-  type MarkType,
-  type NodeType,
-  type Schema,
-} from 'prosemirror-model';
+import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import {
   STORED_MARK_TYPES,
   STORED_NODE_TYPES,
@@ -18,19 +12,25 @@ import {
   type StoredNode,
   type StoredSection,
 } from '../model/format/document-format.js';
+import { misplacedBodyOnly } from '../model/format/region-content.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import type { ImportWarnings } from './import-warnings.js';
 
-interface Fitting {
+interface SchemaFitting {
   readonly schema: Schema;
   /** The schema type of each stored node type the schema has. */
   readonly types: ReadonlyMap<string, NodeType>;
   /** The schema type of each stored mark type the schema has. */
   readonly marks: ReadonlyMap<string, MarkType>;
+}
+
+interface Fitting extends SchemaFitting {
+  readonly within: string[];
+  readonly pictureWidth: number;
   readonly warnings: ImportWarnings;
 }
 
-let defaultFitting: Omit<Fitting, 'warnings'> | null = null;
+let defaultFitting: SchemaFitting | null = null;
 const typed = <T>(
   mappings: Readonly<Record<string, { type: string }>>,
   of: (name: string) => T | undefined,
@@ -43,7 +43,7 @@ const typed = <T>(
   );
 
 // The default schema and its stored names, made once.
-function schemaFitting(): Omit<Fitting, 'warnings'> {
+function schemaFitting(): SchemaFitting {
   if (defaultFitting) return defaultFitting;
   const schema = createDocumentSchema();
   defaultFitting = {
@@ -53,10 +53,6 @@ function schemaFitting(): Omit<Fitting, 'warnings'> {
   };
   return defaultFitting;
 }
-
-const STORED_NAMES: ReadonlyMap<string, string> = new Map(
-  Object.entries(STORED_NODE_TYPES).map(([name, mapping]) => [name, mapping.type]),
-);
 
 // Stored nodes whose first child is a caption, read into the caption type named, and the rest
 // into the node itself; a table and a code block are held with their caption by a holder.
@@ -69,44 +65,6 @@ const CAPTION_TYPES: ReadonlyMap<string, string> = new Map([
 const leftOut = (fitting: Fitting, detail: string) =>
   fitting.warnings.add('content-left-out', detail);
 const misplaced = (fitting: Fitting, type: string) => leftOut(fitting, `misplaced ${type}`);
-
-// The types that, made empty, lead from a match to one that takes `type`, nearest first; null when
-// none do within a few steps. Only types that can be made empty, without attributes, fill.
-function fillTypes(match: ContentMatch, type: NodeType): NodeType[] | null {
-  const queue: { match: ContentMatch; path: NodeType[] }[] = [{ match, path: [] }];
-  const seen = new Set<ContentMatch>([match]);
-  for (let at = 0; at < queue.length; at += 1) {
-    const { match: current, path } = queue[at] ?? { match, path: [] };
-    if (current.matchType(type)) return path;
-    if (path.length >= 2) continue;
-    for (let index = 0; index < current.edgeCount; index += 1) {
-      const edge = current.edge(index);
-      if (edge.type.isText || edge.type.hasRequiredAttrs() || seen.has(edge.next)) continue;
-      seen.add(edge.next);
-      queue.push({ match: edge.next, path: [...path, edge.type] });
-    }
-  }
-  return null;
-}
-
-// An empty node of a type, as stored; null for a type that has no stored name or no empty form.
-function storedEmpty(type: NodeType): StoredNode | null {
-  const node = type.createAndFill();
-  const write = (each: NonNullable<typeof node>): StoredNode | null => {
-    const name = STORED_NAMES.get(each.type.name);
-    if (!name) return null;
-    const content: StoredNode[] = [];
-    for (let index = 0; index < each.childCount; index += 1) {
-      const child = write(each.child(index));
-      if (!child) return null;
-      content.push(child);
-    }
-    const built: StoredNode = { type: name };
-    if (content.length) built.content = content;
-    return built;
-  };
-  return node ? write(node) : null;
-}
 
 const withoutMarks = (node: StoredNode, marks: StoredMark[]): StoredNode => {
   const { marks: _, ...rest } = node;
@@ -135,30 +93,15 @@ const placedType = (node: StoredNode, fitting: Fitting): NodeType | undefined =>
   return holder ? fitting.schema.nodes[holder] : fitting.types.get(node.type);
 };
 
-// Empty nodes of types, as stored; null when one of them has no stored empty form.
-function storedFill(types: readonly NodeType[]): StoredNode[] | null {
-  const stored = types.map(storedEmpty);
-  return stored.every((each) => each !== null) ? stored : null;
-}
-
-interface Placing {
-  readonly parent: NodeType;
-  readonly out: StoredNode[];
-  match: ContentMatch;
-}
-
-// A child placed in its parent after the fill it needs there, if any; left out where nothing fits.
-function place(child: StoredNode, placing: Placing, fitting: Fitting): void {
-  const type = child.type === 'text' ? fitting.schema.nodes.text : placedType(child, fitting);
-  const fill = type ? fillTypes(placing.match, type) : null;
-  const filled = fill && storedFill(fill);
-  if (!type || !fill || !filled) {
-    misplaced(fitting, child.type);
-    return;
-  }
-  for (const each of [...fill, type])
-    placing.match = placing.match.matchType(each) ?? placing.match;
-  placing.out.push(...filled, allowedMarks(child, placing.parent, fitting));
+// Inherited headers and footers share their source. Each section fits the original picture.
+function fitPicture(node: StoredNode, { pictureWidth, warnings }: Fitting): StoredNode {
+  if (node.type !== 'image' && node.type !== 'figure') return node;
+  const width = Number(node.attrs?.width);
+  const height = Number(node.attrs?.height);
+  if (!(width > pictureWidth) || !(height > 0)) return node;
+  warnings.add('formatting-left-out', 'picture size');
+  const scaled = Math.max(1, Math.round((height * pictureWidth) / width));
+  return { ...node, attrs: { ...node.attrs, width: pictureWidth, height: scaled } };
 }
 
 // Stored children fitted to a parent type's content; null when they cannot be, as when nothing is
@@ -168,19 +111,30 @@ function fitChildren(
   parent: NodeType,
   fitting: Fitting,
 ): StoredNode[] | null {
-  const placing: Placing = { parent, out: [], match: parent.contentMatch };
+  const out: StoredNode[] = [];
+  let match = parent.contentMatch;
+  // Footnote text is held by an entry in the schema and by its marker in the stored tree.
+  fitting.within.push(parent.name === 'footnote_entry' ? 'footnote_reference' : parent.name);
   for (const stored of children) {
     const child = fitNode(stored, fitting);
-    if (child) place(child, placing, fitting);
+    if (!child) continue;
+    const type = placedType(child, fitting);
+    let next = type && match.matchType(type);
+    // Only list items require a leading paragraph before an otherwise valid block.
+    if (!next && type && parent.name === 'list_item' && !out.length) {
+      const paragraph = fitting.schema.nodes.paragraph;
+      next = paragraph && match.matchType(paragraph)?.matchType(type);
+      if (next) out.push({ type: 'paragraph' });
+    }
+    if (!next) {
+      misplaced(fitting, child.type);
+      continue;
+    }
+    match = next;
+    out.push(fitPicture(allowedMarks(child, parent, fitting), fitting));
   }
-  const { out, match } = placing;
-  if (match.validEnd) return out;
-  if (!out.length) return null;
-  const rest = match.fillBefore(Fragment.empty, true);
-  const types: NodeType[] = [];
-  rest?.forEach((node) => types.push(node.type));
-  const filled = rest && storedFill(types);
-  return filled ? [...out, ...filled] : null;
+  fitting.within.pop();
+  return match.validEnd ? out : null;
 }
 
 // A captioned node: its caption fitted as its caption type's content, the rest as its own.
@@ -221,7 +175,7 @@ function fitContent(node: StoredNode, type: NodeType, fitting: Fitting): StoredN
 function fitNode(node: StoredNode, fitting: Fitting): StoredNode | null {
   if (node.type === 'text') return node.text ? node : null;
   const type = fitting.types.get(node.type);
-  if (!type) {
+  if (!type || misplacedBodyOnly(type.name, fitting.within)) {
     misplaced(fitting, node.type);
     return null;
   }
@@ -238,31 +192,24 @@ function fitNode(node: StoredNode, fitting: Fitting): StoredNode | null {
   return fitContent(node, type, fitting);
 }
 
-/**
- * Blocks as a reader gives them, fitted to the content rules of the default document schema for
- * a section's content or a page region (`page_content`, `page_header`), with a
- * `content-left-out` warning for each node left out.
- */
-export function fitStoredBlocks(
-  blocks: readonly StoredNode[],
+/** Fit a section's body and regions to the schema and its pictures to the available text width. */
+export function fitStoredSection(
+  section: StoredSection,
   warnings: ImportWarnings,
-  region: 'page_content' | 'page_header' = 'page_content',
-): StoredNode[] {
-  const fitting = { ...schemaFitting(), warnings };
-  const parent = fitting.schema.nodes[region];
-  if (!parent) return [...blocks];
-  return fitChildren(blocks, parent, fitting) ?? [];
-}
-
-/** A stored section's content, header and footer fitted as `fitStoredBlocks` fits blocks. */
-export function fitStoredSection(section: StoredSection, warnings: ImportWarnings): StoredSection {
+  pictureWidth: number,
+): StoredSection {
+  const fitting: Fitting = { ...schemaFitting(), warnings, pictureWidth, within: [] };
+  const fitStoredBlocks = (blocks: StoredNode[], name: 'page_content' | 'page_header') => {
+    const parent = fitting.schema.nodes[name];
+    return parent ? (fitChildren(blocks, parent, fitting) ?? []) : blocks;
+  };
   const region = (stored: NonNullable<StoredSection['header']>) => ({
     ...stored,
-    content: fitStoredBlocks(stored.content ?? [], warnings, 'page_header'),
+    content: fitStoredBlocks(stored.content ?? [], 'page_header'),
   });
   const built: StoredSection = { ...section };
   if (section.header) built.header = region(section.header);
   if (section.footer) built.footer = region(section.footer);
-  built.content = fitStoredBlocks(section.content, warnings);
+  built.content = fitStoredBlocks(section.content, 'page_content');
   return built;
 }

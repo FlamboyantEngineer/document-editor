@@ -5,10 +5,10 @@
 // after it, rather than walking the document (DOCE-COMMENTS-3.7).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { changedChildren, createPreviousDocument } from '../utils/changed-children.js';
 import { isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { stringOrNull } from './attr-values.js';
-import { previousVersion } from './child-sums.js';
 import type { SuggestedFormat } from './format-change-marks.js';
 import { type BreakChange, breakOf } from './suggested-breaks.js';
 import { formatPartsOf } from './suggested-formatting.js';
@@ -156,20 +156,6 @@ const subtreePieces = new WeakMap<ProseMirrorNode, readonly Piece[]>();
 // start, kept while the node lives, so its next version takes those of the children it shares.
 const childPieces = new WeakMap<ProseMirrorNode, readonly (readonly Piece[])[]>();
 
-// How many children `now` shares with `then` at its start, and at its end.
-function sharedEnds(now: readonly ProseMirrorNode[], then: readonly ProseMirrorNode[]) {
-  let start = 0;
-  let end = now.length;
-  let endBefore = then.length;
-  const shared = Math.min(end, endBefore);
-  while (start < shared && now[start] === then[start]) start += 1;
-  while (end > start && endBefore > start && now[end - 1] === then[endBefore - 1]) {
-    end -= 1;
-    endBefore -= 1;
-  }
-  return { start, end, endBefore };
-}
-
 /**
  * The parts each child of `node` holds. The children it shares with `replaced`, the version
  * before, at its start and its end keep theirs, and a single changed child is compared with the
@@ -183,12 +169,10 @@ function piecesByChild(
   if (kept) return kept;
   // The children as arrays, compared without a walk.
   const now = node.content.content;
-  const then = replaced?.content.content ?? [];
   const before = replaced ? childPieces.get(replaced) : undefined;
   let byChild: readonly (readonly Piece[])[];
-  if (before) {
-    const { start, end, endBefore } = sharedEnds(now, then);
-    const single = end - start === 1 && endBefore - start === 1 ? (then[start] ?? null) : null;
+  if (before && replaced) {
+    const { start, end, endBefore, replaced: single } = changedChildren(node, replaced);
     const changed = now.slice(start, end).map((child) => piecesOfSubtree(child, single));
     byChild = [...before.slice(0, start), ...changed, ...before.slice(endBefore)];
   } else {
@@ -230,11 +214,11 @@ function addPiecesIn({ node, replaced }: Versions, start: number, found: Piece[]
 
 // The documents asked for lately, which their next versions are compared with: the editor's
 // document and its paged projection are asked for in turn.
-const recent: ProseMirrorNode[] = [];
+const previousDocument = createPreviousDocument();
 
 /** The parts of suggestions a document holds, in reading order. */
 export function piecesOf(doc: ProseMirrorNode): readonly Piece[] {
   const found: Piece[] = [];
-  addPiecesIn({ node: doc, replaced: previousVersion(recent, doc) }, 0, found);
+  addPiecesIn({ node: doc, replaced: previousDocument(doc) }, 0, found);
   return found;
 }

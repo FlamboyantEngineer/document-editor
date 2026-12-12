@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import { expectPresent } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { createBrowserPrintExport } from './browser-print.js';
@@ -23,6 +24,7 @@ function request(): ExportRequest {
 function watchFrames(
   added: (frame: HTMLIFrameElement) => void,
   print: (frame: HTMLIFrameElement) => void,
+  fonts = { ready: Promise.resolve() },
 ) {
   const observer = new MutationObserver((records) => {
     for (const node of records.flatMap((record) => [...record.addedNodes])) {
@@ -31,7 +33,6 @@ function watchFrames(
       node.contentWindow.print = () => print(node);
       node.contentWindow.focus = () => undefined;
       const frameDocument = expectPresent(node.contentDocument?.defaultView).Document;
-      const fonts = { ready: Promise.resolve() };
       Object.defineProperty(frameDocument.prototype, 'fonts', { value: fonts, configurable: true });
     }
   });
@@ -141,5 +142,61 @@ describe('the browser print', () => {
     expect(result.ok).toBe(false);
     expect(frames.printed).toEqual([]);
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('DOCE-HOST-1.28 releases the print while the snapshot is still pending', async () => {
+    const controller = new AbortController();
+    const pending = deferred<Awaited<ReturnType<ExportRequest['snapshot']>>>();
+    const run = createBrowserPrintExport().run(
+      { content: CONTENT, snapshot: () => pending.promise },
+      { signal: controller.signal },
+    );
+    controller.abort();
+    await expect(run).resolves.toMatchObject({ ok: false, error: { kind: 'unavailable' } });
+    pending.resolve({ ok: true, value: 'Late snapshot' });
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('DOCE-HOST-1.28 removes the frame without waiting for its fonts on abort', async () => {
+    const controller = new AbortController();
+    const print = vi.fn();
+    const waiting = deferred<void>();
+    const fonts = deferred<void>();
+    const stop = watchFrames(() => undefined, print, {
+      get ready() {
+        waiting.resolve();
+        return fonts.promise;
+      },
+    });
+    try {
+      const run = createBrowserPrintExport().run(request(), { signal: controller.signal });
+      await waiting.promise;
+      expect(document.querySelector('iframe')).toBeInTheDocument();
+      controller.abort();
+      await expect(run).resolves.toMatchObject({ ok: false, error: { kind: 'unavailable' } });
+      expect(document.querySelector('iframe')).toBeNull();
+      fonts.resolve();
+      expect(print).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+  });
+
+  it('DOCE-HOST-1.28 removes the frame if the browser refuses to print', async () => {
+    const stop = watchFrames(
+      () => undefined,
+      () => {
+        throw new Error('Printing unavailable');
+      },
+    );
+    try {
+      await expect(createBrowserPrintExport().run(request())).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'unavailable', message: 'Printing unavailable' },
+      });
+      expect(document.querySelector('iframe')).toBeNull();
+    } finally {
+      stop();
+    }
   });
 });

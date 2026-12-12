@@ -10,6 +10,7 @@ import type { ImageSize } from '../schema/image-size.js';
 import type { StoredMark, StoredNode } from './document-format.js';
 import { deeperThanStored } from './markdown-read-depth.js';
 import type { SourceWarnings } from './markdown-read-warnings.js';
+import { MAX_IMAGE_PIXELS, MAX_NAME_LENGTH } from './stored-attr-rules.js';
 
 /** What inline reading needs from the whole document. */
 export interface InlineContext {
@@ -146,8 +147,7 @@ function imageDescription(tokens: readonly Token[]): string {
     .join('');
 }
 
-// One leaf token's stored inline content in `marks`.
-// An image at its natural size, or nothing, with a warning naming it, when it has none.
+// Keep the natural size when possible and scale both sides together to fit the stored format.
 function imageOf(token: Token, context: InlineContext): StoredNode[] {
   const src = String(token.attrGet('src') ?? '');
   const size = context.imageSize(src);
@@ -159,8 +159,10 @@ function imageOf(token: Token, context: InlineContext): StoredNode[] {
   const alt = imageDescription(token.children ?? []);
   const attrs: NonNullable<StoredNode['attrs']> = { src };
   if (alt) attrs.alt = alt;
-  attrs.width = size.width;
-  attrs.height = size.height;
+  const scale = Math.min(1, MAX_IMAGE_PIXELS / Math.max(size.width, size.height));
+  if (scale < 1) context.warnings.add('formatting-left-out', 'picture size');
+  attrs.width = Math.max(1, Math.round(size.width * scale));
+  attrs.height = Math.max(1, Math.round(size.height * scale));
   return [{ type: 'image', attrs }];
 }
 
@@ -176,8 +178,12 @@ function leafOf(token: Token, marks: readonly StoredMark[], context: InlineConte
       return [textNode(token.content, withMark(marks, { type: 'code' }))];
     case 'math_inline':
       return [{ type: 'math', attrs: { source: token.content } }];
-    case 'variable':
-      return [{ type: 'variable', attrs: { key: tokenMeta(token).key } }];
+    case 'variable': {
+      const key = String(tokenMeta(token).key);
+      if (key.length <= MAX_NAME_LENGTH) return [{ type: 'variable', attrs: { key } }];
+      context.warnings.add('content-left-out', 'variable key too long');
+      return [textNode('{{' + key + '}}', marks)];
+    }
     case 'image':
       return imageOf(token, context);
     case 'footnote_ref':

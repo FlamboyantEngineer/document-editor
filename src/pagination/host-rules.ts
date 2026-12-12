@@ -126,6 +126,6 @@ export function textAtomsOf(options: TextEngineOptions, numbers: () => NodeNumbe
 /** The engine's readings of the sized nodes: whether a type is sized and each node's box. */
 export const sizedReading = (sizes: RuleSizes) => ({
   sizedType: (node: ProseMirrorNode) => sizes.sizes(node),
-  objectOf: (node: ProseMirrorNode) => sizes.placed(node),
+  objectOf: (node: ProseMirrorNode) => (sizes.sizes(node) ? sizes.placed(node) : null),
   objectsVersion: () => sizes.version(),
 });

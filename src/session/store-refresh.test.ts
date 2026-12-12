@@ -319,6 +319,133 @@ describe('store-mode merges', () => {
     }
   });
 
+  it('DOCE-SESSION-4.2 DOCE-SESSION-6.2 DOCE-HOST-1.19 restores choices before a listener can save over another writer', async () => {
+    const host = hostWithoutFeed();
+    const session = open(host);
+    await session.ready;
+    typeAt(session, 'First', ', mine');
+    await saveAsAnotherWriter(host, { id: 'a0000001', text: 'First, theirs' });
+    expect(await session.save()).toBe(false);
+    session.close();
+
+    const reopened = open(host);
+    try {
+      expect(await reopened.ready).toBe(true);
+      const stop = reopened.document.subscribe(() => void reopened.save());
+      expect(await reopened.restoreDraft()).toBe(true);
+      stop();
+      expect(await reopened.flush()).toBe(false);
+      expect(await storedText(host)).toContain('First, theirs');
+      expect(reopened.conflicts.get()).toMatchObject([{ id: 'a0000001' }]);
+      expect(reopened.status.get()).toMatchObject({ dirty: true, error: { kind: 'conflict' } });
+      await reopened.resolveConflict('a0000001', 'both');
+      expect(await reopened.flush()).toBe(true);
+      expect(paragraphs(reopened)).toEqual(['First, mine', 'First, theirs', 'Second']);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('DOCE-SESSION-4.2 DOCE-SESSION-5.1 DOCE-SESSION-6.3 keeps a pending deletion even when the visible text is already saved', async () => {
+    const host = hostWithoutFeed();
+    const session = open(host);
+    await session.ready;
+    const end = endOf(session, 'Second');
+    session.update((state) => state.apply(state.tr.delete(end - 'Second'.length - 1, end + 1)));
+    await saveAsAnotherWriter(host, { id: 'a0000002', text: 'Second, theirs' });
+    expect(await session.save()).toBe(false);
+    expect(paragraphs(session)).toEqual(['First', 'Second, theirs']);
+    expect(session.hasUnsavedChanges()).toBe(true);
+    expect(session.status.get()).toMatchObject({ dirty: true, error: { kind: 'conflict' } });
+    session.close();
+
+    const reopened = open(host);
+    try {
+      expect(await reopened.ready).toBe(true);
+      expect(await reopened.restoreDraft()).toBe(true);
+      expect(reopened.conflicts.get()).toMatchObject([{ id: 'a0000002', mine: null }]);
+      await reopened.resolveConflict('a0000002', 'mine');
+      expect(await reopened.flush()).toBe(true);
+      expect(await storedText(host)).not.toContain('Second');
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it.each(['deleted', 'edited'])(
+    'DOCE-SESSION-6.4 restores a pending deletion without history after the other writer %s the block',
+    async (change) => {
+      const host = { ...hostWithoutFeed(), versions: undefined };
+      const session = open(host);
+      try {
+        expect(await session.ready).toBe(true);
+        const end = endOf(session, 'Second');
+        session.update((state) => state.apply(state.tr.delete(end - 'Second'.length - 1, end + 1)));
+        await saveAsAnotherWriter(host, { id: 'a0000002', text: 'Second, theirs' });
+        expect(await session.save()).toBe(false);
+        expect(session.conflicts.get()).toMatchObject([{ id: 'a0000002', mine: null }]);
+      } finally {
+        session.close();
+      }
+
+      const latest = paragraph('a0000002', 'Second, newer');
+      const content = [paragraph('a0000001', 'First')];
+      if (change === 'edited') content.push(latest);
+      expect(
+        await host.documents.save('doc', {
+          content: { ...DOCUMENT, sections: [{ name: null, content }] },
+          baseRevision: 'rev-2',
+        }),
+      ).toMatchObject({ ok: true });
+
+      const reopened = open(host);
+      try {
+        expect(await reopened.ready).toBe(true);
+        expect(await reopened.restoreDraft()).toBe(true);
+        if (change === 'edited') {
+          expect(reopened.conflicts.get()).toMatchObject([
+            { id: 'a0000002', mine: null, theirs: latest },
+          ]);
+          expect(paragraphs(reopened)).toEqual(['First', 'Second, newer']);
+          expect(await reopened.flush()).toBe(false);
+          await reopened.resolveConflict('a0000002', 'mine');
+        }
+        expect(reopened.conflicts.get()).toEqual([]);
+        expect(paragraphs(reopened)).toEqual(['First']);
+        expect(await reopened.flush()).toBe(true);
+        expect(await storedText(host)).not.toContain('Second');
+      } finally {
+        reopened.close();
+      }
+    },
+  );
+
+  it('DOCE-SESSION-6.4 merges a draft with pending choices into the current revision before saving', async () => {
+    const host = hostWithoutFeed();
+    const session = open(host);
+    await session.ready;
+    typeAt(session, 'First', ', mine');
+    await saveAsAnotherWriter(host, { id: 'a0000001', text: 'First, theirs' });
+    expect(await session.save()).toBe(false);
+    session.close();
+    await saveAsAnotherWriter(host, { id: 'a0000002', text: 'Second, newer' });
+
+    const reopened = open(host);
+    try {
+      expect(await reopened.ready).toBe(true);
+      expect(await reopened.restoreDraft()).toBe(true);
+      expect(paragraphs(reopened)).toEqual(['First, mine', 'Second, newer']);
+      expect(reopened.conflicts.get()).toMatchObject([{ id: 'a0000001' }]);
+      expect(await reopened.flush()).toBe(false);
+      await reopened.resolveConflict('a0000001', 'mine');
+      expect(await reopened.save()).toBe(true);
+      expect(await storedText(host)).toContain('First, mine');
+      expect(await storedText(host)).toContain('Second, newer');
+    } finally {
+      reopened.close();
+    }
+  });
+
   it('DOCE-SESSION-4.2 keeps a conflict when the editor refuses its resolution', async () => {
     const first = { id: 's0000001', content: [paragraph('a0000001', 'First')] };
     const second = { id: 's0000002', content: [paragraph('a0000002', 'Second')] };

@@ -3,6 +3,7 @@ import { documentSchema } from '../../../test/document-markup.js';
 import {
   LAYOUT_RULES,
   type LayoutBlock,
+  layoutNextPage,
   layoutPages,
   type LayoutRules,
   measureStackedHeight,
@@ -116,6 +117,30 @@ describe('page layout', () => {
       [100, 100],
     ]);
     expect(layoutPages([], { pageHeight: 300 })).toEqual([]);
+  });
+
+  it('DOCE-PAGINATION-2.1 keeps a split continuation before its siblings and the next whole block', () => {
+    const blocks = Object.freeze([paragraph(250), paragraph(10)]);
+    const rules: LayoutRules = {
+      paragraph: {
+        splitUnits: (part) => part.height,
+        split: (part) => ({
+          head: paragraph(80),
+          tail: (part.height === 250 ? [150, 20] : [70]).map((height) =>
+            paragraph(height, { breakBefore: true }),
+          ),
+        }),
+      },
+    };
+    const options = { pageHeight: 80, rules };
+    const full = layoutPages(blocks, options);
+    expect(heights(full)).toEqual([[80], [80], [70], [20, 10]]);
+    const queue = [...blocks];
+    for (const [index, page] of full.entries()) {
+      expect(layoutNextPage(queue, index, options)).toEqual(page);
+      if (index === 1) expect(queue.map((part) => part.height)).toEqual([70, 20, 10]);
+    }
+    expect(queue).toEqual([]);
   });
 
   it('DOCE-PAGINATION-2.1 keeps blocks that fill the page exactly, or with a pixel to spare', () => {

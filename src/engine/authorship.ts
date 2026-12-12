@@ -7,8 +7,8 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
+import { createPreviousDocument, visitChildChanges } from '../utils/changed-children.js';
 import { isBoolean, isString } from '../utils/value-guards.js';
-import { changedChildren, previousVersion } from './child-sums.js';
 import { colorSlotsSetBy, placePeers, PRESENCE_COLOR_SLOTS } from './presence.js';
 
 /** A writer of the document and how much of its text they wrote. */
@@ -93,24 +93,13 @@ function containerWritten(node: ProseMirrorNode, previous: ProseMirrorNode | nul
   // Only a version of the same kind of node holds its children as this one does.
   const same = previous && previous !== node && previous.type === node.type;
   const before = same ? writtenInside.get(previous) : undefined;
-  const now = node.content.content;
-  if (!before || !previous) {
-    const total = { characters: new Map<string, number>(), unattributed: 0 };
-    for (const child of now) addWritten(total, writtenIn(child, null), 1);
-    return total;
-  }
-  const { start, end, endBefore } = changedChildren(node, previous);
-  const then = previous.content.content;
-  const total = { characters: new Map(before.characters), unattributed: before.unattributed };
-  const replaced = end - start === 1 && endBefore - start === 1 ? (then[start] ?? null) : null;
-  for (let index = start; index < endBefore; index += 1) {
-    const child = then[index];
-    if (child) addWritten(total, writtenIn(child, null), -1);
-  }
-  for (let index = start; index < end; index += 1) {
-    const child = now[index];
-    if (child) addWritten(total, writtenIn(child, replaced), 1);
-  }
+  const total = {
+    characters: new Map(before?.characters),
+    unattributed: before?.unattributed ?? 0,
+  };
+  visitChildChanges(node, before ? previous : null, (child, replaced, sign) => {
+    addWritten(total, writtenIn(child, replaced), sign);
+  });
   return total;
 }
 
@@ -123,10 +112,10 @@ function writtenIn(node: ProseMirrorNode, previous: ProseMirrorNode | null): Wri
 }
 
 // The documents counted lately, each compared with the one most like it.
-const recentDocuments: ProseMirrorNode[] = [];
+const previousDocument = createPreviousDocument();
 
 const writtenInDocument = (doc: ProseMirrorNode): Written =>
-  writtenInside.get(doc) ?? writtenIn(doc, previousVersion(recentDocuments, doc));
+  writtenInside.get(doc) ?? writtenIn(doc, previousDocument(doc));
 
 /**
  * Whether some of the document's text has no writer: no contributor mark, suggestion writer or

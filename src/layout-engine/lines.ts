@@ -1,7 +1,5 @@
-// Laying a block's runs out on lines with Pretext, and the line table they make. Each prepared run
-// is kept with its block's node for as long as the node lives, so a keystroke prepares only the run
-// it changed and laying the whole document out again prepares nothing, however long it is; its
-// lines are kept by width, so the same text at two widths lays out once at each.
+// Laying a block's runs out on lines with Pretext, and the line table they make. A block keeps its
+// current runs prepared even in a long document. Changing values and widths have bounded histories.
 
 import { setLocale } from '@chenglou/pretext';
 import {
@@ -39,7 +37,7 @@ export interface LineCache {
   readonly lines: (
     run: TextRun,
     widths: LineWidths,
-    block: { readonly key: WeakKey; readonly font?: string | undefined },
+    input: Pick<LineLayoutInput, 'block' | 'font' | 'runs'>,
   ) => readonly RunLine[];
   /** How many runs were found prepared, and how many had to be prepared. */
   readonly stats: () => CacheStats;
@@ -83,12 +81,20 @@ interface LineLayoutInput {
   readonly label?: { readonly item: number; readonly text: string } | undefined;
 }
 
-/**
- * How many prepared runs a cache keeps by their items alone, for text a new node repeats (a
- * document read again, a run another block has too), before it forgets the oldest. The runs of the
- * document's own blocks are kept by node, without a limit.
- */
+// Runs shared by text, for a new node that repeats the text of another.
 const RECENT_LIMIT = 4000;
+// Keep at least a few variants per block, and a few wrappings per prepared run.
+const MIN_BLOCK_RUNS = 4;
+const WIDTHS_LIMIT = 4;
+
+// A multi-line value can shrink to a single run. Drop the excess in one pass.
+function trim(entries: Map<string, unknown>, limit: number) {
+  if (entries.size <= limit) return;
+  for (const key of entries.keys()) {
+    entries.delete(key);
+    if (entries.size <= limit) break;
+  }
+}
 
 const toEnd: RichInlineCursor = { itemIndex: 0, segmentIndex: 0, graphemeIndex: 0 };
 
@@ -128,14 +134,9 @@ export function createLineCache(language: string | undefined): LineCache {
   const recent = new Map<string, Prepared>();
   let hits = 0;
   let misses = 0;
-  const remember = (key: string, entry: Prepared) => {
-    recent.delete(key);
-    recent.set(key, entry);
-    if (recent.size > RECENT_LIMIT) recent.delete(recent.keys().next().value ?? key);
-  };
   return {
     stats: () => ({ hits, misses }),
-    lines(run, widths, { key: block, font }) {
+    lines(run, widths, { block, font, runs }) {
       const key = `${font ?? ''}\n${JSON.stringify(run.items)}`;
       let own = byBlock.get(block);
       if (!own) {
@@ -153,13 +154,19 @@ export function createLineCache(language: string | undefined): LineCache {
           widths: new Map(),
         };
       }
+      // Keep every run between hard breaks, replacing old variable values and inserted words.
+      if (own.size > 1) own.delete(key);
       own.set(key, entry);
-      remember(key, entry);
+      trim(own, Math.max(MIN_BLOCK_RUNS, runs.length));
+      recent.delete(key);
+      recent.set(key, entry);
+      trim(recent, RECENT_LIMIT);
       const widthKey = `${String(widths.first)} ${String(widths.rest)}`;
       let lines = entry.widths.get(widthKey);
       if (!lines) {
         lines = walk(entry.run, widths);
         entry.widths.set(widthKey, lines);
+        trim(entry.widths, WIDTHS_LIMIT);
       }
       return lines;
     },
@@ -197,8 +204,7 @@ function runLines(
   const { width, leading, firstStart, restStart } = input;
   const opening = first ? firstStart : restStart;
   const widths = { first: width - opening, rest: width - restStart };
-  const block = { key: input.block, font: input.font };
-  const lines = run.items.length ? cache.lines(run, widths, block) : [];
+  const lines = run.items.length ? cache.lines(run, widths, input) : [];
   if (!lines.length) {
     const empty = { from: run.start, side: undefined, inWord: false, width: 0, height: leading };
     return [{ ...empty, start: opening, lastOfRun: true, run }];

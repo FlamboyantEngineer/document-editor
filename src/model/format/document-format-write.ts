@@ -256,5 +256,10 @@ export function writeDocumentFile(
     write(blocks, child, footnotes);
   });
   if (loose.length) write(loose, null);
-  return { formatVersion: DOCUMENT_FORMAT_VERSION, template, ...documentAttrs(doc), sections };
+  return {
+    formatVersion: DOCUMENT_FORMAT_VERSION,
+    template: template ? { ...template } : null,
+    ...documentAttrs(doc),
+    sections,
+  };
 }

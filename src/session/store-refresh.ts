@@ -8,16 +8,14 @@ import { createElementId, withElementIds } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
 import type { EditorHost, SavedState, StoredDocument } from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
-import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import type { SessionDocument } from './document-session.js';
-import { type DocumentMerge, type MergeConflict, mergeDocuments } from './merge.js';
-import { findConflictVersion, type MergeChoice, resolveMergeConflict } from './merge-conflicts.js';
+import type { DocumentMerge, MergeConflict } from './merge.js';
+import { type MergeChoice, mergeStoreChanges, resolveMergeConflict } from './merge-conflicts.js';
 import { loadPinnedTemplate, readStored, samePin } from './open-document.js';
 import type { PendingEdits } from './pending-edits.js';
-import type { createStoreSaving } from './store-saving.js';
-import { sameStored } from './stored-equality.js';
+import { type createStoreSaving, storeBaseline } from './store-saving.js';
 import type { WritableStore } from './value-store.js';
 
 type StoreSaving = ReturnType<typeof createStoreSaving>;
@@ -40,90 +38,51 @@ interface StoreRefreshContext {
 // Shows `content` in the editor under `template`, the one it pins, changing only what differs.
 function showContent(
   context: StoreRefreshContext,
-  content: DocumentFile,
-  { template, saved }: { template: SessionDocument['template']; saved?: SavedState | null },
-): boolean {
-  const read = readStored(content, context.schema);
-  const shown = context.document.get();
-  if (!read.ok || !shown) return false;
-  const change = replaceDocumentContent(shown.state, withElementIds(read.value.doc));
-  const { state, transactions } = shown.state.applyTransaction(change);
-  if (change.docChanged && !transactions.length) return false;
-  const pin = content.template ?? null;
-  const changedPin = !samePin(shown.pin, pin);
-  context.document.set({
-    ...shown,
-    state,
-    template,
-    pin,
-    templateUpdate: changedPin ? null : shown.templateUpdate,
-  });
-  if (changedPin) context.followTemplate(pin, saved ?? null);
-  return true;
-}
-
-// The displayed merge kept the edited version over a deletion. Keep that deletion choice to ask
-// about while the edited version survives, even when another save changes its content again.
-function unsettled(
-  before: readonly MergeConflict[],
-  found: readonly MergeConflict[],
-  theirs: DocumentFile,
-): MergeConflict[] {
-  const kept = before.flatMap((old) => {
-    if (found.some((each) => each.id === old.id)) return [];
-    const version = findConflictVersion(theirs, old);
-    if (version === undefined || sameStored(version, old.theirs)) return [old];
-    return old.mine === null && version !== null ? [{ ...old, theirs: version }] : [];
-  });
-  return [...kept, ...found];
-}
-
-// A stored document as the session takes it in: merged with the reader's changes.
-interface TakenIn {
-  merge: DocumentMerge;
-  /** The stored document's content, as the editor reads it and writes it back. */
-  theirs: DocumentFile;
-  doc: ProseMirrorNode;
-}
-
-// What taking in a stored document gives now: its merge with the reader's changes, or its content
-// when the reader has none; null when the session holds it already or cannot read it.
-function mergeStored(context: StoreRefreshContext, stored: StoredDocument): TakenIn | null {
-  context.pending?.commit();
-  const saving = context.saving();
-  const shown = context.document.get();
-  if (!saving || !shown || stored.sequence <= saving.baseline().sequence) return null;
-  const read = readStored(stored.content, context.schema);
-  if (!read.ok) return null;
-  const theirs = writeDocumentFile(read.value.doc, { template: stored.content.template ?? null });
-  const merge = saving.hasUnsavedChanges()
-    ? mergeDocuments({
-        base: saving.baseline().content,
-        mine: writeDocumentFile(shown.state.doc, { template: shown.pin }),
-        theirs,
-      })
-    : { content: stored.content, conflicts: [] };
-  return { merge, theirs, doc: read.value.doc };
-}
-
-// Shows a stored document taken in and makes it the baseline, with what is left to settle.
-function showTakenIn(
-  context: StoreRefreshContext,
-  stored: StoredDocument,
+  { content, conflicts, doc }: DocumentMerge & { doc?: ProseMirrorNode },
   {
-    taken,
     template,
     saved,
+    baseline,
   }: {
-    taken: TakenIn;
     template: SessionDocument['template'];
     saved?: SavedState | null;
+    baseline?: ReturnType<typeof storeBaseline>;
   },
 ): void {
-  if (!showContent(context, taken.merge.content, { template, saved })) return;
-  const conflicts = unsettled(context.conflicts.get(), taken.merge.conflicts, taken.theirs);
-  context.conflicts.set(conflicts);
-  context.saving()?.rebase(stored, { doc: taken.doc, hold: conflicts.length > 0 });
+  const shown = context.document.get();
+  if (!shown) return;
+  if (!doc) {
+    const read = readStored(content, context.schema);
+    if (!read.ok) return;
+    doc = read.value.doc;
+  }
+  const change = replaceDocumentContent(shown.state, withElementIds(doc));
+  const { state, transactions } = shown.state.applyTransaction(change);
+  if (change.docChanged && !transactions.length) return;
+  const pin = content.template ?? null;
+  const changedPin = !samePin(shown.pin, pin);
+  context.document.set(
+    {
+      ...shown,
+      state,
+      template,
+      pin,
+      templateUpdate: changedPin ? null : shown.templateUpdate,
+    },
+    () => context.saving()?.rebase(conflicts, baseline),
+  );
+  if (changedPin) context.followTemplate(pin, saved ?? null);
+}
+
+// A notification can arrive while a save is in flight or the session is closing.
+function newerBaseline(context: StoreRefreshContext, stored: StoredDocument) {
+  const saving = context.saving();
+  if (!saving || context.signal.aborted || stored.sequence <= saving.baseline().sequence)
+    return null;
+  const read = readStored(stored.content, context.schema);
+  if (!read.ok) return null;
+  const doc = read.value.doc;
+  return { saving, doc, baseline: storeBaseline(doc, stored) };
 }
 
 // Takes in a stored document newer than the baseline, merging the reader's changes into it. The
@@ -134,6 +93,9 @@ async function takeIn(
   stored: StoredDocument,
   waitForSave: boolean,
 ): Promise<void> {
+  const newer = newerBaseline(context, stored);
+  if (!newer) return;
+  const { saving, baseline } = newer;
   let loaded: {
     pin: TemplatePin | null;
     template: SessionDocument['template'];
@@ -142,21 +104,31 @@ async function takeIn(
   while (!context.signal.aborted) {
     // A save can start during the document or template load. It may already take in this change
     // through its conflict response, and that path is itself part of the save.
-    const pending = waitForSave ? context.saving()?.inFlight() : null;
+    const pending = waitForSave ? saving.inFlight() : null;
     if (pending) {
       await pending;
       continue;
     }
-    const taken = mergeStored(context, stored);
+    context.pending?.commit();
     const shown = context.document.get();
-    if (!taken || !shown) return;
-    const pin = taken.merge.content.template ?? null;
+    if (!shown || stored.sequence <= saving.baseline().sequence) return;
+    const merge = saving.hasUnsavedChanges()
+      ? mergeStoreChanges(
+          {
+            base: saving.baseline().content,
+            mine: writeDocumentFile(shown.state.doc, { template: shown.pin }),
+            theirs: baseline.content,
+          },
+          context.conflicts.get(),
+        )
+      : { content: stored.content, conflicts: [], doc: newer.doc };
+    const pin = merge.content.template ?? null;
     if (samePin(pin, shown.pin)) {
-      showTakenIn(context, stored, { taken, template: shown.template });
+      showContent(context, merge, { template: shown.template, baseline });
       return;
     }
     if (loaded && samePin(pin, loaded.pin)) {
-      showTakenIn(context, stored, { taken, ...loaded });
+      showContent(context, merge, { ...loaded, baseline });
       return;
     }
     const next = await loadPinnedTemplate(context.host, pin, context.signal);
@@ -209,10 +181,9 @@ export function createStoreRefresh(context: StoreRefreshContext) {
       const content = writeDocumentFile(shown.state.doc, { template: shown.pin });
       const resolved = resolveMergeConflict(content, conflict, { choice, newId: createElementId });
       // Settling a conflict leaves the pin, and so the template, as shown.
-      if (resolved === content || !showContent(context, resolved, shown)) return;
-      const left = context.conflicts.get().filter((each) => each !== conflict);
-      context.conflicts.set(left);
-      if (!left.length) context.saving()?.release();
+      if (resolved === content || signal.aborted) return;
+      const conflicts = context.conflicts.get().filter((each) => each !== conflict);
+      showContent(context, { content: resolved, conflicts }, shown);
     },
   };
 }

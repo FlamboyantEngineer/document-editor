@@ -1,5 +1,5 @@
 // What is resolved once a whole document is read: cross-references and links to bookmarks pointed
-// at the blocks their bookmarks mark, pictures fitted to their pages, and how many headings,
+// at the blocks their bookmarks mark, the page's text width, and how many headings,
 // tables, images and footnotes it holds, with its title.
 
 import type { StoredNode, StoredSection } from '../../model/format/document-format.js';
@@ -151,38 +151,11 @@ const DEFAULT_TEXT_WIDTH = 624;
 const points = (length: string | null | undefined) => Number.parseFloat(length ?? '') || 0;
 
 // The width between a page's margins in CSS pixels, from its lengths in points.
-function textWidth(page: ImportedPage | null): number {
+export function textWidth(page: ImportedPage | null): number {
   const width = page
     ? (points(page.width) - points(page.margins?.left) - points(page.margins?.right)) * (96 / 72)
     : 0;
   return width >= 48 ? Math.floor(width) : DEFAULT_TEXT_WIDTH;
-}
-
-/**
- * Pictures wider than their section's page leaves them made as wide as it, their proportions
- * kept, each with a `formatting-left-out` warning `picture size`; a section that sets no page
- * takes a 6.5 in text width.
- */
-export function fitPictures(
-  sections: readonly StoredSection[],
-  pages: readonly (ImportedPage | null)[],
-  warnings: ImportWarnings,
-): void {
-  sections.forEach((section, index) => {
-    const most = textWidth(pages[index] ?? null);
-    eachNode([section], (node) => {
-      if (node.type !== 'image' && node.type !== 'figure') return;
-      const width = Number(node.attrs?.width);
-      const height = Number(node.attrs?.height);
-      if (!(width > most) || !(height > 0)) return;
-      node.attrs = {
-        ...node.attrs,
-        width: most,
-        height: Math.max(1, Math.round((height * most) / width)),
-      };
-      warnings.add('formatting-left-out', 'picture size');
-    });
-  });
 }
 
 const textOf = (node: StoredNode): string =>

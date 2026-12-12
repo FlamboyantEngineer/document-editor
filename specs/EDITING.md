@@ -424,10 +424,12 @@ Verification: `src/engine/text-triggers.test.ts`
 
 `countDocument(doc)` shall count the words and the characters of a document's body and footnotes, leaving out page headers and footers, an inline object counting one character; each block is counted once for as long as it is unchanged.
 
+The model, status bar and limit shall share the same word and character totals for an immutable document. When a single block changes, the totals shall subtract the removed content and add its replacement without looking up every unchanged sibling. A projected continuation shall exclude its copies of a table's header rows.
+
 The limit, status bar, selection and model shall count words by the same rule (DOCE-LAYOUT-3.1). A hard break or inline object separates adjacent words and costs one character. The limit shall count `one`, a hard break and `two` as two words and seven characters.
 
 Implementation: `src/engine/writing-helpers.ts`, `src/model/document-words.ts`, `src/engine/document-statistics.ts`
-Verification: `src/engine/writing-helpers.test.ts`
+Verification: `src/engine/writing-helpers.test.ts`, `src/model/document-words.test.ts`
 
 ### DOCE-EDITING-10.2 - A content limit
 

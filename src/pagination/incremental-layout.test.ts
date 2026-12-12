@@ -7,6 +7,7 @@ import {
   layoutPages,
   type LayoutRules,
 } from '../model/index.js';
+import { fillPage } from '../model/pagination/page-layout.js';
 import { layoutSectionIncrementally, type SectionLayout } from './incremental-layout.js';
 
 const PAGE_HEIGHT = 300;
@@ -24,7 +25,7 @@ function layOut(blocks: readonly LayoutBlock[], previous?: SectionLayout) {
     key: 'page',
     previous,
     state: () => '',
-    next: (queue, index) => layoutNextPage(queue, index, { pageHeight: PAGE_HEIGHT }),
+    next: (cursor, index) => fillPage(cursor, index, { pageHeight: PAGE_HEIGHT }),
     page: () => undefined,
   });
 }
@@ -64,7 +65,7 @@ const layOutAlternating = (list: readonly LayoutBlock[], previous?: SectionLayou
     previous,
     state: () => '',
     geometry: (index) => String(index % 2),
-    next: (queue, index) => layoutNextPage(queue, index, { pageHeight: heightOf(index) }),
+    next: (cursor, index) => fillPage(cursor, index, { pageHeight: heightOf(index) }),
     page: () => undefined,
   });
 
@@ -93,7 +94,7 @@ describe('incremental layout', () => {
       key: 'taller',
       previous: first.layout,
       state: () => '',
-      next: (queue, index) => layoutNextPage(queue, index, { pageHeight: PAGE_HEIGHT }),
+      next: (cursor, index) => fillPage(cursor, index, { pageHeight: PAGE_HEIGHT }),
       page: () => undefined,
     });
     expect(result.pagesLaidOut).toBe(first.pages.length);
@@ -170,7 +171,7 @@ describe('incremental layout', () => {
         key: 'continued',
         previous,
         state: () => '',
-        next: (queue, index) => layoutNextPage(queue, index, { pageHeight: 150, rules }),
+        next: (cursor, index) => fillPage(cursor, index, { pageHeight: 150, rules }),
         page: () => undefined,
       });
     const before = lay(40);
@@ -217,7 +218,7 @@ describe('incremental layout', () => {
         key: 'continued',
         previous,
         state: () => '',
-        next: (queue, index) => layoutNextPage(queue, index, { pageHeight: 150, rules }),
+        next: (cursor, index) => fillPage(cursor, index, { pageHeight: 150, rules }),
         page: () => undefined,
       });
     const before = lay(40);
@@ -259,7 +260,7 @@ describe('incremental layout', () => {
           key: 'continued',
           previous,
           state: () => '',
-          next: (queue, index) => layoutNextPage(queue, index, { pageHeight: 150, rules }),
+          next: (cursor, index) => fillPage(cursor, index, { pageHeight: 150, rules }),
           page: () => undefined,
         });
       const before = lay(40);
@@ -290,7 +291,7 @@ describe('incremental layout', () => {
         key: 'narrow',
         previous,
         state: () => '',
-        next: (queue, index) => layoutNextPage(queue, index, { pageHeight: 8 }),
+        next: (cursor, index) => fillPage(cursor, index, { pageHeight: 8 }),
         page: () => undefined,
       });
     const before = lay(2).layout;
@@ -340,8 +341,8 @@ describe('incremental layout', () => {
           reads += 1;
           return String(footerHeight(index));
         },
-        next: (queue, index) =>
-          layoutNextPage(queue, index, { pageHeight: PAGE_HEIGHT - footerHeight(index) }),
+        next: (cursor, index) =>
+          fillPage(cursor, index, { pageHeight: PAGE_HEIGHT - footerHeight(index) }),
         page: () => undefined,
       });
     const before = lay(sheets);
@@ -369,7 +370,7 @@ it('DOCE-PAGINATION-5.11 stops an alternating custom split before committing inc
       blocks: [first],
       key: 'custom',
       state: () => '',
-      next: (queue, index) => layoutNextPage(queue, index, { pageHeight: PAGE_HEIGHT, rules }),
+      next: (cursor, index) => fillPage(cursor, index, { pageHeight: PAGE_HEIGHT, rules }),
       page: () => {
         pages += 1;
       },

@@ -6,7 +6,7 @@ import type { EditorHost } from '../../host/adapters.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../../host/capabilities.js';
 import { createMemoryHost } from '../../host/memory-host.js';
 import type { DocumentFile } from '../../model/format/document-format.js';
-import { DocumentEditor } from '../document-editor/document-editor.js';
+import { DocumentEditor, type DocumentLayout } from '../document-editor/document-editor.js';
 import { DocumentSessionBoundary, useDocumentSession } from './document-session.js';
 
 const DOCUMENT: DocumentFile = {
@@ -25,7 +25,15 @@ const DOCUMENT: DocumentFile = {
   ],
 };
 
-function Host({ host, documentId }: { host: EditorHost; documentId: string }) {
+function Host({
+  host,
+  documentId,
+  layout,
+}: {
+  host: EditorHost;
+  documentId: string;
+  layout?: DocumentLayout;
+}) {
   const session = useDocumentSession({ host, documentId, mode: 'store', autosaveDelay: 0 });
   if (!session) return null;
   return (
@@ -34,7 +42,7 @@ function Host({ host, documentId }: { host: EditorHost; documentId: string }) {
       fallback={<p>Opening</p>}
       renderError={(error) => <p role="alert">{error?.kind}</p>}
     >
-      {(props) => <DocumentEditor {...props} aria-label="Report" />}
+      {(props) => <DocumentEditor {...props} host={host} layout={layout} aria-label="Report" />}
     </DocumentSessionBoundary>
   );
 }
@@ -46,7 +54,42 @@ const stored = async (host: EditorHost) => {
 
 installEditorDom();
 
+// The first layout replaces the initial view, so focus it only once it has settled.
+async function expectEditorReady() {
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole('textbox', { name: 'Report' }).closest('.de-document-editor'),
+    ).toHaveAttribute('data-layout-state', 'settled'),
+  );
+  return screen.getByRole('textbox', { name: 'Report' });
+}
+
 describe('DocumentSessionBoundary', () => {
+  it('DOCE-SESSION-1.6 DOCE-EDITOR-6.28 sends the stored template pin to a print export', async () => {
+    const user = userEvent.setup();
+    const pin = { id: 'memo', revision: 'rev-1' };
+    const host = createMemoryHost({
+      documents: [{ id: 'doc', content: { ...DOCUMENT, template: pin } }],
+      templates: [{ id: pin.id, formatVersion: 1 }],
+    });
+    const printed: DocumentFile[] = [];
+    host.exports = {
+      entries: [],
+      print: {
+        id: 'print',
+        label: 'Print',
+        run: ({ content }) => {
+          printed.push(content);
+          return Promise.resolve({ ok: true, value: undefined });
+        },
+      },
+    };
+    render(<Host host={host} documentId="doc" layout="web" />);
+    await user.click(await screen.findByRole('textbox', { name: 'Report' }));
+    await user.keyboard('{Control>}p{/Control}');
+    expect(printed.map((content) => content.template)).toEqual([pin]);
+  });
+
   it('DOCE-SESSION-1.6 DOCE-SESSION-2.1 shows the fallback, then the editor, and saves what is typed', async () => {
     const user = userEvent.setup();
     const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
@@ -60,14 +103,7 @@ describe('DocumentSessionBoundary', () => {
     });
     const versions = await host.versions?.list('doc');
     expect(versions?.ok && versions.value).toHaveLength(1);
-    // The pages, drawn in a view of their own once laid out (DOCE-EDITOR-1.8), take the typing:
-    // a click before they settle lands on the view they replace (DOCE-EDITOR-6.12).
-    await vi.waitFor(() =>
-      expect(
-        screen.getByRole('textbox', { name: 'Report' }).closest('.de-document-editor'),
-      ).toHaveAttribute('data-layout-state', 'settled'),
-    );
-    await user.click(screen.getByRole('textbox', { name: 'Report' }));
+    await user.click(await expectEditorReady());
     await user.keyboard('!');
     await vi.waitFor(async () => expect(await stored(host)).toContain('!'));
   });
@@ -143,11 +179,7 @@ describe('DocumentSessionBoundary', () => {
       capabilities: { ...FULL_CAPABILITIES, edit: false, decide: false },
     });
     render(<Host host={host} documentId="doc" />);
-    await screen.findByRole('textbox', { name: 'Report' });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 50);
-    });
-    await user.click(screen.getByRole('textbox', { name: 'Report' }));
+    await user.click(await expectEditorReady());
     await user.keyboard('!');
     await vi.waitFor(async () => {
       const loaded = await host.documents.load('doc');

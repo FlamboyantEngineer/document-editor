@@ -153,11 +153,11 @@ function sessionParts(
     ...options,
     ...stores,
     delay: options.draftDelay ?? DEFAULT_DRAFT_DELAY,
-    applyDraft: async (doc, pin, current) => {
+    applyDraft: async ({ doc, pin, current, commit }) => {
       const shown = stores.document.get();
       if (!shown || signal.aborted || !current()) return false;
       if (samePin(shown.pin, pin)) {
-        stores.document.set({ ...shown, state: createState(doc) });
+        stores.document.set({ ...shown, state: createState(doc) }, commit);
         return true;
       }
       const changed = await changeTemplate(
@@ -167,6 +167,7 @@ function sessionParts(
           isCurrent: current,
           commit: {
             allowed: current,
+            changed: commit,
             apply: (template) => stores.withTemplate(template, () => createState(doc)),
           },
         },
@@ -235,8 +236,7 @@ async function openStore(
       {
         host,
         documentId,
-        status,
-        current: stores.current,
+        ...stores,
         autosaveDelay: options.autosaveDelay ?? DEFAULT_AUTOSAVE_DELAY,
         onConflict: refresh.onConflict,
       },

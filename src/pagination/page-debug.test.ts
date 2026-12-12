@@ -1,4 +1,6 @@
+import { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it } from 'vitest';
+import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
 import { mount } from '../../test/projection-fixtures.js';
 import { getPageMetrics, markLayout } from './layout-marks.js';
 import { createPageDebug, formatDebugLength, type PageDebugParts } from './page-debug.js';
@@ -26,6 +28,30 @@ function mountDebugged(initial: PageDebugParts) {
 const pages = () => [...document.body.querySelectorAll<HTMLElement>('.pm-page')];
 
 describe('page debug', () => {
+  it('DOCE-PAGINATION-7.4 keeps each projection’s page metrics with the state that drew them', () => {
+    const doc = pagesDocument([page([node('paragraph', null)])]);
+    const state = EditorState.create({ doc });
+    let height = 500;
+    const short = mount({ state, pageHeight: () => height }).projection;
+    const first = short.view.state;
+    const tall = mount({ state, pageHeight: 900 }).projection;
+    try {
+      expect(getPageMetrics(short.view.state)?.[0]?.available).toBe(500);
+      expect(getPageMetrics(tall.view.state)?.[0]?.available).toBe(900);
+      expect(getPageMetrics(state)).toBeNull();
+      height = 700;
+      short.layout();
+      expect(getPageMetrics(short.view.state)?.[0]?.available).toBe(700);
+      expect(getPageMetrics(first)?.[0]?.available).toBe(500);
+      expect(getPageMetrics(tall.view.state)?.[0]?.available).toBe(900);
+      const afterEdit = first.apply(first.tr.insertText('New text', 6));
+      expect(getPageMetrics(afterEdit)).toBeNull();
+    } finally {
+      short.destroy();
+      tall.destroy();
+    }
+  });
+
   it('DOCE-PAGINATION-7.4 writes lengths in CSS pixels with three decimals', () => {
     expect(formatDebugLength(12)).toBe('12.000');
     expect(formatDebugLength(0.12345)).toBe('0.123');

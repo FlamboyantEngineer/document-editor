@@ -36,11 +36,8 @@ async function restoreByEditing(session: DocumentSession, opened: OpenedVersion)
   });
   if (!accepted)
     return failure('unavailable', 'The document could not apply the restored content.');
-  if (session.mode === 'room') {
-    return (await session.flush()) ? null : (session.status.get().error ?? failure('unavailable'));
-  }
-  await session.save();
-  return session.status.get().error;
+  const kept = session.mode === 'room' ? await session.flush() : await session.save();
+  return kept ? null : (session.status.get().error ?? failure('unavailable'));
 }
 
 /** Makes an opened version the document's content; null once done, or why it could not be. */

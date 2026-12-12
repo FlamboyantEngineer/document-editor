@@ -441,6 +441,27 @@ describe('proofing options', () => {
     ).toBe(false);
   });
 
+  it('DOCE-PROOFING-1.1 DOCE-PROOFING-3.1 never marks hidden text as a spacing issue', async () => {
+    const { proofer } = recordingProofer(wordsIn({ '  ': { kind: 'grammar' } }));
+    const view = viewOf(
+      docOf(
+        paragraph(text('one '), text('x', [{ type: 'code' }]), text('word')),
+        paragraph(
+          text('one '),
+          text('x', [{ type: 'deletion', attrs: { id: 's1', author: 'lab' } }]),
+          text('word'),
+        ),
+        paragraph(text('one  word')),
+      ),
+      { proofer },
+    );
+    await vi.waitFor(() => expect(isProofingPending(view.state)).toBe(false));
+    expect(marked(view.state)).toEqual(['  ']);
+    expect(countDocumentIssues(view.state)).toBe(1);
+    expect(view.dom.querySelectorAll('[data-proofing-issue]')).toHaveLength(1);
+    expect(view.dom.querySelector('[data-proofing-issue]')?.textContent).toBe('  ');
+  });
+
   it('DOCE-PROOFING-1.1 leaves single-character inline values out of corrections', async () => {
     const { proofer } = recordingProofer(wordsIn({ x: {}, y: {} }));
     const value = { type: 'embed_inline', attrs: { kind: 'cell', source: 'row', text: 'x' } };

@@ -5,7 +5,7 @@ import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { storedCaption } from '../model/schema/caption-content.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { createImportWarnings } from './import-warnings.js';
-import { fitStoredBlocks } from './stored-schema-fit.js';
+import { fitStoredSection } from './stored-schema-fit.js';
 
 const text = (value: string, ...marks: string[]): StoredNode => {
   const node: StoredNode = { type: 'text', text: value };
@@ -18,7 +18,7 @@ const row = (...content: StoredNode[]): StoredNode => ({ type: 'tableRow', conte
 
 function fit(blocks: StoredNode[]) {
   const warnings = createImportWarnings();
-  const fitted = fitStoredBlocks(blocks, warnings);
+  const fitted = fitStoredSection({ content: blocks }, warnings, 624).content;
   const file: DocumentFile = { formatVersion: 1, sections: [{ content: fitted }] };
   expect(readDocumentFile(file, createDocumentSchema()).problems).toEqual([]);
   return {
@@ -28,6 +28,33 @@ function fit(blocks: StoredNode[]) {
 }
 
 describe('fitting what a reader gives to the schema', () => {
+  it('DOCE-IMPORT-2.9 checks placement through a quote inside a list item', () => {
+    const first = para(text('First'));
+    const last = para(text('Last'));
+    const quote = { type: 'blockquote', content: [first, { type: 'pageBreak' }, last] };
+    const { fitted, warnings } = fit([
+      { type: 'bulletList', content: [{ type: 'listItem', content: [quote] }] },
+      quote,
+    ]);
+    expect(fitted[0]?.content?.[0]?.content).toEqual([
+      { type: 'paragraph' },
+      { type: 'blockquote', content: [first, last] },
+    ]);
+    expect(fitted[1]).toEqual(quote);
+    expect(warnings).toEqual([
+      { code: 'content-left-out', detail: 'misplaced pageBreak', count: 1 },
+    ]);
+  });
+
+  it('DOCE-IMPORT-2.9 preserves the outer footnote when a second marker is inside it', () => {
+    const note = { type: 'footnote', content: [text('Note'), { type: 'footnote' }] };
+    const { fitted, warnings } = fit([para(text('Body'), note)]);
+    expect(fitted).toEqual([para(text('Body'), { type: 'footnote', content: [text('Note')] })]);
+    expect(warnings).toEqual([
+      { code: 'content-left-out', detail: 'misplaced footnote', count: 1 },
+    ]);
+  });
+
   it('DOCE-IMPORT-2.9 keeps content the schema allows as it is', () => {
     const blocks: StoredNode[] = [
       para(text('One ', 'bold'), { type: 'footnote', content: [text('Note')] }),

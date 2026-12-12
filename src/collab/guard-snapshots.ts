@@ -43,7 +43,7 @@ function replayOn(scope: RoomScope, { schema, replay }: { schema: Schema; replay
   return (held: Node, event: YEvent<DeltaConf>, strict: boolean): Node => {
     const tr = new Transform(held);
     const shared = scope.content;
-    const reading = readRoomReadingChange(shared, { schema, replay, event });
+    const reading = readRoomReadingChange(shared, schema, event);
     replay({ tr, schema, at: -1, strict, shared, placements, reading }, deepChangeOf(event));
     return tr.doc;
   };
@@ -88,8 +88,7 @@ export function watchGuardSnapshots(
   const repaired = (scope: RoomScope, reading: Node | null | undefined) =>
     restores.get(scope)?.read(reading) ?? reading;
   const stops = options.scopes.map((scope) => {
-    content.set(scope, readContent(options.schema, scope.content));
-    keepRoomReading(scope.content, options.schema, replayWith);
+    content.set(scope, keepRoomReading(scope.content, options.schema, replayWith));
     const replay = replayOn(scope, { schema: options.schema, replay: replayWith });
     const fit = (held: Node | null | undefined, event: YEvent<DeltaConf>) => {
       const reading = held && fittedReading(replay, held, event);

@@ -1,17 +1,13 @@
-// Whether a document has text still to be checked, read on every key by the proofing status: each
-// set of results keeps its unchecked counts by node and by each container's children, and the
-// documents read lately, so a key's document is read again only where it changed and compared
-// with the document before elsewhere. A set of results belongs to one language: a new language
-// starts a new set.
+// Pending counts belong to a single set of results and its language. Keep the counts only while
+// the corresponding result set and immutable nodes are alive.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type ChildCounts, previousVersion } from './child-sums.js';
+import { createPreviousDocument } from '../utils/changed-children.js';
 import { countUnchecked } from './proofing-text.js';
 
 interface UncheckedMemo {
   readonly counts: WeakMap<ProseMirrorNode, number>;
-  readonly children: ChildCounts;
-  readonly recent: ProseMirrorNode[];
+  readonly previous: (doc: ProseMirrorNode) => ProseMirrorNode | null;
 }
 
 const memos = new WeakMap<ReadonlyMap<string, unknown>, UncheckedMemo>();
@@ -22,13 +18,12 @@ export function hasUncheckedText(
   results: ReadonlyMap<string, unknown>,
   language: string | null,
 ): boolean {
-  const memo = memos.get(results) ?? { counts: new WeakMap(), children: new WeakMap(), recent: [] };
+  const memo = memos.get(results) ?? { counts: new WeakMap(), previous: createPreviousDocument() };
   memos.set(results, memo);
   const unchecked = countUnchecked(doc, {
     language,
     memo: memo.counts,
-    children: memo.children,
-    previous: previousVersion(memo.recent, doc),
+    previous: memo.previous(doc),
     checked: (key) => results.has(key),
   });
   return unchecked > 0;

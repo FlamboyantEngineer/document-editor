@@ -131,45 +131,62 @@ const denied = (what: string): Extract<HostResult<never>, { ok: false }> => ({
 const findVersion = (list: VersionList, revision: string) =>
   list.versions.find((version) => version.revision === revision);
 
-// The host's list of a document's versions, followed until `stop`.
+// Follow the host only while the open document grants history access.
 function followVersionList(
   store: VersionStoreAdapter | undefined,
-  { documentId, isDenied }: { documentId: string; isDenied: () => boolean },
+  { documentId, document }: DocumentSession,
+  leave: () => void,
 ) {
-  const list = createValueStore<VersionList>({
-    status: 'loading',
-    versions: [],
-    groups: [],
-    error: null,
-  });
+  const empty: VersionList = { status: 'loading', versions: [], groups: [], error: null };
+  const list = createValueStore<VersionList>(empty);
   const controller = new AbortController();
   let requested = 0;
   const refresh = async () => {
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted || !document.get()?.capabilities.history) return;
     const request = ++requested;
-    if (isDenied()) {
-      list.set({ ...list.get(), status: 'failed', error: denied('list').error });
-      return;
-    }
     if (!store) {
-      list.set({ ...list.get(), status: 'failed', error: unsupported('list') });
+      list.set({ ...empty, status: 'failed', error: unsupported('list') });
       return;
     }
     const response = await hostResult(() => store.list(documentId, { signal: controller.signal }));
     if (controller.signal.aborted || request !== requested) return;
-    const listed = isDenied() ? denied('list') : response;
-    const { value } = listed.ok ? listed : { value: null };
-    list.set(
-      value
-        ? { status: 'ready', versions: value, groups: groupVersions(value), error: null }
-        : { ...list.get(), status: 'failed', error: listed.ok ? null : listed.error },
-    );
+    if (!response.ok) {
+      const previous = response.error.kind === 'denied' ? empty : list.get();
+      list.set({ ...previous, status: 'failed', error: response.error });
+      return;
+    }
+    const versions = response.value;
+    list.set({ status: 'ready', versions, groups: groupVersions(versions), error: null });
   };
-  const unsubscribe = store?.subscribe?.(documentId, () => void refresh()) ?? (() => undefined);
-  void refresh();
+
+  let granted: boolean | undefined;
+  let unsubscribe: (() => void) | undefined;
+  const follow = () => {
+    const next = document.get()?.capabilities.history;
+    if (controller.signal.aborted || next === granted) return;
+    granted = next;
+    // Even if access returns before a pending listing finishes, discard its stale result.
+    ++requested;
+    unsubscribe?.();
+    unsubscribe = undefined;
+    if (!granted) {
+      list.set(
+        granted === false ? { ...empty, status: 'failed', error: denied('list').error } : empty,
+      );
+      leave();
+      return;
+    }
+    list.set(empty);
+    unsubscribe = store?.subscribe?.(documentId, () => void refresh());
+    void refresh();
+  };
+  const stopFollowing = document.subscribe(follow);
+  follow();
   const stop = () => {
     controller.abort();
-    unsubscribe();
+    stopFollowing();
+    unsubscribe?.();
+    unsubscribe = undefined;
   };
   return { list, refresh, stop };
 }
@@ -182,7 +199,7 @@ type ViewParts<R> = Pick<
 // The historical view: versions opened by `open`, shown until the reader returns.
 function createHistoricalView<R>(
   open: (revision: string, signal?: AbortSignal) => Promise<HostResult<OpenedVersion>>,
-  session: Pick<DocumentSession, 'suspend' | 'resume'>,
+  session: Pick<DocumentSession, 'suspend' | 'resume' | 'document'>,
 ): ViewParts<R> {
   const view = createValueStore<HistoricalView<R> | null>(null);
   // A request owns the suspension until a later view replaces it or the reader returns.
@@ -201,6 +218,7 @@ function createHistoricalView<R>(
     view,
     returnFromView,
     viewVersion: async (revision, { returnTo, compareWith = null }) => {
+      if (!session.document.get()?.capabilities.history) return denied('open');
       active?.abort();
       const request = new AbortController();
       active = request;
@@ -242,11 +260,6 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
   const { host, session } = options;
   const { documentId } = session;
   const store = host.versions;
-  // A reader the session says may not open the history gets no list.
-  const { list, refresh, stop } = followVersionList(store, {
-    documentId,
-    isDenied: () => session.document.get()?.capabilities.history === false,
-  });
   // Versions are read with the session's schema, so a restored version's nodes are the document's.
   const schemaOf = () => session.document.get()?.state.schema ?? createDocumentSchema();
   // What the reader may do, as the session's live capabilities say; nothing until it loads.
@@ -266,6 +279,7 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
     return may('history') ? opened : denied('open');
   };
   const history = createHistoricalView<R>(open, session);
+  const { list, refresh, stop } = followVersionList(store, session, history.returnFromView);
   return {
     session,
     identity: host.identity,

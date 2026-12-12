@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Shapes of Word markup that other word processors and hand-made files write, and that the reader
 // must take in without failing the editor: each document read is read back by the editor.
+import { unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   A4,
@@ -71,7 +72,29 @@ const styled = (text: string, style: string, ilvl?: number) =>
 const styleDefinition = (id: string, name: string, type = 'paragraph', extra = '') =>
   `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${extra}</w:style>`;
 
+const sizedSection = (width: number, header = '') =>
+  `<w:sectPr>${header}<w:pgSz w:w="${String(width * 15)}" w:h="20000"/><w:pgMar w:left="0" w:right="0"/></w:sectPr>`;
+
 describe('shapes of Word markup the reader takes in', () => {
+  it('DOCE-IMPORT-2.9 keeps body page breaks and both sides of breaks in table cells', async () => {
+    const split = paragraph(run('Left') + '<w:r><w:br w:type="page"/></w:r>' + run('Right'));
+    const row = (properties = '') => `<w:tr>${properties}<w:tc>${split}</w:tc></w:tr>`;
+    const result = await read(
+      `<w:tbl>${row('<w:trPr><w:tblHeader/></w:trPr>')}${row()}</w:tbl>${split}`,
+    );
+    const [table, ...body] = blocks(result);
+    expect(body).toEqual([para('Left'), { type: 'pageBreak' }, para('Right')]);
+    expect(table?.content?.slice(1).map((tr) => tr.content?.[0]?.content)).toEqual([
+      [para('Left'), para('Right')],
+      [para('Left'), para('Right')],
+    ]);
+    expect(warnings(result)).toContainEqual({
+      code: 'content-left-out',
+      detail: 'misplaced pageBreak',
+      count: 2,
+    });
+  });
+
   it('DOCE-IMPORT-2.4 leaves out a table with no cell, with a warning, and the document reads', async () => {
     const result = await read(
       [
@@ -278,6 +301,25 @@ describe('shapes of Word markup the reader takes in', () => {
   });
 
   describe('lists', () => {
+    it('DOCE-IMPORT-2.3 DOCE-IMPORT-2.9 warns when a resumed list exceeds the stored range', async () => {
+      const result = await read({
+        numbering: [
+          '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="999999"/><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>',
+          '<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>',
+        ].join(''),
+        body: item('First', '1') + paragraph(run('Between')) + item('Next', '1'),
+      });
+      const [first, , next] = blocks(result);
+      expect(first?.attrs?.start).toBe(999_999);
+      expect(next).toEqual({
+        type: 'orderedList',
+        content: [{ type: 'listItem', content: [para('Next')] }],
+      });
+      expect(warnings(result)).toEqual([
+        { code: 'content-left-out', detail: 'list start 1000000', count: 1 },
+      ]);
+    });
+
     const numbering = [
       `<w:abstractNum w:abstractNumId="1">${level(0, 'decimal')}${level(1, 'lowerLetter')}</w:abstractNum>`,
       `<w:abstractNum w:abstractNumId="2">${level(0, 'bullet', 'ListBullet')}</w:abstractNum>`,
@@ -572,6 +614,40 @@ describe('shapes of Word markup the reader takes in', () => {
       expect(warnings(result)).toEqual([
         { code: 'image-left-out', detail: 'missing picture', count: 1 },
       ]);
+    });
+
+    it('DOCE-IMPORT-2.5 DOCE-IMPORT-2.8 fits inherited pictures to each page from their original size', async () => {
+      const reference = '<w:headerReference w:type="default" r:id="rIdheader1"/>';
+      const image = picture('plot', [10, 5]);
+      const parts = unzipSync(
+        buildDocx({
+          media,
+          body:
+            paragraph('', sizedSection(800, reference)) +
+            paragraph('', sizedSection(400)) +
+            sizedSection(1200),
+          regions: { header1: paragraph(image) + paragraph(run('Key ') + image) },
+        }),
+      );
+      parts['word/_rels/header1.xml.rels'] = new TextEncoder().encode(
+        '<Relationships><Relationship Id="rIdplot" Type="image" Target="media/plot.png"/></Relationships>',
+      );
+      const result = await readDocx(zipSync(parts));
+      if (!result.ok) throw new Error(result.error.message);
+      expect(result.value.file.sections.map((section) => section.header?.content)).toMatchObject(
+        [800, 400, 960].map((width) => {
+          const attrs = { width, height: width / 2 };
+          return [
+            { type: 'figure', attrs },
+            { content: [{ text: 'Key ' }, { type: 'image', attrs }] },
+          ];
+        }),
+      );
+      expect(warnings(result)).toContainEqual({
+        code: 'formatting-left-out',
+        detail: 'picture size',
+        count: 4,
+      });
     });
 
     it('DOCE-IMPORT-2.8 makes a picture wider than its page as wide as the page leaves it', async () => {

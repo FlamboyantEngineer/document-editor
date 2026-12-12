@@ -15,6 +15,8 @@ export type DocumentDraft =
       mode: 'store';
       content: DocumentFile;
       baseRevision: string;
+      /** Unsettled block and section choices, including deletions hidden by the displayed merge. */
+      conflicts?: readonly MergeConflict[];
       /** When it was kept: an ISO 8601 date and time. */
       savedAt: string;
     }

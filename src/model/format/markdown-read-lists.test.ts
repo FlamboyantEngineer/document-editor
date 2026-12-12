@@ -44,6 +44,22 @@ function mutated(text: string, random: () => number): string {
 }
 
 describe('readMarkdown list items', () => {
+  it('DOCE-IMPORT-4.1 keeps supported list starts and reports the number it cannot store', () => {
+    const { file, warnings } = readMarkdown('0. Zero\n\n999999) Last\n\n1000000. Next<extra>');
+    expect(readDocumentFile(file, schema).problems).toEqual([]);
+    const lists = file.sections[0]?.content ?? [];
+    expect(lists.map((list) => list.attrs?.start)).toEqual([0, 999_999, undefined]);
+    expect(lists.map((list) => list.content?.[0]?.content?.[0]?.content?.[0]?.text)).toEqual([
+      'Zero',
+      'Last',
+      'Next',
+    ]);
+    expect(warnings).toMatchObject([
+      { code: 'content-left-out', detail: 'list start 1000000', count: 1 },
+      { code: 'content-left-out', detail: '<extra>', count: 1 },
+    ]);
+  });
+
   it.each([
     ['a nested list', '- - nested first', 'bulletList'],
     ['a nested numbered list', '1. 1. one', 'orderedList'],

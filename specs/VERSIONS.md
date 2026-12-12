@@ -254,7 +254,7 @@ Verification: `src/components/document-panels/revision-list.test.tsx`, `src/sess
 
 `restoreVersion(revision)` shall make a version's content and the template it pins the document's. In store mode, with a host that restores versions (`versions.restore`) and tells of saves (`documents.subscribe`), it shall first keep the reader's changes, then have the host save the version as a new state, which the session takes in like another writer's save (DOCE-SESSION-7). In a shared room with `versions.restore`, it shall first flush pending room changes, then invoke the authoritative host service, which authorizes and publishes restored content and template through the room. It shall not write a client replacement when that route exists, including when the service refuses or is unavailable; the host error shall be returned. Failed flush shall invoke neither the service nor a fallback edit. Without that route, or in store mode without save subscriptions, it shall restore the version’s blocks, document language, direction and stored variable texts as one change the reader may undo that is neither a suggestion nor refused by locked content (`markSystemChange`), and save it.
 
-A fallback restore shall report failure when the editor filters its replacement or the room cannot confirm it. A disconnected room shall retain the pending edit for normal synchronization.
+A fallback restore shall report failure when the editor filters its replacement, the room cannot confirm it or the store session still has changes to save. A concurrent save that merges cleanly can leave the restored content pending. In that case the restore reports `unavailable` and the session keeps the merged content for the next save. A disconnected room shall retain the pending edit for normal synchronization.
 
 The pane shall confirm a restore in a modal before invoking it. A returned promise keeps the action pending; a failure remains visible and can be retried. The current revision offers no restore action.
 
@@ -274,7 +274,7 @@ Verification: `src/components/document-panels/revision-list.test.tsx`, `src/comp
 
 ### DOCE-VERSIONS-4.7 - What the reader may do
 
-The versions shall follow the session's live capabilities: saving and naming a version shall be refused (`denied`) without `saveVersion`, restoring one without `edit`, and listing and viewing versions without `history`. The history pane shall read the session's capabilities unless it is given its own. Pending reads shall check the live history grant before exposing results, and pending writes shall check the live grant before submitting a prepared version or applying a restore.
+The versions shall follow the session's live capabilities: saving and naming a version shall be refused (`denied`) without `saveVersion`, restoring one without `edit`, and listing and viewing versions without `history`. The history pane shall read the session's capabilities unless it is given its own. The session must grant history access before listing versions, subscribing to version changes or suspending the document to open a historical view. Revocation clears the list and groups, stops the subscription and returns from any open or pending view. A new grant lists versions afresh. Pending reads shall check the live history grant before exposing results, and pending writes shall check the live grant before submitting a prepared version or applying a restore.
 
 Implementation: `src/session/versions.ts`, `src/components/document-panels/document-history.tsx`
 Verification: `src/session/versions.test.ts`, `src/components/document-panels/document-history.test.tsx`
@@ -290,12 +290,12 @@ Verification: `src/components/document-panels/document-history.test.tsx`, `e2e/h
 
 ### DOCE-VERSIONS-5.1 - Viewing a version
 
-`viewVersion(revision, { returnTo })` shall show a version in place of the document: its content in an editor state of its own (only the version asked for last is shown, and none still being read when the reader returns), read with the template it pins at the revision it pins (D14). `getHistoricalEditorProps` shall give the document editor that state, read-only, with that template, and `updateView` shall keep the view's state, such as its selection. Before it reads the version, `viewVersion` shall step the session away from the live document (`suspend`, DOCE-SESSION-3.10): in room mode it leaves the shared room, so the view can write nothing there and the reader's presence leaves it; `returnFromView`, a view that fails before it shows, and `restore` shall `resume` it, which reloads the document from the room and joins it again. In store mode the document's own state and saving go on unchanged.
+`viewVersion(revision, { returnTo })` shall show a version in place of the document: its content in an editor state of its own (only the version asked for last is shown, and none still being read when the reader returns), read with the template it pins at the revision it pins (D14). `getHistoricalEditorProps` shall give the document editor that state, read-only, with that template and the viewed version's stored `templatePin` (null for the base template), and `updateView` shall keep the view's state, such as its selection. Before it reads the version, `viewVersion` shall step the session away from the live document (`suspend`, DOCE-SESSION-3.10): in room mode it leaves the shared room, so the view can write nothing there and the reader's presence leaves it; `returnFromView`, a view that fails before it shows, and `restore` shall `resume` it, which reloads the document from the room and joins it again. In store mode the document's own state and saving go on unchanged.
 
 Replacing or leaving a pending view shall cancel its reads, including both snapshots in a comparison. Closing the history shall release its suspension and clear the view. A late response shall leave the closed view clear.
 
 Implementation: `src/session/versions.ts`, `src/components/document-panels/document-history.tsx`
-Verification: `src/session/versions.test.ts`, `src/session/room-session.test.ts`, `src/components/document-panels/document-history.test.tsx`, `e2e/history.spec.ts`
+Verification: `src/session/versions.test.ts`, `src/session/version-snapshot.test.ts`, `src/session/room-session.test.ts`, `src/components/document-panels/document-history.test.tsx`, `e2e/history.spec.ts`
 
 ### DOCE-VERSIONS-5.2 - Comparing two versions
 
