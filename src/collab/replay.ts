@@ -4,34 +4,27 @@
 // its writer made (DOCE-COLLAB-4.13).
 
 import type { Type } from '@y/y';
-import { $deleteOp, $insertOp, $modifyOp, $retainOp, $setAttrOp, $textOp } from 'lib0/delta';
+import { $deleteOp, $insertOp, $modifyOp, $retainOp, $textOp } from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
-import {
-  type AnyDelta,
-  childDeltas,
-  deltaToNode,
-  isWholeRecordAttr,
-  keyedAttrOf,
-  readContent,
-} from './delta.js';
+import { type AnyDelta, childDeltas, deltaToNode, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { type FlowPlacements, replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
-import { checkPlacementVersion, placementKey, planOf } from './placement-plan.js';
+import { placementKey, planOf } from './placement-plan.js';
 import { movedContent } from './placement-positions.js';
+import { replayAttrs } from './replay-attrs.js';
 import {
   changedInline,
   changeRuns,
   insertedContent,
   positionOfUnit,
   replayFormat,
-  replayKey,
   sharedChild,
   snap,
 } from './replay-steps.js';
-import { HEADER_KEY, isFlowContainer, readRoomType, roomNameOf } from './room-layout.js';
+import { isFlowContainer } from './room-layout.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
 
@@ -66,36 +59,6 @@ const nodeAt = ({ tr, at }: Place): Node => {
   if (!node) throw new Error(`No node at ${String(at)} to replay a change on.`);
   return node;
 };
-
-// A cell's header flag set or taken away (DOCE-TABLES-1.8): the cell becomes a header cell or a
-// plain one.
-function replayHeader(place: Place, header: boolean): void {
-  const node = nodeAt(place);
-  const type = readRoomType(place.schema, roomNameOf(node.type), header);
-  if (type && type !== node.type) place.tr.setNodeMarkup(place.at, type, node.attrs);
-}
-
-function replayAttrs(place: Place, change: AnyDelta): void {
-  for (const op of change.attrs) {
-    const set = $setAttrOp.check(op);
-    const key = String(op.key);
-    if (place.at < 0) checkPlacementVersion(key);
-    // A record held whole is read as nothing (DOCE-COLLAB-6.9), so it is replayed as nothing.
-    if (place.at < 0 && isWholeRecordAttr(key)) continue;
-    const keyed = place.at < 0 ? keyedAttrOf(key) : null;
-    if (keyed) {
-      replayKey(place.tr, keyed, set ? op.value : undefined);
-      continue;
-    }
-    if (key === HEADER_KEY && place.at >= 0) {
-      replayHeader(place, set && op.value === true);
-      continue;
-    }
-    const value: unknown = set ? op.value : nodeAt(place).type.spec.attrs?.[key]?.default;
-    if (place.at < 0) place.tr.setDocAttribute(key, value);
-    else place.tr.setNodeAttribute(place.at, key, value);
-  }
-}
 
 // Walks an inline change op by op: formatting as mark steps, deletions and insertions where the
 // shared text has them. An inline node changed in place is left for the comparison after.
