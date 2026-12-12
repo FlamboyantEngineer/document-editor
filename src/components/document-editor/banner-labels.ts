@@ -89,6 +89,8 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
     'This would move part of another writer’s pending suggestion away from the rest of it. Accept or reject it first, or move the text beside it.',
   merge:
     'Another writer changed the same place at the same moment, so your last change no longer fitted there. Check the text and make it again.',
+  unplaced:
+    'This change could not be written around the sections, table rows or layouts moved in this shared document, so it was not made.',
   unmarked:
     'Suggestions cannot record typing or deleting inside an equation’s source or a variable.',
   locked:
@@ -101,6 +103,7 @@ const NOT_SUGGESTING: ReadonlySet<SuggestionRefusalReason> = new Set([
   'othersSuggestion',
   'othersMove',
   'merge',
+  'unplaced',
   'locked',
 ]);
 
