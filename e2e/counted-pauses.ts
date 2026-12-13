@@ -7,6 +7,11 @@
 // the count. And a count starts once no such timer is pending, so it never starts with the pause
 // work of the keys before it still owed. Proofing, completion and the comments still run: before
 // and after the count, as they do whenever the writer pauses.
+// Work the editor leaves for the browser's idle time is held the same way: the comments margin
+// measures the anchors it placed on far pages when the document opened a few at a time while idle
+// (DOCE-COMMENTS-3.11), and on a loaded machine some can still wait when a count starts. Measured
+// inside the count, they move their cards and draw the margin again for no key. An idle callback
+// that comes during a count waits for the next idle time after the count stops.
 
 // What a timer passes its callback: any value.
 type TimerArguments = readonly (
@@ -19,6 +24,8 @@ export interface CountedPauses {
   readonly pending: number;
   /** Pause timers that fell due during a count, so ran after it. */
   readonly held: number;
+  /** The browser's own idle request, never held: a test's wait for an idle moment. */
+  readonly requestIdle: typeof requestIdleCallback;
 }
 
 declare global {
@@ -41,7 +48,9 @@ export function holdPausesWhileCounting(): void {
   const held = new Map<number, () => void>();
   let heldCount = 0;
   let counting = false;
+  const requestIdle = owner.requestIdleCallback.bind(owner);
   owner.countedPauses = {
+    requestIdle,
     get pending() {
       return pending.size;
     },
@@ -74,6 +83,35 @@ export function holdPausesWhileCounting(): void {
     clear(id);
   };
   Object.assign(owner, { setTimeout: hold, clearTimeout: release });
+  const cancelIdle = owner.cancelIdleCallback.bind(owner);
+  // The browser's id of each idle request by the id handed out, and the callbacks held.
+  const idleRequests = new Map<number, number>();
+  const heldIdle = new Map<number, () => void>();
+  let idleIds = 0;
+  const askIdle = (id: number, callback: IdleRequestCallback, options?: IdleRequestOptions) => {
+    const ask = () => {
+      const browserId = requestIdle((deadline) => {
+        idleRequests.delete(id);
+        if (counting) heldIdle.set(id, ask);
+        else callback(deadline);
+      }, options);
+      idleRequests.set(id, browserId);
+    };
+    ask();
+  };
+  Object.assign(owner, {
+    requestIdleCallback: (callback: IdleRequestCallback, options?: IdleRequestOptions) => {
+      idleIds += 1;
+      askIdle(idleIds, callback, options);
+      return idleIds;
+    },
+    cancelIdleCallback: (id: number) => {
+      heldIdle.delete(id);
+      const browserId = idleRequests.get(id);
+      idleRequests.delete(id);
+      if (browserId !== undefined) cancelIdle(browserId);
+    },
+  });
   const { start, stop } = counter;
   owner.commitCounter = {
     start() {
@@ -85,6 +123,10 @@ export function holdPausesWhileCounting(): void {
       const counts = stop();
       // Each in a task of its own, in the order they fell due, unless cleared before it runs.
       for (const id of held.keys()) set(() => held.get(id)?.(), 0);
+      // The idle work held during the count asks for the browser's next idle time.
+      const idle = [...heldIdle.values()];
+      heldIdle.clear();
+      for (const ask of idle) ask();
       return counts;
     },
   };
