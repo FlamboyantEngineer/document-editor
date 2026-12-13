@@ -2,7 +2,7 @@ import { Slice } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { EditorState, Plugin, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { clearCopiedIdentity, createDocumentEditing, createEditLock } from '../src/index.js';
+import { clearCopiedIdentity, createDocumentEditing, createEditLock } from '../src/engine/index.js';
 import { createDocumentSchema, type IdentityAttribute } from '../src/model/index.js';
 import { parseMarkup } from './document-markup.js';
 

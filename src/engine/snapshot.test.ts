@@ -3,7 +3,6 @@ import { Transform } from 'prosemirror-transform';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { createViewOnlyInline, createViewOnlyWidget } from '../index.js';
 import {
   BASE_TEMPLATE,
   type DocumentFile,
@@ -14,6 +13,7 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { createPageVariables } from '../pagination/index.js';
+import { createViewOnlyInline, createViewOnlyWidget } from './index.js';
 import { createSearch, setSearch } from './search.js';
 import { takeDocumentSnapshot } from './snapshot.js';
 

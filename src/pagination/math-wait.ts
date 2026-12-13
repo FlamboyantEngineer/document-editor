@@ -4,7 +4,7 @@
 // Past the wait the pages are laid out with the math they have, and again once it arrives.
 
 import type { EditorState } from 'prosemirror-state';
-import { mathTypesetReady } from '../engine/math-views.js';
+import { mathTypesetReady } from '../engine/math-state.js';
 import { askBefore } from '../utils/ask-before.js';
 import { type LayoutTraceSink, writeTrace } from './layout-trace.js';
 import type { PagesTextEngine } from './text-engine-types.js';

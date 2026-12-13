@@ -116,7 +116,7 @@ describe('server-safe entry points', () => {
 
 // The packages an entry loads at run time: its modules bundled, every package left external, and
 // type-only imports dropped as the compiled entry drops them.
-async function loadedPackages(entry: string): Promise<string[]> {
+async function entryGraph(entry: string) {
   const { build } = await import('esbuild');
   const result = await build({
     entryPoints: [entry],
@@ -129,16 +129,33 @@ async function loadedPackages(entry: string): Promise<string[]> {
     logLevel: 'silent',
   });
   const imports = Object.values(result.metafile.outputs).flatMap((output) => output.imports);
-  return [...new Set(imports.filter((item) => item.external).map((item) => item.path))];
+  return {
+    packages: [...new Set(imports.filter((item) => item.external).map((item) => item.path))],
+    sources: Object.keys(result.metafile.inputs),
+  };
 }
 
-describe('server entry packages', () => {
-  it('DOCE-ENTRY-2.7 keeps the optional room peers outside the root module graph', async () => {
+describe('entry dependencies', () => {
+  it('DOCE-ENTRY-2.7 DOCE-ENTRY-3.1 loads editor components and room peers only where needed', async () => {
     const optional = /^(?:@y\/y|lib0)(?:\/|$)/u;
-    expect((await loadedPackages('src/index.ts')).filter((name) => optional.test(name))).toEqual(
-      [],
-    );
-    expect(await loadedPackages('src/components/document-session/room/index.ts')).toContain('@y/y');
+    for (const entry of ['src/index.ts', 'src/engine/index.ts', 'src/pagination/index.ts']) {
+      const { packages, sources } = await entryGraph(entry);
+      expect(
+        packages.filter((name) => optional.test(name)),
+        entry,
+      ).toEqual([]);
+      const hasComponents = sources.some((path) =>
+        path.replaceAll('\\', '/').startsWith('src/components/'),
+      );
+      expect(hasComponents, entry).toBe(entry === 'src/index.ts');
+      if (entry === 'src/pagination/index.ts') {
+        expect(
+          packages.filter((name) => name.startsWith('@flamboyantengineer/ui-components')),
+        ).toEqual([]);
+      }
+    }
+    const room = await entryGraph('src/components/document-session/room/index.ts');
+    expect(room.packages).toContain('@y/y');
   }, 30_000);
 
   // Packages that draw the editor; a server entry that loads one installs and runs the browser stack.
@@ -147,7 +164,7 @@ describe('server entry packages', () => {
 
   it('DOCE-ENTRY-1.4 loads no editor view package from ./model, ./document or ./collab', async () => {
     for (const entry of ['src/model/index.ts', 'src/document/index.ts', 'src/collab/index.ts']) {
-      const packages = await loadedPackages(entry);
+      const { packages } = await entryGraph(entry);
       expect(
         packages.filter((name) => VIEW_PACKAGES.test(name)),
         entry,
@@ -175,6 +192,8 @@ describe('one home per name', () => {
     expect(packageEntries(root).map(({ entry }) => entry)).toEqual(
       expect.arrayContaining([
         '.',
+        './engine',
+        './pagination',
         './model',
         './host',
         './document',
@@ -184,7 +203,13 @@ describe('one home per name', () => {
       ]),
     );
     const names = readEntryNames(root);
-    expect(names['.']).toContain('DocumentEditor');
+    expect(names['.']).toEqual(expect.arrayContaining(['DocumentEditor', 'createDocumentSession']));
+    expect(names['./engine']).toEqual(
+      expect.arrayContaining(['createDocumentEditing', 'undoCommand', 'createViewOnlyWidget']),
+    );
+    expect(names['./pagination']).toEqual(
+      expect.arrayContaining(['createPagedProjection', 'getPageMetrics', 'layoutDocument']),
+    );
     expect(names['.']).not.toContain('readDocumentFile');
     expect(names['./model']).toContain('readDocumentFile');
     expect(namesWithTwoHomes(names)).toEqual([]);

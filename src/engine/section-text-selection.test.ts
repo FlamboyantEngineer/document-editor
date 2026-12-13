@@ -1,8 +1,11 @@
 import { history, redo, undo } from 'prosemirror-history';
 import { Fragment, type Node, Schema, Slice } from 'prosemirror-model';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
+import { clipboardEvent } from '../../test/clipboard-events.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { installEditorDom } from '../../test/editor-dom.js';
 import {
   listDocumentRegions,
   readDocumentFile,
@@ -11,7 +14,11 @@ import {
 } from '../model/index.js';
 import { replacedBodySelection } from './body-selection.js';
 import { bodySelectionView } from './body-selection-view.js';
+import { createDocumentEditing, createDocumentKeys } from './document-editing.js';
 import { selectBody } from './editing-commands.js';
+import { withElementIds } from './element-ids.js';
+
+installEditorDom();
 
 const p = (text: string, id: string): StoredNode => ({
   type: 'paragraph',
@@ -67,6 +74,9 @@ function select(doc: Node, backward = false) {
   const state = EditorState.create({ doc, plugins: [history(), bodySelectionView()] });
   return state.apply(tr(state));
 }
+
+const metadata = (doc: Node) =>
+  writeDocumentFile(doc).sections.map(({ content, ...attrs }) => attrs);
 
 function texts(doc: Node) {
   return listDocumentRegions(doc, new Set(['content'])).map((r) => r.node.textContent);
@@ -166,6 +176,51 @@ describe('DOCE-EDITING-2.6 partial body selections spanning sections', () => {
     expect(next.selection.head).toBe(textAt(next.doc, 'prefixX') + 7);
     next.doc.check();
   });
+
+  it.each([false, true])(
+    'DOCE-EDITING-2.6 pastes a table across sections with a cell endpoint, backward=%s',
+    (backward) => {
+      const last = table([{ type: 'tableCell', content: [p('ENDsuffix', 'aaaa0003')] }]);
+      const selected = select(withElementIds(example(undefined, last)), backward);
+      const state = selected.reconfigure({ plugins: createDocumentEditing(schema) });
+      const view = new EditorView(null, { state });
+      try {
+        view.pasteText('', clipboardEvent());
+        expect(view.state.doc.eq(state.doc)).toBe(true);
+        expect(view.state.selection.eq(state.selection)).toBe(true);
+        view.pasteHTML('<table><tr><td>Pasted</td></tr></table>', clipboardEvent());
+        expect(texts(view.state.doc)).toEqual(['BeforeprefixPasted', '', 'suffixAfter']);
+        const [first] = listDocumentRegions(view.state.doc, new Set(['content']));
+        expect(first?.node.lastChild?.type.name).toBe('table_figure');
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        expect(view.state.doc.eq(state.doc)).toBe(true);
+        expect(view.state.selection.eq(state.selection)).toBe(true);
+      } finally {
+        view.destroy();
+      }
+    },
+  );
+
+  it.each(['Backspace', 'Delete'] as const)(
+    'DOCE-EDITING-2.6 %s from a table cell into another section keeps all section regions',
+    (key) => {
+      const first = table([{ type: 'tableCell', content: [p('prefixSTART', 'aaaa0001')] }]);
+      const selected = select(example(first), true);
+      const command = createDocumentKeys(schema)[key];
+      let next = selected;
+      expect(command?.(selected, (tr) => (next = selected.apply(tr)))).toBe(true);
+      expect(texts(next.doc)).toEqual(['Beforeprefix', '', 'suffixAfter']);
+      expect(metadata(next.doc)).toEqual(metadata(selected.doc));
+      expect(next.selection.from).toBe(textAt(next.doc, 'prefix') + 6);
+      let restored = next;
+      expect(undo(next, (tr) => (restored = next.apply(tr)))).toBe(true);
+      expect(restored.doc.eq(selected.doc)).toBe(true);
+      expect(restored.selection.eq(selected.selection)).toBe(true);
+      expect(redo(restored, (tr) => expect(restored.apply(tr).doc.eq(next.doc)).toBe(true))).toBe(
+        true,
+      );
+    },
+  );
 
   it('keeps loose top-level blocks inside the selected span in step with copy and cut', () => {
     const sample = example();

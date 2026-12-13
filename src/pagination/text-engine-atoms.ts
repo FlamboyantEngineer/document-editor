@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { typesetMathOf } from '../engine/math-views.js';
+import { typesetMathOf } from '../engine/math-state.js';
 import {
   createMathAtomMeasurer,
   MATH_MIN_REPORTED_SCALE,

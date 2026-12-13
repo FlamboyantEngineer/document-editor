@@ -2,7 +2,7 @@
 
 import type { PagesLayout } from '../document/pages-layout.js';
 import { printedContents } from '../engine/contents.js';
-import { typesetMathOf } from '../engine/math-views.js';
+import { typesetMathOf } from '../engine/math-state.js';
 import { followDocument } from './layout-source.js';
 import { layoutSettled, pagesLayout } from './pages-layout.js';
 import { isIdle, refreshLayout, type Session } from './projection-session.js';

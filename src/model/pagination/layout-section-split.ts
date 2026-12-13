@@ -34,7 +34,9 @@ interface ColumnSplit {
 // beside a taller column.
 function columnHeight({ top, bottom, measurement }: ChildLayout): number {
   if (measurement?.kind !== 'container') return bottom - top;
-  return (measurement.children.at(-1)?.bottom ?? 0) + containerOverhead(measurement);
+  // The gap above a trailing zero-height marker already belongs to the column's overhead.
+  const last = measurement.children.findLast((child) => child.bottom > child.top);
+  return (last?.bottom ?? 0) + containerOverhead(measurement);
 }
 
 function whole(column: ProseMirrorNode, layout: ChildLayout): ColumnPart {

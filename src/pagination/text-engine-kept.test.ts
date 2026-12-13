@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
+import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import {
   BASE_TEMPLATE,
@@ -309,6 +310,22 @@ const firstParagraph = (doc: ProseMirrorNode) => {
 };
 
 describe('a typed paragraph laid out once', () => {
+  it('DOCE-PAGINATION-11.16 keeps a linked excerpt’s gutter and an editable copy’s caret row separate', () => {
+    const code = 'line\n';
+    const editable = documentSchema.node('code_block', null, documentSchema.text(code));
+    const linked = (digits: number) => {
+      const owner = documentSchema.node('linked_code_block', { code, codeGutterDigits: digits });
+      return expectPresent(linkedCodeFigure(owner)?.code);
+    };
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE, codeLineNumbers: 'linked' });
+    const draw = (block: ProseMirrorNode) => engine.lines(block, { scope: null });
+    expect(draw(editable)).toMatchObject({ height: 28 });
+    expect(draw(linked(3))).toMatchObject({ height: 14, inset: 29 });
+    expect(draw(linked(4))).toMatchObject({ height: 14, inset: 34 });
+    expect(draw(twinOf(editable))).toMatchObject({ height: 28 });
+    engine.destroy();
+  });
+
   it('DOCE-PAGINATION-11.16 measures a paragraph from the lines drawn for an equal one', () => {
     const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
     const node = firstParagraph(sectionsState([section('One', 1)]).doc);

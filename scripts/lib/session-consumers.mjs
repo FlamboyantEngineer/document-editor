@@ -74,12 +74,18 @@ export async function checkSessionConsumer(directory, name, room) {
   const source = `
     import { ${room ? 'createRoomSession' : 'createDocumentSession'} } from '${name}${room ? '/room' : ''}';
     import { createMemoryHost } from '${name}/host';
+    import { countDocumentWords } from '${name}/engine';
+    import { getPageMetrics } from '${name}/pagination';
     const documentId = 'd';
     const host = createMemoryHost({
       documents: [{ id: documentId, content: { formatVersion: 1, sections: [{ name: null, content: [] }] } }],
     });
     const session = ${room ? 'createRoomSession({ host, documentId })' : "createDocumentSession({ mode: 'store', host, documentId })"};
     if (await session.ready !== ${room ? 'false' : 'true'}) throw new Error('Unexpected readiness.');
+    const state = session.document.get()?.state;
+    if (!state && !${room}) throw new Error('Missing store document.');
+    if (state && (countDocumentWords(state).words !== 0 || getPageMetrics(state) !== null))
+      throw new Error('Unexpected initial document.');
     session.close();
   `;
   await writeFile(entry, source);

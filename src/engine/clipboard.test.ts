@@ -457,6 +457,59 @@ describe('copied text', () => {
     expect(copiedText(select(at(doc, 'Third'), at(doc, 'Third', 5)), { template })).toBe('Third');
   });
 
+  it('DOCE-EDITING-5.4 keeps line breaks and mentions in text copied within or across paragraphs', () => {
+    const message = read(
+      paragraph(
+        text('Dear '),
+        { type: 'mention', attrs: { person: 'ada', label: 'Ada' } },
+        { type: 'lineBreak' },
+        text('Thanks!'),
+      ),
+      paragraph(text('From '), { type: 'mention', attrs: { person: 'grace' } }),
+    );
+    const view = viewOf(message, [createClipboard(documentSchema)], 'Dear');
+    const copyThrough = (to: number) => {
+      view.dispatch(
+        view.state.tr.setSelection(TextSelection.create(message, at(message, 'Dear'), to)),
+      );
+      return view.serializeForClipboard(view.state.selection.content()).text;
+    };
+    expect(copyThrough(at(message, 'Thanks!', 7))).toBe('Dear @Ada\nThanks!');
+    expect(copyThrough(at(message, 'From ', 6))).toBe('Dear @Ada\nThanks!\nFrom @grace');
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.4 turns line breaks in a merged cell into spaces and copies its text once', () => {
+    const address = paragraph(
+      text('Contact '),
+      { type: 'mention', attrs: { person: 'ada', label: 'Ada' } },
+      { type: 'lineBreak' },
+      text('about '),
+      {
+        type: 'abbreviation',
+        attrs: { entry: 'g1', abbreviation: 'Q4', expansion: 'Fourth quarter', display: 'short' },
+      },
+    );
+    const table = read({
+      type: 'table',
+      content: [
+        {
+          type: 'tableRow',
+          content: [
+            { type: 'tableCell', attrs: { rowspan: 2 }, content: [address] },
+            { type: 'tableCell', content: [paragraph(text('Yes'))] },
+          ],
+        },
+        { type: 'tableRow', content: [{ type: 'tableCell', content: [paragraph(text('No'))] }] },
+      ],
+    });
+    const state = EditorState.create({
+      doc: table,
+      selection: CellSelection.create(table, at(table, 'No') - 2, at(table, 'Contact') - 2),
+    });
+    expect(copiedText(state)).toBe('Contact @Ada about Q4\tYes\n\tNo');
+  });
+
   it('DOCE-EDITING-5.4 copies an ordered list beginning with zero', () => {
     const list = read({
       type: 'orderedList',

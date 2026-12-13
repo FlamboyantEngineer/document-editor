@@ -2,7 +2,7 @@
 // and deletes, and commands that accept or reject them. A suggestion's parts are its marks and
 // blocks: those that share an id, and those discussed in the same comment thread.
 
-import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
+import type { MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { isFields, isString } from '../utils/value-guards.js';
 import { keepAuthor } from './accepted-credit.js';
@@ -218,6 +218,7 @@ function dependentsOf(
   after: ProseMirrorNode,
   decided: readonly Suggestion[],
 ): DependentSuggestion[] {
+  if (decided.length === before.suggestions.length) return [];
   const left = new Set(piecesOf(after).map((piece) => piece.key));
   const chosen = new Set(decided.map((each) => each.id));
   const dependents: DependentSuggestion[] = [];
@@ -282,7 +283,8 @@ function resolveSuggestions(
   const { insertion, deletion } = tr.doc.type.schema.marks;
   if (!insertion || !deletion) return null;
   const before = indexSuggestions(tr.doc);
-  const decided = before.suggestions.filter((each) => ids === null || ids.has(each.id));
+  const decided = ids ? before.suggestions.filter((each) => ids.has(each.id)) : before.suggestions;
+  if (!decided.length) return null;
   const authors = new Map(
     decided.map((each) => [
       each.id,
@@ -295,6 +297,11 @@ function resolveSuggestions(
   };
   const [kept, removed] = decision === 'accept' ? [insertion, deletion] : [deletion, insertion];
   const removedKind = decision === 'accept' ? 'deletion' : 'insertion';
+  const deciding = { kept, removed, chosenOf, authors, decider, reading: options.reading };
+  const formatting = {
+    reject: decision === 'reject',
+    chosen: (id: string | null, thread: string | null) => chosenOf(keyOf(id, thread)) !== null,
+  };
   const ranges: [number, number][] = [];
   const replaced: ReplacedBlocks = new Map();
   const joins: number[] = [];
@@ -324,12 +331,8 @@ function resolveSuggestions(
       }
       keepSuggestedBlock(tr, { node, pos }, replaced);
     }
-    decideFormatting(tr, pos, {
-      reject: decision === 'reject',
-      chosen: (dataId, thread) => chosenOf(keyOf(dataId, thread)) !== null,
-    });
+    decideFormatting(tr, { node, pos }, formatting);
     if (!node.isInline) return true;
-    const deciding = { kept, removed, chosenOf, authors, decider, reading: options.reading };
     if (decideText(tr, { node, pos }, deciding)) ranges.push([pos, pos + node.nodeSize]);
     return false;
   });
@@ -363,19 +366,19 @@ function decideText(
   { kept, removed, chosenOf, authors, decider, reading }: DecidingText,
 ): boolean {
   let [credited, goes] = [reading || kept.name !== 'insertion', false];
-  for (const mark of node.marks.filter((each) => chosenOf(markKey(each)) !== null)) {
+  for (const mark of node.marks) {
+    if (mark.type !== kept && mark.type !== removed) continue;
+    const id = chosenOf(keyOf(text(mark.attrs.dataId), text(mark.attrs.commentId)));
+    if (id === null) continue;
     goes ||= mark.type === removed;
     if (mark.type !== kept) continue;
     tr.removeMark(pos, pos + node.nodeSize, mark);
     if (credited) continue;
-    const id = chosenOf(markKey(mark)) ?? '';
     keepAuthor(tr, { node, pos }, { author: authors.get(id) ?? null, decider });
     credited = true;
   }
   return goes;
 }
-
-const markKey = (mark: Mark) => keyOf(text(mark.attrs.dataId), text(mark.attrs.commentId));
 
 function decide(decision: SuggestionDecision, ids: ReadonlySet<string> | null): Command {
   return (state, dispatch) => {

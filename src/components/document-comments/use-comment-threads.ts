@@ -1,13 +1,12 @@
 // A document's comment threads as the host's comment store keeps them, the people who wrote them,
 // and the changes the reader makes, each resolving once the store accepts it. Inside a
 // `CommentThreadsProvider` for the same store and document, every caller shares one thread state,
-// so the margin and the comments panel show each change at once, with one listing.
+// so the margin and the comments panel share one initial listing and show each change at once.
 
 import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { createContext, useCallback, useContext, useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { listSuggestions } from '../../engine/suggestion-decisions.js';
-import { hostResult } from '../../host/host-result.js';
 import type {
   CommentStoreAdapter,
   CommentThread,
@@ -17,14 +16,9 @@ import type {
 } from '../../host/index.js';
 import { usePeople } from '../../utils/use-people.js';
 import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
-import {
-  type EntryChange,
-  threadActions,
-  type ThreadChange,
-  type ThreadDecision,
-} from './comment-thread-actions.js';
+import { type EntryChange, threadActions, type ThreadDecision } from './comment-thread-actions.js';
 import { useThreadList } from './comment-thread-list.js';
-import { type ThreadActivity, useThreadActivity, valueOf } from './use-thread-activity.js';
+import { type ThreadActivity, useThreadActivity } from './use-thread-activity.js';
 
 /** The threads of a document and the changes the reader can make to them. */
 export interface CommentThreads {
@@ -156,27 +150,10 @@ export function useCommentThreads({
   identity,
   failed,
 }: CommentThreadsOptions): CommentThreads {
-  const { threads, listed, error, write, settle } = useThreadList(store, { documentId, failed });
-  const { activity, track } = useThreadActivity(store, { documentId, threads, failed });
+  const { threads, listed, error, write } = useThreadList(store, { documentId, failed });
+  const { activity, change } = useThreadActivity(store, { documentId, threads, failed, write });
   const active = useActivePeople(activity);
   const people = useCommentPeople(identity, { threads, others: active, known: NO_PEOPLE });
-  // Makes a change to a thread: noted before the store is asked, kept as the store returns it,
-  // and shown as the thread's activity while it is made and when it fails.
-  const change = useCallback<ThreadChange>(
-    async (threadId, ask, tracked = {}) => {
-      write(threadId);
-      try {
-        const asked = hostResult(ask).then((result) => valueOf(result, failed));
-        const thread = await track(threadId, tracked, asked);
-        settle(threadId, thread);
-        return thread;
-      } catch (error) {
-        settle(threadId, undefined);
-        throw error;
-      }
-    },
-    [write, settle, track, failed],
-  );
   return useMemo(
     () =>
       threadActions({ store, documentId, change }, { threads, listed, people, error, activity }),

@@ -55,11 +55,17 @@ export function startMark(
   const start = { from: line.from, style: `--de-line-indent: ${px(indent)}` };
   // The browser counts tab stops from the content edge, the engine from the line's start: a line
   // holding a tab is drawn moved in whole, up to its hard break, so its stops stay where they were.
-  if (text.includes('\t'))
-    return {
-      ...start,
-      to: line.end === 'break' ? line.to - 1 : line.to,
-      class: 'de-forced-lines__shifted',
-    };
+  if (text.includes('\t')) {
+    const to = line.end === 'break' ? beforeBreak(node, line, text) : line.to;
+    return { ...start, to, class: 'de-forced-lines__shifted' };
+  }
   return { ...start, to: firstCharacterEnd(node, line), class: 'de-forced-lines__start' };
+}
+
+// Leave a hard break or a variable that breaks inside its value out of the mark. The break
+// before a comparison's deleted block takes no content offset, so all the text moves together.
+function beforeBreak(node: ProseMirrorNode, line: TextLine, text: string): number {
+  const last = atomAt(node, line.to - 1);
+  if (last && (last.node.type.name === 'hard_break' || last.to > line.to)) return last.from;
+  return text.endsWith('\n') ? line.to - 1 : line.to;
 }

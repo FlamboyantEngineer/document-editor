@@ -8,7 +8,7 @@ import { baseKeymap, chainCommands, deleteSelection } from 'prosemirror-commands
 import type { Node, ResolvedPos, Slice } from 'prosemirror-model';
 import {
   type Command,
-  type EditorState,
+  EditorState,
   Plugin,
   PluginKey,
   TextSelection,
@@ -18,6 +18,8 @@ import type { EditorView } from 'prosemirror-view';
 import { stringOrNull } from './attr-values.js';
 import { captionHolderAt } from './caption-holder-range.js';
 import type { KeyCommands } from './key-commands.js';
+import { isSectionTextSelection } from './section-text-selection.js';
+import { appendTransaction, captureTransaction } from './table-parts.js';
 import { keepInputTiming } from './transaction-kind.js';
 
 // Nodes that only wrap blocks, which a home's running text passes through.
@@ -104,16 +106,21 @@ type Again = (tr: Transaction) => Transaction;
 // How each deletion in place is made again deleting text alone, by its transaction.
 const agains = new WeakMap<Transaction, Again>();
 
+interface DeletionRange {
+  from: number;
+  to: number;
+  /** A replacement still needs the first text block even if the entire text is selected. */
+  keepStart?: boolean;
+}
+
 // Deletes a range without joining across it: the selected part of each textblock, and, unless it
 // deletes `textOnly`, each block it holds whole, except a table's cells and the footnote entries
 // whose references it keeps, whose text alone goes; and, unless it deletes `textOnly`, a captioned
 // object it covers whole from inside its caption, with the caption (`overCaptioned`). The caret goes
 // where the range started, or where such an object stood.
-function deleteInPlace(
-  tr: Transaction,
-  ...[selected, textOnly = false]: [{ from: number; to: number }, boolean?]
-) {
+function deleteInPlace(tr: Transaction, selected: DeletionRange, textOnly = false) {
   const { from, to } = textOnly ? selected : overCaptioned(tr.doc, selected.from, selected.to);
+  const retained = selected.keepStart ? selected.from - 1 : null;
   const ranges: { from: number; to: number }[] = [];
   const cited = citedIn(tr.doc, from, to);
   tr.doc.nodesBetween(from, to, (node, ...[pos, parent, index]) => {
@@ -122,13 +129,15 @@ function deleteInPlace(
       const start = Math.max(from, pos + 1);
       const stop = Math.min(to, end - 1);
       // A text block whose whole text goes, among other blocks, goes whole, as a join takes it.
-      const whole = !textOnly && start === pos + 1 && stop === end - 1;
+      const whole = !textOnly && pos !== retained && start === pos + 1 && stop === end - 1;
       if (whole && parent && (fallsAway(parent, index) || cited.has(entryOf(node))))
         ranges.push({ from: pos, to: end });
       else if (stop > start) ranges.push({ from: start, to: stop });
       return false;
     }
-    if (textOnly || pos < from || end > to || isCell(node)) return true;
+    // A selection into a table clears text even on the rows it crosses in full.
+    if (textOnly || pos < from || end > to || isCell(node) || node.type.spec.tableRole === 'row')
+      return true;
     ranges.push({ from: pos, to: end });
     return false;
   });
@@ -142,11 +151,7 @@ function deleteInPlace(
 }
 
 // A deletion in place, followed by `then`, noting how to make it again deleting text alone.
-function inPlace(
-  state: EditorState,
-  range: { from: number; to: number },
-  then: Again,
-): Transaction {
+function inPlace(state: EditorState, range: DeletionRange, then: Again): Transaction {
   const again: Again = (tr) => then(deleteInPlace(tr, range, true));
   const tr = then(deleteInPlace(state.tr, range));
   agains.set(tr, again);
@@ -167,9 +172,28 @@ export function suggestedInPlace(tr: Transaction, state: EditorState): Transacti
 // The selection's range when it is text whose ends stand in different homes, or null.
 function crossing(state: EditorState): { from: number; to: number } | null {
   const { selection } = state;
-  if (!(selection instanceof TextSelection)) return null;
+  // A section selection replaces only its disjoint body ranges, keeping the section shells and chrome.
+  if (selection.empty || !(selection instanceof TextSelection) || isSectionTextSelection(selection))
+    return null;
   const { from, to } = selection;
   return crossesHomes(state.doc, from, to) ? { from, to } : null;
+}
+
+/** Enter at a crossing selection runs the normal split at its start, in the deletion's undo step. */
+export function splitAcrossHomes(split: Command): Command {
+  return (state, dispatch) => {
+    const range = crossing(state);
+    if (!range) return false;
+    if (dispatch) {
+      const tr = inPlace(state, { ...range, keepStart: true }, (change) => {
+        const caret = EditorState.create({ doc: change.doc, selection: change.selection });
+        const done = captureTransaction(split, caret);
+        return done ? appendTransaction(change, done) : change;
+      });
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
 }
 
 /** Deletes a selection whose ends stand in different homes of running text, without joining them. */
@@ -195,7 +219,9 @@ for (const [key, command] of Object.entries(baseKeymap)) {
 export function replaceInPlace(state: EditorState, slice: Slice): Transaction | null {
   const range = crossing(state);
   if (!range) return null;
-  return inPlace(state, range, (tr) => tr.replaceSelection(slice).scrollIntoView());
+  return inPlace(state, { ...range, keepStart: slice.size > 0 }, (tr) =>
+    tr.replaceSelection(slice).scrollIntoView(),
+  );
 }
 
 // Cuts a crossing selection: copied as the view copies, then deleted in place.
@@ -224,7 +250,9 @@ export function createDeleteInPlace(): Plugin {
       handleTextInput(view, ...[from, to, text]) {
         if (!crossesHomes(view.state.doc, from, to)) return false;
         view.dispatch(
-          inPlace(view.state, { from, to }, (tr) => tr.insertText(text).scrollIntoView()),
+          inPlace(view.state, { from, to, keepStart: text.length > 0 }, (tr) =>
+            tr.insertText(text).scrollIntoView(),
+          ),
         );
         return true;
       },

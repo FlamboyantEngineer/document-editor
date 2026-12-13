@@ -7,13 +7,20 @@ A host that moves each element of a document through states of its own, such as 
 The state says which element a node is in the host's workflow, not how it looks, so declare it as an identity attribute (DOCE-SCHEMA-2.3). A pasted copy is a new element, so it clears the state; a type change keeps it.
 
 ```ts
+import { createDocumentEditing, createEditLock } from '@flamboyantengineer/document-editor/engine';
+import {
+  createDocumentSchema,
+  type IdentityAttribute,
+} from '@flamboyantengineer/document-editor/model';
+import { Plugin } from 'prosemirror-state';
+
 const reviewState: IdentityAttribute = {
   name: 'reviewState',
   dom: 'data-review-state',
   scope: ['paragraph', 'heading'],
   onCopy: 'clear',
 };
-const kit = createDocumentKit({ schema: { identityAttributes: [reviewState] } });
+const schema = createDocumentSchema({ schema: { identityAttributes: [reviewState] } });
 ```
 
 ## 2. Stamp new elements
@@ -47,6 +54,10 @@ const lock = createEditLock({
     return false;
   },
 });
+
+const plugins = [lock, stamp, ...createDocumentEditing(schema, { author: () => 'ada' })];
 ```
+
+Pass `schema` and `plugins` to `EditorState.create`. If the editing options also supply a template, pass the lock predicate as `isLocked` in those options and omit the separate lock plugin.
 
 A state change itself is the host's: it sets the attribute with `setNodeMarkup` on the element it finds by its id, out of the history.

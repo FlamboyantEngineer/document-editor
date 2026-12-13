@@ -211,7 +211,7 @@ Verification: `e2e/comments.spec.ts`
 
 ### DOCE-COMMENTS-2.14 - One thread state
 
-The document editor given `comments` shall keep one state of the document's threads, which its margin, a comments panel inside it for the same store and document, and every other part inside it share: the store lists the threads once, and a change made in one shows in the others at once, whether or not the store tells of changes. A margin or panel outside such an editor keeps its own (`WithCommentThreads`).
+The document editor given `comments` shall keep one state of the document's threads, shared by its margin, a comments panel inside it for the same store and document, and every other part inside it. They share one initial listing and any checks for overlapping writes (DOCE-COMMENTS-2.16). A change made in one shows in the others at once, whether or not the store tells of changes. A margin or panel outside such an editor keeps its own (`WithCommentThreads`).
 
 Implementation: `src/components/document-comments/comment-threads-provider.tsx`, `src/components/document-comments/use-comment-threads.ts`, `src/components/document-editor/document-editor.tsx`
 Verification: `src/components/document-comments/document-comments.test.tsx`
@@ -227,7 +227,9 @@ Verification: `src/components/document-comments/use-comment-threads.test.tsx`, `
 
 ### DOCE-COMMENTS-2.16 - Stale listings
 
-A listing asked for before the reader changed a thread shall keep that thread as the change left it, and a store's report of its threads shall keep the threads whose changes it has not answered yet, so a thread the reader just started or answered does not vanish. A subscription’s full thread list supersedes a listing already in flight and clears any listing error. The subscription continues to deliver later changes.
+A listing asked for before the reader changed a thread shall keep that thread as the change left it. A subscription reports the full list in store order, including the reader’s changes. Each report supersedes earlier requests still awaiting an answer and clears any listing error. A late answer cannot reopen a resolved thread or bring back a deleted one.
+
+Changes may proceed while the store answers an earlier request. A confirmed deletion is final. It shall hide the thread immediately in either response order without another listing. For other overlapping changes to the same thread that succeed without an intervening report, either answer may describe the older state. The editor shall check the store’s list again in the background, applying only that thread and only while no newer change or report has superseded the check. A failed check leaves the displayed threads as they were and reports the listing error. A confirmed update to that thread or a successful check of it clears that error.
 
 Implementation: `src/components/document-comments/comment-thread-list.ts`
 Verification: `src/components/document-comments/use-comment-threads.test.tsx`
@@ -235,6 +237,8 @@ Verification: `src/components/document-comments/use-comment-threads.test.tsx`
 ### DOCE-COMMENTS-2.17 - Activity in a thread
 
 A thread's card, and the card of a suggestion with its thread, shall show, after its comments, a row for the reader's reply while it is posted, for each reply the store is still writing for the reader, such as an assistant's (an entry with `status` `pending`, with Cancel) or could not (`failed`, with Retry and Cancel, through `settleEntry`), and for each person the store says is writing in it (`subscribeActivity`); such entries show only as rows.
+
+Cancel and Retry keep the thread returned by `settleEntry`, including the resulting activity rows, even when the store offers no subscription.
 
 Implementation: `src/components/document-comments/use-thread-activity.ts`, `src/components/document-comments/comment-activity-rows.ts`, `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/suggestion-card.tsx`
 Verification: `src/components/document-comments/use-comment-threads.test.tsx`, `src/components/document-comments/document-comments.test.tsx`, `e2e/comments-host-options.spec.ts`

@@ -11,14 +11,12 @@ import { catalogDocument, findRegionAt, getRegionKind, type TemplateFile } from 
 import { isBoolean } from '../utils/value-guards.js';
 import { isReviewMark } from './clipboard-copies.js';
 import { contentsRowsAt } from './contents.js';
+import { shownText } from './search-text.js';
 import { typingMarks } from './typing-marks.js';
 
 const headingKinds = { headings: { nodes: ['heading'] } };
 
 const bullet = '•';
-
-const copiedLeaf = (node: ProseMirrorNode) =>
-  node.type.name === 'hard_break' ? '\n' : (node.type.spec.leafText?.(node) ?? '');
 
 // A list of contents' rows as text: a tab and the page stand for the leader and the page number.
 function contentsText(state: EditorState, pos: number): string[] {
@@ -59,6 +57,13 @@ function listMarker($block: ResolvedPos): string {
   return `${'\t'.repeat(nesting)}${marker} `;
 }
 
+// Plain text needs the same visible mention label as the editor, even when only an id was stored.
+function copiedLeaf(node: ProseMirrorNode): string {
+  if (node.type.name === 'hard_break') return '\n';
+  if (node.type.name === 'mention') return shownText(node, {});
+  return node.type.spec.leafText?.(node) ?? '';
+}
+
 /** What copying text needs from the editor. */
 interface CopiedTextOptions {
   /** The resolved template, which numbers headings. */
@@ -92,17 +97,21 @@ function cellsText(selection: CellSelection): string {
   const start = selection.$anchorCell.start(-1);
   const map = TableMap.get(table);
   const rect = map.rectBetween(selection.$anchorCell.pos - start, selection.$headCell.pos - start);
+  // Each selection range starts just inside a cell. Use it once, at the first grid position
+  // the cell covers, instead of searching the whole table again for each position.
+  const remaining = new Map<number, string>();
+  for (const { $from } of selection.ranges) {
+    const cell = $from.parent;
+    const text = cell.textBetween(0, cell.content.size, ' ', copiedLeaf);
+    remaining.set($from.pos - start - 1, text.replaceAll(/[\t\n]/g, ' '));
+  }
   const lines: string[] = [];
   for (let row = rect.top; row < rect.bottom; row += 1) {
     const cells: string[] = [];
     for (let column = rect.left; column < rect.right; column += 1) {
       const offset = map.map[row * map.width + column] ?? 0;
-      const place = map.findCell(offset);
-      // The rectangle takes merged cells whole, so each starts inside it.
-      const first = place.top === row && place.left === column;
-      const cell = table.nodeAt(offset);
-      const text = first && cell ? cell.textBetween(0, cell.content.size, ' ', copiedLeaf) : '';
-      cells.push(text.replaceAll(/[\t\n]/g, ' '));
+      cells.push(remaining.get(offset) ?? '');
+      remaining.delete(offset);
     }
     lines.push(cells.join('\t'));
   }

@@ -9,8 +9,9 @@ import {
   TextSelection,
   type Transaction,
 } from 'prosemirror-state';
-import { DecorationSet } from 'prosemirror-view';
+import { DecorationSet, type EditorProps } from 'prosemirror-view';
 import { createViewOnlyNode } from '../utils/view-only-decorations.js';
+import { backFromSelection } from './body-arrows.js';
 import { bodyAtomAfterRedo } from './body-atom-caret.js';
 import { isBodySelection, replaceBodyWithBreak } from './body-selection.js';
 import { createSectionTextSelection, isSectionTextSelection } from './section-text-selection.js';
@@ -19,15 +20,6 @@ const hasBodyRanges = (selection: Selection) =>
   isBodySelection(selection) || isSectionTextSelection(selection);
 
 export const bodySelectionViewKey = new PluginKey('body-selection-view');
-
-// Which edge a movement key takes. Horizontal arrows follow the direction the view is drawn in.
-function backFromSelection(dom: HTMLElement, key: string): boolean | null {
-  if (key === 'ArrowUp') return true;
-  if (key === 'ArrowDown') return false;
-  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
-  const rtl = dom.ownerDocument.defaultView?.getComputedStyle(dom).direction === 'rtl';
-  return (key === 'ArrowLeft') !== rtl;
-}
 
 // A mobile or accessibility input that edits selected text without a keyboard event.
 function replaceFromInput(tr: Transaction, event: InputEvent): Transaction | null {
@@ -55,6 +47,17 @@ function normalizedSectionText(transactions: readonly Transaction[], state: Edit
   const selection = createSectionTextSelection(current.$anchor, current.$head);
   return selection ? state.tr.setSelection(selection) : null;
 }
+
+// Table editing targets the head cell alone. A selection across sections always
+// replaces its body ranges in document order, whichever end holds the head.
+const pasteAcrossSections: NonNullable<EditorProps['handlePaste']> = (view, _event, slice) => {
+  if (!isSectionTextSelection(view.state.selection)) return false;
+  if (slice.size) {
+    const tr = view.state.tr.replaceSelection(slice);
+    view.dispatch(tr.setMeta('paste', true).setMeta('uiEvent', 'paste').scrollIntoView());
+  }
+  return true;
+};
 
 /** Draws every selected page body and keeps normal browser input inside those bodies. */
 export function bodySelectionView(): Plugin {
@@ -136,6 +139,7 @@ export function bodySelectionView(): Plugin {
         view.dispatch(view.state.tr.insertText(text).scrollIntoView());
         return true;
       },
+      handlePaste: pasteAcrossSections,
     },
   });
 }

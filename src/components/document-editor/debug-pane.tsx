@@ -2,12 +2,13 @@
 
 import { ResizeHandle } from '@flamboyantengineer/ui-components/split-view';
 import type { EditorView } from 'prosemirror-view';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { MeasuredStyle } from '../measured-style.js';
 import type { DebuggingLabels } from './debugging-labels.js';
 import type { DocumentEditorDebug } from './document-editor.js';
 import { useEditorPages } from './editor-store.js';
+import { lazySurface } from './lazy-dialog.js';
 
 /** What the debugging pane shows: the pages' markup, or nothing. */
 type DebugPaneView = 'source' | null;
@@ -18,9 +19,9 @@ const hooks = createHooks('document-editor', ['debug']);
 const PANE_WIDTH = { initial: 480, min: 200, max: 1600 } as const;
 
 // The markup view loads the first time it shows, with the code block only it uses.
-const DebugSource = /* @__PURE__ */ lazy(async () => ({
-  default: (await import('./debug-source.js')).DebugSource,
-}));
+const DebugSource = /* @__PURE__ */ lazySurface(
+  async () => (await import('./debug-source.js')).DebugSource,
+);
 
 /** What the debugging pane shows for the parts of the debugging shown: the markup, or nothing. */
 export function debugPaneView(debug: DocumentEditorDebug): DebugPaneView {
@@ -65,11 +66,7 @@ export function DebugPane({ shown, view, labels }: DebugPaneProps) {
         aria-label={shown ? labels.debugPane : undefined}
         style={style}
       >
-        {shown === 'source' ? (
-          <Suspense fallback={null}>
-            <PagesSource view={view} />
-          </Suspense>
-        ) : null}
+        {shown === 'source' ? <PagesSource view={view} /> : null}
       </div>
     </>
   );

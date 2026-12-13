@@ -5,17 +5,17 @@
 import { Button } from '@flamboyantengineer/ui-components/button';
 import { ImageGlyph } from '@flamboyantengineer/ui-components/core';
 import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popover';
-import { lazy, Suspense } from 'react';
 import { insertTemplateImage } from '../../engine/index.js';
 import type { AssetAdapter } from '../../host/index.js';
 import type { InsertFeatures } from './insert-controls.js';
+import { lazySurface } from './lazy-dialog.js';
 import { useCommandShown, usePopoverCommand } from './popover-command.js';
 import type { ToolbarItem } from './toolbar-items.js';
 
 // The picker loads the first time the popover opens (DOCE-ENTRY-2.2).
-const TemplateImagePicker = /* @__PURE__ */ lazy(async () => ({
-  default: (await import('./template-image-picker.js')).TemplateImagePicker,
-}));
+const TemplateImagePicker = /* @__PURE__ */ lazySurface(
+  async () => (await import('./template-image-picker.js')).TemplateImagePicker,
+);
 
 // Whether an image can go at the selection: a probe asset stands in for the one to choose.
 const PROBE = insertTemplateImage({ id: 'probe', name: '', mediaType: '', width: 1, height: 1 });
@@ -40,14 +40,12 @@ function TemplateImageButton({ search }: { search: NonNullable<AssetAdapter['sea
         focusableWhenDisabled={reason !== undefined}
       />
       <Popover placement="bottom start" aria-label={label} isNonModal>
-        <Suspense fallback={null}>
-          <TemplateImagePicker
-            label={label}
-            search={search}
-            onCancel={() => setOpen(false)}
-            onChoose={(asset) => choose(insertTemplateImage(asset))}
-          />
-        </Suspense>
+        <TemplateImagePicker
+          label={label}
+          search={search}
+          onCancel={() => setOpen(false)}
+          onChoose={(asset) => choose(insertTemplateImage(asset))}
+        />
       </Popover>
     </PopoverTrigger>
   );

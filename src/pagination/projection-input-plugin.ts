@@ -3,6 +3,7 @@
 
 import type { Slice } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
+import { movePastFootnotes } from '../engine/body-arrows.js';
 import { canonicalKeys, canonicalPaste, type CanonicalPluginsSource } from './canonical-plugins.js';
 import { pressBelowContent } from './page-caret.js';
 import { canonicalCellAt, projectionKeys } from './projection-input.js';
@@ -24,7 +25,8 @@ export function inputPlugin(session: () => Session, source: CanonicalPluginsSour
           across: (move) => moveAcrossBreak(session(), move),
           delegate: (pressed) => delegated(view, pressed),
         });
-        const handled = keys(view, event);
+        // A physical page can end in notes in the middle of one canonical body.
+        const handled = keys(view, event) || movePastFootnotes(view, event);
         const arrow = !event.shiftKey && event.key.startsWith('Arrow');
         if (!handled && arrow) session().cells.release();
         return handled;
