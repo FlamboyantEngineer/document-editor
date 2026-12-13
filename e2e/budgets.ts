@@ -346,8 +346,10 @@ const settle = (page: Page) =>
       setTimeout(resolve, 50);
     });
     await window.stressLab.whenSettled();
+    // The browser's own idle request: one the editor makes during a count waits for it to stop.
+    const requestIdle = window.countedPauses?.requestIdle ?? requestIdleCallback;
     await new Promise((resolve) => {
-      requestIdleCallback(resolve, { timeout: 1000 });
+      requestIdle(resolve, { timeout: 1000 });
     });
     await new Promise((resolve) => {
       requestAnimationFrame(resolve);
