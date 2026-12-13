@@ -11,7 +11,7 @@ The document file still uses `formatVersion: 1`. Existing files open without a b
 
 ## UI Components commit
 
-Install the editor and `@flamboyantengineer/ui-components` together. The editor moved from `5f8a947` to `ef9e9fc` and now requires [`b84edb3`](https://github.com/FlamboyantEngineer/ui-components/commit/b84edb32be8d39ace93efbcc3ebab1b5ff34bc43). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.
+Install the editor and `@flamboyantengineer/ui-components` together. The editor moved from `5f8a947` to `ef9e9fc`, then `b84edb3`, and now requires [`0b82678`](https://github.com/FlamboyantEngineer/ui-components/commit/0b82678d50abfc835e226dd4288c37160852d269). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.
 
 - Keep using `comments.clearsActiveOnBlur` and the existing asset search adapter. The editor translates these to the new annotation and picker APIs. Changing the search function still refreshes an open asset picker.
 - In custom CSS and UI tests, change `[data-active]` to `[data-current]` on the UI annotation layer’s marks, cards, entries and markers. Change `.ui-property-card__name` to `.ui-property-card__title`.
@@ -31,6 +31,19 @@ The editor's props and stored formats are unchanged. The shared controls have se
 | Script editor tabs | Inactive mounted content could occupy space.                                                          | After any exit animation, the inactive content stays mounted and is hidden from layout.                                                            |
 
 Whole-thread collapse is optional in UI Components. The editor keeps threads expanded. See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/blob/b84edb32be8d39ace93efbcc3ebab1b5ff34bc43/.changeset/component-reliability-round-two.md) for controls used directly by a host.
+
+### Moving from b84edb3 to 0b82678
+
+The editor's props and stored formats are unchanged. Its comment cards moved to the new reply settings of the UI comment thread, and keep their reply box on the selected card only.
+
+| Area                      | With b84edb3                                                       | With 0b82678                                                                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comment text              | The comment box trimmed what it submitted.                         | The comment box hands over the text whole. The editor still stores comments without the spaces and line breaks at their ends.                                                            |
+| Reply box markup          | The editor's reply box sat in a `div.ui-comment-thread__composer`. | It sits in a `fieldset.ui-comment-thread__composer`, disabled while hidden. A host stylesheet that styles every `fieldset` must leave this one alone, or it can show hidden reply boxes. |
+| Mentions in saved text    | A mention name holding `@word[` was saved as typed.                | Such a name is saved with that `@` escaped. Ordinary names are saved as before.                                                                                                          |
+| Thread APIs used directly | `onReply`, `onReplyError` and `composerOnSelect`.                  | `reply={{ onSubmit, onSubmitError, visibility: 'selected' }}`, or `composer` with `composerVisibility`. A failed reply without `onSubmitError` shows inline instead of rethrowing.       |
+
+Chat options moved under a `composer` prop. The editor uses no Chat. See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/0b82678d50abfc835e226dd4288c37160852d269/.changeset) for controls used directly by a host.
 
 ## Editing and page layout imports
 
