@@ -276,7 +276,7 @@ export function cardLayout(context: CardContext) {
   return {
     resolveIconOnly: true,
     resolveInMenu: true,
-    composerOnSelect: true,
+    composerVisibility: 'selected' as const,
     indentReplies: true,
     confirmsDelete: context.confirmsDelete ?? true,
   };

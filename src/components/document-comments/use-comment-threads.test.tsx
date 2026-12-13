@@ -500,4 +500,20 @@ describe('useCommentThreads', () => {
       decision: { decision: 'accept', suggestion: 's1', by: 'ada' },
     });
   });
+  it('DOCE-COMMENTS-2.3 stores a started thread, a reply and an edit without the spaces at their ends', async () => {
+    const { store, identity } = host();
+    const { result } = renderHook(() => useThreads(store, identity));
+    await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
+    await act(async () => {
+      await result.current.create({ id: 't2', quote: 'red', text: '  Why red?\n', target: null });
+      await result.current.reply('t1', 'Ask @[Helper](bot) ');
+      await result.current.edit?.({ threadId: 't1', entryId: 't1-1', text: '\tWhy blue? ' });
+    });
+    const listed = await store.list('doc');
+    const stored = listed.ok ? listed.value : [];
+    expect(stored.map((each) => each.entries.map((entry) => entry.text))).toEqual([
+      ['Why blue?', 'Ask @[Helper](bot)'],
+      ['Why red?'],
+    ]);
+  });
 });

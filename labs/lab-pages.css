@@ -37,8 +37,11 @@
   color: var(--ref-accent-ink);
 }
 
-/* A lab's controls: compact rows, each group led by its name on the same line. */
-fieldset {
+/*
+ * A lab's controls: compact rows, each group led by its name on the same line. The library's own
+ * fieldsets, such as a comment thread's reply box, keep their reference styles and their `hidden`.
+ */
+fieldset:where(:not([class^='ui-'])) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -56,18 +59,18 @@ fieldset {
  * keep their rows as they were.
  */
 @media (width < 480px) {
-  fieldset {
+  fieldset:where(:not([class^='ui-'])) {
     min-inline-size: 0;
     max-inline-size: 100%;
   }
 
-  fieldset > output {
+  fieldset:where(:not([class^='ui-'])) > output {
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
 }
 
-fieldset > legend {
+fieldset:where(:not([class^='ui-'])) > legend {
   float: left;
   padding: 0;
   color: var(--ref-muted);

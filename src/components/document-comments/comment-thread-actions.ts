@@ -30,6 +30,10 @@ export type ThreadDecision = Pick<CommentDecision, 'decision' | 'suggestion' | '
   readonly threadId: string;
 };
 
+// The composer hands over the text as typed; a comment is stored without the spaces and line
+// breaks at its ends, such as the space after a mention picked last (DOCE-COMMENTS-2.3).
+const stored = (text: string) => text.trim();
+
 function present(thread: CommentThread | null): CommentThread {
   if (!thread) throw new Error('The store returned no thread.');
   return thread;
@@ -51,7 +55,7 @@ export function threadActions(
     text: string,
     id = createElementId(),
   ): Promise<CommentThread | null> =>
-    change(threadId, () => store.reply(documentId, { threadId, text, id }), {
+    change(threadId, () => store.reply(documentId, { threadId, text: stored(text), id }), {
       isPending: true,
       retry: () => void reply(threadId, text, id),
     }).catch(() => null);
@@ -68,7 +72,13 @@ export function threadActions(
     ...state,
     create: async (thread: NewCommentThread) =>
       // The composer that starts a thread reports its failure; the thread has no card to show it.
-      present(await change(thread.id, () => store.create(documentId, thread), { isQuiet: true })),
+      present(
+        await change(
+          thread.id,
+          () => store.create(documentId, { ...thread, text: stored(thread.text) }),
+          { isQuiet: true },
+        ),
+      ),
     reply,
     setState: async (threadId, next) =>
       present(await change(threadId, () => store.setState(documentId, threadId, next))),
@@ -77,7 +87,11 @@ export function threadActions(
     },
     edit: edit
       ? async (entry) =>
-          present(await change(entry.threadId, () => edit.call(store, documentId, entry)))
+          present(
+            await change(entry.threadId, () =>
+              edit.call(store, documentId, { ...entry, text: stored(entry.text) }),
+            ),
+          )
       : null,
     removeEntry: removeEntry
       ? async (entry) =>
