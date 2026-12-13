@@ -8,7 +8,7 @@
 
 import { type MathRenderer, renderKatexMath } from '@flamboyantengineer/ui-components/math-preview';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import {
   SUGGESTION_SPLIT_ID_ATTR,
@@ -16,16 +16,8 @@ import {
 } from '../model/schema/dom-attributes.js';
 import { isString } from '../utils/value-guards.js';
 import { drawnMathIn } from './math-drawing.js';
-import {
-  cancelMath,
-  commitMath,
-  type MathEditing,
-  mathEditingOf,
-  mathInputField,
-  mathInputProps,
-  type MathInputState,
-} from './math-input.js';
-import type { TypesetMath } from './math-typeset.js';
+import { mathInputField, mathInputProps } from './math-input.js';
+import { type MathInputState, mathViewsKey, typesetters } from './math-state.js';
 import {
   createMathTypesetter,
   type InvalidMathText,
@@ -119,49 +111,6 @@ const mathViewOf =
   (...[node, view, , decorations]: Parameters<NodeViewConstructor>) =>
     mathView(node, view, { ...drawing, decorations });
 
-const mathViewsKey = new PluginKey<MathInputState>('math-views');
-
-/** The math being edited in place, which the editor draws its field over, or null. */
-export function findMathEditingAt(state: EditorState): MathEditing | null {
-  return mathEditingOf(mathViewsKey, state);
-}
-
-/** Commits the math edited in place with its LaTeX; empty LaTeX deletes it. */
-export const commitMathEditing = (latex: string): Command => commitMath(mathViewsKey, latex);
-
-/**
- * What a math node of a state was typeset as by the math views it runs, its MathML or what invalid
- * math shows; null before it is typeset or without the views (DOCE-PAGINATION-13.2).
- */
-export function typesetMathOf(state: EditorState, node: ProseMirrorNode): TypesetMath | null {
-  return typesetterOf(state)?.of(node) ?? null;
-}
-
-// The typesetter of a state's math views, if it runs them.
-const typesetterOf = (state: EditorState) => {
-  const plugin = mathViewsKey.get(state);
-  return (plugin && typesetters.get(plugin)) ?? null;
-};
-
-// Each math views plugin's typesetter, set when it is made.
-const typesetters = new WeakMap<Plugin<MathInputState>, MathTypesetter>();
-
-/**
- * Settles once the math views of a state have typeset every math node of a document, which the
- * pages wait for before laying it out (DOCE-PAGINATION-10.8); null when all of it is typeset, or
- * the state runs no math views.
- */
-export function mathTypesetReady(
-  state: EditorState,
-  doc: ProseMirrorNode,
-  ownerDocument: Document,
-): Promise<void> | null {
-  return typesetterOf(state)?.ready(doc, ownerDocument) ?? null;
-}
-
-/** Stops editing math in place, keeping its LaTeX; math left empty is deleted. */
-export const cancelMathEditing: Command = cancelMath(mathViewsKey);
-
 /** What invalid math shows by default. */
 export const DEFAULT_INVALID_MATH_TEXT: InvalidMathText = {
   inline: 'Invalid math',
@@ -206,9 +155,9 @@ export function createMathViews({
   };
   const plugin = new Plugin<MathInputState>({
     key: mathViewsKey,
-    state: mathInputField(mathViewsKey),
+    state: mathInputField(),
     props: {
-      ...mathInputProps(mathViewsKey),
+      ...mathInputProps(),
       nodeViews: {
         math_inline: mathViewOf(drawing),
         math_display: mathViewOf(drawing),

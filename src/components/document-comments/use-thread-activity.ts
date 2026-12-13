@@ -3,13 +3,8 @@
 // and other people writing in it. The cards show them as the thread's activity rows.
 
 import { useCallback, useEffect, useMemo } from 'react';
-import { hostResult } from '../../host/host-result.js';
-import type {
-  CommentActivity,
-  CommentStoreAdapter,
-  CommentThread,
-  HostResult,
-} from '../../host/index.js';
+import type { CommentActivity, CommentStoreAdapter, CommentThread } from '../../host/index.js';
+import type { ThreadChange } from './comment-thread-actions.js';
 import { useCommentDocumentState } from './use-comment-document-state.js';
 
 /** One row of a thread's activity. */
@@ -35,12 +30,6 @@ export interface TrackedChange {
 }
 
 type Rows = ReadonlyMap<string, readonly ThreadActivity[]>;
-
-/** What the store answered, or the error a refusal is: its message, else the failure message. */
-export function valueOf<T>(result: HostResult<T>, failed: string): T {
-  if (result.ok) return result.value;
-  throw new Error(result.error.message ?? failed);
-}
 
 const noActivity = (): Rows => new Map();
 
@@ -125,22 +114,24 @@ export function useThreadActivity(
     documentId,
     threads,
     failed,
+    write,
   }: {
     documentId: string;
     threads: ReadonlyMap<string, CommentThread>;
     failed: string;
+    write: ThreadChange;
   },
 ) {
   const [local, setLocal] = useCommentDocumentState(documentId, noActivity, store);
   const typing = useTyping(store, documentId);
-  const track = useCallback(
-    async <T>(threadId: string, change: TrackedChange, made: Promise<T>): Promise<T> => {
+  const track = useCallback<ThreadChange>(
+    async (threadId, ask, change = {}) => {
       tracked += 1;
       const key = `change:${String(tracked)}`;
       if (change.isPending)
         setLocal((rows) => withRow(rows, threadId, { row: { key, kind: 'pending' }, drop: '' }));
       try {
-        const value = await made;
+        const value = await write(threadId, ask);
         setLocal((rows) => withRow(rows, threadId, { row: null, drop: key }));
         return value;
       } catch (error) {
@@ -165,7 +156,7 @@ export function useThreadActivity(
         throw error;
       }
     },
-    [failed, setLocal],
+    [failed, setLocal, write],
   );
   const { settleEntry } = store;
   // A reply written for the reader, cancelled or retried; a refusal shows on the thread as a row,
@@ -173,17 +164,16 @@ export function useThreadActivity(
   const settle = useCallback(
     (threadId: string, entryId: string, action: 'cancel' | 'retry') => {
       if (!settleEntry) return;
-      const asked = hostResult(() =>
+      void track(threadId, () =>
         settleEntry.call(store, documentId, { threadId, entryId, action }),
-      ).then((result) => valueOf(result, failed));
-      void track(threadId, {}, asked).catch(() => undefined);
+      ).catch(() => undefined);
     },
-    [settleEntry, store, documentId, track, failed],
+    [settleEntry, store, documentId, track],
   );
   const entries = useMemo(
     () => entryRows(threads, settleEntry ? settle : null),
     [threads, settleEntry, settle],
   );
   const activity = useMemo(() => joinRows(local, entries, typing), [local, entries, typing]);
-  return { activity, track };
+  return { activity, change: track };
 }

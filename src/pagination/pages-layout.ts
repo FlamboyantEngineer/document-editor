@@ -18,8 +18,8 @@ import type {
   PagesLayoutVariable,
 } from '../document/pages-layout.js';
 import type { PrintedContents } from '../engine/contents.js';
+import { typesetMathOf } from '../engine/math-state.js';
 import { isMath, type TypesetMath } from '../engine/math-typeset.js';
-import { typesetMathOf } from '../engine/math-views.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import {
   drawnBlock,

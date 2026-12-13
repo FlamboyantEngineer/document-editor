@@ -10,16 +10,15 @@ import { Announcer, useAnnounce } from '@flamboyantengineer/ui-components/announ
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SearchPane, type SearchPaneHandle } from '@flamboyantengineer/ui-components/search-pane';
 import type { Command } from 'prosemirror-state';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   leaveSearch,
-  listSearchResults,
   replaceAllMatchesWithResult,
   replaceMatch,
   revealMatchAt,
   setSearch,
 } from '../../engine/index.js';
-import { searchState } from '../../engine/search.js';
+import { createSearchResultsReader, type SearchResult } from '../../engine/search-results.js';
 import type { TemplateFile } from '../../model/index.js';
 import { focusDocument } from '../../utils/document-focus.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
@@ -47,16 +46,6 @@ const searchDelay = 250;
 // How many results the pane shows at once, the others behind Show earlier and Show more.
 const MOUNTED_RESULTS = 500;
 
-/** A match as the pane lists it. */
-interface ShownResult {
-  readonly id: number;
-  readonly source: string;
-  readonly start: number;
-  readonly end: number;
-  readonly label: string;
-  readonly isReplaceable: boolean;
-}
-
 /** What the pane shows of a state: its search, its matches and whether they may be replaced. */
 interface ShownSearch {
   readonly view: EditorContext['view'];
@@ -64,38 +53,28 @@ interface ShownSearch {
   readonly query: string;
   readonly selected: ReadonlySet<Key>;
   readonly current: number;
-  readonly results: readonly ShownResult[];
+  readonly results: readonly SearchResult[];
   readonly canReplace: boolean;
 }
 
-const NO_RESULTS: readonly ShownResult[] = [];
-
-// The pane's search on a state, and its matches, none without a query.
-function searchShown(
-  { state, view, labels, isEditable }: EditorContext,
-  template: TemplateFile | undefined,
-): ShownSearch {
-  const { query, selected, current } = searchControlState(state, 'pane');
-  const results = searchState(state, 'pane')?.query
-    ? listSearchResults(state, { scope: 'pane', template }).map((result) => ({
-        id: result.index,
-        source: result.source,
-        start: result.start,
-        end: result.end,
-        label: result.heading ?? labels.searchNoSection,
-        isReplaceable: result.replaceable,
-      }))
-    : NO_RESULTS;
-  return { view, labels, query, selected, current, results, canReplace: isEditable };
+function createSelector(template?: TemplateFile) {
+  const read = createSearchResultsReader({ scope: 'pane', template });
+  return ({ state, view, labels, isEditable }: EditorContext): ShownSearch => ({
+    view,
+    labels,
+    ...searchControlState(state, 'pane'),
+    results: read(state),
+    canReplace: isEditable,
+  });
 }
 
-const sameResult = (a: ShownResult, b: ShownResult | undefined) =>
-  a.id === b?.id &&
+const sameResult = (a: SearchResult, b: SearchResult | undefined) =>
+  a.index === b?.index &&
   a.source === b.source &&
   a.start === b.start &&
   a.end === b.end &&
-  a.label === b.label &&
-  a.isReplaceable === b.isReplaceable;
+  a.heading === b.heading &&
+  a.replaceable === b.replaceable;
 
 const sameSearch = (a: ShownSearch, b: ShownSearch) =>
   a.view === b.view &&
@@ -105,8 +84,9 @@ const sameSearch = (a: ShownSearch, b: ShownSearch) =>
   a.canReplace === b.canReplace &&
   a.selected.size === b.selected.size &&
   [...a.selected].every((key) => b.selected.has(key)) &&
-  a.results.length === b.results.length &&
-  a.results.every((result, index) => sameResult(result, b.results[index]));
+  (a.results === b.results ||
+    (a.results.length === b.results.length &&
+      a.results.every((result, index) => sameResult(result, b.results[index]))));
 
 // A query the reader typed that the editor does not show yet: waiting for the pause, or searched
 // (`sent`) and waiting for the editor's state to reach the pane.
@@ -170,6 +150,18 @@ function useAttachedHandle() {
 // The pane inside its announcer.
 function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: ShownSearch }) {
   const { results, query, selected, current, labels, view, canReplace } = shown;
+  const rows = useMemo(
+    () =>
+      results.map((result) => ({
+        id: result.index,
+        source: result.source,
+        start: result.start,
+        end: result.end,
+        label: result.heading ?? labels.searchNoSection,
+        isReplaceable: result.replaceable,
+      })),
+    [results, labels.searchNoSection],
+  );
   const { handle, element } = useAttachedHandle();
   const announce = useAnnounce();
   // Runs a command on the view without taking focus from the pane.
@@ -198,7 +190,7 @@ function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: 
       selectedOptions={selected}
       onSelectedOptionsChange={(keys: Set<Key>) => pending.hold(typed, search(typed, keys))}
       status={pending.typed !== null ? 'pending' : query ? 'ready' : 'idle'}
-      results={results}
+      results={rows}
       maxMountedResults={MOUNTED_RESULTS}
       handleRef={handle}
       ref={element}
@@ -230,7 +222,7 @@ export function DocumentSearchPane(props: DocumentSearchPaneProps) {
 
 function SearchPaneOfEditor(props: DocumentSearchPaneProps) {
   const { template } = props;
-  const select = useCallback((editor: EditorContext) => searchShown(editor, template), [template]);
+  const select = useMemo(() => createSelector(template), [template]);
   const shown = useEditorPart(select, sameSearch);
   if (!shown) return null;
   return (

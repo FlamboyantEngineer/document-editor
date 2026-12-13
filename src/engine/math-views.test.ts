@@ -7,12 +7,8 @@ import { mathOf, standInMathLayouter } from '../../test/math-layout-fixtures.js'
 import { placeMath } from '../layout-engine/math-atoms.js';
 import { createDocumentEditing } from './document-editing.js';
 import { mathDrawingHooks } from './math-drawing.js';
-import {
-  createMathViews,
-  DEFAULT_INVALID_MATH_TEXT,
-  mathTypesetReady,
-  typesetMathOf,
-} from './math-views.js';
+import { mathTypesetReady, typesetMathOf } from './math-state.js';
+import { createMathViews, DEFAULT_INVALID_MATH_TEXT } from './math-views.js';
 
 installEditorDom();
 
@@ -89,8 +85,9 @@ describe('typeset math kept for static drawings', () => {
     if (typeset?.state !== 'ready') throw new Error('typeset');
     expect(JSON.stringify(typeset.math)).not.toMatch(/script|onclick/u);
     expect(typeset.math.tag).toBe('math');
-    // Refused math keeps what invalid math shows.
-    const refused = EditorState.create({ doc, plugins: [createMathViews({ render: refuse })] });
+    // Replacing the plugin under the same key must use the new renderer for this same node.
+    const refused = state.reconfigure({ plugins: [createMathViews({ render: refuse })] });
+    expect(typesetMathOf(refused, inline)).toBeNull();
     view.destroy();
     view = new EditorView(document.createElement('div'), { state: refused });
     await expect

@@ -948,7 +948,7 @@ Verification: `src/layout-engine/blocks/numbers.test.ts`, `src/pagination/node-n
 
 Math is typeset ahead of the layout that sizes it: the math views (`createMathViews`, or the editing's `math` option) typeset each source once (`createMathTypesetter`), and every view they run in draws what it typeset. The pages shall not lay a document out until its math is typeset (`mathTypesetReady`) and the math layouter has loaded what laying it out needs (`PagesTextEngine.mathPending`, the layouter's `prepare`), staying pending meanwhile, so an equation is laid out once, from its layout (DOCE-PAGINATION-12.10), and not again when a view draws it; what the math of the document readied last typeset as is kept however many sources it holds, so the wait ends for any document. The wait always ends: math whose renderer has not answered within `timeout` (30 seconds by default, `DEFAULT_MATH_TIMEOUT`) is typeset as invalid, with `timeoutMessage` and the deadline as its reason, and stays so; an answer that comes later is not drawn, as the pages were laid out with the invalid math. Nothing a view draws, math or otherwise, is measured.
 
-Implementation: `src/engine/math-views.ts`, `src/engine/math-typesetter.ts`, `src/pagination/math-wait.ts`, `src/pagination/text-engine-atoms.ts`, `src/pagination/projection-session.ts`
+Implementation: `src/engine/math-views.ts`, `src/engine/math-state.ts`, `src/engine/math-typesetter.ts`, `src/pagination/math-wait.ts`, `src/pagination/text-engine-atoms.ts`, `src/pagination/projection-session.ts`
 Verification: `src/engine/math-views.test.ts`, `src/engine/math-typesetter.test.ts`, `src/pagination/projection-view.test.ts`, `src/pagination/text-engine-inputs.test.ts`, `e2e/equations-layout.spec.ts`
 
 ### DOCE-PAGINATION-10.9 - The template's block numbers
@@ -1319,7 +1319,7 @@ The editor handle's `pagesLayout()` shall give the pages' layout as plain data (
 
 If the pages were laid out with math still pending past the math deadline (DOCE-PAGINATION-14.4), `whenSettled()` shall resolve for those pages and `pagesLayout()` shall keep them provisional until a new layout replaces them with pages whose math is ready or has no more loading to do.
 
-Implementation: `src/pagination/pages-layout.ts`, `src/document/font-registry.ts`, `src/document/pages-layout.ts`, `src/pagination/page-variables.ts`, `src/pagination/projection.ts`, `src/pagination/session-hooks.ts`, `src/pagination/math-wait.ts`, `src/layout-engine/atoms.ts`, `src/components/document-editor/editor-handle.ts`, `src/engine/math-views.ts`, `src/engine/math-typeset.ts`
+Implementation: `src/pagination/pages-layout.ts`, `src/document/font-registry.ts`, `src/document/pages-layout.ts`, `src/pagination/page-variables.ts`, `src/pagination/projection.ts`, `src/pagination/session-hooks.ts`, `src/pagination/math-wait.ts`, `src/layout-engine/atoms.ts`, `src/components/document-editor/editor-handle.ts`, `src/engine/math-views.ts`, `src/engine/math-state.ts`, `src/engine/math-typeset.ts`
 Verification: `src/pagination/pages-layout.test.ts`, `src/pagination/projection-view.test.ts`, `src/pagination/forced-lines.test.ts`, `src/pagination/text-engine-inputs.test.ts`, `src/engine/math-views.test.ts`
 
 ### DOCE-PAGINATION-13.3 - Static pages on the computed lines

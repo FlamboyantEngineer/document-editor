@@ -32,6 +32,29 @@ The editor's props and stored formats are unchanged. The shared controls have se
 
 Whole-thread collapse is optional in UI Components. The editor keeps threads expanded. See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/blob/b84edb32be8d39ace93efbcc3ebab1b5ff34bc43/.changeset/component-reliability-round-two.md) for controls used directly by a host.
 
+## Editing and page layout imports
+
+The package root now exports React components and store sessions. Hosts using only those features can keep their imports. If a host imports lower-level APIs from the root, split its imports as shown below. The same rule applies to type imports, dynamic imports and local re-exports.
+
+```ts
+import { DocumentEditor, createDocumentSession } from '@flamboyantengineer/document-editor';
+import {
+  createDocumentEditing,
+  createViewOnlyWidget,
+  undoCommand,
+  type DocumentEditingOptions,
+} from '@flamboyantengineer/document-editor/engine';
+import {
+  createPagedProjection,
+  getPageMetrics,
+  type PageMetric,
+} from '@flamboyantengineer/document-editor/pagination';
+```
+
+Use the [engine export list](../src/engine/index.ts) for editing commands, plugins and decorations, including `VIEW_ONLY_ATTRIBUTE`. Use the [pagination export list](../src/pagination/index.ts) for layout, fonts, projections and page geometry. Both paths work without loading the editor components. Keep the existing peer dependencies. Each name has a single import path and retains its spelling. Moving these imports requires no document conversion.
+
+If you construct a complete `DocumentEditorLabels` object, add `surfaceUnavailable` for a picker or pane that fails to load. Partial label overrides inherit the English message.
+
 ## Shared rooms
 
 1. Upgrade the room server, guard, conversion workers and clients together. Drain older writers and prevent older clients from reconnecting to upgraded rooms. A room can acquire a versioned `#placements.v1.<sequence>.<target>` attribute on the content root. It orders existing elements by ID while text, marks and relative positions stay attached to their shared types. Older readers cannot reliably interpret those moves. Preserve the complete shared state when persisting a room. Convert to a document with the updated library before handing it to a file-only consumer.
@@ -56,7 +79,7 @@ import { createRoomSession } from '@flamboyantengineer/document-editor/room';
 const session = createRoomSession({ host, documentId });
 ```
 
-Store clients keep their root import and `mode: 'store'`. They can omit the two room dependencies. For saved layouts with more columns than a known preset supports, `previewLayoutRepairs(doc)` returns a proposed document. Inspect it before persisting. Nonempty surplus columns move into following sections. Unknown presets stay intact.
+Store clients keep their root import and `mode: 'store'`. They can omit the two room dependencies. For saved layouts with more columns than a known preset supports, `previewLayoutRepairs(doc)` from `./engine` returns a proposed document. Inspect it before persisting. Nonempty surplus columns move into following sections. Unknown presets stay intact.
 
 ## Page layout and reading
 

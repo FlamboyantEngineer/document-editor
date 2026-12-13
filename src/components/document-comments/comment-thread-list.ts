@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { hostResult } from '../../host/host-result.js';
 import type { CommentStoreAdapter, CommentThread } from '../../host/index.js';
+import type { ThreadChange } from './comment-thread-actions.js';
 import { useCommentDocumentState } from './use-comment-document-state.js';
 
 type Threads = ReadonlyMap<string, CommentThread>;
@@ -15,13 +16,8 @@ interface ThreadList {
   /** Whether the store has listed the threads once, or told of them. */
   readonly listed: boolean;
   readonly error: string | null;
-  /** Notes that the reader is changing a thread, before the store is asked. */
-  readonly write: (threadId: string) => void;
-  /**
-   * Ends the reader's change: keeps the thread as the store returned it, forgets it (`null`), or,
-   * when the store refused the change (`undefined`), leaves it as it was.
-   */
-  readonly settle: (threadId: string, thread: CommentThread | null | undefined) => void;
+  /** Asks the store for a change and keeps the thread it returns. */
+  readonly write: ThreadChange;
 }
 
 /**
@@ -34,6 +30,14 @@ function shownThread(thread: CommentThread): CommentThread | null {
   return entries.length === thread.entries.length ? thread : { ...thread, entries };
 }
 
+function withThread(threads: Threads, id: string, thread: CommentThread | null): Threads {
+  const next = new Map(threads);
+  const shown = thread && shownThread(thread);
+  if (shown) next.set(id, shown);
+  else next.delete(id);
+  return next;
+}
+
 /**
  * The threads of `listed`, except those `kept` names, which stay as they are in `current`: the
  * threads the reader changed after the listing was asked for, which it may not show yet.
@@ -41,8 +45,8 @@ function shownThread(thread: CommentThread): CommentThread | null {
 function mergeListed(
   current: Threads,
   listed: readonly CommentThread[],
-  kept: ReadonlySet<string>,
-): Threads {
+  kept: ReadonlySet<string> = new Set(),
+): Listing {
   const next = new Map<string, CommentThread>();
   for (const thread of listed) {
     const shown = kept.has(thread.id) ? null : shownThread(thread);
@@ -52,29 +56,45 @@ function mergeListed(
     const thread = current.get(id);
     if (thread) next.set(id, thread);
   }
-  return next;
+  return { threads: next, error: null, listed: true };
 }
 
-const emptyList = (): Pick<ThreadList, 'threads' | 'error' | 'listed'> => ({
+interface Listing extends Pick<ThreadList, 'threads' | 'listed'> {
+  /** A full listing can fail, or a check of one thread after overlapping changes. */
+  readonly error: { readonly message: string; readonly threadId?: string } | null;
+}
+
+const emptyList = (): Listing => ({
   threads: new Map(),
   error: null,
   listed: false,
 });
 
-// A pending listing keeps changes started since its request. A subscription keeps changes its
-// document's store has yet to answer.
-function trackWrites(documentId: string) {
+// A full report supersedes outstanding requests. Without one, two changes to the same thread
+// can finish in either order. Read that thread back once both have reached the store.
+function trackWrites(store: CommentStoreAdapter, documentId: string) {
   let count = 0;
-  const at = new Map<string, number>();
-  const open = new Set<string>();
+  let reported = 0;
+  const at = new Map<string, { when: number; deleted: boolean }>();
   return {
+    store,
     documentId,
-    open,
     count: () => count,
-    since: (from: number) => new Set([...at].flatMap(([id, when]) => (when > from ? [id] : []))),
-    write: (id: string) => {
-      at.set(id, ++count);
-      open.add(id);
+    since: (from: number) =>
+      new Set([...at].flatMap(([id, { when }]) => (when > from ? [id] : []))),
+    report: () => {
+      reported = ++count;
+      at.clear();
+    },
+    accept: (id: string, from: number, thread: CommentThread | null) => {
+      const previous = at.get(id);
+      // Deletion is final in either response order, so there is nothing to check.
+      if (reported > from || previous?.deleted) return null;
+      const deleted = !thread || thread.state === 'deleted';
+      const overlap = !deleted && (previous?.when ?? 0) > from;
+      const accepted = { when: ++count, deleted };
+      at.set(id, accepted);
+      return { overlap, isCurrent: () => at.get(id) === accepted };
     },
   };
 }
@@ -85,7 +105,7 @@ export function useThreadList(
   { documentId, failed }: { documentId: string; failed: string },
 ): ThreadList {
   const [list, update] = useCommentDocumentState(documentId, emptyList);
-  const writes = useMemo(() => ({ store, ...trackWrites(documentId) }), [store, documentId]);
+  const writes = useMemo(() => trackWrites(store, documentId), [store, documentId]);
   const active = useRef<typeof writes | null>(null);
   useLayoutEffect(() => {
     active.current = writes;
@@ -102,27 +122,19 @@ export function useThreadList(
       (result) => {
         if (controller.signal.aborted) return;
         if (!result.ok) {
-          update((current) => ({ ...current, error: result.error.message ?? failed }));
+          update((current) => ({ ...current, error: { message: result.error.message ?? failed } }));
           return;
         }
-        update((current) => ({
-          threads: mergeListed(current.threads, result.value, writes.since(since)),
-          listed: true,
-          error: null,
-        }));
+        update((current) => mergeListed(current.threads, result.value, writes.since(since)));
       },
     );
-    // A store that tells of changes keeps the threads current, whoever changes them; it tells of
-    // the state after every change it has taken, so only changes it has not answered are kept.
+    // The subscription reports every change, including the reader's own, in store order.
     const stop = store.subscribe?.(writes.documentId, (listed) => {
       if (!watching) return;
       // A full report supersedes any earlier listing, including its failure.
       controller.abort();
-      update((current) => ({
-        error: null,
-        listed: true,
-        threads: mergeListed(current.threads, listed, writes.open),
-      }));
+      writes.report();
+      update((current) => mergeListed(current.threads, listed));
     });
     return () => {
       watching = false;
@@ -130,19 +142,36 @@ export function useThreadList(
       stop?.();
     };
   }, [writes, failed, update]);
-  const settle = useCallback(
-    (threadId: string, thread: CommentThread | null | undefined) => {
-      writes.open.delete(threadId);
-      if (active.current !== writes || thread === undefined) return;
-      update((current) => {
-        const next = new Map(current.threads);
-        const shown = thread && shownThread(thread);
-        if (shown) next.set(threadId, shown);
-        else next.delete(threadId);
-        return { ...current, threads: next };
-      });
+  const write = useCallback<ThreadChange>(
+    async (threadId, ask) => {
+      const since = writes.count();
+      const result = await hostResult(ask);
+      if (!result.ok) throw new Error(result.error.message ?? failed);
+      if (active.current !== writes) return result.value;
+      const accepted = writes.accept(threadId, since, result.value);
+      if (!accepted) return result.value;
+      const show = (thread: CommentThread | null) =>
+        update((current) => ({
+          ...current,
+          error: current.error?.threadId === threadId ? null : current.error,
+          threads: withThread(current.threads, threadId, thread),
+        }));
+      if (accepted.overlap) {
+        void hostResult(() => writes.store.list(writes.documentId)).then((latest) => {
+          if (active.current !== writes || !accepted.isCurrent()) return;
+          if (latest.ok) show(latest.value.find((item) => item.id === threadId) ?? null);
+          else
+            update((current) => ({
+              ...current,
+              error: { threadId, message: latest.error.message ?? failed },
+            }));
+        });
+      } else {
+        show(result.value);
+      }
+      return result.value;
     },
-    [writes, update],
+    [writes, failed, update],
   );
-  return { ...list, write: writes.write, settle };
+  return { ...list, error: list.error?.message ?? null, write };
 }

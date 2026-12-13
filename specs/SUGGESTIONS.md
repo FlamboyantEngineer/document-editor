@@ -151,15 +151,19 @@ Verification: `src/collab/others-suggestion-writing.test.ts`, `src/collab/action
 
 `listSuggestions(doc)` shall give each suggestion in reading order with its id, writer, comment thread, range, inserted and deleted text, a line break between the text of different blocks. No two suggestions shall share an id: a block suggested whole and text suggested in its thread without an id of its own are one suggestion, under the thread's id. It shall read a document once and give the same frozen list for it again, since the margin, the panel and the editor ask for it many times on each change. `acceptSuggestion(id)` shall keep what the suggestion inserts and remove what it deletes; `rejectSuggestion(id)` the reverse. Other suggestions shall stay.
 
+If none of the requested ids remain in the list, the decision shall leave the document unchanged without walking it again.
+
 Implementation: `src/engine/suggestion-decisions.ts`
-Verification: `src/engine/suggestions.test.ts`, `src/collab/suggested-actions-room.test.ts`
+Verification: `src/engine/suggestions.test.ts`, `src/engine/suggestion-decisions.test.ts`, `src/collab/suggested-actions-room.test.ts`
 
 ### DOCE-SUGGESTIONS-2.2 - Every suggestion
 
 `acceptAllSuggestions` and `rejectAllSuggestions` shall decide every suggestion, blocks included: accepting removes blocks suggested for deletion and keeps inserted ones, rejecting removes inserted blocks and keeps the others. `decideSuggestions(tr, decision, { ids })` shall do the same on a transaction. A suggested split or join is decided by its break (DOCE-SUGGESTIONS-1.4, DOCE-SUGGESTIONS-1.9): accepting a split, or rejecting a join, clears the record, the blocks staying as they are, so the element it split keeps its element id in the first block and the second is the new element, as after a split made directly (DOCE-EDITING-2.3); rejecting a split, or accepting a join, joins the block into the one before it, which keeps its element id, writer, type and the host's identity attributes (DOCE-SCHEMA-2.3), so what refers to the element by id still finds it. Every joining decision is made last, from the document's end, after the text it decides is gone. A block with no text block before it in its parent, as the first of a list item, keeps its place and loses its record only.
 
-Implementation: `src/engine/suggestion-decisions.ts`, `src/engine/suggested-split.ts`
-Verification: `src/engine/suggestions.test.ts`
+Decisions shall check for suggested formatting as they walk the document, without looking up each unchanged block or run by position. Deciding a block's formatting shall preserve any changes the same decision already made to its break or split.
+
+Implementation: `src/engine/suggestion-decisions.ts`, `src/engine/suggested-split.ts`, `src/engine/suggested-formatting.ts`
+Verification: `src/engine/suggestions.test.ts`, `src/engine/suggestion-decisions.test.ts`
 
 ### DOCE-SUGGESTIONS-2.3 - Stored suggestions
 

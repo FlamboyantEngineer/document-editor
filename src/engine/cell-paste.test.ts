@@ -289,6 +289,108 @@ describe('pasting cells', () => {
     expect(outline(view.state.doc)).toEqual(['p:Before', 'h:1 h:2', 'c:3 c:4', 'c: c:F']);
   });
 
+  it('DOCE-TABLES-1.9 repeats a pasted cell across header rows and columns without changing their roles', () => {
+    const doc = read({
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('A', true), cell('B', true)] },
+        { type: 'tableRow', content: [cell('C', true), cell('D')] },
+        { type: 'tableRow', content: [cell('E', true), cell('F')] },
+      ],
+    });
+    const view = viewOf(doc, 'A');
+    view.dispatch(
+      view.state.tr.setSelection(CellSelection.create(doc, at(doc, 'D') - 2, at(doc, 'A') - 2)),
+    );
+    view.pasteHTML('<table><tr><td>new</td></tr></table>', pasteEvent());
+    expect(outline(view.state.doc)).toEqual(['h:new h:new', 'h:new c:new', 'h:E c:F']);
+  });
+
+  it('DOCE-TABLES-1.9 counts a pasted row span when assigning header columns', () => {
+    const doc = read({
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('A', true), cell('B')] },
+        { type: 'tableRow', content: [cell('C', true), cell('D')] },
+      ],
+    });
+    const view = viewOf(doc, 'A');
+    view.pasteHTML(
+      '<table><tr><td rowspan="2">Label</td><td>1</td></tr><tr><td>2</td></tr></table>',
+      pasteEvent(),
+    );
+    expect(outline(view.state.doc)).toEqual(['h:Label c:1', 'c:2']);
+  });
+
+  it.each([2, 3])(
+    'DOCE-TABLES-1.9 selects just the pasted grid when its last cell spans rows in a %i-column table',
+    (width) => {
+      const doc = read(table([['A', 'B', 'C'].slice(0, width), ['D', 'E', 'F'].slice(0, width)]));
+      const view = viewOf(doc, 'A');
+      view.pasteHTML(
+        '<table><tr><td>1</td><td rowspan="2">Total</td></tr><tr><td>2</td></tr></table>',
+        pasteEvent(),
+      );
+      expect(view.state.selection).toBeInstanceOf(CellSelection);
+      expect(selectedRect(view.state)).toMatchObject({ top: 0, left: 0, bottom: 2, right: 2 });
+      expect(outline(view.state.doc)).toEqual(
+        width === 2 ? ['h:1 h:Total', 'c:2'] : ['h:1 h:Total h:C', 'c:2 c:F'],
+      );
+    },
+  );
+
+  it('DOCE-TABLES-1.9 clips a pasted row span to the remaining rows of the selection', () => {
+    const doc = read(
+      table([
+        ['A', 'B'],
+        ['C', 'D'],
+        ['E', 'F'],
+        ['G', 'H'],
+      ]),
+    );
+    const view = viewOf(doc, 'C');
+    view.dispatch(
+      view.state.tr.setSelection(CellSelection.create(doc, at(doc, 'C') - 2, at(doc, 'F') - 2)),
+    );
+    view.pasteHTML(
+      '<table><tr><td rowspan="3">Total</td><td>1</td></tr><tr><td>2</td></tr><tr><td>3</td></tr></table>',
+      pasteEvent(),
+    );
+    expect(outline(view.state.doc)).toEqual(['h:A h:B', 'c:Total c:1', 'c:2', 'c:G c:H']);
+    expect(view.state.doc.nodeAt(at(view.state.doc, 'Total') - 2)?.attrs.rowspan).toBe(2);
+    expect(selectedRect(view.state)).toMatchObject({ top: 1, left: 0, bottom: 3, right: 2 });
+  });
+
+  it.each([
+    { source: SPREADSHEET, pasted: ['h:1 h:2', 'c:3 c:4'] },
+    {
+      source: '<table><tr><td rowspan="2" colspan="2">Total</td></tr><tr></tr></table>',
+      pasted: ['h:Total', ''],
+    },
+  ])(
+    "DOCE-TABLES-1.9 splits a cell spanning rows across the pasted cells' edge ($pasted)",
+    ({ source, pasted }) => {
+      const merged: StoredNode = {
+        type: 'tableCell',
+        attrs: { rowspan: 2 },
+        content: [paragraph('M')],
+      };
+      const doc = read(paragraph('Before'), {
+        type: 'table',
+        content: [
+          { type: 'tableRow', content: [cell('A', true), cell('B', true)] },
+          { type: 'tableRow', content: [merged, cell('D')] },
+          { type: 'tableRow', content: [cell('F')] },
+        ],
+      });
+      const view = viewOf(doc, 'A');
+      view.pasteHTML(source, pasteEvent());
+      // The lower part of the merged cell stays in its row, an empty cell beside F.
+      expect(outline(view.state.doc)).toEqual(['p:Before', ...pasted, 'c: c:F']);
+      expect(selectedRect(view.state)).toMatchObject({ top: 0, left: 0, bottom: 2, right: 2 });
+    },
+  );
+
   it('DOCE-TABLES-1.9 keeps a table pasted outside a table a table', () => {
     const view = viewOf(read(paragraph('Before')), 'Before');
     view.pasteHTML(SPREADSHEET, pasteEvent());
