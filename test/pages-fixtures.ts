@@ -9,6 +9,7 @@ import { type ReservedBox, reservedBoxes } from '../src/layout-engine/reserved-b
 import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
 import { forcedLines } from '../src/pagination/forced-lines.js';
 import type { LayoutInputs } from '../src/pagination/layout-inputs.js';
+import { createPageMetrics } from '../src/pagination/layout-marks.js';
 import { createPageVariables } from '../src/pagination/page-variables.js';
 import type { TextEngineHolder } from '../src/pagination/text-engine-holder.js';
 import type { DrawnLines, PagesTextEngine } from '../src/pagination/text-engine-types.js';
@@ -207,7 +208,7 @@ export function pagesState(doc: Node, engine: PagesTextEngine | null, plugins: P
   const source = { engine: () => engine, version: () => 0 };
   return EditorState.create({
     doc,
-    plugins: [forcedLines(source), createPageVariables(), ...plugins],
+    plugins: [createPageMetrics(), forcedLines(source), createPageVariables(), ...plugins],
   });
 }
 

@@ -59,13 +59,6 @@ export function markedSpan(value: Marking): { start: number; end: number } {
   return drawn ? touching(value.list, drawn) : { start: 0, end: value.list.length };
 }
 
-/** Whether a match is marked. */
-export function isMarked(value: Marking, index: number): boolean {
-  if (index === value.current) return true;
-  const { start, end } = markedSpan(value);
-  return index >= start && index < end;
-}
-
 /** The marks of a search's matches, made again. */
 export function markMatches(doc: ProseMirrorNode, value: Marking, mark: MarkMatch) {
   const { start, end } = markedSpan(value);

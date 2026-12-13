@@ -46,15 +46,26 @@ export function* shownRanges(
   if (to > at) yield [at, to];
 }
 
-/** The line's text without its hidden ranges, with one object character per inline node. */
-export function shownText(
-  node: ProseMirrorNode,
-  hidden: LineTable['hidden'],
-  line: TextLine,
-): string {
-  if (!hidden?.length) return inlineText(node, line.from, line.to);
+/** The length of the spaces and tabs hanging past a wrapped line's last visible character. */
+export function hangingSpaces(text: string): number {
+  let at = text.length;
+  while (at > 0 && (text[at - 1] === ' ' || text[at - 1] === '\t')) at -= 1;
+  return text.length - at;
+}
+
+/** The line's visible text and the source offset before its trailing spaces and tabs. */
+export function shownText(node: ProseMirrorNode, hidden: LineTable['hidden'], line: TextLine) {
+  if (!hidden?.length) {
+    const text = inlineText(node, line.from, line.to);
+    return { text, end: line.to - hangingSpaces(text) };
+  }
   let text = '';
-  for (const [from, to] of shownRanges(hidden, line.from, line.to))
-    text += inlineText(node, from, to);
-  return text;
+  let end = line.from;
+  for (const [from, to] of shownRanges(hidden, line.from, line.to)) {
+    const piece = inlineText(node, from, to);
+    const trailing = hangingSpaces(piece);
+    if (trailing < piece.length) end = to - trailing;
+    text += piece;
+  }
+  return { text, end };
 }

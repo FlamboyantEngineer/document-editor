@@ -11,8 +11,9 @@ import {
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { type ReactNode, useRef, useState } from 'react';
-import { countDocumentWords, findCustomStyleAt } from '../../engine/index.js';
+import { findCustomStyleAt } from '../../engine/index.js';
 import {
+  countWords,
   findSectionAt,
   findTemplateSection,
   isStructureNode,
@@ -104,7 +105,7 @@ const pagesOf = (state: EditorState, view: EditorContext['view']) =>
 const selectDocument = ({ state, view }: EditorContext) => ({
   sections: listDocumentSections(state.doc).length,
   pages: pagesOf(state, view),
-  words: countDocumentWords(state).words,
+  words: countWords(state.doc),
 });
 
 const selectView = ({ view }: EditorContext) => view;

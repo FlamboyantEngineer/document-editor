@@ -5,9 +5,11 @@ import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { type HeadlessEditor, headlessEditor, readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { insertDocumentSection } from '../engine/document-sections.js';
+import { BASE_TEMPLATE, type StoredNode } from '../model/index.js';
 import { readRoomSyncChange } from './sync.js';
 
-const start = (): Node =>
+const start = (...more: StoredNode[]): Node =>
   readFixture({
     formatVersion: 1,
     sections: [
@@ -19,6 +21,7 @@ const start = (): Node =>
             attrs: { id: 'a0000001' },
             content: [{ type: 'text', text: 'one two three four five six' }],
           },
+          ...more,
         ],
       },
     ],
@@ -97,4 +100,50 @@ describe('changes from the shared document replayed as their writer made them', 
       'one always two three four then five six',
     );
   });
+});
+
+describe('the first change after a section break', () => {
+  it.each([
+    ['before', false],
+    ['after', false],
+    ['after', true],
+  ] as const)(
+    'DOCE-COLLAB-4.9 DOCE-COLLAB-4.13 keeps queued typing on the original name when the reader joins %s the move (line break %s)',
+    (join, lineBreak) => {
+      const content: StoredNode[] = [{ type: 'text', text: 'Bob arrived.' }];
+      if (lineBreak) content.push({ type: 'lineBreak', attrs: { id: 'a0000003' } });
+      const initial = start({ type: 'paragraph', attrs: { id: 'a0000002' }, content });
+      const writer = headlessEditor(initial, { manual: true });
+      const doc = new Doc();
+      function split() {
+        const at = positionOf(writer.state.doc, 'one');
+        writer.dispatch(writer.state.tr.setSelection(TextSelection.create(writer.state.doc, at)));
+        insertDocumentSection(BASE_TEMPLATE, null)(writer.state, (tr) => writer.dispatch(tr));
+      }
+      const deliver = () =>
+        applyUpdate(doc, encodeStateAsUpdate(writer.doc, encodeStateVector(doc)), 'network');
+      if (join === 'after') split();
+      deliver();
+      const reader = headlessEditor(writer.state.doc, { manual: true, doc });
+      if (join === 'before') split();
+      deliver();
+      reader.runScheduled();
+      expect(reader.state.doc.childCount).toBe(2);
+
+      const bob = positionOf(reader.state.doc, 'Bob');
+      reader.dispatch(
+        reader.state.tr.setSelection(TextSelection.create(reader.state.doc, bob + 3)),
+      );
+      writer.dispatch(writer.state.tr.insertText('Bob and ', bob));
+      deliver();
+      reader.dispatch(reader.state.tr.insertText('by'));
+      reader.runScheduled();
+
+      expect(reader.state.doc.lastChild?.textContent).toBe('Bob and Bobby arrived.');
+      applyUpdate(writer.doc, encodeStateAsUpdate(doc, encodeStateVector(writer.doc)), 'network');
+      writer.runScheduled();
+      expect(writer.state.doc.eq(reader.state.doc)).toBe(true);
+      expect(reader.state.selection.head).toBe(bob + 'Bob and Bobby'.length);
+    },
+  );
 });

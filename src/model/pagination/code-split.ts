@@ -7,7 +7,7 @@ import { countPrefix } from '../../utils/count-prefix.js';
 import { firstCodeLine, gutterDigits } from './code-lines.js';
 import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
-import { canSplitAt, measuredLineRange, snapSplitHeight } from './text-line-split.js';
+import { canSplitAt, measuredLineRange, splitHeight } from './text-line-split.js';
 import {
   getContentText,
   memoize,
@@ -52,12 +52,12 @@ function planWrappedCodeSplit(
   for (let back = index; back < fitted; back += 1) height -= lines[back]?.height ?? 0;
   const next = lines[index]?.from;
   if (index === first || next === undefined || next <= offset) return null;
-  const headHeight = snapSplitHeight(height);
+  const headHeight = splitHeight(height);
   return {
     end: next - offset,
     next: next - offset,
     headHeight,
-    tailHeight: snapSplitHeight(input.height - headHeight + overhead),
+    tailHeight: splitHeight(input.height - headHeight + overhead),
   };
 }
 
@@ -117,8 +117,8 @@ function planIndexedCodeSplit(
   return {
     end,
     next: end + 1,
-    headHeight: snapSplitHeight(at(chosen).height + overhead),
-    tailHeight: snapSplitHeight(tail.height + overhead),
+    headHeight: splitHeight(at(chosen).height + overhead),
+    tailHeight: splitHeight(tail.height + overhead),
   };
 }
 

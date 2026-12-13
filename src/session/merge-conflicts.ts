@@ -2,9 +2,15 @@
 // text blocks, keeps both, the stored one after theirs with new ids.
 
 import { cloneJson } from '../model/clone-json.js';
+import { createElementId } from '../model/element-id.js';
 import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
 import { isMissing } from '../utils/value-guards.js';
-import type { MergeConflict } from './merge.js';
+import {
+  type DocumentMerge,
+  type MergeConflict,
+  mergeDocuments,
+  type MergeInput,
+} from './merge.js';
 import { elementIdKey, elementIdOf } from './stored-elements.js';
 import { sameStored } from './stored-equality.js';
 
@@ -154,4 +160,31 @@ export function resolveMergeConflict(
     if (replaceElement(section.content, conflict.id, replace)) return copy;
   }
   return kept === null ? copy : content;
+}
+
+/** Merge local edits or a draft, carrying unresolved choices forward through later saves. */
+export function mergeStoreChanges(
+  input: MergeInput,
+  before: readonly MergeConflict[] = [],
+): DocumentMerge {
+  if (!before.length) return mergeDocuments(input);
+  // When a draft's base is unavailable, a displayed copy of a deleted block looks like a
+  // local insertion. Restore the deletion first, preserving any subsequent edits to the copy.
+  let mine = input.mine;
+  for (const old of before) {
+    if (old.mine || !old.theirs || findConflictVersion(input.base, old)) continue;
+    if (sameStored(findConflictVersion(mine, old), old.theirs))
+      mine = resolveMergeConflict(mine, old, { choice: 'mine', newId: createElementId });
+  }
+  const merged = mergeDocuments({ ...input, mine });
+  const found = new Set(merged.conflicts.map(({ id }) => id));
+  const kept = before.flatMap((old) => {
+    if (found.has(old.id)) return [];
+    const version = findConflictVersion(input.theirs, old);
+    if (version === undefined || sameStored(version, old.theirs)) return [old];
+    // An unresolved deletion is invisible in the displayed document. Keep asking about it
+    // while the other writer's block survives, even when they edit it again.
+    return old.mine === null && version !== null ? [{ ...old, theirs: version }] : [];
+  });
+  return { content: merged.content, conflicts: [...kept, ...merged.conflicts] };
 }

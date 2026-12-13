@@ -23,13 +23,13 @@ const lineMeasurement = (text: string, offset = 0): TextMeasurement => ({
   },
 });
 // Code: one rendered line per source line.
-const codeMeasurement = (text: string, overhead = 0): TextMeasurement => ({
+const codeMeasurement = (text: string, overhead = 0, lineHeight = LINE): TextMeasurement => ({
   kind: 'text',
   offset: 0,
   overhead,
   measure: (from, to) => {
     const lines = text.slice(from, to).split('\n').length;
-    return { height: lines * LINE, lines };
+    return { height: lines * lineHeight, lines };
   },
 });
 
@@ -48,10 +48,11 @@ function paragraphBlock(text: string): LayoutBlock {
   };
 }
 
-function codeBlock(text: string): LayoutBlock {
+function codeBlock(text: string, lineHeight = LINE): LayoutBlock {
   const node = documentSchema.node('code_block', { dataId: 'c1' }, [documentSchema.text(text)]);
-  const height = text.split('\n').length * LINE + 6;
-  return { node, height, marginTop: 0, marginBottom: 0, measurement: codeMeasurement(text, 6) };
+  const height = text.split('\n').length * lineHeight + 6;
+  const measurement = codeMeasurement(text, 6, lineHeight);
+  return { node, height, marginTop: 0, marginBottom: 0, measurement };
 }
 
 const texts = (nodes: (Node | undefined)[]) => nodes.map((node) => node?.textContent);
@@ -331,6 +332,45 @@ describe('text splits', () => {
     const [joined] = joinFragments(pages.flat().map((entry) => entry.node));
     expect(joined?.textContent).toBe(words(16));
   });
+
+  it.each([4, 5])(
+    'DOCE-PAGINATION-2.1 DOCE-PAGINATION-3.5 fits exactly %i fractional lines on every page',
+    (count) => {
+      const height = 18 + 1 / 64;
+      const text = words(count * 6);
+      const lines = Array.from({ length: count * 3 }, (_, index) => ({ from: index * 8, height }));
+      const block = {
+        ...paragraphBlock(text),
+        height: lines.length * height,
+        measurement: { ...lineMeasurement(text), lines: { lines } },
+      };
+      const pageHeight = count * height;
+      const pages = layoutPages([block], { pageHeight });
+      expect(pages.map((page) => page[0]?.height)).toEqual([pageHeight, pageHeight, pageHeight]);
+      expect(
+        pages
+          .flat()
+          .map((part) => part.node.textContent)
+          .join(''),
+      ).toBe(text);
+    },
+  );
+
+  it('DOCE-PAGINATION-2.1 DOCE-PAGINATION-3.3 keeps an exact code line fit across page breaks', () => {
+    const source = Array.from({ length: 12 }, (_, index) => String(index)).join('\n');
+    const height = 18 + 1 / 64;
+    const block = codeBlock(source, height);
+    const pageHeight = height * 4 + 6;
+    const pages = layoutPages([block], { pageHeight });
+    expect(pages.map((page) => page[0]?.height)).toEqual([pageHeight, pageHeight, pageHeight]);
+    expect(
+      pages
+        .flat()
+        .map((part) => part.node.textContent)
+        .join('\n'),
+    ).toBe(source);
+  });
+
   it('DOCE-PAGINATION-9.8 splits at a computed line start, keeping the lines asked for', () => {
     // Eight lines of eight characters, two words each, the third 15px tall.
     const text = words(16);

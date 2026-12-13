@@ -119,8 +119,8 @@ export interface DocumentSession {
    */
   readonly draft: ValueStore<DraftOffer | null>;
   /**
-   * Shows the offered draft in place of the stored content, as a change to save against the
-   * revision it was edited from; resolves false when there is none or it cannot be read.
+   * Restores the offered draft, merging newer saves and preserving unresolved conflicts.
+   * Resolves false while there is no draft or when it cannot be restored.
    */
   restoreDraft(): Promise<boolean>;
   /** Removes the offered draft, keeping the stored content. */

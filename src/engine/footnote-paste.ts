@@ -1,7 +1,7 @@
 // Pasting where footnotes have rules (D13): a footnote entry is one run of text, so what lands in it
 // is flattened; and a marker lands only where a footnote may be cited.
 
-import { Fragment, type Node as ProseMirrorNode, type NodeType, Slice } from 'prosemirror-model';
+import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import {
   canCiteBeside,
@@ -10,28 +10,7 @@ import {
   isCitingBlock,
   isFootnoteMarker,
 } from './footnote-model.js';
-
-// The inline content an entry takes, marks it does not allow left out.
-function fitsEntry(node: ProseMirrorNode, entry: NodeType): ProseMirrorNode | null {
-  if (isFootnoteMarker(node) || !entry.contentMatch.matchType(node.type)) return null;
-  return node.mark(node.marks.filter((mark) => entry.allowsMarkType(mark.type)));
-}
-
-// The runs of inline content of a fragment: each text block's, and inline nodes at its top level.
-function inlineRuns(fragment: Fragment, entry: NodeType): ProseMirrorNode[][] {
-  const runs: ProseMirrorNode[][] = [[]];
-  fragment.forEach((node) => {
-    if (node.isInline) {
-      const fitted = fitsEntry(node, entry);
-      if (fitted) runs.at(-1)?.push(fitted);
-    } else if (node.isTextblock) {
-      runs.push(inlineRuns(node.content, entry).flat(), []);
-    } else {
-      runs.push(...inlineRuns(node.content, entry), []);
-    }
-  });
-  return runs.filter((run) => run.length > 0);
-}
+import { singleLinePaste } from './lone-block-paste.js';
 
 // A fragment with the markers in blocks that may not cite a footnote left out.
 function dropMarkers(fragment: Fragment, places: ReadonlySet<string> | null): Fragment {
@@ -77,14 +56,7 @@ function dropJoining(fragment: Fragment, depth: number): Fragment {
 export function flattenFootnotePaste(slice: Slice, state: EditorState): Slice {
   const { $from } = state.selection;
   const entry = state.schema.nodes.footnote_entry;
-  if (entry && $from.parent.type === entry) {
-    const space = state.schema.text(' ');
-    const runs = inlineRuns(slice.content, entry);
-    const text = runs.flatMap((run, index) => (index > 0 ? [space, ...run] : run));
-    // Open on both sides, as text copied from inside a block is, so it joins the entry's text and
-    // takes none of the marks around the caret, another writer's suggestion among them.
-    return new Slice(Fragment.from(entry.create(null, text)), 1, 1);
-  }
+  if (entry && $from.parent.type === entry) return singleLinePaste(slice, entry, isFootnoteMarker);
   const places = citingPlacesOf(state);
   const joining = canInsertFootnote(state) ? places : null;
   const beside = canCiteBeside($from, places) ? places : null;

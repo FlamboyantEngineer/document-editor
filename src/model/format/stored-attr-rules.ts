@@ -14,7 +14,7 @@ const MAX_LIST_START = 999_999;
 /** The largest line number a linked code block starts at. */
 const MAX_START_LINE = 999_999;
 /** The largest size of an image, in pixels. */
-const MAX_IMAGE_PIXELS = 100_000;
+export const MAX_IMAGE_PIXELS = 100_000;
 /** The tallest a table row is set, in pixels. */
 const MAX_ROW_HEIGHT = 10_000;
 

@@ -324,6 +324,22 @@ describe('search', () => {
     expect(searchState(run(state, setSearch('cat')))?.current).toBe(1);
   });
 
+  it('DOCE-SEARCH-1.3 replaces a single result without searching untouched paragraphs again', () => {
+    const state = run(stateOf('A dog', 'one dog', 'two dogs'), setSearch('dog'));
+    const found = run(state, selectNextMatch);
+    const walks = vi.spyOn(Node.prototype, 'descendants');
+    const next = run(found, replaceMatch('doghouse'));
+    expect(walks.mock.contexts).not.toContain(found.doc);
+    expect(walks.mock.contexts).not.toContain(next.doc);
+    walks.mockRestore();
+    expect(textOf(next)).toBe('A dog|one doghouse|two dogs');
+    expect(searchState(next)?.matches).toEqual(
+      findMatches(next.doc, { query: 'dog', options: {} }),
+    );
+    expect(searchState(next)?.current).toBe(2);
+    expect(marks(next).map(([, , kind]) => kind)).toEqual(['match', 'match', 'current']);
+  });
+
   it('DOCE-SEARCH-1.3 replaces the current match or all of them', () => {
     let state = run(stateOf('cat and cat', 'cat'), setSearch('cat'));
     state = run(state, replaceMatch('dog'));
@@ -679,6 +695,20 @@ describe('search scopes, inline nodes and seeding', () => {
     } finally {
       view.destroy();
     }
+  });
+
+  it('DOCE-SEARCH-3.2 follows edits without building highlights while the pane is hidden', () => {
+    const doc = stateOf('one dog').doc;
+    const initial = EditorState.create({ doc, plugins: [createSearch('pane')] });
+    const hidden = run(run(initial, setSearch('dog', {}, 'pane')), leaveSearch('pane'));
+    const highlights = vi.spyOn(DecorationSet, 'create');
+    const typed = hidden.apply(hidden.tr.insertText('dog ', hidden.selection.from));
+    expect(highlights).not.toHaveBeenCalled();
+    highlights.mockRestore();
+    expect(searchState(typed, 'pane')?.matches).toHaveLength(2);
+    expect(searchState(typed, 'pane')?.decorations.find()).toEqual([]);
+    const shown = run(typed, revealMatchAt(0, 'pane'));
+    expect(searchState(shown, 'pane')?.decorations.find()).toHaveLength(2);
   });
 
   it('DOCE-SEARCH-3.2 leaves a search: the matches kept, unmarked, the current one selected', () => {

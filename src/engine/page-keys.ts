@@ -6,9 +6,11 @@
 // Mod-End put the caret at the document's first or last text and show the document's top or end.
 // In a document that cannot be edited, the keys only scroll.
 
-import { Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
+import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { findRegionAt } from '../model/index.js';
 import { scrollerOf, viewingFrameOf, type WindowBox } from '../utils/scroll-frame.js';
+import { movePastFootnotes } from './body-arrows.js';
 import { moveToBodyEdge } from './body-edge.js';
 import { caretBox, revealCaret } from './selection-reveal.js';
 
@@ -50,11 +52,17 @@ function scrollBy(scroller: Element, distance: number): number {
 // between pages.
 function positionNear(view: EditorView, at: { left: number; top: number }, frame: WindowBox) {
   const line = 16;
-  for (let step = 0; step < 64; step += 1) {
+  const steps = 2 * Math.ceil((frame.bottom - frame.top) / line);
+  for (let step = 0; step <= steps; step += 1) {
     const top = at.top + Math.ceil(step / 2) * line * (step % 2 === 0 ? 1 : -1);
     if (top <= frame.top || top >= frame.bottom) continue;
     const found = view.posAtCoords({ left: at.left, top });
-    if (found) return found.pos;
+    if (!found) continue;
+    // A header can map back to the first page of its section. Keep looking for body text
+    // on screen instead of letting the selection reveal send the writer back there.
+    const head = view.state.doc.resolve(found.pos);
+    const region = findRegionAt(head);
+    if (head.parent.isTextblock && (!region || region.kind === 'content')) return head;
   }
   return null;
 }
@@ -73,18 +81,14 @@ function movePage(view: EditorView, direction: Direction, extend: boolean): bool
   const caret = headBox(view);
   if (!caret) return false;
   const moved = scrollBy(scroller, page * direction);
+  if (moved === 0) return moveToEdge(view, direction, extend);
   const line = caret.bottom - caret.top;
   const middle = (caret.top + caret.bottom) / 2 + page * direction - moved;
   const top = Math.min(Math.max(middle, frame.top + line), frame.bottom - line);
   const { state } = view;
-  // On the last page the caret goes to the document's edge; a page with no text on screen, as a
-  // full-page figure, keeps it where it was.
-  const pos = moved === 0 ? null : positionNear(view, { left: caret.left, top }, frame);
-  if (moved !== 0 && pos === null) return true;
-  const head =
-    pos === null
-      ? Selection[direction > 0 ? 'atEnd' : 'atStart'](state.doc).$head
-      : state.doc.resolve(pos);
+  // A page with no text on screen, as a full-page figure, keeps the caret where it was.
+  const head = positionNear(view, { left: caret.left, top }, frame);
+  if (!head) return true;
   const anchor = extend ? state.selection.$anchor : head;
   const selection = TextSelection.between(anchor, head, direction);
   view.dispatch(state.tr.setSelection(selection).scrollIntoView());
@@ -95,11 +99,10 @@ function movePage(view: EditorView, direction: Direction, extend: boolean): bool
 // as a list of contents before it.
 function moveToEdge(view: EditorView, direction: Direction, extend: boolean): boolean {
   const scroller = scrollerOf(view.dom);
-  if (!view.editable) {
+  if (!view.editable || !moveToBodyEdge(direction, extend)(view.state, view.dispatch, view)) {
     if (scroller) scroller.scrollTop = direction < 0 ? 0 : scroller.scrollHeight;
     return true;
   }
-  if (!moveToBodyEdge(direction, extend)(view.state, view.dispatch, view)) return false;
   if (scroller && direction < 0) {
     scroller.scrollTop = 0;
     revealCaret(view);
@@ -118,7 +121,7 @@ export function createPageKeys(): Plugin {
     props: {
       handleKeyDown(view, event) {
         const key = pagingKey(event);
-        if (!key) return false;
+        if (!key) return movePastFootnotes(view, event);
         return key.kind === 'page'
           ? movePage(view, key.direction, event.shiftKey)
           : moveToEdge(view, key.direction, event.shiftKey);

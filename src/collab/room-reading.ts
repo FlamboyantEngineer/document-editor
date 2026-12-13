@@ -8,9 +8,10 @@ import { Doc, type Transaction, Type, type YEvent } from '@y/y';
 import type { DeltaConf } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
+import { isInlineTextOnly } from '../engine/transaction-kind.js';
 import { type AnyDelta, deepChangeOf, readPhysical } from './delta.js';
 import type { FlowPlacements } from './flow-replay.js';
-import { type PlacementEntry, planOf } from './placement-plan.js';
+import { changesPlacement, type PlacementEntry, planOf } from './placement-plan.js';
 import { project } from './placement-read.js';
 import { type CarriedPlaces, carryTextblockEdits } from './visible-edits.js';
 
@@ -30,6 +31,8 @@ interface RoomReading {
 export interface RoomReadingChange {
   readonly before: Node;
   readonly after: Node;
+  /** Steps as the room received them, before moves changed their positions. */
+  readonly stored?: Transform;
 }
 
 /** Where the kept reading replays a change: on the stored order, strictly, at the root. */
@@ -71,48 +74,48 @@ function readingOf(physical: Node, plan: readonly PlacementEntry[] | null): Room
   return { physical, plan, visible: doc, complete };
 }
 
-// The moves are the same when each holds the same record under the same key; a later move of the
-// same rows rewrites its record under its key.
-const samePlan = (a: RoomReading['plan'], b: RoomReading['plan']) =>
-  a === b ||
-  (!!a &&
-    !!b &&
-    a.length === b.length &&
-    a.every(
-      (entry, i) =>
-        entry.key === b[i]?.key && JSON.stringify(entry.move) === JSON.stringify(b[i].move),
-    ));
-
 function readAfresh({ schema, root }: { schema: Schema; root: Type }): RoomReading | null {
   const physical = readPhysical(schema, root);
-  return physical && readingOf(physical, planOf(root));
+  const plan = planOf(root);
+  return physical && readingOf(physical, plan);
 }
 
-function replayed(state: Kept, physical: Node, change: AnyDelta): Node {
+function replayed(state: Kept, physical: Node, change: AnyDelta): Transform {
   const tr = new Transform(physical);
   const { schema, root, placements } = state;
   const place = { tr, schema, at: -1, strict: true, shared: root, placements } as const;
   state.replay({ ...place, storedOrder: true }, change);
-  return tr.doc;
+  return tr;
+}
+
+interface ReadingUpdate {
+  readonly after: RoomReading | null;
+  readonly stored?: Transform;
 }
 
 // The reading after a change from the reading before it, or read afresh where the change cannot
 // be replayed on it.
-function advance(state: Kept, before: RoomReading, event: YEvent<DeltaConf>): RoomReading | null {
+function advance(state: Kept, before: RoomReading, event: YEvent<DeltaConf>): ReadingUpdate {
   try {
-    const physical = replayed(state, before.physical, deepChangeOf(event));
-    const plan = planOf(state.root);
-    if (!samePlan(plan, before.plan)) return readingOf(physical, plan);
-    if (physical === before.physical) return before;
-    const stored = { before: before.physical, after: physical };
+    const change = deepChangeOf(event);
+    const stored = replayed(state, before.physical, change);
+    const physical = stored.doc;
+    if (changesPlacement(change)) return { after: readingOf(physical, planOf(state.root)) };
+    if (physical === before.physical) return { after: before };
     const shown = { doc: before.visible, carried: carriedIn.get(before) ?? NONE_CARRIED };
-    const visible = plan && carryTextblockEdits(stored, shown);
-    if (!visible) return readingOf(physical, plan);
+    const visible = carryTextblockEdits({ before: before.physical, after: physical }, shown);
+    // A paragraph with an identified inline node (even a line break) needs a fresh projection,
+    // but typing beside that node still has exact offsets.
+    if (!visible)
+      return {
+        after: readingOf(physical, before.plan),
+        stored: isInlineTextOnly(stored) ? stored : undefined,
+      };
     const reading = { ...before, physical, visible: visible.doc };
     carriedIn.set(reading, visible.carried);
-    return reading;
+    return { after: reading, stored };
   } catch {
-    return readAfresh(state);
+    return { after: readAfresh(state) };
   }
 }
 
@@ -124,9 +127,11 @@ function changeOf(state: Kept, event: YEvent<DeltaConf>): RoomReadingChange | nu
   const before = state.reading;
   let change: RoomReadingChange | null = null;
   try {
-    const after = before ? advance(state, before, event) : planOf(state.root) && readAfresh(state);
-    state.reading = after?.plan ? after : null;
-    if (before && after) change = { before: before.visible, after: after.visible };
+    if (before) {
+      const { after, stored } = advance(state, before, event);
+      state.reading = after?.plan ? after : null;
+      if (after) change = { before: before.visible, after: after.visible, stored };
+    } else if (planOf(state.root)) state.reading = readAfresh(state);
   } catch {
     state.reading = null;
   }
@@ -135,17 +140,22 @@ function changeOf(state: Kept, event: YEvent<DeltaConf>): RoomReadingChange | nu
   return change;
 }
 
-function watch(root: Type, schema: Schema, replay: StoredOrderReplay): Kept | null {
-  const known = kept.get(root);
-  if (known) return known.schema === schema ? known : null;
+/** Read before watching so even the first change after joining has its original positions. */
+export function keepRoomReading(
+  root: Type,
+  schema: Schema,
+  replay: StoredOrderReplay,
+): Node | null {
+  const initial = readRoomReading(schema, root);
+  const visible = initial?.visible ?? null;
   const doc: unknown = root.doc;
-  if (!(doc instanceof Doc)) return null;
+  if (kept.has(root) || !(doc instanceof Doc)) return visible;
   const state: Kept = {
     root,
     schema,
     replay,
     placements: new WeakMap(),
-    reading: null,
+    reading: initial?.plan && !changedWithin(root, doc._transaction) ? initial : null,
     pending: null,
     changes: new WeakMap(),
   };
@@ -158,28 +168,17 @@ function watch(root: Type, schema: Schema, replay: StoredOrderReplay): Kept | nu
   });
   const observer = (event: YEvent<DeltaConf>) => changeOf(state, event);
   root.observeDeep(observer);
-  return state;
+  return visible;
 }
 
-/**
- * Keeps the readings of a shared content root from now on, and gives the change of its visible
- * reading that a change of the root made, for a replay that reads it rather than the whole room.
- */
+/** The change of the visible reading, computed once for all readers of the same event. */
 export function readRoomReadingChange(
   root: Type,
-  {
-    schema,
-    replay,
-    event,
-  }: { schema: Schema; replay: StoredOrderReplay; event: YEvent<DeltaConf> },
+  schema: Schema,
+  event: YEvent<DeltaConf>,
 ): RoomReadingChange | null {
-  const state = watch(root, schema, replay);
-  return state && changeOf(state, event);
-}
-
-/** Keeps the readings of a shared content root from now on, read at the next change. */
-export function keepRoomReading(root: Type, schema: Schema, replay: StoredOrderReplay): void {
-  watch(root, schema, replay);
+  const state = kept.get(root);
+  return state?.schema === schema ? changeOf(state, event) : null;
 }
 
 // Whether a transaction changed a shared type within the root.

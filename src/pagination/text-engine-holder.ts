@@ -58,8 +58,8 @@ export interface TextEngineHolder {
   /** The engine for the template now; null until its module has loaded. */
   engine(): PagesTextEngine | null;
   /**
-   * Moves whenever the engine's lines may have changed: made again, atoms settled, or provisional
-   * math laid out again (DOCE-PAGINATION-12.13).
+   * Moves when the engine is rebuilt, the markup or sizing rules change, or provisional math
+   * settles (DOCE-PAGINATION-12.13, 14.2).
    */
   version(): number;
   /** Settles once the engine's module has loaded, or failed to, which leaves no engine. */

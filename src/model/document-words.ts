@@ -1,8 +1,9 @@
 // How many words a document's content holds, and how long it takes to read.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-
-const REGIONS = new Set(['page_header', 'page_footer']);
+import { createPreviousDocument, visitChildChanges } from '../utils/changed-children.js';
+import { projectedHeaderRows } from './pagination/table-headers.js';
+import { getRegionKind } from './schema/document-structure.js';
 
 /** How many words a text holds: its runs of characters other than spaces. */
 export function countTextWords(text: string): number {
@@ -32,40 +33,65 @@ export function textForCounts(node: ProseMirrorNode, from: number, to: number): 
   return text;
 }
 
-const blockCounts = new WeakMap<ProseMirrorNode, DocumentCounts>();
+const totals = new WeakMap<ProseMirrorNode, DocumentCounts>();
+const previousDocument = createPreviousDocument();
+const empty = { words: 0, characters: 0 };
 
-// A block's counts, counted once for each block node.
-export function countsOf(block: ProseMirrorNode): DocumentCounts {
-  const known = blockCounts.get(block);
-  if (known) return known;
-  let words = 0;
-  let characters = 0;
+function countBlock(block: ProseMirrorNode, previous: ProseMirrorNode | null): DocumentCounts {
+  const cached = totals.get(block);
+  if (cached) return cached;
+  const region = getRegionKind(block);
+  if (region === 'header' || region === 'footer') return empty;
+  let counts: DocumentCounts;
   if (block.isTextblock) {
     const text = textForCounts(block, 0, block.content.size);
-    words = countTextWords(text);
-    characters = text.length;
+    counts = { words: countTextWords(text), characters: text.length };
   } else {
-    block.forEach((child) => {
-      const inner = countsOf(child);
-      words += inner.words;
-      characters += inner.characters;
-    });
+    counts = countContainer(block, previous?.type === block.type ? previous : null);
   }
-  const counts = { words, characters };
-  blockCounts.set(block, counts);
+  totals.set(block, counts);
   return counts;
+}
+
+// A projected table can repeat rows already counted on an earlier page. Which rows are copies
+// depends on the parent, so never cache a zero against a row shared with the original table.
+function countContainer(node: ProseMirrorNode, previous: ProseMirrorNode | null): DocumentCounts {
+  const copies = projectedHeaderRows(node) ?? 0;
+  // Compare sections by index. Several sections can change together in a single edit.
+  if (
+    node.type === node.type.schema.topNodeType ||
+    copies ||
+    (previous && projectedHeaderRows(previous))
+  ) {
+    let words = 0;
+    let characters = 0;
+    node.forEach((child, _offset, index) => {
+      if (index < copies) return;
+      const counts = countBlock(child, previous?.maybeChild(index) ?? null);
+      words += counts.words;
+      characters += counts.characters;
+    });
+    return { words, characters };
+  }
+  const before = previous && totals.get(previous);
+  let { words, characters } = before ?? empty;
+  visitChildChanges(node, before ? previous : null, (child, replaced, sign) => {
+    const counts = countBlock(child, replaced);
+    words += sign * counts.words;
+    characters += sign * counts.characters;
+  });
+  return { words, characters };
+}
+
+/** The words and characters of a document's body and footnotes, without page headers and footers. */
+export function countDocument(doc: ProseMirrorNode): DocumentCounts {
+  const known = totals.get(doc);
+  return Object.freeze(known ?? countBlock(doc, previousDocument(doc)));
 }
 
 /** The words in a document's text, its footnotes included and its page headers and footers not. */
 export function countWords(doc: ProseMirrorNode): number {
-  let words = 0;
-  doc.descendants((node) => {
-    if (REGIONS.has(node.type.name)) return false;
-    if (!node.isTextblock) return true;
-    words += countsOf(node).words;
-    return false;
-  });
-  return words;
+  return countDocument(doc).words;
 }
 
 /** The whole minutes reading some words takes, at least one, at a pace of words a minute. */

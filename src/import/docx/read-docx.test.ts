@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import {
@@ -88,6 +89,12 @@ const ids = (result: Read) => result.value.comments.map((thread) => thread.id);
 
 const gridTable = (grid: string, span: string) =>
   `<w:tbl><w:tblGrid>${grid}</w:tblGrid><w:tr>${cell(span)}</w:tr></w:tbl>`;
+
+function decided(doc: ProseMirrorNode, command: Command): string {
+  let state = EditorState.create({ doc });
+  command(state, (tr) => (state = state.apply(tr)));
+  return state.doc.textContent;
+}
 
 describe('reading word processing documents', () => {
   it('DOCE-IMPORT-2.1 reads deflated and stored archives in Node without DOM globals', async () => {
@@ -723,6 +730,30 @@ describe('reading word processing documents', () => {
     expect(ids(first).filter((id) => ids(second).includes(id))).toEqual([]);
   });
 
+  it('DOCE-IMPORT-2.7 DOCE-IMPORT-2.9 keeps changes reviewable when their author is unavailable', async () => {
+    const result = await read(
+      {
+        body: paragraph(
+          `<w:ins w:id="1">${run('New')}</w:ins>` +
+            '<w:del w:id="2" w:author=" "><w:r><w:delText>Old</w:delText></w:r></w:del>' +
+            `<w:ins w:id="3" w:author="${'a'.repeat(257)}">${run(' text')}</w:ins>`,
+        ),
+      },
+      { review: 'keep' },
+    );
+    const { doc } = readDocumentFile(result.value.file, createDocumentSchema());
+    expect(listSuggestions(doc).map(({ author }) => author)).toEqual([
+      'Unknown author',
+      'Unknown author',
+      'Unknown author',
+    ]);
+    expect(decided(doc, acceptAllSuggestions)).toBe('New text');
+    expect(decided(doc, rejectAllSuggestions)).toBe('Old');
+    expect(result.value.warnings).toEqual([
+      warning('content-left-out', 'tracked change author', 3),
+    ]);
+  });
+
   it('DOCE-IMPORT-2.7 gives tracked changes as suggestions with their authors, to accept or reject', async () => {
     const schema = createDocumentSchema();
     const {
@@ -749,14 +780,9 @@ describe('reading word processing documents', () => {
       { author: 'Ann', inserted: ' there', deleted: '' },
     ]);
     expect(new Set(suggestions.map((each) => each.id)).size).toBe(4);
-    const decided = (command: Command) => {
-      let state = EditorState.create({ doc });
-      command(state, (tr) => (state = state.apply(tr)));
-      return state.doc.textContent;
-    };
-    expect(decided(acceptAllSuggestions)).toBe('Keep new there');
-    expect(decided(rejectAllSuggestions)).toBe('Keep old here');
-    expect(decided(rejectSuggestion(suggestions[0]?.id ?? ''))).toBe('Keep old here there');
+    expect(decided(doc, acceptAllSuggestions)).toBe('Keep new there');
+    expect(decided(doc, rejectAllSuggestions)).toBe('Keep old here');
+    expect(decided(doc, rejectSuggestion(suggestions[0]?.id ?? ''))).toBe('Keep old here there');
   });
 
   it('DOCE-IMPORT-2.8 reads images and figures and warns about what it leaves out', async () => {

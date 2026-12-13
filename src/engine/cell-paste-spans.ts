@@ -1,21 +1,11 @@
-// Cells pasted over a cell that spans rows across the pasted rectangle's top or bottom edge
-// (DOCE-TABLES-1.9). The table editing splits such a cell before it pastes, but inserts the
-// split-off lower part at the cell's place in the table rather than in the document, so the part
-// lands before the table, or the paste throws. Those cells are split here first, at their place
-// in the document, and the cells pasted in the same transaction.
+// Split cells at the edges of a paste and replace only the target part of each row.
+// All positions here address the canonical table, including rows on other pages.
 
+import { Fragment } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
-import {
-  type __Area as Area,
-  __insertCells as insertCells,
-  CellSelection,
-  nextCell,
-  TableMap,
-  type TableRect,
-} from 'prosemirror-tables';
-import type { EditorView } from 'prosemirror-view';
-import { requireDefined } from '../utils/value-guards.js';
-import { appendTransaction } from './table-parts.js';
+import { CellSelection, TableMap, tableNodeTypes, type TableRect } from 'prosemirror-tables';
+import { numbersOrNull } from './attr-values.js';
+import { tableHeaders } from './table-headers.js';
 
 /** Splits, in `tr`, each cell between columns `left` and `right` spanning across row `row`. */
 function splitRowSpans(tr: Transaction, rect: TableRect, row: number): void {
@@ -41,38 +31,104 @@ function splitRowSpans(tr: Transaction, rect: TableRect, row: number): void {
   }
 }
 
-// insertCells finds its head by skipping cells starting on earlier rows. That can select the
-// next column or throw at the end of a row. Remove the temporary lower cell from fitCells and
-// point the selection at the cell that actually covers the bottom-right corner.
-function restoreCorner(tr: Transaction, rowspan: number): void {
-  const { selection } = tr;
-  if (!(selection instanceof CellSelection)) throw new Error('Expected pasted cells.');
-  const { $anchorCell, $headCell } = selection;
-  const upper = requireDefined(nextCell($headCell, 'vert', -1), 'upper corner');
-  tr.delete($headCell.pos, selection.$to.after());
-  tr.setNodeAttribute(upper.pos, 'rowspan', rowspan);
-  tr.setSelection(CellSelection.create(tr.doc, $anchorCell.pos, upper.pos));
+// Leave a split cell's text on its left, and the widths on the columns they belong to.
+function splitColumnSpans(tr: Transaction, rect: TableRect, column: number): void {
+  const { tableStart } = rect;
+  const table = tr.doc.nodeAt(tableStart - 1);
+  if (!table) return;
+  const map = TableMap.get(table);
+  if (column <= 0 || column >= map.width) return;
+  const steps = tr.steps.length;
+  for (let row = rect.top; row < Math.min(map.height, rect.bottom); row += 1) {
+    const index = row * map.width + column;
+    const pos = map.map[index];
+    if (pos === undefined || map.map[index - 1] !== pos) continue;
+    const cell = table.nodeAt(pos);
+    if (!cell) continue;
+    const place = map.findCell(pos);
+    const at = tr.mapping.slice(steps).map(tableStart + pos);
+    const count = column - place.left;
+    const widths = numbersOrNull(cell.attrs.colwidth);
+    tr.setNodeMarkup(at, null, {
+      ...cell.attrs,
+      colspan: count,
+      colwidth: widths?.slice(0, count) ?? null,
+    });
+    const right = cell.type.createAndFill({
+      ...cell.attrs,
+      colspan: place.right - column,
+      colwidth: widths?.slice(count) ?? null,
+    });
+    if (right) tr.insert(at + cell.nodeSize, right);
+    row = place.bottom - 1;
+  }
 }
 
-/** Paste the fitted cells in one edit, splitting any row spans crossing their top or bottom. */
-export function pasteOverSpannedRows(
-  view: EditorView,
-  target: TableRect,
-  cells: Area & { cornerSpan: number },
-): void {
-  const rect = { ...target, right: target.left + cells.width, bottom: target.top + cells.height };
-  const tr = view.state.tr;
+// Growing the table fills the places outside the pasted rectangle with empty cells.
+function growTable(tr: Transaction, rect: TableRect): void {
+  const { table, tableStart, map, bottom, right } = rect;
+  if (bottom <= map.height && right <= map.width) return;
+  const headers = tableHeaders(table);
+  const types = tableNodeTypes(table.type.schema);
+  const header = types.header_cell.createAndFill();
+  const plain = types.cell.createAndFill();
+  if (!header || !plain) return;
+  if (bottom > map.height) {
+    const cells = Array.from({ length: Math.max(right, map.width) }, (_, col) =>
+      col < headers.columns ? header : plain,
+    );
+    const row = types.row.create(null, cells);
+    tr.insert(
+      tableStart + table.content.size,
+      Array.from({ length: bottom - map.height }, () => row),
+    );
+  }
+  if (right > map.width) {
+    let end = tableStart + table.content.size;
+    for (let row = map.height - 1; row >= 0; row -= 1) {
+      const cell = row < headers.rows ? header : plain;
+      tr.insert(
+        end - 1,
+        Array.from({ length: right - map.width }, () => cell),
+      );
+      end -= table.child(row).nodeSize;
+    }
+  }
+}
+
+// An insertion point on the last row can be after the row's last cell if a cell spans
+// down over that corner. Select the actual covering cell from the final map instead.
+function selectPastedCells(tr: Transaction, rect: TableRect): Transaction {
+  const { tableStart, left, right, top, bottom } = rect;
+  const table = tr.doc.nodeAt(tableStart - 1);
+  if (!table) return tr;
+  const map = TableMap.get(table);
+  const anchor = map.map[top * map.width + left];
+  const head = map.map[(bottom - 1) * map.width + right - 1];
+  if (anchor === undefined || head === undefined) return tr;
+  return tr.setSelection(CellSelection.create(tr.doc, tableStart + anchor, tableStart + head));
+}
+
+/** Apply the paste and select exactly the covered cells, all in one undoable transaction. */
+export function pasteCellGrid(
+  tr: Transaction,
+  rect: TableRect,
+  rows: readonly Fragment[],
+): Transaction {
+  growTable(tr, rect);
   splitRowSpans(tr, rect, rect.top);
   splitRowSpans(tr, rect, rect.bottom);
-  const state = tr.docChanged ? view.state.apply(tr) : view.state;
-  insertCells(
-    state,
-    (pasting) => {
-      if (cells.cornerSpan > 1) restoreCorner(pasting, cells.cornerSpan);
-      view.dispatch(tr.docChanged ? appendTransaction(tr, pasting) : pasting);
-    },
-    rect.tableStart,
-    rect,
-    cells,
-  );
+  splitColumnSpans(tr, rect, rect.left);
+  splitColumnSpans(tr, rect, rect.right);
+  const { tableStart } = rect;
+  const table = tr.doc.nodeAt(tableStart - 1);
+  if (!table) return tr;
+  const map = TableMap.get(table);
+  // Bottom-up replacements leave every earlier position valid in this map.
+  for (let row = rect.bottom - 1; row >= rect.top; row -= 1) {
+    const from = tableStart + map.positionAt(row, rect.left, table);
+    const to = tableStart + map.positionAt(row, rect.right, table);
+    tr.replaceWith(from, to, rows[row - rect.top] ?? Fragment.empty);
+  }
+  return selectPastedCells(tr, rect);
 }

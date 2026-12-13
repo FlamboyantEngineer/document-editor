@@ -1,23 +1,20 @@
-// Cells pasted into a table (DOCE-TABLES-1.9). Cells copied in this editor paste into the grid from
-// the caret's cell, growing the table as they need; so do the cells of one table from elsewhere,
-// such as a spreadsheet's range, which would otherwise land in the cell as a whole captioned table.
-// Each pasted cell takes the header state of the place it lands in: a header cell in the table's
-// header rows and columns, a plain cell elsewhere, whatever it was where it was copied.
+// A paste in a table either fills the selected cells with content, or brings cells of
+// its own. Tile the copied grid before assigning the destination's header roles.
 
-import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
-import { Plugin, PluginKey } from 'prosemirror-state';
+import { Fragment, type Node as ProseMirrorNode, type NodeType, Slice } from 'prosemirror-model';
+import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import {
-  type __Area as Area,
-  __clipCells as clipCells,
   __pastedCells as pastedCells,
   CellSelection,
   isInTable,
+  type Rect,
   selectedRect,
+  TableMap,
   tableNodeTypes,
-  type TableRect,
 } from 'prosemirror-tables';
-import { requireDefined } from '../utils/value-guards.js';
-import { pasteOverSpannedRows } from './cell-paste-spans.js';
+import { Transform } from 'prosemirror-transform';
+import { numbersOrNull } from './attr-values.js';
+import { pasteCellGrid } from './cell-paste-spans.js';
 import { tableHeaders } from './table-headers.js';
 
 // The table a slice holds as its only block, captioned or not; null for any other slice.
@@ -34,64 +31,106 @@ function onlyTable(slice: Slice): ProseMirrorNode | null {
   return table;
 }
 
-// The top-left corner determines the type. A cell spanning rows consumes its columns on
-// later rows too, even though the row fragments hold it only once.
-function fitCells(cells: Area, target: TableRect, selected: boolean) {
-  const headers = tableHeaders(target.table);
-  const { cell: plain, header_cell: header } = tableNodeTypes(target.table.type.schema);
-  // Clip columns first. Repeating rows here lets each copy take its own header state and
-  // limits each row span to the rows still available below its actual starting row.
-  const width = selected ? target.right - target.left : cells.width;
-  const height = selected ? target.bottom - target.top : cells.height;
-  const source = clipCells(cells, width, cells.height);
-  const coveredUntil = new Array<number>(width).fill(0);
-  let cornerSpan = 1;
-  let lower: ProseMirrorNode | null = null;
-  const rows = Array.from({ length: height }, (_, index) => {
-    const row = requireDefined(source.rows[index % source.height], 'pasted row');
-    let column = 0;
-    const retyped = row.content.map((cell) => {
-      while ((coveredUntil[column] ?? 0) > index) column++;
-      const isHeader = target.top + index < headers.rows || target.left + column < headers.columns;
-      const type = isHeader ? header : plain;
-      const colspan = Number(cell.attrs.colspan);
-      const end = column + colspan;
-      let span = Math.min(Number(cell.attrs.rowspan), height - index);
-      // insertCells needs a cell starting on the final row at its selection head. Split
-      // just that corner until the transaction is ready to dispatch (restoreCorner).
-      if (span > 1 && end === width && index + span === height) {
-        cornerSpan = span;
-        span -= 1;
-        lower = requireDefined(type.createAndFill({ colspan }), 'lower corner');
-      }
-      if (span > 1) coveredUntil.fill(index + span, column, end);
-      column = end;
-      return cell.type === type && span === cell.attrs.rowspan
-        ? cell
-        : type.create({ ...cell.attrs, rowspan: span }, cell.content, cell.marks);
-    });
-    if (lower && index === height - 1) retyped.push(lower);
-    return Fragment.fromArray(retyped);
-  });
-  return { width, height, rows, cornerSpan };
+// Pasting text into selected cells changes only their content, preserving merged cells,
+// header roles, widths and other formatting. Fit the content inside one cell first.
+function fillSelection(state: EditorState, slice: Slice): Transaction | null {
+  const { selection } = state;
+  if (!(selection instanceof CellSelection)) return null;
+  const cell = tableNodeTypes(state.schema).cell.createAndFill();
+  if (!cell) return null;
+  const content = new Transform(cell).replace(0, cell.content.size, slice).doc.content;
+  const tr = state.tr;
+  const ranges = [...selection.ranges].sort((a, b) => b.$from.pos - a.$from.pos);
+  for (const { $from, $to } of ranges) tr.replaceWith($from.pos, $to.pos, content);
+  return tr;
 }
 
-/**
- * Pastes cells, or the cells of one table, into the grid of the table holding the selection,
- * before the table editing's own paste, which would nest a pasted table in the cell.
- */
+// Clip spans and their column widths to the available slots in the last copy.
+function fittedCell(
+  cell: ProseMirrorNode,
+  type: NodeType,
+  space: { width: number; height: number },
+) {
+  const { attrs } = cell;
+  const colspan = Math.min(space.width, Number(attrs.colspan));
+  const rowspan = Math.min(space.height, Number(attrs.rowspan));
+  if (colspan === attrs.colspan && rowspan === attrs.rowspan)
+    return cell.type === type ? cell : type.create(attrs, cell.content, cell.marks);
+  const colwidth = numbersOrNull(attrs.colwidth)?.slice(0, colspan) ?? null;
+  return type.create({ ...attrs, colspan, rowspan, colwidth }, cell.content, cell.marks);
+}
+
+// Each merged cell contributes only its upper left corner, including when it covers
+// an entire subsequent row. Map source positions once even for a large spreadsheet.
+function readGrid(source: ProseMirrorNode) {
+  const map = TableMap.get(source);
+  const cells = new Map<number, ProseMirrorNode>();
+  source.forEach((row, at) => row.forEach((cell, offset) => cells.set(at + 1 + offset, cell)));
+  const empty = tableNodeTypes(source.type.schema).cell.createAndFill();
+  return (dx: number, dy: number) => {
+    const x = dx % map.width;
+    const y = dy % map.height;
+    const index = y * map.width + x;
+    const pos = map.map[index];
+    // A blank HTML row has no cells of its own. Fill only slots left uncovered by row spans.
+    if (!pos) return empty;
+    if (x > 0 && pos === map.map[index - 1]) return null;
+    if (y > 0 && pos === map.map[index - map.width]) return null;
+    return cells.get(pos);
+  };
+}
+
+function gridRows(source: ProseMirrorNode, target: ProseMirrorNode, rect: Rect): Fragment[] {
+  const read = readGrid(source);
+  const types = tableNodeTypes(target.type.schema);
+  const headers = tableHeaders(target);
+  const rows: Fragment[] = [];
+  for (let row = rect.top; row < rect.bottom; row += 1) {
+    const placed: ProseMirrorNode[] = [];
+    for (let col = rect.left; col < rect.right; col += 1) {
+      const cell = read(col - rect.left, row - rect.top);
+      if (!cell) continue;
+      const type = row < headers.rows || col < headers.columns ? types.header_cell : types.cell;
+      placed.push(fittedCell(cell, type, { width: rect.right - col, height: rect.bottom - row }));
+    }
+    rows.push(Fragment.fromArray(placed));
+  }
+  return rows;
+}
+
+function pasteInTable(state: EditorState, slice: Slice): Transaction | null {
+  const table = onlyTable(slice);
+  if (table?.childCount === 0) return state.tr;
+  const cells = pastedCells(table ? new Slice(Fragment.from(table), 0, 0) : slice);
+  if (!cells) return fillSelection(state, slice);
+  const types = tableNodeTypes(state.schema);
+  const source = types.table.create(
+    null,
+    cells.rows.map((row) => types.row.create(null, row)),
+  );
+  const map = TableMap.get(source);
+  if (map.width <= 0 || !map.height) return state.tr;
+  const target = selectedRect(state);
+  const rect =
+    state.selection instanceof CellSelection
+      ? target
+      : { ...target, bottom: target.top + map.height, right: target.left + map.width };
+  const rows = gridRows(source, target.table, rect);
+  return pasteCellGrid(state.tr, rect, rows);
+}
+
+/** Paste into the grid before table editing can nest a captioned table in the cell. */
 export function createCellPaste(): Plugin {
   return new Plugin({
     key: new PluginKey('cell-paste'),
     props: {
       handlePaste(view, _event, slice) {
         if (!isInTable(view.state)) return false;
-        const table = onlyTable(slice);
-        const cells = pastedCells(table ? new Slice(Fragment.from(table), 0, 0) : slice);
-        if (!cells) return false;
-        const target = selectedRect(view.state);
-        const fitted = fitCells(cells, target, view.state.selection instanceof CellSelection);
-        pasteOverSpannedRows(view, target, fitted);
+        if (!slice.size) return true;
+        const tr = pasteInTable(view.state, slice);
+        if (!tr) return false;
+        if (tr.docChanged)
+          view.dispatch(tr.setMeta('paste', true).setMeta('uiEvent', 'paste').scrollIntoView());
         return true;
       },
     },

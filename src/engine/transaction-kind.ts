@@ -9,7 +9,7 @@
 import { isHistoryTransaction } from 'prosemirror-history';
 import type { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
 import { Transaction } from 'prosemirror-state';
-import { ReplaceStep, type Step } from 'prosemirror-transform';
+import { ReplaceStep, type Step, type Transform } from 'prosemirror-transform';
 import { isNumber } from '../utils/value-guards.js';
 
 /** Marks a change that came from elsewhere, such as a collaborator's; out of the history. */
@@ -41,7 +41,7 @@ const isText = (fragment: Fragment) => {
 
 // What `isInlineTextOnly` found for a transaction with so many steps: each plugin of a state asks
 // it of the same transaction, and a replace all holds thousands of steps.
-const inlineTextOnly = new WeakMap<Transaction, { steps: number; inline: boolean }>();
+const inlineTextOnly = new WeakMap<Transform, { steps: number; inline: boolean }>();
 
 function isTextStep(step: Step, doc: ProseMirrorNode | undefined): boolean {
   if (!doc || !(step instanceof ReplaceStep)) return false;
@@ -123,7 +123,7 @@ export function isLocalEdit(
  * Whether every step of a transaction only types or deletes text inside one textblock: no block
  * boundary, inline node, mark or attribute changes. A transaction with no steps is not.
  */
-export function isInlineTextOnly(tr: Transaction): boolean {
+export function isInlineTextOnly(tr: Transform): boolean {
   const known = inlineTextOnly.get(tr);
   if (known?.steps === tr.steps.length) return known.inline;
   const inline =

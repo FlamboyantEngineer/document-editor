@@ -43,20 +43,29 @@ export function startMark(
   table: JustifiedLines,
   { line, text }: { line: TextLine; text: string },
 ): LineMark | null {
-  if (line.to <= line.from) {
-    if (line.from === 0) return null;
-    return insertedStart(table, { line: { ...line, side: -1 }, wraps: false, prefixed: false });
-  }
   const indent = indentOf(table, line);
   if (indent <= 0.001) return null;
+  if (line.to <= line.from && line.from === 0) return null;
+  // Padding on a br cannot position the caret. An empty line before a hard break needs the
+  // same indent widget as the blank line after the last break.
+  const onlyBreak =
+    line.end === 'break' && line.to === line.from + 1 && atomAt(node, line.from)?.to === line.to;
+  if (line.to <= line.from || onlyBreak)
+    return insertedStart(table, { line: { ...line, side: -1 }, wraps: false, prefixed: false });
   const start = { from: line.from, style: `--de-line-indent: ${px(indent)}` };
   // The browser counts tab stops from the content edge, the engine from the line's start: a line
   // holding a tab is drawn moved in whole, up to its hard break, so its stops stay where they were.
-  if (text.includes('\t'))
-    return {
-      ...start,
-      to: line.end === 'break' ? line.to - 1 : line.to,
-      class: 'de-forced-lines__shifted',
-    };
+  if (text.includes('\t')) {
+    const to = line.end === 'break' ? beforeBreak(node, line, text) : line.to;
+    return { ...start, to, class: 'de-forced-lines__shifted' };
+  }
   return { ...start, to: firstCharacterEnd(node, line), class: 'de-forced-lines__start' };
+}
+
+// Leave a hard break or a variable that breaks inside its value out of the mark. The break
+// before a comparison's deleted block takes no content offset, so all the text moves together.
+function beforeBreak(node: ProseMirrorNode, line: TextLine, text: string): number {
+  const last = atomAt(node, line.to - 1);
+  if (last && (last.node.type.name === 'hard_break' || last.to > line.to)) return last.from;
+  return text.endsWith('\n') ? line.to - 1 : line.to;
 }

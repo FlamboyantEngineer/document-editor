@@ -164,10 +164,10 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-1.19 - Drafts
 
-The host's optional `drafts` adapter shall keep at most one draft of a document per mode, read it (`get`, null for none), replace it (`put`) and remove it (`clear`): in store mode the unsaved content and the revision it was edited from; in room mode the shared document's state, the changes the room has not confirmed and the last state the room had confirmed all of (`confirmed`, the base a cache merges from after a new generation), for the room's generation. Version 2 room drafts also carry the last granted `access`, pending `conflicts` including template pairs, and optional `placements` for deleted blocks. The adapter shall atomically keep the complete payload before acknowledging `put`. If it cannot store these fields, it shall return a failure and preserve the previous draft. The reader accepts older, unversioned drafts. The editor touches no browser storage itself.
+The host's optional `drafts` adapter shall keep at most one draft of a document per mode, read it (`get`, null for none), replace it (`put`) and remove it (`clear`): in store mode the unsaved content, its base revision and any unresolved block or section choices (`conflicts`). In room mode it keeps the shared document's state, the changes the room has not confirmed and the last state the room had confirmed all of (`confirmed`, the base a cache merges from after a new generation), for the room's generation. Version 2 room drafts also carry the last granted `access`, pending `conflicts` including template pairs, and optional `placements` for deleted blocks. The adapter shall atomically keep the complete payload before acknowledging `put`. If it cannot store these fields, it shall return a failure and preserve the previous draft. The reader accepts older, unversioned drafts. The editor touches no browser storage itself.
 
 Implementation: `src/host/session-adapters.ts`, `src/host/memory-session.ts`
-Verification: `src/host/memory-host.test.ts`
+Verification: `src/host/memory-host.test.ts`, `src/session/store-refresh.test.ts`
 
 ### DOCE-HOST-1.20 - Page lifecycle
 
@@ -227,7 +227,7 @@ Verification: `src/utils/link-opening.test.ts`, `src/components/document-viewer/
 
 ### DOCE-HOST-1.28 - A browser print
 
-`createBrowserPrintExport({ snapshot, document, id, label })` shall make a host print (`exports.print`, `print`, labelled `Print`, by default) through the browser's print dialog: it takes the document's print snapshot once the pages are ready, with the snapshot options given, such as the stylesheets that style the pages, puts it in a hidden frame (`aria-hidden`, out of the tab order) of the host's page (`document`, the page's own by default), prints the frame once its document, stylesheets, images and fonts have loaded, so the dialog shows the pages alone, and removes the frame once its window says the print ended (`afterprint`), however long the dialog stays open; a frame whose print never says so goes after ten minutes. Nothing prints, and the frame goes, once the editor unmounts first.
+`createBrowserPrintExport({ snapshot, document, id, label })` shall make a host print (`exports.print`, `print`, labelled `Print`, by default) through the browser's print dialog: it takes the document's print snapshot once the pages are ready, with the snapshot options given, such as the stylesheets that style the pages, puts it in a hidden frame (`aria-hidden`, out of the tab order) of the host's page (`document`, the page's own by default), prints the frame once its document, stylesheets, images and fonts have loaded, so the dialog shows the pages alone, and removes the frame once its window says the print ended (`afterprint`), however long the dialog stays open; a frame whose print never says so goes after ten minutes. If the editor unmounts or aborts before printing, the export shall return `unavailable` and remove any frame without waiting for the snapshot, frame or fonts to load. A browser that throws while opening the print dialog shall also return `unavailable` and leave no frame behind.
 
 Implementation: `src/host/browser-print.ts`
 Verification: `src/host/browser-print.test.ts`

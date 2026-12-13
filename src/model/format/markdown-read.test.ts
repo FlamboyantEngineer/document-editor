@@ -44,6 +44,51 @@ const text = (value: string, ...marks: string[]): StoredNode => {
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 
 describe('reading Markdown', () => {
+  it('DOCE-IMPORT-4.1 keeps text and code with oversized keys and languages', () => {
+    const limit = 'x'.repeat(256);
+    const long = limit + 'x';
+    const literal = '{{' + long + '}}';
+    const { file, warnings } = readMarkdown(
+      [
+        '**' + literal + '** {{' + limit + '}}',
+        '',
+        '~~~' + long,
+        'let x = 1;',
+        '~~~',
+        '',
+        '~~~' + limit,
+        'ok',
+        '~~~',
+      ].join('\n'),
+    );
+    expect(readDocumentFile(file, createDocumentSchema()).problems).toEqual([]);
+    expect(file.sections[0]?.content).toEqual([
+      paragraph(text(literal, 'bold'), text(' '), { type: 'variable', attrs: { key: limit } }),
+      { type: 'codeBlock', content: [text('let x = 1;')] },
+      { type: 'codeBlock', attrs: { language: limit }, content: [text('ok')] },
+    ]);
+    expect(warnings).toEqual([
+      warning('content-left-out', 'variable key too long', 1),
+      warning('content-left-out', 'code language too long', 1),
+    ]);
+  });
+
+  it('DOCE-IMPORT-4.1 scales oversized images to fit the stored dimensions', () => {
+    const { file, warnings } = readMarkdown('![Wide](wide.png)\n\nSee ![Tall](tall.png)', {
+      imageSize: (src) =>
+        src === 'wide.png' ? { width: 200_000, height: 32 } : { width: 1, height: 250_000 },
+    });
+    expect(readDocumentFile(file, createDocumentSchema()).problems).toEqual([]);
+    expect(file.sections[0]?.content).toMatchObject([
+      { type: 'figure', attrs: { src: 'wide.png', width: 100_000, height: 16 } },
+      paragraph(text('See '), {
+        type: 'image',
+        attrs: { src: 'tall.png', width: 1, height: 100_000 },
+      }),
+    ]);
+    expect(warnings).toEqual([warning('formatting-left-out', 'picture size', 2)]);
+  });
+
   it('DOCE-IMPORT-4.1 reads headings, paragraphs, quotes, rules and code', () => {
     const blocks = blocksOf(
       [

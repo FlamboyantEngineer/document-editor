@@ -99,6 +99,43 @@ function runs(doc: Node): string[] {
 }
 
 describe('typing shortcuts', () => {
+  it('DOCE-EDITING-6.1 treats a marker after a long line of spaces as ordinary text', () => {
+    const before = 'The end' + ' '.repeat(510);
+    const view = viewOf([paragraph(before)], before);
+    type(view, '- ');
+    expect(shape(view.state.doc)).toEqual([`paragraph:${before}- `]);
+  });
+
+  it('DOCE-EDITING-6.3 keeps a fence typed in inline code literal on Enter', () => {
+    const view = viewOf([paragraph()]);
+    view.dispatch(view.state.tr.addStoredMark(documentSchema.mark('code')));
+    type(view, '```');
+    press(view, 'Enter');
+    expect(shape(view.state.doc)).toEqual(['paragraph:```', 'paragraph:']);
+  });
+
+  it.each(['# ', '- ', '> ', '[x] ', '1. ', '``` ', '___'])(
+    'DOCE-EDITING-6.1 DOCE-EDITING-6.3 keeps %s literal while typing inline code',
+    (shortcut) => {
+      const view = viewOf([paragraph()]);
+      view.dispatch(view.state.tr.addStoredMark(documentSchema.mark('code')));
+      type(view, shortcut);
+      expect(shape(view.state.doc)).toEqual([`paragraph:${shortcut}`]);
+      expect(runs(view.state.doc)).toEqual([`code(${shortcut})`]);
+    },
+  );
+
+  it.each(['___', '``` ', '```'])(
+    'DOCE-EDITING-6.4 keeps typing at the restored %s after taking back a block shortcut',
+    (shortcut) => {
+      const view = viewOf([paragraph(), paragraph('Following')]);
+      type(view, shortcut);
+      if (shortcut === '```') press(view, 'Enter');
+      expect(press(view, 'Backspace')).toBe(true);
+      type(view, 'next');
+      expect(shape(view.state.doc)).toEqual([`paragraph:${shortcut}next`, 'paragraph:Following']);
+    },
+  );
   it('DOCE-EDITING-6.1 turns a paragraph into a heading of the level typed', () => {
     const view = viewOf([paragraph()]);
     type(view, '### Scope');
@@ -145,6 +182,39 @@ describe('typing shortcuts', () => {
       'horizontal_rule',
       'paragraph:Below',
     ]);
+  });
+
+  it('DOCE-EDITING-6.1 leaves a fence literal when conversion would erase a footnote', () => {
+    const cited: StoredNode = {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'Body' },
+        { type: 'footnote', attrs: { id: 'n1' }, content: [{ type: 'text', text: 'Note' }] },
+      ],
+    };
+    const view = viewOf([cited], 'Body');
+    const at = view.state.selection.$from.start();
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+    type(view, '``` ');
+    expect(findNode(view.state.doc, 'paragraph')?.textContent).toBe('``` Body');
+    expect(findNode(view.state.doc, 'footnote_reference')).toBeDefined();
+    expect(findNode(view.state.doc, 'footnote_entry')?.textContent).toBe('Note');
+  });
+
+  it('DOCE-EDITING-6.1 keeps existing line breaks as newlines when typing a code fence', () => {
+    const body: StoredNode = {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'first' },
+        { type: 'lineBreak' },
+        { type: 'text', text: 'second' },
+      ],
+    };
+    const view = viewOf([body], 'firstsecond');
+    const at = view.state.selection.$from.start();
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+    type(view, '``` ');
+    expect(findNode(view.state.doc, 'code_block')?.textContent).toBe('first\nsecond');
   });
 
   it('DOCE-EDITING-6.1 makes a code block of a code fence ended by Enter, which Backspace takes back', () => {

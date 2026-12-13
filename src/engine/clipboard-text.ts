@@ -12,6 +12,7 @@ import { isBoolean } from '../utils/value-guards.js';
 import { isReviewMark } from './clipboard-copies.js';
 import { contentsRowsAt } from './contents.js';
 import { shownText } from './search-text.js';
+import { typingMarks } from './typing-marks.js';
 
 const headingKinds = { headings: { nodes: ['heading'] } };
 
@@ -177,9 +178,12 @@ export function pasteUnformattedText(view: EditorView, text: string): void {
  */
 export function parsePastedText(text: string, $context: ResolvedPos, view: EditorView): Slice {
   const { schema } = $context.doc.type;
+  // A drop can land away from the caret where the writer toggled formatting.
+  const { selection, storedMarks } = view.state;
+  const held = selection.empty && selection.$from.pos === $context.pos ? storedMarks : null;
   const marks = unformattedPastes.delete(view.dom)
     ? []
-    : $context.marks().filter((mark) => !isReviewMark(mark));
+    : (held ?? typingMarks($context) ?? $context.marks()).filter((mark) => !isReviewMark(mark));
   const paragraph = schema.nodes.paragraph;
   if (!paragraph) return new Slice(Fragment.from(schema.text(text, marks)), 0, 0);
   const blocks = text

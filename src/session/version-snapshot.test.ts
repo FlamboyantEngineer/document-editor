@@ -133,7 +133,7 @@ it.each(['content', 'discussion', 'template'] as const)(
 );
 
 describe('revision discussion snapshots', () => {
-  it('DOCE-VERSIONS-5.5 captures changed discussion as a distinct immutable revision with content', async () => {
+  it('DOCE-VERSIONS-5.1 DOCE-VERSIONS-5.5 captures changed discussion as a distinct immutable revision with content', async () => {
     const { host, session } = await open();
     const comments = host.comments;
     if (!comments) throw new Error('No comments.');
@@ -150,6 +150,7 @@ describe('revision discussion snapshots', () => {
     const historical = opened.value.version;
     expect(historical.threads?.[0]?.entries.map(({ text }) => text)).toEqual(['Original']);
     const props = getHistoricalEditorProps(versions, { view: opened.value });
+    expect(props.templatePin).toBeNull();
     expect(props.comments).toMatchObject({ canComment: false });
     expect(props.host).toMatchObject({ comments: historical.comments });
     const listed = await historical.comments.list('doc');
@@ -303,7 +304,7 @@ describe('revision discussion snapshots', () => {
     versions.close();
     session.close();
   });
-  it('DOCE-VERSIONS-5.5 DOCE-FORMAT-1.1 DOCE-FORMAT-1.2 DOCE-FORMAT-9.9 freezes a pinned revision bundle with discussion and linked output', async () => {
+  it('DOCE-VERSIONS-5.1 DOCE-VERSIONS-5.5 DOCE-FORMAT-1.1 DOCE-FORMAT-1.2 DOCE-FORMAT-9.9 freezes a pinned revision bundle with discussion and linked output', async () => {
     const fixture = parseJson(
       readFileSync('test/fixtures/documents/contracts/version-bundle-linked.json', 'utf8'),
     );
@@ -331,6 +332,9 @@ describe('revision discussion snapshots', () => {
     const viewed = await versions.viewVersion(fixture.version.revision, { returnTo: null });
     if (!viewed.ok) throw new Error('No frozen revision.');
     expect(viewed.value.version.pin).toEqual({ id: 'report', revision: 'rev-1' });
+    expect(getHistoricalEditorProps(versions, { view: viewed.value }).templatePin).toEqual(
+      fixture.snapshot.content.template,
+    );
     expect(viewed.value.version.template.id).toBe('report');
     expect(viewed.value.version.threads).toEqual(fixture.snapshot.threads);
     const parsed = readDocumentFile(fixture.snapshot.content, documentSchema).doc;

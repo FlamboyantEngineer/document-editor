@@ -101,6 +101,19 @@ function typedPages(text: string) {
 }
 
 describe('PagesView with keys waiting', () => {
+  it('DOCE-EDITOR-1.8 leaves noncancelable input to the browser and ignores typing in a read-only view', () => {
+    const pages = typedPages('alpha');
+    const view = pages.view();
+    const original = pages.latest().doc;
+    view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: 'x' }));
+    expect(pages.latest().doc).toBe(original);
+    view.setProps({ editable: () => false });
+    pages.type('y');
+    expect(pages.latest().doc).toBe(original);
+    expect(pages.told.updates).toEqual([]);
+    pages.unmount();
+  });
+
   it('DOCE-EDITOR-1.11 takes each typed key while more wait and draws them once', () => {
     const pages = typedPages('alpha');
     const opened = pages.view().state;

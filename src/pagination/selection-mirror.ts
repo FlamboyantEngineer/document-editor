@@ -230,8 +230,7 @@ export function cellSelectionDecorations(source: CellSelectionSource): Plugin {
 
 /**
  * The selection an arrow key gives at a page break inside a split block, a character on in the
- * canonical text, where the browser's move to the other side of the break would not move the
- * canonical caret; null when the caret is not at such a break.
+ * canonical text. Where the pages left a line break out of the code, that is the character.
  */
 export function selectionAcrossBreak(
   state: EditorState,
@@ -240,21 +239,24 @@ export function selectionAcrossBreak(
 ): Transaction | null {
   const { direction, extend } = move;
   if (!extend && !state.selection.empty) return null;
-  const { head } = state.selection;
-  const $head = state.doc.resolve(head);
-  const atEdge = direction > 0 ? head === $head.end() : head === $head.start();
-  if (!atEdge || !$head.parent.isTextblock) return null;
-  const at = map.toCanonical(head, 1);
-  const twin = at === null ? null : map.toProjection(at, direction);
-  if (at === null || twin === null || twin === head) return null;
+  const { $head } = state.selection;
+  const edge = ($pos: ResolvedPos) => (direction > 0 ? $pos.end() : $pos.start());
+  if (!$head.parent.isTextblock || $head.pos !== edge($head)) return null;
+  const at = map.toCanonical($head.pos);
+  if (at === null) return null;
   const $at = map.canonical.resolve(at);
+  // Only the projection ends here. Two sides need not have the same canonical position.
+  if (!$at.parent.isTextblock || at === edge($at)) return null;
   // The canonical character beyond the break, its whole grapheme cluster.
   const next = at + direction * characterWidth($at, direction);
   if (next < $at.start() || next > $at.end()) return null;
   const target = map.toProjection(next, direction);
   if (target === null) return null;
-  const anchor = extend ? state.selection.anchor : target;
-  return state.tr.setSelection(
-    TextSelection.between(state.doc.resolve(anchor), state.doc.resolve(target)),
-  );
+  // Starting a selection on a soft page break, put both endpoints on the page with the
+  // selected character. Reversing the key can then collapse it without selecting page chrome.
+  let anchor = extend ? state.selection.anchor : target;
+  if (extend && state.selection.empty) anchor = nearestSide(map, at, target) ?? anchor;
+  return state.tr
+    .setSelection(TextSelection.between(state.doc.resolve(anchor), state.doc.resolve(target)))
+    .scrollIntoView();
 }

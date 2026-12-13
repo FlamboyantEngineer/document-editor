@@ -13,7 +13,7 @@ import {
   runScripts,
 } from '../../engine/index.js';
 import type { EditorHost, ScriptRunnerAdapter } from '../../host/index.js';
-import type { TemplatePin } from '../../model/index.js';
+import type { DocumentFile, TemplatePin } from '../../model/index.js';
 import { isString } from '../../utils/value-guards.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -31,18 +31,26 @@ interface ScriptEntriesOptions {
 // A runner that hands each script the document with the template it pins: the engine writes the
 // document as its state holds it, which does not know the pin.
 function pinnedRunner(runner: ScriptRunnerAdapter, template: TemplatePin): ScriptRunnerAdapter {
-  const { inputsKey } = runner;
+  const { inputsKey, check } = runner;
+  const pinned = <T extends { document: DocumentFile }>(request: T) => ({
+    ...request,
+    document: { ...request.document, template: { ...template } },
+  });
   return {
     ...runner,
-    run: (request, options) =>
-      runner.run({ ...request, document: { ...request.document, template } }, options),
+    run: (request, options) => runner.run(pinned(request), options),
     ...(inputsKey && {
-      inputsKey: (request, options) =>
-        inputsKey.call(
+      inputsKey: (request, options) => inputsKey.call(runner, pinned(request), options),
+    }),
+    ...(check && {
+      check: (source, options) => {
+        const context = options?.context;
+        return check.call(
           runner,
-          { ...request, document: { ...request.document, template } },
-          options,
-        ),
+          source,
+          context ? { ...options, context: pinned(context) } : options,
+        );
+      },
     }),
   };
 }

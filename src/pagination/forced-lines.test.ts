@@ -11,6 +11,7 @@ import { drawnIn } from '../engine/contents-view.js';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { TextLine } from '../layout-engine/line-table.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
+import { createTextLayout } from '../layout-engine/text-layout.js';
 import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from '../model/index.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { type Fields, isNumber, isString } from '../utils/value-guards.js';
@@ -1179,6 +1180,29 @@ describe('forcedLines', () => {
       { text: 'item', scope: 'Body', prefix: undefined, number: '1.1.' },
       { text: 'more', scope: 'Body', prefix: undefined },
     ]);
+  });
+
+  it('DOCE-PAGINATION-11.2 updates breaks inside a wrapped heading number as the first word grows', () => {
+    installFakeCanvas();
+    const doc = pagesDoc([[heading('A')]]);
+    const pos = positionOf(doc, 'A');
+    const { engine } = stubEngine({ headings: new Map([[pos, 'Chapter 1. ']]) });
+    const layout = createTextLayout({ template: BASE_TEMPLATE });
+    engine.lines = (node, place) => {
+      const laid = layout.layoutText(node, { width: 90, prefix: place.prefix });
+      return laid.ok ? { ...laid.table, justify: false } : null;
+    };
+    const view = new EditorView(document.createElement('div'), { state: stateWith(doc, engine) });
+    try {
+      const label = () => view.dom.querySelector('h1 > .de-forced-lines__label');
+      expect(label()?.innerHTML).toBe('Chapter <br>1. ');
+      expect(label()?.getAttribute('aria-hidden')).toBe('true');
+      view.dispatch(view.state.tr.insertText('nalysis', pos + 2));
+      expect(label()?.innerHTML).toBe('Chapter <br>1. <br>');
+      expect(view.state.doc.eq(pagesDoc([[heading('Analysis')]]))).toBe(true);
+    } finally {
+      view.destroy();
+    }
   });
 
   it('DOCE-PAGINATION-12.4 draws a heading number that holds a reserved cluster, each such cluster in its box', () => {

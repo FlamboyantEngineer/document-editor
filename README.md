@@ -59,7 +59,7 @@ export function Notes() {
 }
 ```
 
-`DocumentSessionBoundary` hands the editor its state, template, editing mode and author from the session. Most hosts then set these five props, and leave the rest of `DocumentEditorProps` at their defaults:
+`DocumentSessionBoundary` hands the editor its state, template, stored template pin, editing mode and author from the session. Most hosts then set these five props, and leave the rest of `DocumentEditorProps` at their defaults:
 
 | Prop        | What it does                                                                                                                                                                         | Spec                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |

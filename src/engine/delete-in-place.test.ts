@@ -37,7 +37,10 @@ function selecting(doc: Node, from: string, to: string): EditorState {
   return state.apply(state.tr.setSelection(range));
 }
 
-function press(state: EditorState, key: 'Backspace' | 'Delete'): EditorState {
+function press(
+  state: EditorState,
+  key: 'Backspace' | 'Delete' | 'Enter' | 'Mod-z' | 'Mod-y',
+): EditorState {
   let next = state;
   expect(expectPresent(keys[key])(state, (tr) => (next = next.apply(tr)))).toBe(true);
   return next;
@@ -77,6 +80,24 @@ const TABLE = readDocumentFile(
 ).doc;
 
 describe('Backspace and Delete across a table, caption or footnote edge (DOCE-EDITING-2.10)', () => {
+  it.each([
+    '{Control>}{Backspace}{/Control}',
+    '{Control>}{Delete}{/Control}',
+    '{Shift>}{Backspace}{/Shift}',
+  ])(
+    'DOCE-EDITING-2.10 %s deletes a crossing selection before the base keymap can join it',
+    async (chord) => {
+      const user = userEvent.setup({ document });
+      const view = viewOf(selecting(TABLE, 'Before', 'rainfall'));
+      view.focus();
+      await user.keyboard(chord);
+      expect(blocks(view.state.doc).slice(0, 2)).toEqual(['Before', 'rainfall']);
+      expect(view.state.selection.empty).toBe(true);
+      expect(view.state.selection.from).toBe(positionOf(view.state.doc, 'Before', true));
+      view.destroy();
+    },
+  );
+
   it.each(['Backspace', 'Delete'] as const)(
     'DOCE-EDITING-2.10 %s keeps a paragraph and the caption after it apart',
     (key) => {
@@ -115,6 +136,68 @@ describe('Backspace and Delete across a table, caption or footnote edge (DOCE-ED
     expect(texts[0]).toBe('Body text');
     expect(texts).toContain('words');
     expect(texts.join(' ')).not.toContain('after');
+  });
+
+  it.each(['Delete', 'Backspace'] as const)(
+    'DOCE-EDITING-2.10 %s across rows keeps the cells and clears the selected text',
+    (key) => {
+      const selected = selecting(TABLE, 'Before', 'signals sounded');
+      const next = press(selected, key);
+      const texts = blocks(next.doc);
+      expect(texts).toHaveLength(blocks(TABLE).length);
+      expect(texts.slice(0, 10)).toEqual(['Before', '', '', '', '', '', '', '', '', '']);
+      expect(texts[10]).toMatch(/^signals sounded/);
+      expect(next.selection.from).toBe(positionOf(next.doc, 'Before', true));
+      expect(blocks(press(next, 'Mod-z').doc)).toEqual(blocks(TABLE));
+    },
+  );
+
+  it('DOCE-EDITING-2.10 Enter over a selection into a table cell keeps the rest inside its cell', () => {
+    const selected = selecting(TABLE, 'Before', 'ay');
+    const next = press(selected, 'Enter');
+    expect(blocks(next.doc).slice(0, 5)).toEqual(['Before', '', '', 'ay', 'Rain (mm)']);
+    expect(next.selection.$from.parent.type.name).toBe('paragraph');
+    expect(next.selection.$from.parent.content.size).toBe(0);
+    expect(next.selection.$from.node(-1).type.name).toBe('page_content');
+    expect(next.selection.$from.index(-1)).toBe(1);
+    const restored = press(next, 'Mod-z');
+    expect(blocks(restored.doc)).toEqual(blocks(TABLE));
+    expect(restored.selection.eq(selected.selection)).toBe(true);
+    expect(blocks(press(restored, 'Mod-y').doc)).toEqual(blocks(next.doc));
+  });
+
+  it('DOCE-EDITING-2.10 Enter across a list and a table splits the original item in the list', () => {
+    const list: StoredNode = {
+      type: 'bulletList',
+      content: [
+        {
+          type: 'listItem',
+          attrs: { checked: true },
+          content: [paragraph(words('Before the table'))],
+        },
+      ],
+    };
+    const doc = read(list, ...(tableSimple.sections[0]?.content.slice(1) ?? []));
+    const next = press(selecting(doc, 'Before', 'ay'), 'Enter');
+    const { $from } = next.selection;
+    expect(blocks(next.doc).slice(0, 5)).toEqual(['Before', '', '', 'ay', 'Rain (mm)']);
+    expect($from.node(-2).type.name).toBe('bullet_list');
+    expect($from.node(-2).children.map((item) => item.attrs)).toMatchObject([
+      { checked: true },
+      { checked: false },
+    ]);
+    expect($from.index(-2)).toBe(1);
+  });
+
+  it('DOCE-EDITING-2.10 Enter from code into body text inserts the newline in the code', () => {
+    const doc = read(
+      { type: 'codeBlock', content: [words('a = 1')] },
+      paragraph(words('next words')),
+    );
+    const next = press(selecting(doc, 'a =', 'words'), 'Enter');
+    expect(blocks(next.doc)).toEqual(['', 'a =\n', 'words']);
+    expect(next.selection.$from.parent.type.name).toBe('code_block');
+    expect(next.selection.$from.parentOffset).toBe(4);
   });
 
   it('DOCE-EDITING-2.10 keeps a footnote entry it covers whose reference it keeps', () => {
@@ -166,6 +249,24 @@ describe('typing, pasting and cutting across a table edge (DOCE-EDITING-2.10)', 
     );
     expect(handled).toBe(true);
     expect(blocks(view.state.doc).slice(0, 2)).toEqual(['BeforeX', 'rainfall']);
+  });
+
+  it('DOCE-EDITING-2.10 replaces the first paragraph without moving typed text into a caption', () => {
+    const view = viewOf(selecting(TABLE, '', 'rainfall'));
+    const { from, to } = view.state.selection;
+    const handled = plugin.props.handleTextInput?.call(
+      plugin,
+      view,
+      from,
+      to,
+      'New',
+      () => view.state.tr,
+    );
+    expect(handled).toBe(true);
+    expect(blocks(view.state.doc).slice(0, 3)).toEqual(['New', 'rainfall', 'Day']);
+    expect(view.state.selection.$from.parent.type.name).toBe('paragraph');
+    expect(view.state.selection.$from.parentOffset).toBe(3);
+    view.destroy();
   });
 
   it('DOCE-EDITING-2.10 pastes where the selection started, keeping the caption apart', () => {

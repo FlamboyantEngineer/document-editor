@@ -246,7 +246,15 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     () => layouts.sizes.errors(numbers.current().doc ?? undefined),
     refusals,
   );
-  const rules = watchedRules(options, () => forget());
+  let rulesVersion = 0;
+  const rules = watchedRules(options, () => {
+    // The projection can keep every page node after a rule changes its lines or drops a box.
+    rulesVersion += 1;
+    blocks.forget();
+    drawings.forget();
+    layouts.twins.forget();
+    layouts.parts.forget();
+  });
   const select = () => {
     rules.refresh();
     selectPretext();
@@ -271,12 +279,6 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     measuring: layouts.parts.measuring,
   });
   const drawings = readers(layouts, blocks, { ...keyed, recording, words, contents, select });
-  const forget = () => {
-    blocks.forget();
-    drawings.forget();
-    layouts.twins.forget();
-    layouts.parts.forget();
-  };
   return {
     ...engineSources(options),
     number(doc, footnoteNumbering) {
@@ -292,7 +294,7 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     mathPending: (doc) => documentMathPending(options, doc),
     // Blocks and lines with provisional math are never kept. Regions and containers are laid out
     // again once it settles.
-    atomsVersion: () => waiting.version(drawings.forgetRegions),
+    atomsVersion: () => rulesVersion + waiting.version(drawings.forgetRegions),
     hiddenSuggestion: () => hiddenSuggestion(options.markup?.() ?? 'all'),
     ...layouts.math.reading(counts.stats),
     ...sizedReading(layouts.sizes),

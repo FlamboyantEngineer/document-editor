@@ -91,8 +91,7 @@ const selectWordStatus = (editor: EditorContext) => {
     const { words, selectedWords } = countDocumentWords(state);
     return { text: labels.wordStatus(words, selectedWords), over: undefined };
   }
-  const used =
-    unit === 'words' ? countDocumentWords(state).words : countDocument(state.doc).characters;
+  const used = countDocument(state.doc)[unit];
   return { text: labels.limitStatus(used, most, unit), over: used > most };
 };
 
