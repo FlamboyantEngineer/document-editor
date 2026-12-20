@@ -2,6 +2,8 @@
 // are the same objects from one state of the document to the next, so a card that is drawn again
 // only when what it shows changes is not drawn again as the reader types (DOCE-COMMENTS-3.7).
 
+import { useMathRenderer } from '@flamboyantengineer/ui-components/core';
+import { renderKatexMath } from '@flamboyantengineer/ui-components/math-preview';
 import { useMemo } from 'react';
 import type { CardContext } from './comment-cards.js';
 import type { ThreadFilter } from './comment-filters.js';
@@ -21,6 +23,8 @@ type CardOptions = Pick<
   | 'assets'
   | 'audience'
   | 'format'
+  | 'math'
+  | 'renderMath'
   | 'mentionCard'
   | 'commentActions'
   | 'threadActions'
@@ -50,7 +54,10 @@ export function useCardContext(
   const images = useCommentImages(props.assets);
   const me = props.identity.currentPerson().id;
   const { documentId, format, mentionCard, audience, commentActions, threadPermissions } = props;
-  const { replyStart, onActivityShown, threadActions, confirmsDelete } = props;
+  const { replyStart, onActivityShown, threadActions, confirmsDelete, math } = props;
+  // The editor's own math typesets with KaTeX unless the host gives another renderer.
+  const providerMath = useMathRenderer();
+  const renderMath = props.renderMath ?? providerMath ?? renderKatexMath;
   const host = props.mentions;
   const { opened, newText } = useCommentFocus();
   const revealed = opened?.threadId;
@@ -66,7 +73,7 @@ export function useCardContext(
       labels,
       mentions,
       images,
-      format,
+      reading: { format, math, renderMath },
       mentionCard,
       commentActions,
       threadActions,
@@ -87,6 +94,8 @@ export function useCardContext(
       mentions,
       images,
       format,
+      math,
+      renderMath,
       mentionCard,
       commentActions,
       threadActions,

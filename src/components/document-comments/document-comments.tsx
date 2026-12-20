@@ -10,6 +10,7 @@ import {
 } from '@flamboyantengineer/ui-components/annotation-layer';
 import type { CommentTextFormat } from '@flamboyantengineer/ui-components/comment-thread';
 import type { Key } from '@flamboyantengineer/ui-components/core';
+import type { MathRenderer } from '@flamboyantengineer/ui-components/math-preview';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { RichTextStateUpdate } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { Command } from 'prosemirror-state';
@@ -108,6 +109,16 @@ export interface DocumentCommentsOptions {
   audience?: CommentsAudience | undefined;
   /** How comments read: as plain text (the default) or as inline Markdown (`markdown-inline`). */
   format?: CommentTextFormat | undefined;
+  /**
+   * Whether Markdown comments typeset `$…$` and `$$…$$` as math: on by default; false keeps the
+   * dollars as text. Plain comments never read math.
+   */
+  math?: boolean | undefined;
+  /**
+   * What typesets comment math: by default the `UiProvider`'s math renderer, else KaTeX, as the
+   * editor's own math does.
+   */
+  renderMath?: MathRenderer | undefined;
   /**
    * The card a mention's chip opens; by default a `UserIdentity` with the name and the picture the
    * identity gives, and none with null.
