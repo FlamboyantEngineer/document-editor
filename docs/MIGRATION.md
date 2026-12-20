@@ -11,7 +11,7 @@ The document file still uses `formatVersion: 1`. Existing files open without a b
 
 ## UI Components commit
 
-Install the editor and `@flamboyantengineer/ui-components` together. The editor moved from `5f8a947` to `ef9e9fc`, then `b84edb3`, and now requires [`0b82678`](https://github.com/FlamboyantEngineer/ui-components/commit/0b82678d50abfc835e226dd4288c37160852d269). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.
+Install the editor and `@flamboyantengineer/ui-components` together. The editor moved from `5f8a947` to `ef9e9fc`, then `b84edb3` and `0b82678`, and now requires [`6a309b4`](https://github.com/FlamboyantEngineer/ui-components/commit/6a309b46042b28c358806d4d80c396a1af199468). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.
 
 - Keep using `comments.clearsActiveOnBlur` and the existing asset search adapter. The editor translates these to the new annotation and picker APIs. Changing the search function still refreshes an open asset picker.
 - In custom CSS and UI tests, change `[data-active]` to `[data-current]` on the UI annotation layer’s marks, cards, entries and markers. Change `.ui-property-card__name` to `.ui-property-card__title`.
@@ -44,6 +44,10 @@ The editor's props and stored formats are unchanged. Its comment cards moved to 
 | Thread APIs used directly | `onReply`, `onReplyError` and `composerOnSelect`.                  | `reply={{ onSubmit, onSubmitError, visibility: 'selected' }}`, or `composer` with `composerVisibility`. A failed reply without `onSubmitError` shows inline instead of rethrowing.       |
 
 Chat options moved under a `composer` prop. The editor uses no Chat. See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/0b82678d50abfc835e226dd4288c37160852d269/.changeset) for controls used directly by a host.
+
+### Moving from 0b82678 to 6a309b4
+
+The editor's props and stored formats are unchanged; `DocumentComments` gains `math` and `renderMath`. Markdown comments (`format: 'markdown-inline'`) now typeset `$…$` and `$$…$$`, which showed as written before, with the host's `renderMath`, else the `UiProvider`'s math renderer, else KaTeX. `math: false` keeps the dollars as text, and plain comments are unchanged. See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/6a309b46042b28c358806d4d80c396a1af199468/.changeset) for controls used directly by a host.
 
 ## Editing and page layout imports
 

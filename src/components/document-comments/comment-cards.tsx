@@ -8,7 +8,6 @@ import {
 } from '@flamboyantengineer/ui-components/comment-composer';
 import {
   CommentText,
-  type CommentTextFormat,
   type CommentTextProps,
   CommentThread,
   CommentThreadReply,
@@ -69,8 +68,8 @@ export interface CardContext {
   readonly documentId: string;
   /** Mentions of the people the host's identity finds. */
   readonly mentions?: CommentMentions | undefined;
-  /** How comments read: as plain text (the default) or as inline Markdown. */
-  readonly format?: CommentTextFormat | undefined;
+  /** How comments read: plain text (the default) or inline Markdown, with math. */
+  readonly reading: Pick<CommentTextProps, 'format' | 'math' | 'renderMath'>;
   /**
    * The card a mention's chip opens; by default a `UserIdentity` with the name and the picture the
    * identity gives, and none with null.
@@ -259,7 +258,7 @@ export function renderEntries({
       >
         <CommentText
           text={entry.text}
-          format={context.format}
+          {...context.reading}
           parse={context.mentions?.parse}
           renderCard={renderCard}
         />

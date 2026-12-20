@@ -528,6 +528,20 @@ test.describe('comments lab', () => {
     await expect(page.getByRole('dialog', { name: 'Grace Hopper' })).toBeVisible();
   });
 
+  test('DOCE-COMMENTS-4.14 typesets math in Markdown comments', async ({ lab, page }) => {
+    await lab.open('comments');
+    await page.getByLabel('Markdown comments').check();
+    const thread = card(page, 'Is one second measured');
+    await thread.getByText('Is one second measured').click();
+    await thread.getByRole('textbox', { name: 'Reply' }).click();
+    await page.keyboard.type(String.raw`Within $t \le 1$ s of $$\Delta t = t_d - t_f$$`);
+    await thread.getByRole('button', { name: 'Reply' }).click();
+    const reply = thread.getByRole('article').last();
+    await expect(reply.locator('math')).toHaveCount(2);
+    await expect(reply.locator('math[display="block"]')).toHaveCount(1);
+    await expect(reply).not.toContainText('$');
+  });
+
   test('DOCE-COMMENTS-4.2 filters the margin to the reader’s own threads', async ({
     lab,
     page,
