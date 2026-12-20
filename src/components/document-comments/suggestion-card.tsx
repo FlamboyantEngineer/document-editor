@@ -223,6 +223,7 @@ export function SuggestionCard({
       aria-label={labels.suggestion}
       {...cardLayout(context)}
       mentions={context.mentions}
+      images={context.images}
       headerActions={<DecisionButtons canDecide={canDecide} onDecide={onDecide} labels={labels} />}
       menuItems={context.threadActions?.({ thread, suggestion: suggestion.id })}
       composer={

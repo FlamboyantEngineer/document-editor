@@ -48,6 +48,7 @@ import {
 } from './comment-host-options.js';
 import { createLabCommentStore, type LabCommentStore } from './lab-comment-store.js';
 import { heading, text } from './lab-document.js';
+import { labAssets } from './lab-figures.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
 
@@ -89,6 +90,8 @@ const HOST = createMemoryHost({
     },
   },
 });
+// The lab's library of images, which comments name as `asset:<id>` (DOCE-COMMENTS-2.50).
+const ASSETS = HOST.assets && labAssets(HOST.assets);
 const line = (value: string) => ({ type: 'paragraph', content: [text(value)] });
 
 function initialState(): EditorState {
@@ -212,6 +215,7 @@ function Lab() {
   const [panelCards, setPanelCards] = useState(false);
   const [pane, setPane] = useState(false);
   const [groups, setGroups] = useState(false);
+  const [images, setImages] = useState(true);
   const [actions, setActions] = useState(false);
   const [mine, setMine] = useState(false);
   const [markdown, setMarkdown] = useState(false);
@@ -428,6 +432,15 @@ function Lab() {
           />{' '}
           Commenting only
         </label>
+        <label>
+          <input
+            type="checkbox"
+            name="images"
+            checked={images}
+            onChange={(event) => setImages(event.currentTarget.checked)}
+          />{' '}
+          Images in comments
+        </label>
       </fieldset>
       {comments ? (
         <CommentHostOptions
@@ -476,6 +489,7 @@ function Lab() {
           comments: comments || undefined,
           identity: HOST.identity,
           mentions: groups ? MENTIONS : undefined,
+          assets: images ? ASSETS : undefined,
         }}
       >
         {host.collaborators ? <LabPresence personCards={host.personCards} /> : null}
@@ -489,7 +503,12 @@ function Lab() {
               onFilterChange={setPanelFilter}
               anchoredAs={panelCards ? 'cards' : undefined}
               {...review}
-              host={{ comments, identity: HOST.identity, mentions: groups ? MENTIONS : undefined }}
+              host={{
+                comments,
+                identity: HOST.identity,
+                mentions: groups ? MENTIONS : undefined,
+                assets: images ? ASSETS : undefined,
+              }}
             />
             <output aria-label="Panel filter">{panelFilter}</output>
           </aside>

@@ -47,7 +47,15 @@ Chat options moved under a `composer` prop. The editor uses no Chat. See the [UI
 
 ### Moving from 0b82678 to 6a309b4
 
-The editor's props and stored formats are unchanged; `DocumentComments` gains `math` and `renderMath`. Markdown comments (`format: 'markdown-inline'`) now typeset `$…$` and `$$…$$`, which showed as written before, with the host's `renderMath`, else the `UiProvider`'s math renderer, else KaTeX. `math: false` keeps the dollars as text, and plain comments are unchanged. See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/6a309b46042b28c358806d4d80c396a1af199468/.changeset) for controls used directly by a host.
+The editor's props and stored formats are unchanged; `DocumentComments` gains `math` and `renderMath`. Markdown comments (`format: 'markdown-inline'`) now typeset `$…$` and `$$…$$`, which showed as written before, with the host's `renderMath`, else the `UiProvider`'s math renderer, else KaTeX. `math: false` keeps the dollars as text, and plain comments are unchanged.
+
+| Area                  | With 0b82678                                                      | With 6a309b4                                                                                                                                                                                                            |
+| --------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Images in comments    | Comment boxes took text and mentions only.                        | With `assets`, comment boxes add, paste and drop images, stored through `assets.upload` and written as `![alt\|size](asset:<id>)`; comments show them from `assets.resolveUrl`. A host without `assets` sees no change. |
+| Field help            | Field help showed behind a help button with a tooltip by default. | Field help shows inline below the control; pass `showHelpButton` to a UI field used directly to keep the button.                                                                                                        |
+| Selected item styling | The reference stylesheet framed selected items in the accent.     | Selected rows, cards, comment threads and tiles show a fill instead of an accent frame.                                                                                                                                 |
+
+See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/6a309b46042b28c358806d4d80c396a1af199468/.changeset) for controls used directly by a host.
 
 ## Editing and page layout imports
 

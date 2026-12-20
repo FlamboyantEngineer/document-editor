@@ -4,6 +4,7 @@
 import { Badge } from '@flamboyantengineer/ui-components/badge';
 import {
   CommentComposer,
+  type CommentImages,
   type CommentMentions,
 } from '@flamboyantengineer/ui-components/comment-composer';
 import {
@@ -14,13 +15,13 @@ import {
 } from '@flamboyantengineer/ui-components/comment-thread';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { ReactionBar } from '@flamboyantengineer/ui-components/reaction-bar';
-import { UserIdentity } from '@flamboyantengineer/ui-components/user-identity';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import type { CommentEntry, CommentThread as StoredThread } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { activityRows } from './comment-activity-rows.js';
 import type { OpenedComment } from './comment-focus.js';
 import type { DocumentCommentsLabels } from './comments-labels.js';
+import { mentionCardOf } from './mention-cards.js';
 import {
   type ReplyStart,
   replyStartOf,
@@ -68,6 +69,8 @@ export interface CardContext {
   readonly documentId: string;
   /** Mentions of the people the host's identity finds. */
   readonly mentions?: CommentMentions | undefined;
+  /** Images stored through the host's assets, which composers take and comments show. */
+  readonly images?: CommentImages | undefined;
   /** How comments read: plain text (the default) or inline Markdown, with math. */
   readonly reading: Pick<CommentTextProps, 'format' | 'math' | 'renderMath'>;
   /**
@@ -129,6 +132,7 @@ export function DraftComposer({
     <CommentComposer
       ref={element}
       mentions={context.mentions}
+      images={context.images}
       // A plain text area until the reader comes to it, so hundreds of cards draw no editor each
       // (DOCE-COMMENTS-3.9).
       deferMentions
@@ -213,16 +217,6 @@ function entryActions(
   };
 }
 
-// The card a mention's chip opens, as the context asks.
-function mentionCardOf(context: CardContext): CommentTextProps['renderCard'] {
-  const { mentionCard, comments } = context;
-  if (mentionCard === null) return undefined;
-  return (
-    mentionCard ??
-    ((target) => <UserIdentity name={target.name} src={comments.people.get(target.id)?.src} />)
-  );
-}
-
 /**
  * A thread's comments, as the thread's own children, so it finds the one it points at by its id.
  */
@@ -260,6 +254,7 @@ export function renderEntries({
           text={entry.text}
           {...context.reading}
           parse={context.mentions?.parse}
+          images={context.images}
           renderCard={renderCard}
         />
       </CommentThreadReply>
@@ -348,6 +343,7 @@ export function ThreadCard({
       {...headerOf(thread, context, { mayResolve: may.resolve, onResolve })}
       firstInMenu
       mentions={context.mentions}
+      images={context.images}
       quote={thread.quote}
       highlightedId={opened?.entryId ? entryElementId(cardId, opened.entryId) : undefined}
       composer={

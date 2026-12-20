@@ -69,6 +69,7 @@ export type {
   StartCommentOptions,
   ThreadTarget,
 } from './comment-focus.js';
+export { commentImageSource } from './comment-images.js';
 export { EditorCommentThreads } from './comment-threads-provider.js';
 export { DocumentCommentsPanel } from './comments-panel.js';
 export type { CommentPointer } from './document-pointer.js';
