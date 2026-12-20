@@ -341,15 +341,6 @@ function Lab() {
         <label>
           <input
             type="checkbox"
-            name="images"
-            checked={images}
-            onChange={(event) => setImages(event.currentTarget.checked)}
-          />{' '}
-          Images in comments
-        </label>
-        <label>
-          <input
-            type="checkbox"
             name="actions"
             checked={actions}
             onChange={(event) => setActions(event.currentTarget.checked)}
@@ -439,6 +430,15 @@ function Lab() {
             onChange={(event) => setCommentingOnly(event.currentTarget.checked)}
           />{' '}
           Commenting only
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            name="images"
+            checked={images}
+            onChange={(event) => setImages(event.currentTarget.checked)}
+          />{' '}
+          Images in comments
         </label>
       </fieldset>
       {comments ? (
