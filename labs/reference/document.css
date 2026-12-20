@@ -127,7 +127,8 @@
   fallback: de-context-none;
 }
 
-.de-document-editor .ProseMirror {
+/* The document's own view, not a comment box's editable text inside the editor. */
+.de-document-editor .ProseMirror:not(.ui-message-composer__input) {
   outline: none;
   counter-reset: h1 h2 h3 h4 h5 h6 figure table codeblock equation ordered-list;
   color: var(--doc-paragraph-color, #111827);
