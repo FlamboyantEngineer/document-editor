@@ -643,6 +643,13 @@ With the threads placed in the margin, the comments panel shall list the threads
 Implementation: `src/components/document-comments/panel-rows.tsx`, `src/components/document-comments/comments-panel.tsx`, `src/components/document-comments/comment-focus.tsx`, `src/components/document-comments/use-open-cards.ts`
 Verification: `src/components/document-comments/panel-rows.test.tsx`, `e2e/comments.spec.ts`
 
+### DOCE-COMMENTS-4.14 - Math in comments
+
+In Markdown comments (`format: 'markdown-inline'`), `$…$` shall read as inline math and `$$…$$` as display math, typeset by the base library's `CommentText`: with `renderMath` when the host gives it, else the `UiProvider`'s math renderer, else KaTeX, as the editor's own math. `math: false` keeps the dollars as text, and plain comments never read math. Math that does not typeset shows its source as written.
+
+Implementation: `src/components/document-comments/use-card-context.ts`, `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/document-comments.tsx`
+Verification: `src/components/document-comments/comment-math.test.tsx`
+
 ## Hooks
 
 | Hook                             | Kind      | Values          | Description                                                                                                    |

@@ -63,6 +63,29 @@ describe('setTextblockType', () => {
     expect(setTextblockType(heading, { level: 2 })(code)).toBe(false);
   });
 
+  it('DOCE-EDITING-2.1 answers whether it applies without changing the document, and refuses a block of that style already', () => {
+    const doc = parseMarkup('<p data-id="aaaa0001">One</p><h2 data-id="aaaa0002">Two</h2>');
+    const heading = doc.type.schema.nodes.heading;
+    if (!heading) throw new Error('No heading type');
+    const paragraph = EditorState.create({ doc, selection: TextSelection.create(doc, 2) });
+    expect(setTextblockType(heading, { level: 2 })(paragraph)).toBe(true);
+    const second = doc.firstChild?.nodeSize ?? 0;
+    const styled = EditorState.create({ doc, selection: TextSelection.create(doc, second + 2) });
+    const dispatch = vi.fn();
+    expect(setTextblockType(heading, { level: 2 })(styled, dispatch)).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(setTextblockType(heading, { level: 3 })(styled)).toBe(true);
+  });
+
+  it('DOCE-EDITING-2.1 leaves a block its container takes no heading in', () => {
+    const doc = parseMarkup('<ul><li><p data-id="aaaa0001">Item</p></li></ul>');
+    const heading = doc.type.schema.nodes.heading;
+    if (!heading) throw new Error('No heading type');
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, 4) });
+    expect(state.selection.$from.parent.type.name).toBe('paragraph');
+    expect(setTextblockType(heading, { level: 2 })(state)).toBe(false);
+  });
+
   it('DOCE-SUGGESTIONS-3.8 suggests a heading over many blocks mapping each block’s step once', () => {
     const lines = Array.from(
       { length: 50 },
