@@ -471,6 +471,13 @@ A formatting suggestion's card shall name what it changes, so two writers' sugge
 Implementation: `src/engine/format-change-marks.ts`, `src/engine/suggested-formatting.ts`, `src/engine/suggestion-pieces.ts`, `src/engine/suggestion-decisions.ts`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/same-items.ts`
 Verification: `src/engine/suggestion-formats.test.ts`, `src/components/document-comments/suggestion-formats-card.test.tsx`
 
+### DOCE-COMMENTS-2.50 - Images in comments
+
+When the host has an `assets` adapter, every composer of the margin and the comments panel shall take images and every comment shall show the images it names (the base library's comment images, UIC-COMMENT-COMPOSER-3 and UIC-COMMENT-THREAD-3.6): the add image button, a pasted or dropped image file and a chosen one are stored through `assets.upload`, written into the comment as `![alt|size](source)` with the source `commentImageSource(assetId, snapshotId)` (`asset:<id>`, or `asset:<id>:<snapshot>` when the stored snapshot is not the asset itself, each part URI-encoded), and shown from the address `assets.resolveUrl` gives; a file larger than `assets.maxUploadBytes` is refused without an upload, and a refused upload shows on the image with Retry. A source that is not an asset's, or one the adapter answers no address for, shows as its alt text, so a comment never loads an address its writer chose. A host or an assistant places an image it stored itself, such as a screenshot it took, by writing the same token with `serializeCommentImage` and `commentImageSource`. Without `assets`, comments take no images and tokens read as written.
+
+Implementation: `src/components/document-comments/comment-images.ts`, `src/components/document-comments/editor-comments.ts`, `src/components/document-comments/use-card-context.ts`, `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/mention-cards.tsx`, `src/components/document-comments/new-thread-cards.tsx`, `src/components/document-comments/suggestion-card.tsx`
+Verification: `src/components/document-comments/comment-images.test.tsx`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text

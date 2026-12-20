@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import type {
+  AssetAdapter,
   CommentStoreAdapter,
   EditorHost,
   IdentityAdapter,
@@ -20,6 +21,8 @@ export interface EditorComments extends DocumentCommentsOptions {
    * it, comments mention the people `identity` finds.
    */
   mentions?: MentionsAdapter | undefined;
+  /** Where images in comments are stored and shown from; without it, comments take no images. */
+  assets?: AssetAdapter | undefined;
 }
 
 /** The options with the adapters of a host that has comments, or none without them. */
@@ -30,7 +33,7 @@ export function editorComments(
   const store = host?.comments;
   const identity = host?.identity;
   if (!options || !store || !identity) return undefined;
-  return { ...options, store, identity, mentions: host.mentions };
+  return { ...options, store, identity, mentions: host.mentions, assets: host.assets };
 }
 
 /** `editorComments`, the same object while the options and the adapters stay the same. */
@@ -38,9 +41,9 @@ export function useEditorComments(
   options: DocumentCommentsOptions | undefined,
   host: Partial<EditorHost> | undefined,
 ): EditorComments | undefined {
-  const { comments, identity, mentions } = host ?? {};
+  const { comments, identity, mentions, assets } = host ?? {};
   return useMemo(
-    () => editorComments(options, { comments, identity, mentions }),
-    [options, comments, identity, mentions],
+    () => editorComments(options, { comments, identity, mentions, assets }),
+    [options, comments, identity, mentions, assets],
   );
 }

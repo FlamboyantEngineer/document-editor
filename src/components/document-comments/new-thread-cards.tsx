@@ -41,6 +41,7 @@ export function PendingCard({
   return (
     <CommentThread
       mentions={context.mentions}
+      images={context.images}
       quote={quote || undefined}
       isSelected
       onClose={onCancel}
@@ -49,6 +50,7 @@ export function PendingCard({
         <CommentComposer
           ref={composer}
           mentions={context.mentions}
+          images={context.images}
           autoFocus
           defaultValue={context.newText ?? undefined}
           persistKey={

@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import type { CardContext } from './comment-cards.js';
 import type { ThreadFilter } from './comment-filters.js';
 import { type OpenedComment, useCommentFocus } from './comment-focus.js';
+import { useCommentImages } from './comment-images.js';
 import { useCommentMentions } from './comment-mentions.js';
 import type { EditorComments } from './editor-comments.js';
 
@@ -17,6 +18,7 @@ type CardOptions = Pick<
   | 'identity'
   | 'documentId'
   | 'mentions'
+  | 'assets'
   | 'audience'
   | 'format'
   | 'mentionCard'
@@ -45,6 +47,7 @@ export function useCardContext(
   shared: Pick<CardContext, 'comments' | 'canComment' | 'labels' | 'scope'>,
 ): CardContextState {
   const mentions = useCommentMentions(props.identity, props.mentions);
+  const images = useCommentImages(props.assets);
   const me = props.identity.currentPerson().id;
   const { documentId, format, mentionCard, audience, commentActions, threadPermissions } = props;
   const { replyStart, onActivityShown, threadActions, confirmsDelete } = props;
@@ -62,6 +65,7 @@ export function useCardContext(
       canComment,
       labels,
       mentions,
+      images,
       format,
       mentionCard,
       commentActions,
@@ -81,6 +85,7 @@ export function useCardContext(
       canComment,
       labels,
       mentions,
+      images,
       format,
       mentionCard,
       commentActions,
