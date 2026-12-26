@@ -3,7 +3,7 @@
 // scripts, a template or exports, such as one embedded in a form, has none.
 
 import {
-  FileTextGlyph,
+  FileDocumentGlyph,
   MenuGlyph,
   RefreshGlyph,
   SaveGlyph,
@@ -61,7 +61,7 @@ function documentMenuEntries(context: EditorContext, features: DocumentMenuFeatu
     ),
     ...exportEntries(context, exports, context.labels.exportTo).map((entry) => ({
       ...entry,
-      icon: FileTextGlyph,
+      icon: FileDocumentGlyph,
     })),
   ];
 }
