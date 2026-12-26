@@ -482,7 +482,7 @@ test.describe('comments lab', () => {
     await expect(thread.getByRole('textbox', { name: 'Reply' })).toHaveText('From the detection.');
   });
 
-  test('DOCE-COMMENTS-2.13 mentions a person the host finds, shown as their chip', async ({
+  test('DOCE-COMMENTS-2.13 DOCE-COMMENTS-3.9 mentions a person the host finds, shown as their chip', async ({
     lab,
     page,
   }) => {

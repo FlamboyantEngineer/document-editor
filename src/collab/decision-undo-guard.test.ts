@@ -217,7 +217,7 @@ describe('DOCE-COLLAB-7.7 a decision on another writer’s suggestion taken back
   );
 
   it.each(['accept', 'reject'] as const)(
-    'DOCE-SUGGESTIONS-1.4 undoes and redoes a %s of a split that carries another writer’s suggestion',
+    'DOCE-SUGGESTIONS-1.4 DOCE-COLLAB-7.2 undoes and redoes a %s of a split that carries another writer’s suggestion',
     async (decision) => {
       const join = openGuardedRoom();
       const ada = await join('ada');
@@ -244,7 +244,7 @@ describe('DOCE-COLLAB-7.7 a decision on another writer’s suggestion taken back
     },
   );
 
-  it('undoes an accept of a suggestion whose marks name its thread', async () => {
+  it('DOCE-COLLAB-4.1 undoes an accept of a suggestion whose marks name its thread', async () => {
     const join = openGuardedRoom();
     const ada = await join('ada');
     const grace = await join('grace');

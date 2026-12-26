@@ -191,7 +191,7 @@ test.describe('suggestions lab', () => {
     );
   });
 
-  test('DOCE-SUGGESTIONS-3.5 suggests joining paragraphs with Backspace, joined once accepted', async ({
+  test('DOCE-SUGGESTIONS-3.5 DOCE-SUGGESTIONS-1.9 suggests joining paragraphs with Backspace, joined once accepted', async ({
     lab,
     page,
   }) => {
@@ -220,7 +220,7 @@ test.describe('suggestions lab', () => {
     );
   });
 
-  test('DOCE-SUGGESTIONS-3.5 rejects a suggested join back into the paragraphs', async ({
+  test('DOCE-SUGGESTIONS-3.5 DOCE-SUGGESTIONS-1.9 rejects a suggested join back into the paragraphs', async ({
     lab,
     page,
   }) => {

@@ -72,7 +72,7 @@ Verification: `src/engine/comment-anchors.test.ts`
 `describeCommentTarget(state, thread)` shall describe a thread's anchor portably, and `describeDraftTarget(state)` the thread being started (DOCE-COMMENTS-1.6), (`CommentTarget`, the host's thread record type, DOCE-HOST-1.5): each range by the element id of its text block, its offsets in that block (counting positions: each character as one, each inline object as the positions it takes, one for a picture or a mention and an equation's LaTeX with its two edges) and its text, with the quote; null when a block has no id. `resolveCommentTarget(doc, target)` shall find it again: each range at its offsets when its text is still there (`exact`), else its text nearest them in its block where it stands as whole words, else the quote as whole words in one text block, the target's own blocks first; null when none is found, and for a target without ranges, which says its text was deleted (DOCE-COMMENTS-2.44). Text stands as whole words where no letter or digit goes on from a letter or digit at either of its ends, so "alarm" is not found in "alarmist". `reanchorThread(thread, target)` shall anchor the thread again where its target is found, replacing its marks, and be refused when it is not found.
 
 Implementation: `src/engine/comment-targets.ts`
-Verification: `src/engine/comment-targets.test.ts`
+Verification: `src/engine/comment-targets.test.ts`, `src/components/document-comments/document-comments.test.tsx`
 
 ### DOCE-COMMENTS-1.11 - Reconciling threads
 
@@ -139,7 +139,7 @@ A thread's card shall post replies to the store, and Resolve shall resolve the t
 A comment the reader starts a thread with, posts as a reply or edits shall be stored without the spaces and line breaks at its ends, as the composer hands it over whole.
 
 Implementation: `src/components/document-comments/comment-items.tsx`, `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/comment-thread-actions.ts`, `src/components/document-comments/card-focus.ts`, `src/components/document-comments/margin-card.tsx`, `src/components/document-comments/panel-card.tsx`
-Verification: `src/components/document-comments/document-comments.test.tsx`, `src/components/document-comments/use-comment-threads.test.tsx`
+Verification: `src/components/document-comments/document-comments.test.tsx`, `src/components/document-comments/comments-panel.test.tsx`, `src/components/document-comments/use-comment-threads.test.tsx`
 
 ### DOCE-COMMENTS-2.4 - Suggestion cards
 
@@ -336,7 +336,7 @@ Verification: `src/components/document-comments/comment-records.test.tsx`, `e2e/
 A reader shall edit and delete their own opening comment, and their own reply only while it is the last reply left (not deleted) in an open thread (`mayChangeComment`); the cards, the in-memory store, the room store and the room's write guard keep the same rule.
 
 Implementation: `src/host/comment-rules.ts`, `src/components/document-comments/thread-permissions.ts`, `src/components/document-comments/comment-cards.tsx`, `src/host/memory-comments.ts`, `src/collab/comment-store.ts`, `src/collab/guard-comments.ts`
-Verification: `src/components/document-comments/thread-permissions.test.ts`, `src/collab/room-change-guard-security.test.ts`
+Verification: `src/components/document-comments/thread-permissions.test.ts`, `src/collab/room-change-guard-security.test.ts`, `src/collab/comment-store.test.ts`
 
 ### DOCE-COMMENTS-2.31 - Moderating comments
 
@@ -350,14 +350,14 @@ Verification: `src/components/document-comments/thread-permissions.test.ts`, `sr
 Deleting a thread shall keep it as a record, with its comments, in the `deleted` state with who deleted it and when (`deletedBy`, `deletedAt`), and mark its anchor deleted rather than remove it; deleting a reply shall keep it with who deleted it and when, without its reactions. Nothing changes a deleted thread or reply again, and no card, panel, count, list of anchors or export shows them.
 
 Implementation: `src/host/comment-adapters.ts`, `src/host/memory-comments.ts`, `src/collab/comment-store.ts`, `src/collab/comment-records.ts`, `src/collab/guard-comments.ts`, `src/collab/guard-records.ts`, `src/components/document-comments/comment-thread-list.ts`, `src/components/document-comments/comment-items.tsx`, `src/engine/comments.ts`, `src/engine/comment-anchors.ts`, `src/model/format/markdown/appendix.ts`, `src/model/format/docx/comments.ts`
-Verification: `src/components/document-comments/comment-records.test.tsx`, `src/collab/room-change-guard-security.test.ts`, `src/model/format/docx/comments.test.ts`, `e2e/session-room.spec.ts`
+Verification: `src/components/document-comments/comment-records.test.tsx`, `src/collab/comment-store.test.ts`, `src/collab/room-change-guard-security.test.ts`, `src/host/memory-host.test.ts`, `src/model/format/markdown-appendix.test.ts`, `src/model/format/docx/comments.test.ts`, `e2e/session-room.spec.ts`
 
 ### DOCE-COMMENTS-2.33 - Card headers
 
 A thread's card, in the margin and the panel, shall offer Resolve as an icon button in its header, pending with a spinner while the store answers and taking no second press meanwhile, and, while the thread is resolved, Reopen as an entry of the header menu rather than a button. The opening comment's Edit and Delete, then the host's actions for it (DOCE-COMMENTS-4.11), shall be entries of that header menu, the comment drawing no menu of its own; replies show indented under it. Given `threadActions(target)`, the header menu of each thread's and each suggestion's card shall end with the host's entries for the thread, or for the suggestion while it has no thread (`ThreadActionTarget`), such as copying a link; the menu shows also while the thread is resolved or the reader may not comment. A thread being started shall have a close button in its header, which puts it away as Cancel does. Delete asks for confirmation first, unless `confirmsDelete` is false. When confirmation is off, a refused deletion shall still reach the activity log once and leave the comment in place.
 
 Implementation: `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/use-card-context.ts`, `src/components/document-comments/document-comments.tsx`
-Verification: `src/components/document-comments/comment-card-headers.test.tsx`, `src/components/document-comments/comment-host-seams.test.tsx`, `src/components/document-comments/comment-records.test.tsx`, `e2e/comments-host-options.spec.ts`
+Verification: `src/components/document-comments/comment-card-headers.test.tsx`, `src/components/document-comments/document-comments.test.tsx`, `src/components/document-comments/comment-host-seams.test.tsx`, `src/components/document-comments/comment-records.test.tsx`, `e2e/comments-host-options.spec.ts`
 
 ### DOCE-COMMENTS-2.34 - The reply box on the selected card
 
@@ -541,7 +541,7 @@ Verification: `e2e/comments.spec.ts`, `e2e/comment-layout.spec.ts`
 Every card of the margin and of the comments panel shall stay drawn, its comments, quote and controls in the page for find in page and assistive technology, while its reply box costs no editor until the reader comes to it: with mentions, the box is a plain text area with the same label, placeholder, draft and look (the base library's `deferMentions`, UIC-COMMENT-COMPOSER-2.6) until focus enters it, by a click on the box or the card, by Tab, or as a link opens the card at its reply, and the mention field then takes its place with the draft and the focus, so the reader types on and `@` lists people at once. A reply box holding a kept draft with a mention is the mention field from the start. The box does not wait for the card to come near the screen, as a page does (DOCE-PAGINATION-11.6): drawing editors as cards scroll into view made each frame of a fast scroll beside 500 threads cost about 76 ms of script, against 15 ms without, so it waits for the reader instead. Beside 500 threads, the scale lab's first load draws no editor in any reply box.
 
 Implementation: `src/components/document-comments/comment-cards.tsx`
-Verification: `e2e/chrome-render.spec.ts`
+Verification: `e2e/comments.spec.ts`, `e2e/chrome-render.spec.ts`
 
 ### DOCE-COMMENTS-3.10 - The active card level with its text
 

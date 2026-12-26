@@ -236,7 +236,7 @@ test.describe('shared room lab', () => {
     await expectSameDocument(page);
   });
 
-  test('DOCE-COLLAB-4.1 DOCE-COLLAB-6.4 DOCE-FOOTNOTES-1.3 keeps the footnotes two writers insert in marker order, also suggesting', async ({
+  test('DOCE-COLLAB-4.1 DOCE-COLLAB-6.4 DOCE-FOOTNOTES-1.3 DOCE-SUGGESTIONS-1.5 keeps the footnotes two writers insert in marker order, also suggesting', async ({
     lab,
     page,
   }) => {

@@ -120,7 +120,7 @@ The root entry shall expose `createDocumentSession` and `useDocumentSession` wit
 The `./room` entry shall expose `createRoomSession` and `useRoomSession`. Their `RoomSessionOptions` take the host, document id and optional field key and presence settings without a mode. Both factories return a `DocumentSession` whose `mode` identifies the chosen factory. The room entry shall load the binding and its peers before connecting. Closing while permissions load or before the provider returns shall release a successful connection exactly once, including one delivered after close. A later session can open independently.
 
 Implementation: `src/session/index.ts`, `src/session/room-open.ts`, `src/session/room-binding.ts`, `src/components/document-session/room/index.ts`, `src/session/document-session.ts`, `src/session/room-session.ts`, `src/session/store-session.ts`
-Verification: `src/session/store-bundle.test.ts`, `src/session/room-session.test.ts`
+Verification: `src/session/store-bundle.test.ts`, `src/session/room-session.test.ts`, `test/node-entry.test.ts`
 
 ### DOCE-SESSION-3.2 - Opening a document in its room
 
@@ -371,7 +371,7 @@ Verification: `src/session/document-session.test.ts`, `src/session/store-refresh
 `replaceDocumentContent(state, doc)` shall give a transaction that turns the state's document into `doc` by applying its document attributes, including cleared language and stored variable values, and changing only the blocks, matched by element id, and the runs of text that differ, so the selection and every unchanged block stay. An inline node that holds text, such as an equation, whose text differs is replaced whole, never in part. Page headers and footers are left for the section plugins to derive. The transaction is a system change (`markSystemChange`) outside the history.
 
 Implementation: `src/engine/replace-document-content.ts`
-Verification: `src/engine/replace-document-content.test.ts`
+Verification: `src/engine/replace-document-content.test.ts`, `src/session/store-refresh.test.ts`
 
 ## DOCE-SESSION-9 - Status UI
 

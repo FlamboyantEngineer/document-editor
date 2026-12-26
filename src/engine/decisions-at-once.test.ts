@@ -63,7 +63,7 @@ describe('a suggested split decided twice at once', () => {
     ['accepts', [acceptSuggestion, rejectSuggestion]],
     ['rejects', [rejectSuggestion, acceptSuggestion]],
   ] as const)(
-    'DOCE-SUGGESTIONS-2.10 leaves the paragraph whole for everyone when the first reader %s and the other decides the other way',
+    'DOCE-SUGGESTIONS-2.10 DOCE-COLLAB-4.11 leaves the paragraph whole for everyone when the first reader %s and the other decides the other way',
     (_name, decisions) => {
       expect(decideAtOnce('split', decisions)).toEqual({ blocks: REJECTED_SPLIT, same: true });
     },
@@ -91,7 +91,7 @@ describe('a suggested split decided twice at once', () => {
 });
 
 describe('a suggested join decided twice at once', () => {
-  it('DOCE-SUGGESTIONS-2.10 keeps the joined text once when two readers accept it', () => {
+  it('DOCE-SUGGESTIONS-2.10 DOCE-COLLAB-4.9 keeps the joined text once when two readers accept it', () => {
     expect(decideAtOnce('join', [acceptSuggestion, acceptSuggestion])).toEqual({
       blocks: JOINED,
       same: true,
@@ -109,7 +109,7 @@ describe('a suggested join decided twice at once', () => {
     ['accepts', [acceptSuggestion, rejectSuggestion]],
     ['rejects', [rejectSuggestion, acceptSuggestion]],
   ] as const)(
-    'DOCE-SUGGESTIONS-2.10 leaves the paragraphs joined when the first reader %s and the other decides the other way',
+    'DOCE-SUGGESTIONS-2.10 DOCE-COLLAB-4.11 leaves the paragraphs joined when the first reader %s and the other decides the other way',
     (_name, decisions) => {
       expect(decideAtOnce('join', decisions)).toEqual({ blocks: JOINED, same: true });
     },

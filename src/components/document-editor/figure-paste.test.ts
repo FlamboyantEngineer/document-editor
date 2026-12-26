@@ -204,7 +204,7 @@ describe('figurePasteHandlers', () => {
     }
   });
 
-  it('DOCE-EDITOR-4.6 refuses a pasted image larger than the host takes before reading it', async () => {
+  it('DOCE-EDITOR-4.6 DOCE-HOST-1.8 refuses a pasted image larger than the host takes before reading it', async () => {
     const { view, uploaded, notified, handlers } = setUp(undefined, [], 8);
     handlers.handlePaste(view, pasteOf([pngFile('large.png')]));
     await vi.waitFor(() =>
@@ -327,7 +327,7 @@ describe('figurePasteHandlers', () => {
     view.destroy();
   });
 
-  it('DOCE-EDITOR-4.6 refuses an image larger than the host takes before any upload', async () => {
+  it('DOCE-EDITOR-4.6 DOCE-HOST-1.8 refuses an image larger than the host takes before any upload', async () => {
     const { view, uploaded, notified, handlers } = setUp(undefined, [], 3);
     handlers.handlePaste(view, pasteOf([picture('large.png')]));
     await vi.waitFor(() =>

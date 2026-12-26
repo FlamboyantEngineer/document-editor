@@ -555,7 +555,7 @@ const attackCases: readonly [string, (doc: Doc) => void][] = [
 ];
 
 it.each(attackCases)(
-  'DOCE-COLLAB-7.2 refuses raw %s before authoritative discussion changes',
+  'DOCE-COLLAB-7.2 DOCE-COLLAB-7.6 refuses raw %s before authoritative discussion changes',
   async (_name, attack) => {
     const room = await setup();
     try {
