@@ -149,7 +149,7 @@ const row = (label: string) =>
   within(panel('Details')).getByText(label).closest('[role="row"], div, dt')?.parentElement;
 
 describe('the side panels as the writer types', () => {
-  it('DOCE-EDITOR-8.5 DOCE-OUTLINE-1.5 draws nothing in the panels for a letter typed inside a word, though written inline', async () => {
+  it('DOCE-EDITOR-8.5 DOCE-OUTLINE-1.5 DOCE-EDITOR-1.7 draws nothing in the panels for a letter typed inside a word, though written inline', async () => {
     render(<Editor end="properties" />);
     await panelsDrawnBy(typeAfter('Alp', ''));
     for (const letter of ['x', 'y', 'z']) {

@@ -62,7 +62,7 @@ describe('the content limit', () => {
     { type: 'mention', attrs: { person: 'ada', label: 'Ada' } },
     { type: 'math', attrs: { source: 'x + y' } },
   ])(
-    'DOCE-EDITING-10.2 DOCE-LAYOUT-3.1 counts $type as a word boundary and one character',
+    'DOCE-EDITING-10.2 DOCE-LAYOUT-3.1 DOCE-EDITOR-5.7 counts $type as a word boundary and one character',
     (separator) => {
       const doc = docOf({
         type: 'paragraph',

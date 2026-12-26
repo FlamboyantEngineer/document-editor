@@ -103,7 +103,7 @@ function emptyRegionsOf(sheets: Locator) {
   );
 }
 
-test('DOCE-PAGINATION-11.10 keeps configured empty region space in the editor, viewer and PDF', async ({
+test('DOCE-PAGINATION-11.10 DOCE-TEMPLATES-6.2 keeps configured empty region space in the editor, viewer and PDF', async ({
   page,
   context,
 }) => {

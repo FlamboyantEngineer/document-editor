@@ -155,7 +155,7 @@ test.describe('offline lab in room mode', () => {
     await expect(roomStatus(page)).toHaveText('ready · saved');
   });
 
-  test('DOCE-SESSION-6.6 DOCE-HOST-1.20 keeps the draft at once when the page is hidden or left, a failed save too', async ({
+  test('DOCE-SESSION-6.6 DOCE-HOST-1.20 DOCE-LABS-3.13 keeps the draft at once when the page is hidden or left, a failed save too', async ({
     lab,
     page,
   }) => {

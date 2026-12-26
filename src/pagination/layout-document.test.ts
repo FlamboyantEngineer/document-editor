@@ -176,7 +176,7 @@ describe('headers and footers showing page numbers', () => {
     ]);
   });
 
-  it('DOCE-PAGINATION-11.10 uses stored section geometry over configured template rooms', () => {
+  it('DOCE-PAGINATION-11.10 DOCE-TEMPLATES-6.2 uses stored section geometry over configured template rooms', () => {
     const template: TemplateFile = {
       ...templateWith({}),
       header: { content: [], height: '10px', spacingToContent: '5px' },

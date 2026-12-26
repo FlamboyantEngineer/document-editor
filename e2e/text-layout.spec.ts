@@ -110,7 +110,7 @@ const numbers = (chapter: string, at: string, splitTable = false) => [
 
 test.describe('the layout engine on the pages', () => {
   for (const name of NAMES) {
-    test(`DOCE-LABS-6.1 DOCE-PAGINATION-11.2 DOCE-PAGINATION-11.4 draws ${name} on the engine's lines`, async ({
+    test(`DOCE-LABS-6.1 DOCE-PAGINATION-11.2 DOCE-PAGINATION-11.4 DOCE-LABS-4.1 draws ${name} on the engine's lines`, async ({
       page,
     }) => {
       await open(page, name);
@@ -455,7 +455,7 @@ test.describe('the layout engine on the pages', () => {
 });
 
 test.describe('served fonts', () => {
-  test('DOCE-HOST-1.14.1 DOCE-PAGINATION-12.5 shows the document without pages and says why when the host serves no shaper', async ({
+  test('DOCE-HOST-1.14.1 DOCE-PAGINATION-12.5 DOCE-EDITOR-7.3 shows the document without pages and says why when the host serves no shaper', async ({
     page,
   }) => {
     await page.goto('regression.html?document=long-mixed&fonts=none');

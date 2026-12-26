@@ -111,7 +111,7 @@ const typeAfter = (text: string, typed: string) => (state: EditorState) => {
 installEditorDom();
 
 describe('the status bar and the banners as the writer types', () => {
-  it('DOCE-EDITOR-5.1 draws no status part and no banner for a letter typed inside a word', async () => {
+  it('DOCE-EDITOR-5.1 DOCE-EDITOR-7.1 draws no status part and no banner for a letter typed inside a word', async () => {
     render(<Editor />);
     // The caret inside a word first, so the letters after it change only the word.
     await partsDrawnBy(typeAfter('Alp', ''));

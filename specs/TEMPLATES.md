@@ -180,7 +180,7 @@ Verification: `src/model/templates/page-regions.test.ts`
 A document section's own page header and footer (DOCE-FORMAT-1.6) shall apply over its template section's region by the same field-by-field rule (DOCE-FORMAT-3.4). Each section uses its own content, minimum height and gap where it sets them, including zero, and inherits settings it leaves unset. Asking to inherit the region uses the template’s entire region. The editor, viewer and print shall draw the effective geometry on each section, including one without a named template scope or one using the same scope as another section.
 
 Implementation: `src/model/templates/section-region-overrides.ts`, `src/pagination/layout-scope.ts`, `src/engine/document-sections.ts`, `src/document/print-section-properties.ts`, `src/model/templates/page-regions.ts`
-Verification: `src/document/print.test.ts`, `src/model/templates/page-regions.test.ts`
+Verification: `src/pagination/layout-document.test.ts`, `src/document/print.test.ts`, `e2e/region-geometry.spec.ts`, `src/model/templates/page-regions.test.ts`
 
 ## DOCE-TEMPLATES-7 - Custom styles
 
@@ -381,7 +381,7 @@ Verification: `src/model/templates/template-properties.test.ts`
 A stored document's `template` shall be a `TemplatePin`: the template's `id` and, optionally, the host's `revision` of it. A concrete revision pins the leaf template; an omitted revision requests the latest when loaded. Snapshot-backed history renders with its fully resolved capture (DOCE-VERSIONS-5.5), while content-only legacy history resolves the stored pin with ordinary live semantics. `writeDocumentFile(doc, { template })` shall write the pin as given, and `readDocumentFile` shall refuse a pin that is not an id with an optional text revision with a `DocumentFormatError` at `template`.
 
 Implementation: `src/model/format/template-format.ts`, `src/model/format/document-format.ts`, `src/model/format/document-format-convert.ts`
-Verification: `src/model/format/document-format.test.ts`
+Verification: `src/model/format/document-format.test.ts`, `test/fixtures/documents/regression-set.test.ts`
 
 ### DOCE-TEMPLATES-11.2 - Loading a pinned revision
 

@@ -265,7 +265,7 @@ describe('paragraph numbering', () => {
     ]);
   });
 
-  it('DOCE-NUMBERING-6.6 keeps the numbers while typing leaves each block earning one', () => {
+  it('DOCE-NUMBERING-6.6 DOCE-LABS-2.3 keeps the numbers while typing leaves each block earning one', () => {
     const doc = documentOf({ name: 'body', content: [paragraph('One'), paragraph('')] });
     const state = EditorState.create({
       doc,

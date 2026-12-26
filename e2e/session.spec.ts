@@ -184,7 +184,7 @@ test.describe('session status UI', () => {
 });
 
 test.describe('session lab templates and drafts', () => {
-  test('DOCE-EDITOR-7.2 offers to bring a document out of step with its template back in line', async ({
+  test('DOCE-EDITOR-7.2 DOCE-LABS-3.12 offers to bring a document out of step with its template back in line', async ({
     lab,
     page,
   }) => {
@@ -200,7 +200,7 @@ test.describe('session lab templates and drafts', () => {
     await expect(banner).toHaveCount(0);
   });
 
-  test('DOCE-EDITOR-7.6 DOCE-SESSION-1.5 moves the document to a newer template revision saved while it is open', async ({
+  test('DOCE-EDITOR-7.6 DOCE-SESSION-1.5 DOCE-LABS-3.12 moves the document to a newer template revision saved while it is open', async ({
     lab,
     page,
   }) => {
@@ -217,7 +217,7 @@ test.describe('session lab templates and drafts', () => {
     await expect(status(page)).toHaveText('ready · saved');
   });
 
-  test('DOCE-SESSION-6.1 keeps a draft once changes pause for the draft delay', async ({
+  test('DOCE-SESSION-6.1 DOCE-LABS-3.12 keeps a draft once changes pause for the draft delay', async ({
     lab,
     page,
   }) => {
@@ -233,7 +233,10 @@ test.describe('session lab templates and drafts', () => {
     await expect(draft).toHaveText('none');
   });
 
-  test('DOCE-SESSION-6.11 tells a draft the host cannot keep', async ({ lab, page }) => {
+  test('DOCE-SESSION-6.11 DOCE-LABS-3.12 tells a draft the host cannot keep', async ({
+    lab,
+    page,
+  }) => {
     await lab.open('session');
     await page.getByLabel('Save automatically').uncheck();
     const draft = page.getByLabel('Draft', { exact: true });

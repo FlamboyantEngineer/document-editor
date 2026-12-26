@@ -4,7 +4,7 @@ import { expect, test } from './fixtures.js';
 const url = '/pretext-pagination.html';
 const largePage = 271;
 
-test('DOCE-LABS-5.1 predicts off-document and keeps mounted pages bounded through a distant jump', async ({
+test('DOCE-LABS-5.1 DOCE-LABS-5.4 predicts off-document and keeps mounted pages bounded through a distant jump', async ({
   page,
 }) => {
   await page.goto(`${url}?view=preview`);

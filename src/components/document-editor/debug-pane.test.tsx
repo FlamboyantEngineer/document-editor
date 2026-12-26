@@ -78,7 +78,7 @@ function Following({ onDebugChange }: { onDebugChange: (debug: DocumentEditorDeb
 installEditorDom();
 
 describe('DebugPane', () => {
-  it('DOCE-EDITOR-6.29 shows the pane beside the pages in place of the end panel', () => {
+  it('DOCE-EDITOR-6.29 DOCE-EDITOR-6.13 shows the pane beside the pages in place of the end panel', () => {
     const { container, rerender } = render(<Harness debug={{}} />);
     expect(screen.getByRole('complementary', { name: 'Details' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Layout debugging' })).not.toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('DebugPane', () => {
     expect(screen.getByRole('textbox', { name: 'Report' })).toHaveTextContent('Hello');
   });
 
-  it('DOCE-EDITOR-6.31 shows a hovered block its type, sizes and place', async () => {
+  it('DOCE-EDITOR-6.31 DOCE-EDITOR-6.13 shows a hovered block its type, sizes and place', async () => {
     const user = userEvent.setup();
     const { container } = render(<Harness debug={{ blocks: true }} />);
     const block = await waitFor(() => {

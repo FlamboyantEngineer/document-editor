@@ -301,7 +301,7 @@ test.describe('document editor lab', () => {
     );
   });
 
-  test('DOCE-EDITOR-2.3 reads the document without taking edits, keeping its text', async ({
+  test('DOCE-EDITOR-2.3 DOCE-EDITOR-1.2 reads the document without taking edits, keeping its text', async ({
     lab,
     page,
   }) => {

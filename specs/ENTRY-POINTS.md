@@ -101,7 +101,7 @@ The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the
 A store-only consumer shall resolve the root declarations and run a session in Node without either optional room peer. The shared session factories belong to `./room` (DOCE-SESSION-3.1). The packed consumer check shall resolve the declarations and bundle both installations with Webpack and esbuild, including dynamically imported modules.
 
 Implementation: `src/index.ts`, `package.json`, `scripts/check-consumer.mjs`, `src/components/document-session/room/index.ts`, `scripts/lib/session-consumers.mjs`
-Verification: `test/node-entry.test.ts`
+Verification: `test/node-entry.test.ts`, `src/session/store-bundle.test.ts`
 
 ## DOCE-ENTRY-3 - One home per name
 

@@ -32,7 +32,7 @@ The header and footer content shall be edited in place, on the pages of the docu
 The Header & footer section shall end with a row for the header's HTML and one for the footer's, each a button that opens a dialog with an HTML code editor holding the scope's own content, or the one it inherits while it has none, as `writeHtmlContent` writes it. Applying reads the markup with `readHtmlContent` (DOCE-FORMAT-6.3), so nothing the schema does not know survives, leaves out the content only a document's body holds (`regionContentOf`: a manual page break, a list of contents, figures or tables, and a footnote marker, at any depth), and sets it as the scope's own content; while the markup holds such content, the dialog says above the code editor what applying leaves out, such as `Applying leaves out what only the body holds: a page break and a list of contents.` (`regionLeftOut` label). Removing a block that a quote or table cell needs shall leave an empty paragraph there. A standalone built-in list token is flagged separately above the editor (`regionListTokens` label) and retained in the template draft, where its author can correct it (DOCE-FORMAT-2.4). Cancelling changes nothing. An open source dialog closes when the host replaces its template or scope, or makes it read-only. The button is disabled while the scope's region takes its parent's. The settings panel holds no field for a region's source.
 
 Implementation: `src/components/template-editor/template-editor.tsx`, `src/components/template-editor/region-source.tsx`, `src/components/template-editor/region-source-dialog.tsx`, `src/model/format/region-content.ts`, `labs/src/template-editor.lab.tsx`
-Verification: `e2e/template-editor.spec.ts`, `src/components/template-editor/template-editor.test.tsx`, `src/components/template-editor/region-source.test.tsx`
+Verification: `e2e/template-editor.spec.ts`, `src/components/template-editor/template-editor.test.tsx`, `src/components/template-editor/region-source.test.tsx`, `src/engine/region-editing.test.ts`
 
 ### DOCE-TEMPLATE-EDITOR-1.5 - The template as JSON
 
@@ -81,14 +81,14 @@ Every setting of the template format (`TEMPLATE_SHAPE`) shall have a row, so a t
 A setting of a level writes that entry of the list, with `null` for each earlier entry the template does not set, so it inherits its parent's entry at that index; a list whose entries all inherit is left out. A template section shows only what a section may set: not the contents or the references.
 
 Implementation: `src/components/template-editor/settings-catalog.ts`, `src/components/template-editor/object-settings.ts`, `src/components/template-editor/template-rows.tsx`, `src/components/template-editor/template-settings.ts`
-Verification: `src/components/template-editor/settings-catalog.test.ts`, `src/components/template-editor/layout-rows.test.tsx`, `src/components/template-editor/template-settings.test.ts`, `e2e/template-workspace.spec.ts`
+Verification: `e2e/template-editor.spec.ts`, `src/components/template-editor/settings-catalog.test.ts`, `src/components/template-editor/layout-rows.test.tsx`, `src/components/template-editor/template-settings.test.ts`, `e2e/template-workspace.spec.ts`
 
 ### DOCE-TEMPLATE-EDITOR-1.10 - Renaming and deleting a custom style
 
 Adding a custom style shall name it `custom_style_1`, or the first such name with a free number, and set its font to Arial, its size to 12pt, its line height to 1.5, its space before and after to 6pt and its alignment to left (`NEW_CUSTOM_STYLE`); a custom style's card has a running text style's rows without a color. Renaming a custom style of the document's settings shall rename it with what refers to it in the template (`withCustomStyleRenamed`): a section's override of the style, and each block of the template's content in the style (its stored `attrs.style`); deleting it shall take it out of the sections too and take it off those blocks, a heading in the style becoming a paragraph of the same text. In a section's settings, renaming or deleting changes the section's own styles. While the name typed may not be taken, the field shall say why (`customStyleNameError`): it is not a letter followed by up to fifteen letters, digits or `_`, or another style has it; a stored name with a hyphen, which the format allows, keeps it. A custom style the scope inherits shall be read-only, with no delete, until it is overridden (`overrideCustomStyle`); a field set then writes only that field, so the others keep following the inherited style, and in a section's settings the override goes back to the inherited style (`resetCustomStyle`).
 
 Implementation: `src/components/template-editor/custom-style-names.ts`, `src/components/template-editor/custom-style-section.tsx`
-Verification: `src/components/template-editor/custom-style-names.test.ts`, `src/components/template-editor/custom-style-section.test.tsx`, `e2e/template-workspace.spec.ts`
+Verification: `e2e/template-editor.spec.ts`, `src/components/template-editor/custom-style-names.test.ts`, `src/components/template-editor/custom-style-section.test.tsx`, `e2e/template-workspace.spec.ts`, `src/components/template-workspace/template-workspace.test.tsx`
 
 ### DOCE-TEMPLATE-EDITOR-1.11 - References
 
@@ -102,7 +102,7 @@ Verification: `src/components/template-editor/setting-row.test.tsx`, `src/compon
 The Contents section shall pick the list type it edits: all lists, or one of the seven kinds (`contentsSettings`, in the order the insert menu offers them). Each shall show its title's and entries' font, size, bold, italic and color, its padding and spacing, and its leader (character, bold and italic, spacing, and the space before and after it, in points); a kind's own settings are written under its key in `kinds`, with a custom title, over every list's. Lists that show no page numbers, references and abbreviations, shall show no leader. For all lists and the table of contents, a heading level picker shall show one level's size, bold and italic, indentation, spacing and leader; an All levels row shall set every level's indentation, each one step past the level above it, or its space before or after, in points, only when edited, keeping what each level sets otherwise (`withAllLevels`). Bold and italic cycle inherited, on, off (an explicit normal, over what is inherited) and inherited again, and an emptied field inherits again.
 
 Implementation: `src/components/template-editor/contents-catalog.ts`, `src/components/template-editor/contents-section.tsx`, `src/components/template-editor/style-rows.tsx`
-Verification: `src/components/template-editor/contents-section.test.tsx`
+Verification: `src/components/template-editor/contents-section.test.tsx`, `src/components/template-editor/settings-catalog.test.ts`
 
 ### DOCE-TEMPLATE-EDITOR-1.13 - Drafts, inherited values and precision
 

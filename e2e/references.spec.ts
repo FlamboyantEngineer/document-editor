@@ -136,7 +136,7 @@ test.describe('references', () => {
     await expect(content(page).locator('p', { hasText: /See .*Timing budget/ })).toHaveCount(1);
   });
 
-  test('DOCE-REFERENCES-3.1 a dismissed reference dialog keeps the selection it would replace', async ({
+  test('DOCE-REFERENCES-3.1 DOCE-EDITOR-1.4 a dismissed reference dialog keeps the selection it would replace', async ({
     page,
   }) => {
     await newParagraph(page, 'Power', 'See the scope');
