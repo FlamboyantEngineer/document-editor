@@ -34,7 +34,7 @@ async function selectWord(page: Page, block: Locator, word: string) {
 }
 
 test.describe('find and replace', () => {
-  test('DOCE-SEARCH-1.4 undoes typing after a find-bar replacement separately', async ({
+  test('DOCE-SEARCH-1.4 DOCE-SEARCH-1.3 undoes typing after a find-bar replacement separately', async ({
     lab,
     page,
   }) => {
@@ -85,7 +85,7 @@ test.describe('find and replace', () => {
     await expect(heading).toHaveText(original);
   });
 
-  test('DOCE-SEARCH-2.1 finds, steps through and replaces from the find bar', async ({
+  test('DOCE-SEARCH-2.1 DOCE-SEARCH-1.3 finds, steps through and replaces from the find bar', async ({
     lab,
     page,
   }) => {

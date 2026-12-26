@@ -9,7 +9,7 @@ A document is edited through the plugins `createDocumentEditing(schema, options)
 After a local change that adds or moves elements, every element of the content shall hold an id of eight hexadecimal digits (`ELEMENT_ID_PATTERN`, a fresh one from `createElementId`) that no other element holds: an element without one, with one of another form, or with one another element holds gets a fresh one, the later of two the change touched and the touched one of a pair it touched only one of (DOCE-EDITING-1.9). `assignElementIds`, which reads the whole document, gives the later of two holders a fresh one. An id already held anywhere in the document is reserved, even when the allocator offers it for an element before its original. Bulk assignment (`withElementIds`) and transaction assignment follow the same allocation order. The parts a split element is laid out in shall share its id, and page chrome (sections, pages, headers, footers and footnote areas) shall get none. An inline atom, such as a mention or an equation, is an element too: a change that inserts one gives it an id, while a change that inserts only text gives none (DOCE-EDITING-1.3). The change that gives the ids is derived, never the writer's own, so no filter that guards content from the writer refuses it: a block pasted where the edit lock (DOCE-EDITING-4.1) covers it once it is in, and the content of an embed or a script block's output inserted whole (DOCE-EMBEDS-2.1, DOCE-OBJECTS-4.3), get ids as any other. It keeps a node the change selected selected.
 
 Implementation: `src/engine/element-ids.ts`, `src/model/element-id.ts`
-Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`, `src/engine/edit-lock.test.ts`, `src/engine/embeds.test.ts`
 
 ### DOCE-EDITING-1.2 - Authorship
 
@@ -30,7 +30,7 @@ Verification: `src/engine/document-editing.test.ts`
 Element ids are an invariant of an open document, not a repair. A document is identified before its editor state exists: `withElementIds(doc)` gives each element without a valid id of its own one (DOCE-EDITING-1.1), attributed to nobody, and names each table's columns, so identifying it is no change, no history entry and no writer's work. A store session does it to each document it opens or shows (DOCE-SESSION-1.7), a room when it is seeded (`encodeRoomDocument`), and `createDocumentFile` and `composeDocumentFile` give the files they make ids. A host that builds an editor state itself gives its document ids the same way.
 
 Implementation: `src/engine/element-ids.ts`, `src/session/store-session.ts`, `src/session/store-refresh.ts`, `src/session/drafts.ts`
-Verification: `e2e/editor-options.spec.ts`
+Verification: `src/engine/element-ids.test.ts`, `src/session/document-session.test.ts`, `e2e/editor-options.spec.ts`
 
 ### DOCE-EDITING-1.5 - Copies are new
 
@@ -58,14 +58,14 @@ Verification: `test/element-lifecycle.test.ts`
 Who splits a text block and who wrote it shall be kept apart. When Enter splits a paragraph, a heading or a list item's paragraph that holds text, in a table cell too, both text blocks shall be attributed to the writer `author` names, and the text carried into either of them that has no writer of its own (a contributor mark, a suggested insertion or a reference) shall take a contributor mark naming the split block's writer, so the document's authorship (DOCE-COLLAB-3.1) still reads it as theirs; there is no such mark when the block had no writer or the splitter wrote it. The content half keeps its id and the other half gets a fresh one (DOCE-EDITING-2.3), and text typed right after the split is the typist's (DOCE-COLLAB-3.1). A writer who only split a block wrote none of its text, so they are no writer of the document. A block a pending suggestion inserts, as a split's or a join's copy, keeps its writer when split, both halves alike, so the suggestion stays its writer's (DOCE-SUGGESTIONS-1.15).
 
 Implementation: `src/engine/split-authorship.ts`, `src/engine/element-ids.ts`, `src/engine/document-editing.ts`
-Verification: `src/engine/split-authorship.test.ts`
+Verification: `src/engine/split-authorship.test.ts`, `src/engine/document-editing.test.ts`
 
 ### DOCE-EDITING-1.9 - Ids read where a change reached
 
 The element ids shall keep how many elements hold each id as the document changes, read only where each step replaced something and on the elements standing in its place, so a change is given ids by reading the elements it touched, never the whole document. An element a change touched keeps its id when no other element holds it, or when the others holding it are among those touched and it comes first; an id held by an element the change did not touch stays that element's, and the touched ones holding it are copies. A fresh id is one no element holds. An edit inside one table cell touches only the changed blocks within that cell. The other cells keep their ids even if the writer copies a paragraph into an earlier cell. Only the tables among the touched elements have their columns named. An Enter in a 300-page document costs the element ids under a millisecond.
 
 Implementation: `src/engine/element-ids.ts`, `src/engine/element-id-counts.ts`
-Verification: `src/engine/element-id-counts.test.ts`, `src/engine/element-ids-perf.test.ts`
+Verification: `src/engine/element-id-counts.test.ts`, `src/engine/element-ids-perf.test.ts`, `src/engine/element-ids.test.ts`, `src/engine/document-editing.test.ts`
 
 ## DOCE-EDITING-2 - Keys
 
@@ -76,7 +76,7 @@ Verification: `src/engine/element-id-counts.test.ts`, `src/engine/element-ids-pe
 At a caret, clearing character formatting applies to text typed next, including when the command also turns its heading into a paragraph. Existing text keeps its character formatting when none of it is selected.
 
 Implementation: `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/block-type.ts`, `src/engine/selected-nodes.ts`, `src/engine/body-list.ts`
-Verification: `src/engine/document-editing.test.ts`, `src/engine/block-type.test.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/block-type.test.ts`, `src/engine/body-formatting.test.ts`, `src/components/document-editor/format-items.test.ts`
 
 ### DOCE-EDITING-2.2 - Lists
 
@@ -125,7 +125,7 @@ Pasting a table over a text selection across sections shall replace those body r
 When the entire selection is one body paragraph, commands that replace selected inline content shall retain their ordinary text-selection behavior. This includes inserting a footnote, citation, abbreviation, template variable or image, and converting selected text to inline math.
 
 Implementation: `src/engine/body-atom-caret.ts`, `src/engine/body-replacement.ts`, `src/engine/body-selection.ts`, `src/engine/body-selection-view.ts`, `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/inline-command-selection.ts`, `src/engine/section-text-selection.ts`, `src/engine/section-text-replace.ts`, `src/engine/shortcut-commands.ts`
-Verification: `src/engine/body-selection.test.ts`, `src/engine/body-inline-commands.test.ts`, `src/engine/section-text-selection.test.ts`, `src/engine/document-editing.test.ts`, `e2e/body-selection.spec.ts`, `e2e/editing.spec.ts`
+Verification: `src/engine/body-selection.test.ts`, `src/engine/body-inline-commands.test.ts`, `src/engine/section-text-selection.test.ts`, `src/engine/document-editing.test.ts`, `e2e/body-selection.spec.ts`, `e2e/section-text-projection.spec.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-2.7 - Objects beside text
 
@@ -161,7 +161,7 @@ Modified deletion keys, including Ctrl+Backspace and Ctrl+Delete (Option+Backspa
 A selection whose ends stand in the text of different homes, one of them a box of its own (a table cell, a caption or a footnote entry) and the other the body, a list or quote in it, or another box, shall never join: Backspace, Delete, a cut, and typing or pasting over it delete the selected text of each text block and each block other than a text block it holds whole, except a table's cells, whose text alone goes, and leave the rest of each side in its own home, with the caret, and what was typed or pasted, where the selection started (`deleteAcrossHomes`, `createDeleteInPlace`). A selection that starts in the caption of a table or code block and runs past that object takes the object and its whole caption, as the caption names the object and stands with it alone, and what replaces the selection lands where the object stood, at the start of the rest of the block the selection ends in; across two sections (DOCE-EDITING-2.6) typed or pasted text gets a paragraph of its own there. A body's text block whose whole text it holds goes whole, as a join would take it, where its parent can do without it, and so does a footnote entry whose reference the selection holds; any other text block it holds whole, as a caption or a cell's only paragraph, keeps its place and its element id. A writer who suggests (DOCE-SUGGESTIONS-1.1) deletes the selected text alone, which the suggestion strikes, and no block whole: a block of the writer's own pending insertion it holds, such as a table, would otherwise be taken back outright together with the text it strikes, a change a room's guard refuses from a writer who may only suggest. Joined, one home's text would move into the other, which a shared document holds as a deletion and a copy, so another writer's change to that text at the same moment would be lost or come back (DOCE-COLLAB-6.10). A selection within one home, as across two paragraphs or into a list item, and one between the bodies of two pages or sections (DOCE-EDITING-2.6), joins as before.
 
 Implementation: `src/engine/document-editing.ts`, `src/engine/block-keys.ts`, `src/engine/editing-commands.ts`, `src/engine/delete-in-place.ts`, `src/engine/caption-holder-range.ts`, `src/engine/section-text-replace.ts`, `src/engine/writer-change.ts`
-Verification: `src/engine/block-keys.test.ts`, `src/engine/delete-in-place.test.ts`, `src/engine/delete-in-place-suggest.test.ts`, `src/engine/delete-in-place-captioned.test.ts`
+Verification: `src/engine/block-keys.test.ts`, `src/engine/delete-in-place.test.ts`, `src/engine/delete-in-place-suggest.test.ts`, `src/engine/delete-in-place-captioned.test.ts`, `src/engine/section-text-selection.test.ts`
 
 ### DOCE-EDITING-2.11 - Undo shows its change
 
@@ -175,7 +175,7 @@ Verification: `src/engine/history-reveal.test.ts`, `src/collab/undo.test.ts`, `e
 Wherever the caret is sent, the reader shall see it, and nothing else shall move. `scrollRangeIntoView(view, { from, to }, options)` brings a range into view by scrolling only the area that scrolls the document (the nearest ancestor of the view that scrolls vertically, else the window), never the editor's root, the host's page or any other area around it: vertically by as little as shows the range (`align: 'nearest'`, the default), or with it in the middle (`center`), a third of the way down (`third`), at the top (`start`) or at the bottom (`end`), and sideways only when the range's start is outside the width shown. It keeps the range 5 pixels inside the area's edges, less its CSS scroll padding, which is how a stylesheet says what floats over the document (DOCE-EDITOR-7.5); `always` scrolls a range already in view too, and `behavior` scrolls smoothly; it is refused where the view cannot place the range. `createSelectionReveal`, which the editing plugins install after the history reveal (priority 102), scrolls every transaction's caret so: while the writer works in the document, as little as shows the caret where the browser draws it (`caretBox`, the focus end of the browser's selection, so a caret in a repeated header or a footnote's copy is found where it shows; `revealCaret`); and when a transaction that sets the selection and asks to show it (`scrollIntoView`) is dispatched while focus is outside the document, where ProseMirror scrolls nothing (the find bar's next and previous match, a host's `select`, a panel, a menu or a host's button running a command), with the selection in the middle of the view unless it shows already, an undo's change a third of the way down (DOCE-EDITING-2.11). A transaction that asks to show the selection without setting it, as an automation edit does, scrolls nothing from outside. Typed text shows the caret too, in both layouts, as the writer types it: past the bottom edge as a line wraps, and after the writer scrolled the caret away. On the pages, the typed key carries no scroll of its own, as reading the caret's place there would lay the pages out on every key; the caret is brought into view on the frame after the key instead (`createTypingReveal`), at most once a frame, and only when it may have left the view: the writer scrolled since it was last shown, the pages were laid out again, or the typed block changed height, then again once that block is laid out. The web layout inserts typed text as the pages do (`insertTypedText`), asking to show the caret.
 
 Implementation: `src/engine/selection-reveal.ts`, `src/engine/reveal.ts`, `src/utils/scroll-frame.ts`, `src/engine/history-reveal.ts`, `src/engine/document-editing.ts`, `src/engine/search.ts`, `src/engine/proofing-commands.ts`, `src/components/document-editor/editor-handle.ts`, `src/pagination/typing-reveal.ts`, `src/components/document-editor/typed-text.ts`
-Verification: `src/engine/selection-reveal.test.ts`, `src/engine/reveal.test.ts`, `src/pagination/typing-reveal.test.ts`, `e2e/reveal.spec.ts`
+Verification: `src/engine/selection-reveal.test.ts`, `src/engine/reveal.test.ts`, `src/engine/history-reveal.test.ts`, `src/pagination/typing-reveal.test.ts`, `e2e/reveal.spec.ts`
 
 ### DOCE-EDITING-2.13 - Paging keys
 
@@ -274,7 +274,7 @@ Verification: `src/engine/document-editing.test.ts`
 `createClipboard(schema, { filters, template })` shall run every paste and every drop through one pipeline. A paste, or a drop of content from elsewhere or of content dragged within the document with the platform's copy modifier held, becomes a copy (DOCE-EDITING-5.2); content dragged within the document without it is moved, and keeps what it is. Then filters run in order on every pasted and dropped slice, each given the state with the selection where the slice lands, and each returns the slice to paste: the library's own first, which fit footnote markers and entries (`flattenFootnotePaste`, DOCE-FOOTNOTES-1.6) and references (`repairPastedReferences`, DOCE-REFERENCES-1.6) to where they land and bring in a copy of part of an embed as its content (`unwrapPastedEmbeds`, DOCE-EMBEDS-2.2), then the given `filters`, and last the check that the slice fits (DOCE-EDITING-5.7). Word processor HTML is cleaned first (DOCE-FORMAT-6.2). The editing extension installs the clipboard with the template and its `pasteFilters` option. An empty paste or one with no content left after filtering shall leave the document and selection untouched; a paste of files alone, with no text or markup, is left to the paste handlers after the clipboard's, such as a host's image upload.
 
 Implementation: `src/engine/clipboard.ts`, `src/engine/document-editing.ts`
-Verification: `src/engine/clipboard.test.ts`
+Verification: `src/engine/clipboard.test.ts`, `src/engine/embeds.test.ts`
 
 ### DOCE-EDITING-5.2 - Pasted copies
 
@@ -388,7 +388,7 @@ Verification: `src/engine/address-links.test.ts`, `e2e/links.spec.ts`
 `toggleChecklist(bullets)`, bound to `checklist` (`Mod-Shift-9`) and the toolbar's checklist item, shall make the innermost list around the selection a bulleted checklist, its plain items clear and its ticked items kept, and a checklist a plain bulleted list again; outside a list it shall put the selected blocks in a new checklist, joined with a list of the same kind beside it. The bulleted list item shall not show as pressed in a checklist. When all page bodies are selected, the checklist button converts their lists and wraps their other blocks. If all selected blocks are checklists, a second press clears their checkboxes. A pressed bulleted or numbered list button lifts the selected items in each body. Items already present in an adjacent list keep their checkbox state when it joins a new checklist. A numbered list converted to a checklist keeps its element identity and writer.
 
 Implementation: `src/engine/checklists.ts`, `src/engine/shortcut-commands.ts`, `src/components/document-editor/format-items.ts`
-Verification: `src/engine/checklists.test.ts`
+Verification: `src/engine/checklists.test.ts`, `src/engine/body-formatting.test.ts`, `src/components/document-editor/format-items.test.ts`
 
 ### DOCE-EDITING-7.2 - Ticking an item
 

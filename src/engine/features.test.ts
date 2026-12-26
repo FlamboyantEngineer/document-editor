@@ -96,7 +96,7 @@ describe('plugin order', () => {
     ]);
   });
 
-  it('DOCE-FORMAT-7.3 builds the same keys in the same order from the editing extension', () => {
+  it('DOCE-FORMAT-7.3 DOCE-EMBEDS-2.1 builds the same keys in the same order from the editing extension', () => {
     const options = { template: () => TEMPLATE };
     const kit = createDocumentKit({ extensions: [createDocumentEditingExtension(options)] });
     expect(keysOf(kit.buildPlugins(undefined))).toEqual(

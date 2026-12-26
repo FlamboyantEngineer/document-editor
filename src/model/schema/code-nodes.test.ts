@@ -20,7 +20,7 @@ describe('code nodes', () => {
     expect(roundTrip(html)).toBe(html);
   });
 
-  it('DOCE-SCHEMA-3.4 reads a plain pre element as plain text from line 1, with an empty caption', () => {
+  it('DOCE-SCHEMA-3.4 DOCE-OBJECTS-2.3 reads a plain pre element as plain text from line 1, with an empty caption', () => {
     const doc = parseMarkup('<pre><code>x</code></pre>');
     expect(findNode(doc, 'code_block')?.attrs).toMatchObject({
       language: 'plaintext',
@@ -30,7 +30,7 @@ describe('code nodes', () => {
     expect(findNode(doc, 'code_caption')?.textContent).toBe('');
   });
 
-  it('DOCE-SCHEMA-3.4 reads the caption a pasted code block drew in itself or named', () => {
+  it('DOCE-SCHEMA-3.4 DOCE-OBJECTS-2.3 reads the caption a pasted code block drew in itself or named', () => {
     const drawn = `<pre data-code-language="ts">${captionLine('code', 'doc-code-caption-line', 'Old <strong>caption</strong>')}<code>y</code></pre>`;
     const drawnCaption = findNode(parseMarkup(drawn), 'code_caption');
     expect(drawnCaption?.textContent).toBe('Old caption');

@@ -177,7 +177,7 @@ Verification: `e2e/versions.spec.ts`
 Showing changes as bars shall draw a bar beside each changed block in its kind's template color, on the template's side, at its offset and width, with no changed text marked and no changed object outlined or colored (DOCE-VERSIONS-2.1).
 
 Implementation: `labs/reference/document.css`, `src/model/templates/template-properties.ts`, `src/engine/version-decorations.ts`
-Verification: `e2e/versions.spec.ts`, `e2e/version-cases.spec.ts`
+Verification: `e2e/versions.spec.ts`, `e2e/version-cases.spec.ts`, `src/engine/version-objects.test.ts`
 
 ### DOCE-VERSIONS-3.3 - Editing while comparing
 

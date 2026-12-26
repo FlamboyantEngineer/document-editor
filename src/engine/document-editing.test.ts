@@ -83,7 +83,7 @@ const outline = (state: EditorState) =>
   body(state).children.map((block) => `${block.type.name}:${block.textContent}`);
 
 describe('element ids', () => {
-  it('DOCE-EDITING-1.1 gives each element a fresh id, unique in the document', () => {
+  it('DOCE-EDITING-1.1 DOCE-EDITING-1.9 gives each element a fresh id, unique in the document', () => {
     let state = stateAt(read(paragraph('Alpha blue', { id: '0000000a' })), 'blue');
     state = run(state, key('Enter'));
     const [first, second] = body(state).children;
@@ -96,7 +96,7 @@ describe('element ids', () => {
     expect(tr.doc.child(0).child(0).child(1).child(1).attrs.dataId).toBe('feedbeef');
   });
 
-  it('DOCE-EDITING-1.2 attributes the elements a local change adds to the writer', () => {
+  it('DOCE-EDITING-1.2 DOCE-EDITING-1.8 attributes the elements a local change adds to the writer', () => {
     const plugins = createDocumentEditing(documentSchema, { author: () => 'writer' });
     const doc = read(paragraph('Alpha blue', { id: '0000000a', author: 'first' }));
     const state = run(stateAt(doc, 'blue', plugins), key('Enter'));
@@ -202,7 +202,7 @@ describe('document keys', () => {
     expect(String(state.selection.$from.parent.textContent)).toBe(' three');
   });
 
-  it('DOCE-EDITING-2.3 keeps the id with the content when Enter splits at a block start', () => {
+  it('DOCE-EDITING-2.3 DOCE-EDITING-1.8 keeps the id with the content when Enter splits at a block start', () => {
     const plugins = createDocumentEditing(documentSchema, { author: () => 'writer' });
     const heading: StoredNode = {
       type: 'heading',

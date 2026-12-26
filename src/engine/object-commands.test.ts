@@ -80,7 +80,7 @@ const marksAt = (next: EditorState) =>
     .sort();
 
 describe('object commands', () => {
-  it('DOCE-OBJECTS-1.1 turns the selected lines into a code block and sets its language', () => {
+  it('DOCE-OBJECTS-1.1 DOCE-OBJECTS-2.3 turns the selected lines into a code block and sets its language', () => {
     let state = stateOf(paragraph('let a = 1;'), paragraph('let b = 2;'), paragraph('After'));
     const from = find(state, 'let a');
     const to = find(state, 'b = 2;') + 'b = 2;'.length;

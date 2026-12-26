@@ -11,7 +11,7 @@ A live spreadsheet range is an embed of the host's kind, such as `spreadsheet`: 
 The document schema shall hold an `embed` block at ordinal 460 (`DOCUMENT_NODE_ORDER.embed`), holding paragraphs, headings, lists, tables, figures, display math, code and rules, but no other embed, with the element attributes and its own: `kind`, the host's kind of content; `source`, the host's id of the content within its kind; `snapshot`, the host's id of the state of the content it shows (null for none); `label`, how the editor names the content; and `pinned`, whether it stays at the state it shows rather than following its content (DOCE-EMBEDS-3.4). It shall be stored under the name `embed` with those attributes, and written as a `div` with the `de-embed` class and `data-embed-kind`, `data-embed-source`, `data-embed-label` and, when set, `data-embed-snapshot` and `data-embed-pinned` (`true`), which it is read from. It is isolating, so editing commands never join its blocks with the blocks around it. Its `source` is required, as only a host makes an embed: ProseMirror never wraps pasted or inserted content in an embed of its own making, such as a bare code block, which the stored format, where an embed without a source is unreadable, could not read back (DOCE-EDITING-5.7). A host's own domain nodes stay at the free ordinals (DOCE-SCHEMA-1.2); an embed's kind, not a node type, says what it shows.
 
 Implementation: `src/model/schema/embed-nodes.ts`, `src/model/schema/node-order.ts`, `src/model/schema/document-schema.ts`
-Verification: `src/engine/embeds.test.ts`
+Verification: `src/engine/embeds.test.ts`, `src/model/schema/schema-fingerprint.test.ts`, `src/engine/paste-round-trip.test.ts`
 
 ### DOCE-EMBEDS-1.2 - Inserting an embed
 
@@ -45,7 +45,7 @@ Verification: `src/engine/embed-inline.test.ts`, `e2e/host-services.spec.ts`, `s
 `createEmbeds()`, which the editing extension installs (DOCE-EDITING-3.1, priority 513), shall refuse a writer's change (`isWritersChange`) that changes what an embed holds (`isEmbedChange`): a step whose range starts or ends inside an embed, typing, marking text, setting a node's attributes other than a table's presentation (DOCE-EMBEDS-2.3), setting an inline embed's attributes, adding or removing a table's rows and columns, or a deletion reaching into it. A mark set or taken off across a whole embed, as one taken off a selection of all the text is, changes what it holds too and is refused. Any other range around a whole embed, which adds, moves or deletes it, passes, as do comment highlights, undo and redo, remote, derived and system changes, and the host's own changes made through the embed commands (`refreshEmbedStatus`, `setEmbedPinned`). A refused change is dropped whole, so a command that changes text first asks `isHostContentAt(doc, pos)`, which tells whether a position is inside content the host owns, an embed's or a script block's output (DOCE-OBJECTS-4.3), and leaves that content out.
 
 Implementation: `src/engine/embeds.ts`, `src/engine/host-content.ts`, `src/engine/document-editing.ts`
-Verification: `src/engine/embeds.test.ts`, `src/engine/host-content.test.ts`
+Verification: `src/engine/embeds.test.ts`, `src/engine/host-content.test.ts`, `src/engine/features.test.ts`
 
 ### DOCE-EMBEDS-2.2 - Pasting embeds as their content
 

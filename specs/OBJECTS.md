@@ -9,7 +9,7 @@ Inserting and changing the document's objects: code blocks and linked code, inli
 `insertCodeBlock(language)` shall put a code block holding exactly the text selected, line by line, in its place, leaving the rest of the blocks it came from before and after it, or insert an empty code block where a new block goes; the caret ends inside the block at the end of its text, so the next key edits the code and never the block after it. Mod-Alt-C inserts one. `setCodeLanguage(language)` sets the language of the code block or linked code holding, or selected at, the selection. When all page bodies are selected, the code block takes their body text in order, separated by line breaks, and replaces only the selected bodies.
 
 Implementation: `src/engine/object-commands.ts`, `src/engine/code-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.2 - Linked code
 
@@ -25,7 +25,7 @@ Inserting inline math over selected page bodies replaces their content and selec
 `insertMath(latex, { display })` shall insert math written as LaTeX, inline in place of the selection or as a block where a new block goes, and select it; empty LaTeX is refused. `setMathSource(latex)` sets the LaTeX of the math selected, and empty LaTeX deletes it; `convertMath` turns inline math into a block after its paragraph, or a block into inline math in a paragraph of its own, and is refused where its container takes no such block, as in a footnote.
 
 Implementation: `src/engine/object-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.4 - Figures
 
@@ -41,14 +41,14 @@ Verification: `src/engine/object-commands.test.ts`, `src/components/document-edi
 `insertContents(kind, depth)` shall insert a list of contents of a kind (DOCE-CONTENTS) where a new block goes, selected, and `setContentsDepth(depth)` set the deepest heading level the list selected shows. `insertCharacter(character)` types a character, such as a symbol from a picker, in the formatting at the caret.
 
 Implementation: `src/engine/object-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.6 - Links
 
 `setLink(href)` shall link the selected text to an address, or change the address of the link at the caret, the whole link; at a caret outside a link it types the address, linked, with the formatting at the caret and in one step, which suggest mode records as an insertion (DOCE-SUGGESTIONS-1.1). An empty address removes the link, and an address a link may not hold (DOCE-SCHEMA-3.8) is refused. `linkAt(state)` gives the address of the link at the selection. A link applied to or removed from all selected page bodies affects each body range.
 
 Implementation: `src/engine/object-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.7 - Typeset math
 
@@ -113,7 +113,7 @@ Verification: `e2e/captions.spec.ts`, `e2e/template-content.spec.ts`
 A code block's caption shall be edited in place as a table's is (DOCE-OBJECTS-2.5), with no field over it: `editCaption` selects its text, a press on its line puts the caret in it, and a press on the code's padding or gutter puts the caret in the code (DOCE-OBJECTS-3.4). A code block is made with its empty caption however it is made: `insertCodeBlock`, the ` ``` ` typing shortcut (DOCE-EDITING-6.1), a pasted `<pre>`, which reads the caption line or `data-code-caption-text` an older copy carries, script output and the readers. A code block split across pages repeats its caption on each later part, which shows its text and is not edited, and joins back whole (DOCE-PAGINATION-1).
 
 Implementation: `src/model/schema/code-nodes.ts`, `src/model/schema/caption-holder.ts`, `src/engine/code-commands.ts`, `src/engine/typing-rules.ts`, `src/engine/object-views.ts`
-Verification: `src/components/document-editor/object-editors.test.tsx`
+Verification: `src/model/schema/code-nodes.test.ts`, `src/engine/object-commands.test.ts`, `src/engine/typing-rules.test.ts`, `src/components/document-editor/object-editors.test.tsx`, `e2e/objects.spec.ts`
 
 ### DOCE-OBJECTS-2.4 - Caption lines outside the editor
 
@@ -127,7 +127,7 @@ Verification: `src/model/schema/caption-text.test.ts`
 A table's, a figure's or a code block's caption shall be edited as any text of the document, in place: the caret goes into it as into a paragraph, and what the writer types, pastes, undoes or another writer changes is in the document at once. A caption is one line: Enter and Shift-Enter add nothing in it, and Backspace at its start and Delete at its end join it to nothing. `editCaption`, given the view, selects the caption's text and shows the caption, hidden or not. Select All in a caption selects its text, and a second Select All everything. A press on a figure's image selects the figure. A pasted table without its caption, or an HTML table, reads as a table with its HTML caption or an empty one.
 
 Implementation: `src/engine/caption-editing.ts`, `src/engine/object-views.ts`, `src/engine/document-editing.ts`, `src/model/schema/caption-nodes.ts`
-Verification: `src/engine/caption-editing.test.ts`, `e2e/captions.spec.ts`, `e2e/session.spec.ts`
+Verification: `src/engine/caption-editing.test.ts`, `e2e/captions.spec.ts`, `e2e/session.spec.ts`, `e2e/objects.spec.ts`
 
 ## DOCE-OBJECTS-3 - Object views
 

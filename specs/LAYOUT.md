@@ -82,7 +82,7 @@ Verification: `src/engine/layout-sections.test.ts`
 Hard breaks and inline objects separate words on either side. An apostrophe within a word belongs to that word. An inline equation separates words even when its source contains text. Its source contributes no words.
 
 Implementation: `src/model/document-words.ts`
-Verification: `src/model/layout/layout-sections.test.ts`, `src/model/document-words.test.ts`
+Verification: `src/model/layout/layout-sections.test.ts`, `src/engine/writing-helpers.test.ts`, `src/model/document-words.test.ts`
 
 ## DOCE-LAYOUT-4 - Web layout
 

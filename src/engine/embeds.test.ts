@@ -227,7 +227,7 @@ describe('embed lock', () => {
     expect(textOf(embedOf(remote).node)).toBe('xPumpValve');
   });
 
-  it('DOCE-EMBEDS-2.1 gives the elements of a pasted copy of an embed ids of their own', () => {
+  it('DOCE-EMBEDS-2.1 DOCE-EDITING-1.1 gives the elements of a pasted copy of an embed ids of their own', () => {
     const state = openedWith(STORED);
     const { node } = embedOf(state);
     const end = state.doc.content.size;
@@ -261,7 +261,7 @@ describe('embed lock', () => {
     expect(unwrapPastedEmbeds(whole).eq(whole)).toBe(true);
   });
 
-  it('DOCE-EMBEDS-2.2 pastes an embed of a kind the host does not embed as its content', () => {
+  it('DOCE-EMBEDS-2.2 DOCE-EDITING-5.1 pastes an embed of a kind the host does not embed as its content', () => {
     const plugins = createDocumentEditing(documentSchema, {
       pasteFilters: [pasteEmbedsOfKinds([KIND])],
     });

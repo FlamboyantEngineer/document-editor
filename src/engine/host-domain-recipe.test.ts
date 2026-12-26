@@ -106,7 +106,7 @@ describe('host domain nodes', () => {
     expect(table?.attrs).toMatchObject({ sourceId: 'set-7', sourceSnapshot: 'snap-3' });
   });
 
-  it('DOCE-SCHEMA-1.3 reads an inline atom as its text in search, proofing and the catalog', () => {
+  it('DOCE-SCHEMA-1.3 DOCE-PROOFING-1.1 DOCE-SEARCH-1.1 reads an inline atom as its text in search, proofing and the catalog', () => {
     const doc = read();
     const state = EditorState.create({ doc, plugins: [createSearch()] });
     let searched = state;

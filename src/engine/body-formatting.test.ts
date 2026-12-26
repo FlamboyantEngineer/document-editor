@@ -45,7 +45,7 @@ const chrome = (state: EditorState) =>
   );
 
 describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
-  it('formats every body’s text and headings and clears only their formatting', () => {
+  it('DOCE-EDITING-2.1 formats every body’s text and headings and clears only their formatting', () => {
     const start = selected();
     const strong = documentSchema.marks.strong;
     const heading = documentSchema.nodes.heading;
@@ -62,7 +62,7 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     for (const state of [bold, headings, plain]) expect(chrome(state)).toEqual(chrome(start));
   });
 
-  it('updates links, paragraph levels and custom styles in both bodies', () => {
+  it('DOCE-EDITING-2.1 DOCE-OBJECTS-1.6 updates links, paragraph levels and custom styles in both bodies', () => {
     const start = selected();
     const href = 'https://example.org/';
     const linked = run(start, setLink(href));
@@ -113,14 +113,14 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     expect(chrome(state)).toEqual(chrome(start));
   });
 
-  it('types a picked symbol in place of the selected bodies', () => {
+  it('DOCE-OBJECTS-1.5 types a picked symbol in place of the selected bodies', () => {
     const start = selected();
     const state = run(start, insertCharacter('Ω'));
     expect(bodies(state).map((node) => node.textContent)).toEqual(['Ω', '']);
     expect(chrome(state)).toEqual(chrome(start));
   });
 
-  it('keeps a selected paragraph’s formatting on a picked symbol', () => {
+  it('DOCE-OBJECTS-1.5 keeps a selected paragraph’s formatting on a picked symbol', () => {
     const strong = documentSchema.marks.strong;
     if (!strong) throw new Error('Missing bold');
     const start = run(selected(documentWithRegions('First')), toggleMark(strong));
@@ -133,7 +133,7 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     expect(chrome(state)).toEqual(chrome(start));
   });
 
-  it('selects the new inline math after replacing all body text with it', () => {
+  it('DOCE-OBJECTS-1.3 selects the new inline math after replacing all body text with it', () => {
     const start = selected();
     const state = run(start, insertMath('x^2'));
     expect(bodies(state).map((node) => node.textContent)).toEqual(['x^2', '']);
@@ -142,7 +142,7 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     expect(chrome(state)).toEqual(chrome(start));
   });
 
-  it('turns selected body text into one code block without taking page chrome', () => {
+  it('DOCE-OBJECTS-1.1 turns selected body text into one code block without taking page chrome', () => {
     const start = selected();
     const state = run(start, insertCodeBlock());
     expect(bodies(state).map((node) => [node.type.name, node.textContent])).toEqual([
@@ -152,7 +152,7 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     expect(chrome(state)).toEqual(chrome(start));
   });
 
-  it('wraps each selected body in its own list, including checklists', () => {
+  it('DOCE-EDITING-7.1 wraps each selected body in its own list, including checklists', () => {
     const start = selected();
     const bullets = documentSchema.nodes.bullet_list;
     if (!bullets) throw new Error('Missing list');
@@ -175,7 +175,7 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     }
   });
 
-  it('keeps checked items and wraps plain blocks when the selected bodies have mixed lists', () => {
+  it('DOCE-EDITING-7.1 keeps checked items and wraps plain blocks when the selected bodies have mixed lists', () => {
     const start = selected();
     const bullets = documentSchema.nodes.bullet_list;
     const [first] = start.selection.ranges;

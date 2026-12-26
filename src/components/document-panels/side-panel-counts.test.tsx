@@ -149,7 +149,7 @@ const row = (label: string) =>
   within(panel('Details')).getByText(label).closest('[role="row"], div, dt')?.parentElement;
 
 describe('the side panels as the writer types', () => {
-  it('DOCE-EDITOR-8.5 draws nothing in the panels for a letter typed inside a word, though written inline', async () => {
+  it('DOCE-EDITOR-8.5 DOCE-OUTLINE-1.5 draws nothing in the panels for a letter typed inside a word, though written inline', async () => {
     render(<Editor end="properties" />);
     await panelsDrawnBy(typeAfter('Alp', ''));
     for (const letter of ['x', 'y', 'z']) {
@@ -158,7 +158,7 @@ describe('the side panels as the writer types', () => {
     }
   });
 
-  it('DOCE-OUTLINE-2.1 draws the outline alone for a letter typed in a heading, with its new text', async () => {
+  it('DOCE-OUTLINE-2.1 DOCE-OUTLINE-1.5 draws the outline alone for a letter typed in a heading, with its new text', async () => {
     render(<Editor end="properties" />);
     await panelsDrawnBy(typeAfter('Detai', ''));
     const drawn = await panelsDrawnBy(typeAfter('Detai', 'x'));

@@ -80,7 +80,7 @@ async function dragAcrossSections(page: Page, layout: 'page' | 'web') {
   return { stored, before };
 }
 
-test('DOCE-PAGINATION-7.11 composes at a pointer selection across split pages and an optional section', async ({
+test('DOCE-PAGINATION-7.11 DOCE-EDITING-2.6 composes at a pointer selection across split pages and an optional section', async ({
   page,
 }) => {
   const { stored, before } = await dragAcrossSections(page, 'page');
@@ -107,7 +107,7 @@ test('DOCE-PAGINATION-7.11 composes at a pointer selection across split pages an
 });
 
 for (const layout of ['page', 'web'] as const) {
-  test(`DOCE-PAGINATION-7.11 types after undoing and redoing a rule pasted over sections in ${layout} layout`, async ({
+  test(`DOCE-PAGINATION-7.11 DOCE-EDITING-2.6 types after undoing and redoing a rule pasted over sections in ${layout} layout`, async ({
     context,
     page,
   }) => {

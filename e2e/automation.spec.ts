@@ -5,7 +5,7 @@ const content = (page: Page) => page.locator('.de-document-editor__content');
 const report = (page: Page) => page.getByRole('status', { name: 'Agent report' });
 
 test.describe('automation', () => {
-  test('DOCE-AUTOMATION-2.1 an agent suggests a rewrite on the live document', async ({
+  test('DOCE-AUTOMATION-2.1 DOCE-AUTOMATION-1.5 an agent suggests a rewrite on the live document', async ({
     lab,
     page,
   }) => {
@@ -21,7 +21,7 @@ test.describe('automation', () => {
     await expect(inserted).toHaveCount(0);
   });
 
-  test('DOCE-AUTOMATION-2.1 an agent edits directly and comments by element id', async ({
+  test('DOCE-AUTOMATION-2.1 DOCE-AUTOMATION-1.5 an agent edits directly and comments by element id', async ({
     lab,
     page,
   }) => {

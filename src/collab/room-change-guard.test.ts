@@ -476,7 +476,7 @@ describe('room change guard', () => {
       room.handle.release();
     });
 
-    it('holds no footnote number: one a writer sets is no change, so nothing reaches the room', async () => {
+    it('DOCE-FOOTNOTES-2.2 holds no footnote number: one a writer sets is no change, so nothing reaches the room', async () => {
       const room = await footnoteRoom('owner');
       for (const token of ['suggester', 'editor']) {
         const writer = joinAs(room, token);
@@ -492,7 +492,7 @@ describe('room change guard', () => {
       room.handle.release();
     });
 
-    it('refuses a suggester changing a footnote’s marker, which holds no number', async () => {
+    it('DOCE-FOOTNOTES-2.2 refuses a suggester changing a footnote’s marker, which holds no number', async () => {
       const room = await footnoteRoom('owner');
       const suggester = joinAs(room, 'suggester');
       await settle();

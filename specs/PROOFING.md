@@ -9,14 +9,14 @@ A host's text proofers, such as a spelling and grammar checker and an abbreviati
 The plugin shall check the text of each textblock of the document, its pages' bodies and footnote areas, as one text per block: each object in a block, and text in code or deleted by a suggestion, reads as spaces, and an inline atom with text of its own (`leafText`) reads as that text, so each character of the text maps to the block's character or atom it reads. An inline atom marked as code or deleted reads as a space. An issue wholly in an atom's text is not shown, including a single-character value. An issue cannot mark a placeholder space for excluded content, even if the same proofer result applies to ordinary spaces in another paragraph. Ordinary text blocks use the provider offsets directly without allocating a map for each character. Page headers and footers, code blocks and display math are left out, and so is a block holding only spaces.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-text.ts`
-Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.ts`
+Verification: `src/engine/proofing.test.ts`, `src/engine/host-domain-recipe.test.ts`, `src/engine/proofing-options.test.ts`
 
 ### DOCE-PROOFING-1.2 - Results and marks
 
 A short while after the document changes, and as long after it starts (`delay`, 500 milliseconds by default), the plugin shall hand the proofers the texts it has not checked yet, one batch at a time, with a signal that aborts once the document changes again. It shall keep results by text and effective language while the document uses them. Identical paragraphs in the same language share a provider result and display their own issue marks. Each issue is marked by an inline decoration carrying `data-proofing-issue` with its kind (`spelling`, `grammar` or `style`), `data-proofing-category` with the proofer's finer category (such as `punctuation`, `capitalization` or `repeated-word`), or its kind without one, and `data-proofing-rule` with the id of the rule that found it, when it has one. `listProofingIssues(state)` lists the marked issues in document order, by where they start, then end, so issues over the same text stay apart, and `findProofingIssueAt(state, pos)` the one at a position, checking only the issue ranges touching that position. `isProofingPending(state)` is true while some text waits to be checked; it reads again only the blocks a change touched, comparing the others with the document it read before rather than looking each one up, so the status reads it on every key cheaply. A check that fails marks nothing in its texts, which count as checked. The state the editor's pages are laid out from does not proof.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-commands.ts`, `src/engine/proofing-pending.ts`, `src/utils/changed-children.ts`, `src/components/document-editor/use-document-layout.ts`
-Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.ts`, `src/engine/proofing-pending.test.ts`
+Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`, `src/engine/proofing-options.test.ts`, `src/engine/proofing-pending.test.ts`
 
 ### DOCE-PROOFING-1.3 - Changed text
 
@@ -44,7 +44,7 @@ Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.t
 `proofer` may be several proofers: each checks every batch, and their issues are marked together, each remembering its proofer. A proofer that fails marks nothing, and the state's `status` says whether all proofers answered the latest check (`ready`), some (`degraded`) or none (`unavailable`), and its `reason` why one did not, as the failed proofer's `HostError` message says (such as `timeout` or `not-configured`), a proofer that throws or rejects failing as `unavailable` (DOCE-HOST-1.29); its texts count as checked, and `recheckProofing` checks every text again. A change `isRemote` reports, such as a collaborator's, never aborts a running check.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-view.ts`, `src/engine/proofing-commands.ts`
-Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.ts`
+Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`, `src/engine/proofing-options.test.ts`
 
 ### DOCE-PROOFING-1.7 - Technical tokens
 
@@ -95,7 +95,7 @@ Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.t
 `replaceAllProofingIssues(issue, replacement)` shall replace the editable marked issues with the same text and rule, or the same text and kind without a rule, as one change. Locked ranges, ranges containing inline objects and host-owned content stay marked. The command is refused when no editable range is left and skips any range the host locks during the batch. A range is replaced once even if several proofers report it. When editable ranges overlap, the first range in document order is replaced and the overlapping ones are skipped. Each replacement keeps the marks on its range’s first character (DOCE-PROOFING-2.1). An empty replacement deletes the chosen ranges. `countAlikeIssues` counts matching non-overlapping ranges before checking whether they are editable.
 
 Implementation: `src/engine/proofing-commands.ts`, `src/engine/replace-text.ts`
-Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.ts`
+Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.ts`, `e2e/proofing.spec.ts`
 
 ### DOCE-PROOFING-2.5 - Ignoring once
 
@@ -109,14 +109,14 @@ Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.t
 `disableProofingRule(issue)` shall stop marking the issues its rule finds, and tell its proofer (`ignoreRule`) when that keeps the reader's choice.
 
 Implementation: `src/engine/proofing-commands.ts`
-Verification: `src/engine/proofing.test.ts`
+Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`
 
 ### DOCE-PROOFING-2.7 - The language
 
 `setProofingLanguage(language)` shall check every text again in the language picked, and is refused for the language already used. `listProofingLanguages(state)` lists the languages the proofers offer, each once.
 
 Implementation: `src/engine/proofing-commands.ts`
-Verification: `src/engine/proofing.test.ts`
+Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`
 
 ### DOCE-PROOFING-2.8 - Keeping the reader's decisions
 

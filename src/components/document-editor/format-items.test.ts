@@ -21,7 +21,7 @@ function selected(markup: string, from: number, to: number) {
 }
 
 describe('format buttons', () => {
-  it('DOCE-EDITING-2.6 applies and lifts numbered or bulleted lists across all selected bodies', () => {
+  it('DOCE-EDITING-2.6 DOCE-EDITING-2.1 DOCE-EDITING-7.1 applies and lifts numbered or bulleted lists across all selected bodies', () => {
     const doc = documentWithRegions('First', 'Last');
     const selection = createBodySelection(doc);
     if (!selection) throw new Error('Missing body selection');

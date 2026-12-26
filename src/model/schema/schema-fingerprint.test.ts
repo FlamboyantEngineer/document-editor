@@ -188,7 +188,7 @@ function schemaFingerprint(schema: Schema) {
 }
 
 describe('schema fingerprint', () => {
-  it('DOCE-FORMAT-7.1 matches the committed fingerprint of the document schema', async () => {
+  it('DOCE-FORMAT-7.1 DOCE-EMBEDS-1.1 matches the committed fingerprint of the document schema', async () => {
     await expectJsonSnapshot(
       schemaFingerprint(documentSchema),
       './schema-fingerprint.snapshot.json',

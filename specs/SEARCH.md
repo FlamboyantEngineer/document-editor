@@ -11,7 +11,7 @@ Finding and replacing text in a document. Two searches run side by side, each a 
 By default, the editor shall search the displayed reading (DOCE-EDITOR-6.5), including the previews and headings of results. A change of reading refreshes active searches. A host may explicitly request the stored text with `setSearch(query, { model: true })`. A search without an editor reading uses all revisions. Match positions always address the stored document. A result across hidden content carries its visible `parts` and marks only those runs. The incremental typing rule above applies to the stored reading. When projecting changes alters the document, refresh matches against the new reading.
 
 Implementation: `src/engine/search.ts`, `src/engine/search-state.ts`, `src/engine/search-matches.ts`, `src/engine/search-text.ts`, `src/engine/editor-reading.ts`, `src/engine/search-reading.ts`, `src/engine/suggestion-reading.ts`, `src/engine/search-results.ts`, `src/components/document-editor/layout-markup.ts`
-Verification: `src/engine/search.test.ts`, `src/engine/search-matches.test.ts`, `src/engine/search-drawn.test.ts`, `src/engine/editor-reading.test.ts`
+Verification: `src/engine/search.test.ts`, `src/engine/search-matches.test.ts`, `src/engine/search-drawn.test.ts`, `src/engine/host-domain-recipe.test.ts`, `e2e/chrome-typing.performance.spec.ts`, `src/engine/editor-reading.test.ts`
 
 ### DOCE-SEARCH-1.2 - Moving between matches
 
@@ -27,7 +27,7 @@ Verification: `src/engine/search.test.ts`, `e2e/reveal.spec.ts`
 A hit spanning hidden content remains available for navigation. Neither replacement command may replace it because a single edit would also replace the hidden content. For a live view, `replaceAllMatchesWithResult(view, replacement, { scope, onCommit })` returns a status (`committed`, `pending` or `refused`), the committed replacement count, the skipped count and the number of locked matches. The callback receives the final counts once on commitment. The command form remains suitable for command chains.
 
 Implementation: `src/engine/search.ts`, `src/engine/search-state.ts`, `src/engine/search-text.ts`, `src/engine/replace-text.ts`, `src/engine/dispatch-receipt.ts`
-Verification: `src/engine/search.test.ts`, `src/engine/search-perf.test.ts`, `src/engine/editor-reading.test.ts`
+Verification: `src/engine/search.test.ts`, `src/engine/search-perf.test.ts`, `e2e/search.spec.ts`, `src/engine/editor-reading.test.ts`
 
 ### DOCE-SEARCH-1.4 - Locked content
 
