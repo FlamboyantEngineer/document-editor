@@ -71,7 +71,7 @@ describe('regression set', () => {
   });
 
   it.each(documents)(
-    'DOCE-FORMAT-1.1 reads $name and writes it back to the same bytes',
+    'DOCE-FORMAT-1.1 DOCE-TEMPLATES-11.1 reads $name and writes it back to the same bytes',
     async ({ text, file }) => {
       const doc = readDocumentFile(file, documentSchema).doc;
       expect(await committedJson(writeDocumentFile(doc, { template: file.template }))).toBe(text);
@@ -84,9 +84,12 @@ describe('regression set', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it.each([...templates.values()])('DOCE-FORMAT-2.4 template $id is valid', (template) => {
-    expect(validateTemplateFile(template, { schema: documentSchema })).toEqual([]);
-  });
+  it.each([...templates.values()])(
+    'DOCE-FORMAT-2.4 DOCE-FORMAT-2.5 template $id is valid',
+    (template) => {
+      expect(validateTemplateFile(template, { schema: documentSchema })).toEqual([]);
+    },
+  );
 
   it.each(documents)(
     'DOCE-FORMAT-3.2 $name uses a template of the set and only its sections',

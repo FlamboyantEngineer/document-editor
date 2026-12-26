@@ -166,7 +166,7 @@ describe('ScriptDialog', () => {
     expect(host.run).toHaveBeenCalledTimes(1);
   });
 
-  it('DOCE-EDITOR-4.9 stops the preview run asked when the script changes', async () => {
+  it('DOCE-EDITOR-4.9 DOCE-HOST-1.30 stops the preview run asked when the script changes', async () => {
     const user = userEvent.setup();
     const signals: AbortSignal[] = [];
     const host = {
@@ -204,7 +204,7 @@ describe('ScriptDialog', () => {
     expect(host.run).not.toHaveBeenCalled();
   });
 
-  it("DOCE-HOST-1.11 tells the host's check which block the script is for, in the document as it is", async () => {
+  it("DOCE-HOST-1.11 DOCE-HOST-1.30 tells the host's check which block the script is for, in the document as it is", async () => {
     const user = userEvent.setup();
     const host = {
       ...runner(),

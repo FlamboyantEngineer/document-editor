@@ -789,7 +789,7 @@ describe('DocumentEditor', () => {
     });
   });
 
-  it('DOCE-PAGINATION-12.5 lays out and draws a family no host file serves in the served body family, and says so', async () => {
+  it('DOCE-PAGINATION-12.5 DOCE-EDITOR-7.3 lays out and draws a family no host file serves in the served body family, and says so', async () => {
     const handle = createRef<DocumentEditorHandle>();
     const template = { ...TEMPLATE, styles: { paragraph: { font: 'Unserved Face' } } };
     // The host serves every family asked for but this one.
@@ -825,7 +825,7 @@ describe('DocumentEditor', () => {
     await expect(handle.current?.exportSnapshot()).resolves.not.toContain('Unserved Face');
   });
 
-  it('DOCE-PAGINATION-12.5 DOCE-PAGINATION-13.2 DOCE-EDITOR-6.26 waits for a revisited template’s pending fonts', async () => {
+  it('DOCE-PAGINATION-12.5 DOCE-PAGINATION-13.2 DOCE-EDITOR-6.26 DOCE-EDITOR-7.3 waits for a revisited template’s pending fonts', async () => {
     const handle = createRef<DocumentEditorHandle>();
     const later = {
       ...TEMPLATE,

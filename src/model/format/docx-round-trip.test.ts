@@ -213,7 +213,7 @@ describe('round trips of individual blocks', () => {
     expect(read.value.comments).toMatchObject([{ quote: 'Quoted', entries }]);
   });
 
-  it('DOCE-FORMAT-5.8 keeps both spans of a merged cell without adding cells', async () => {
+  it('DOCE-FORMAT-5.8 DOCE-IMPORT-2.4 keeps both spans of a merged cell without adding cells', async () => {
     const wide = cellWith('Merged', { colspan: 2, rowspan: 2, colwidth: [90, 130] });
     const first = cellWith('First row', { colwidth: [140] });
     const second = cellWith('Second row', { colwidth: [140] });

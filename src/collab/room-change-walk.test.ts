@@ -156,7 +156,7 @@ describe('what a change of a room’s content needs', () => {
     expect(room.run(joinBackward, { select: ['rld', 0], suggesting: 'w1' })).toBe('suggest');
   });
 
-  it('DOCE-COLLAB-6.6 reads a suggested join as suggest, and deciding it as decide', () => {
+  it('DOCE-COLLAB-6.6 DOCE-SUGGESTIONS-1.9 reads a suggested join as suggest, and deciding it as decide', () => {
     const room = createRoom('hello world', 'second line', 'third line', 'fourth line');
     room.as('w1');
     expect(room.run(joinBackward, { select: ['second', 0], suggesting: 'w1' })).toBe('suggest');

@@ -80,7 +80,7 @@ describe('figure nodes', () => {
     expect(findNode(parseMarkup(other), 'figure')?.attrs).toMatchObject({ width: 64, height: 48 });
   });
 
-  it('DOCE-SCHEMA-3.3 stores an uploaded figure as its asset and previews it where the host says', () => {
+  it('DOCE-SCHEMA-3.3 DOCE-SCHEMA-1.4 stores an uploaded figure as its asset and previews it where the host says', () => {
     const html = `<figure data-figure-width="40" data-figure-height="30" data-file-asset-id="a1" data-snapshot-id="s1" data-figure-src="/old/address" data-figure-type="image"><img src="/old/address" alt="figure">${CAPTION}</figure>`;
     const figure = findNode(parseMarkup(html), 'figure');
     expect(figure?.attrs).toMatchObject({ src: '', fileAssetId: 'a1', snapshotId: 's1' });

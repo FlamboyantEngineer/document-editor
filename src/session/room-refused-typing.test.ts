@@ -202,7 +202,7 @@ describe('typing in an insertion the room refused', () => {
     expect(withRefusedTyping(state, again, owner)).toEqual({ state, added: [] });
   });
 
-  it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 writes an editor’s typing inside a deletion suggested meanwhile again outside it', async () => {
+  it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 DOCE-COLLAB-4.15 writes an editor’s typing inside a deletion suggested meanwhile again outside it', async () => {
     const room = guardedRoom();
     const ada = openAs('ada');
     const grace = openAs('grace');

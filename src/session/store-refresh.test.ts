@@ -596,7 +596,7 @@ it('DOCE-SESSION-1.5 DOCE-SESSION-7.1 follows the template a remote save pinned'
 let release = () => undefined as void;
 
 describe('store-mode refresh', () => {
-  it('DOCE-SESSION-7.1 applies a metadata-only save without writing the old values back', async () => {
+  it('DOCE-SESSION-7.1 DOCE-SESSION-7.2 applies a metadata-only save without writing the old values back', async () => {
     const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
     const session = open(host);
     await session.ready;

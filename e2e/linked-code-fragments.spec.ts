@@ -93,7 +93,7 @@ test.describe('split linked code', () => {
     }
   });
 
-  test('DOCE-OBJECTS-3.1 keeps a continued fragment drawn as it was when it is selected', async ({
+  test('DOCE-OBJECTS-3.1 DOCE-PAGINATION-7.14 keeps a continued fragment drawn as it was when it is selected', async ({
     page,
   }) => {
     await openStress(page);
@@ -115,7 +115,7 @@ test.describe('split linked code', () => {
     expect((await shape(first)).markup).toBe(firstBefore.markup);
   });
 
-  test('DOCE-OBJECTS-1.2 refuses typing, replacement and composition on a continued fragment alone on its page, and Enter adds a paragraph after', async ({
+  test('DOCE-OBJECTS-1.2 DOCE-PAGINATION-7.14 refuses typing, replacement and composition on a continued fragment alone on its page, and Enter adds a paragraph after', async ({
     page,
   }) => {
     await openStress(page);
@@ -149,7 +149,7 @@ test.describe('split linked code', () => {
     expect(after[at]).toEqual(before[at]);
   });
 
-  test('DOCE-EDITOR-3.8 edits and deletes the whole linked block from a continued fragment', async ({
+  test('DOCE-EDITOR-3.8 DOCE-PAGINATION-7.14 edits and deletes the whole linked block from a continued fragment', async ({
     page,
   }) => {
     await openStress(page);

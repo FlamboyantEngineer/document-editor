@@ -9,7 +9,7 @@ A document is a run of sections (`page_section`). A section may name one of its 
 `createDocumentSections({ template })` shall give a plugin that sets, on each section naming a template section, that scope's template properties (the `--doc-*` values of DOCE-TEMPLATES-5) as its `style`, `data-numbering="restart"` where the section restarts numbering (DOCE-TEMPLATES-2.2), and `contenteditable="false"` where the template section is not editable. A section naming no template section, or one the template lacks, shall take the document's values. The editor shall set the values again when the template changes; the plugin's key stays internal (DOCE-ENTRY-3.3).
 
 Implementation: `src/engine/document-sections.ts`, `src/components/document-editor/layout-own-plugins.ts`
-Verification: `src/engine/document-sections.test.ts`, `src/collab/editor-upkeep-room.test.ts`, `src/collab/action-sweep-upkeep.test.ts`
+Verification: `src/engine/document-sections.test.ts`
 
 ### DOCE-SECTIONS-1.2 - Section headers and footers
 

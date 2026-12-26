@@ -534,7 +534,7 @@ const parts = (split: ReturnType<typeof splitContainer>) =>
 const column = (id: string, children: Node[]) => node('layout_column', { dataId: id }, children);
 
 describe('script block and layout section splits', () => {
-  it('DOCE-PAGINATION-4.6 splits a script block’s output between and through its blocks, and joins it back', () => {
+  it('DOCE-PAGINATION-4.6 DOCE-PAGINATION-1.8 splits a script block’s output between and through its blocks, and joins it back', () => {
     const text = words(10);
     const script = node('script_block', { dataId: 's1', script: 'report()' }, [
       paragraph('Lead', { dataId: 'p1' }),
@@ -567,7 +567,7 @@ describe('script block and layout section splits', () => {
     expect(LAYOUT_RULES.script_block?.keepsWithHeading).toBe(true);
   });
 
-  it('DOCE-PAGINATION-4.7 splits a layout section by splitting every column at one height', () => {
+  it('DOCE-PAGINATION-4.7 DOCE-PAGINATION-1.8 splits a layout section by splitting every column at one height', () => {
     const section = node('layout_section', { dataId: 'ls1', preset: 'halves' }, [
       column('c1', [paragraph('A', { dataId: 'a' }), paragraph('B', { dataId: 'b' })]),
       column('c2', [
@@ -592,7 +592,7 @@ describe('script block and layout section splits', () => {
     expect(LAYOUT_RULES.layout_section?.keepsWithHeading).toBe(true);
   });
 
-  it('DOCE-PAGINATION-4.7 splits a layout column through a paragraph and joins it back', () => {
+  it('DOCE-PAGINATION-4.7 DOCE-PAGINATION-1.8 splits a layout column through a paragraph and joins it back', () => {
     const text = words(10);
     const section = node('layout_section', { dataId: 'ls1' }, [
       column('c1', [paragraph(text, { dataId: 'p1' })]),

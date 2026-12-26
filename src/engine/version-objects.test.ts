@@ -66,7 +66,7 @@ const block = (source: string): StoredNode => ({
 });
 
 describe('objects in a comparison', () => {
-  it('DOCE-VERSIONS-2.1 marks an equation whose text changed whole, never its words', () => {
+  it('DOCE-VERSIONS-2.1 DOCE-VERSIONS-3.2 marks an equation whose text changed whole, never its words', () => {
     const older = read(paragraph('a0000001', text('Only '), math('x^2'), text(' changes.')));
     const newer = read(paragraph('a0000001', text('Only '), math('x^3'), text(' changes.')));
     expect(drawn(older, newer, 'markup')).toEqual([
@@ -116,7 +116,7 @@ describe('objects in a comparison', () => {
     expect(removed?.from).toBe(start);
   });
 
-  it('DOCE-VERSIONS-2.1 marks a display equation whole, with no lines', () => {
+  it('DOCE-VERSIONS-2.1 DOCE-VERSIONS-3.2 marks a display equation whole, with no lines', () => {
     expect(drawn(read(block('a^2')), read(block('a^3')), 'markup')).toEqual([
       'math_display {"data-diff-change":"modification","data-diff-object":"modification"}',
     ]);

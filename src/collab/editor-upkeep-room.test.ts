@@ -115,7 +115,7 @@ const UPDATES = [
 
 describe('Update references over another writer’s pending suggestion', () => {
   it.each(UPDATES)(
-    'DOCE-REFERENCES-1.8 by $kind leaves a reference holding $what as it reads',
+    'DOCE-REFERENCES-1.8 DOCE-EDITOR-4.17 by $kind leaves a reference holding $what as it reads',
     ({ rights, suggest }) => {
       const room = guardedWritersOn(
         crossReferences(),

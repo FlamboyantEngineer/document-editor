@@ -97,7 +97,7 @@ const asShapePath = (path: string[]) =>
 const offered = (path: string) => !NOT_IN_EDITOR.some((rule) => rule.test(path));
 
 describe('TEMPLATE_SECTIONS', () => {
-  it('DOCE-TEMPLATE-EDITOR-1.9 has a row for every setting of the template format', () => {
+  it('DOCE-TEMPLATE-EDITOR-1.9 DOCE-TEMPLATE-EDITOR-1.12 has a row for every setting of the template format', () => {
     // The contents section shows every list's settings or one kind's, and one level's at a time.
     const contents = [null, ...CONTENTS_KINDS.map(([kind]) => kind)].flatMap((kind) =>
       [0, 1, 2, 3, 4, 5].map((level) => contentsSettings(kind, level)),

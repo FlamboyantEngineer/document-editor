@@ -36,7 +36,7 @@ describe('page nodes', () => {
     expect(roundTrip(once)).toBe(once);
   });
 
-  it('DOCE-SCHEMA-3.1 keeps a template header and holds the placeholder in an empty one', () => {
+  it('DOCE-SCHEMA-3.1 DOCE-SCHEMA-1.4 keeps a template header and holds the placeholder in an empty one', () => {
     const doc = parseMarkup(pageMarkup({ header: '<p>Title</p>' }));
     expect(findNode(doc, 'page_header')?.attrs.html).toBe('<p>Title</p>');
     expect(findNode(doc, 'page_footer')?.attrs.html).toBe('Footer (Template)');

@@ -37,7 +37,7 @@ function decorationsOf(state: ReturnType<typeof pagesState>, pos: number) {
 }
 
 describe('pagesLayout', () => {
-  it('DOCE-PAGINATION-13.2 gives each forced block with the marks the pages draw it with', () => {
+  it('DOCE-PAGINATION-13.2 DOCE-PAGINATION-11.2 gives each forced block with the marks the pages draw it with', () => {
     const doc = pagesDocument([
       page([paragraph('aaaaaaaaaabbbbbbbbbbcc', { dataId: 'p1' })]),
       page([node('heading', { level: 1, dataId: 'h1' }, [text('Scope of the plan')])]),

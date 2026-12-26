@@ -551,7 +551,7 @@ describe('reading word processing documents', () => {
     });
   });
 
-  it('DOCE-IMPORT-2.4 reads a caption before or after a code block as its caption', async () => {
+  it('DOCE-IMPORT-2.4 DOCE-IMPORT-2.10 reads a caption before or after a code block as its caption', async () => {
     const [below, above] = blocks(await read(WRITER_SHAPES));
     expect(below).toEqual({
       type: 'codeBlock',

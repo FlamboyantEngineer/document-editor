@@ -166,7 +166,7 @@ test.describe('DOCE-LABS-8.14 random documents are drawn as planned', () => {
     for (const kind of KINDS) {
       for (const seed of seedsOf(profile, kind)) {
         for (const zoom of ZOOMS) {
-          test(`DOCE-LABS-8.14 ${profile} document ${String(seed)} on the ${kind} template at ${String(zoom)}%`, async ({
+          test(`DOCE-LABS-8.14 DOCE-PAGINATION-10.4 ${profile} document ${String(seed)} on the ${kind} template at ${String(zoom)}%`, async ({
             page,
           }) => {
             // The largest documents hold some three hundred pages, each drawn on its lines.

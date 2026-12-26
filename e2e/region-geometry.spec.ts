@@ -103,7 +103,7 @@ function emptyRegionsOf(sheets: Locator) {
   );
 }
 
-test('DOCE-PAGINATION-11.10 keeps configured empty region space in the editor, viewer and PDF', async ({
+test('DOCE-PAGINATION-11.10 DOCE-TEMPLATES-6.2 DOCE-PAGINATION-10.6 keeps configured empty region space in the editor, viewer and PDF', async ({
   page,
   context,
 }) => {
@@ -177,7 +177,7 @@ test('DOCE-PAGINATION-11.10 keeps configured empty region space in the editor, v
 
 test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
   for (const name of NAMES) {
-    test(`DOCE-LABS-8.13 ${name}`, async ({ page }, testInfo) => {
+    test(`DOCE-LABS-8.13 DOCE-PAGINATION-10.6 ${name}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
       await open(page, name, 100);
       const known = KNOWN[name] ?? {};

@@ -181,7 +181,7 @@ test.describe('print on the layout engine lines', () => {
       expect(unserved(fonts), 'fonts in the PDF the host does not serve').toEqual([]);
     });
 
-    test(`DOCE-PAGINATION-13.4 DOCE-PAGINATION-13.8 prints the layout of ${name} on the computed lines in the served faces, as the editor shows it`, async ({
+    test(`DOCE-PAGINATION-13.4 DOCE-PAGINATION-13.8 DOCE-PAGINATION-13.14 prints the layout of ${name} on the computed lines in the served faces, as the editor shows it`, async ({
       page,
       context,
     }) => {

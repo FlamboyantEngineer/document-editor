@@ -96,7 +96,9 @@ test.describe('objects', () => {
     await expect(cell.locator('.footnote-reference')).toHaveCount(1);
   });
 
-  test('DOCE-FOOTNOTES-1.2 cites a footnote from a figure caption', async ({ page }) => {
+  test('DOCE-FOOTNOTES-1.2 DOCE-OBJECTS-2.5 cites a footnote from a figure caption', async ({
+    page,
+  }) => {
     const figure = await insertWidePanel(page, 'The panel');
     const caption = figure.locator('[data-doc-caption-text]');
     await caption.click();
@@ -284,7 +286,7 @@ test.describe('objects', () => {
     await expect(inline.locator('math mfrac')).toHaveCount(1);
   });
 
-  test('DOCE-EDITOR-4.5 links the selected word, and DOCE-EDITOR-3.8 removes the link', async ({
+  test('DOCE-EDITOR-4.5 DOCE-EDITOR-1.4 links the selected word, and DOCE-EDITOR-3.8 removes the link', async ({
     page,
   }) => {
     await newParagraph(page, 'Power', 'See the datasheet');
@@ -403,7 +405,7 @@ test.describe('objects', () => {
     await expect(figure).toHaveAttribute('data-figure-height', '150');
   });
 
-  test('DOCE-OBJECTS-1.11 offers edit, resize and delete on a figure, and keeps the fitted size when aligned', async ({
+  test('DOCE-OBJECTS-1.11 DOCE-EDITOR-3.1 offers edit, resize and delete on a figure, and keeps the fitted size when aligned', async ({
     page,
   }) => {
     const figure = await insertWidePanel(page, 'The panel');
@@ -693,7 +695,7 @@ test.describe('objects', () => {
     await expect(field).toBeInViewport();
   });
 
-  test('DOCE-OBJECTS-3.4 puts the caret in the code for a press on its padding or gutter, and in its caption for a press there', async ({
+  test('DOCE-OBJECTS-3.4 DOCE-OBJECTS-2.3 puts the caret in the code for a press on its padding or gutter, and in its caption for a press there', async ({
     page,
   }) => {
     await newParagraph(page, 'Power', '');
@@ -754,7 +756,7 @@ test.describe('objects', () => {
     await expect.poll(() => page.evaluate(() => String(getSelection()))).toContain('alpha');
   });
 
-  test('DOCE-OBJECTS-2.1 DOCE-FOOTNOTES-1.2 types a code block’s caption as text, bold, with a footnote cited from it', async ({
+  test('DOCE-OBJECTS-2.1 DOCE-FOOTNOTES-1.2 DOCE-OBJECTS-2.3 DOCE-OBJECTS-2.5 types a code block’s caption as text, bold, with a footnote cited from it', async ({
     page,
   }) => {
     await newParagraph(page, 'Power', '');

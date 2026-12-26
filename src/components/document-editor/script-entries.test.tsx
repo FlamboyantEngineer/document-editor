@@ -310,7 +310,7 @@ describe('a run of the scripts in the editor', () => {
     const menu = await screen.findByRole('menu');
     await user.click(within(menu).getByRole('menuitem', { name: labels.runAllScripts }));
     const busy = await screen.findByText(labels.scriptsRunning);
-    expect(busy.closest('[data-banner="scripts-running"]')).toHaveAttribute('aria-busy', 'true');
+    expect(busy.closest('[data-banner="scripts-running"]')).toHaveAttribute('data-pending', 'true');
     for (const count of [2, 3]) {
       release();
       await waitFor(() => expect(run).toHaveBeenCalledTimes(count));

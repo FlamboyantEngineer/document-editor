@@ -262,7 +262,7 @@ describe('File > Export', () => {
     await waitFor(() => expect(pdf.requests).toHaveLength(2));
   });
 
-  it('DOCE-EDITOR-6.28 offers no Export without the host exports, and aborts runs on unmount', async () => {
+  it('DOCE-EDITOR-6.28 DOCE-HOST-1.30 offers no Export without the host exports, and aborts runs on unmount', async () => {
     const user = userEvent.setup();
     const pdf = pendingExport('pdf', 'PDF');
     const { unmount } = render(<Harness entries={[pdf.entry]} />);
@@ -276,7 +276,7 @@ describe('File > Export', () => {
     expect(screen.queryByRole('menuitem', { name: 'File' })).not.toBeInTheDocument();
   });
 
-  it('DOCE-EDITOR-6.28 runs, deduplicates and aborts exports under root StrictMode', async () => {
+  it('DOCE-EDITOR-6.28 DOCE-HOST-1.30 runs, deduplicates and aborts exports under root StrictMode', async () => {
     const user = userEvent.setup();
     const pdf = pendingExport('pdf', 'PDF');
     const { unmount } = render(

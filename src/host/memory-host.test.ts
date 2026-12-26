@@ -570,7 +570,7 @@ describe('createMemoryHost', () => {
     }
   });
 
-  it('DOCE-HOST-1.10 DOCE-HOST-3.8 edits, deletes and reacts to comments, telling subscribers', async () => {
+  it('DOCE-HOST-1.10 DOCE-HOST-3.8 DOCE-COMMENTS-2.32 edits, deletes and reacts to comments, telling subscribers', async () => {
     const { comments } = createMemoryHost({
       person: { id: 'p1', name: 'Ada' },
       comments: { now: () => new Date('2026-01-02T03:04:05Z') },

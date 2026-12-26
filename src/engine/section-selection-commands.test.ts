@@ -65,7 +65,7 @@ function run(state: EditorState, command: Command) {
 
 describe('DOCE-EDITING-2.6 manual cross-section selection', () => {
   it.each([false, true])(
-    'formats exactly the selected text and reads its status in direction %s',
+    'DOCE-EDITOR-5.2 formats exactly the selected text and reads its status in direction %s',
     (reverse) => {
       const start = selected(reverse);
       const strong = documentSchema.marks.strong;

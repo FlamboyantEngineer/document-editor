@@ -234,7 +234,7 @@ Verification: `src/engine/transaction-kind.test.ts`
 A plugin that writes to the document in response to other changes (element ids, keeping tables within the page, page regions of sections) shall write only in response to a change that is not remote (DOCE-COLLAB-2.1), so a change applied from elsewhere, which already carries the sender's derived writes, takes no further writes on the receiving side. Each such plugin takes an `isRemote` option, `isRemoteTransaction` by default, and the editing extension passes its own on.
 
 Implementation: `src/engine/table-width.ts`, `src/engine/document-sections.ts`, `src/engine/element-ids.ts`, `src/engine/footnotes.ts`, `src/engine/document-editing.ts`
-Verification: `src/engine/two-state-collab.test.ts`, `src/engine/footnotes.test.ts`
+Verification: `src/engine/two-state-collab.test.ts`
 
 ### DOCE-EDITING-3.4 - Typing without walking the document
 
@@ -370,7 +370,7 @@ Verification: `src/engine/typing-rules.test.ts`
 While suggesting, a shortcut a suggestion cannot record, such as wrapping a paragraph in a list, shall suggest the text as it was typed instead, so no keystroke is lost (`createTypedAsWritten`).
 
 Implementation: `src/engine/typing-rules.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/engine/typed-as-written.ts`
-Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
+Verification: `src/engine/typing-rules.test.ts`
 
 ### DOCE-EDITING-6.7 - Addresses as links
 
@@ -388,7 +388,7 @@ Verification: `src/engine/address-links.test.ts`, `e2e/links.spec.ts`
 `toggleChecklist(bullets)`, bound to `checklist` (`Mod-Shift-9`) and the toolbar's checklist item, shall make the innermost list around the selection a bulleted checklist, its plain items clear and its ticked items kept, and a checklist a plain bulleted list again; outside a list it shall put the selected blocks in a new checklist, joined with a list of the same kind beside it. The bulleted list item shall not show as pressed in a checklist. When all page bodies are selected, the checklist button converts their lists and wraps their other blocks. If all selected blocks are checklists, a second press clears their checkboxes. A pressed bulleted or numbered list button lifts the selected items in each body. Items already present in an adjacent list keep their checkbox state when it joins a new checklist. A numbered list converted to a checklist keeps its element identity and writer.
 
 Implementation: `src/engine/checklists.ts`, `src/engine/shortcut-commands.ts`, `src/components/document-editor/format-items.ts`
-Verification: `src/engine/checklists.test.ts`, `src/engine/body-formatting.test.ts`, `src/components/document-editor/format-items.test.ts`, `e2e/editing.spec.ts`
+Verification: `src/engine/checklists.test.ts`, `src/engine/body-formatting.test.ts`, `src/components/document-editor/format-items.test.ts`
 
 ### DOCE-EDITING-7.2 - Ticking an item
 

@@ -43,7 +43,7 @@ describe('clearCopiedIdentity', () => {
     });
   });
 
-  it('DOCE-EDITING-1.5 gives a copy pasted above its original a new id, by the paster', () => {
+  it('DOCE-EDITING-1.5 DOCE-EDITING-1.9 gives a copy pasted above its original a new id, by the paster', () => {
     const doc = parseMarkup('<p data-id="aaaa0001" data-au="ada">Original</p>');
     let state = EditorState.create({
       doc,
@@ -70,7 +70,7 @@ const candidates = () =>
     });
 
 describe('createElementIds', () => {
-  it('DOCE-EDITING-1.1 reserves existing element ids before repairing an earlier element', () => {
+  it('DOCE-EDITING-1.1 DOCE-EDITING-1.4 reserves existing element ids before repairing an earlier element', () => {
     const doc = parseMarkup(
       '<p><strong>New</strong></p><h2 data-id="aaaa0001" data-au="ada" data-ai="s1">Original</h2>' +
         '<h3 data-id="aaaa0001" data-au="ada" data-ai="s1">Duplicate</h3>',
@@ -94,7 +94,7 @@ describe('createElementIds', () => {
     expect(withElementIds(result, { newId })).toBe(result);
   });
 
-  it('DOCE-EDITING-1.5 keeps the original heading when a pasted copy draws its id first', () => {
+  it('DOCE-EDITING-1.5 DOCE-EDITING-1.9 keeps the original heading when a pasted copy draws its id first', () => {
     const doc = parseMarkup('<h2 data-id="aaaa0001" data-au="ada" data-ai="s1">Original</h2>');
     const newId = vi.fn().mockReturnValueOnce('aaaa0001').mockReturnValueOnce('bbbb0001');
     const state = EditorState.create({

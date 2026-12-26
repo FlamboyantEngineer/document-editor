@@ -165,7 +165,7 @@ describe('createRoomCommentStore', () => {
     expect(both()?.reactions).toEqual({ '👍': ['commenter', 'editor'] });
   });
 
-  it('DOCE-COMMENTS-2.20 decides, resolves, edits and removes, refusing others’ comments', async () => {
+  it('DOCE-COMMENTS-2.20 DOCE-COMMENTS-2.30 DOCE-COMMENTS-2.32 decides, resolves, edits and removes, refusing others’ comments', async () => {
     const join = openRoom();
     const editor = await join('editor');
     const { store } = editor;
@@ -367,7 +367,7 @@ describe('createRoomCommentStore, with changes made at once', () => {
     }
   });
 
-  it('DOCE-COMMENTS-2.20 keeps a thread deleted while another writer changes it', async () => {
+  it('DOCE-COMMENTS-2.20 DOCE-COMMENTS-2.32 keeps a thread deleted while another writer changes it', async () => {
     const { second, exchange, ada, bea } = writers();
     await ada.create('doc', { id: 't1', quote: 'blue', text: 'First' });
     await ada.create('doc', { id: 't2', quote: 'red', text: 'Second' });
@@ -444,7 +444,7 @@ describe('createRoomCommentStore, its comments', () => {
     }
   });
 
-  it('DOCE-COMMENTS-2.20 keeps a deleted comment as a record of it, without its reactions', async () => {
+  it('DOCE-COMMENTS-2.20 DOCE-COMMENTS-2.32 keeps a deleted comment as a record of it, without its reactions', async () => {
     const { first, exchange, ada, bea } = writers();
     await ada.create('doc', { id: 't1', quote: 'blue', text: 'First' });
     exchange();

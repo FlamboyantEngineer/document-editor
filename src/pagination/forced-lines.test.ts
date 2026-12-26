@@ -290,7 +290,7 @@ const labelIndent = (lines: number) => ({
 });
 
 describe('forcedLines', () => {
-  it('DOCE-PAGINATION-11.2 marks each top-level paragraph and ends each wrapped line', () => {
+  it('DOCE-PAGINATION-11.2 DOCE-PAGINATION-13.1 marks each top-level paragraph and ends each wrapped line', () => {
     const doc = pagesDoc([[paragraph('aaaaaaaaaabbbbbbbbbbcc', { dataId: 'p1' })]]);
     const state = stateWith(doc, stubEngine().engine);
     const at = positionOf(doc, 'aaaaaaaaaabbbbbbbbbbcc');
@@ -362,7 +362,7 @@ describe('forcedLines', () => {
     },
   );
 
-  it('DOCE-PAGINATION-9.12 draws every block in the document direction, whatever its text', () => {
+  it('DOCE-PAGINATION-9.12 DOCE-PAGINATION-13.2 draws every block in the document direction, whatever its text', () => {
     const doc = pagesDoc([
       [paragraph('שלום world', { dataId: 'h' }), paragraph('hello مرحبا', { dataId: 'l' })],
       [paragraph('later part', { dataId: 'h', splitPartIndex: 1 })],
@@ -965,7 +965,7 @@ describe('forcedLines', () => {
     expect(ends).toEqual([{ from: at + 9, to: at + 11, class: 'de-forced-lines__end' }]);
   });
 
-  it('DOCE-PAGINATION-11.2 indents aligned lines and stretches the spaces of justified ones over the room after the indent', () => {
+  it('DOCE-PAGINATION-11.2 DOCE-PAGINATION-13.1 indents aligned lines and stretches the spaces of justified ones over the room after the indent', () => {
     const doc = pagesDoc([[paragraph('aaaa bbbb cccc')]]);
     const state = stateWith(doc, stubEngine({ left: 30, justify: true }).engine);
     const at = positionOf(doc, 'aaaa bbbb cccc');

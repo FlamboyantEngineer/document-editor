@@ -5,7 +5,7 @@
 // editor's handle.
 
 import { Button } from '@flamboyantengineer/ui-components/button';
-import { FileTextGlyph } from '@flamboyantengineer/ui-components/core';
+import { FileDocumentGlyph } from '@flamboyantengineer/ui-components/core';
 import {
   PropertyPanel,
   PropertyRow,
@@ -106,7 +106,7 @@ const PROPERTIES: Pick<DocumentPropertiesProps, 'sections' | 'extend'> = {
 const RECORD_PANE = {
   id: 'record',
   label: 'Record',
-  icon: FileTextGlyph,
+  icon: FileDocumentGlyph,
   render: () => <RecordPane />,
 };
 

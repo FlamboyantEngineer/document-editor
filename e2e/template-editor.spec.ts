@@ -172,7 +172,7 @@ test.describe('template editor lab', () => {
     await expect(field).toHaveValue('<p>Source review</p>');
   });
 
-  test('DOCE-TEMPLATE-EDITOR-1.6 DOCE-TEMPLATES-7.1 adds a custom style and applies it to a paragraph', async ({
+  test('DOCE-TEMPLATE-EDITOR-1.6 DOCE-TEMPLATES-7.1 DOCE-TEMPLATE-EDITOR-1.10 adds a custom style and applies it to a paragraph', async ({
     lab,
     page,
   }) => {
@@ -211,7 +211,7 @@ test.describe('template editor lab', () => {
     await expect(panel(page).first().getByText('No custom styles yet.')).toBeVisible();
   });
 
-  test('DOCE-TEMPLATE-EDITOR-1.7 offers fields for sizes, fonts, numbering and page sizes', async ({
+  test('DOCE-TEMPLATE-EDITOR-1.7 DOCE-TEMPLATE-EDITOR-1.9 offers fields for sizes, fonts, numbering and page sizes', async ({
     lab,
     page,
   }) => {

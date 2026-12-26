@@ -117,7 +117,7 @@ describe('marks', () => {
     expect(documentSchema.marks.comment_highlight?.spec.inclusive).toBe(false);
   });
 
-  it('DOCE-SCHEMA-3.8 keeps a reference and writes the format key templates style it by', () => {
+  it('DOCE-SCHEMA-3.8 DOCE-SCHEMA-4.1 keeps a reference and writes the format key templates style it by', () => {
     const html = `<p><span data-reference="true" data-ref-type="external-document" data-reference-baseline="${BASELINE}" data-target-id="d2" data-doc-number="DOC-2" data-doc-title="Design">DOC-2</span></p>`;
     const written = roundTrip(html);
     expect(written).toContain('class="inline-reference"');
@@ -131,7 +131,7 @@ describe('marks', () => {
     expect(broken).toContain('data-reference-format="internal-table"');
   });
 
-  it('DOCE-SCHEMA-1.4 writes the format key of a reference type the host adds', () => {
+  it('DOCE-SCHEMA-1.4 DOCE-SCHEMA-4.1 writes the format key of a reference type the host adds', () => {
     const html = '<p><span data-reference="true" data-ref-type="catalogue-entry">Entry</span></p>';
     expect(roundTrip(html)).not.toContain('data-reference-format');
     expect(roundTrip(html, { schema: { referenceTypes: ['catalogue-entry'] } })).toContain(

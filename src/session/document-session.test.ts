@@ -349,7 +349,7 @@ describe('store-mode saving', () => {
     expect(session.status.get()).toMatchObject({ save: 'dirty', dirty: true });
   });
 
-  it('DOCE-SESSION-1.7 opens a stored document missing ids with ids of its own, clean, and saves them with the first edit', async () => {
+  it('DOCE-SESSION-1.7 DOCE-EDITING-1.4 opens a stored document missing ids with ids of its own, clean, and saves them with the first edit', async () => {
     const host = hostWith({
       formatVersion: 1,
       sections: [

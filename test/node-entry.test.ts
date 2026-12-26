@@ -43,7 +43,7 @@ describe('server-safe entry points', () => {
     expect('document' in globalThis).toBe(false);
   });
 
-  it('DOCE-ENTRY-1.1 reads, compares and describes a stored document on a server', async () => {
+  it('DOCE-ENTRY-1.1 DOCE-FORMAT-6.4 reads, compares and describes a stored document on a server', async () => {
     const { createDocumentSchema, readDocumentFile } = await import('../src/model/index.js');
     const { compareVersions, describeBlocks, diffText, writeStaticHtml } =
       await import('../src/document/index.js');
@@ -136,7 +136,7 @@ async function entryGraph(entry: string) {
 }
 
 describe('entry dependencies', () => {
-  it('DOCE-ENTRY-2.7 DOCE-ENTRY-3.1 loads editor components and room peers only where needed', async () => {
+  it('DOCE-ENTRY-2.7 DOCE-ENTRY-3.1 DOCE-SESSION-3.1 loads editor components and room peers only where needed', async () => {
     const optional = /^(?:@y\/y|lib0)(?:\/|$)/u;
     for (const entry of ['src/index.ts', 'src/engine/index.ts', 'src/pagination/index.ts']) {
       const { packages, sources } = await entryGraph(entry);

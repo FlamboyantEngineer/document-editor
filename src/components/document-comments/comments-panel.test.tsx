@@ -237,7 +237,7 @@ describe('DocumentCommentsPanel', () => {
     await waitFor(() => expect(open).not.toHaveTextContent(before));
   });
 
-  it('DOCE-COMMENTS-2.11 lists its cards as a list, and hands keyboard focus on when a card goes', async () => {
+  it('DOCE-COMMENTS-2.11 DOCE-COMMENTS-2.3 lists its cards as a list, and hands keyboard focus on when a card goes', async () => {
     const user = userEvent.setup();
     render(<Harness host={host()} panel options={{ placement: 'pane' }} />);
     // The panel's own list comes first; each card holds a list of its comments.

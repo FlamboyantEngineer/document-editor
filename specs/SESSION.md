@@ -52,7 +52,7 @@ Verification: `src/session/document-session.test.ts`, `src/session/store-refresh
 `useDocumentSession(options)` opens a store session and `useRoomSession(options)` opens a room session. Each hook shall open a session while its component is shown and replace it when the host or document id changes. A room session shall also reopen when its `fieldKey` changes (DOCE-COLLAB-7.1), even if the connection uses the same document id. It shall close the previous session and return null until the new one is open. `DocumentSessionBoundary` shall show its `fallback` while the document loads, `renderError(error)` when it cannot load, and otherwise render its children with the editor's props: the state and `onStateChange`, the resolved `template`, the stored `templatePin` from `document.pin` (null for the base template), `isEditable` and `isSuggesting` from the editing mode, the reader as `author` (`session.author`, the host's current person), so their suggestions are attributed to them, the capabilities and the session, for a host to spread onto `DocumentEditor`. `useSessionValue(store)` renders again whenever a session store changes.
 
 Implementation: `src/components/document-session/document-session.tsx`, `src/components/document-session/room-session.ts`
-Verification: `src/components/document-session/document-session.test.tsx`, `src/components/document-session/room-session.test.ts`, `e2e/editing-layout-room.spec.ts`
+Verification: `src/components/document-session/document-session.test.tsx`, `src/components/document-session/room-session.test.ts`
 
 ### DOCE-SESSION-1.7 - Ids on opening
 

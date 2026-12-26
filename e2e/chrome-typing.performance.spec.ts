@@ -42,7 +42,7 @@ test('DOCE-LABS-2.9 answers each keystroke on 300 pages with a host’s chrome w
   );
 });
 
-test('DOCE-LABS-2.9 answers each keystroke on 300 pages with the find bar open on a common word within the typing budget', async ({
+test('DOCE-LABS-2.9 DOCE-SEARCH-1.1 answers each keystroke on 300 pages with the find bar open on a common word within the typing budget', async ({
   lab,
   page,
 }) => {

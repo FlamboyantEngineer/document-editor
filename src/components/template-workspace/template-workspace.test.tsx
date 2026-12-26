@@ -437,7 +437,7 @@ describe('TemplateWorkspace', () => {
   );
 
   it(
-    'DOCE-TEMPLATE-EDITOR-3.6 overrides a style its parent defines, kept apart from the parent through a reopen',
+    'DOCE-TEMPLATE-EDITOR-3.6 DOCE-TEMPLATE-EDITOR-1.10 overrides a style its parent defines, kept apart from the parent through a reopen',
     async () => {
       const user = userEvent.setup();
       const house: TemplateFile = {

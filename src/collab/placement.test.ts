@@ -439,7 +439,7 @@ describe('Two editors in a guarded room', () => {
     expect(layouts[3]?.attrs.preset).toBe('future');
     expect(previewLayoutRepairs(repaired)).toBe(repaired);
   });
-  it('DOCE-COLLAB-6.11 leaves another writer’s later heading level alone', () => {
+  it('DOCE-COLLAB-6.11 DOCE-COLLAB-6.3 leaves another writer’s later heading level alone', () => {
     const { a, b, expectAgreement } = pair();
     const heading = expectPresent(documentSchema.nodes.heading);
     place(a, 'one');
@@ -455,7 +455,7 @@ describe('Two editors in a guarded room', () => {
   });
 
   it.each(['with view', 'without view', 'after log pruning'])(
-    'DOCE-COLLAB-6.11 preserves a table edited by the other writer on undo %s',
+    'DOCE-COLLAB-6.11 DOCE-COLLAB-6.3 preserves a table edited by the other writer on undo %s',
     (mode) => {
       const { a, b, expectAgreement } = pair();
       place(a, 'one');

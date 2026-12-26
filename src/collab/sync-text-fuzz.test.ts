@@ -177,7 +177,7 @@ const VARIANTS = (['rising', 'falling'] as const).map((ids) => ({ ids }));
 
 describe('words written at once in a shared room', () => {
   it.each(VARIANTS)(
-    'DOCE-COLLAB-4.12 keeps every word typed once, and every word deleted gone (ids $ids)',
+    'DOCE-COLLAB-4.12 DOCE-COLLAB-6.10 keeps every word typed once, and every word deleted gone (ids $ids)',
     (variant) => {
       for (let seed = 1; seed <= SEEDS; seed += 1)
         expectWordsKept(seed, { held: false, ...variant });

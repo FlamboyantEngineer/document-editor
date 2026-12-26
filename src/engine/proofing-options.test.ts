@@ -313,7 +313,7 @@ describe('proofing options', () => {
     await vi.waitFor(() => expect(checks.flat().map((input) => input.text)).toContain('word'));
   });
 
-  it('DOCE-PROOFING-1.2 DOCE-PROOFING-1.6 checks nothing in a blank document and stays usable when a proofer fails', async () => {
+  it('DOCE-PROOFING-1.2 DOCE-PROOFING-1.6 DOCE-HOST-1.29 checks nothing in a blank document and stays usable when a proofer fails', async () => {
     const { proofer, checks } = recordingProofer(() => []);
     viewOf(docOf(paragraph(text('   '))), { proofer });
     await new Promise((resolve) => {

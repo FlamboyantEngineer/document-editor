@@ -65,7 +65,7 @@ test.describe('leaving a table or code block that ends the document', () => {
     await expect.poll(async () => (await blocks(page)).length).toBe(after.length);
   });
 
-  test('DOCE-EDITING-2.15 a click in the empty page below the table adds a paragraph after it', async ({
+  test('DOCE-EDITING-2.15 DOCE-PAGINATION-7.21 a click in the empty page below the table adds a paragraph after it', async ({
     lab,
     page,
   }) => {
@@ -131,7 +131,10 @@ test.describe('leaving a table or code block that ends the document', () => {
     await expect(content(page).locator('pre').last()).not.toContainText('below');
   });
 
-  test('DOCE-EDITING-2.15 reading mode adds nothing below the table', async ({ lab, page }) => {
+  test('DOCE-EDITING-2.15 DOCE-PAGINATION-7.21 reading mode adds nothing below the table', async ({
+    lab,
+    page,
+  }) => {
     await openWithTable(lab, page);
     const before = await blocks(page);
     await page.getByLabel('Authoring').uncheck();

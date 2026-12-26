@@ -95,7 +95,7 @@ describe('a change suggest mode cannot record', () => {
     expect(reason).toBe('block');
   });
 
-  it('DOCE-SUGGESTIONS-1.5 tells a join it cannot record: out of a list, a change of structure, or over another writer’s pending break', () => {
+  it('DOCE-SUGGESTIONS-1.5 DOCE-SUGGESTIONS-1.9 tells a join it cannot record: out of a list, a change of structure, or over another writer’s pending break', () => {
     const listed = stateOf(
       { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('One')] }] },
       paragraph('After'),

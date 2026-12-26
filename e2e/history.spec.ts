@@ -28,7 +28,7 @@ test.describe('history lab', () => {
     await expect(row(page, /Approved/)).toBeVisible();
   });
 
-  test('DOCE-VERSIONS-4.3 lets the host change a named version before it is saved, or save none', async ({
+  test('DOCE-VERSIONS-4.3 DOCE-LABS-3.12 lets the host change a named version before it is saved, or save none', async ({
     lab,
     page,
   }) => {
@@ -50,7 +50,7 @@ test.describe('history lab', () => {
     await expect(row(page, /Withdrawn/)).toHaveCount(0);
   });
 
-  test('DOCE-VERSIONS-4.6 views a version as soon as it is picked, with the host option', async ({
+  test('DOCE-VERSIONS-4.6 DOCE-LABS-3.12 views a version as soon as it is picked, with the host option', async ({
     lab,
     page,
   }) => {

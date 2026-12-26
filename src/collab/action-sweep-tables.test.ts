@@ -40,7 +40,7 @@ describe('actions offered in the tables documents', () => {
   );
 
   it.each(SWEPT_DOCUMENTS.tables)(
-    'DOCE-COLLAB-7.10 admits or refuses every action of two kinds of writer at another writer’s pending suggestions in %s, never cuts them off',
+    'DOCE-COLLAB-7.10 DOCE-SUGGESTIONS-1.19 admits or refuses every action of two kinds of writer at another writer’s pending suggestions in %s, never cuts them off',
     async (name) => {
       const file = withPendingSuggestions(sweptDocument(name));
       for (const [writer, rights] of writersAtSuggestions(name)) {

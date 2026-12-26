@@ -63,7 +63,7 @@ async function expectTypingWithin(page: Page, { name, budget }: { name: string; 
   expect(budget.meets(p95), `${reading}, target ${budget.target}`).toBe(true);
 }
 
-test('DOCE-LABS-2.10 answers each keystroke on 300 pages in a guarded room within the typing budget', async ({
+test('DOCE-LABS-2.10 DOCE-COLLAB-4.16 answers each keystroke on 300 pages in a guarded room within the typing budget', async ({
   page,
 }) => {
   await openRoom(page);

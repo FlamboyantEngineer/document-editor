@@ -81,7 +81,7 @@ describe('what a paste leaves', () => {
     60_000,
   );
 
-  it('DOCE-EDITING-5.7 DOCE-EMBEDS-2.1 never wraps content in a node only a host or the template makes', () => {
+  it('DOCE-EDITING-5.7 DOCE-EMBEDS-2.1 DOCE-EMBEDS-1.1 never wraps content in a node only a host or the template makes', () => {
     const types = Object.values(documentSchema.nodes);
     const wrappers = types.flatMap((holder) =>
       types.flatMap((type) => holder.contentMatch.findWrapping(type) ?? []),

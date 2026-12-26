@@ -202,7 +202,7 @@ describe('DOCE-EDITING-2.6 partial body selections spanning sections', () => {
   );
 
   it.each(['Backspace', 'Delete'] as const)(
-    'DOCE-EDITING-2.6 %s from a table cell into another section keeps all section regions',
+    'DOCE-EDITING-2.6 DOCE-EDITING-2.10 %s from a table cell into another section keeps all section regions',
     (key) => {
       const first = table([{ type: 'tableCell', content: [p('prefixSTART', 'aaaa0001')] }]);
       const selected = select(example(first), true);

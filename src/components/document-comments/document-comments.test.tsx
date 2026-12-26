@@ -165,7 +165,7 @@ describe('DocumentComments', () => {
     expect(screen.getByRole('textbox', { name: 'Add a comment' })).toHaveTextContent('');
   });
 
-  it('DOCE-COMMENTS-2.2 lets a reader who may only comment start a thread without changing the document', async () => {
+  it('DOCE-COMMENTS-2.2 DOCE-COMMENTS-1.10 lets a reader who may only comment start a thread without changing the document', async () => {
     const user = userEvent.setup();
     const store = host();
     const { container } = render(
@@ -197,7 +197,7 @@ describe('DocumentComments', () => {
     expect(seen.state?.doc.eq(before ?? seen.state.doc)).toBe(true);
   });
 
-  it('DOCE-COMMENTS-1.12 places a reader’s thread again when the document is replaced', async () => {
+  it('DOCE-COMMENTS-1.12 DOCE-COMMENTS-1.10 places a reader’s thread again when the document is replaced', async () => {
     const user = userEvent.setup();
     const handle = createRef<DocumentEditorHandle>();
     const { container } = render(
@@ -545,7 +545,7 @@ describe('DocumentComments', () => {
     },
   );
 
-  it('DOCE-COMMENTS-4.11 offers the host’s own actions in a comment’s menu', async () => {
+  it('DOCE-COMMENTS-4.11 DOCE-COMMENTS-2.33 offers the host’s own actions in a comment’s menu', async () => {
     const user = userEvent.setup();
     const copied: string[] = [];
     render(

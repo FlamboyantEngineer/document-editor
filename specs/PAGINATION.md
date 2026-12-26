@@ -154,7 +154,7 @@ A wrapped split using the engine's ordered lines shall reuse the whole block's l
 Every fragment of a code block or linked excerpt shall record the whole block's gutter digit count (`codeGutterDigits`) in the page projection. Measuring and drawing each part shall use that count so its gutter takes the width used to plan the split, including after further splits. A saved page layout shall carry the count in its projected document. A drawing of an older layout without the count shall size each gutter from the code in its own part.
 
 Implementation: `src/model/pagination/code-split.ts`, `src/model/pagination/text-line-split.ts`, `src/layout-engine/runs.ts`, `src/layout-engine/line-measurement.ts`, `src/model/pagination/fragments.ts`, `src/model/schema/code-nodes.ts`, `src/engine/code-drawing.ts`, `src/engine/code-gutter.ts`, `src/document/print-code.ts`
-Verification: `src/model/pagination/code-split.test.ts`, `src/model/pagination/text-split.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/layout-engine/line-measurement.test.ts`, `src/model/pagination/fragments.test.ts`, `src/engine/code-drawing.test.ts`, `src/pagination/layout-document.test.ts`, `e2e/code-split-captions.spec.ts`, `e2e/inline-geometry.spec.ts`
+Verification: `src/model/pagination/code-split.test.ts`, `src/model/pagination/text-split.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/layout-engine/line-measurement.test.ts`, `src/engine/code-drawing.test.ts`, `src/pagination/layout-document.test.ts`, `e2e/code-split-captions.spec.ts`, `e2e/inline-geometry.spec.ts`
 
 ### DOCE-PAGINATION-3.4 - Linked code
 
@@ -288,14 +288,14 @@ When a block spans many pages, an incremental layout shall find candidate contin
 When several candidate suffixes move by the same number of pages, the layout shall remember where the header or footer geometry first differed. It shall resume comparing at a later candidate only once it has passed that page.
 
 Implementation: `src/pagination/incremental-layout.ts`, `src/pagination/layout-document.ts`, `src/pagination/projection-layout.ts`, `src/pagination/shown-footnotes.ts`, `src/pagination/region-lines.ts`, `src/model/pagination/page-layout.ts`, `src/model/pagination/split-progress.ts`
-Verification: `src/pagination/incremental-layout.test.ts`, `src/pagination/layout-document.test.ts`, `src/pagination/projection-view.test.ts`, `src/pagination/shown-footnotes.test.ts`, `src/pagination/region-lines.test.ts`, `src/model/pagination/page-layout.test.ts`
+Verification: `src/pagination/incremental-layout.test.ts`, `src/pagination/layout-document.test.ts`, `src/pagination/shown-footnotes.test.ts`, `src/pagination/region-lines.test.ts`, `src/model/pagination/page-layout.test.ts`
 
 ### DOCE-PAGINATION-5.6 - Fonts
 
 The pages are measured with the font files the host serves (DOCE-PAGINATION-12.5), never with the faces the page's document loads, so a face loading in the document lays nothing out again. The text layout engine shall be made again when the served faces of a family the template newly names arrive (`holdTextEngine`). The document editor's `fonts` adapter (DOCE-HOST-1.14) shall be asked to load the individual families the template names, including each in a fallback stack in order (`listTemplateFontFamilies`, `loadTemplateFonts`) within `FONT_TIMEOUT` milliseconds (five seconds), or the editor's `fontTimeout`, so the host warms its faces and reports any it lacks, but the editor's pages do not wait for it: they wait only for the served font files and the engine, and a host whose loading never settles still gets its first pages (DOCE-EDITOR-4.29). A projection made without the editor takes its fonts from `loadPagesFonts(fonts, families, { doc })`, given the template's families and the generic keywords `PAGE_GENERICS` (`serif`, `sans-serif`, `monospace`). After a delayed font loads, the pages shall hold their content.
 
 Implementation: `src/pagination/layout-triggers.ts`, `src/pagination/text-engine-holder.ts`, `src/pagination/fonts.ts`, `src/pagination/projection.ts`, `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/start-paging.ts`
-Verification: `src/pagination/layout-triggers.test.ts`, `src/pagination/text-engine.test.ts`, `src/pagination/fonts.test.ts`, `src/pagination/projection-view.test.ts`, `src/components/document-editor/banners.test.tsx`, `src/components/document-editor/editor-surface.test.tsx`, `e2e/pagination.spec.ts`
+Verification: `src/pagination/layout-triggers.test.ts`, `src/pagination/text-engine.test.ts`, `src/pagination/fonts.test.ts`, `src/components/document-editor/banners.test.tsx`, `src/components/document-editor/editor-surface.test.tsx`, `e2e/pagination.spec.ts`
 
 ### DOCE-PAGINATION-5.7 - Laying out at once
 
@@ -449,7 +449,7 @@ Each page shall leave room for the footnote entries it holds: their heights as t
 `createPagedProjection` and `createProjectionView` shall use their `footnoteNumbering` option when given and otherwise read the current layout engine's template, whose default is `document`. On the next layout after a template change, that mode shall govern marker and entry measurement, the room for entries, their placement, the numbers the view draws and the layout it hands to viewers and print (`pagesLayout`, DOCE-PAGINATION-13.2). The typing probe shall use the mode of the pages whose heights it compares. A direct call to `layoutDocument` shall use its `footnoteNumbering` option with the same template fallback for measurement and room.
 
 Implementation: `src/pagination/layout-document.ts`, `src/pagination/footnote-area.ts`, `src/model/pagination/page-projection.ts`, `src/pagination/projection.ts`, `src/pagination/projection-layout.ts`, `src/pagination/projection-session.ts`, `src/pagination/typing-probe.ts`, `src/engine/footnote-numbers.ts`, `src/pagination/node-numbers.ts`, `src/document/print-content.ts`, `labs/reference/document.css`
-Verification: `e2e/pagination.spec.ts`, `e2e/split-paragraphs.spec.ts`, `src/pagination/text-engine.test.ts`, `src/pagination/layout-document.test.ts`, `e2e/objects.spec.ts`, `src/engine/footnote-numbers.test.ts`, `src/pagination/node-numbers.test.ts`, `src/pagination/projection-footnotes.test.ts`, `src/document/print-pages.test.ts`, `e2e/layout-invariant.spec.ts`
+Verification: `e2e/pagination.spec.ts`, `src/pagination/text-engine.test.ts`, `src/pagination/layout-document.test.ts`, `e2e/objects.spec.ts`, `src/engine/footnote-numbers.test.ts`, `src/pagination/node-numbers.test.ts`, `src/pagination/projection-footnotes.test.ts`, `src/document/print-pages.test.ts`
 
 ### DOCE-PAGINATION-7.3 - A caret in a moving footnote
 
@@ -623,7 +623,7 @@ Verification: `src/pagination/word-keys.test.ts`, `e2e/split-paragraphs.spec.ts`
 A click or key that comes right after the editor takes focus, on the pages or in the web layout, or in a paged projection's own view (`createProjectionView`), shall keep its selection on a busy page. The view takes focus itself and makes one check of the selection the browser shows, twenty milliseconds on, in place of the engine's own: when a press on the view brought focus or input came after it, the check reads the browser's selection, so that nothing draws the view's older selection back over a key the browser has acted on but not yet reported; a focus with no input, such as one from the keyboard or the host, keeps the view's selection: the view draws it at the check where the browser shows another, and at once where the browser shows none of its own, none in the view or a caret at the content's start as a dialog handing focus back leaves, or any while the view holds cells or a node selected, which the browser cannot show, as when a menu that acted on them hands focus back, so neither pages drawn nor a selection change reported before the check take that place for the writer's.
 
 Implementation: `src/utils/dom-selection.ts`, `src/components/document-editor/editor-body.tsx`, `src/pagination/projection-view.ts`
-Verification: `src/utils/dom-selection.test.ts`, `src/pagination/projection-view.test.ts`, `e2e/caret-keys.spec.ts`, `e2e/presence.spec.ts`, `e2e/spike-projection.spec.ts`, `e2e/table-selection.spec.ts`
+Verification: `src/utils/dom-selection.test.ts`, `e2e/caret-keys.spec.ts`, `e2e/presence.spec.ts`, `e2e/table-selection.spec.ts`
 
 ### DOCE-PAGINATION-7.23 - Inline atoms at a paragraph's edge
 
@@ -658,7 +658,7 @@ Verification: `src/pagination/projection-session.test.ts`, `src/components/docum
 A change the editor makes itself from what it measures after a render, such as the change bars it draws from the lines it measures, shall first have the view read the selection the browser shows, on the pages and in the web layout: a caret a key moved that the browser has not reported yet, such as End's or Home's right after typing while the pages are laid out again, stays, and the next key acts there. The side of a forced line start the browser drew that caret on is noted before the view reads it, as from the browser's report (DOCE-PAGINATION-11.7), so a caret End put at a line's end stays there.
 
 Implementation: `src/components/document-editor/change-lines-measure.ts`, `src/utils/dom-selection.ts`, `src/pagination/forced-caret.ts`
-Verification: `e2e/version-cases.spec.ts`, `src/utils/dom-selection.test.ts`, `e2e/layout-invariant.spec.ts`
+Verification: `e2e/version-cases.spec.ts`, `src/utils/dom-selection.test.ts`
 
 ### DOCE-PAGINATION-7.28 - A key right after a drag
 
@@ -778,7 +778,7 @@ Verification: `src/layout-engine/typography.test.ts`, `src/layout-engine/text-la
 Text shall be measured in its marks' fonts, applied outermost first in the schema's mark order: strong text a bolder weight (CSS `bolder`), emphasis italic, inline code the code style's family and size (the size around it when the style sets none; a relative size of its block's font, as the stylesheet's `em` is of the element around it) with 3px of padding on each side of each line it reaches, a line that ends inside it fitting without its end padding as Chromium fits a cloned box, once per `code` element the page draws: adjacent nodes whose marks agree up to the code mark in that order, an inline atom, a template variable and hidden content among them included, share one element, and an inserted word ends it (`code-boxes.ts`), and subscript and superscript at the size around them divided by 1.2. Each text node shall be measured as its own item, as Chromium rounds each element's piece of a line to its layout unit, kerning still counting across neighbours in the same font; a line ending in a link or underlined text shall fit its last letter's full width, as Chromium places a decorated line's end exactly. Marks that change only decoration change nothing. Inline code, subscripts, superscripts, footnote markers and footnote entries' numbers shall never grow their line, however large their font, in the page content, headers, footers and footnote areas alike (Charles, 2026-11-30): the engine gives them no box of their own font on the line, and the reference stylesheet draws them with `line-height: 0`, so their line is the text's at every zoom. Subscripts, superscripts and footnote markers align their zero-height box to the baseline, then are lowered or raised by relative positioning that leaves the line box where it is. Inline code's background still covers its font's box, and a script, marker or number larger than its line overhangs it. An atom inside inline code takes the line its own box takes. The renderer draws inline code with its padding on every line (`box-decoration-break: clone`).
 
 Implementation: `src/layout-engine/typography.ts`, `src/layout-engine/runs.ts`, `src/layout-engine/code-boxes.ts`, `labs/reference/document.css`
-Verification: `src/layout-engine/typography.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/layout-engine/text-runs.test.ts`, `e2e/inline-geometry.spec.ts`, `e2e/region-geometry.spec.ts`
+Verification: `src/layout-engine/typography.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/layout-engine/text-runs.test.ts`, `e2e/inline-geometry.spec.ts`
 
 ### DOCE-PAGINATION-9.4 - White space and hard breaks
 
@@ -972,7 +972,7 @@ Verification: `e2e/layout-invariant.spec.ts` (DOCE-LABS-8.8, the planned heights
 A list of contents block (`toc_block`) shall be laid out from what it shows (`contentsOf`, read from the contents plugin of the state the pages are laid out from, with the host's kinds and labels, or from the document's own catalog of the default kinds without one): its title, or under it what it shows when it lists nothing (DOCE-PAGINATION-9.14), 8px above the rows, then a row per entry (DOCE-PAGINATION-9.13) at its level's indentation (16px a level after the first by default), its spacing before and after collapsed between rows as the stylesheet's block flow does, a group's heading 6px below the row before it, the list's padding at its sides and its spacing above and below it (12px below by default). Each row's page box shall keep room for a fixed number of its level font's `0`, whatever its page reads, so no row's height depends on the page numbers the layout comes to: 3 digits (`PAGE_DIGITS`), or the digits of the document's page count when it has more pages. A layout of a document with a list shall start from 3 digits and pass again with one more as long as the pages it comes to need more, at most 3 times, saying why it stopped (`onUnsettled`) when they still do; the pages are then the same however the document was laid out before. The pages shall draw each row's page box at the width the engine kept for it (`--de-contents-page-width`, in px, from `contentsDrawn`, read from the block layout the engine kept for the block with the pages' inserted words, never laid out again to draw it), its number at its end, and break each row's text, and the list's title and what it shows when it lists nothing, only where the engine broke their lines (`data-engine-lines`, a line break between lines). A list's rows are laid out for the contents split by block geometry.
 
 Implementation: `src/layout-engine/blocks/contents.ts`, `src/engine/contents-look.ts`, `src/engine/contents-view.ts`, `src/pagination/contents-lists.ts`, `src/pagination/contents-drawn.ts`, `src/pagination/forced-lines.ts`, `src/pagination/layout-document.ts`, `src/pagination/text-engine.ts`, `labs/reference/document.css`
-Verification: `src/pagination/contents-pages.test.ts`, `src/pagination/text-engine-refusals.test.ts`
+Verification: `src/pagination/contents-pages.test.ts`
 
 ### DOCE-PAGINATION-10.12 - Object boxes for resizing
 
@@ -1074,7 +1074,7 @@ The pages shall draw the numbers the engine laid them out with, not the styleshe
 A transaction whose steps only edit text or marks inside a textblock and leave its paragraph-number eligibility as before shall keep the drawn numbers and move them with the edit (`keepsAllNumbers`, `keepsNumbering`). Typing in a heading or caption keeps its number. The values of the variables in a document are found once for each block node, so a change elsewhere reads them again block by block, not node by node (DOCE-PAGINATION-7.19).
 
 Implementation: `src/pagination/engine-numbers.ts`, `src/pagination/equation-numbers.ts`, `src/pagination/page-variables.ts`, `src/model/pagination/table-header-copies.ts`, `src/pagination/projection.ts`, `labs/reference/document.css`
-Verification: `src/pagination/engine-numbers.test.ts`, `src/pagination/page-variables.test.ts`, `src/pagination/text-engine-inputs.test.ts`, `e2e/text-layout.spec.ts`, `e2e/equations-layout.spec.ts`, `e2e/region-geometry.spec.ts`
+Verification: `src/pagination/engine-numbers.test.ts`, `src/pagination/text-engine-inputs.test.ts`, `e2e/text-layout.spec.ts`, `e2e/equations-layout.spec.ts`, `e2e/region-geometry.spec.ts`
 
 ### DOCE-PAGINATION-11.10 - Headers, footers and footnote areas on the engine
 
@@ -1320,7 +1320,7 @@ The editor handle's `pagesLayout()` shall give the pages' layout as plain data (
 If the pages were laid out with math still pending past the math deadline (DOCE-PAGINATION-14.4), `whenSettled()` shall resolve for those pages and `pagesLayout()` shall keep them provisional until a new layout replaces them with pages whose math is ready or has no more loading to do.
 
 Implementation: `src/pagination/pages-layout.ts`, `src/document/font-registry.ts`, `src/document/pages-layout.ts`, `src/pagination/page-variables.ts`, `src/pagination/projection.ts`, `src/pagination/session-hooks.ts`, `src/pagination/math-wait.ts`, `src/layout-engine/atoms.ts`, `src/components/document-editor/editor-handle.ts`, `src/engine/math-views.ts`, `src/engine/math-state.ts`, `src/engine/math-typeset.ts`
-Verification: `src/pagination/pages-layout.test.ts`, `src/pagination/projection-view.test.ts`, `src/pagination/forced-lines.test.ts`, `src/pagination/text-engine-inputs.test.ts`, `src/engine/math-views.test.ts`
+Verification: `src/pagination/pages-layout.test.ts`, `src/pagination/projection-view.test.ts`, `src/pagination/forced-lines.test.ts`, `src/engine/math-views.test.ts`
 
 ### DOCE-PAGINATION-13.3 - Static pages on the computed lines
 
@@ -1420,7 +1420,7 @@ Verification: `src/components/document-viewer/document-viewer.test.tsx`, `e2e/do
 The pages' layout (DOCE-PAGINATION-13.2) shall hold each list of contents block the pages draw, by position (`contents`), for every page whether or not the view draws it now: its kind, its labels, its levels' leaders and custom properties, whether it shows page numbers, its rows as the pages show them (a split part's range of them) with each row's level, number, text, page and the element it names, the address a citation's row opens, and the lines the engine laid its title and rows out on, with the room each level's page box keeps (DOCE-PAGINATION-10.11). A layout without it, from an older library version, draws its lists empty. A static drawing of the layout (the print, the viewer) shall draw each list as the editor's view draws it, from the same parts (`contentsParts`): the list's element with `de-contents`, `data-contents-type` and its properties, its title or empty message and its rows with their hooks, on the engine's lines; and the print shall link each row that names an element it holds to that element, its number, text and page each, as a snapshot does (DOCE-CONTENTS-2.10). A list of contents printed from the layout shows the words, page numbers and links of the editor's snapshot.
 
 Implementation: `src/engine/contents-view.ts`, `src/engine/contents.ts`, `src/pagination/pages-layout.ts`, `src/pagination/session-hooks.ts`, `src/document/pages-layout.ts`, `src/document/print-pages.ts`, `src/document/print-contents.ts`, `src/document/print-content.ts`
-Verification: `src/document/print-pages.test.ts`, `src/pagination/pages-layout.test.ts`, `e2e/print-lines.spec.ts`
+Verification: `src/document/print-pages.test.ts`, `e2e/print-lines.spec.ts`
 
 ## DOCE-PAGINATION-14 - Sizes worked out ahead
 

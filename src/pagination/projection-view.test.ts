@@ -461,7 +461,7 @@ describe('projection view', () => {
     ]);
   });
 
-  it('DOCE-PAGINATION-8.5 builds the hidden chrome of only the page a typed letter changed', () => {
+  it('DOCE-PAGINATION-8.5 DOCE-PAGINATION-11.6 builds the hidden chrome of only the page a typed letter changed', () => {
     const texts = Array.from({ length: 10 }, (_, index) => `Text ${String(index)}`);
     const { projection, drain } = mount({ state: canonicalState([], texts) });
     expect(pageCount(projection.view.state.doc)).toBe(5);

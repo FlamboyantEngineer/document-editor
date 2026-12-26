@@ -159,7 +159,7 @@ Verification: `src/model/schema/svg-size.test.ts`
 Every image and figure shall hold its width and height in pixels, positive numbers: a figure's `width` and `height`, and an inline or template image's `templateImageWidth` and `templateImageHeight`, stored as `width` and `height`. These attributes have no default, so neither node can be made without them. Markup without a positive size, a figure's own (`data-figure-width`, `data-figure-height`) or else its image's `width` and `height`, an inline image's `width` and `height` or a template image's own attributes, reads as no image, so a paste from another application keeps only the text around an image it cannot size. A stored document's reader reports an image or figure without its size as a problem and reads past it as it reads past any node it cannot read (DOCE-FORMAT-1.5).
 
 Implementation: `src/model/schema/image-size.ts`, `src/model/schema/figure-nodes.ts`, `src/model/schema/image-node.ts`, `src/model/schema/dom-attributes.ts`, `src/model/format/document-format-nodes.ts`
-Verification: `src/model/schema/image-size.test.ts`, `src/model/schema/figure-nodes.test.ts`, `src/model/schema/image-node.test.ts`, `src/model/format/document-format-convert.test.ts`, `src/model/format/template-format.test.ts`
+Verification: `src/model/schema/image-size.test.ts`, `src/model/schema/figure-nodes.test.ts`, `src/model/format/document-format-convert.test.ts`, `src/model/format/template-format.test.ts`
 
 ## DOCE-SCHEMA-4 - References
 

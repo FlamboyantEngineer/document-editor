@@ -141,7 +141,10 @@ test.describe('DOCE-LABS-9.1 edited pages equal a fresh layout of the stored doc
   test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
   for (const name of DOCUMENTS) {
     for (let seed = FIRST_SEED; seed < FIRST_SEED + SEEDS; seed += 1) {
-      test(`DOCE-LABS-9.1 ${name}, seed ${String(seed)}`, async ({ page, context }) => {
+      test(`DOCE-LABS-9.1 DOCE-PAGINATION-7.10 ${name}, seed ${String(seed)}`, async ({
+        page,
+        context,
+      }) => {
         test.setTimeout(240_000);
         const next = random(seed * 7919 + name.length);
         const target = regressionTarget(page, await context.newCDPSession(page));

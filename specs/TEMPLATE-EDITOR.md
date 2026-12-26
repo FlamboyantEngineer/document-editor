@@ -95,7 +95,7 @@ Verification: `e2e/template-editor.spec.ts`, `src/components/template-editor/cus
 A References section shall hold a Format card, with the format of each reference format key (`listReferenceFormatKeys`), named by what it points to, then a card (`Links to the target`) with whether each links to its target. The host's reference types besides other documents (`referenceTypes`, each with what its targets are in) add their keys. The first format says which tokens a format may use and that an empty one inherits; a format that is not valid (`findReferenceFormatError`) shall show why on its field.
 
 Implementation: `src/components/template-editor/settings-catalog.ts`, `src/components/template-editor/setting-controls.tsx`
-Verification: `e2e/template-editor.spec.ts`, `src/components/template-editor/setting-row.test.tsx`, `src/components/template-editor/template-editor.test.tsx`, `e2e/template-workspace.spec.ts`
+Verification: `src/components/template-editor/setting-row.test.tsx`, `src/components/template-editor/template-editor.test.tsx`, `e2e/template-workspace.spec.ts`
 
 ### DOCE-TEMPLATE-EDITOR-1.12 - Lists of contents
 
@@ -155,7 +155,7 @@ Verification: `e2e/template-editor.spec.ts`, `src/components/template-editor/tem
 A parent option marked `cycle`, one that inherits from the template, shall be listed, disabled, with why; a parent the template names that is not among the options shall be said to be unavailable under the field, and `parentError`, such as a parent the host could not load, shall show there instead.
 
 Implementation: `src/components/template-editor/template-identity.tsx`
-Verification: `src/components/template-editor/template-structure.test.tsx`, `src/components/template-editor/template-identity.test.tsx`, `src/components/template-workspace/template-workspace.test.tsx`
+Verification: `src/components/template-editor/template-structure.test.tsx`
 
 ### DOCE-TEMPLATE-EDITOR-2.6 - The id and the name
 

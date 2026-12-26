@@ -66,7 +66,7 @@ function hostEditor() {
 }
 
 describe('DiagramDrawing', () => {
-  it('DOCE-OBJECTS-1.4 DOCE-HOST-1.15 inserts the first save as a figure and pins later saves', async () => {
+  it('DOCE-OBJECTS-1.4 DOCE-HOST-1.15 DOCE-HOST-1.30 inserts the first save as a figure and pins later saves', async () => {
     const host = hostEditor();
     const view = editorView();
     const onClose = vi.fn();
@@ -193,7 +193,7 @@ const stored: AssetAdapter['upload'] = (file) =>
   });
 
 describe('Figure upload', () => {
-  it('DOCE-OBJECTS-1.4 DOCE-HOST-1.8 names the figure asset it replaces, and refuses a file over the limit', async () => {
+  it('DOCE-OBJECTS-1.4 DOCE-HOST-1.8 DOCE-HOST-1.30 names the figure asset it replaces, and refuses a file over the limit', async () => {
     const user = userEvent.setup();
     const upload = vi.fn<AssetAdapter['upload']>(stored);
     const assets: AssetAdapter = {

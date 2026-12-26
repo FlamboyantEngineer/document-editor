@@ -28,7 +28,7 @@ async function openSpelling(page: Page, text: string) {
 }
 
 test.describe('proofing', () => {
-  test('DOCE-PROOFING-3.1 marks the issues the proofer finds and counts them', async ({
+  test('DOCE-PROOFING-3.1 DOCE-PROOFING-1.2 marks the issues the proofer finds and counts them', async ({
     lab,
     page,
   }) => {
@@ -105,7 +105,7 @@ test.describe('proofing', () => {
     await expect(issues(page, 'seperate')).toHaveCount(1);
   });
 
-  test('DOCE-PROOFING-3.4 replaces all, turns a rule off and runs a second proofer', async ({
+  test('DOCE-PROOFING-3.4 DOCE-PROOFING-1.6 DOCE-PROOFING-2.4 DOCE-PROOFING-2.6 replaces all, turns a rule off and runs a second proofer', async ({
     lab,
     page,
   }) => {
@@ -122,7 +122,7 @@ test.describe('proofing', () => {
     await expect(issues(page, 'a error')).toHaveCount(0);
   });
 
-  test('DOCE-PROOFING-3.5 checks the document again in the language picked', async ({
+  test('DOCE-PROOFING-3.5 DOCE-PROOFING-2.7 checks the document again in the language picked', async ({
     lab,
     page,
   }) => {

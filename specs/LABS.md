@@ -231,7 +231,7 @@ Verification: `e2e/editor-options.spec.ts`
 The comments lab shall set, each with a control, what a host sets on the comments and the editor around them: the gap between a page and its cards (`cardGap`), the host's entries ending each thread's and suggestion's header menu (`threadActions`), deleting without asking (`confirmsDelete`), the text a reply starts with (`replyStart`), no active card once focus leaves (`clearsActiveOnBlur`), moderation (the in-memory store's `moderates` and the policy's `moderate`, from the page's `moderator` query, which its control reloads the page with), a side panel with the comments and contributors panes, which the threads reveal (`revealsPane`) and the handle reveals with `onShown`, collaborators' avatars and the contributors opening the host's own person cards (`renderCard`), and Copy link in the menu and its key (`onCopyLink`), with what the editor hands the host shown in a log. Its store wraps the in-memory host's with what a host's backend adds: an assistant writes a reply for the reader that stays pending until the lab finishes it or fails it, for the reader to retry or for good (`settleEntry`), each pending reply shown logged (`onActivityShown`), and another person typing in a thread (`subscribeActivity`). The document editor lab logs the person each mention names (`onMention`).
 
 Implementation: `labs/src/comments.lab.tsx`, `labs/src/comment-host-options.tsx`, `labs/src/lab-comment-store.ts`, `labs/src/document-editor.lab.tsx`
-Verification: `e2e/comments-host-options.spec.ts`, `e2e/document-editor.spec.ts`
+Verification: `e2e/comments-host-options.spec.ts`
 
 ### DOCE-LABS-3.11 - Contributor colours
 
@@ -579,7 +579,7 @@ The shared room lab (DOCE-COLLAB-6.4) shall hold DOCE-LABS-9.1 for two writers e
 The guarded `document=placement` seed shall check two writers on the same revision. With both disconnected, Ada moves the first row to the end and Grace inserts `NEW ` before `one`. The test shall deliver each writer's changes first in separate runs, waiting for the room to accept that one change before reconnecting the second writer. It shall check the expected document including ids, text, the bold mark and the comment anchor against both writers, the room and a new reader. Ada's Undo shall restore row order and keep Grace's words. The same fresh-layout checks apply after merging and after Undo. A failure shall name the seed, edits and delivery order.
 
 Implementation: `labs/src/collab-room.lab.tsx`, `labs/src/room-placement.ts`, `labs/src/room-guard.ts`
-Verification: `e2e/editing-layout-room.spec.ts`, `src/collab/placement.test.ts`
+Verification: `e2e/editing-layout-room.spec.ts`
 
 ## DOCE-LABS-10 - Browser tests in CI
 

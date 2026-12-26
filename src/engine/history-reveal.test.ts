@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('history reveal', () => {
-  it('DOCE-EDITING-2.11 brings an undone change out of view a third of the way down', () => {
+  it('DOCE-EDITING-2.11 DOCE-EDITING-2.12 brings an undone change out of view a third of the way down', () => {
     const { state, scrolls } = undone();
     expect(scrolls).toBe(true);
     const { view, scroller } = viewIn(state, 900);

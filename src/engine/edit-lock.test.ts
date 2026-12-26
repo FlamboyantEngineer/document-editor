@@ -184,7 +184,7 @@ describe('edit lock', () => {
     expect(state.apply(state.tr.setNodeMarkup(list, numbered)).doc).toBe(doc);
   });
 
-  it('DOCE-EDITING-4.1 lets the ids a writer’s insertion needs through, on content it locks', () => {
+  it('DOCE-EDITING-4.1 DOCE-EDITING-1.1 lets the ids a writer’s insertion needs through, on content it locks', () => {
     const doc = withElementIds(stateOf().doc);
     const plugins = [createEditLock({ isLocked: lockedBlock }), createElementIds()];
     const state = EditorState.create({ doc, plugins });

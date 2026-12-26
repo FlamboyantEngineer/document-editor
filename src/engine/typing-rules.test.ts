@@ -166,7 +166,7 @@ describe('typing shortcuts', () => {
     expect(shape(quote.state.doc)).toEqual(['blockquote', 'paragraph:Said']);
   });
 
-  it('DOCE-EDITING-6.1 makes a code block and a horizontal rule', () => {
+  it('DOCE-EDITING-6.1 DOCE-OBJECTS-2.3 makes a code block and a horizontal rule', () => {
     const code = viewOf([paragraph()]);
     type(code, '``` x');
     expect(shape(code.state.doc)).toEqual(['code_figure', 'code_caption:', 'code_block:x']);
@@ -217,7 +217,7 @@ describe('typing shortcuts', () => {
     expect(findNode(view.state.doc, 'code_block')?.textContent).toBe('first\nsecond');
   });
 
-  it('DOCE-EDITING-6.1 makes a code block of a code fence ended by Enter, which Backspace takes back', () => {
+  it('DOCE-EDITING-6.1 DOCE-OBJECTS-2.3 makes a code block of a code fence ended by Enter, which Backspace takes back', () => {
     const view = viewOf([paragraph()]);
     type(view, '```');
     expect(press(view, 'Enter')).toBe(true);

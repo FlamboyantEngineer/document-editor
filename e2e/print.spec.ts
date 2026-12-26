@@ -82,7 +82,7 @@ test.describe('print', () => {
     expect(read(plain.value.pdf)).not.toContain('/StructTreeRoot');
   });
 
-  test('DOCE-EDITOR-6.14 DOCE-EDITOR-6.15 prints each section on its sheet, without view-only decorations', async ({
+  test('DOCE-EDITOR-6.14 DOCE-EDITOR-6.15 DOCE-EDITOR-6.18 prints each section on its sheet, without view-only decorations', async ({
     lab,
     page,
     context,
@@ -198,7 +198,7 @@ test.describe('print outline', () => {
 });
 
 test.describe('print a comparison', () => {
-  test('DOCE-EDITOR-6.17 prints the deleted text and change bars of a comparison', async ({
+  test('DOCE-EDITOR-6.17 DOCE-EDITOR-6.18 prints the deleted text and change bars of a comparison', async ({
     lab,
     page,
     context,

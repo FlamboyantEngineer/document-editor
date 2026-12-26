@@ -5,8 +5,8 @@
 import { Button } from '@flamboyantengineer/ui-components/button';
 import {
   CheckGlyph,
+  DocumentGlyph,
   ErrorGlyph,
-  FileGlyph,
   SaveGlyph,
 } from '@flamboyantengineer/ui-components/core';
 import { useUnsavedChangesGuard } from '@flamboyantengineer/ui-components/unsaved-changes-guard';
@@ -89,7 +89,7 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
       <Button
         size="sm"
         variant="ghost"
-        icon={FileGlyph}
+        icon={DocumentGlyph}
         label={labels.newTemplate}
         tooltip={labels.newTemplate}
         onPress={() => leave(() => workspace.createTemplate())}

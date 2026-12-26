@@ -123,7 +123,7 @@ describe('writeMarkdown title, front matter, threads and suggestions', () => {
     );
   });
 
-  it('DOCE-FORMAT-4.7 lists the comment threads in the order of their text, with their comments', () => {
+  it('DOCE-FORMAT-4.7 DOCE-COMMENTS-2.32 lists the comment threads in the order of their text, with their comments', () => {
     const markdown = writeMarkdown(FILE, { threads: THREADS, person });
     expect(markdown.slice(markdown.indexOf('## Comments'))).toBe(
       [

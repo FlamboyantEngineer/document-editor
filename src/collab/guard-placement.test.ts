@@ -46,7 +46,7 @@ function shadow(edit = true) {
 }
 
 const split = { kind: 'split', id: 'ff000001', name: null };
-describe('DOCE-COLLAB-7.2 validates shared move records', () => {
+describe('DOCE-COLLAB-7.2 DOCE-COLLAB-4.9 validates shared move records', () => {
   it('allows an editor and keeps the guard reading in sync', () => {
     const { root, guard, check } = shadow();
     expect(check(split)).toBe(true);

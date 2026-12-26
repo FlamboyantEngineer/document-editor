@@ -35,7 +35,7 @@ function twoPages() {
 const cell = (value: string) => ({ type: 'tableCell', content: text(value) });
 
 describe('editing regions in place', () => {
-  it('DOCE-SECTIONS-5.1 makes the regions editable, and shows an edit on every page', () => {
+  it('DOCE-SECTIONS-5.1 DOCE-TEMPLATE-EDITOR-1.4 makes the regions editable, and shows an edit on every page', () => {
     let template: TemplateFile = { formatVersion: 1, id: 't', header: { content: text('Old') } };
     const changes: RegionChange[] = [];
     const plugins = [
@@ -79,7 +79,7 @@ describe('editing regions in place', () => {
     view.destroy();
   });
 
-  it('DOCE-SECTIONS-5.1 DOCE-FORMAT-2.4 keeps only region content from an in-place insertion', () => {
+  it('DOCE-SECTIONS-5.1 DOCE-FORMAT-2.4 DOCE-TEMPLATE-EDITOR-1.4 keeps only region content from an in-place insertion', () => {
     const template: TemplateFile = {
       formatVersion: 1,
       id: 't',

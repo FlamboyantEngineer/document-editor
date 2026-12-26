@@ -10,7 +10,7 @@ const unloaded = {
 };
 
 describe('DOCE-PAGINATION-12.9 MathJax that cannot load', () => {
-  it('leaves math in the reserved box, under the reserved key', async () => {
+  it('DOCE-PAGINATION-12.12 leaves math in the reserved box, under the reserved key', async () => {
     const math = createMathJaxLayouter(unloaded);
     const tree = katexTree('x^2', false);
     await math.prepare([tree]);

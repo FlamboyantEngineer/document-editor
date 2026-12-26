@@ -86,7 +86,7 @@ const settled = () =>
   });
 
 describe('reference changes while suggesting, in a guarded room', () => {
-  it('DOCE-SUGGESTIONS-1.17 removes a reference as a suggestion the room admits, which rejecting takes back', () => {
+  it('DOCE-SUGGESTIONS-1.17 DOCE-REFERENCES-1.4 removes a reference as a suggestion the room admits, which rejecting takes back', () => {
     const { writers, sync, refused, room } = writersOf();
     const { lin, ada } = writers;
     sync();
@@ -107,7 +107,7 @@ describe('reference changes while suggesting, in a guarded room', () => {
     expect(listSuggestions(ada.state.doc)).toEqual([]);
   });
 
-  it('DOCE-SUGGESTIONS-1.17 leaves the text without its reference once the removal is accepted', () => {
+  it('DOCE-SUGGESTIONS-1.17 DOCE-REFERENCES-1.4 leaves the text without its reference once the removal is accepted', () => {
     const { writers, sync, refused, room } = writersOf();
     const { lin, ada } = writers;
     sync();

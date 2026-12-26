@@ -19,7 +19,7 @@ describe('store-mode bundle', () => {
     ).toThrow(/createRoomSession/u);
   });
 
-  it('DOCE-SESSION-3.1 loads no realtime library for a store-mode session', async () => {
+  it('DOCE-SESSION-3.1 DOCE-ENTRY-2.7 loads no realtime library for a store-mode session', async () => {
     const result = await build({
       entryPoints: [ENTRY],
       bundle: true,

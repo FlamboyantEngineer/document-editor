@@ -185,7 +185,7 @@ describe('writing then reading Markdown', () => {
     expect(written(content)).toContain('[^1]: First line\\\n    **Second line**');
   });
 
-  it('DOCE-FORMAT-4.4 keeps terminal and standalone line breaks in paragraphs and notes', () => {
+  it('DOCE-FORMAT-4.4 DOCE-IMPORT-4.2 keeps terminal and standalone line breaks in paragraphs and notes', () => {
     const lineBreak = { type: 'lineBreak' };
     const content = [
       paragraph(text('Ends with breaks'), lineBreak, lineBreak),
