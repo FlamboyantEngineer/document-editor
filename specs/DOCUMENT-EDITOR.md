@@ -16,7 +16,7 @@ Verification: `src/components/document-editor/document-editor.test.tsx`
 Switching `isEditable` shall make the document read-only or editable again without remounting it, keeping its state and selection; a read document is marked `aria-readonly`.
 
 Implementation: `src/components/document-editor/document-editor.tsx`
-Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/document-editor.spec.ts`
+Verification: `src/components/document-editor/document-editor.test.tsx`
 
 ### DOCE-EDITOR-1.3 - Page layout
 
@@ -30,7 +30,7 @@ Verification: `src/components/document-editor/document-editor.test.tsx`, `src/co
 The browser reports a click's or a key's new caret a moment after it moves. Before a key or typed text acts, before a layout of the pages or proofing results commit, and before the editor draws a render that keeps its state (such as one for the pages settling), the view shall take the selection and changes the browser shows. Keys then act where the writer put the caret, and nothing drawn puts an older selection back over it, such as a word that a key selected a moment before a toolbar control acts on it.
 
 Implementation: `src/utils/dom-selection.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/use-editor-engine.ts`, `src/pagination/projection-session.ts`, `src/engine/proofing.ts`
-Verification: `e2e/document-editor.spec.ts`, `e2e/objects.spec.ts`, `e2e/references.spec.ts`
+Verification: `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITOR-1.5 - A hidden editor
 
@@ -51,7 +51,7 @@ Verification: `e2e/a11y.spec.ts`
 A state the host commits shall be drawn on the document before the chrome follows it: the toolbar, the menubar, the find bar, the status bar and the side panels, and the host's controls anywhere inside the editor, shall take each new state and the editor's context (`useDocumentEditor`, `useDocumentEditorState`) in a render after the one that draws the document, which React may interrupt for the next key, so a keystroke does not wait for the chrome to draw; that render shall draw the chrome alone, not the document or the editor around it again, and take the chrome's values and the parts it reads from the editor's store in one render. The host's `panels` and `children` shall be taken in that later render too, so a new element the host writes for them each render leaves them as they were in the render that draws the document. No component inside the editor shall be handed the editor's context through a React context whose value changes with the state: the context reaches them through the editor's store (DOCE-EDITOR-4.20). Nor shall the document reach its place inside the editor's surface through a React context whose value changes with the state: it comes down as a child through the few components between the editor and it, which alone draw for a state, the chrome, the banners and the panels beside it being made once for the props they show, so no context value changes for a state and React has no readers to search for below components that draw nothing. The chrome shall follow each layout of the pages too, so the status bar counts the pages shown. A layout of the pages, or a state of the pages the editor's own state does not change, shall commit nothing in React: the pages draw it themselves, the root shows the layout's state in `data-layout-state` once the pages first settle, and the parts that follow the pages read them from the pages' store, so a layout that changes nothing they show draws no component. A state the host hands in reaches the pages once, as the state that shows its document, not through the states the pages pass on the way. Within the chrome, only what a state changes shall be drawn again: the toolbar's row and groups only when the items shown change; a toolbar button only when what it shows changes, whether it is enabled, why not, or whether it is pressed, and a press shall run it on the state the chrome shows last; a closed toolbar menu only when it is enabled or not, and an open one with the entries of the state shown; the text style field only when the style shown, whether it can be changed or the styles offered change, a choice running on the state shown last; the table, symbol and image buttons only when whether their command can run, or why not, changes; a host's `custom` item drawn by `render` for every state, alone among the items, and one given as a `control` only when what it reads changes; the menubar not at all while its menus are closed, a closed menu building no entries, and the open one with the entries of each state shown; the find bar only when its search, the matches' count, the current match or what may be replaced changes; the selection toolbar only when the selected text, whether any of its items shows, or its items' look changes; the status bar only when its own props change, and its page status, proofing status and proofing menu only when what they show changes; a side panel only when what the host gives it says something new, and each of its panes only when what it shows changes (DOCE-EDITOR-8.5). The context menu shall follow the document at once, as it acts on the click or key that opens it: closed, it draws nothing on a state, and it reads the state it opens on as it opens. The render that draws the document shall draw the editor and the document alone: while the host's props other than `state` stay the same, the surface around the document, with its frame, banners, menus and dialogs, keeps its props from one state to the next and is not drawn; the menus the writer opens by typing draw while a trigger is typed, and the math field while math is selected or edited. A prop the host writes anew on each render as a plain object or an array with the same members counts as the same; one written anew as a function, an element or another object draws that surface with each state.
 
 Implementation: `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/editor-surface.tsx`, `src/components/document-editor/editor-chrome.tsx`, `src/components/document-editor/editor-store.ts`, `src/components/document-editor/document-toolbar.tsx`, `src/components/document-editor/toolbar-controls.tsx`, `src/components/document-editor/popover-command.ts`, `src/components/document-editor/document-menubar.tsx`, `src/components/document-editor/document-find-bar.tsx`, `src/components/document-editor/selection-toolbar.tsx`, `src/components/document-editor/document-status-bar.tsx`, `src/components/document-editor/status-items.tsx`, `src/components/document-editor/status-controls.tsx`, `src/components/document-panels/document-side-panel.tsx`, `src/components/document-editor/start-paging.ts`, `src/components/document-editor/pages-view.tsx`, `src/components/document-editor/use-editor-layout.tsx`
-Verification: `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/toolbar-renders.test.tsx`, `src/components/document-editor/editor-renders.test.tsx`, `src/components/document-editor/start-paging.test.ts`, `src/components/document-panels/side-panel-counts.test.tsx`, `e2e/performance.spec.ts`, `e2e/chrome-render.spec.ts`
+Verification: `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/toolbar-renders.test.tsx`, `src/components/document-editor/editor-renders.test.tsx`, `src/components/document-editor/start-paging.test.ts`, `e2e/chrome-render.spec.ts`
 
 ### DOCE-EDITOR-1.8 - The pages in a plain view
 
@@ -60,7 +60,7 @@ In page layout, the editor shall draw the projection's pages in a plain ProseMir
 Only an editable view shall insert text from a cancelable `beforeinput` event that no earlier handler canceled. Noncancelable events leave the edit to the browser, so reading its DOM change records the text once.
 
 Implementation: `src/components/document-editor/pages-view.tsx`, `src/components/document-editor/typed-text.ts`, `src/components/document-editor/host-node-views.tsx`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/start-paging.ts`
-Verification: `src/components/document-editor/pages-view.test.tsx`, `src/components/document-editor/document-editor.test.tsx`, `e2e/performance.spec.ts`
+Verification: `src/components/document-editor/pages-view.test.tsx`, `src/components/document-editor/document-editor.test.tsx`
 
 ### DOCE-EDITOR-1.9 - Pages painted into a canvas
 
@@ -115,7 +115,7 @@ Once the menu closes, the document takes focus back when nothing else has it.
 When a selection spans sections, a secondary click on an intervening header, footer or footnote area moves the caret to the click. A click inside a selected body passage retains the selection.
 
 Implementation: `src/components/document-editor/document-context-menu.tsx`, `src/components/document-editor/runnable-entries.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/editor-body.tsx`, `src/utils/dom-selection.ts`
-Verification: `e2e/document-editor.spec.ts`, `e2e/objects.spec.ts`, `src/components/document-editor/document-context-menu.test.tsx`, `e2e/full-editor-options.spec.ts`
+Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/document-context-menu.test.tsx`, `e2e/full-editor-options.spec.ts`
 
 ### DOCE-EDITOR-3.2 - Clipboard and formatting
 
@@ -171,7 +171,7 @@ Verification: `e2e/objects.spec.ts`, `src/components/document-editor/contents-en
 With `onCopyLink`, the menu shall offer Copy link after Comment, in a read document too, showing the key the shortcut table binds it to (`copy-link`, by default Mod-Shift-K), and that key, in the document holding focus, shall do the same: each hands the host the address of the element holding the selection (`contentLinkAddress`): its id, with the selected text's offsets in it when text is selected (DOCE-OUTLINE-3.1), so a selection inside a block is kept while the menu is open; the host makes and copies the link. Outside an element with an id, the menu offers no Copy link and the key does nothing.
 
 Implementation: `src/components/document-editor/copy-link.ts`, `src/components/document-editor/context-entries.ts`, `src/components/document-editor/editor-body.tsx`, `src/engine/shortcuts.ts`
-Verification: `src/components/document-editor/copy-link.test.ts`, `src/components/document-editor/document-context-menu.test.tsx`, `e2e/document-editor.spec.ts`, `e2e/comments-host-options.spec.ts`
+Verification: `src/components/document-editor/copy-link.test.ts`, `src/components/document-editor/document-context-menu.test.tsx`, `e2e/comments-host-options.spec.ts`
 
 ### DOCE-EDITOR-3.10 - Opening a link
 
@@ -307,7 +307,7 @@ Verification: `src/components/document-editor/object-dialogs.test.tsx`, `src/com
 The Tools menu shall offer updating every reference, rendering the internal ones again as the template formats them (`refreshReferences`) and asking the host for every citation again (`refreshReferenceStatus`); with the host's `glossary`, updating every abbreviation from its entries now (`refreshAbbreviations`), which changes nothing when the glossary fails or once the document is gone or read; storing every variable's text again from the host's `variables` and today's date (`updateVariables`, `refreshDocumentValues`, DOCE-PAGINATION-8.8), which changes nothing when they are up to date; and, with the host's `scripts`, running every script. Each is disabled while the document is read, saying why, and updating every reference and storing every variable's text, which change the document in place, and running scripts, whose output no suggestion tracks, also while changes are suggested (DOCE-SUGGESTIONS-3.7). When updating every reference left some as they read because a pending suggestion holds their text (DOCE-REFERENCES-1.8), the editor shall say how many in a banner (`references-left`, `referencesLeft(count)`) that asks to update them again once the suggestion is decided, until the writer's next change of the document or until dismissed.
 
 Implementation: `src/components/document-editor/tools-entries.ts`, `src/components/document-editor/state-banners.ts`
-Verification: `src/components/document-editor/tools-entries.test.ts`, `src/collab/reference-changes-room.test.ts`, `src/collab/editor-upkeep-room.test.ts`
+Verification: `src/components/document-editor/tools-entries.test.ts`, `src/collab/reference-changes-room.test.ts`
 
 ### DOCE-EDITOR-4.18 - Lead and placeholder
 
@@ -400,7 +400,7 @@ Verification: `src/components/document-editor/editor-surface.test.tsx`
 The toolbar shall start with the document menu (`document-menu`, the `documentMenu` label, a menu glyph): running every script while the host runs scripts (DOCE-EDITOR-4.8), updating every reference while the editor has a template, and each of the host's exports (`exportTo`, DOCE-EDITOR-6.28), each entry led by its icon and disabled with its reason while it cannot run. With none of these, as in an editor embedded in a form, the menu does not show; nor does it while the menubar shows (DOCE-EDITOR-4.10), whose Tools and File menus hold the same entries. A host that wants it there too keeps it through the toolbar's `arrange`, giving the item its own `isVisible`. Beside it, while the editor saves (a `session`, or the host's `onSave`), a Save button (`save`, the `save` label, a save glyph, its tooltip showing the `save` key) saves as that key does (DOCE-SESSION-9.2), disabled while the document is read.
 
 Implementation: `src/components/document-editor/document-menu.ts`, `src/components/document-editor/toolbar-groups.tsx`, `src/components/document-editor/editor-chrome.tsx`
-Verification: `src/components/document-editor/document-menu.test.tsx`, `e2e/document-editor.spec.ts`
+Verification: `src/components/document-editor/document-menu.test.tsx`
 
 ### DOCE-EDITOR-4.31 - Focus after a menu
 
@@ -439,7 +439,7 @@ Verification: `src/components/document-editor/document-status-bar.test.tsx`, `sr
 Select All uses the totals for the selected page bodies, excluding repeated copies of table header rows. For a selection spanning sections, the status bar counts the words in each selected body passage. Intervening headers, footers and footnote areas are outside the selection.
 
 Implementation: `src/engine/document-statistics.ts`, `src/model/document-words.ts`, `src/utils/changed-children.ts`
-Verification: `src/engine/document-statistics.test.ts`, `src/model/document-words.test.ts`, `src/engine/section-selection-commands.test.ts`
+Verification: `src/engine/document-statistics.test.ts`, `src/model/document-words.test.ts`
 
 ### DOCE-EDITOR-5.3 - Going to a page and switching the layout
 
@@ -476,7 +476,7 @@ While the editing keeps a content limit (DOCE-EDITING-10.2), the words item shal
 The count shown shall follow the same word boundaries as the limit, including beside mentions and hard breaks (DOCE-EDITING-10.1).
 
 Implementation: `src/components/document-editor/status-items.tsx`, `src/engine/document-statistics.ts`, `src/model/document-words.ts`
-Verification: `src/components/document-editor/writing-decorations.test.tsx`, `src/engine/writing-helpers.test.ts`
+Verification: `src/components/document-editor/writing-decorations.test.tsx`
 
 ### DOCE-EDITOR-5.8 - A narrow status bar
 
@@ -582,7 +582,7 @@ Verification: `src/components/document-editor/document-editor.test.tsx`, `e2e/do
 `debug` shall show the pages' layout for debugging (DOCE-PAGINATION-7.4, `DocumentEditorDebug`): `true`, or `{ pages: true }`, each page's label of its sheet, content, header and footer sizes, what its blocks take and what is left, published as `data-debug`; `{ blocks: true }` the block borders: each page region and block marked with its type and each block with its measured height, published as `data-debug-blocks`, with a tooltip on the hovered one (DOCE-EDITOR-6.31); and `{ source: true }` the pages' markup, in the debugging pane beside the pages (DOCE-EDITOR-6.29), published as `data-debug-source`; `trace` receives the layout's trace (DOCE-PAGINATION-7.20); and `overflow` counts the pages drawn taller than they are after each layout (DOCE-PAGINATION-5.9), which nothing reads otherwise. Every length the debugging shows has three decimals (`formatDebugLength`). The reference stylesheet puts each page's label at its top-right corner, outlines the regions and the blocks on the pages, and keeps the pages' own borders. The toolbar and menus hold no debugging item.
 
 Implementation: `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/root-data.ts`, `labs/reference/document.css`, `labs/src/document-editor.lab.tsx`
-Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/debug-pane.test.tsx`
+Verification: `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITOR-6.14 - Section sheet sizes
 
@@ -621,7 +621,7 @@ Verification: `src/engine/snapshot.test.ts`, `e2e/print.spec.ts`
 A snapshot shall carry `data-print="true"` on its root for a stylesheet's print overrides, print in the light colour scheme with its colours and backgrounds kept exactly (`print-color-adjust: exact`), so change bars and highlights print, and add no sheet after its last page.
 
 Implementation: `src/engine/snapshot.ts`
-Verification: `src/engine/snapshot.test.ts`, `e2e/print.spec.ts`
+Verification: `src/engine/snapshot.test.ts`
 
 ### DOCE-EDITOR-6.19 - Print equals the editor
 
@@ -635,7 +635,7 @@ Verification: `src/engine/snapshot.test.ts`, `src/engine/code-highlighting.test.
 `onVisibleElementsChange` shall tell the host the elements with an element id on screen (`VisibleElement`: `elementId`, its boxes in the window, one for each page it shows on, and the page of each box from 0), in document order and nested ones included, leaving out the marked text that also carries ids, each time the set of them changes as the reader scrolls, the document changes or it is laid out again, at most once a frame; the handle's `visibleElements()` measures them at once (`measureVisibleElements`). The handle's `visiblePages()` shall give the pages on screen, in order (`VisiblePage`: the page from 0, its sheet's box and its content's box in the window), so a host can draw in the margin beside the content; the web layout shows the document as one page, whose sheet and content are the view. Elements count as on screen within the window the document's scrolling ancestors leave visible.
 
 Implementation: `src/components/document-editor/visible-elements.ts`, `src/components/document-editor/editor-handle.ts`, `src/components/document-editor/document-editor.tsx`, `labs/src/host-panel.tsx`
-Verification: `src/components/document-editor/visible-elements.test.ts`, `e2e/document-editor.spec.ts`, `e2e/sections.spec.ts`, `e2e/budget-counters.performance.spec.ts`
+Verification: `src/components/document-editor/visible-elements.test.ts`, `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITOR-6.21 - Links in print
 
@@ -797,7 +797,7 @@ Verification: `src/engine/shortcuts.test.ts`, `src/components/document-editor/ma
 `banners` shall show the host's banners (`DocumentBanner`: `id`, `tone`, `title`, `description`, `actions`, `onClose`, `isPending`) over the top of the document (DOCE-EDITOR-7.5), each the base library's `Banner` carrying its `id` in `data-banner`, followed by the editor's own (`EDITOR_BANNERS`), in a region (`de-document-editor__banners`) named by the `banners` label; without banners the region is not rendered. A banner with `onClose` offers to dismiss it, and the base library's banner announces it politely, or at once for `danger`. The banners select what they show of the editor's state from its store (DOCE-EDITOR-4.20) and draw again, in the render after the one that draws the document, only when that or their props changed, so a letter typed inside a word draws no banner; a host keeps `banners` the same array while its banners are unchanged for the same. The template check (DOCE-EDITOR-7.2) hears each document from the store and draws nothing until the drift it finds changed.
 
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/editor-surface.tsx`, `src/components/document-editor/banner-labels.ts`
-Verification: `src/components/document-editor/banners.test.tsx`, `src/components/document-editor/status-counts.test.tsx`, `e2e/document-editor.spec.ts`
+Verification: `src/components/document-editor/banners.test.tsx`, `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITOR-7.2 - Out of step with the template
 
@@ -811,7 +811,7 @@ Verification: `src/components/document-editor/banners.test.tsx`, `e2e/session.sp
 When the host's `fonts` adapter settles without some of the families the template names (DOCE-PAGINATION-5.6), failed or timed out, before or after the pages were first shown (DOCE-EDITOR-4.29), the editor shall show a `warning` banner (`fonts-missing`, `fontsMissing`) naming them and saying the pages show a fallback font; it also names each template family no served face has, which the pages draw in the served body family (DOCE-PAGINATION-12.5). Dismissed, it stays hidden until other families are missing. When the pages cannot be laid out, since the host serves no shaper or font files for them or none can be read (DOCE-PAGINATION-12.5), the editor shall show a `danger` banner that is not dismissed (`pages-unavailable`, `pagesUnavailable`, "The pages cannot be laid out") saying why and that the document shows without pages, in fallback fonts.
 
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/use-editor-layout.tsx`
-Verification: `src/components/document-editor/banners.test.tsx`, `src/components/document-editor/document-editor.test.tsx`, `e2e/text-layout.spec.ts`
+Verification: `src/components/document-editor/banners.test.tsx`
 
 ### DOCE-EDITOR-7.4 - Banners wait for gestures
 
@@ -857,7 +857,7 @@ Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx
 On pages, when the latest layout cut off a page header or footer taller than a third of the page between its margins (`getClippedRegions`, DOCE-PAGINATION-11.10), the editor shall show a `warning` banner (`regions-clipped`, `regionsClipped`, "A page header or footer is cut off") naming which (`regionsClippedDetail(regions)`) and saying to shorten it in the template; the template workspace's preview, which is the document editor, shows it as the template changes. A layout that cuts off the same regions draws nothing in React; the banner goes with the next layout that cuts off none, and in the web layout. Dismissed, it stays hidden until other regions are cut off.
 
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/components/document-editor/use-editor-layout.tsx`, `src/pagination/layout-marks.ts`
-Verification: `src/components/document-editor/banners.test.tsx`, `e2e/page-regions.spec.ts`
+Verification: `src/components/document-editor/banners.test.tsx`
 
 ### DOCE-EDITOR-7.10 - Focus after a dismissed banner
 
@@ -901,7 +901,7 @@ Verification: `src/components/document-panels/document-side-panel.test.tsx`, `sr
 A side panel shall draw again only when what the host gives it says something new, compared by value though the host writes it inline: its props, its panes (each pane's id, label, icon and count) and its properties, an array or plain object by its items; a function or an element the host gives (a pane's `render`, the properties' rows) by its identity, so a new one is drawn, and a host keeps them in one place to draw nothing. Its callbacks (`onSelectedPaneChange`, `onExpandedChange`, `onSizeChange`, `onShowAuthorshipChange`) are called as the host gave them last without drawing the panel again for a new one. Of the editor it reads only the layout and the zoom, for the room it leaves the pages. A pane's `render` takes no context: the built-in panes and a host's pane content read what they show of the editor through the store (`useDocumentEditorState`, DOCE-EDITOR-4.20), so a state the editor takes draws none of the panel, and a pane draws only when what it shows changes, in a render after the one that draws the document (DOCE-EDITOR-1.7). The outline, search, properties and contributors panes given an editor's `context` outside it read that editor in the same way (`EditorContextScope`).
 
 Implementation: `src/components/document-panels/document-side-panel.tsx`, `src/components/document-panels/built-in-panes.tsx`, `src/components/document-panels/given-editor.tsx`, `src/components/document-editor/editor-store.ts`, `src/utils/same-fields.ts`, `labs/src/host-panes.tsx`
-Verification: `src/components/document-panels/side-panel-counts.test.tsx`, `src/components/document-panels/document-side-panel.test.tsx`, `e2e/chrome-render.spec.ts`
+Verification: `src/components/document-panels/side-panel-counts.test.tsx`, `e2e/chrome-render.spec.ts`
 
 ## Hooks
 

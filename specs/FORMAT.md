@@ -62,7 +62,7 @@ Verification: `src/model/format/document-format.test.ts`, `src/model/document-va
 `readDocumentFile` shall check every stored attribute it reads against one table of value rules (`stored-attr-rules.ts`) beside the kind its type takes (DOCE-FORMAT-1.4), as it checks a cell's span: a heading's level and a list of contents' depth shall be a whole number from 1 to 6, a paragraph's level one from 1 to the deepest (6), a numbered list's start one from 0 to 999,999, a linked code block's first line one from 1 to 999,999, a figure's or an image's width and height a number of pixels from 1 to 100,000, a table row's height null or a number of pixels from 1 to 10,000, a cell's text colour and background null or a colour as the colour controls write it, a hex colour, a colour's name or a colour function of numbers (`isCssColor`), so no other text reaches the cell's `style`, a caption, title or numbering setting `true` or `false`, and an element's id, writer, session and thread, a style, a language, a preset, a person and a variable's key text of at most 256 characters (null where it may be unset). A value outside its rule shall be a problem like a value of the wrong kind: under the default policy `readDocumentFile` throws a `DocumentFormatError` naming it, and under a lenient one the attribute takes its default, or a node that requires it is left out, and the problem is listed, so a stored value out of range is never kept and written back.
 
 Implementation: `src/model/format/stored-attr-rules.ts`, `src/model/format/document-format-nodes.ts`
-Verification: `src/model/format/stored-attr-rules.test.ts`, `src/model/format/stored-format-golden.test.ts`
+Verification: `src/model/format/stored-attr-rules.test.ts`
 
 ### DOCE-FORMAT-1.9 - Body-only content
 
@@ -121,7 +121,7 @@ Once a template's settings are of the right shape, `validateTemplateFile` shall 
 A relative size or length is read of the scope's paragraph size, and a paragraph's own of the root size, 16px. The bounds are generous: every template of the test fixtures and the base template meet them. A side the page leaves no room on is reported once, by its page, and not again by each length that exceeds it. Validation guards saving: a stored template that breaks a bound still loads, renders and lays out with its values as stored.
 
 Implementation: `src/model/format/template-format-room.ts`, `src/model/format/template-format-bounds.ts`
-Verification: `src/model/format/template-format.test.ts`, `test/fixtures/templates/template-fixtures.test.ts`, `test/fixtures/documents/regression-set.test.ts`
+Verification: `src/model/format/template-format.test.ts`
 
 ## DOCE-FORMAT-3 - Template inheritance
 
@@ -326,7 +326,7 @@ Verification: `src/model/format/docx/quotes-lists.test.ts`
 A figure and an inline image shall be drawn in line as the word processor's own picture, its file embedded once in the package however often it is drawn (`word/media/`, its format's content type by extension), at its stored size, else its file's natural size, narrowed whole to the width it stands in (the text width, a cell's, a quote's less its indent) and, for a figure set across the page (`fit-page-width`), scaled whole across that width, with its alternative text as the drawing's description. A figure set to the center or the right shall stand there with its caption beside it; one set to the left or to nothing at the start, as the editor lays it out. The writer reads no address: a `data:` address holds its file, and for any other address (the asset's, `getAssetAddress`), or a `data:` address whose file a word processor does not draw (an SVG), the host hands in the file's bytes through `images(address)`. Only a PNG, JPEG, GIF or BMP file, known by its bytes, is embedded; a picture without one, such as an SVG the host draws nothing for or an address it gives nothing for, shall be written as `[Picture: <alt>]` (`[Picture]` without alternative text), never its address, and reported to `onLeftOut` (`image-unavailable`). A signed signature's strokes shall stand as a picture above the signer's name and its line (DOCE-FORMAT-5.2), fitted whole into the box the editor draws them in (`SIGNATURE_DRAWING`), drawn by the host from their SVG (`formatSignatureSvg`), which it is handed as a `data:image/svg+xml` address; strokes the host draws nothing for leave the name and its line alone, reported to `onLeftOut` (`signature`, `image-unavailable`).
 
 Implementation: `src/model/format/docx/pictures.ts`, `src/model/format/docx/blocks.ts`, `src/model/format/docx/inline.ts`, `src/model/format/docx/package.ts`, `src/model/format/docx.ts`
-Verification: `src/model/format/docx/pictures.test.ts`, `src/model/format/docx-round-trip.test.ts`
+Verification: `src/model/format/docx/pictures.test.ts`
 
 ### DOCE-FORMAT-5.13 - Lists of contents in a word processing document
 
@@ -376,7 +376,7 @@ Verification: `src/model/format/html.test.ts`
 `writeStaticHtml(doc)` from `./document` shall write a document's content as HTML text with no DOM, each node and mark as its type's `toDOM` output spec writes it and a mark kept open across the nodes that share it, as ProseMirror's serializer does, so it gives the markup `writeHtml` gives, text and attribute values escaped as a browser writes them. A type whose `toDOM` gives a DOM node rather than an output spec shall make it throw.
 
 Implementation: `src/document/static-html.ts`, `src/document/html-output.ts`
-Verification: `src/document/static-html.test.ts`, `test/extension-guide.test.ts`, `test/node-entry.test.ts`, `src/document/html-output.test.ts`
+Verification: `src/document/static-html.test.ts`, `test/extension-guide.test.ts`, `src/document/html-output.test.ts`
 
 ## DOCE-FORMAT-7 - Contract tests
 

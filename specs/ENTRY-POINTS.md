@@ -85,7 +85,7 @@ Verification: `src/components/document-editor/lazy-dialog.test.tsx`, `src/compon
 The template workspace shall load its own preview, with the document editor, and its open dialog's list of templates the first time each shows, not with the entry, so a host that draws its own preview never loads the editor; nothing shows while one loads. The template editor shall load the template validator (`validateTemplateFile`, which reads stored documents) as it first mounts, and mark the settings that break a rule once it has loaded (DOCE-TEMPLATE-EDITOR-1.14). `npm run check:bundle-size` fails the workspace consumer whose initial code holds any of them.
 
 Implementation: `src/components/template-workspace/workspace-parts.tsx`, `src/components/template-workspace/template-open-dialog.tsx`, `src/components/template-editor/template-problems.ts`, `scripts/check-bundle-size.mjs`
-Verification: `test/bundle-budgets.test.ts`, `src/components/template-workspace/template-workspace-layout.test.tsx`, `src/components/template-workspace/template-preview-editor.test.tsx`
+Verification: `src/components/template-workspace/template-workspace-layout.test.tsx`, `src/components/template-workspace/template-preview-editor.test.tsx`
 
 ### DOCE-ENTRY-2.6 - Sizes on record for what loads on first use
 
@@ -101,7 +101,7 @@ The browser entry shall export `DocumentEditor` and `TemplateWorkspace` from the
 A store-only consumer shall resolve the root declarations and run a session in Node without either optional room peer. The shared session factories belong to `./room` (DOCE-SESSION-3.1). The packed consumer check shall resolve the declarations and bundle both installations with Webpack and esbuild, including dynamically imported modules.
 
 Implementation: `src/index.ts`, `package.json`, `scripts/check-consumer.mjs`, `src/components/document-session/room/index.ts`, `scripts/lib/session-consumers.mjs`
-Verification: `test/node-entry.test.ts`, `src/session/store-bundle.test.ts`
+Verification: `test/node-entry.test.ts`
 
 ## DOCE-ENTRY-3 - One home per name
 

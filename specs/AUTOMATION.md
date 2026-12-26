@@ -37,7 +37,7 @@ Verification: `src/engine/automation.test.ts`
 In `suggest` mode the batch shall be recorded as suggestions by the actor (DOCE-SUGGESTIONS); in `direct` mode it changes the document as it is, and the document editor does not turn it into a suggestion while the writer suggests.
 
 Implementation: `src/engine/automation.ts`, `src/components/document-editor/document-editor.tsx`
-Verification: `src/engine/automation.test.ts`, `e2e/automation.spec.ts`
+Verification: `src/engine/automation.test.ts`
 
 ### DOCE-AUTOMATION-1.6 - Comments
 

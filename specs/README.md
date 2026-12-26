@@ -52,7 +52,7 @@ A component's hooks are listed only in its own spec. No hook is declared in two 
 
   - `<AREA>` is the spec's name in upper case (`HOST`, `TEMPLATES`, `TOOLBAR`).
   - `Implementation:` lists the files that implement the requirement, each in backticks.
-  - `Verification:` lists the tests that verify it, each in backticks. At least one of those tests names the requirement ID in a test title or comment.
+  - `Verification:` lists the tests that verify it, each in backticks. Each of those tests names the requirement ID in a test title or comment.
   - Within a group, requirements are numbered from 1 without gaps and appear in number order, and groups appear in ascending order (gaps between group numbers are allowed). A requirement sits under its own group's heading.
   - IDs are never reused. A withdrawn requirement keeps its heading with the statement `Withdrawn.` and its last verification.
 

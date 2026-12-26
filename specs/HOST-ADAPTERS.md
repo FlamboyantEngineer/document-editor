@@ -58,7 +58,7 @@ Verification: `src/engine/proofing.test.ts`
 The host's `assets` adapter shall store an uploaded file, such as a figure's image, and give its id, the snapshot a document names with it and the URL it renders from (`resolveUrl(assetId, snapshotId, { asOf })`, as of the time the document shows its assets as of, null for now). An upload that replaces a figure's image names the figure's asset (`upload(file, { signal, current })`), so the host may store the file as a new snapshot of it. The optional `maxUploadBytes` is the largest file the host takes: the editor refuses a larger one before any request and says so. Its optional `search(query, { signal, cursor })` shall find the images among the host's assets, the empty query browsing them, a page at a time (`{ items, cursor }`), each with its name, URL and natural size in pixels (`width` and `height`, which a figure or a template image placing it takes), and, when known, a thumbnail URL and alternative text; without it the editor offers no asset browser. An upload needs no size from the host: the editor reads a file's natural size from its bytes before it uploads it (DOCE-SCHEMA-3.14). The host's `codeSource` adapter shall resolve the code a URL names, the lines its fragment names (`#L10-L20`), with its language and first line when it knows them.
 
 Implementation: `src/host/adapters.ts`
-Verification: `src/host/memory-host.test.ts`, `src/components/document-editor/figure-drawing.test.tsx`, `src/components/document-editor/figure-paste.test.ts`
+Verification: `src/host/memory-host.test.ts`, `src/components/document-editor/figure-drawing.test.tsx`
 
 ### DOCE-HOST-1.9 - Citations and the glossary
 
@@ -237,14 +237,14 @@ Verification: `src/host/browser-print.test.ts`
 An adapter may throw or reject instead of answering. The editor shall ask every asynchronous adapter method through `hostResult()` (`src/host/host-result.ts`), which reads a throw or a rejection as `unavailable`, with the message of the error thrown. The `ui/host-calls` lint rule shall refuse an asynchronous adapter call made anywhere else in library source: the call is written inside a function typed `HostCall`, which only `hostResult()` calls. An adapter method that hands its call on to an adapter it wraps passes the rule to its own caller. The host's own modules (`src/host/`) implement adapters and are not checked.
 
 Implementation: `src/host/host-result.ts`, `eslint-rules/host-calls.js`, `eslint.config.js`
-Verification: `test/host-calls-rule.test.ts`, `src/components/document-comments/comment-mentions.test.tsx`, `src/engine/proofing-options.test.ts`
+Verification: `test/host-calls-rule.test.ts`, `src/components/document-comments/comment-mentions.test.tsx`
 
 ### DOCE-HOST-1.30 - One way to stop an adapter call
 
 Every asynchronous adapter method shall take its abort signal, when it takes one, in an options object given last (`HostCallOptions`: `method(subject, { signal })`), never as a positional argument or inside the request, and a method's own options shall extend it: `templates.load(id, { revision, signal })`, `assets.upload(file, { signal, current })`, `assets.search(query, { signal, cursor })`, `diagrams.edit(diagram, { signal, onSave })`, `fonts.load(families, { signal, timeout })`, `scripts.check(source, { signal, context })`. A completion, a selection action and an export get the signal beside their request (`complete(context, { signal })`, `run(request, { signal })`). The options object stays optional, so a host may ignore it.
 
 Implementation: `src/host/adapters.ts`, `src/host/asset-adapters.ts`, `src/host/completion-adapters.ts`, `src/host/selection-action-adapters.ts`, `src/host/export-adapters.ts`
-Verification: `src/components/document-editor/figure-drawing.test.tsx`, `src/components/document-editor/script-dialog.test.tsx`, `src/components/document-editor/use-document-exports.test.tsx`, `src/engine/inline-completion.test.ts`, `src/engine/selection-actions.test.ts`
+Verification: `src/engine/inline-completion.test.ts`, `src/engine/selection-actions.test.ts`
 
 ### DOCE-HOST-1.31 - One host prop
 

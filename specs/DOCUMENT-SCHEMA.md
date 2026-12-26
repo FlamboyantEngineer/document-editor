@@ -32,7 +32,7 @@ Verification: `src/model/schema/document-schema.test.ts`, `src/engine/host-domai
 `DocumentSchemaOptions` shall hold the host's choices for the rendered output: `tooltipAttribute`, the attribute a tooltip text is written to and read from before `title` (default `title`); `mentionClass`, the class of a rendered mention (default `de-mention`); `headerPlaceholder` and `footerPlaceholder`, the text a page header or footer holds until its template sets one; `assetPreviewUrl(fileAssetId, snapshotId, { asOf })`, the address a stored asset is previewed at (default none), as of `assetsAsOf()`, the time the document shows its assets as of (default null, now); and `referenceTypes`, the host's own external reference types, whose references write their format key (DOCE-SCHEMA-4.1).
 
 Implementation: `src/model/schema/schema-options.ts`, `src/model/schema/marks.ts`, `src/model/schema/inline-atom-nodes.ts`, `src/model/schema/reference-mark.ts`
-Verification: `src/model/schema/document-schema.test.ts`, `src/model/schema/page-nodes.test.ts`, `src/model/schema/figure-nodes.test.ts`, `src/model/schema/marks.test.ts`
+Verification: `src/model/schema/document-schema.test.ts`, `src/model/schema/marks.test.ts`
 
 ## DOCE-SCHEMA-2 - Element attributes
 
@@ -41,7 +41,7 @@ Verification: `src/model/schema/document-schema.test.ts`, `src/model/schema/page
 Every node type but text shall carry `dataId` (`data-id`), `dataAuthor` (`data-au`), `dataAiSession` (`data-ai`) and `splitPartIndex` (`data-split-part-index`), read from and written to its element. Paragraphs shall also carry `paragraphLevel` and `continuationPlaceholder` (`data-continuation-placeholder`), which marks the empty paragraph a page split leaves (DOCE-PAGINATION-4.3) and is never stored; paragraphs, headings, figures, layout sections, equation blocks and linked code the suggestion attributes (`data-suggestion-split-kind`, `data-suggestion-split-id`, and the record of a suggested paragraph break before the block, `data-suggestion-break`, as JSON, with its change as `data-suggestion-break-change`, which is not read back); a table's and a code block's holder (`table_figure`, `code_figure`), no element of its own, only `splitPartIndex` and the suggestion attributes with the suggestion's writer (`dataAuthor`), cleared on a copy; and list items `orphanedListContinuation` (`data-orphaned-list-continuation`). An attribute without a value shall not be written.
 
 Implementation: `src/model/schema/element-attributes.ts`, `src/model/schema/dom-attributes.ts`, `src/model/schema/caption-holder.ts`
-Verification: `src/model/schema/element-attributes.test.ts`, `src/model/schema/document-schema-node.test.ts`, `src/engine/suggested-whole-blocks.test.ts`
+Verification: `src/model/schema/element-attributes.test.ts`, `src/engine/suggested-whole-blocks.test.ts`
 
 ### DOCE-SCHEMA-2.2 - Paragraph levels
 
@@ -159,7 +159,7 @@ Verification: `src/model/schema/svg-size.test.ts`
 Every image and figure shall hold its width and height in pixels, positive numbers: a figure's `width` and `height`, and an inline or template image's `templateImageWidth` and `templateImageHeight`, stored as `width` and `height`. These attributes have no default, so neither node can be made without them. Markup without a positive size, a figure's own (`data-figure-width`, `data-figure-height`) or else its image's `width` and `height`, an inline image's `width` and `height` or a template image's own attributes, reads as no image, so a paste from another application keeps only the text around an image it cannot size. A stored document's reader reports an image or figure without its size as a problem and reads past it as it reads past any node it cannot read (DOCE-FORMAT-1.5).
 
 Implementation: `src/model/schema/image-size.ts`, `src/model/schema/figure-nodes.ts`, `src/model/schema/image-node.ts`, `src/model/schema/dom-attributes.ts`, `src/model/format/document-format-nodes.ts`
-Verification: `src/model/schema/image-size.test.ts`, `src/model/schema/figure-nodes.test.ts`, `src/model/schema/image-node.test.ts`, `src/model/format/document-format-convert.test.ts`, `src/model/format/template-format.test.ts`
+Verification: `src/model/schema/image-size.test.ts`, `src/model/schema/figure-nodes.test.ts`, `src/model/format/document-format-convert.test.ts`, `src/model/format/template-format.test.ts`
 
 ## DOCE-SCHEMA-4 - References
 
@@ -168,7 +168,7 @@ Verification: `src/model/schema/image-size.test.ts`, `src/model/schema/figure-no
 The format keys shall be `internal-<kind>` for each target kind (`heading`, `figure`, `table`, `codeblock`, `equation`), and for `external-document` and each host reference type, the type alone and `<type>-<kind>` for each kind. A saved reference's key shall be its type refined by its recorded target's kind, or its type alone when the refined key is not a format key, and none when neither is.
 
 Implementation: `src/model/reference-format.ts`
-Verification: `src/model/reference-format.test.ts`, `src/model/schema/marks.test.ts`
+Verification: `src/model/reference-format.test.ts`
 
 ### DOCE-SCHEMA-4.2 - Recorded citation data
 

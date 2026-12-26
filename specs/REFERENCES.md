@@ -30,7 +30,7 @@ Verification: `src/engine/references.test.ts`, `src/collab/editor-upkeep-room.te
 `removeReference` shall remove the reference holding the selection, keeping its text; while suggesting, the removal is a suggestion (DOCE-SUGGESTIONS-1.17). `findReferenceAt(state)` gives that reference and `listReferences(doc)` every reference.
 
 Implementation: `src/engine/references.ts`, `src/engine/suggested-references.ts`
-Verification: `src/engine/references.test.ts`, `src/collab/reference-changes-room.test.ts`
+Verification: `src/engine/references.test.ts`
 
 ### DOCE-REFERENCES-1.5 - Citations as they are now
 
@@ -130,7 +130,7 @@ Verification: `src/model/glossary.test.ts`
 `createAbbreviationRefresh({ glossary, enabled })` shall, after each of the writer's own changes that puts in an abbreviation (inserting, pasting, undoing a deletion), resolve the entries those abbreviations cite through the glossary and bring the abbreviations whose entry reads otherwise now up to date (`refreshAbbreviations`), as one change marked `ABBREVIATION_CACHE_REFRESH_META` that undo does not take back and suggestion tracking leaves; an abbreviation that changed while the glossary was asked is left as it is, and a reply that arrives after the writer stops editing directly changes nothing. Remote, derived and system changes and its own refreshes ask nothing, nor does a writer who cannot edit or who suggests (`enabled`). The document editor installs it while the host gives a `glossary`, for a writer who edits directly.
 
 Implementation: `src/engine/abbreviation-refresh.ts`, `src/components/document-editor/layout-own-plugins.ts`
-Verification: `src/engine/abbreviation-refresh.test.ts`, `e2e/references.spec.ts`
+Verification: `src/engine/abbreviation-refresh.test.ts`
 
 ## DOCE-REFERENCES-3 - In the editor
 

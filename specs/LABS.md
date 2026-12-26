@@ -110,7 +110,7 @@ Verification: `e2e/stress.spec.ts`
 A text-only change shall walk no section it does not change, through every editing plugin: a plugin that follows changes reads only the nodes they reached (`changedNodes`), each changed range mapped only through the later steps that move positions, so a transaction of many attribute or markup steps, such as giving every element of a long document its id, is not mapped once per pair of steps, and paragraph numbering keeps its numbers, moved with the change, when typing leaves every paragraph with or without its numbering content. When changed ranges overlap, a traversal shall visit each node once and honor its original decision to descend into or skip that node. The nodes a change reached shall be visited in one walk of the document, in document order, however many ranges it changed (`nodesInRanges`), and the ranges found at each step shall be mapped to the end of the change together (`mapRangesToEnd`): a later step wholly after every range found so far moves none, and one wholly before them all moves them all by its growth, so a layout patching thousands of blocks from the last, or a replace all from its last match or its first, maps each range about once rather than through every later step. Every plugin that maps per-step ranges to the end of a change (contributor marks, search, region editing, references, version changes) does it this way. The comment anchors build their index again once a change reaches more blocks than they rescan, without resolving the rest of its ranges. A unit test fails on any walk of an untouched section's children, descendants or a range of them.
 
 Implementation: `e2e/budgets.ts`, `e2e/performance.spec.ts`, `labs/src/stress/stress-probe.ts`, `playwright.config.ts`, `package.json`, `src/utils/changed-ranges.ts`, `src/engine/comment-anchors.ts`, `src/engine/paragraph-numbering.ts`, `src/engine/scripts.ts`, `src/engine/table-width.ts`
-Verification: `e2e/performance.spec.ts`, `src/engine/text-change-locality.test.ts`, `src/engine/paragraph-numbering.test.ts`, `src/utils/changed-ranges.test.ts`
+Verification: `e2e/performance.spec.ts`, `src/engine/text-change-locality.test.ts`, `src/utils/changed-ranges.test.ts`
 
 ### DOCE-LABS-2.4 - Scale lab
 
@@ -231,7 +231,7 @@ Verification: `e2e/editor-options.spec.ts`
 The comments lab shall set, each with a control, what a host sets on the comments and the editor around them: the gap between a page and its cards (`cardGap`), the host's entries ending each thread's and suggestion's header menu (`threadActions`), deleting without asking (`confirmsDelete`), the text a reply starts with (`replyStart`), no active card once focus leaves (`clearsActiveOnBlur`), moderation (the in-memory store's `moderates` and the policy's `moderate`, from the page's `moderator` query, which its control reloads the page with), a side panel with the comments and contributors panes, which the threads reveal (`revealsPane`) and the handle reveals with `onShown`, collaborators' avatars and the contributors opening the host's own person cards (`renderCard`), and Copy link in the menu and its key (`onCopyLink`), with what the editor hands the host shown in a log. Its store wraps the in-memory host's with what a host's backend adds: an assistant writes a reply for the reader that stays pending until the lab finishes it or fails it, for the reader to retry or for good (`settleEntry`), each pending reply shown logged (`onActivityShown`), and another person typing in a thread (`subscribeActivity`). The document editor lab logs the person each mention names (`onMention`).
 
 Implementation: `labs/src/comments.lab.tsx`, `labs/src/comment-host-options.tsx`, `labs/src/lab-comment-store.ts`, `labs/src/document-editor.lab.tsx`
-Verification: `e2e/comments-host-options.spec.ts`, `e2e/document-editor.spec.ts`
+Verification: `e2e/comments-host-options.spec.ts`
 
 ### DOCE-LABS-3.11 - Contributor colours
 
@@ -245,14 +245,14 @@ Verification: `e2e/contributor-colors.spec.ts`
 The full editor lab shall offer the host's options for the document it shows: proofing turned off and on (`isEnabled`), the first check run when the host says (`scheduleFirstCheck`), the reader's decisions the host keeps and gives back on opening (`ignored`, `disabledRules`, `onDecision`), its own normalising of completion answers (`normalize`), a template pin given to scripts and exports (`templatePin`), a markup choice it turns off saying why (`markupReasons`), a link to one of its records inside a script's output that keeps the selection under a secondary click (`contextMenu.keepSelection`), a script runner that keys its inputs (`scriptInputsKey`), abbreviations brought up to date on opening (`refreshAbbreviationsOnOpen`), and Open again, which gives the editor the document anew for the options read on opening. Its document holds abbreviations with each issue (`createAbbreviationHealth`), math that does not typeset with the host's text for it (`invalidMath`), and tables, which the host may keep footnotes out of (`citingPlaces`); a review scope picks chapters, which the outline highlights with their subheadings (`listOutline` highlights) and a host decoration marks over the text they head. The history lab shall offer viewing a version as it is picked (`viewOnPick`) and a hook that changes a named version before it is saved, or saves none (`beforeVersion`). The session lab shall open a document pinned to a template, the host saving a newer revision of it while it is open, and one out of step with its template, and set the draft delay (`draftDelay`), showing what the drafts adapter last did.
 
 Implementation: `labs/src/full-editor.lab.tsx`, `labs/src/full-editor-options.tsx`, `labs/src/review-scope.tsx`, `labs/src/history.lab.tsx`, `labs/src/session.lab.tsx`
-Verification: `e2e/full-editor-options.spec.ts`, `e2e/history.spec.ts`, `e2e/session.spec.ts`
+Verification: `e2e/full-editor-options.spec.ts`
 
 ### DOCE-LABS-3.13 - Rooms: comments, rights and the write guard
 
 The session-in-a-room lab shall open its two readers' room on an in-page room server whose write guard (`createRoomChangeGuard`) holds each reader to rights the page sets (edit, suggest, decide, comment, moderate comments, label an assistant), which the editor follows as live capabilities or, when asked, does not, so the guard refuses what the rights do not allow and cuts the writer off. Each reader's comments margin keeps its threads in the room (`createRoomCommentStore`), seeded with `writeRoomComments` with a deleted thread and a deleted reply kept as records, its store judging each change by the reader's rights while the editor follows them (DOCE-COMMENTS-2.39), and the reader can start a thread as an assistant and export the room's threads (`readRoomComments`), each with where its stored target puts its text. Controls make two changes that do not merge, so the room reloads one writer's document; send a block with another block's id; make the guard's next self-check fail; write a block the editors cannot read; and hide, show or leave each reader's page. An assistant's suggested words can be accepted. A room log lists what the server refused, repaired and reloaded. Below, each reader opens two fields of one room, over one leased connection. The presence lab shows two copies of a document in store mode, each drawing the other's selection given by element address, and the offline lab hides or leaves the store session's page, keeping its draft at once, and fails its next save.
 
 Implementation: `labs/src/session-room.lab.tsx`, `labs/src/room-guard.ts`, `labs/src/room-document.ts`, `labs/src/room-comments.tsx`, `labs/src/room-tools.tsx`, `labs/src/room-fields.tsx`, `labs/src/presence-by-address.tsx`, `labs/src/presence.lab.tsx`, `labs/src/offline.lab.tsx`, `labs/session-room.html`
-Verification: `e2e/session-room.spec.ts`, `e2e/presence.spec.ts`, `e2e/offline.spec.ts`
+Verification: `e2e/session-room.spec.ts`, `e2e/presence.spec.ts`
 
 ## DOCE-LABS-4 - Regression labs
 
@@ -263,7 +263,7 @@ The pagination regression scenarios lay out the regression set's documents (`tes
 The `regression` lab shall show a document of the regression set on its template's pages, the template resolved through the set's templates on the base template, in the document editor with its scrolling frame and status bar, picked by its Document picker or the page's `document` query parameter, in the web layout when the `layout` query parameter is `web`, and otherwise on the layout engine's lines (DOCE-PAGINATION-11), on a projection of the document (DOCE-PAGINATION-7.17), with quotes drawn by a host's React view, taller than the schema draws them and sized by the host's layout rule (DOCE-PAGINATION-14.1), when it has a `hostViews` one. With a `compare` query it shows the changes since the document opened as change bars, and marked up in place, the deleted words where they were, with `compare=markup`. It holds every document of the set, and shows the layout debugging (each page's room, each block's planned height and top as `data-debug-height` and `data-debug-top`, DOCE-EDITOR-6.13, DOCE-PAGINATION-7.4) when it has a `debug` query. It shows the scenarios the document as it would be stored, puts a caret at a split block's fragment boundary, by the position the caret has once the pages are joined whole, gives the pages as a snapshot for printing (`snapshot`, DOCE-EDITOR-6.19), and gives the lines the engine computed for each page (`textLines`) and the forced blocks the browser drew on other lines (`wrappedLines`), and draws every page on the engine's lines (`drawAllLines`) (`window.regressionLab`). Every document lays out on pages that hold their content, as many as the status bar counts.
 
 Implementation: `labs/src/regression.lab.tsx`, `labs/regression.html`, `labs/src/regression/regression-lab.tsx`, `labs/src/regression/host-quote-view.tsx`, `labs/src/regression/regression-documents.ts`, `labs/src/regression/regression-probe.ts`
-Verification: `e2e/regression.spec.ts`, `e2e/print.spec.ts`, `e2e/text-layout.spec.ts`, `e2e/block-geometry.spec.ts`
+Verification: `e2e/regression.spec.ts`, `e2e/print.spec.ts`
 
 ### DOCE-LABS-4.2 - Edits at fragment boundaries
 
@@ -386,7 +386,7 @@ Verification: `e2e/pretext-pagination.performance.spec.ts`
 The Pretext lab shall open every fixture in the full editor, including content the prediction worker cannot paginate. The editor shall support its normal formatting, context menu, comments, suggested edits, decisions and undo. Switching documents or views shall preserve each draft and its comment threads in memory until reload. The Pretext preview and its parity check shall read the selected draft with inline review markup. Opening the preview directly or running measurements shall work without mounting the interactive editor.
 
 Implementation: `labs/pretext-pagination.html`, `labs/src/spikes/pretext/editor.tsx`, `labs/src/spikes/pretext-pagination.lab.ts`
-Verification: `e2e/pretext-pagination-editor.spec.ts`, `e2e/pretext-pagination.spec.ts`
+Verification: `e2e/pretext-pagination-editor.spec.ts`
 
 ### DOCE-LABS-5.5 - Open a virtual page by link
 
@@ -579,7 +579,7 @@ The shared room lab (DOCE-COLLAB-6.4) shall hold DOCE-LABS-9.1 for two writers e
 The guarded `document=placement` seed shall check two writers on the same revision. With both disconnected, Ada moves the first row to the end and Grace inserts `NEW ` before `one`. The test shall deliver each writer's changes first in separate runs, waiting for the room to accept that one change before reconnecting the second writer. It shall check the expected document including ids, text, the bold mark and the comment anchor against both writers, the room and a new reader. Ada's Undo shall restore row order and keep Grace's words. The same fresh-layout checks apply after merging and after Undo. A failure shall name the seed, edits and delivery order.
 
 Implementation: `labs/src/collab-room.lab.tsx`, `labs/src/room-placement.ts`, `labs/src/room-guard.ts`
-Verification: `e2e/editing-layout-room.spec.ts`, `src/collab/placement.test.ts`
+Verification: `e2e/editing-layout-room.spec.ts`
 
 ## DOCE-LABS-10 - Browser tests in CI
 

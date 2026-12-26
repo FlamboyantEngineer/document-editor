@@ -6,7 +6,7 @@ Every unit test in `src/`, `labs/src/` and `test/` and every browser test in `e2
 
 **T1. TypeScript next to the source.** A unit test is `<module>.test.ts`, or `.test.tsx` when it renders, beside the module it tests (`table-row.tsx` → `table-row.test.tsx`). `test/` holds repository-wide tests (package manifest, lint rules, the spec checker) and shared fixtures (`test/*-fixtures.tsx`, `test/hooks.ts`). Browser tests are `e2e/<component>.spec.ts`. **(enforced: Vitest only collects `*.test.ts(x)`; `check:structure` requires `<name>.test.tsx` for each component)**
 
-**T2. Test names start with the requirement IDs they verify**, then say what the reader sees: `it('DOCE-TABLES-2.1 adds a row below with Tab in the last cell', …)`. A test may name several IDs; an ID may be split over several tests. `check:specs` fails when no test listed under a requirement's `Verification:` names its ID. **(enforced)**
+**T2. Test names start with the requirement IDs they verify**, then say what the reader sees: `it('DOCE-TABLES-2.1 adds a row below with Tab in the last cell', …)`. A test may name several IDs; an ID may be split over several tests. `check:specs` fails when a test listed under a requirement's `Verification:` does not name its ID. **(enforced)**
 
 **T3. Check hooks against the spec.** The test that first renders a component's parts calls `expectHooksMatchSpec(container, 'SPEC-NAME', { slots, callerAttributes })` from `test/hooks.ts`. It fails on any `de-*` class, `data-*` attribute or `--de-*` property the spec does not declare, and on a required slot that did not render. Pass `document.body` for parts that render in a portal (popovers, menus, dialogs), and list the `data-*` attributes the test passed itself in `callerAttributes`.
 
