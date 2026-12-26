@@ -96,7 +96,7 @@ describe('forcedRegions', () => {
     expect(footers).toEqual([[line('Page 1')], [line('Page 2')]]);
   });
 
-  it('DOCE-PAGINATION-9.5 lays a header out with the whole value of a variable drawn word by word, and gives it on its lines', () => {
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.13 lays a header out with the whole value of a variable drawn word by word, and gives it on its lines', () => {
     const { engine, calls } = regionEngine();
     const header = [
       node('paragraph', null, [
@@ -114,7 +114,7 @@ describe('forcedRegions', () => {
     expect(shown?.lines?.map((line) => line.text).join('')).toBe('Title: A long title');
   });
 
-  it('DOCE-PAGINATION-9.5 gives each line the words of a variable’s value drawn on it', () => {
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.13 gives each line the words of a variable’s value drawn on it', () => {
     const base = stubEngine();
     const engine: PagesTextEngine = {
       ...base,

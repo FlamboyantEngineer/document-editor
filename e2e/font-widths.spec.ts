@@ -122,7 +122,7 @@ const scriptBudgets = new Map<string, { starts: number; lines: number; overflow:
 );
 
 for (const [name, kind] of scriptKinds) {
-  test(`DOCE-LABS-7.3 counts ${name} paragraphs whose font-file lines differ from Chromium's`, async ({
+  test(`DOCE-LABS-7.3 DOCE-PAGINATION-9.7 DOCE-PAGINATION-9.12 counts ${name} paragraphs whose font-file lines differ from Chromium's`, async ({
     page,
   }, info) => {
     test.setTimeout(120_000);

@@ -303,7 +303,7 @@ describe('createDocumentSnapshot', () => {
     view.destroy();
   });
 
-  it('DOCE-EDITOR-6.19 DOCE-PAGINATION-9.12 prints without the text style, language or direction of the page around the editor', () => {
+  it('DOCE-EDITOR-6.19 DOCE-PAGINATION-9.12 DOCE-PAGINATION-9.16 prints without the text style, language or direction of the page around the editor', () => {
     const { view, template: sectioned } = sectionedView();
     const around = view.dom.parentElement;
     // Only an element in the document has a computed style, as in a browser.

@@ -47,7 +47,7 @@ function Harness({
 installEditorDom();
 
 it(
-  'DOCE-EDITOR-1.3 lays out changed page settings and keeps pages for reordered fields',
+  'DOCE-EDITOR-1.3 DOCE-PAGINATION-13.12 lays out changed page settings and keeps pages for reordered fields',
   { timeout: 15_000 },
   async () => {
     const margins = { left: '24px', right: '25px' };

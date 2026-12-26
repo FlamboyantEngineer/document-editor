@@ -686,7 +686,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     expect(await offPlan(page)).toEqual([]);
   });
 
-  test('DOCE-PAGINATION-9.5 wraps a long variable value in a header and in the text on the engine’s lines', async ({
+  test('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.13 wraps a long variable value in a header and in the text on the engine’s lines', async ({
     page,
   }) => {
     await page.goto('regression.html?document=minimal-paragraph&debug');
@@ -846,7 +846,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     expect(await offPlan(page)).toEqual([]);
   });
 
-  test('DOCE-PAGINATION-9.5 DOCE-PAGINATION-13.3 keeps explicit reserved rows, widths and indents in the editor and print', async ({
+  test('DOCE-PAGINATION-9.5 DOCE-PAGINATION-13.3 DOCE-PAGINATION-11.13 keeps explicit reserved rows, widths and indents in the editor and print', async ({
     page,
     context,
   }) => {

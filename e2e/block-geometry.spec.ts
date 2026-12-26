@@ -157,7 +157,7 @@ const kindOf = (found: GeometryMismatch) =>
 test.describe('DOCE-LABS-8.10 planned block geometry is the drawn one', () => {
   for (const name of NAMES) {
     for (const mode of MODES) {
-      test(`DOCE-LABS-8.10 DOCE-LABS-4.1 ${name} with ${mode} text layout`, async ({
+      test(`DOCE-LABS-8.10 DOCE-LABS-4.1 DOCE-PAGINATION-2.2 DOCE-PAGINATION-4.1 DOCE-PAGINATION-10.9 ${name} with ${mode} text layout`, async ({
         page,
       }, testInfo) => {
         test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');

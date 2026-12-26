@@ -602,7 +602,7 @@ describe('code longer than a page', () => {
     installFakeCanvas();
   });
 
-  it('DOCE-PAGINATION-3.3 splits one code line longer than a page across pages that hold it', () => {
+  it('DOCE-PAGINATION-3.3 DOCE-PAGINATION-5.1 splits one code line longer than a page across pages that hold it', () => {
     const code = 'x'.repeat(8000);
     const { doc } = readDocumentFile(
       {

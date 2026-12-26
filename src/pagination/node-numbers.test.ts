@@ -66,7 +66,7 @@ describe('holdNodeNumbers', () => {
     expect(numbers.version()).toBe(first + 1);
   });
 
-  it('DOCE-PAGINATION-9.5 moves its version when a document stores other variable values, as one opened after another', () => {
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.13 moves its version when a document stores other variable values, as one opened after another', () => {
     const numbers = holdNodeNumbers(BASE_TEMPLATE);
     numbers.number(valued(null));
     const first = numbers.version();

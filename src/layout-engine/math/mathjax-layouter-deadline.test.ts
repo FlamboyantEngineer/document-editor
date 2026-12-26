@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe('DOCE-PAGINATION-12.12 math loads with a deadline', () => {
-  it('DOCE-PAGINATION-12.9 leaves an equation whose glyph range never arrives in the reserved box', async () => {
+  it('DOCE-PAGINATION-12.9 DOCE-PAGINATION-14.4 leaves an equation whose glyph range never arrives in the reserved box', async () => {
     const math = createMathJaxLayouter(stalledCyrillic);
     const plain = katexTree('x^2', false);
     await math.prepare([plain]);

@@ -105,7 +105,7 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 test.describe('paged projection spike', () => {
-  test('check 1: caret, arrows, selection, Backspace and Enter across a split paragraph', async ({
+  test('DOCE-PAGINATION-7.11 check 1: caret, arrows, selection, Backspace and Enter across a split paragraph', async ({
     lab,
     page,
   }) => {
@@ -150,7 +150,10 @@ test.describe('paged projection spike', () => {
     await expectInSync(page);
   });
 
-  test('check 2: cell selection and column resize across a split table', async ({ lab, page }) => {
+  test('DOCE-PAGINATION-7.11 check 2: cell selection and column resize across a split table', async ({
+    lab,
+    page,
+  }) => {
     // Tall enough that both parts of the table, on facing pages, are in view.
     await page.setViewportSize({ width: 1280, height: 1400 });
     await lab.open('spike-projection');
@@ -198,7 +201,10 @@ test.describe('paged projection spike', () => {
     await expectInSync(page);
   });
 
-  test('check 3: IME composition and spellcheck at a page break', async ({ lab, page }) => {
+  test('DOCE-PAGINATION-7.11 check 3: IME composition and spellcheck at a page break', async ({
+    lab,
+    page,
+  }) => {
     await lab.open('spike-projection');
     // A spellcheck replacement changes the DOM text directly, as the browser does: the first word
     // of the paragraph's later part, wherever the layout breaks it.
@@ -261,7 +267,7 @@ test.describe('paged projection spike', () => {
     expect(text?.split('に').length).toBe(2);
   });
 
-  test('check 4: undo across a repagination', async ({ lab, page }) => {
+  test('DOCE-PAGINATION-7.10 check 4: undo across a repagination', async ({ lab, page }) => {
     await lab.open('spike-projection');
     const pages = await page.evaluate(() => window.projectionSpike?.pages());
     await caretAtBreak(page, 'start');

@@ -168,7 +168,9 @@ test.describe('DOCE-LABS-8.1 computed lines and pages are the drawn ones', () =>
     await expectOneResult(page);
   });
 
-  test('DOCE-LABS-8.1 an inline image alone on its line is a line', async ({ page }) => {
+  test('DOCE-LABS-8.1 DOCE-PAGINATION-9.5 an inline image alone on its line is a line', async ({
+    page,
+  }) => {
     const IMAGES = '1a9e0b17';
     await open(page, 'long-mixed', 100);
     // Images between line breaks, each alone on a line of its own.

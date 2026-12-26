@@ -474,7 +474,7 @@ describe('renderLayoutPrintPage', () => {
     expect(reads).toBeLessThanOrEqual(length * 4);
   });
 
-  it('DOCE-PAGINATION-13.3 draws code and linked code on their lines as tokens, beside the gutter the pages drew', () => {
+  it('DOCE-PAGINATION-13.3 DOCE-PAGINATION-9.6 draws code and linked code on their lines as tokens, beside the gutter the pages drew', () => {
     const doc = pagesDocument([
       page([
         node('code_figure', null, [

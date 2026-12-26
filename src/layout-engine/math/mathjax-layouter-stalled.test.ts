@@ -13,7 +13,7 @@ const stalled = {
 };
 
 describe('DOCE-PAGINATION-12.9 MathJax that never loads', () => {
-  it('stops waiting after the deadline and leaves math in the reserved box', async () => {
+  it('DOCE-PAGINATION-14.4 stops waiting after the deadline and leaves math in the reserved box', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const math = createMathJaxLayouter(stalled);

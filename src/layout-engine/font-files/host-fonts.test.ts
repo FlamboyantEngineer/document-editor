@@ -113,7 +113,7 @@ describe('DOCE-HOST-1.14.1 Pretext layout waits for the host font files', () => 
     vi.useRealTimers();
   });
 
-  it('fails with a reason, never a throw, when the adapter throws instead of rejecting', async () => {
+  it('DOCE-PAGINATION-12.1 fails with a reason, never a throw, when the adapter throws instead of rejecting', async () => {
     await expect(
       loadHostFonts(
         adapter({ shaper: broken, files: () => Promise.resolve(ok(served())) }),

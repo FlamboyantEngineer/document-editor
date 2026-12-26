@@ -19,7 +19,7 @@ const workloads = [
 ] as const;
 
 for (const { name, widths, boxes, minimumPages } of workloads) {
-  test(`DOCE-LABS-5.2 matches natural DOM dimensions across the ${name} document`, async ({
+  test(`DOCE-LABS-5.2 DOCE-PAGINATION-2.2 matches natural DOM dimensions across the ${name} document`, async ({
     page,
   }, info) => {
     test.setTimeout(120_000);

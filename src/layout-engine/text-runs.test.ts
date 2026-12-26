@@ -121,7 +121,7 @@ function laid(node: ProseMirrorNode, options: { width?: number; template?: typeo
 }
 
 describe('atoms and variables in their marks’ fonts', () => {
-  it('DOCE-PAGINATION-9.3 never grows a line for a text atom or a variable in inline code, however large', () => {
+  it('DOCE-PAGINATION-9.3 DOCE-PAGINATION-9.5 never grows a line for a text atom or a variable in inline code, however large', () => {
     const mention = documentSchema.nodes.mention?.create({ userId: 'u1', label: 'Ann' }, null, [
       mark('code'),
     ]);
@@ -137,7 +137,7 @@ describe('atoms and variables in their marks’ fonts', () => {
     }
   });
 
-  it('DOCE-PAGINATION-9.3 pads a variable in inline code and fits its line end in a link as the text’s', () => {
+  it('DOCE-PAGINATION-9.3 DOCE-PAGINATION-9.5 pads a variable in inline code and fits its line end in a link as the text’s', () => {
     const node = (marks: readonly ReturnType<typeof mark>[]) =>
       paragraph(
         documentSchema.text('aa '),
