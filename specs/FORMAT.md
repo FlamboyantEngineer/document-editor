@@ -121,7 +121,7 @@ Once a template's settings are of the right shape, `validateTemplateFile` shall 
 A relative size or length is read of the scope's paragraph size, and a paragraph's own of the root size, 16px. The bounds are generous: every template of the test fixtures and the base template meet them. A side the page leaves no room on is reported once, by its page, and not again by each length that exceeds it. Validation guards saving: a stored template that breaks a bound still loads, renders and lays out with its values as stored.
 
 Implementation: `src/model/format/template-format-room.ts`, `src/model/format/template-format-bounds.ts`
-Verification: `src/model/format/template-format.test.ts`
+Verification: `src/model/format/template-format.test.ts`, `test/fixtures/templates/template-fixtures.test.ts`, `test/fixtures/documents/regression-set.test.ts`
 
 ## DOCE-FORMAT-3 - Template inheritance
 
@@ -376,7 +376,7 @@ Verification: `src/model/format/html.test.ts`
 `writeStaticHtml(doc)` from `./document` shall write a document's content as HTML text with no DOM, each node and mark as its type's `toDOM` output spec writes it and a mark kept open across the nodes that share it, as ProseMirror's serializer does, so it gives the markup `writeHtml` gives, text and attribute values escaped as a browser writes them. A type whose `toDOM` gives a DOM node rather than an output spec shall make it throw.
 
 Implementation: `src/document/static-html.ts`, `src/document/html-output.ts`
-Verification: `src/document/static-html.test.ts`, `test/extension-guide.test.ts`, `src/document/html-output.test.ts`
+Verification: `src/document/static-html.test.ts`, `test/extension-guide.test.ts`, `test/node-entry.test.ts`, `src/document/html-output.test.ts`
 
 ## DOCE-FORMAT-7 - Contract tests
 

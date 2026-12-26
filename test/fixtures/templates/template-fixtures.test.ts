@@ -113,7 +113,7 @@ const BASE_UNSET: readonly (readonly [RegExp, string])[] = [
 
 describe('template fixtures', () => {
   it.each(fixtures)(
-    'DOCE-TEMPLATES-10.8 $id is valid and resolves with every setting',
+    'DOCE-TEMPLATES-10.8 DOCE-FORMAT-2.5 $id is valid and resolves with every setting',
     (fixture) => {
       expect(validateTemplateFile(fixture, { schema: documentSchema })).toEqual([]);
       const resolved = resolve(fixture);

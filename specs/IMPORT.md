@@ -59,7 +59,7 @@ Verification: `src/import/docx/read-docx.test.ts`, `src/import/docx/read-docx-sh
 A table shall be read with its grid's column widths in pixels as each cell's `colwidth`, a cell spanning grid columns as its `colspan`, at most the columns the grid has left and at most 1000, cells merged down as the first cell's `rowspan`, at most 1000, a row with no cell of its own (every cell merged down from above) left out, the cells above spanning one row less, header rows (an enabled `tblHeader`) as header cells, their text without bold since the template's table style sets their weight, a cell's bottom or top vertical alignment and its shading color, and the blocks in each cell, tables included; rows and cells wrapped in content controls (`w:sdt`) or custom markup (`w:customXml`), as Word writes repeating sections and form fields, shall be read as the table's own. A nested table’s own header cells determine where header weight applies. Each table shall add a `table-style-applied` warning; a table with no cell, such as one with no rows or only empty ones, shall be left out with a `content-left-out` warning `empty table`.
 
 Implementation: `src/import/docx/docx-tables.ts`, `src/import/docx/docx-blocks.ts`
-Verification: `src/import/docx/read-docx.test.ts`, `src/import/docx/read-docx-structure.test.ts`, `src/import/docx/read-docx-shapes.test.ts`
+Verification: `src/import/docx/read-docx.test.ts`, `src/import/docx/read-docx-structure.test.ts`, `src/import/docx/read-docx-shapes.test.ts`, `src/model/format/docx-round-trip.test.ts`
 
 ### DOCE-IMPORT-2.5 - Sections, headers and footers
 
@@ -107,7 +107,7 @@ Verification: `src/import/docx/read-docx.test.ts`, `src/import/stored-schema-fit
 A paragraph in Word's caption style, or one based on it, a paragraph holding a `SEQ` field and, unless `textCaptions` is false, a plain paragraph whose text starts with `Figure`, `Fig.` or `Table`, a number such as `2`, `2.1` or `A-1`, and a separator (`.`, `:` or a dash) followed by a space, shall be the caption of the figure, table or code block beside it: a table's caption looks for a table below it first, then above; a figure's and a code block's above first, then below; a caption whose label says nothing a figure or code block above it or a table or code block below it, then the other side; each past up to two empty paragraphs, which stay. A block that already has a caption keeps it. The caption shall lose its label and number, up to the `SEQ` field's result or the writer's caption label runs (`CaptionLabel`, `TableCaptionLabel`, `CodeCaptionLabel`), and the separator after them, keeping a figure's or a table's formats, links, footnotes and comments, since the template numbers captions, and its paragraph shall go, with a `caption-numbered` warning. A caption with nothing to caption shall stay a paragraph, its label and number kept, with a `caption-left-out` warning when the caption style or a `SEQ` field made it one; a plain paragraph that only looked like one stays as it was. Text such as `Table 2 shows` is no caption.
 
 Implementation: `src/import/docx/docx-paragraph.ts`, `src/import/docx/docx-caption-content.ts`, `src/import/docx/docx-captions.ts`, `src/import/docx/docx-fields.ts`
-Verification: `src/import/docx/read-docx-structure.test.ts`
+Verification: `src/import/docx/read-docx-structure.test.ts`, `src/import/docx/read-docx.test.ts`
 
 ### DOCE-IMPORT-2.11 - Cross-references
 
@@ -220,7 +220,7 @@ Verification: `src/model/format/markdown-read.test.ts`, `src/model/format/markdo
 An HTML block shall be left out with a `content-left-out` warning, except a standalone `<br>`, which shall read as a paragraph with a line break, or as a line break inside a footnote. An HTML tag the reader does not read shall be left out, keeping its text, with a `content-left-out` warning naming it. Warnings shall follow their source order across blocks and inline tags (DOCE-IMPORT-1.3). A cited footnote definition shall report each source warning once at its position, however many references cite the definition. Unused footnote definitions shall add no warnings.
 
 Implementation: `src/model/format/markdown-read.ts`, `src/model/format/markdown-read-inline.ts`, `src/model/format/markdown-read-blocks.ts`, `src/model/format/markdown-read-depth.ts`, `src/model/format/markdown-read-warnings.ts`
-Verification: `src/model/format/markdown-read.test.ts`
+Verification: `src/model/format/markdown-read.test.ts`, `src/model/format/markdown-round-trip.test.ts`
 
 ### DOCE-IMPORT-4.3 - Reading back the writer
 

@@ -43,7 +43,7 @@ describe('server-safe entry points', () => {
     expect('document' in globalThis).toBe(false);
   });
 
-  it('DOCE-ENTRY-1.1 reads, compares and describes a stored document on a server', async () => {
+  it('DOCE-ENTRY-1.1 DOCE-FORMAT-6.4 reads, compares and describes a stored document on a server', async () => {
     const { createDocumentSchema, readDocumentFile } = await import('../src/model/index.js');
     const { compareVersions, describeBlocks, diffText, writeStaticHtml } =
       await import('../src/document/index.js');
