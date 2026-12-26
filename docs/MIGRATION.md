@@ -11,7 +11,7 @@ The document file still uses `formatVersion: 1`. Existing files open without a b
 
 ## UI Components commit
 
-Install the editor and `@flamboyantengineer/ui-components` together. The editor moved from `5f8a947` to `ef9e9fc`, then `b84edb3`, `0b82678` and `6a309b4`, and now requires [`20c2ad9`](https://github.com/FlamboyantEngineer/ui-components/commit/20c2ad97cc710af6c77954f10551f9b2b8b34ac8). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.
+Install the editor and `@flamboyantengineer/ui-components` together. The editor moved from `5f8a947` to `ef9e9fc`, then `b84edb3`, `0b82678` and `6a309b4`, and now requires [`24e09d2`](https://github.com/FlamboyantEngineer/ui-components/commit/24e09d2489592b8ee34d13fd2b8f1c04f07b007d). Update the host’s Git pin and lockfile together. The two packages now accept `@handlewithcare/react-prosemirror` versions from 3.3.0 up to, but excluding, 3.4.0. The [tested set](../README.md#tested-set) uses 3.3.0.
 
 - Keep using `comments.clearsActiveOnBlur` and the existing asset search adapter. The editor translates these to the new annotation and picker APIs. Changing the search function still refreshes an open asset picker.
 - In custom CSS and UI tests, change `[data-active]` to `[data-current]` on the UI annotation layer’s marks, cards, entries and markers. Change `.ui-property-card__name` to `.ui-property-card__title`.
@@ -57,18 +57,18 @@ The editor's props and stored formats are unchanged; `DocumentComments` gains `m
 
 See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/6a309b46042b28c358806d4d80c396a1af199468/.changeset) for controls used directly by a host.
 
-### Moving from 6a309b4 to 20c2ad9
+### Moving from 6a309b4 to 24e09d2
 
 The editor's props and stored formats are unchanged.
 
-| Area           | With 6a309b4                                                                                                        | With 20c2ad9                                                                                                                                                                                                |
+| Area           | With 6a309b4                                                                                                        | With 24e09d2                                                                                                                                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Icon overrides | The document menu's exports drew `file-text`, and the template workspace's new template button drew `file`.         | They draw `file-document` and `document`. Register a `UiProvider` override of the old names under the new ones; the glyphs `FileTextGlyph` and `FileGlyph` are now `FileDocumentGlyph` and `DocumentGlyph`. |
 | Banner at work | A banner of work in progress, such as running scripts, carried `aria-busy`, which could hold its announcement back. | It carries `data-pending` only. A stylesheet or test that reads `aria-busy` on a banner reads `data-pending`.                                                                                               |
 | Comment boxes  | The reference stylesheets drew a focus ring around a comment box while its text had focus.                          | They draw none. A selected comment thread carries a short accent bar at its start.                                                                                                                          |
 | Translations   | `UiStrings` held `more`, `add` and `refresh`.                                                                       | They are gone, as no component showed them. Drop them from your own translations.                                                                                                                           |
 
-See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/20c2ad97cc710af6c77954f10551f9b2b8b34ac8/.changeset) for controls used directly by a host.
+See the [UI Components change notes](https://github.com/FlamboyantEngineer/ui-components/tree/24e09d2489592b8ee34d13fd2b8f1c04f07b007d/.changeset) for controls used directly by a host.
 
 ## Editing and page layout imports
 
